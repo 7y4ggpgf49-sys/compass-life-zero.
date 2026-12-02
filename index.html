@@ -90,5 +90,21 @@ home=function(){
  const base=cxCombinedHome();const idx=base.indexOf('</div><div class="grid four">');return idx<0?panel+plan+base:base.slice(0,idx+6)+panel+plan+base.slice(idx+6);
 };
 
+
+const cvHome=home,cvAssistant=assistant,cvSettings=settings,cvLock=lock;
+let cvRecognition=null,cvBusy=false,cvGeneration=0;
+function cvControls(){return '<div class="card" style="text-align:center"><p class="eyebrow">VOICE CONVERSATION</p><button class="primary" data-cv="listen" style="font-size:18px;padding:18px 28px">🎙 Talk to Compass</button> <button class="small" data-cv="stop">Stop</button><p id="cv-status" role="status" class="muted">Tap to speak. Microphone permission required.</p><small>Speech recognition may use your browser provider’s servers. Do not dictate sensitive information. No always-on listening.</small></div>'}
+function cvReplace(html){return html.replace(/<form id="chat-form">[\s\S]*?<\/form>/,()=>cvControls())}
+home=function(){return cvReplace(cvHome())};
+assistant=function(){return cvReplace(cvAssistant())};
+settings=function(){return cvSettings()+'<div class="card"><h2>Voice privacy</h2><p>Voice input is activated only by tapping Talk. Spoken responses use your device speech service. No paid voice API is configured.</p><p>Compatibility varies by device and browser. The assistant has no typing field.</p></div>'};
+function cvStatus(t){let e=$('cv-status');if(e)e.textContent=t}
+function cvStop(){cvGeneration++;cvBusy=false;let r=cvRecognition;cvRecognition=null;if(r)try{r.abort()}catch{}if('speechSynthesis'in window)window.speechSynthesis.cancel();cvStatus('Stopped. Tap to speak again.')}
+lock=async function(){cvStop();return cvLock()};
+function cvSpeak(t,g){if(g!==cvGeneration||!S)return;if(!('speechSynthesis'in window)){cvStatus('Spoken output unavailable on this device.');return}let u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=1;u.onend=()=>{if(g===cvGeneration)cvStatus('Ready. Tap to continue.')};u.onerror=()=>{if(g===cvGeneration)cvStatus('Speech playback unavailable.')};cvStatus('Compass is speaking…');window.speechSynthesis.speak(u)}
+function cvListen(){if(!S||cvBusy)return;const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){cvStatus('Speech recognition is unavailable here. Try Safari or another supported browser.');return}if(!confirm('Allow voice input? Your browser may send microphone audio to its speech service. Avoid sensitive details.'))return;cvStop();let g=cvGeneration,state=S,r=new R();cvRecognition=r;cvBusy=true;r.lang='en-US';r.interimResults=false;r.continuous=false;r.maxAlternatives=1;let received=false;r.onstart=()=>cvStatus('Listening…');r.onerror=e=>{if(g!==cvGeneration)return;cvBusy=false;cvRecognition=null;cvStatus('Microphone or speech recognition unavailable: '+e.error)};r.onend=()=>{if(g!==cvGeneration)return;cvRecognition=null;if(!received){cvBusy=false;cvStatus('Ready. Tap to speak.')}};r.onresult=async e=>{if(g!==cvGeneration||S!==state||received)return;received=true;let t=String(e.results[0][0].transcript||'').trim().slice(0,1000);if(!t){cvBusy=false;return}cvStatus('Processing…');try{await command(t);if(g===cvGeneration&&S===state){let reply=S.chat.filter(c=>c.role==='compass').at(-1);if(reply)cvSpeak(reply.text,g)}}catch{cvStatus('Unable to save voice command.')}finally{if(g===cvGeneration)cvBusy=false}};try{r.start()}catch{cvBusy=false;cvRecognition=null;cvStatus('Unable to start microphone.')} }
+document.addEventListener('click',e=>{let b=e.target.closest('button[data-cv]');if(!b||!S)return;if(b.dataset.cv==='listen')cvListen();else cvStop()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cvStop()});
+
 setup();if(location.protocol.startsWith('http')&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
