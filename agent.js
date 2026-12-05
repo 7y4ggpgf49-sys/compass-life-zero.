@@ -47,13 +47,13 @@ function c16Suggestion(){
  const x=c16();if(!x.proactive||x.dismissed[date()])return "";
  const day=date(),tasks=S.tasks.filter(t=>!t.done&&t.date<=day),events=cx().events.filter(e=>e.day===day),due=S.bills.filter(b=>!b.paid&&b.date<=day),f=finance();
  if(due.length)return due.length+" recorded bills are due. Review your money dashboard.";
- if(tasks.length&&!events.length)return "You have "+tasks.length+" open tasks and no local events today. Would you like a suggested plan?";
+ if(tasks.length&&!events.length)return "You have "+tasks.length+" open tasks and no local events today. "+(c16Plan(day).length?"Would you like a suggested plan?":"Your planning window has ended or is full. Prepare tomorrow instead.");
  if(tasks.length)return "You have "+tasks.length+" open priorities today. Choose the next one.";
  if(f.safe!==null&&f.safe<=0)return "Your recorded discretionary spending estimate is exhausted. Review your budget.";
  if(total("water")<S.settings.water)return "Your recorded hydration target is not yet reached. Log water when appropriate.";
  return "Review today's progress and plan your next priority.";
 }
-function c16HomePanel(){const s=c16Suggestion();return s?'<div class="card"><div class="row"><h2>Suggested next step</h2><button class="small" data-c16="dismiss">Dismiss</button></div><p>'+esc(s)+'</p><button data-c16="planToday" class="primary">Plan today</button> <button data-page="goals">Tasks</button> <button data-page="money">Money</button></div>':""}
+function c16HomePanel(){const s=c16Suggestion(),today=date(),target=c16Plan(today).length?today:c7DayOffset(today,1),label=target===today?"Plan today":"Plan tomorrow";return s?'<div class="card"><div class="row"><h2>Suggested next step</h2><button class="small" data-c16="dismiss">Dismiss</button></div><p>'+esc(s)+'</p><button data-c16="planSuggested" data-id="'+esc(target)+'" class="primary">'+label+'</button> <button data-page="goals">Tasks</button> <button data-page="money">Money</button></div>':""}
 const c16Home=home;home=function(){return c16HomePanel()+c16Home()};
 function c16AgentPanel(){const x=c16();return '<div class="card"><h2>Personal agent preferences</h2><p>Local suggestions and daily plan drafts. Nothing is applied or sent externally without your approval.</p><button data-c16="proactive">'+(x.proactive?"Disable":"Enable")+' proactive suggestions</button> <button data-c16="autoPlan">'+(x.autoPlan?"Disable":"Enable")+' daily plan drafts</button> <button data-c16="planSettings">Planning hours</button><p>Plan window: '+esc(x.planStart+" – "+x.planEnd+" · "+x.block+" min blocks")+'</p><button data-c16="voiceStyle">'+(x.adaptiveVoice?"Disable":"Enable")+' expressive speech pacing</button><p><small>Device voice only; pacing adapts to message type, not inferred emotions. Native neural speech is not enabled.</small></p></div>'}
 function c16MemoryPanel(){return '<div class="card"><h2>Search long-term memory</h2><p>Search your local facts, profile and optionally your last 500 user chat messages. No network request.</p><button data-c16="memorySearch">Search memory</button><p><small>Results stay in your unlocked vault. Existing backups and cloud sync preserve saved facts.</small></p></div>'}
@@ -90,14 +90,15 @@ c15Direct.push(["assistant","Scholarly research","Crossref publications DOI","�
 const c16Prosody=cvProsody;cvProsody=function(style){if(S&&c16().adaptiveVoice){const t=String(cvSpeechText||"");if(/(?:reminder due|task saved|saved in your|scheduled)/i.test(t))return [1.04,1.02];if(t.length>400)return [.92,1];if(/[?]$/.test(t.trim()))return [.96,1.04]}return c16Prosody(style)};
 const c16Command=command;
 command=async function(input){if(!S)return;const raw=String(input).trim(),t=c16Normalize(raw);if(!t||cmSensitive(raw))return c16Command(raw);if(/^(?:search|look up|find)\s+(?:my\s+)?(?:saved\s+)?memor(?:y|ies)\s+(?:for|about)\s+(.+)$/i.test(t)){const q=t.replace(/^(?:search|look up|find)\s+(?:my\s+)?(?:saved\s+)?memor(?:y|ies)\s+(?:for|about)\s+/i,"");return c16Command("Find memory "+q)}return c16Command(t)};
-async function c16DraftPlan(day){const a=c16Plan(day);if(!a.length)throw Error("No free slots in your planning window");if(c11Draft?.actions?.length&&!confirm("Replace the existing unapproved plan?"))return;c11Draft={actions:a.map(v=>c11Action(v,date()))};c11().pending=c11Draft.actions;page="assistant";await save()}
+async function c16DraftPlan(day){const a=c16Plan(day);if(!a.length)throw Error("No free slots on that date. Adjust planning hours or review existing events.");if(c11Draft?.actions?.length&&!confirm("Replace the existing unapproved plan?"))return;c11Draft={actions:a.map(v=>c11Action(v,date()))};c11().pending=c11Draft.actions;page="assistant";await save()}
 document.addEventListener("click",async e=>{
  const b=e.target.closest("[data-c16]");if(!b||!S||c16Busy)return;const st=S,x=c16(),conn=c8Conn,epoch=c16Epoch,id=b.dataset.id;
  try{switch(b.dataset.c16){
  case "proactive":x.proactive=!x.proactive;await save();break;
  case "autoPlan":if(!x.autoPlan&&!confirm("Prepare one local daily plan draft when Compass is unlocked? Nothing is scheduled until you approve. Cached calendar data may be stale."))return;x.autoPlan=!x.autoPlan;await save();if(x.autoPlan)void c16AutoDraft();break;
  case "dismiss":x.dismissed={[date()]:true};await save();break;
- case "planToday":await c16DraftPlan(date());break;
+ case "planToday":await c16DraftPlan(c16Plan(date()).length?date():c7DayOffset(date(),1));break;
+ case "planSuggested":await c16DraftPlan(id===date()? (c16Plan(date()).length?date():c7DayOffset(date(),1)):c7DayOffset(date(),1));break;
  case "planSettings":form("Planning hours",field("Start","start","time",x.planStart,"required")+field("End","end","time",x.planEnd,"required")+selection("Block minutes","block",["15","30","45","60"],String(x.block)),async d=>{if(S!==st)return;const start=d.get("start"),end=d.get("end"),block=Number(d.get("block"));if(!c7Time(start)||!c7Time(end)||start>=end||![15,30,45,60].includes(block))throw Error("Invalid planning window");Object.assign(x,{planStart:start,planEnd:end,block});await save()});break;
  case "voiceStyle":x.adaptiveVoice=!x.adaptiveVoice;await save();break;
  case "memorySearch":form("Search local memory",field("Search terms","q","text","","required maxlength='200'")+'<label><input type="checkbox" name="chat"> Include recent user chat messages</label>',async d=>{if(S!==st)return;const rows=c16Rank(c16MemoryRows(d.has("chat")),String(d.get("q")),12);alert(rows.length?rows.map(r=>r.kind+": "+r.text.slice(0,350)).join("\n\n"):"No matching saved records.")});break;
