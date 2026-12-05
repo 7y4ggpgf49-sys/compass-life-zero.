@@ -19,6 +19,10 @@ out.push(["accountability",home().includes('data-c11="review"')]);
 out.push(["providers default off",c8Flags===null&&c8Conn===null&&!c10Auto]);
 out.push(["cloud recovery",settings().includes('data-c10="create"')]);
 out.push(["calendar controls",czAutomation().includes('data-c9="calRefresh"')]);
+const day=date(),rem=c11Action({type:"reminder",title:"Take a walk",date:day,time:"18:30",repeat:"daily"},day);
+out.push(["action intent routes creation but not lookup",c12ActionIntent("Compass, remind me to walk every day at 6:30 PM")==="proposal"&&c12ActionIntent("plan my day")==="proposal"&&c12ActionIntent("schedule")===null&&c12ActionIntent("what can you do?")==="capabilities"]);
+c11Apply(rem);out.push(["approved reminder creates real record",cz().reminders.some(r=>r.title===rem.title&&r.time===rem.time&&r.repeat==="daily")&&c11Conflict(rem,S.tasks,cx().events,cx().memories,cz().reminders)==="Duplicate reminder"]);
+let bad=false;try{c11Action({...rem,repeat:"hourly"},day)}catch{bad=true}out.push(["reject unsupported recurrence",bad]);
 return out;`)();
 for(const [name,passed,error] of results){assert.ok(passed,name+": "+(error||"failed"));console.log("PASS",name)}
 console.log(results.length+" simulated checks passed");
