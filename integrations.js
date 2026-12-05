@@ -63,7 +63,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-c8]"
  });break;
  case "rememberCurrent":if(c8Conn&&confirm("Remember this connection encrypted on this device? It will reopen after your vault is unlocked.")){await c8DeviceWrite(c8Conn);render();toast("Connection remembered.")}break;
  case "disconnect":c8Disconnect();render();break;
- case "reconnect":await c8ReconnectSaved();break;
+ case "reconnect":await c8ReconnectSaved(true);break;
  case "forgetDevice":if(confirm("Forget saved backend credentials and cloud recovery key on this device? Your cloud snapshot and vault remain unchanged.")){c8Disconnect();c8ForgetDevice();render()}break;
  case "chat":case "research":{const web=b.dataset.c8==="research";form(web?"Research a public topic":"Ask external AI",'<label>Question<textarea name="q" maxlength="2000" required></textarea></label><p>Only this question'+(web?"":" and the recent external AI conversation")+' will be sent. Requests may incur charges. Do not enter private records.</p><label><input type="checkbox" name="consent" required> I approve this request.</label>',async d=>{if(!d.has("consent")||S!==state)return;await c8Ask(String(d.get("q")),web);if(S===state)render()});break}
  case "sessionChat":if(c8SessionChat){c8SessionChat=false}else{if(!c8Conn||!c8Flags?.chat)throw Error("Connect AI first");c8SessionChat=confirm("Allow general chat and voice questions to go to the connected AI without individual prompts during this unlocked, visible session? Recent external conversation is included. No other vault records, actions, research or emails are automatically sent. Stop anytime.")}render();break;
