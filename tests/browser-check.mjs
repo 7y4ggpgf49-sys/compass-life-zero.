@@ -34,3 +34,31 @@ c11().pending=[{type:"task",title:"Example task",date:day}];c13RestorePending();
 return out;`)();
 for(const [name,passed,error] of results){assert.ok(passed,name+": "+(error||"failed"));console.log("PASS",name)}
 console.log(results.length+" simulated checks passed");
+
+const commandTests=await new Function("confirm",stub+combined+String.raw`
+return (async()=>{
+ S=init();salt=crypto.getRandomValues(new Uint8Array(16));key=await crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt","decrypt"]);c7Expected=null;
+ const st=S,out=[],future=c14Day(new Date(),1);
+ ci().active=true;
+ await command("Compass, remember my favorite color is blue");
+ out.push(["explicit memory persisted during interview",cx().memories.some(r=>r.text==="my favorite color is blue")]);
+ const v=JSON.parse(localStorage.getItem(K));S=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(v.iv)},key,unb(v.data))));
+ await command("What is my favorite color?");
+ out.push(["memory recall after encrypted reload",S.chat.at(-1).text.includes("blue")]);
+ await command("Compass, create a task to wash my car tomorrow");
+ out.push(["natural-language task persisted",S.tasks.some(t=>t.title==="wash my car"&&t.date===future)]);
+ await command("Remind me to stretch in five minutes");
+ out.push(["relative reminder persisted",cz().reminders.some(r=>r.title==="stretch"&&r.repeat==="once"&&new Date(r.day+"T"+r.time)>new Date())]);
+ await command("Create a reminder for five minutes from now");
+ out.push(["generic relative reminder",cz().reminders.some(r=>r.title==="Check Compass")]);
+ const now=new Date(2026,11,4,12,0,0);
+ out.push(["AM/PM recurring reminder parser",c14Parse("Remind me to walk every day at 6:30 PM",now).time==="18:30"&&c14Parse("Remind me to walk every day at 6:30 PM",now).repeat==="daily"]);
+ const today=date(),time=new Date().toTimeString().slice(0,5);cz().auto.enabled=false;cz().reminders.push({id:"test-due",title:"Test due alert",day:today,time,enabled:true,repeat:"once"});await czTick();out.push(["foreground reminder independent of automation switch",c14Notified.has("test-due|"+today)]);
+ ci().active=false;await command("Plan tomorrow");out.push(["local workflow draft",c11Draft?.actions?.length>0&&c11Draft.actions.every(a=>a.date===future)]);
+ const n=c11Draft.actions.length,before=cx().events.length;await c13RunPlan();out.push(["workflow applies approved records",cx().events.length===before+n&&!c11Draft&&c13().runs.at(-1).count===n]);
+ const saved=JSON.parse(localStorage.getItem(K));const plain=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(saved.iv)},key,unb(saved.data))));out.push(["workflow and reminder survive encrypted persistence",plain.compass.events.length===before+n&&plain.compass.lifePlus.reminders.some(r=>r.title==="stretch")]);
+ return out;
+})();
+`)(()=>true);
+for(const [name,passed] of commandTests){assert.ok(passed,name);console.log("PASS",name)}
+console.log(commandTests.length+" encrypted command-path checks passed");
