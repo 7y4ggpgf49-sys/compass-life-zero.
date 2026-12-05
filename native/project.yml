@@ -12,6 +12,9 @@ targets:
     sources:
       - path: CompassNative.swift
       - path: CompassHealth.swift
+      - path: CompassShortcuts.swift
+    dependencies:
+      - target: CompassWidget
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslife.native
@@ -28,3 +31,19 @@ targets:
 
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Enable optional Compass voice conversations.
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Recognize Compass voice commands when enabled.
+
+  CompassWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: widget/CompassWidget.swift
+    info:
+      path: widget/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.compasslife.native.widget
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
