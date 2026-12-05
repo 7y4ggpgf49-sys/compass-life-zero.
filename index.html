@@ -3,6 +3,9 @@
 @media print{header,nav,button,input,select,textarea,#toast{display:none!important}body,main,.card{background:white!important;color:black!important;border-color:#aaa!important}main{padding:0}.muted,small,.eyebrow{color:#333!important}.card{break-inside:avoid}}
 
 /* Compass compact shell, mobile first */
+#main[data-screen="assistant"][data-assistant-mode="tools"] .c15-chat-shell,#main[data-screen="assistant"][data-assistant-mode="tools"] .c15-chat-shortcuts,#main[data-screen="assistant"][data-assistant-mode="tools"] .c15-pending{display:none}
+#main[data-screen="assistant"][data-assistant-mode="chat"] #c15-assistant-tools{display:none}
+
 :root{--panel:#171717;--line:#34312c}
 body{font-size:15px;line-height:1.45}
 header{padding:calc(8px + env(safe-area-inset-top)) 12px 8px;gap:8px;min-width:0}
