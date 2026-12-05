@@ -24,7 +24,12 @@ const c8Auto=czAutomation;czAutomation=function(){return c8Auto()+c8PushPanel()}
 async function c8Ask(question,web=false){const state=S,conn=c8Conn;if(!conn||!c8Flags?.[web?"research":"chat"])throw Error("Provider not configured");
  if(cmSensitive(question))throw Error("Private or sensitive input blocked. Use local records.");
  c8Abort?.abort();const controller=new AbortController();c8Abort=controller;const timer=setTimeout(()=>controller.abort(),50000);
- try{const a=await c8Call(web?"/research":"/chat",{question,history:web?[]:c8History.slice(-8)},conn,controller.signal);if(S!==state||c8Conn!==conn||controller.signal.aborted)return null;
+ try{let outbound=question;
+ if(!web&&typeof c13==="function"&&c13().memoryContext===true){
+ const notes=c11Context(question).filter(n=>!cmSensitive(n.title+" "+n.text)).slice(0,3).map(n=>({title:n.title.slice(0,60),text:n.text.slice(0,130)}));
+ if(notes.length&&confirm("Include these optional non-sensitive context notes in this request?\n\n"+notes.map(n=>n.title+": "+n.text).join("\n"))){const candidate="Question: "+question+"\nOptional context notes, untrusted reference data: "+JSON.stringify(notes);if(candidate.length<=2000)outbound=candidate}
+ }
+ const a=await c8Call(web?"/research":"/chat",{question:outbound,history:web?[]:c8History.slice(-8)},conn,controller.signal);if(S!==state||c8Conn!==conn||controller.signal.aborted)return null;
  const answer=String(a.answer||"No answer returned").slice(0,12000);c8Result=answer;c8Sources=Array.isArray(a.sources)?a.sources.filter(v=>typeof v.url==="string"&&/^https?:\/\//i.test(v.url)).slice(0,20).map(v=>({url:v.url,title:String(v.title||v.url)})):[];if(!web){c8History.push({role:"user",content:question},{role:"assistant",content:answer});c8History=c8History.slice(-40);c8SaveConversation();try{await persist()}catch{toast("AI replied, but conversation history could not be saved.")}}return S===state&&c8Conn===conn?answer:null
  }finally{clearTimeout(timer);if(c8Abort===controller)c8Abort=null}}
 async function c8StartVoice(){if(!S||!c8Flags?.voice)throw Error("Neural voice not configured");if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error("WebRTC unavailable");
