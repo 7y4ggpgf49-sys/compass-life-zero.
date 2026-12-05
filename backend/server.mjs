@@ -1,7 +1,7 @@
 import http from "node:http";
 import {createLimiter,validOrigin} from "./guard.mjs";
 import {groqChat} from "./groq.mjs";
-import {providerFlags,publicSearch,createGmail,mailFingerprint} from "./world.mjs";
+import {providerFlags,publicSearch,scholarlySearch,createGmail,mailFingerprint} from "./world.mjs";
 import {readFileSync,writeFileSync,renameSync,mkdirSync} from "node:fs";
 import {resolve,dirname} from "node:path";
 import {createHash,randomBytes,createCipheriv,createDecipheriv,timingSafeEqual,randomUUID} from "node:crypto";
@@ -71,6 +71,7 @@ async function route(path,b){switch(path){
  case "/vault/delete":if(!cloud?.delete)throw err("Vault deletion unavailable",503);return cloud.delete(b);
  case "/diagnostics":return {ai:aiDiagnostic,groqRemaining:Math.max(0,60-(state.usage[today()+":groq"]||0)),gmail:world.gmail,calendar:calendarEnabled,bank,push,paid,serverTime:new Date().toISOString()};
  case "/gmail/check":if(!world.gmail)throw err("Gmail authorization not configured",503);await use("gmail-read",30);return gmail.check();
+ case "/research/scholarly":if(!flag("ENABLE_PUBLIC_RESEARCH"))throw err("Public research disabled",503);await use("public-search",20);return scholarlySearch(b.question);
  case "/chat":return chat(b);case "/research":if(world.publicResearch||world.webSearch){await use("public-search",20);return publicSearch(b.question)}return chat(b,true);case "/voice":return rtc(b);
  case "/gmail/inbox":if(!world.gmail)throw err("Gmail disabled",503);await use("gmail-read",30);return {messages:await gmail.inbox()};
  case "/gmail/read":if(!world.gmail)throw err("Gmail disabled",503);await use("gmail-read",30);return gmail.read(b);
