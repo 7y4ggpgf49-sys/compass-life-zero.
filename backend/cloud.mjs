@@ -7,19 +7,16 @@ const flag=k=>E[k]==="true";
 export const cloudEnabled=flag("ENABLE_CLOUD_VAULT")&&!!E.DATABASE_URL&&/^[a-zA-Z0-9_-]{20,100}$/.test(E.CLOUD_VAULT_ID||"");
 export const calendarEnabled=flag("ENABLE_CALENDAR")&&!!E.GOOGLE_CALENDAR_ID&&!!E.GOOGLE_CLIENT_ID&&!!E.GOOGLE_CLIENT_SECRET&&!!E.GOOGLE_REFRESH_TOKEN;
 const pool=cloudEnabled?new Pool({connectionString:E.DATABASE_URL,max:3,connectionTimeoutMillis:5000,statement_timeout:8000,ssl:{rejectUnauthorized:true}}):null;
-function b64ok(s,min,max){return typeof s==="string"&&s.length>=min&&s.length<=max&&s.length%4===0&&/^[A-Za-z0-9+/]+={0,2}$/.test(s)}
-export function validEnvelope(raw){
- if(typeof raw!=="string"||raw.length>4300000)return false;
- try{const a=JSON.parse(raw);return a.v===1&&Object.keys(a).sort().join(",")==="data,iv,salt,v"&&b64ok(a.salt,24,24)&&Buffer.from(a.salt,"base64").length===16&&b64ok(a.iv,16,16)&&Buffer.from(a.iv,"base64").length===12&&b64ok(a.data,24,4300000)&&Buffer.from(a.data,"base64").length>=16}catch{return false}
-}
+export function validEnvelope(e){return !!e&&e.v===1&&typeof e.iv==="string"&&/^[A-Za-z0-9+/]{16}$/.test(e.iv)&&typeof e.data==="string"&&e.data.length>=24&&e.data.length<=2000000&&/^[A-Za-z0-9+/]+={0,2}$/.test(e.data)&&e.data.length%4===0&&Object.keys(e).length===3}
 function needCloud(){if(!pool)throw error("Cloud vault is not configured",503)}
 function revision(n){return Number.isSafeInteger(n)&&n>=0}
-async function getVault(){needCloud();const {rows}=await pool.query("SELECT revision, encrypted_blob, updated_at FROM compass_private.vault WHERE vault_id=$1",[E.CLOUD_VAULT_ID]);const a=rows[0];return a?{revision:Number(a.revision),blob:a.encrypted_blob,updatedAt:a.updated_at}:{revision:0,blob:null,updatedAt:null}}
-async function putVault(b){needCloud();if(!revision(b.expected)||!validEnvelope(b.blob))throw error("Invalid vault snapshot");const p=[E.CLOUD_VAULT_ID,b.blob,b.expected];
+async function getVault(){needCloud();const {rows}=await pool.query("SELECT revision, encrypted_blob, updated_at FROM compass_private.vault WHERE vault_id=$1",[E.CLOUD_VAULT_ID]);const a=rows[0];return a?{revision:Number(a.revision),envelope:a.encrypted_blob===null?null:JSON.parse(a.encrypted_blob),updated:a.updated_at}:{revision:0,envelope:null,updated:null}}
+async function putVault(b){needCloud();if(!revision(b.expected)||!validEnvelope(b.envelope))throw error("Invalid encrypted snapshot");const p=[E.CLOUD_VAULT_ID,JSON.stringify(b.envelope),b.expected];
  const q=b.expected===0?"INSERT INTO compass_private.vault(vault_id,encrypted_blob,revision) VALUES ($1,$2,1) ON CONFLICT DO NOTHING RETURNING revision,updated_at":"UPDATE compass_private.vault SET encrypted_blob=$2,revision=revision+1,updated_at=now() WHERE vault_id=$1 AND revision=$3 RETURNING revision,updated_at";
- const {rows}=await pool.query(q,b.expected===0?p.slice(0,2):p);if(!rows.length)throw error("Cloud revision changed. Fetch and review before replacing.",409);return {revision:Number(rows[0].revision),updatedAt:rows[0].updated_at}
+ const {rows}=await pool.query(q,b.expected===0?p.slice(0,2):p);if(!rows.length)throw error("Cloud revision changed. Fetch and review before replacing.",409);return {revision:Number(rows[0].revision),updated:rows[0].updated_at}
 }
-async function deleteVault(b){needCloud();if(!revision(b.expected)||b.expected===0||b.confirm!=="DELETE CLOUD SNAPSHOT")throw error("Deletion confirmation required");const {rowCount}=await pool.query("DELETE FROM compass_private.vault WHERE vault_id=$1 AND revision=$2",[E.CLOUD_VAULT_ID,b.expected]);if(!rowCount)throw error("Cloud revision changed",409);return {deleted:true}}
+async function deleteVault(b){needCloud();if(!revision(b.expected)||b.expected===0||b.confirm!=="DELETE CLOUD SNAPSHOT")throw error("Deletion confirmation required");const {rows}=await pool.query("UPDATE compass_private.vault SET encrypted_blob=NULL,revision=revision+1,updated_at=now() WHERE vault_id=$1 AND revision=$2 RETURNING revision",[E.CLOUD_VAULT_ID,b.expected]);if(!rows.length)throw error("Cloud revision changed",409);return {deleted:true,revision:Number(rows[0].revision)}}
+export const postgresVault=cloudEnabled?{read:getVault,write:(expected,envelope)=>putVault({expected,envelope}),delete:deleteVault}:null;
 async function request(url,opts){const r=await fetch(url,{...opts,redirect:"error",signal:AbortSignal.timeout(20000)});if(!r.ok)throw error("Calendar provider rejected request ("+r.status+")",502);return r}
 let access=null;
 async function googleToken(){if(!calendarEnabled)throw error("Google Calendar is not configured",503);if(access&&access.exp>Date.now()+60000)return access.token;
@@ -41,7 +38,7 @@ async function publishCalendar(b){if(!flag("ENABLE_CALENDAR_WRITE"))throw error(
  const a=await r.json();return {id:a.id,created:true}
 }
 export async function extraRoute(path,b){
- switch(path){case "/cloud/get":return getVault();case "/cloud/put":return putVault(b);case "/cloud/delete":return deleteVault(b);
+ switch(path){
  case "/calendar/records":if(!calendarEnabled)throw error("Calendar disabled",503);return cache;
  case "/calendar/refresh":return refreshCalendar();
  case "/calendar/publish":return publishCalendar(b);
