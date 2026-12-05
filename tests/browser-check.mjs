@@ -3,8 +3,9 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
-const html=read("index.html"),body=html.match(/<script>([\s\S]*?)<\/script>/)[1],scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js"];
+const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js"];
 for(const p of scripts)assert.ok(html.includes('src="'+p+'"'),p);
+assert.ok(html.includes('src="core.js"')&&html.includes("Content-Security-Policy")&&!/<script>/.test(html));
 const combined=[body,...scripts.map(read)].join("\n");
 new Function(combined);new Function(read("sw.js"));
 const stub=String.raw`
@@ -36,6 +37,15 @@ out.push(["assistant restores text composer",assistant().includes('id="chat-form
 out.push(["searchable directory includes every module",c15SearchEntries().filter(v=>v.module).length===Object.keys(modules).length&&more().includes('id="c15-tool-search"')]);
 S.chat=Array.from({length:50},(_,i)=>({role:"you",text:"fixture "+i}));out.push(["chat history initially bounded",!assistant().includes("fixture 0</div>")&&assistant().includes("fixture 49</div>")&&assistant().includes("Load earlier messages (38)")]);
 S.chat=[];
+out.push(["agent controls present",settings().includes("Connection diagnostics")&&settings().includes("Google account authorization")&&settings().includes("Security readiness")&&assistant().includes("Reusable workflows")&&assistant().includes("Scholarly research")&&cxMemory().includes("Search long-term memory")&&czAutomation().includes("Recurring background alerts")&&cash().includes("Financial monitoring")]);
+out.push(["flexible command normalization",c16Normalize("Could you put wash my car on my to-do list tomorrow?")==="Create a task to wash my car tomorrow?"&&c16Normalize("I need you to create a task to stretch")==="create a task to stretch"]);
+out.push(["memory recognizes spelling variants",c16Rank([{title:"Preference",text:"My favorite color is blue"}],"favourite colour").length===1]);
+out.push(["proactive suggestions opt in",c16Suggestion()===""]);
+const fixtureDay="2027-01-01",busy=c16BusyEvents([],[{start:new Date(fixtureDay+"T09:00").toISOString(),end:new Date(fixtureDay+"T10:00").toISOString()}],fixtureDay);
+out.push(["connected calendar busy blocks",busy[0]?.time==="09:00"&&busy[0]?.minutes===60]);
+out.push(["daily push batch bounded",c16ReminderDates({day:fixtureDay,time:"10:00",repeat:"daily",enabled:true},new Date(fixtureDay+"T08:00")).length===14]);
+out.push(["weekly push respects weekday",c16ReminderDates({day:fixtureDay,time:"10:00",repeat:"weekly",enabled:true},new Date(fixtureDay+"T08:00")).every(t=>new Date(t).getDay()===5)]);
+let blocked=false;try{c16Preflight([{type:"event",title:"One",date:fixtureDay,time:"09:00",minutes:30},{type:"event",title:"Two",date:fixtureDay,time:"09:15",minutes:30}])}catch{blocked=true}out.push(["workflow preflight blocks internal conflicts",blocked]);
 return out;`)();
 for(const [name,passed,error] of results){assert.ok(passed,name+": "+(error||"failed"));console.log("PASS",name)}
 console.log(results.length+" simulated checks passed");
