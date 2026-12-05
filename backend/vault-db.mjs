@@ -12,6 +12,7 @@ export function openVaultDB(path){
  function write(expected,envelope){if(!Number.isSafeInteger(expected)||expected<0||!validEnvelope(envelope))throw fail("Invalid encrypted snapshot",400);
  db.exec("BEGIN IMMEDIATE");try{const old=read();if(old.revision!==expected)throw fail("Cloud revision changed. Review the remote snapshot before retrying.",409);
  const updated=new Date().toISOString(),revision=expected+1;put.run(revision,JSON.stringify(envelope),updated);db.exec("COMMIT");return {revision,updated}}catch(e){db.exec("ROLLBACK");throw e}}
- return {read,write,close:()=>db.close()};
+ function remove(b){if(!b||b.confirm!=="DELETE CLOUD SNAPSHOT"||!Number.isSafeInteger(b.expected)||b.expected<1)throw fail("Deletion confirmation required",400);db.exec("BEGIN IMMEDIATE");try{const old=read();if(old.revision!==b.expected)throw fail("Cloud revision changed",409);const revision=b.expected+1,updated=new Date().toISOString();put.run(revision,"null",updated);db.exec("COMMIT");return {deleted:true,revision}}catch(e){db.exec("ROLLBACK");throw e}}
+ return {read,write,delete:remove,close:()=>db.close()};
 }
 export function validEnvelope(e){return !!e&&e.v===1&&typeof e.iv==="string"&&/^[A-Za-z0-9+/]{16}$/.test(e.iv)&&typeof e.data==="string"&&e.data.length>=24&&e.data.length<=2000000&&/^[A-Za-z0-9+/]+={0,2}$/.test(e.data)&&e.data.length%4===0&&Object.keys(e).length===3}
