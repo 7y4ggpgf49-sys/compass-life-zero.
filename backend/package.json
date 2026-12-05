@@ -7,8 +7,8 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.mjs",
-    "check": "node --check server.mjs && node --check cloud.mjs && node --check vault-db.mjs",
-    "test": "node --test vault-db.test.mjs"
+    "check": "node --check server.mjs && node --check cloud.mjs && node --check vault-db.mjs && node --check guard.mjs",
+    "test": "node --test *.test.mjs"
   },
   "dependencies": {
     "web-push": "3.6.7",
