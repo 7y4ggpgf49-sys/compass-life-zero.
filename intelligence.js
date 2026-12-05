@@ -74,6 +74,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-c11]
 function c12ActionIntent(raw){
  const t=String(raw).trim().replace(/^(?:hey\s+)?compass[,: ]+/i,"");
  if(/^(?:what can you do|introduce yourself|who are you|what are your capabilities)[?.!]*$/i.test(t))return "capabilities";
+ if(/^(?:schedule|calendar|my schedule)[?.!]*$/i.test(t))return null;
  if(/^(?:plan my (?:day|morning|evening|week)|(?:create|make|build|organize|plan) (?:me )?(?:a |my |the )?(?:schedule|calendar|itinerary|action plan|task list|to-do list|todo list)\b|(?:schedule|book time for|block time for|set (?:a |an )?(?:reminder|appointment)|remind me (?:to|at|on|every))\b)/i.test(t))return "proposal";
  return null;
 }
