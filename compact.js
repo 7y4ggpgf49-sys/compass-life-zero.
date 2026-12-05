@@ -1,0 +1,118 @@
+/* Compass compact UI. Existing views and actions remain available. */
+let c15FullHome=false,c15ChatCount=12,c15LastPage="",c15LastChat=-1,c15DraftText="";
+const c15Opened=new Set();
+const c15Routes=[
+ ["assistant","Chat & AI","Conversation, voice, research, email, workflows","✧"],
+ ["planner","Planner","Calendar, appointments, daily routines, schedule","◷"],
+ ["goals","Tasks & goals","Priorities, quests, responsibilities, targets","◎"],
+ ["automation","Reminders","Alerts, notifications, accountability, workflows","!"],
+ ["money","Money","Budget, bills, spending, banking, debt, credit","$"],
+ ["healthplus","Health & fitness","Boxing, workout, training, nutrition, sleep, Apple Health","+"],
+ ["log","Daily log","Journal, check-in, activity history, entries","≡"],
+ ["memory","Memory","Saved facts, preferences, search records","▤"],
+ ["lifeplus","Life management","Career, projects, housing, vehicle, documents","▣"],
+ ["insights","Insights","Reports, metrics, analytics, weekly review","▥"],
+ ["profile","Profile","Onboarding, interview, personal preferences","○"],
+ ["growth","Faith & principles","Scripture, reflection, learning, values","◇"],
+ ["progression","Progress","XP, skill trees, achievements","↗"],
+ ["imports","Import & export","CSV, backups, Apple Health files","⇄"],
+ ["alerts","Daily alerts","Targets, check-in, warnings","!"],
+ ["settings","Settings","Connection, Groq, cloud sync, security, voice, privacy, backup","⚙"]
+];
+const c15Nav=[["home","⌂","Home"],["assistant","✧","Chat"],["planner","◷","Plan"],["money","$","Money"],["more","▦","Tools"]];
+function c15Button(page,label,icon){return '<button class="c15-shortcut" data-page="'+esc(page)+'"><span aria-hidden="true">'+esc(icon)+'</span>'+esc(label)+'</button>'}
+function c15VoiceBar(){
+ return '<div class="c15-voice"><button class="primary" data-cv="'+(cvActive?'stop':'listen')+'">'+(cvActive?'Stop voice':'Start voice')+'</button><button data-c5="interrupt" aria-label="Interrupt and listen">Interrupt</button><span id="cv-status" role="status">'+esc(cvMessage)+'</span><span id="c5-partial" aria-live="polite">'+esc(c5Partial)+'</span></div>'
+}
+function c15Pending(){
+ const a=c11Draft?.actions||[];if(!a.length)return "";
+ return '<section class="card c15-pending"><div class="row"><h2>Review '+a.length+' proposed actions</h2><button class="primary small" data-c13="runPlan">Apply all</button></div>'+a.map((v,i)=>'<div class="list"><p>'+esc(c11Describe(v))+'</p><button class="small" data-c11="approve" data-index="'+i+'">Approve</button> <button class="small" data-c11="reject" data-index="'+i+'">Dismiss</button></div>').join("")+'</section>';
+}
+const c15OldHome=home;
+home=function(){
+ if(c15FullHome)return '<div class="c15-topline"><button data-c15="compactHome">Compact dashboard</button></div>'+c15OldHome();
+ const f=finance(),day=date(),x=cx(),today=S.tasks.filter(t=>!t.done&&t.date<=day),events=x.events.filter(e=>e.day===day).sort((a,b)=>a.time.localeCompare(b.time)),pending=cz().reminders.filter(r=>r.enabled!==false);
+ const hour=new Date().getHours(),hello=hour<12?"Good morning":hour<18?"Good afternoon":"Good evening";
+ return '<p class="eyebrow">'+esc(new Date().toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"}))+'</p><div class="row c15-welcome"><h1>'+hello+', Zero.</h1><button class="small" data-act="brief">Briefing</button></div>'+
+ '<div class="card c15-ask"><div class="row"><div><h2>Compass</h2><small>'+esc(c8Flags?.chat?c8Flags.chatProvider+" connected":"Local tools ready")+'</small></div><button class="primary" data-page="assistant">Open chat</button></div>'+c15VoiceBar()+'</div>'+
+ '<div class="grid c15-stats">'+metric("Safe spend",f.safe===null?"Not set":money(f.safe),"Recorded estimate")+metric("Water",total("water")+" / "+S.settings.water+" oz","Today")+metric("Protein",total("meal")+" / "+S.settings.protein+" g","Today")+metric("Open tasks",today.length,"Due today or earlier")+'</div>'+
+ '<div class="c15-shortcuts">'+c15Button("planner","Planner","◷")+c15Button("goals","Tasks","◎")+c15Button("automation","Reminders","!")+c15Button("memory","Memory","▤")+'</div>'+
+ '<div class="card"><div class="row"><h2>Today</h2><button class="small" data-act="task">+ Task</button></div>'+today.slice(0,3).map(t=>'<div class="list row"><input class="check" type="checkbox" data-task="'+esc(t.id)+'" aria-label="Complete '+esc(t.title)+'"><span class="c15-grow">'+esc(t.title)+'</span></div>').join("")+events.slice(0,2).map(e=>'<div class="list row"><small>'+esc(e.time)+'</small><span class="c15-grow">'+esc(e.title)+'</span></div>').join("")+(!today.length&&!events.length?'<p class="muted">No due tasks or events.</p>':'')+'<button class="small" data-page="planner">View schedule</button> <button class="small" data-page="goals">All tasks</button></div>'+
+ '<div class="card"><div class="row"><h2>Quick log</h2><button class="small" data-page="log">History</button></div>'+quick(["water","meal","expense","workout","sleep","mood"])+'</div>'+
+ (pending.length?'<button class="c15-wide" data-page="automation">'+pending.length+' active reminder'+(pending.length===1?'':'s')+'</button>':'')+
+ (c11Draft?.actions?.length?'<button class="c15-wide primary" data-page="assistant">Review pending actions</button>':'')+
+ '<div class="row c15-footer"><button class="small" data-c11="review">Accountability</button><button class="small" data-c15="fullHome">Expanded dashboard</button></div>';
+};
+const c15OldAssistant=assistant;
+function c15AssistantTools(){
+ const html=c15OldAssistant(),start=html.indexOf('<div class="card"><h2>Assistant mode</h2>');
+ return start>=0?html.slice(start):html;
+}
+assistant=function(){
+ const total=S.chat.length,visible=S.chat.slice(-c15ChatCount);
+ return '<div class="row c15-chat-title"><div><p class="eyebrow">COMPASS ASSISTANT</p><h1>Chat</h1></div><button data-c15="assistantTools">Tools</button></div>'+
+ '<div class="c15-chat-shell"><div class="c15-chat-status"><span>'+esc(c8Flags?.chat?c8Flags.chatProvider+" connected":"Local mode")+'</span><button class="small" data-c8="sessionChat">'+(c8SessionChat?"Stop AI session":"Enable AI session")+'</button></div>'+
+ '<div id="c15-messages" class="c15-messages" role="log" aria-label="Conversation" aria-live="off">'+(total>visible.length?'<button class="c15-wide small" data-c15="older">Load earlier messages ('+(total-visible.length)+')</button>':'')+
+ (visible.length?visible.map(c=>'<div class="chat '+(c.role==="you"?"me":"")+'"><small>'+esc(c.role==="you"?"You":"Compass")+'</small><div>'+esc(c.text)+'</div></div>').join(""):'<p class="muted c15-empty">Ask a question, create a task, or tell Compass something to remember.</p>')+'</div>'+
+ '<form id="chat-form" class="c15-composer"><input id="chat-input" aria-label="Message Compass" maxlength="2000" required placeholder="Message Compass…" autocomplete="off"><button class="primary" aria-label="Send message">Send</button></form>'+c15VoiceBar()+'</div>'+
+ c15Pending()+
+ '<div class="c15-shortcuts">'+c15Button("goals","Tasks","◎")+c15Button("memory","Memory","▤")+'<button class="c15-shortcut" data-c8="research"><span aria-hidden="true">⌕</span>Research</button><button class="c15-shortcut" data-c13="draft"><span aria-hidden="true">✉</span>Email draft</button></div>'+
+ '<details id="c15-assistant-tools" class="c15-disclosure" data-c15-disclosure="assistant-tools"><summary>All assistant tools</summary><div class="c15-fold-body">'+c15AssistantTools()+'</div></details>';
+};
+function c15SearchEntries(){
+ const modulesList=Object.entries(modules).map(([k,v])=>({key:k,label:v[0],keywords:v[0]+" log track record",icon:v[1],module:true}));
+ return [...c15Routes.map(([key,label,keywords,icon])=>({key,label,keywords,icon,module:false})),...modulesList];
+}
+function c15EntryButton(v){return '<button class="c15-tool" '+(v.module?'data-module':'data-page')+'="'+esc(v.key)+'" data-c15-search="'+esc((v.label+" "+v.key+" "+v.keywords).toLowerCase())+'"><span class="c15-tool-icon" aria-hidden="true">'+esc(v.icon)+'</span><span>'+esc(v.label)+'</span><span aria-hidden="true" class="c15-chevron">›</span></button>'}
+const c15OldMore=more;
+more=function(){
+ const entries=c15SearchEntries();
+ return '<p class="eyebrow">COMMAND CENTER</p><h1>Tools</h1><label class="c15-search-label">Find a tool<input type="search" id="c15-tool-search" placeholder="Search email, banking, fitness…" autocomplete="off"></label><div id="c15-tool-empty" hidden class="muted">No matching tools.</div>'+
+ '<div class="c15-tool-list" id="c15-tool-list">'+entries.filter(v=>!v.module).map(c15EntryButton).join("")+'</div>'+
+ '<details class="c15-disclosure" id="c15-modules" data-c15-disclosure="modules"><summary>All personal logs · '+Object.keys(modules).length+'</summary><div class="c15-tool-list">'+entries.filter(v=>v.module).map(c15EntryButton).join("")+'</div></details>';
+};
+function c15FolderTitle(el,i){const heading=el.querySelector("h2,h3,.eyebrow");return (heading?.textContent||"Details "+i).trim().slice(0,100)}
+function c15FoldCards(root,scope,keep=0){
+ if(!root?.children||typeof document.createElement!=="function")return;
+ let n=0;for(const el of Array.from(root.children)){
+  if(!el.classList?.contains("card"))continue;
+  if(n++<keep)continue;
+  const label=c15FolderTitle(el,n),id=scope+":"+n+":"+label;
+  const d=document.createElement("details");d.className="c15-disclosure c15-card-fold";d.dataset.c15Disclosure=id;d.open=c15Opened.has(id);
+  const summary=document.createElement("summary");summary.textContent=label;d.appendChild(summary);
+  el.before(d);d.appendChild(el);
+ }
+}
+function c15Attach(){
+ const root=$("main");if(!root?.querySelectorAll)return;
+ if(page==="assistant"){const p=$("c15-assistant-tools");if(p)c15FoldCards(p.querySelector(".c15-fold-body"),"assistant",0)}
+ else if(!["home","more"].includes(page)&&!page.startsWith("module:")){
+  c15FoldCards(root,page,["settings","automation","memory","lifeplus","healthplus"].includes(page)?0:1);
+ }
+ for(const d of root.querySelectorAll("details[data-c15-disclosure]")){
+  if(c15Opened.has(d.dataset.c15Disclosure))d.open=true;
+  d.addEventListener("toggle",()=>{if(!d.isConnected)return;if(d.open)c15Opened.add(d.dataset.c15Disclosure);else c15Opened.delete(d.dataset.c15Disclosure)});
+ }
+ if(page==="more"){
+  const search=$("c15-tool-search"),mods=$("c15-modules"),empty=$("c15-tool-empty");
+  search?.addEventListener("input",()=>{const words=search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);let found=0,moduleFound=0;for(const b of root.querySelectorAll("[data-c15-search]")){const match=words.every(w=>b.dataset.c15Search.includes(w));b.hidden=!match;if(match){found++;if(b.hasAttribute("data-module"))moduleFound++}}if(mods&&words.length){mods.open=moduleFound>0;mods.hidden=moduleFound===0}else if(mods){mods.hidden=false;mods.open=c15Opened.has("modules")}if(empty)empty.hidden=found>0});
+ }
+ if(page==="assistant"){
+  const input=$("chat-input"),log=$("c15-messages");
+  if(input){input.value=c15DraftText;input.addEventListener("input",()=>{c15DraftText=input.value});const f=$("chat-form");if(f)f.onsubmit=async e=>{e.preventDefault();const value=input.value.trim();if(!value)return;c15DraftText="";input.value="";try{await command(value)}catch{toast("Message not saved. Try again.")}}}
+  if(log&&c15LastPage!=="assistant"||log&&c15LastChat!==S.chat.length)log.scrollTop=log.scrollHeight;
+ }
+}
+const c15OriginalRender=render;
+render=function(){
+ if(!S)return;
+ const oldLog=$("c15-messages"),previousTop=oldLog?.scrollTop;
+ c15OriginalRender();const root=$("main"),nav=$("nav");
+ if(root?.dataset)root.dataset.screen=page;
+ if(nav)nav.innerHTML=c15Nav.map(([p,icon,label])=>'<button data-page="'+p+'" class="'+(page===p?"active":"")+'" '+(page===p?'aria-current="page"':'')+' aria-label="'+label+'"><b aria-hidden="true">'+icon+'</b>'+label+'</button>').join("");
+ c15Attach();
+ const log=$("c15-messages");if(log&&page==="assistant"&&c15LastPage==="assistant"&&c15LastChat===S.chat.length&&Number.isFinite(previousTop))log.scrollTop=previousTop;
+ c15LastChat=S.chat.length;c15LastPage=page;
+};
+const c15OriginalDisconnect=c8Disconnect;c8Disconnect=function(){c15DraftText="";c15Opened.clear();c15ChatCount=12;c15FullHome=false;c15LastPage="";c15LastChat=-1;return c15OriginalDisconnect()};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-c15]");if(!S||!b)return;switch(b.dataset.c15){case "fullHome":c15FullHome=true;render();break;case "compactHome":c15FullHome=false;render();scrollTo(0,0);break;case "older":{const log=$("c15-messages"),height=log?.scrollHeight||0,top=log?.scrollTop||0;c15ChatCount+=20;render();const next=$("c15-messages");if(next)next.scrollTop=top+next.scrollHeight-height;break}case "assistantTools":{const d=$("c15-assistant-tools");if(d){d.open=true;d.scrollIntoView({block:"start",behavior:"smooth"})}break}}});
