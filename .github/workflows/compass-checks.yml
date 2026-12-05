@@ -37,3 +37,4 @@ jobs:
         with:
           node-version: '22'
       - run: node tests/browser-check.mjs
+      - run: node --test tests/device-connection.test.mjs
