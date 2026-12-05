@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
-const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js"];
+const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js"];
 for(const p of scripts)assert.ok(html.includes('src="'+p+'"'),p);
 assert.ok(html.includes('src="core.js"')&&html.includes("Content-Security-Policy")&&!/<script>/.test(html));
 const combined=[body,...scripts.map(read)].join("\n");
@@ -46,6 +46,17 @@ out.push(["connected calendar busy blocks",busy[0]?.time==="09:00"&&busy[0]?.min
 out.push(["daily push batch bounded",c16ReminderDates({day:fixtureDay,time:"10:00",repeat:"daily",enabled:true},new Date(fixtureDay+"T08:00")).length===14]);
 out.push(["weekly push respects weekday",c16ReminderDates({day:fixtureDay,time:"10:00",repeat:"weekly",enabled:true},new Date(fixtureDay+"T08:00")).every(t=>new Date(t).getDay()===5)]);
 let blocked=false;try{c16Preflight([{type:"event",title:"One",date:fixtureDay,time:"09:00",minutes:30},{type:"event",title:"Two",date:fixtureDay,time:"09:15",minutes:30}])}catch{blocked=true}out.push(["workflow preflight blocks internal conflicts",blocked]);
+
+out.push(["independence screens",settings().includes("Permissions center")&&settings().includes("Google activation guide")&&czAutomation().includes("Agent task queue")&&cxPlanner().includes("Adaptive scheduling")&&cxMemory().includes("Memory consolidation")&&assistant().includes("Saved iPhone Shortcuts")&&assistant().includes("Decision assistant")]);
+out.push(["local tool selection",c18Tool("Can you plan for tomorrow?")?.tool==="plan"&&c18Tool("Queue a day plan for tomorrow")?.tool==="queuePlan"&&c18Tool("Morning briefing")?.tool==="briefing"]);
+out.push(["no implicit destructive tool",c18Tool("Don't plan tomorrow")===null&&!c18Candidate("Send a message to someone")]);
+let invalidTool=false;try{c18ValidateProposal('{"tool":"send_email","to":"example"}',date())}catch{invalidTool=true}
+out.push(["reject unsupported model tool",invalidTool]);
+out.push(["permissions route mapping",c18Scope("/gmail/send")==="gmail"&&c18Scope("/vault/write")==="cloud"&&c18Scope("/status")===null]);
+out.push(["model routing and auto queue are opt-in",!c18().modelRouter&&!c18().autoQueue]);
+out.push(["exact memory duplicate groups",c18DuplicateGroups([{text:"My color is blue"},{text:"my color is blue."},{text:"My color is red"}]).length===1]);
+const rr=c18RankDecision(["A","B"],[{name:"Cost",weight:10},{name:"Time",weight:2},{name:"Alignment",weight:3}],[[9,2,5],[3,10,5]]);
+out.push(["decision scoring",rr[0].name==="A"&&rr[0].score>rr[1].score]);
 return out;`)();
 for(const [name,passed,error] of results){assert.ok(passed,name+": "+(error||"failed"));console.log("PASS",name)}
 console.log(results.length+" simulated checks passed");
@@ -83,6 +94,21 @@ return (async()=>{
  out.push(["planning leaves specific appointments and negations alone",c17PlanningIntent("Schedule a dentist appointment tomorrow")===null&&c17PlanningIntent("Don't plan tomorrow")===null]);c8Call=originalCall;
  const n=c11Draft.actions.length,before=cx().events.length;await c13RunPlan();out.push(["workflow applies approved records",cx().events.length===before+n&&!c11Draft&&c13().runs.at(-1).count===n]);
  const saved=JSON.parse(localStorage.getItem(K));const plain=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(saved.iv)},key,unb(saved.data))));out.push(["workflow and reminder survive encrypted persistence",plain.compass.events.length===before+n&&plain.compass.lifePlus.reminders.some(r=>r.title==="stretch")]);
+
+ const queuedDay=c7DayOffset(date(),2);
+ const j=c18QueueAdd(queuedDay);
+ c18().rules.push({id:"weekly",weekday:new Date(queuedDay+"T12:00:00").getDay(),start:"08:00",end:"12:00"});
+ c18QueuePrepare(j);
+ out.push(["queue draft avoids reserved weekly hours",j.status==="ready"&&j.actions.every(a=>a.time>="12:00")]);
+ const pre=cx().events.length;await c18ApplyJob(j);
+ out.push(["approved queue execution verified",j.status==="complete"&&j.progress===j.actions.length&&cx().events.length===pre+j.actions.length&&c18().receipts.at(-1).jobId===j.id]);
+ let doubleBlocked=false;try{await c18ApplyJob(j)}catch{doubleBlocked=true}out.push(["queue prevents repeat execution",doubleBlocked&&cx().events.length===pre+j.actions.length]);
+ cx().memories.push({id:"duplicateA",title:"Sample",text:"My example is green",day:date()},{id:"duplicateB",title:"Sample",text:"My example is green",day:date()});
+ out.push(["duplicate consolidation reversible",c18Consolidate()===1&&c18().archive.some(m=>m.id==="duplicateA")&&cx().memories.some(m=>m.id==="duplicateB")]);
+ c18().permissions.ai=false;let paused=false;try{await c8Call("/chat",{question:"test"})}catch(e){paused=/paused/.test(e.message)}out.push(["permission blocks AI before network",paused]);delete c18().permissions.ai;
+ await command("Morning briefing");out.push(["local morning briefing",S.chat.at(-1).text.startsWith("Morning briefing:")]);
+ await command("What did we just discuss?");out.push(["saved conversation context",S.chat.at(-1).text.includes("Morning briefing")]);
+ await persist();const encrypted=JSON.parse(localStorage.getItem(K));const reopened=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(encrypted.iv)},key,unb(encrypted.data))));out.push(["queue progress survives encrypted reload",reopened.compass.independence.queue.find(q=>q.id===j.id).status==="complete"]);
  return out;
 })();
 `)(()=>true);
