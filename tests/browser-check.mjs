@@ -34,7 +34,7 @@ c11().pending=[{type:"task",title:"Example task",date:day}];c13RestorePending();
 out.push(["compact home keeps quick navigation",home().includes("Open chat")&&home().includes('data-page="automation"')&&home().includes('data-c15="fullHome"')]);
 out.push(["assistant restores text composer",assistant().includes('id="chat-form"')&&assistant().includes('id="chat-input"')&&assistant().includes('id="c15-messages"')]);
 out.push(["searchable directory includes every module",c15SearchEntries().filter(v=>v.module).length===Object.keys(modules).length&&more().includes('id="c15-tool-search"')]);
-S.chat=Array.from({length:50},(_,i)=>({role:"you",text:"fixture "+i}));out.push(["chat history initially bounded",!assistant().includes("fixture 0</div>")&&assistant().includes("fixture 49</div>")&&assistant().includes("Load earlier messages (38)"));
+S.chat=Array.from({length:50},(_,i)=>({role:"you",text:"fixture "+i}));out.push(["chat history initially bounded",!assistant().includes("fixture 0</div>")&&assistant().includes("fixture 49</div>")&&assistant().includes("Load earlier messages (38)")]);
 S.chat=[];
 return out;`)();
 for(const [name,passed,error] of results){assert.ok(passed,name+": "+(error||"failed"));console.log("PASS",name)}
