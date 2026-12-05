@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 import LocalAuthentication
 import EventKit
 import CoreLocation
@@ -15,6 +16,7 @@ import UniformTypeIdentifiers
             Group {
                 if gate.unlocked {
                     TabView {
+                        CompassWebView().tabItem { Label("Life OS", systemImage: "safari") }
                         NativeCalendarView().tabItem { Label("Calendar", systemImage: "calendar") }
                         PlacesView(model: places).tabItem { Label("Places", systemImage: "location") }
                         HealthExportView().tabItem { Label("Health", systemImage: "heart") }
@@ -33,7 +35,7 @@ import UniformTypeIdentifiers
                         Button("Unlock with Face ID or device passcode") { gate.authenticate() }.buttonStyle(.borderedProminent)
                     }.padding()
                 }
-            }.preferredColorScheme(.dark)
+            }.overlay { if phase == .background { Color.black.ignoresSafeArea() } }.preferredColorScheme(.dark)
             .onChange(of: phase) { _, new in if new == .background { gate.lock() } }
         }
     }
@@ -236,6 +238,36 @@ struct PlacesView: View {
             }.navigationTitle("Location reminders")
             .onChange(of: model.current?.latitude) { _, _ in
                 if let c = model.current { lat = String(c.latitude); lon = String(c.longitude) }
+            }
+        }
+    }
+}
+
+struct CompassWebView: UIViewRepresentable {
+    private static let appURL = URL(string: "https://7y4ggpgf49-sys.github.io/compass-life-zero./")!
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .default()
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.navigationDelegate = context.coordinator
+        view.load(URLRequest(url: Self.appURL))
+        return view
+    }
+    func updateUIView(_ view: WKWebView, context: Context) {}
+    static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
+        view.stopLoading()
+        view.navigationDelegate = nil
+    }
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let url = action.request.url else { decisionHandler(.cancel); return }
+            let home = CompassWebView.appURL
+            if url.scheme == "https", url.host == home.host, url.path.hasPrefix(home.path) {
+                decisionHandler(.allow)
+            } else {
+                decisionHandler(.cancel)
+                if action.navigationType == .linkActivated, url.scheme == "https" { UIApplication.shared.open(url) }
             }
         }
     }
