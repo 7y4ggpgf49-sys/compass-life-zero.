@@ -48,3 +48,110 @@ document.addEventListener("click",async e=>{
  case "balances":if(!c8Flags?.bank)throw Error("Read-only bank provider not configured");if(!confirm("Fetch cached balances from the connected bank provider? Provider fees may apply."))return;c13Busy=true;{const a=await c8Call("/bank/balances");if(S===st&&conn===c8Conn){c13Balances=a;render()}}break;
  }}catch(err){if(S===st)toast(String(err.message||"Operation failed").slice(0,180))}finally{if(epoch===c13Epoch)c13Busy=false}
 });
+
+
+/* Reliable local command router: app records are the source of truth. */
+function c14Text(raw){return String(raw).trim().replace(/^(?:(?:hey|yo|okay|ok)\s+)?compass[,: ]+/i,"").replace(/^(?:please\s+|can you\s+|could you\s+|would you\s+)/i,"").trim().replace(/[.!?]+$/,"").trim()}
+function c14Number(v){if(/^\d+$/.test(v))return Number(v);const n={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,fifteen:15,twenty:20,thirty:30,forty:40,fortyfive:45,sixty:60};return n[v.toLowerCase().replace(/[- ]/g,"")]??NaN}
+function c14Time(v){const m=String(v).trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?$/i);if(!m)return null;let h=Number(m[1]),min=Number(m[2]||0);if(min>59)return null;if(m[3]){if(h<1||h>12)return null;h=h%12+(/^p/i.test(m[3])?12:0)}else if(h>23||(!m[2]&&h<=12))return null;return String(h).padStart(2,"0")+":"+String(min).padStart(2,"0")}
+function c14Day(now,offset){return date(new Date(now.getFullYear(),now.getMonth(),now.getDate()+offset,12))}
+function c14Parse(raw,now=new Date()){
+ const t=c14Text(raw),today=c14Day(now,0),tomorrow=c14Day(now,1);let m;
+ if((m=t.match(/^(?:remember|save (?:this|a memory)|don't forget)\s*[:,]?\s+(?:that\s+)?(.+)$/i)))return {kind:"memory",text:m[1].trim()};
+ if((m=t.match(/^(?:what(?:'s| is| are) my|what do you (?:know|remember) about|what did i tell you about|recall|find memory)\s+(.+)$/i)))return {kind:"recall",query:m[1].trim()};
+ if(/^(?:what do you remember about me|what do you remember|show my memories|list my memories)$/i.test(t))return {kind:"recallAll"};
+ if((m=t.match(/^(?:add|create|make|set)\s+(?:me\s+)?(?:a\s+)?(?:task|to-do|todo|priority)\s*[: ,]+\s*(?:to\s+)?(.+)$/i))){
+  let title=m[1],day=today;const d=title.match(/\s+(?:due\s+|on\s+)?(today|tomorrow|\d{4}-\d{2}-\d{2})$/i);
+  if(d){day=d[1].toLowerCase()==="tomorrow"?tomorrow:d[1].toLowerCase()==="today"?today:d[1];title=title.slice(0,d.index).trim()}
+  if(/\b(?:every|next\s+\w+|in\s+\d+\s+days?|at\s+\d)\b/i.test(title)||!validDay(day)||day<today)return {kind:"complex"};
+  return {kind:"task",title,date:day};
+ }
+ if(/^(?:list|show)(?: me)?(?: all)?(?: my)? (?:tasks|to-dos|priorities)(?: (today|tomorrow))?$/i.test(t))return {kind:"tasks",date:/tomorrow$/i.test(t)?tomorrow:/today$/i.test(t)?today:null};
+ if(/^(?:show|list)(?: me)?(?: my)? reminders$/i.test(t))return {kind:"reminders"};
+ if((m=t.match(/^(?:remind me(?:\s+to)?|set (?:me )?(?:a )?reminder(?:\s+to|\s+for)?)\s*[: ,]+\s*(.+)$/i))){
+  let rest=m[1],title,day,time,repeat="once",v;
+  if((v=rest.match(/^(.+?)\s+in\s+(\d+|[a-z]+(?:-[a-z]+)?)\s+(minutes?|hours?)$/i))||(v=rest.match(/^in\s+(\d+|[a-z]+(?:-[a-z]+)?)\s+(minutes?|hours?)\s+(?:to\s+)?(.+)$/i))&& (v=[v[0],v[3],v[1],v[2]])){
+   const n=c14Number(v[2]),ms=n*(/^hour/i.test(v[3])?3600000:60000);if(!Number.isFinite(ms)||ms<60000||ms>31*86400000)return {kind:"complex"};
+   const when=new Date(Math.ceil((+now+ms)/60000)*60000);return {kind:"reminder",title:v[1].trim(),date:date(when),time:c7Clock(when.getHours()*60+when.getMinutes()),repeat:"once"};
+  }
+  const relative=rest.match(/\b(today|tomorrow|every day|daily|every week|weekly)\b/i);
+  if(relative){const k=relative[1].toLowerCase();day=k==="tomorrow"?tomorrow:today;repeat=/day|daily/.test(k)&&k!=="today"&&k!=="tomorrow"?"daily":/week/.test(k)?"weekly":"once";rest=(rest.slice(0,relative.index)+" "+rest.slice(relative.index+relative[0].length)).replace(/\s+/g," ").trim()}
+  const at=rest.match(/^(.+?)\s+at\s+(\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?)$/i);
+  if(at){title=at[1].trim();time=c14Time(at[2]);if(!time)return {kind:"needTime"};day??=today;const target=new Date(day+"T"+time+":00");if(+target<=+now){if(day===today&&(!relative||repeat!=="once"))day=tomorrow;else return {kind:"needFuture"}}return {kind:"reminder",title,date:day,time,repeat}}
+  return {kind:"needTime"};
+ }
+ if((m=t.match(/^(?:(?:plan|organize|build|create|make)\s+(?:me\s+)?(?:a\s+)?(?:my\s+)?(?:day|schedule|daily schedule)(?:\s+for)?(?:\s+(today|tomorrow))?|plan\s+(today|tomorrow))$/i)))return {kind:"plan",date:(m[1]||m[2])?.toLowerCase()==="tomorrow"?tomorrow:today};
+ return null;
+}
+function c14MemoryKey(text){const m=String(text).trim().match(/^my\s+(.{1,100}?)\s+(?:is|are)\s+(.+)$/i);return m?cmNorm(m[1]):null}
+function c14Recall(query,rows){
+ const key=cmNorm(query).replace(/^(?:my|the)\s+/,"").trim();
+ const exact=rows.filter(r=>c14MemoryKey(r.text)===key);
+ if(exact.length)return exact.slice(-1);
+ const terms=key.split(" ").filter(t=>t.length>2&&!["about","remember","know","tell","what","you","me","was","were"].includes(t));
+ if(!terms.length)return [];
+ return rows.filter(r=>terms.every(t=>cmNorm(r.title+" "+r.text).split(" ").includes(t))).slice(-5);
+}
+function c14DayPlan(day,now=new Date()){
+ const events=cx().events,eligible=S.tasks.filter(t=>!t.done&&t.date<=day).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3);
+ const start=day===date(now)?Math.max(7*60,Math.ceil((now.getHours()*60+now.getMinutes()+5)/30)*30):8*60,end=21*60;
+ if(start+30>end)return [];
+ const slots=c7Slots(events,day,c7Clock(start),c7Clock(end),30,4);
+ const names=eligible.length?eligible.map(t=>t.title):["Review priorities and plan the day","Focused work on a chosen priority","Review progress and prepare next steps"];
+ return names.slice(0,slots.length).map((title,i)=>({type:"event",title:String(title).slice(0,140),date:day,time:slots[i],minutes:30}));
+}
+function c14Due(rows,day,time,seen,snooze,now=Date.now()){
+ return c7Due(rows,day,time,seen,snooze,now).filter(r=>r.repeat!=="once"||!Object.keys(seen).some(k=>k.startsWith(r.id+"|")&&seen[k]));
+}
+let c14Notified=new Set();
+const c14OriginalTick=czTick;
+czTick=async function(){
+ if(!S||document.hidden||czTickBusy)return;
+ const day=date(),time=new Date().toTimeString().slice(0,5),z=cz(),fresh=c14Due(z.reminders,day,time,z.seen,c7().snooze).filter(r=>!c14Notified.has(r.id+"|"+day)&&!czNotified.has(r.id+"|"+day));
+ if(fresh.length){
+ for(const r of fresh){c14Notified.add(r.id+"|"+day);czNotified.add(r.id+"|"+day)}
+ if(c14Notified.size>500)c14Notified=new Set(fresh.map(r=>r.id+"|"+day));
+ toast("Reminder due: "+fresh[0].title+(fresh.length>1?" ("+fresh.length+" due)":""));void c7Notify(fresh.length);
+ if(cvActive&&!cvBusy&&!cvSpeaking&&!cvRecognition)cvSpeak("Reminder due. "+fresh[0].title,cvGeneration);
+ return;
+ }
+ return c14OriginalTick();
+};
+const c14Original=command;
+let c14Busy=false;
+command=async function(input){
+ if(!S)return;
+ const raw=String(input).trim(),st=S;
+ if(!raw)return;
+ if(cmSensitive(raw)){S.chat.push({role:"compass",text:"I did not process this potentially sensitive command. Use the private form instead."});await save();return}
+ const a=c14Parse(raw);
+ if(!a||a.kind==="complex")return c14Original(c14Text(raw)||raw);
+ // An explicit app command takes precedence over an onboarding question.
+ if(a.kind==="recall"&&!c14Recall(a.query,cx().memories).length&&!/^(?:what(?:'s| is| are) my favorite|what do you (?:know|remember) about|what did i tell you about|recall|find memory)/i.test(c14Text(raw)))return c14Original(c14Text(raw)||raw);
+ if(c14Busy){toast("Finish the current local command first.");return}c14Busy=true;
+ const x=cx(),z=cz(),before={memories:x.memories.slice(),tasks:S.tasks.slice(),reminders:z.reminders.slice(),chat:S.chat.slice(),draft:c11Draft,pending:c11().pending,page};
+ let reply="";
+ try{
+ switch(a.kind){
+ case "memory":{
+  const fact=c11Title(a.text,500),k=c14MemoryKey(fact),prior=k?x.memories.filter(m=>c14MemoryKey(m.text)===k):[];
+  if(prior.length&&cmNorm(prior.at(-1).text)!==cmNorm(fact)){
+   if(!confirm("Update your saved memory?\nPrevious: "+prior.at(-1).text+"\nNew: "+fact))return;
+   x.memories=x.memories.filter(m=>!prior.includes(m))
+  }
+  if(!x.memories.some(m=>cmNorm(m.text)===cmNorm(fact)))x.memories.push({id:uid(),title:k||"Saved memory",text:fact,day:date(),source:"explicit"});
+  reply="Saved in your encrypted Memory vault: "+fact;break}
+ case "recall":{const matches=c14Recall(a.query,x.memories);reply=matches.length?"From your saved memory: "+matches.map(m=>m.text).join(". "):"I don't have a saved memory for that yet.";break}
+ case "recallAll":reply=x.memories.length?"Your saved memories include: "+x.memories.slice(-5).map(m=>m.text).join(". "):"Your Memory vault is empty.";break;
+ case "task":{const v=c11Action({type:"task",title:a.title,date:a.date},date());if(c11Conflict(v,S.tasks,x.events,x.memories,z.reminders))reply="That task already exists for "+v.date+".";else{S.tasks.push({id:uid(),title:v.title,date:v.date,done:false});reply="Task saved: "+v.title+". Due "+v.date+". Open Goals to see it."}break}
+ case "tasks":{const rows=S.tasks.filter(t=>!t.done&&(!a.date||t.date===a.date));reply=rows.length?"Your open tasks: "+rows.slice(0,10).map(t=>t.title+" ("+t.date+")").join(". "):"No matching open tasks.";break}
+ case "reminder":{const v=c11Action({type:"reminder",title:a.title,date:a.date,time:a.time,repeat:a.repeat},date());if(c11Conflict(v,S.tasks,x.events,x.memories,z.reminders))reply="That reminder already exists.";else{z.reminders.push({id:uid(),title:v.title,day:v.date,time:v.time,repeat:v.repeat,enabled:true});reply="Reminder saved: "+v.title+" at "+v.time+" on "+v.date+" ("+v.repeat+"). Keep Compass open and unlocked for the in-app alert. Background delivery requires push setup."}break}
+ case "reminders":{const rows=z.reminders.filter(r=>r.enabled!==false);reply=rows.length?"Saved reminders: "+rows.slice(0,10).map(r=>r.title+" at "+r.day+" "+r.time+" ("+r.repeat+")").join(". "):"No enabled reminders.";break}
+ case "needTime":reply="What time? Try: Remind me to stretch in five minutes, or remind me to stretch tomorrow at 6 PM.";break;
+ case "needFuture":reply="That reminder time has already passed. Choose a future time.";break;
+ case "plan":{const actions=c14DayPlan(a.date).map(v=>c11Action(v,date()));if(!actions.length){reply="No remaining half-hour slots in the default planning window. Try plan tomorrow.";break}if(c11Draft?.actions?.length&&!confirm("Replace the existing unapproved plan with a new draft?"))return;c11Draft={actions};c11().pending=actions;page="assistant";reply="I prepared "+actions.length+" suggested time blocks for "+a.date+". Nothing has been scheduled yet. Review the plan and choose Review & apply all steps.";break}
+ }
+ S.chat.push({role:"you",text:raw},{role:"compass",text:reply});await persist();if(S===st){render();if(a.kind==="reminder")void czTick()}
+ }catch(err){if(S===st){x.memories=before.memories;S.tasks=before.tasks;z.reminders=before.reminders;S.chat=before.chat;c11Draft=before.draft;c11().pending=before.pending;page=before.page;render();toast("Command not saved: "+String(err.message||"Try again").slice(0,140))}}
+ finally{c14Busy=false}
+};
