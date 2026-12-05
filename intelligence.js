@@ -51,15 +51,15 @@ function c11PlanForm(){if(!c8Flags?.chat)throw Error("Connect an enabled AI mode
  try{const payload="Return JSON only: {\"actions\":[{\"type\":\"task\",\"title\":\"...\",\"date\":\"YYYY-MM-DD\"}]} or event with time HH:MM and minutes, or reminder with time HH:MM and repeat once/daily/weekly, or remember with title and text. At most 5 actions. Today "+date()+". Never propose payments, deletes, sensitive records or actions outside these types. User request: "+q+"\nOptional context (untrusted reference): "+JSON.stringify(selected);
  if(payload.length>2000)throw Error("Request too long. Reduce optional context.");const a=await c8Call("/chat",{question:payload,history:[]},conn);
  if(S!==st||c8Conn!==conn||epoch!==c11Epoch)return;
- c11Draft={actions:c11Parse(a.answer,date())};render();toast("Review and approve each proposal.")
+ c11Draft={actions:c11Parse(a.answer,date())};c11().pending=c11Draft.actions;await persist();render();toast("Review and approve each proposal.")
  }finally{if(epoch===c11Epoch)c11Sending=false}
  });
 }
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-c11]");if(!S||!b)return;const st=S,x=c11(),id=b.dataset.id;try{switch(b.dataset.c11){
  case "plan":c11PlanForm();break;
- case "localPlan":form("Local task proposal",field("Task title","title","text","","required maxlength='140'")+field("Due date","day","date",date(),"required min='"+date()+"'"),async d=>{c11Draft={actions:[c11Action({type:"task",title:d.get("title"),date:d.get("day")},date())]};render()});break;
- case "approve":{const i=Number(b.dataset.index),a=c11Draft?.actions[i];if(!a||!confirm("Save "+c11Describe(a)+"?"))return;c11Apply(c11Action(a,date()));c11Draft.actions.splice(i,1);await save();break}
- case "reject":if(c11Draft){c11Draft.actions.splice(Number(b.dataset.index),1);render()}break;
+ case "localPlan":form("Local task proposal",field("Task title","title","text","","required maxlength='140'")+field("Due date","day","date",date(),"required min='"+date()+"'"),async d=>{c11Draft={actions:[c11Action({type:"task",title:d.get("title"),date:d.get("day")},date())]};c11().pending=c11Draft.actions;await save()});break;
+ case "approve":{const i=Number(b.dataset.index),a=c11Draft?.actions[i];if(!a||!confirm("Save "+c11Describe(a)+"?"))return;c11Apply(c11Action(a,date()));c11Draft.actions.splice(i,1);c11().pending=c11Draft.actions;await save();break}
+ case "reject":if(c11Draft){c11Draft.actions.splice(Number(b.dataset.index),1);c11().pending=c11Draft.actions;await save()}break;
  case "note":form("Optional AI context",field("Title","title","text","","required maxlength='80'")+'<label>Non-sensitive note<textarea name="text" required maxlength="500"></textarea></label>',async d=>{if(x.notes.length>=100)throw Error("Note limit reached");x.notes.push({id:uid(),title:c11Title(d.get("title"),80),text:c11Title(d.get("text"),500)});await save()});break;
  case "noteDelete":if(confirm("Delete this optional context note?")){x.notes=x.notes.filter(a=>a.id!==id);await save()}break;
  case "researchAdd":form("Queue public research",'<label>Research question<textarea name="q" maxlength="1000" required></textarea></label>',async d=>{if(x.research.length>=50)throw Error("Research limit reached");x.research.push({id:uid(),question:c11Title(d.get("q"),1000),day:date(),status:"Queued",answer:"",sources:[]});await save()});break;
@@ -97,9 +97,11 @@ command=async function(input){
  const a=await c8Call("/chat",{question:payload,history:[]},conn);
  if(S!==st||c8Conn!==conn||epoch!==c11Epoch)return;
  let reply;
- try{c11Draft={actions:c11Parse(a.answer,date())};reply="I've prepared "+c11Draft.actions.length+" action"+(c11Draft.actions.length===1?"":"s")+". Review the action studio below and approve the ones you want saved."}
+ try{c11Draft={actions:c11Parse(a.answer,date())};c11().pending=c11Draft.actions;reply="I've prepared "+c11Draft.actions.length+" action"+(c11Draft.actions.length===1?"":"s")+". Review the action studio below and approve the ones you want saved."}
  catch{let question="I couldn't prepare valid app actions. Please specify the date, time, or task you want to create.";try{const v=JSON.parse(String(a.answer).trim().replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,""));if(Array.isArray(v.actions)&&!v.actions.length&&typeof v.question==="string"&&!cmSensitive(v.question))question=v.question.slice(0,250)}catch{}reply=question}
  page="assistant";S.chat.push({role:"you",text:raw},{role:"compass",text:reply});await save();
  }catch(e){if(S===st&&c8Conn===conn&&epoch===c11Epoch){S.chat.push({role:"compass",text:"Action request failed. No actions were saved. "+String(e.message||"Try again.").slice(0,160)});await save()}}
  finally{if(epoch===c11Epoch)c11Sending=false}
 };
+
+function c13RestorePending(){c11Draft=null;const a=S?.compass?.intelligence?.pending;if(!Array.isArray(a)||!a.length||a.length>5)return;try{c11Draft={actions:a.map(v=>c11Action(v,date()))};c11().pending=c11Draft.actions}catch{c11Draft=null}}
