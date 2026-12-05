@@ -53,7 +53,7 @@ async function c10Sync(mode){return c10Session(async(e,st,conn)=>{if(!c10Key||c1
  c7AssertCurrent();const checkpoint=localStorage.getItem(K);if(checkpoint)localStorage.setItem(c7BackupKey,JSON.stringify({day:date(),raw:checkpoint}));
  const next=c10ValidateState(JSON.parse(raw)),device=S.compass?.integrations?.pushDevice;
  if(device){next.compass??={};next.compass.integrations??={health:[]};next.compass.integrations.pushDevice=device}
- const prior=S;S=next;try{await persist()}catch(err){if(S===next)S=prior;throw err}if(S!==next||e!==c10Epoch)return;c10Rev=remote.revision;c10Base=remoteHash;c10Ready=true;c10Text("Restored cloud revision "+c10Rev+".");if(typeof c8LoadConversation==="function")c8LoadConversation();await c10RememberSafe();render();return;
+ const prior=S;S=next;try{await persist()}catch(err){if(S===next)S=prior;throw err}if(S!==next||e!==c10Epoch)return;c10Rev=remote.revision;c10Base=remoteHash;c10Ready=true;c10Text("Restored cloud revision "+c10Rev+".");if(typeof c8LoadConversation==="function")c8LoadConversation();if(typeof c13RestorePending==="function")c13RestorePending();await c10RememberSafe();render();return;
  }
  if(mode==="auto"&&localHash===c10Base)return;
  if(mode!=="auto"&&!confirm("Upload this device's full encrypted vault as a new revision? This replaces the previous cloud snapshot, not other devices' local records."))return;
