@@ -8,10 +8,16 @@ function c18Scope(path){if(path==="/chat")return "ai";if(path.startsWith("/resea
 const c18CallBase=c8Call;c8Call=async function(path,b={},conn=c8Conn,signal){const scope=c18Scope(path);if(scope&&!c18Allowed(scope))throw Error(c18Permissions[scope]+" paused in Permissions center.");return c18CallBase(path,b,conn,signal)};
 const c18DisconnectBase=c8Disconnect;c8Disconnect=function(){c18Epoch++;c18ModelBusy=false;c18DecisionResult="";return c18DisconnectBase()};
 const c18ReconnectBase=c8ReconnectSaved;
-c8ReconnectSaved=async function(){
- if(c18ReconnectBusy||!S||!key||document.hidden||!c8DevicePresent()||c8Conn)return;
- c18ReconnectBusy=true;c18ReconnectPaused=false;c18ReconnectAt=Date.now();
- try{await c18ReconnectBase();if(c8Conn)c18Failures=0;else c18Failures++}finally{c18ReconnectBusy=false}
+let c18ReconnectTask=null;
+function c18ReconnectEligible(manual=false){return !!S&&!!key&&!document.hidden&&c8DevicePresent()&&!c8Conn&&(manual||(!c18ReconnectPaused&&c18().autoReconnect!==false&&c18Failures<3))}
+c8ReconnectSaved=async function(manual=false){
+ if(!c18ReconnectEligible(manual))return;
+ if(c18ReconnectTask)return c18ReconnectTask;
+ if(manual){c18ReconnectPaused=false;c18Failures=0}
+ const st=S,epoch=c18Epoch;
+ c18ReconnectBusy=true;c18ReconnectAt=Date.now();
+ c18ReconnectTask=(async()=>{try{await c18ReconnectBase();if(S===st&&epoch===c18Epoch){if(c8Conn)c18Failures=0;else c18Failures++}}finally{c18ReconnectBusy=false;c18ReconnectTask=null}})();
+ return c18ReconnectTask;
 };
 function c18MaybeReconnect(){if(!S||!key||document.hidden||c18ReconnectPaused||c18ReconnectBusy||c8Conn||!c8DevicePresent()||c18().autoReconnect===false||c18Failures>=3||Date.now()-c18ReconnectAt<90000)return;void c8ReconnectSaved()}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-c8]");if(!b)return;if(["disconnect","forgetDevice"].includes(b.dataset.c8))c18ReconnectPaused=true;else if(["connect","reconnect"].includes(b.dataset.c8)){c18ReconnectPaused=false;c18Failures=0}});
@@ -20,7 +26,9 @@ window.addEventListener("online",()=>{c18Failures=0;c18MaybeReconnect()});
 setInterval(c18MaybeReconnect,90000);
 const c18ChatBase=c8ChatFallback;c8ChatFallback=async function(q){
  if(!c18Allowed("ai"))return "External AI is paused. Your local tools still work.";
- if(!c8Conn&&!c18ReconnectPaused&&c8DevicePresent()&&c18().autoReconnect!==false)await c8ReconnectSaved();
+ const st=S,epoch=c18Epoch;
+ if(!c8Conn&&c18ReconnectEligible())await c8ReconnectSaved();
+ if(S!==st||epoch!==c18Epoch)return null;
  const answer=await c18ChatBase(q);
  if(typeof answer==="string"&&/^(?:Connected AI request failed|Independent AI is unavailable)/i.test(answer))return answer+" Local tasks, memory, reminders and planning still work. Use Tools > Diagnostics to check the provider.";
  return answer;
@@ -55,13 +63,14 @@ function c18ValidateProposal(raw,day){
  throw Error("Unsupported tool proposal");
 }
 function c18RememberContext(tool,day=null){const x=c18();x.context={tool,day,at:new Date().toISOString()}}
-async function c18Reply(raw,reply,tool,day=null){const st=S;if(!st)return;c18RememberContext(tool,day);S.chat.push({role:"you",text:String(raw).slice(0,1000)},{role:"compass",text:reply});await persist();if(S===st)render()}
+async function c18Reply(raw,reply,tool,day=null){const st=S;if(!st)return;const x=c18(),previous=x.context,rows=S.chat.slice();c18RememberContext(tool,day);S.chat.push({role:"you",text:String(raw).slice(0,1000)},{role:"compass",text:reply});try{await persist()}catch(err){if(S===st){x.context=previous;S.chat=rows}throw err}if(S===st)render()}
 async function c18Prepare(raw,day){
  const st=S,a=c16Plan(day);if(!a.length){await c18Reply(raw,"No free slots on "+day+". Adjust your planning hours or review existing appointments.","plan",day);return}
  if(c11Draft?.actions?.length&&!confirm("Replace the current unapproved draft?"))return;
  const actions=a.map(v=>c11Action(v,date()));c16Preflight(actions);
+ const before={draft:c11Draft,pending:c11().pending,page,mode:c15AssistantMode};
  c11Draft={actions};c11().pending=actions;page="assistant";c15AssistantMode="chat";
- await c18Reply(raw,"Prepared "+actions.length+" local time blocks for "+day+". Review and approve them. Nothing is scheduled yet.","plan",day);
+ try{await c18Reply(raw,"Prepared "+actions.length+" local time blocks for "+day+". Review and approve them. Nothing is scheduled yet.","plan",day)}catch(err){if(S===st){c11Draft=before.draft;c11().pending=before.pending;page=before.page;c15AssistantMode=before.mode;render()}throw err}
 }
 async function c18Propose(raw){
  if(c18ModelBusy||!c8Conn||!c8Flags?.chat||!c18Allowed("ai"))return false;
@@ -147,7 +156,7 @@ const c18CommandBase=command;command=async function(input){
  if(!a){if(c18().modelRouter===true&&c18Candidate(raw)&&!ci().active&&!ci().casualPending&&await c18Propose(raw))return;return c18CommandBase(raw)}
  try{switch(a.tool){
  case "plan":return await c18Prepare(raw,a.day);
- case "queuePlan":{const j=c18QueueAdd(a.day);return await c18Reply(raw,"Queued a local plan for "+j.day+". Open Agent queue to prepare and approve it.","queue",j.day)}
+ case "queuePlan":{const st=S,j=c18QueueAdd(a.day);try{return await c18Reply(raw,"Queued a local plan for "+j.day+". Open Agent queue to prepare and approve it.","queue",j.day)}catch(err){if(S===st)c18().queue=c18().queue.filter(v=>v!==j);throw err}}
  case "navigate":return c15OpenSection(a.page,a.section);
  case "briefing":return await c18Reply(raw,c18Brief(a.period),"briefing");
  case "context":{const p=S.chat.filter(c=>c.role==="you").at(-1);return await c18Reply(raw,p?"Your previous saved request was: "+p.text.slice(0,350):"No previous saved request.","context")}
