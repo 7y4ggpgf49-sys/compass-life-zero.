@@ -2,7 +2,7 @@
 let c16Diag=null,c16Results=null,c16Busy=false,c16Epoch=0,c16Auth={};
 const c16DisconnectBase=c8Disconnect;
 c8Disconnect=function(){c16Epoch++;c16Busy=false;c16Diag=null;c16Results=null;c16Auth={};return c16DisconnectBase()};
-function c16(){const x=cx().agent??={};x.proactive??=false;x.planStart??="08:00";x.planEnd??="21:00";x.block??=30;x.templates??=[];x.dismissed??={};x.adaptiveVoice??=false;x.spendLimit??=0;return x}
+function c16(){const x=cx().agent??={};x.proactive??=false;x.autoPlan??=false;x.planStart??="08:00";x.planEnd??="21:00";x.block??=30;x.templates??=[];x.dismissed??={};x.adaptiveVoice??=false;x.spendLimit??=0;return x}
 function c16Normalize(raw){
  let t=String(raw).trim().replace(/^(?:(?:hey|yo|okay|ok)\s+)?compass[,: ]+/i,"").replace(/^(?:please\s+|(?:can|could|would)\s+you\s+)/i,"").trim();
  t=t.replace(/,\s*please[.!]?$/i,"").replace(/^(?:i need you to|i want you to)\s+/i,"");
@@ -37,7 +37,7 @@ function c16Plan(day,now=new Date(),opts=c16()){
  // Fixed-time routines are treated as occupied for one configured block.
  for(const r of cx().routines)if(c7Time(r.time)&&!r.days.includes(day))busy.push({day,time:r.time,minutes:duration});
  const available=c7Slots(busy,day,c7Clock(low),c7Clock(high),duration,5);
- const tasks=S.tasks.filter(t=>!t.done&&t.date<=day&&!cmSensitive(t.title)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
+ const tasks=S.tasks.filter(t=>!t.done&&t.date<=day&&!cmSensitive(t.title)&&!cx().events.some(e=>e.day===day&&cmNorm(e.title)===cmNorm(t.title))).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5);
  const labels=tasks.map(t=>t.title);
  if(!labels.length)labels.push("Review priorities","Focused work on a chosen priority","Review progress and prepare next steps");
  return labels.slice(0,available.length).map((title,i)=>({type:"event",title:String(title).slice(0,140),date:day,time:available[i],minutes:duration}));
@@ -55,7 +55,7 @@ function c16Suggestion(){
 }
 function c16HomePanel(){const s=c16Suggestion();return s?'<div class="card"><div class="row"><h2>Suggested next step</h2><button class="small" data-c16="dismiss">Dismiss</button></div><p>'+esc(s)+'</p><button data-c16="planToday" class="primary">Plan today</button> <button data-page="goals">Tasks</button> <button data-page="money">Money</button></div>':""}
 const c16Home=home;home=function(){return c16HomePanel()+c16Home()};
-function c16AgentPanel(){const x=c16();return '<div class="card"><h2>Personal agent preferences</h2><p>Local suggestions and daily plan drafts. Nothing is applied or sent externally without your approval.</p><button data-c16="proactive">'+(x.proactive?"Disable":"Enable")+' proactive suggestions</button> <button data-c16="planSettings">Planning hours</button><p>Plan window: '+esc(x.planStart+" – "+x.planEnd+" · "+x.block+" min blocks")+'</p><button data-c16="voiceStyle">'+(x.adaptiveVoice?"Disable":"Enable")+' expressive speech pacing</button><p><small>Device voice only; pacing adapts to message type, not inferred emotions. Native neural speech is not enabled.</small></p></div>'}
+function c16AgentPanel(){const x=c16();return '<div class="card"><h2>Personal agent preferences</h2><p>Local suggestions and daily plan drafts. Nothing is applied or sent externally without your approval.</p><button data-c16="proactive">'+(x.proactive?"Disable":"Enable")+' proactive suggestions</button> <button data-c16="autoPlan">'+(x.autoPlan?"Disable":"Enable")+' daily plan drafts</button> <button data-c16="planSettings">Planning hours</button><p>Plan window: '+esc(x.planStart+" – "+x.planEnd+" · "+x.block+" min blocks")+'</p><button data-c16="voiceStyle">'+(x.adaptiveVoice?"Disable":"Enable")+' expressive speech pacing</button><p><small>Device voice only; pacing adapts to message type, not inferred emotions. Native neural speech is not enabled.</small></p></div>'}
 function c16MemoryPanel(){return '<div class="card"><h2>Search long-term memory</h2><p>Search your local facts, profile and optionally your last 500 user chat messages. No network request.</p><button data-c16="memorySearch">Search memory</button><p><small>Results stay in your unlocked vault. Existing backups and cloud sync preserve saved facts.</small></p></div>'}
 function c16WorkflowPanel(){const x=c16();return '<div class="card"><h2>Reusable workflows</h2><p>Save a pending plan as a reusable template. Each run creates a fresh draft for review, with dates shifted relative to your selected start date. No external sends or purchases.</p><button data-c16="saveTemplate">Save pending plan as template</button>'+cxList(x.templates.slice().reverse(),t=>'<div class="list"><strong>'+esc(t.title)+'</strong><p>'+t.actions.length+' steps</p><button data-c16="loadTemplate" data-id="'+esc(t.id)+'">Prepare run</button> <button data-c16="deleteTemplate" data-id="'+esc(t.id)+'">Delete template</button></div>','No templates saved.')+'</div>'}
 function c16Template(actions,title,day){const valid=actions.map(a=>c11Action(a,day));if(!valid.length||valid.length>5)throw Error("Prepare one to five actions first");return {id:uid(),title:c11Title(title,100),base:day,actions:valid}}
@@ -95,6 +95,7 @@ document.addEventListener("click",async e=>{
  const b=e.target.closest("[data-c16]");if(!b||!S||c16Busy)return;const st=S,x=c16(),conn=c8Conn,epoch=c16Epoch,id=b.dataset.id;
  try{switch(b.dataset.c16){
  case "proactive":x.proactive=!x.proactive;await save();break;
+ case "autoPlan":if(!x.autoPlan&&!confirm("Prepare one local daily plan draft when Compass is unlocked? Nothing is scheduled until you approve. Cached calendar data may be stale."))return;x.autoPlan=!x.autoPlan;await save();if(x.autoPlan)void c16AutoDraft();break;
  case "dismiss":x.dismissed={[date()]:true};await save();break;
  case "planToday":await c16DraftPlan(date());break;
  case "planSettings":form("Planning hours",field("Start","start","time",x.planStart,"required")+field("End","end","time",x.planEnd,"required")+selection("Block minutes","block",["15","30","45","60"],String(x.block)),async d=>{if(S!==st)return;const start=d.get("start"),end=d.get("end"),block=Number(d.get("block"));if(!c7Time(start)||!c7Time(end)||start>=end||![15,30,45,60].includes(block))throw Error("Invalid planning window");Object.assign(x,{planStart:start,planEnd:end,block});await save()});break;
@@ -105,10 +106,22 @@ document.addEventListener("click",async e=>{
  case "deleteTemplate":if(confirm("Delete this template? Previously saved actions remain.")){x.templates=x.templates.filter(t=>t.id!==id);await save()}break;
  case "pushSeries":case "cancelSeries":{if(!c8Flags?.push)throw Error("Background push is not activated");const r=cz().reminders.find(a=>a.id===id),sub=c8().pushDevice?.origin===conn?.url?c8().pushDevice.id:null;if(!r||!sub)throw Error("Subscribe this device first");if(b.dataset.c16==="cancelSeries"){if(!confirm("Cancel future alerts for this series?"))return;c16Busy=true;const a=await c8Call("/push/series/cancel",{sub,series:r.id,confirm:"CANCEL SERIES"},conn);if(S===st&&c8Conn===conn)toast(a.cancelled+" alerts cancelled.");break}const dates=c16ReminderDates(r);if(!dates.length)throw Error("No future dates");if(!confirm("Schedule these generic alerts?\n"+dates.map(d=>new Date(d).toLocaleString()).join("\n")))return;c16Busy=true;const a=await c8Call("/push/batch",{sub,series:r.id,dates,confirm:"SCHEDULE EXACT DATES"},conn);if(S===st&&c8Conn===conn)toast(a.jobs.length+" reminder occurrences registered.");break}
  case "spendLimit":form("Daily recorded spending threshold",field("USD (0 disables)","amount","number",x.spendLimit,"required min='0' max='1000000' step='.01'"),async d=>{if(S!==st)return;const n=Number(d.get("amount"));if(!Number.isFinite(n)||n<0||n>1e6)throw Error("Invalid amount");x.spendLimit=n;await save()});break;
- case "diag":c16Busy=true;c16Diag=await c8Call("/diagnostics",{},conn);if(S===st&&c8Conn===conn)render();break;
+ case "diag":c16Busy=true;{const a=await c8Call("/diagnostics",{},conn);if(S===st&&c8Conn===conn){c16Diag=a;render()}}break;
  case "testAI":if(!confirm("Send the sample question 'Reply with OK' to the configured AI? No memory or private data included."))return;c16Busy=true;{const a=await c8Call("/chat",{question:"Reply with OK.",history:[]},conn);if(S===st&&c8Conn===conn){toast("AI test: "+String(a.answer).slice(0,80));c16Diag=await c8Call("/diagnostics",{},conn);if(S===st&&c8Conn===conn)render()}}break;
  case "gmailCheck":case "calendarCheck":{const kind=b.dataset.c16==="gmailCheck"?"gmail":"calendar";if(!c8Flags?.[kind])throw Error("Configure "+kind+" OAuth credentials privately first");if(!confirm("Verify "+kind+" read authorization? No personal content will be displayed."))return;c16Busy=true;const a=await c8Call("/"+kind+"/check",{},conn);if(S===st&&c8Conn===conn){c16Auth[kind]=kind+": "+(a.authorized?"authorized":"not authorized");render()}break}
  case "scholar":form("Scholarly publication search",field("Public search query","q","text","","required maxlength='500'")+'<label><input type="checkbox" name="approve" required> Send this public query to Crossref</label>',async d=>{if(S!==st||!d.has("approve"))return;const q=String(d.get("q"));if(cmSensitive(q))throw Error("Use a non-sensitive public query");const a=await c8Call("/research/scholarly",{question:q},conn);if(S===st&&c8Conn===conn){c16Results=a;render()}});break;
  case "token":if(!confirm("Generate a new secure owner token locally? This does not change the server. Keep the token private."))return;{const value=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,"0")).join("");form("New owner token",'<p>Copy this token directly to Railway Variables. It is not saved.</p><input type="text" aria-label="Generated token" readonly value="'+esc(value)+'"><p>Do not paste into chat. The current token stays valid until you rotate it in Railway.</p>',async()=>{});break}
  }}catch(err){if(S===st)toast(String(err.message||"Operation failed").slice(0,180))}finally{if(epoch===c16Epoch)c16Busy=false}
 });
+
+let c16AutoBusy=false;
+async function c16AutoDraft(){
+ if(!S||document.hidden||c16AutoBusy||c16Busy||c14Busy||c11Sending||c11Draft?.actions?.length||$("modal").open)return;
+ const st=S,x=c16(),day=date();if(!x.autoPlan||x.lastAutoPlan===day)return;
+ const actions=c16Plan(day);if(!actions.length)return;
+ c16AutoBusy=true;try{const a=actions.map(v=>c11Action(v,day));c16Preflight(a);c11Draft={actions:a};c11().pending=a;x.lastAutoPlan=day;await persist();if(S===st){render();toast("Today's draft plan is ready for approval.")}}catch{if(S===st){c11Draft=null;delete c11().pending;delete x.lastAutoPlan;toast("Automatic draft could not be saved.")}}finally{c16AutoBusy=false}
+}
+setInterval(()=>void c16AutoDraft(),60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void c16AutoDraft()});
+// Clear closed form content so credential inputs do not remain in a hidden modal.
+$("modal").addEventListener("close",()=>{if(!$("modal").open){$("form").replaceChildren();$("form").onsubmit=null}});
