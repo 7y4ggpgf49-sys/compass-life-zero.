@@ -3,6 +3,7 @@ import {readFileSync,writeFileSync,renameSync,mkdirSync} from "node:fs";
 import {resolve,dirname} from "node:path";
 import {createHash,randomBytes,createCipheriv,createDecipheriv,timingSafeEqual,randomUUID} from "node:crypto";
 import webpush from "web-push";
+import {cloudEnabled,calendarEnabled,extraRoute} from "./cloud.mjs";
 const E=process.env,flag=k=>E[k]==="true",origin=new URL(E.APP_ORIGIN||"https://7y4ggpgf49-sys.github.io").origin;
 const secret=E.OWNER_TOKEN||"",key=Buffer.from(E.STATE_KEY_HEX||"","hex");
 if(secret.length<40||key.length!==32)throw Error("Configure random OWNER_TOKEN and 32-byte STATE_KEY_HEX");
@@ -53,7 +54,7 @@ function dueOK(d,now=Date.now()){const t=Date.parse(d);return Number.isFinite(t)
 async function dispatch(){return mutate(async s=>{for(const j of s.jobs.filter(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()).slice(0,10)){const a=s.subs.find(a=>a.id===j.sub);if(!a){j.status="cancelled";continue}try{await webpush.sendNotification(a.value,JSON.stringify({title:"Compass",body:"A scheduled Compass reminder is ready."}),{TTL:3600,timeout:10000});j.status="sent"}catch(e){j.attempts++;if([404,410].includes(e.statusCode)){s.subs=s.subs.filter(x=>x.id!==a.id);j.status="expired"}else if(j.attempts>=3)j.status="failed";else j.due=new Date(Date.now()+60000*j.attempts).toISOString()}}s.jobs=s.jobs.filter(j=>j.status==="queued"||Date.parse(j.due)>Date.now()-7*86400000).slice(-200)})}
 const tickets=new Map();
 async function route(path,b){switch(path){
- case "/status":return {chat:local||paid,chatProvider:local?"local Ollama":paid?"OpenAI":"off",voice,research,bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null};
+ case "/status":return {chat:local||paid,chatProvider:local?"local Ollama":paid?"OpenAI":"off",voice,research,bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,cloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
  case "/chat":return chat(b);case "/research":return chat(b,true);case "/voice":return rtc(b);
  case "/bank/link":await use("bank-link",5);{if(!E.BACKEND_ORIGIN)throw err("Configure BACKEND_ORIGIN",503);const a=await plaid("/link/token/create",{user:{client_user_id:owner},client_name:"Compass",products:["transactions"],country_codes:["US"],language:"en",transactions:{days_requested:90}});for(const [k,v] of tickets)if(v<Date.now())tickets.delete(k);const ticket=randomBytes(32).toString("hex");tickets.set(ticket,Date.now()+600000);return {linkToken:a.link_token,ticket}}
  case "/bank/exchange":if(typeof b.publicToken!=="string"||!b.publicToken.startsWith("public-")||b.publicToken.length>500)throw err("Invalid public token");return mutate(async s=>{if(s.items.length>=5)throw err("Connection limit reached");const a=await plaid("/item/public_token/exchange",{public_token:b.publicToken});if(!s.items.some(i=>i.id===a.item_id))s.items.push({id:a.item_id,token:a.access_token,cursor:"",transactions:[]});return {connected:true}});
@@ -65,9 +66,9 @@ async function route(path,b){switch(path){
  case "/push/jobs":return state.jobs.map(({id,due,status})=>({id,due,status}));
  case "/push/cancel":return mutate(s=>{const j=s.jobs.find(j=>j.id===b.id&&j.status==="queued");if(!j)throw err("Pending reminder not found",404);j.status="cancelled";return {cancelled:true}});
  case "/push/unsubscribe":return mutate(s=>{s.subs=s.subs.filter(a=>a.id!==b.sub);s.jobs.forEach(j=>{if(j.sub===b.sub&&j.status==="queued")j.status="cancelled"});return {removed:true}});
- default:throw err("Not found",404);
+ default:if(path.startsWith("/cloud/")||path.startsWith("/calendar/")){if(path!=="/cloud/get"&&path!=="/calendar/records")await use("extra-write",100);return extraRoute(path,b)}throw err("Not found",404);
 }}
-async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>100000)throw err("Request too large",413);c.push(a)}try{return JSON.parse(Buffer.concat(c).toString()||"{}")}catch{throw err("Invalid JSON")}}
+async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>(req.url==="/cloud/put"?4400000:100000))throw err("Request too large",413);c.push(a)}try{return JSON.parse(Buffer.concat(c).toString()||"{}")}catch{throw err("Invalid JSON")}}
 const server=http.createServer(async(req,res)=>{
  res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Content-Type","application/json; charset=utf-8");
  if(req.headers.origin===origin){res.setHeader("Access-Control-Allow-Origin",origin);res.setHeader("Vary","Origin")}
