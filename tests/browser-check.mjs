@@ -39,6 +39,10 @@ const commandTests=await new Function("confirm",stub+combined+String.raw`
 return (async()=>{
  S=init();salt=crypto.getRandomValues(new Uint8Array(16));key=await crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt","decrypt"]);c7Expected=null;
  const st=S,out=[],future=c14Day(new Date(),1);
+ let taskForm=null;const originalForm=form;form=(title,fields,submit)=>{taskForm={title,submit}};
+ await command("Create a task");out.push(["bare task opens local form without Groq",taskForm?.title==="Create a task"]);
+ await taskForm.submit(new Map([["title","Form test task"],["day",future]]));out.push(["local task form commits task",S.tasks.some(t=>t.title==="Form test task"&&t.date===future)]);
+ form=originalForm;
  ci().active=true;
  await command("Compass, remember my favorite color is blue");
  out.push(["explicit memory persisted during interview",cx().memories.some(r=>r.text==="my favorite color is blue")]);
