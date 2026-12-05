@@ -75,7 +75,12 @@ return (async()=>{
  const now=new Date(2026,11,4,12,0,0);
  out.push(["AM/PM recurring reminder parser",c14Parse("Remind me to walk every day at 6:30 PM",now).time==="18:30"&&c14Parse("Remind me to walk every day at 6:30 PM",now).repeat==="daily"]);
  const today=date(),time=new Date().toTimeString().slice(0,5);cz().auto.enabled=false;cz().reminders.push({id:"test-due",title:"Test due alert",day:today,time,enabled:true,repeat:"once"});await czTick();out.push(["foreground reminder independent of automation switch",c14Notified.has("test-due|"+today)]);
- ci().active=false;await command("Plan tomorrow");out.push(["local workflow draft",c11Draft?.actions?.length>0&&c11Draft.actions.every(a=>a.date===future)]);
+ ci().active=false;
+ const planPhrases=["Plan tomorrow","Plan for tomorrow","Can you plan for tomorrow?","Plan my day for tomorrow","Make me a schedule for tomorrow","Plan tomorrow's schedule","Plan out tomorrow","Plan my entire day for tomorrow"];
+ const originalCall=c8Call;let networkCalls=0;c8Call=async()=>{networkCalls++;throw Error("Network disabled for local planning test")};
+ for(const phrase of planPhrases){await command(phrase);out.push(["local planning: "+phrase,c11Draft?.actions?.length>0&&c11Draft.actions.every(a=>a.date===future)]);}
+ out.push(["planning never calls provider",networkCalls===0]);
+ out.push(["planning leaves specific appointments and negations alone",c17PlanningIntent("Schedule a dentist appointment tomorrow")===null&&c17PlanningIntent("Don't plan tomorrow")===null]);c8Call=originalCall;
  const n=c11Draft.actions.length,before=cx().events.length;await c13RunPlan();out.push(["workflow applies approved records",cx().events.length===before+n&&!c11Draft&&c13().runs.at(-1).count===n]);
  const saved=JSON.parse(localStorage.getItem(K));const plain=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(saved.iv)},key,unb(saved.data))));out.push(["workflow and reminder survive encrypted persistence",plain.compass.events.length===before+n&&plain.compass.lifePlus.reminders.some(r=>r.title==="stretch")]);
  return out;
