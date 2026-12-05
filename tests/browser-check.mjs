@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
-const html=read("index.html"),body=html.match(/<script>([\s\S]*?)<\/script>/)[1],scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js"];
+const html=read("index.html"),body=html.match(/<script>([\s\S]*?)<\/script>/)[1],scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js"];
 for(const p of scripts)assert.ok(html.includes('src="'+p+'"'),p);
 const combined=[body,...scripts.map(read)].join("\n");
 new Function(combined);new Function(read("sw.js"));
@@ -31,6 +31,11 @@ let unsafeMail=false;try{c13Email({to:"a@example.com\nBcc:b@example.com",subject
 out.push(["session AI defaults disabled",!c8SessionChat]);
 out.push(["spoken output removes model markdown",c13CleanReply("**Hello**")==="Hello"]);
 c11().pending=[{type:"task",title:"Example task",date:day}];c13RestorePending();out.push(["pending workflow reload",c11Draft?.actions?.length===1&&c11Draft.actions[0].title==="Example task"]);
+out.push(["compact home keeps quick navigation",home().includes("Open chat")&&home().includes('data-page="automation"')&&home().includes('data-c15="fullHome"')]);
+out.push(["assistant restores text composer",assistant().includes('id="chat-form"')&&assistant().includes('id="chat-input"')&&assistant().includes('id="c15-messages"')]);
+out.push(["searchable directory includes every module",c15SearchEntries().filter(v=>v.module).length===Object.keys(modules).length&&more().includes('id="c15-tool-search"')]);
+S.chat=Array.from({length:50},(_,i)=>({role:"you",text:"fixture "+i}));out.push(["chat history initially bounded",!assistant().includes("fixture 0</div>")&&assistant().includes("fixture 49</div>")&&assistant().includes("Load earlier messages (38)"));
+S.chat=[];
 return out;`)();
 for(const [name,passed,error] of results){assert.ok(passed,name+": "+(error||"failed"));console.log("PASS",name)}
 console.log(results.length+" simulated checks passed");
