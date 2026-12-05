@@ -68,3 +68,7 @@ document.addEventListener("change",async e=>{if(!S||e.target.id!=="c8-health-fil
 const c8Command=command;command=async function(input){const raw=String(input).trim(),m=raw.match(/^(ask external ai|research online)[,: ]+(.+)$/i),state=S;if(!m||!S||ci().active||ci().casualPending)return c8Command(input);
  const web=m[1].toLowerCase()==="research online";if(!confirm("Send this question to the configured external provider? Usage may cost money."))return;
  try{const answer=await c8Ask(m[2],web);if(S!==state||answer===null)return;S.chat.push({role:"compass",text:answer.slice(0,3000)});await save()}catch{if(S===state){S.chat.push({role:"compass",text:"External provider unavailable. Check Settings."});await save()}}};
+
+const c8LocalSpeak=cvSpeak;cvSpeak=function(t,g){if(c8Peer)c8StopVoice();return c8LocalSpeak(t,g)};
+const c8LocalListen=cvListen;cvListen=function(){if(c8Peer)c8StopVoice();return c8LocalListen()};
+const c8Reset=cvReset;cvReset=function(){c8Abort?.abort();return c8Reset()};
