@@ -19,7 +19,7 @@ const c13Auto=czAutomation;czAutomation=function(){return c13Auto()+c13WorkflowP
 const c13Cash=cash;cash=function(){return c13Cash()+c13BankPanel()};
 const c13Health=czHealth;czHealth=function(){return c13Health()+c13HealthPanel()};
 const c13Memory=cxMemory;cxMemory=function(){return c13Memory()+c13MemoryPanel()};
-const c13Settings=settings;settings=function(){return c13Settings()+'<div class="card"><h2>World integrations · build 13</h2><p>Public search: '+(c8Flags?.webSearch?"Brave web":c8Flags?.publicResearch?"Wikipedia knowledge":c8Flags?.research?"Configured":"Off")+' · Gmail: '+(c8Flags?.gmail?"Configured":"Off")+' · Calendar: '+(c8Flags?.calendar?"Configured":"Off")+' · Push: '+(c8Flags?.push?"Configured":"Off")+' · Bank: '+(c8Flags?.bank?"Configured":"Off")+'</p><p>Provider accounts and permissions must be configured separately. No new paid provider is automatically enabled.</p><button data-page="assistant">Open world tools</button></div>'};
+const c13Settings=settings;settings=function(){return c13Settings()+'<div class="card"><h2>World integrations · build 14</h2><p>Public search: '+(c8Flags?.webSearch?"Brave web":c8Flags?.publicResearch?"Wikipedia knowledge":c8Flags?.research?"Configured":"Off")+' · Gmail: '+(c8Flags?.gmail?"Configured":"Off")+' · Calendar: '+(c8Flags?.calendar?"Configured":"Off")+' · Push: '+(c8Flags?.push?"Configured":"Off")+' · Bank: '+(c8Flags?.bank?"Configured":"Off")+'</p><p>Provider accounts and permissions must be configured separately. No new paid provider is automatically enabled.</p><button data-page="assistant">Open world tools</button></div>'};
 function c13DeviceLink(kind,value){const el=$("c13-device-link");if(!el)return;const url=kind==="shortcut"?"shortcuts://run-shortcut?name="+encodeURIComponent(value):(kind==="call"?"tel:":"sms:")+c13Phone(value);const a=document.createElement("a");a.href=url;a.textContent=kind==="shortcut"?"Open selected Shortcut":kind==="call"?"Open Phone confirmation":"Open Messages composer";el.replaceChildren(a)}
 async function c13RunPlan(){
  const st=S,actions=c11Draft?.actions?.map(a=>c11Action(a,date()));if(!actions?.length)throw Error("Generate a plan first.");
@@ -60,6 +60,7 @@ function c14Parse(raw,now=new Date()){
  if((m=t.match(/^(?:remember|save (?:this|a memory)|don't forget)\s*[:,]?\s+(?:that\s+)?(.+)$/i)))return {kind:"memory",text:m[1].trim()};
  if(/^(?:what do you remember about me|what do you remember|show my memories|list my memories)$/i.test(t))return {kind:"recallAll"};
  if((m=t.match(/^(?:what(?:'s| is| are) my|what do you (?:know|remember) about|what did i tell you about|recall|find memory)\s+(.+)$/i)))return {kind:"recall",query:m[1].trim()};
+ if(/^(?:add|create|make|set)\s+(?:me\s+)?(?:a\s+)?(?:new\s+)?(?:task|to-do|todo|priority)$/i.test(t))return {kind:"taskForm"};
  if((m=t.match(/^(?:add|create|make|set)\s+(?:me\s+)?(?:a\s+)?(?:task|to-do|todo|priority)\s*[: ,]+\s*(?:to\s+)?(.+)$/i))){
   let title=m[1],day=today;const d=title.match(/\s+(?:due\s+|on\s+)?(today|tomorrow|\d{4}-\d{2}-\d{2})$/i);
   if(d){day=d[1].toLowerCase()==="tomorrow"?tomorrow:d[1].toLowerCase()==="today"?today:d[1];title=title.slice(0,d.index).trim()}
@@ -136,6 +137,7 @@ command=async function(input){
    a=candidate;
   }
  }
+ if((!a||a.kind==="complex")&&/^(?:add|create|make|set)\s+(?:me\s+)?(?:a\s+)?(?:new\s+)?(?:task|to-do|todo|priority)\b/i.test(c14Text(raw)))a={kind:"taskForm"};
  if(!a||a.kind==="complex")return c14Original(raw.replace(/^(?:(?:hey|yo|okay|ok)\s+)?compass[,: ]+/i,"").trim()||raw);
  // An explicit app command takes precedence over an onboarding question.
  if(a.kind==="recall"&&!c14Recall(a.query,cx().memories).length&&!/^(?:what(?:'s| is| are) my favorite|what do you (?:know|remember) about|what did i tell you about|recall|find memory)/i.test(c14Text(raw)))return c14Original(raw.replace(/^(?:(?:hey|yo|okay|ok)\s+)?compass[,: ]+/i,"").trim()||raw);
@@ -154,6 +156,17 @@ command=async function(input){
   reply="Saved in your encrypted Memory vault: "+fact;break}
  case "recall":{const matches=c14Recall(a.query,x.memories);reply=matches.length?"From your saved memory: "+matches.map(m=>m.text).join(". "):"I don't have a saved memory for that yet.";break}
  case "recallAll":reply=x.memories.length?"Your saved memories include: "+x.memories.slice(-5).map(m=>m.text).join(". "):"Your Memory vault is empty.";break;
+ case "taskForm":{
+  reply="Tell me the task name and due date in the form. No AI connection is needed.";
+  form("Create a task",field("Task","title","text","","required maxlength='140'")+field("Due date","day","date",date(),"required min='"+date()+"'"),async d=>{
+   if(S!==st)return;
+   const v=c11Action({type:"task",title:String(d.get("title")||""),date:String(d.get("day")||"")},date());
+   if(c11Conflict(v,S.tasks,cx().events,cx().memories,cz().reminders)){toast("This task already exists.");return}
+   const item={id:uid(),title:v.title,date:v.date,done:false};S.tasks.push(item);
+   try{await persist()}catch(e){if(S===st)S.tasks=S.tasks.filter(t=>t!==item);throw e}
+   if(S===st){page="goals";render();toast("Task saved.")}
+  });
+  break}
  case "task":{const v=c11Action({type:"task",title:a.title,date:a.date},date());if(c11Conflict(v,S.tasks,x.events,x.memories,z.reminders))reply="That task already exists for "+v.date+".";else{S.tasks.push({id:uid(),title:v.title,date:v.date,done:false});reply="Task saved: "+v.title+". Due "+v.date+". Open Goals to see it."}break}
  case "tasks":{const rows=S.tasks.filter(t=>!t.done&&(!a.date||t.date===a.date));reply=rows.length?"Your open tasks: "+rows.slice(0,10).map(t=>t.title+" ("+t.date+")").join(". "):"No matching open tasks.";break}
  case "reminder":{const v=c11Action({type:"reminder",title:a.title,date:a.date,time:a.time,repeat:a.repeat},date());if(c11Conflict(v,S.tasks,x.events,x.memories,z.reminders))reply="That reminder already exists.";else{z.reminders.push({id:uid(),title:v.title,day:v.date,time:v.time,repeat:v.repeat,enabled:true});reply="Reminder saved: "+v.title+" at "+v.time+" on "+v.date+" ("+v.repeat+"). Keep Compass open and unlocked for the in-app alert. Background delivery requires push setup."}break}
