@@ -56,7 +56,7 @@ function dueOK(d,now=Date.now()){const t=Date.parse(d);return Number.isFinite(t)
 async function dispatch(){return mutate(async s=>{for(const j of s.jobs.filter(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()).slice(0,10)){const a=s.subs.find(a=>a.id===j.sub);if(!a){j.status="cancelled";continue}try{await webpush.sendNotification(a.value,JSON.stringify({title:"Compass",body:"A scheduled Compass reminder is ready."}),{TTL:3600,timeout:10000});j.status="sent"}catch(e){j.attempts++;if([404,410].includes(e.statusCode)){s.subs=s.subs.filter(x=>x.id!==a.id);j.status="expired"}else if(j.attempts>=3)j.status="failed";else j.due=new Date(Date.now()+60000*j.attempts).toISOString()}}s.jobs=s.jobs.filter(j=>j.status==="queued"||Date.parse(j.due)>Date.now()-7*86400000).slice(-200)})}
 const tickets=new Map();
 async function route(path,b){switch(path){
- case "/status":return {cloud:!!cloud,chat:local||paid,chatProvider:local?"local Ollama":paid?"OpenAI":"off",voice,research,bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,cloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
+ case "/status":return {cloud:!!cloud,chat:local||paid,chatProvider:local?"local Ollama":paid?"OpenAI":"off",voice,research,bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
  case "/vault/read":if(!cloud)throw err("Cloud sync disabled",503);return cloud.read();
  case "/vault/write":if(!cloud)throw err("Cloud sync disabled",503);return cloud.write(b.expected,b.envelope);
  case "/chat":return chat(b);case "/research":return chat(b,true);case "/voice":return rtc(b);
@@ -72,7 +72,7 @@ async function route(path,b){switch(path){
  case "/push/unsubscribe":return mutate(s=>{s.subs=s.subs.filter(a=>a.id!==b.sub);s.jobs.forEach(j=>{if(j.sub===b.sub&&j.status==="queued")j.status="cancelled"});return {removed:true}});
  default:if(path.startsWith("/cloud/")||path.startsWith("/calendar/")){if(path!=="/cloud/get"&&path!=="/calendar/records")await use("extra-write",100);return extraRoute(path,b)}throw err("Not found",404);
 }}
-async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>(req.url==="/cloud/put"?4400000:100000))throw err("Request too large",413);c.push(a)}try{return JSON.parse(Buffer.concat(c).toString()||"{}")}catch{throw err("Invalid JSON")}}
+async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>(req.url==="/cloud/put"?4400000:req.url==="/vault/write"?2100000:100000))throw err("Request too large",413);c.push(a)}try{return JSON.parse(Buffer.concat(c).toString()||"{}")}catch{throw err("Invalid JSON")}}
 const server=http.createServer(async(req,res)=>{
  res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Content-Type","application/json; charset=utf-8");
  if(req.headers.origin===origin){res.setHeader("Access-Control-Allow-Origin",origin);res.setHeader("Vary","Origin")}
