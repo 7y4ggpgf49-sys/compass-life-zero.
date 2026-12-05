@@ -1,4 +1,5 @@
 import http from "node:http";
+import {createLimiter,validOrigin} from "./guard.mjs";
 import {readFileSync,writeFileSync,renameSync,mkdirSync} from "node:fs";
 import {resolve,dirname} from "node:path";
 import {createHash,randomBytes,createCipheriv,createDecipheriv,timingSafeEqual,randomUUID} from "node:crypto";
@@ -7,7 +8,10 @@ import {openVaultDB} from "./vault-db.mjs";
 import {cloudEnabled,calendarEnabled,extraRoute,postgresVault} from "./cloud.mjs";
 const E=process.env,flag=k=>E[k]==="true",origin=new URL(E.APP_ORIGIN||"https://7y4ggpgf49-sys.github.io").origin;
 const secret=E.OWNER_TOKEN||"",key=Buffer.from(E.STATE_KEY_HEX||"","hex");
-if(secret.length<40||key.length!==32)throw Error("Configure random OWNER_TOKEN and 32-byte STATE_KEY_HEX");
+if(!validOrigin(origin,flag("ALLOW_LOCAL_HTTP")))throw Error("APP_ORIGIN must be a trusted HTTPS origin");
+if(E.BACKEND_ORIGIN&&!validOrigin(E.BACKEND_ORIGIN,flag("ALLOW_LOCAL_HTTP")))throw Error("BACKEND_ORIGIN must be a trusted HTTPS origin");
+const limitRequest=createLimiter({max:120}),limitOwner=createLimiter({max:100});
+if(secret.length<40||!/^[a-f0-9]{64}$/i.test(E.STATE_KEY_HEX||"")||key.length!==32)throw Error("Configure random OWNER_TOKEN and 32-byte STATE_KEY_HEX");
 const hash=s=>createHash("sha256").update(s).digest(),owner=hash(secret).toString("hex"),file=resolve(E.STATE_FILE||"./private/compass.enc");
 function seal(o){const iv=randomBytes(12),c=createCipheriv("aes-256-gcm",key,iv),data=Buffer.concat([c.update(JSON.stringify(o)),c.final()]);return JSON.stringify({iv:iv.toString("hex"),tag:c.getAuthTag().toString("hex"),data:data.toString("base64")})}
 function open(s){const v=JSON.parse(s),d=createDecipheriv("aes-256-gcm",key,Buffer.from(v.iv,"hex"));d.setAuthTag(Buffer.from(v.tag,"hex"));return JSON.parse(Buffer.concat([d.update(Buffer.from(v.data,"base64")),d.final()]).toString())}
@@ -75,7 +79,8 @@ async function route(path,b){switch(path){
 }}
 async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>(req.url==="/vault/write"?2100000:100000))throw err("Request too large",413);c.push(a)}try{return JSON.parse(Buffer.concat(c).toString()||"{}")}catch{throw err("Invalid JSON")}}
 const server=http.createServer(async(req,res)=>{
- res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Content-Type","application/json; charset=utf-8");
+ res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("X-Frame-Options","DENY");
+ if(!limitRequest(req.socket.remoteAddress||"unknown")){res.setHeader("Retry-After","60");res.writeHead(429).end('{"error":"Request limit reached"}');return}res.setHeader("Content-Type","application/json; charset=utf-8");
  if(req.headers.origin===origin){res.setHeader("Access-Control-Allow-Origin",origin);res.setHeader("Vary","Origin")}
  if(req.headers.origin&&req.headers.origin!==origin&&!(req.url==="/bank/finish"&&req.headers.origin===E.BACKEND_ORIGIN)){res.writeHead(403).end('{"error":"Origin denied"}');return}
  if(req.method==="OPTIONS"){res.setHeader("Access-Control-Allow-Methods","POST, OPTIONS");res.setHeader("Access-Control-Allow-Headers","Authorization, Content-Type");res.writeHead(204).end();return}
@@ -84,6 +89,8 @@ const server=http.createServer(async(req,res)=>{
  if(req.method==="GET"&&req.url==="/health"){res.end('{"ok":true}');return}
  const a=req.headers.authorization||"";if(!a.startsWith("Bearer ")||!timingSafeEqual(hash(a.slice(7)),hash(secret))){res.writeHead(401).end('{"error":"Unauthorized"}');return}
  if(req.method!=="POST"){res.writeHead(405).end('{"error":"POST required"}');return}
+ if(!limitOwner("owner")){res.setHeader("Retry-After","60");res.writeHead(429).end('{"error":"Request limit reached"}');return}
+ if(!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"]||"")){res.writeHead(415).end('{"error":"JSON content type required"}');return}
  try{const b=await read(req);if(!b||typeof b!=="object"||Array.isArray(b))throw err("JSON object required");res.end(JSON.stringify(await route(req.url,b)))}catch(e){res.writeHead(e.status||500).end(JSON.stringify({error:e.status?e.message:"Internal request failed"}))}
 });
 server.requestTimeout=60000;server.headersTimeout=15000;server.listen(Number(E.PORT||8787),E.HOST||"127.0.0.1",()=>console.log("Compass backend listening"));
