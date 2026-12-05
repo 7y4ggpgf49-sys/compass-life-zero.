@@ -26,6 +26,13 @@ export async function publicSearch(query,{e=process.env,fetcher=fetch}={}){
  rows=rows.filter(x=>{try{const u=new URL(x.url);return u.protocol==="https:"&&!u.username&&!u.password&&x.title}catch{return false}}).slice(0,5);
  return {provider,answer:provider+" • Retrieved "+new Date().toISOString()+"\n\n"+(rows.length?rows.map((x,i)=>(i+1)+". "+x.title+"\n"+x.snippet).join("\n\n"):"No matching results.")+"\n\nSearch excerpts, not independently verified findings.",sources:rows.map(({title,url})=>({title,url}))};
 }
+export async function scholarlySearch(query,{fetcher=fetch}={}){
+ if(typeof query!=="string"||!query.trim()||query.length>500)throw error("Use a public research query of 1–500 characters.");
+ const p=new URLSearchParams({"query.bibliographic":query,rows:"5",select:"DOI,title,container-title,published"});
+ const a=await request("https://api.crossref.org/works?"+p,{headers:{"User-Agent":"CompassLifeOS/1.1 (https://github.com/7y4ggpgf49-sys/compass-life-zero.)",Accept:"application/json"}},fetcher);
+ const rows=(Array.isArray(a.message?.items)?a.message.items:[]).slice(0,5).filter(x=>typeof x.DOI==="string"&&/^10\.\d{4,9}\/\S{1,300}$/.test(x.DOI)).map(x=>({title:clean(x.title?.[0]||x.DOI,200),url:"https://doi.org/"+x.DOI.split("/").map(encodeURIComponent).join("/"),venue:clean(x["container-title"]?.[0],160),year:Number(x.published?.["date-parts"]?.[0]?.[0])||null}));
+ return {provider:"Crossref",answer:"Scholarly publication metadata • "+new Date().toISOString()+"\n\n"+(rows.length?rows.map((x,i)=>(i+1)+". "+x.title+" — "+x.venue+(x.year?" ("+x.year+")":"")).join("\n\n"):"No matching publications.")+"\n\nThese are publication records, not full-text research findings.",sources:rows.map(({title,url})=>({title,url}))};
+}
 export function mailFields(b){
  if(!b||typeof b.to!=="string"||b.to.length>254||! /^[a-zA-Z0-9.!#$%&'*+/=?^_ -]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}$/.test(b.to)||/\s/.test(b.to))throw error("Enter one valid recipient address.");
  if(typeof b.subject!=="string"||!b.subject.trim()||b.subject.length>180||/[\r\n\0]/.test(b.subject))throw error("Invalid subject.");
@@ -56,6 +63,7 @@ export function createGmail(e=process.env,fetcher=fetch){
  function id(v){if(typeof v!=="string"||! /^[a-zA-Z0-9_-]{1,100}$/.test(v))throw error("Invalid message ID");return encodeURIComponent(v)}
  function record(m,full=false){const h=n=>clean((m.payload?.headers||[]).find(x=>x.name.toLowerCase()===n)?.value,350);return {id:m.id,from:h("from"),subject:h("subject")||"(no subject)",date:h("date"),snippet:clean(m.snippet,500),...(full?{body:plainPart(m.payload)||"No inline plain-text body. Open Gmail to view this message."}:{})}}
  return {
+  async check(){await call("profile?fields=messagesTotal");return {authorized:true,sendConfigured:flags.gmailSend}},
   async inbox(){const a=await call("messages?labelIds=INBOX&maxResults=5");return Promise.all((a.messages||[]).slice(0,5).map(async m=>record(await call("messages/"+id(m.id)+"?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date"))));},
   async read(b){return record(await call("messages/"+id(b.id)+"?format=full"),true)},
   async send(b){if(!flags.gmailSend)throw error("Gmail sending disabled",503);const a=await call("messages/send",{raw:mailRaw(b)});if(typeof a.id!=="string")throw error("Delivery result unknown; verify in Gmail Sent before retrying.",502);return {id:a.id,sent:true}}
