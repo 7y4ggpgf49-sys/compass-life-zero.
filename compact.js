@@ -20,6 +20,14 @@ const c15Routes=[
  ["settings","Settings","Connection, Groq, cloud sync, security, voice, privacy, backup","⚙"]
 ];
 const c15Nav=[["home","⌂","Home"],["assistant","✧","Chat"],["planner","◷","Plan"],["money","$","Money"],["more","▦","Tools"]];
+const c15Direct=[["assistant","Research","Web, public search, source links","⌕","Independent AI & research"],["assistant","Email","Gmail, inbox, drafts, compose","✉","Email workspace"],["assistant","Workflows","Action studio, execute approved plan","↗","Workflow execution"],["assistant","iPhone actions","Calls, messages, Shortcuts","↗","iPhone actions"],["settings","Connections","Backend, Groq, provider setup","⚙","External integrations"],["settings","Cloud sync","Recovery, cloud backup","⇄","Encrypted cloud sync & recovery"]];
+function c15OpenSection(p,label){
+ go(p);if(p==="assistant"){c15AssistantMode="tools";render()}
+ const root=$("main");if(!root?.querySelectorAll)return;
+ const d=Array.from(root.querySelectorAll("details[data-c15-disclosure]")).find(v=>v.querySelector("summary")?.textContent.trim()===label);
+ if(d){for(let parent=d;parent&&parent!==root;parent=parent.parentElement){if(parent.tagName==="DETAILS"){parent.open=true;if(parent.dataset.c15Disclosure)c15Opened.add(parent.dataset.c15Disclosure)}}d.scrollIntoView({block:"start",behavior:"auto"})}
+}
+
 function c15Button(page,label,icon){return '<button class="c15-shortcut" data-page="'+esc(page)+'"><span aria-hidden="true">'+esc(icon)+'</span>'+esc(label)+'</button>'}
 function c15VoiceBar(){
  return '<div class="c15-voice"><button id="c15-voice-toggle" class="primary" data-cv="'+(cvActive?'stop':'listen')+'">'+(cvActive?'Stop voice':'Start voice')+'</button><button data-c5="interrupt" aria-label="Interrupt and listen">Interrupt</button><span id="cv-status" role="status">'+esc(cvMessage)+'</span><span id="c5-partial" aria-live="polite">'+esc(c5Partial)+'</span></div>'
@@ -56,14 +64,14 @@ assistant=function(){
  (visible.length?visible.map(c=>'<div class="chat '+(c.role==="you"?"me":"")+'"><small>'+esc(c.role==="you"?"You":"Compass")+'</small><div>'+esc(c.text)+'</div></div>').join(""):'<p class="muted c15-empty">Ask a question, create a task, or tell Compass something to remember.</p>')+'</div>'+
  '<form id="chat-form" class="c15-composer"><input id="chat-input" aria-label="Message Compass" maxlength="2000" required placeholder="Message Compass…" autocomplete="off"><button class="primary" aria-label="Send message">Send</button></form>'+c15VoiceBar()+'</div>'+
  c15Pending()+
- '<div class="c15-shortcuts c15-chat-shortcuts">'+c15Button("goals","Tasks","◎")+c15Button("memory","Memory","▤")+'<button class="c15-shortcut" data-c8="research"><span aria-hidden="true">⌕</span>Research</button><button class="c15-shortcut" data-c13="draft"><span aria-hidden="true">✉</span>Email draft</button></div>'+
+ '<div class="c15-shortcuts c15-chat-shortcuts">'+c15Button("goals","Tasks","◎")+c15Button("memory","Memory","▤")+'<button class="c15-shortcut" data-c15-jump="assistant" data-c15-section="Independent AI &amp; research"><span aria-hidden="true">⌕</span>Research</button><button class="c15-shortcut" data-c15-jump="assistant" data-c15-section="Email workspace"><span aria-hidden="true">✉</span>Email</button></div>'+
  '<details id="c15-assistant-tools" class="c15-disclosure" data-c15-disclosure="assistant-tools"><summary>All assistant tools</summary><div class="c15-fold-body">'+c15AssistantTools()+'</div></details>';
 };
 function c15SearchEntries(){
  const modulesList=Object.entries(modules).map(([k,v])=>({key:k,label:v[0],keywords:v[0]+" log track record",icon:v[1],module:true}));
- return [...c15Routes.map(([key,label,keywords,icon])=>({key,label,keywords,icon,module:false})),...modulesList];
+ return [...c15Routes.map(([key,label,keywords,icon])=>({key,label,keywords,icon,module:false})),...c15Direct.map(([key,label,keywords,icon,section])=>({key,label,keywords,icon,section,module:false})),...modulesList];
 }
-function c15EntryButton(v){return '<button class="c15-tool" '+(v.module?'data-module':'data-page')+'="'+esc(v.key)+'" data-c15-search="'+esc((v.label+" "+v.key+" "+v.keywords).toLowerCase())+'"><span class="c15-tool-icon" aria-hidden="true">'+esc(v.icon)+'</span><span>'+esc(v.label)+'</span><span aria-hidden="true" class="c15-chevron">›</span></button>'}
+function c15EntryButton(v){return '<button class="c15-tool" '+(v.section?'data-c15-jump="'+esc(v.key)+'" data-c15-section="'+esc(v.section)+'"':(v.module?'data-module':'data-page')+'="'+esc(v.key)+'"')+' data-c15-search="'+esc((v.label+" "+v.key+" "+v.keywords).toLowerCase())+'"><span class="c15-tool-icon" aria-hidden="true">'+esc(v.icon)+'</span><span>'+esc(v.label)+'</span><span aria-hidden="true" class="c15-chevron">›</span></button>'}
 const c15OldMore=more;
 more=function(){
  const entries=c15SearchEntries();
@@ -123,3 +131,5 @@ const c15OriginalDisconnect=c8Disconnect;c8Disconnect=function(){c15DraftText=""
 document.addEventListener("click",e=>{const b=e.target.closest("[data-c15]");if(!S||!b)return;switch(b.dataset.c15){case "fullHome":c15FullHome=true;render();break;case "compactHome":c15FullHome=false;render();scrollTo(0,0);break;case "older":{const log=$("c15-messages"),height=log?.scrollHeight||0,top=log?.scrollTop||0;c15ChatCount+=20;render();const next=$("c15-messages");if(next)next.scrollTop=top+next.scrollHeight-height;break}case "assistantTools":{c15AssistantMode=c15AssistantMode==="tools"?"chat":"tools";render();scrollTo(0,0);break}}});
 
 const c15OldVoiceStatus=cvStatus;cvStatus=function(t){c15OldVoiceStatus(t);const b=$("c15-voice-toggle");if(b){b.textContent=cvActive?"Stop voice":"Start voice";b.dataset.cv=cvActive?"stop":"listen";b.setAttribute("aria-label",b.textContent)}};
+
+document.addEventListener("click",e=>{const b=e.target.closest("[data-c15-jump]");if(S&&b)c15OpenSection(b.dataset.c15Jump,b.dataset.c15Section)});
