@@ -19,7 +19,7 @@ const c13Auto=czAutomation;czAutomation=function(){return c13Auto()+c13WorkflowP
 const c13Cash=cash;cash=function(){return c13Cash()+c13BankPanel()};
 const c13Health=czHealth;czHealth=function(){return c13Health()+c13HealthPanel()};
 const c13Memory=cxMemory;cxMemory=function(){return c13Memory()+c13MemoryPanel()};
-const c13Settings=settings;settings=function(){return c13Settings()+'<div class="card"><h2>World integrations</h2><p>Public search: '+(c8Flags?.webSearch?"Brave web":c8Flags?.publicResearch?"Wikipedia knowledge":c8Flags?.research?"Configured":"Off")+' · Gmail: '+(c8Flags?.gmail?"Configured":"Off")+' · Calendar: '+(c8Flags?.calendar?"Configured":"Off")+' · Push: '+(c8Flags?.push?"Configured":"Off")+' · Bank: '+(c8Flags?.bank?"Configured":"Off")+'</p><p>Provider accounts and permissions must be configured separately. No new paid provider is automatically enabled.</p><button data-page="assistant">Open world tools</button></div>'};
+const c13Settings=settings;settings=function(){return c13Settings()+'<div class="card"><h2>World integrations · build 13</h2><p>Public search: '+(c8Flags?.webSearch?"Brave web":c8Flags?.publicResearch?"Wikipedia knowledge":c8Flags?.research?"Configured":"Off")+' · Gmail: '+(c8Flags?.gmail?"Configured":"Off")+' · Calendar: '+(c8Flags?.calendar?"Configured":"Off")+' · Push: '+(c8Flags?.push?"Configured":"Off")+' · Bank: '+(c8Flags?.bank?"Configured":"Off")+'</p><p>Provider accounts and permissions must be configured separately. No new paid provider is automatically enabled.</p><button data-page="assistant">Open world tools</button></div>'};
 function c13DeviceLink(kind,value){const el=$("c13-device-link");if(!el)return;const url=kind==="shortcut"?"shortcuts://run-shortcut?name="+encodeURIComponent(value):(kind==="call"?"tel:":"sms:")+c13Phone(value);const a=document.createElement("a");a.href=url;a.textContent=kind==="shortcut"?"Open selected Shortcut":kind==="call"?"Open Phone confirmation":"Open Messages composer";el.replaceChildren(a)}
 async function c13RunPlan(){
  const st=S,actions=c11Draft?.actions?.map(a=>c11Action(a,date()));if(!actions?.length)throw Error("Generate a plan first.");
@@ -126,7 +126,16 @@ command=async function(input){
  const raw=String(input).trim(),st=S;
  if(!raw)return;
  if(cmSensitive(raw)){S.chat.push({role:"compass",text:"I did not process this potentially sensitive command. Use the private form instead."});await save();return}
- const a=c14Parse(raw);
+ let a=c14Parse(raw);
+ // Speech recognition often substitutes "test" for "task". Ask before correcting.
+ const misheard=c14Text(raw).match(/^(add|create|make|set)\s+(?:me\s+)?(?:a\s+)?test\s+(?:to\s+)(.+)$/i);
+ if(!a&&misheard){
+  const corrected="Create a task to "+misheard[2],candidate=c14Parse(corrected);
+  if(candidate?.kind==="task"){
+   if(!confirm("Did you mean a task?\n"+candidate.title+" · "+candidate.date))return;
+   a=candidate;
+  }
+ }
  if(!a||a.kind==="complex")return c14Original(raw.replace(/^(?:(?:hey|yo|okay|ok)\s+)?compass[,: ]+/i,"").trim()||raw);
  // An explicit app command takes precedence over an onboarding question.
  if(a.kind==="recall"&&!c14Recall(a.query,cx().memories).length&&!/^(?:what(?:'s| is| are) my favorite|what do you (?:know|remember) about|what did i tell you about|recall|find memory)/i.test(c14Text(raw)))return c14Original(raw.replace(/^(?:(?:hey|yo|okay|ok)\s+)?compass[,: ]+/i,"").trim()||raw);
