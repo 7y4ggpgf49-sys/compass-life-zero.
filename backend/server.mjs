@@ -25,6 +25,7 @@ function validDay(d){if(typeof d!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(d))retu
 function quota(s,k,max){const day=today(),id=day+":"+k;s.usage=Object.fromEntries(Object.entries(s.usage).filter(([a])=>a.startsWith(day+":")));if((s.usage[id]||0)>=max)throw err("Daily request limit reached",429);s.usage[id]=(s.usage[id]||0)+1}
 const use=(k,n)=>mutate(s=>quota(s,k,n));
 const groq=flag("ENABLE_GROQ")&&!!E.GROQ_API_KEY,world=providerFlags(E),gmail=createGmail(E);
+let aiDiagnostic={state:"not-tested",status:null,attempt:0,at:null};
 const paid=flag("ENABLE_PAID_AI")&&!!E.OPENAI_API_KEY,local=flag("ENABLE_LOCAL_AI")&&!!E.OLLAMA_MODEL,voice=paid&&flag("ENABLE_REALTIME"),research=paid&&flag("ENABLE_RESEARCH");
 const mode=E.PLAID_ENV==="production"?"production":"sandbox",bank=flag("ENABLE_BANK")&&!!E.PLAID_CLIENT_ID&&!!E.PLAID_SECRET&&(mode==="sandbox"||flag("ALLOW_LIVE_BANK"));
 const credit=flag("ENABLE_CREDIT")&&!!E.CREDIT_FEED_URL&&!!E.CREDIT_FEED_TOKEN,push=flag("ENABLE_PUSH")&&!!E.VAPID_PUBLIC_KEY&&!!E.VAPID_PRIVATE_KEY&&!!E.VAPID_SUBJECT;
@@ -39,7 +40,7 @@ async function chat(b,web=false){
  if(typeof b.question!=="string"||!b.question.trim()||b.question.length>2000)throw err("Question must be 1–2000 characters");
  const h=web?[]:history(b.history),messages=[...h,{role:"user",content:b.question}];
  if(!web&&local){await use("local",100);const a=await (await remote("http://127.0.0.1:11434/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:E.OLLAMA_MODEL,stream:false,messages:[{role:"system",content:instructions},...messages],options:{num_predict:700}})})).json();return {answer:String(a.message?.content||"").slice(0,12000),sources:[]}}
- if(!web&&groq){await use("groq",60);return groqChat({apiKey:E.GROQ_API_KEY,model:E.GROQ_MODEL||"openai/gpt-oss-20b",messages:[{role:"system",content:instructions},...messages]})}
+ if(!web&&groq){await use("groq",60);return groqChat({apiKey:E.GROQ_API_KEY,model:E.GROQ_MODEL||"openai/gpt-oss-20b",messages:[{role:"system",content:instructions},...messages],onRetry:()=>use("groq",60),onStatus:d=>{aiDiagnostic={...d,at:new Date().toISOString()}}})}
  if(web?!research:!paid)throw err("Provider disabled",503);await use(web?"research":"chat",web?5:30);
  const data={model:E.OPENAI_TEXT_MODEL||"gpt-4.1-mini",instructions,input:messages,store:false,max_output_tokens:1000};if(web){data.tools=[{type:"web_search"}];data.tool_choice="required"}
  return extract(await (await remote("https://api.openai.com/v1/responses",{method:"POST",headers:headers(),body:JSON.stringify(data)})).json())
@@ -68,6 +69,8 @@ async function route(path,b){switch(path){
  case "/vault/read":if(!cloud)throw err("Cloud sync disabled",503);return cloud.read();
  case "/vault/write":if(!cloud)throw err("Cloud sync disabled",503);return cloud.write(b.expected,b.envelope);
  case "/vault/delete":if(!cloud?.delete)throw err("Vault deletion unavailable",503);return cloud.delete(b);
+ case "/diagnostics":return {ai:aiDiagnostic,groqRemaining:Math.max(0,60-(state.usage[today()+":groq"]||0)),gmail:world.gmail,calendar:calendarEnabled,bank,push,paid,serverTime:new Date().toISOString()};
+ case "/gmail/check":if(!world.gmail)throw err("Gmail authorization not configured",503);await use("gmail-read",30);return gmail.check();
  case "/chat":return chat(b);case "/research":if(world.publicResearch||world.webSearch){await use("public-search",20);return publicSearch(b.question)}return chat(b,true);case "/voice":return rtc(b);
  case "/gmail/inbox":if(!world.gmail)throw err("Gmail disabled",503);await use("gmail-read",30);return {messages:await gmail.inbox()};
  case "/gmail/read":if(!world.gmail)throw err("Gmail disabled",503);await use("gmail-read",30);return gmail.read(b);
@@ -93,7 +96,7 @@ async function route(path,b){switch(path){
 }}
 async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>(req.url==="/vault/write"?2100000:100000))throw err("Request too large",413);c.push(a)}try{return JSON.parse(Buffer.concat(c).toString()||"{}")}catch{throw err("Invalid JSON")}}
 const server=http.createServer(async(req,res)=>{
- res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("X-Frame-Options","DENY");
+ res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("X-Frame-Options","DENY");res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
  if(!limitRequest(req.socket.remoteAddress||"unknown")){res.setHeader("Retry-After","60");res.writeHead(429).end('{"error":"Request limit reached"}');return}res.setHeader("Content-Type","application/json; charset=utf-8");
  if(req.headers.origin===origin){res.setHeader("Access-Control-Allow-Origin",origin);res.setHeader("Vary","Origin")}
  if(req.headers.origin&&req.headers.origin!==origin&&!(req.url==="/bank/finish"&&req.headers.origin===E.BACKEND_ORIGIN)){res.writeHead(403).end('{"error":"Origin denied"}');return}
@@ -101,7 +104,7 @@ const server=http.createServer(async(req,res)=>{
  if(req.method==="GET"&&req.url==="/bank-connect"){res.setHeader("Content-Type","text/html; charset=utf-8");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("X-Frame-Options","DENY");res.end(readFileSync(new URL("./bank-connect.html",import.meta.url),"utf8"));return}
  if(req.method==="POST"&&req.url==="/bank/finish"){try{if(!E.BACKEND_ORIGIN||req.headers.origin!==E.BACKEND_ORIGIN)throw err("Origin denied",403);const b=await read(req),expiry=tickets.get(b.ticket);if(!expiry||expiry<Date.now())throw err("Authorization expired",403);tickets.delete(b.ticket);res.end(JSON.stringify(await route("/bank/exchange",b)))}catch(e){res.writeHead(e.status||500).end(JSON.stringify({error:e.status?e.message:"Bank authorization failed"}))}return}
  if(req.method==="GET"&&req.url==="/health"){res.end('{"ok":true}');return}
- const a=req.headers.authorization||"";if(!a.startsWith("Bearer ")||!timingSafeEqual(hash(a.slice(7)),hash(secret))){res.writeHead(401).end('{"error":"Unauthorized"}');return}
+ const a=req.headers.authorization||"";if(a.length>600||!a.startsWith("Bearer ")||!timingSafeEqual(hash(a.slice(7)),hash(secret))){res.writeHead(401).end('{"error":"Unauthorized"}');return}
  if(req.method!=="POST"){res.writeHead(405).end('{"error":"POST required"}');return}
  if(!limitOwner("owner")){res.setHeader("Retry-After","60");res.writeHead(429).end('{"error":"Request limit reached"}');return}
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"]||"")){res.writeHead(415).end('{"error":"JSON content type required"}');return}
