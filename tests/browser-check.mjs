@@ -47,6 +47,8 @@ return (async()=>{
  out.push(["memory recall after encrypted reload",S.chat.at(-1).text.includes("blue")]);
  await command("Compass, create a task to wash my car tomorrow");
  out.push(["natural-language task persisted",S.tasks.some(t=>t.title==="wash my car"&&t.date===future)]);
+ await command("Set a test to wash car tomorrow");
+ out.push(["misheard task requires confirmation then saves locally",S.tasks.some(t=>t.title==="wash car"&&t.date===future)]);
  await command("Remind me to stretch in five minutes");
  out.push(["relative reminder persisted",cz().reminders.some(r=>r.title==="stretch"&&r.repeat==="once"&&new Date(r.day+"T"+r.time)>new Date())]);
  await command("Create a reminder for five minutes from now");
