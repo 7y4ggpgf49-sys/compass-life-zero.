@@ -3,6 +3,17 @@ let c16Diag=null,c16Results=null,c16Busy=false,c16Epoch=0,c16Auth={};
 const c16DisconnectBase=c8Disconnect;
 c8Disconnect=function(){c16Epoch++;c16Busy=false;c16Diag=null;c16Results=null;c16Auth={};return c16DisconnectBase()};
 function c16(){const x=cx().agent??={};x.proactive??=false;x.autoPlan??=false;x.planStart??="08:00";x.planEnd??="21:00";x.block??=30;x.templates??=[];x.dismissed??={};x.adaptiveVoice??=false;x.spendLimit??=0;return x}
+// Recognize common day-planning requests locally before considering external AI.
+function c17PlanningIntent(raw){
+ const t=String(raw).toLowerCase().replace(/[’']/g,"'").replace(/[.!?,]+/g," ").replace(/\s+/g," ").trim();
+ if(!t||/\b(?:don't|do not|never|cancel|delete|remove|stop|skip|instead of)\b/.test(t))return null;
+ const clean=t.replace(/^(?:(?:hey|yo|okay|ok)\s+)?compass\s+/,"").replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+|i (?:need|want|would like) you to\s+|help me\s+|let's\s+)?/,"").replace(/\s+please$/,"").trim();
+ if(/^(?:(?:plan|schedule|organize|organise|map out|lay out|structure|prepare)\s+(?:(?:my|the|our)\s+)?(?:whole\s+|entire\s+)?(?:day|schedule|daily schedule)?\s*(?:out\s+)?(?:for\s+)?(?:me\s+)?(?:for\s+)?(?:today|tomorrow|tonight)|(?:plan|schedule|organize|organise|map out|lay out|structure|prepare)\s+(?:today|tomorrow|tonight)(?:'s)?(?:\s+(?:day|schedule|out|for me))?|(?:make|build|create|give|draft|put together)\s+(?:(?:me|my)\s+)?(?:a\s+)?(?:daily\s+)?(?:plan|schedule|agenda)(?:\s+(?:for\s+)?me)?\s+(?:for\s+)?(?:today|tomorrow|tonight))$/.test(clean)){
+  return /\btomorrow\b/.test(clean)?"tomorrow":"today";
+ }
+ if(/^(?:plan|organize|organise|map out|lay out|structure)\s+(?:my|the)\s+day$/.test(clean))return "today";
+ return null;
+}
 function c16Normalize(raw){
  let t=String(raw).trim().replace(/^(?:(?:hey|yo|okay|ok)\s+)?compass[,: ]+/i,"").replace(/^(?:please\s+|(?:can|could|would)\s+you\s+)/i,"").trim();
  t=t.replace(/,\s*please[.!]?$/i,"").replace(/^(?:i need you to|i want you to)\s+/i,"");
@@ -89,7 +100,7 @@ const c16Tools=c15AssistantTools;c15AssistantTools=function(){return c16Tools()+
 c15Direct.push(["assistant","Scholarly research","Crossref publications DOI","⌕","Scholarly research"],["assistant","Workflow templates","Reusable plans","↗","Reusable workflows"],["settings","Diagnostics","Groq errors backend status","⚙","Connection diagnostics"],["settings","Google authorization","Gmail Calendar OAuth","○","Google account authorization"],["settings","Agent preferences","Planning hours proactive voice","⚙","Personal agent preferences"],["settings","Security readiness","Generate token review","⚙","Security readiness"]);
 const c16Prosody=cvProsody;cvProsody=function(style){if(S&&c16().adaptiveVoice){const t=String(cvSpeechText||"");if(/(?:reminder due|task saved|saved in your|scheduled)/i.test(t))return [1.04,1.02];if(t.length>400)return [.92,1];if(/[?]$/.test(t.trim()))return [.96,1.04]}return c16Prosody(style)};
 const c16Command=command;
-command=async function(input){if(!S)return;const raw=String(input).trim(),t=c16Normalize(raw);if(!t||cmSensitive(raw))return c16Command(raw);if(/^(?:search|look up|find)\s+(?:my\s+)?(?:saved\s+)?memor(?:y|ies)\s+(?:for|about)\s+(.+)$/i.test(t)){const q=t.replace(/^(?:search|look up|find)\s+(?:my\s+)?(?:saved\s+)?memor(?:y|ies)\s+(?:for|about)\s+/i,"");return c16Command("Find memory "+q)}return c16Command(t)};
+command=async function(input){if(!S)return;const raw=String(input).trim(),t=c16Normalize(raw);if(!t||cmSensitive(raw))return c16Command(raw);const plan=c17PlanningIntent(raw)||c17PlanningIntent(t);if(plan){c15AssistantMode="chat";return c16Command("Plan "+plan)}if(/^(?:search|look up|find)\s+(?:my\s+)?(?:saved\s+)?memor(?:y|ies)\s+(?:for|about)\s+(.+)$/i.test(t)){const q=t.replace(/^(?:search|look up|find)\s+(?:my\s+)?(?:saved\s+)?memor(?:y|ies)\s+(?:for|about)\s+/i,"");return c16Command("Find memory "+q)}return c16Command(t)};
 async function c16DraftPlan(day){const a=c16Plan(day);if(!a.length)throw Error("No free slots on that date. Adjust planning hours or review existing events.");if(c11Draft?.actions?.length&&!confirm("Replace the existing unapproved plan?"))return;c11Draft={actions:a.map(v=>c11Action(v,date()))};c11().pending=c11Draft.actions;page="assistant";await save()}
 document.addEventListener("click",async e=>{
  const b=e.target.closest("[data-c16]");if(!b||!S||c16Busy)return;const st=S,x=c16(),conn=c8Conn,epoch=c16Epoch,id=b.dataset.id;
