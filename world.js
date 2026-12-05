@@ -58,8 +58,8 @@ function c14Day(now,offset){return date(new Date(now.getFullYear(),now.getMonth(
 function c14Parse(raw,now=new Date()){
  const t=c14Text(raw),today=c14Day(now,0),tomorrow=c14Day(now,1);let m;
  if((m=t.match(/^(?:remember|save (?:this|a memory)|don't forget)\s*[:,]?\s+(?:that\s+)?(.+)$/i)))return {kind:"memory",text:m[1].trim()};
- if((m=t.match(/^(?:what(?:'s| is| are) my|what do you (?:know|remember) about|what did i tell you about|recall|find memory)\s+(.+)$/i)))return {kind:"recall",query:m[1].trim()};
  if(/^(?:what do you remember about me|what do you remember|show my memories|list my memories)$/i.test(t))return {kind:"recallAll"};
+ if((m=t.match(/^(?:what(?:'s| is| are) my|what do you (?:know|remember) about|what did i tell you about|recall|find memory)\s+(.+)$/i)))return {kind:"recall",query:m[1].trim()};
  if((m=t.match(/^(?:add|create|make|set)\s+(?:me\s+)?(?:a\s+)?(?:task|to-do|todo|priority)\s*[: ,]+\s*(?:to\s+)?(.+)$/i))){
   let title=m[1],day=today;const d=title.match(/\s+(?:due\s+|on\s+)?(today|tomorrow|\d{4}-\d{2}-\d{2})$/i);
   if(d){day=d[1].toLowerCase()==="tomorrow"?tomorrow:d[1].toLowerCase()==="today"?today:d[1];title=title.slice(0,d.index).trim()}
@@ -68,8 +68,9 @@ function c14Parse(raw,now=new Date()){
  }
  if(/^(?:list|show)(?: me)?(?: all)?(?: my)? (?:tasks|to-dos|priorities)(?: (today|tomorrow))?$/i.test(t))return {kind:"tasks",date:/tomorrow$/i.test(t)?tomorrow:/today$/i.test(t)?today:null};
  if(/^(?:show|list)(?: me)?(?: my)? reminders$/i.test(t))return {kind:"reminders"};
- if((m=t.match(/^(?:remind me(?:\s+to)?|set (?:me )?(?:a )?reminder(?:\s+to|\s+for)?)\s*[: ,]+\s*(.+)$/i))){
+ if((m=t.match(/^(?:remind me(?:\s+to)?|(?:set|create|add) (?:me )?(?:a )?reminder(?:\s+to|\s+for)?)\s*[: ,]+\s*(.+)$/i))){
   let rest=m[1],title,day,time,repeat="once",v;
+  if((v=rest.match(/^(?:in\s+)?(\d+|[a-z]+(?:-[a-z]+)?)\s+(minutes?|hours?)(?:\s+from now)?$/i)))rest="Check Compass in "+v[1]+" "+v[2];
   if((v=rest.match(/^(.+?)\s+in\s+(\d+|[a-z]+(?:-[a-z]+)?)\s+(minutes?|hours?)$/i))||(v=rest.match(/^in\s+(\d+|[a-z]+(?:-[a-z]+)?)\s+(minutes?|hours?)\s+(?:to\s+)?(.+)$/i))&& (v=[v[0],v[3],v[1],v[2]])){
    const n=c14Number(v[2]),ms=n*(/^hour/i.test(v[3])?3600000:60000);if(!Number.isFinite(ms)||ms<60000||ms>31*86400000)return {kind:"complex"};
    const when=new Date(Math.ceil((+now+ms)/60000)*60000);return {kind:"reminder",title:v[1].trim(),date:date(when),time:c7Clock(when.getHours()*60+when.getMinutes()),repeat:"once"};
@@ -100,6 +101,7 @@ function c14DayPlan(day,now=new Date()){
  const names=eligible.length?eligible.map(t=>t.title):["Review priorities and plan the day","Focused work on a chosen priority","Review progress and prepare next steps"];
  return names.slice(0,slots.length).map((title,i)=>({type:"event",title:String(title).slice(0,140),date:day,time:slots[i],minutes:30}));
 }
+const c14AutomationView=czAutomation;czAutomation=function(){return c14AutomationView()+'<div class="card"><h2>Timed reminder delivery</h2><p>Saved reminders alert while Compass is visible and unlocked, even when automatic briefings are disabled or quiet hours are active. Quiet hours still apply to automatic briefings. Background alerts require separate push setup.</p></div>'};
 function c14Due(rows,day,time,seen,snooze,now=Date.now()){
  return c7Due(rows,day,time,seen,snooze,now).filter(r=>r.repeat!=="once"||!Object.keys(seen).some(k=>k.startsWith(r.id+"|")&&seen[k]));
 }
@@ -125,9 +127,9 @@ command=async function(input){
  if(!raw)return;
  if(cmSensitive(raw)){S.chat.push({role:"compass",text:"I did not process this potentially sensitive command. Use the private form instead."});await save();return}
  const a=c14Parse(raw);
- if(!a||a.kind==="complex")return c14Original(c14Text(raw)||raw);
+ if(!a||a.kind==="complex")return c14Original(raw.replace(/^(?:(?:hey|yo|okay|ok)\s+)?compass[,: ]+/i,"").trim()||raw);
  // An explicit app command takes precedence over an onboarding question.
- if(a.kind==="recall"&&!c14Recall(a.query,cx().memories).length&&!/^(?:what(?:'s| is| are) my favorite|what do you (?:know|remember) about|what did i tell you about|recall|find memory)/i.test(c14Text(raw)))return c14Original(c14Text(raw)||raw);
+ if(a.kind==="recall"&&!c14Recall(a.query,cx().memories).length&&!/^(?:what(?:'s| is| are) my favorite|what do you (?:know|remember) about|what did i tell you about|recall|find memory)/i.test(c14Text(raw)))return c14Original(raw.replace(/^(?:(?:hey|yo|okay|ok)\s+)?compass[,: ]+/i,"").trim()||raw);
  if(c14Busy){toast("Finish the current local command first.");return}c14Busy=true;
  const x=cx(),z=cz(),before={memories:x.memories.slice(),tasks:S.tasks.slice(),reminders:z.reminders.slice(),chat:S.chat.slice(),draft:c11Draft,pending:c11().pending,page};
  let reply="";
