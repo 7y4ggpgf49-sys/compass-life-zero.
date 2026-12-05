@@ -7,7 +7,7 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.mjs",
-    "check": "node --check server.mjs && node --check cloud.mjs && node --check vault-db.mjs && node --check guard.mjs && node --check groq.mjs",
+    "check": "node --check server.mjs && node --check cloud.mjs && node --check vault-db.mjs && node --check guard.mjs && node --check groq.mjs && node --check world.mjs",
     "test": "node --test *.test.mjs"
   },
   "dependencies": {
