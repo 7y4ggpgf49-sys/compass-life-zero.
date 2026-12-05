@@ -70,7 +70,7 @@ struct JSONExport: FileDocument {
         }
     }
 }
-@main struct CompassHealthApp: App {
+struct CompassHealthApp: App {
     var body: some Scene { WindowGroup { HealthExportView() } }
 }
 struct HealthExportView: View {
