@@ -106,6 +106,18 @@ return (async()=>{
  cx().memories.push({id:"duplicateA",title:"Sample",text:"My example is green",day:date()},{id:"duplicateB",title:"Sample",text:"My example is green",day:date()});
  out.push(["duplicate consolidation reversible",c18Consolidate()===1&&c18().archive.some(m=>m.id==="duplicateA")&&cx().memories.some(m=>m.id==="duplicateB")]);
  c18().permissions.ai=false;let paused=false;try{await c8Call("/chat",{question:"test"})}catch(e){paused=/paused/.test(e.message)}out.push(["permission blocks AI before network",paused]);delete c18().permissions.ai;
+ const present=c8DevicePresent;c8DevicePresent=()=>true;c18().autoReconnect=false;
+ out.push(["auto reconnect opt-out honored on unlock",!c18ReconnectEligible()&&c18ReconnectEligible(true)]);
+ c18().autoReconnect=true;c18ReconnectPaused=true;
+ out.push(["manual disconnect stops automatic reconnect",!c18ReconnectEligible()&&c18ReconnectEligible(true)]);
+ c18ReconnectPaused=false;c18Failures=3;
+ out.push(["automatic retries bounded",!c18ReconnectEligible()&&c18ReconnectEligible(true)]);
+ c18Failures=0;c8DevicePresent=present;
+ c18().permissions.shortcuts=false;let shortcutBlocked=false;try{c13DeviceLink("shortcut","Sample")}catch(e){shortcutBlocked=/paused/.test(e.message)}out.push(["legacy shortcut respects permissions",shortcutBlocked]);delete c18().permissions.shortcuts;
+ const oldPersist=persist,chatBefore=S.chat.length,queueBefore=c18().queue.length,contextBefore=c18().context;persist=async()=>{throw Error("simulated storage failure")};
+ await command("Queue a plan for "+c7DayOffset(date(),3));
+ out.push(["failed queue save rolls back local state",c18().queue.length===queueBefore&&S.chat.length===chatBefore&&c18().context===contextBefore]);
+ persist=oldPersist;
  await command("Morning briefing");out.push(["local morning briefing",S.chat.at(-1).text.startsWith("Morning briefing:")]);
  await command("What did we just discuss?");out.push(["saved conversation context",S.chat.at(-1).text.includes("Morning briefing")]);
  await persist();const encrypted=JSON.parse(localStorage.getItem(K));const reopened=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(encrypted.iv)},key,unb(encrypted.data))));out.push(["queue progress survives encrypted reload",reopened.compass.independence.queue.find(q=>q.id===j.id).status==="complete"]);
