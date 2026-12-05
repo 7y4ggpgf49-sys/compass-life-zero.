@@ -1,0 +1,63 @@
+import {createHash} from "node:crypto";
+const error=(message,status=400)=>Object.assign(Error(message),{status});
+const clean=(x,n=500)=>String(x??"").replace(/<[^>]*>/g,"").replace(/\s+/g," ").trim().slice(0,n);
+const flag=(e,k)=>e[k]==="true";
+export function providerFlags(e=process.env){
+ const mail=flag(e,"ENABLE_GMAIL")&&!!e.GMAIL_CLIENT_ID&&!!e.GMAIL_CLIENT_SECRET&&!!e.GMAIL_REFRESH_TOKEN;
+ return {publicResearch:flag(e,"ENABLE_PUBLIC_RESEARCH"),webSearch:flag(e,"ENABLE_BRAVE_SEARCH")&&!!e.BRAVE_SEARCH_API_KEY,gmail:mail,gmailSend:mail&&flag(e,"ENABLE_GMAIL_SEND")};
+}
+async function request(url,opts={},fetcher=fetch){
+ const r=await fetcher(url,{...opts,redirect:"error",signal:AbortSignal.timeout(15000)});
+ if(!r.ok)throw error("External provider rejected request ("+r.status+").",r.status===429?429:502);
+ return r.json();
+}
+export async function publicSearch(query,{e=process.env,fetcher=fetch}={}){
+ if(typeof query!=="string"||!query.trim()||query.length>500)throw error("Use a public search query of 1–500 characters.");
+ const f=providerFlags(e);let rows=[],provider="";
+ if(f.webSearch){
+  const p=new URLSearchParams({q:query,count:"5",safesearch:"moderate"});
+  const a=await request("https://api.search.brave.com/res/v1/web/search?"+p,{headers:{"X-Subscription-Token":e.BRAVE_SEARCH_API_KEY,Accept:"application/json"}},fetcher);
+  rows=(a.web?.results||[]).map(x=>({title:clean(x.title,200),url:x.url,snippet:clean(x.description,500)}));provider="Brave web search";
+ }else if(f.publicResearch){
+  const p=new URLSearchParams({q:query,limit:"5"});
+  const a=await request("https://en.wikipedia.org/w/rest.php/v1/search/page?"+p,{headers:{"User-Agent":"CompassLifeOS/1.0 (https://github.com/7y4ggpgf49-sys/compass-life-zero.)",Accept:"application/json"}},fetcher);
+  rows=(a.pages||[]).filter(x=>typeof x.key==="string").map(x=>({title:clean(x.title,200),url:"https://en.wikipedia.org/wiki/"+encodeURIComponent(x.key),snippet:clean(x.excerpt||x.description,500)}));provider="Wikipedia knowledge search";
+ }else throw error("Public research provider disabled",503);
+ rows=rows.filter(x=>{try{const u=new URL(x.url);return u.protocol==="https:"&&!u.username&&!u.password&&x.title}catch{return false}}).slice(0,5);
+ return {provider,answer:provider+" • Retrieved "+new Date().toISOString()+"\n\n"+(rows.length?rows.map((x,i)=>(i+1)+". "+x.title+"\n"+x.snippet).join("\n\n"):"No matching results.")+"\n\nSearch excerpts, not independently verified findings.",sources:rows.map(({title,url})=>({title,url}))};
+}
+export function mailFields(b){
+ if(!b||typeof b.to!=="string"||b.to.length>254||! /^[a-zA-Z0-9.!#$%&'*+/=?^_ -]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}$/.test(b.to)||/\s/.test(b.to))throw error("Enter one valid recipient address.");
+ if(typeof b.subject!=="string"||!b.subject.trim()||b.subject.length>180||/[\r\n\0]/.test(b.subject))throw error("Invalid subject.");
+ if(typeof b.body!=="string"||!b.body.trim()||b.body.length>12000||b.body.includes("\0"))throw error("Invalid email body.");
+ return {to:b.to,subject:b.subject.trim(),body:b.body};
+}
+export function mailRaw(b){
+ const v=mailFields(b),subject="=?UTF-8?B?"+Buffer.from(v.subject).toString("base64")+"?=";
+ return Buffer.from("To: "+v.to+"\r\nSubject: "+subject+"\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"+Buffer.from(v.body).toString("base64").match(/.{1,76}/g).join("\r\n")+"\r\n").toString("base64url");
+}
+export function mailFingerprint(b){return createHash("sha256").update(JSON.stringify(mailFields(b))).digest("hex")}
+export function plainPart(p){
+ const visit=(a,depth=0)=>{if(!a||depth>8)return "";if(a.mimeType==="text/plain"&&typeof a.body?.data==="string"&&a.body.data.length<=100000)return Buffer.from(a.body.data,"base64url").toString("utf8").slice(0,12000);for(const b of (Array.isArray(a.parts)?a.parts:[]).slice(0,25)){const t=visit(b,depth+1);if(t)return t}return ""};return visit(p);
+}
+export function createGmail(e=process.env,fetcher=fetch){
+ const flags=providerFlags(e);let access=null;
+ async function token(){
+  if(!flags.gmail)throw error("Gmail is not configured",503);
+  if(access&&access.exp>Date.now()+60000)return access.token;
+  const body=new URLSearchParams({client_id:e.GMAIL_CLIENT_ID,client_secret:e.GMAIL_CLIENT_SECRET,refresh_token:e.GMAIL_REFRESH_TOKEN,grant_type:"refresh_token"});
+  const a=await request("https://oauth2.googleapis.com/token",{method:"POST",body},fetcher);
+  if(typeof a.access_token!=="string")throw error("Gmail authorization failed",502);
+  access={token:a.access_token,exp:Date.now()+Math.min(Number(a.expires_in)||300,3600)*1000};return access.token;
+ }
+ async function call(path,body){
+  return request("https://gmail.googleapis.com/gmail/v1/users/me/"+path,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+await token(),...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})},fetcher);
+ }
+ function id(v){if(typeof v!=="string"||! /^[a-zA-Z0-9_-]{1,100}$/.test(v))throw error("Invalid message ID");return encodeURIComponent(v)}
+ function record(m,full=false){const h=n=>clean((m.payload?.headers||[]).find(x=>x.name.toLowerCase()===n)?.value,350);return {id:m.id,from:h("from"),subject:h("subject")||"(no subject)",date:h("date"),snippet:clean(m.snippet,500),...(full?{body:plainPart(m.payload)||"No inline plain-text body. Open Gmail to view this message."}:{})}}
+ return {
+  async inbox(){const a=await call("messages?labelIds=INBOX&maxResults=5");return Promise.all((a.messages||[]).slice(0,5).map(async m=>record(await call("messages/"+id(m.id)+"?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date"))));},
+  async read(b){return record(await call("messages/"+id(b.id)+"?format=full"),true)},
+  async send(b){if(!flags.gmailSend)throw error("Gmail sending disabled",503);const a=await call("messages/send",{raw:mailRaw(b)});if(typeof a.id!=="string")throw error("Delivery result unknown; verify in Gmail Sent before retrying.",502);return {id:a.id,sent:true}}
+ };
+}
