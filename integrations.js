@@ -11,7 +11,7 @@ const c8Lock=lock;lock=async function(){c8Disconnect();return c8Lock()};$("lockn
 document.addEventListener("visibilitychange",()=>{if(document.hidden){c8StopVoice();c8Abort?.abort();c8Text(c8Conn?"External voice stopped while hidden.":"Backend disconnected.")}});
 window.addEventListener("pagehide",()=>c8Disconnect());
 function c8Panel(){const f=c8Flags||{},flag=k=>f[k]?"Configured":"Off";return '<div class="card"><h2>External integrations</h2><p id="c8-status" role="status">'+esc(c8Status)+'</p><button data-c8="connect">Connect private backend</button> <button data-c8="disconnect">Disconnect session</button> '+(c8DevicePresent()?'<button data-c8="reconnect">Reconnect saved backend</button> <button data-c8="forgetDevice">Forget saved connection</button>':'')+'<p><small>Remembering the connection encrypts the owner token separately on this device with the vault key. It is not uploaded or included in backup exports. Unlocking reconnects it. A passphrase change clears the saved connection. Connect only a backend you control. Cloud requests leave your device and may cost money.</small></p><div class="list">AI: '+esc(f.chatProvider||"Off")+' · Research: '+flag("research")+' · Neural voice: '+flag("voice")+'</div><div class="list">Bank: '+flag("bank")+' · Credit: '+flag("credit")+' · Push: '+flag("push")+'</div></div>'}
-function c8AI(){return '<div class="card"><h2>Independent AI & research</h2><p>General questions in the main chat use the connected model after approval. No private vault records are automatically included. External AI responses are not app actions.</p><button data-c8="chat">Ask AI</button> <button data-c8="research">Research a topic</button> <button data-c8="clearAI">Clear external conversation</button><div id="c8-answer" style="white-space:pre-wrap">'+esc(c8Result)+'</div>'+c8Sources.map(a=>'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(a.url)+'">'+esc(a.title)+'</a></p>').join("")+'</div><div class="card"><h2>Neural realtime voice</h2><p>AI-generated speech, full-duplex WebRTC and server-side interruption detection when enabled. Audio is sent to the configured external AI provider. The session stops after five minutes or when the app is hidden or locked.</p><button data-c8="voice">Start neural voice</button> <button data-c8="voiceStop">Stop neural voice</button><p><small>Separate from the local command assistant. No financial or health records are included.</small></p></div>'}
+function c8AI(){return '<div class="card"><h2>Independent AI & research</h2><p>General questions use your connected model after approval. Recent external conversation is remembered in your encrypted vault and up to eight previous messages are sent with each approved chat request. No other vault records are included.</p><button data-c8="chat">Ask AI</button> <button data-c8="research">Research a topic</button> <button data-c8="clearAI">Clear saved external conversation</button><div id="c8-answer" style="white-space:pre-wrap">'+esc(c8Result)+'</div>'+c8Sources.map(a=>'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(a.url)+'">'+esc(a.title)+'</a></p>').join("")+'</div><div class="card"><h2>Neural realtime voice</h2><p>AI-generated speech, full-duplex WebRTC and server-side interruption detection when enabled. Audio is sent to the configured external AI provider. The session stops after five minutes or when the app is hidden or locked.</p><button data-c8="voice">Start neural voice</button> <button data-c8="voiceStop">Stop neural voice</button><p><small>Separate from the local command assistant. No financial or health records are included.</small></p></div>'}
 function c8BankPanel(){let b=c8Bank;return '<div class="card"><h2>Bank connection (read-only)</h2><p>Provider: '+esc(c8Flags?.bankMode||"Not connected")+'. Sandbox data is not real money. Linked transaction snapshots stay separate from your manual ledger to avoid duplicate spending.</p><button data-c8="bankLink">Connect bank</button> <button data-c8="bankSync">Sync now</button> <button data-c8="bankView">Load records</button>'+(c8Link?'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(c8Link)+'">Open isolated bank authorization</a></p>':'')+(b?'<p>Last sync: '+esc(b.last||"Not synced")+'</p>'+cxList(b.items||[],i=>'<div class="list row"><span>'+i.count+' transactions</span><button class="small" data-c8="bankRemove" data-id="'+esc(i.id)+'">Disconnect bank</button></div>')+cxList((b.transactions||[]).slice(0,30),t=>'<div class="list row"><span>'+esc(t.name)+'<br><small>'+esc(t.date+(t.pending?" · pending":""))+'</small></span><span>'+esc(String(t.amount)+" "+(t.currency||"unknown currency"))+'</span></div>'):'')+'<small>Positive amounts are bank-reported outflows. Automatic refresh requires server configuration. No transfer or payment capability.</small></div><div class="card"><h2>Live credit feed</h2><p>Requires an authorized credit-score provider implementing the server adapter. This is not a bureau connection by itself.</p><button data-c8="creditSync">Refresh credit feed</button> <button data-c8="creditView">Load score history</button>'+cxList((c8Credit?.records||[]).slice().reverse().slice(0,15),v=>'<div class="list row"><span>'+esc(v.date+" · "+v.source+" · "+v.model)+'</span><strong>'+v.score+'</strong></div>','No connected credit records.')+'</div>'}
 function c8HealthRows(data){if(!data||data.version!==1||!Array.isArray(data.days)||data.days.length>366)throw Error("Invalid HealthKit export");const seen=new Set();return data.days.map(a=>{if(!a||!validDay(a.date)||a.date>date()||seen.has(a.date))throw Error("Invalid or duplicate date");seen.add(a.date);const out={date:a.date};for(const [k,max] of [["steps",200000],["activeEnergyKcal",15000],["exerciseMinutes",1440]]){if(a[k]!==undefined&&a[k]!==null){if(!Number.isFinite(a[k])||a[k]<0||a[k]>max)throw Error("Invalid health value");out[k]=a[k]}}return out})}
 function c8HealthPanel(){return '<div class="card"><h2>Apple Health import</h2><p>Read-only daily summaries exported by the companion iOS HealthKit code. A website cannot directly request HealthKit access. Import stays on your device, inside your encrypted vault.</p><input id="c8-health-file" type="file" accept=".json,application/json">'+cxList(c8().health.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,14),a=>'<div class="list"><h3>'+esc(a.date)+'</h3><p>'+esc([a.steps!=null?a.steps+" steps":null,a.activeEnergyKcal!=null?Math.round(a.activeEnergyKcal)+" active kcal":null,a.exerciseMinutes!=null?Math.round(a.exerciseMinutes)+" exercise min":null].filter(Boolean).join(" · ")||"No values reported")+'</p><button class="small" data-c8="healthDelete" data-id="'+esc(a.date)+'">Delete</button></div>','No HealthKit daily summaries imported.')+'</div>'}
@@ -25,7 +25,7 @@ async function c8Ask(question,web=false){const state=S,conn=c8Conn;if(!conn||!c8
  if(cmSensitive(question))throw Error("Private or sensitive input blocked. Use local records.");
  c8Abort?.abort();const controller=new AbortController();c8Abort=controller;const timer=setTimeout(()=>controller.abort(),50000);
  try{const a=await c8Call(web?"/research":"/chat",{question,history:web?[]:c8History.slice(-8)},conn,controller.signal);if(S!==state||c8Conn!==conn||controller.signal.aborted)return null;
- const answer=String(a.answer||"No answer returned").slice(0,12000);c8Result=answer;c8Sources=Array.isArray(a.sources)?a.sources.filter(v=>typeof v.url==="string"&&/^https?:\/\//i.test(v.url)).slice(0,20).map(v=>({url:v.url,title:String(v.title||v.url)})):[];if(!web){c8History.push({role:"user",content:question},{role:"assistant",content:answer});c8History=c8History.slice(-8)}return answer
+ const answer=String(a.answer||"No answer returned").slice(0,12000);c8Result=answer;c8Sources=Array.isArray(a.sources)?a.sources.filter(v=>typeof v.url==="string"&&/^https?:\/\//i.test(v.url)).slice(0,20).map(v=>({url:v.url,title:String(v.title||v.url)})):[];if(!web){c8History.push({role:"user",content:question},{role:"assistant",content:answer});c8History=c8History.slice(-40);c8SaveConversation();try{await persist()}catch{toast("AI replied, but conversation history could not be saved.")}}return S===state&&c8Conn===conn?answer:null
  }finally{clearTimeout(timer);if(c8Abort===controller)c8Abort=null}}
 async function c8StartVoice(){if(!S||!c8Flags?.voice)throw Error("Neural voice not configured");if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error("WebRTC unavailable");
  if(!confirm("Start external AI audio? Audio leaves this device and may incur usage charges. Keep private details out of the conversation."))return;
@@ -44,20 +44,20 @@ function c8Vapid(s){const b=atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repea
 async function c8Refresh(path,target){const state=S,conn=c8Conn,a=await c8Call(path);if(S!==state||conn!==c8Conn)return;if(target==="bank")c8Bank=a;if(target==="credit")c8Credit=a;if(target==="jobs")c8Jobs=a;render()}
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-c8]");if(!S||!b)return;const state=S,conn=c8Conn;
  try{switch(b.dataset.c8){
- case "connect":form("Private backend",field("HTTPS server origin","url","url",c8Conn?.url||"https://compass-api-production-2ac7877e.up.railway.app","required")+'<label>Owner token<input type="password" name="token" required minlength="40" maxlength="500" autocomplete="off"></label><label><input type="checkbox" name="remember"> Remember connection securely on this device</label><p class="muted">Use only a server you control. Never enter a provider API key here. Saved credentials reopen only after vault unlock; no credentials are included in exported backups.</p>',async d=>{
+ case "connect":form("Private backend",field("HTTPS server origin","url","url",c8Conn?.url||"https://compass-api-production-2ac7877e.up.railway.app","required")+'<label>Owner token<input type="password" name="token" required minlength="40" maxlength="500" autocomplete="off"></label><label><input type="checkbox" name="remember" checked> Remember connection securely on this device</label><p class="muted">Use only a server you control. Never enter a provider API key here. Saved credentials reopen only after vault unlock; no credentials are included in exported backups.</p>',async d=>{
  const next=c8Credential({url:String(d.get("url")),token:String(d.get("token"))}),epoch=++c8ConnectEpoch;
  const f=await c8Call("/status",{},next);if(S!==state||epoch!==c8ConnectEpoch)return;
  let old=null;if(d.has("remember")){try{old=await c8DeviceRead()}catch{}}
  if(S!==state||epoch!==c8ConnectEpoch)return;
- if(d.has("remember"))await c8DeviceWrite({...next,...(old?.url===next.url&&old?.token===next.token&&old.cloudCode?{cloudCode:old.cloudCode}:{})});else c8ForgetDevice();
+ if(d.has("remember"))await c8DeviceWrite({...next,...(old?.url===next.url&&old?.token===next.token&&old.cloudCode?{cloudCode:old.cloudCode,...(old.cloudSync?{cloudSync:old.cloudSync}:{})}:{})});else c8ForgetDevice();
  if(S!==state||epoch!==c8ConnectEpoch)return;
- c8Disconnect();c8Conn=next;c8Flags=f;c8Text("Private backend connected."+(d.has("remember")?" Saved on this device.":" Session only."));render();
+ c8Disconnect();c8Conn=next;c8Flags=f;c8LoadConversation();c8Text("Private backend connected."+(d.has("remember")?" Saved on this device.":" Session only."));render();
  });break;
  case "disconnect":c8Disconnect();render();break;
  case "reconnect":await c8ReconnectSaved();break;
  case "forgetDevice":if(confirm("Forget saved backend credentials and cloud recovery key on this device? Your cloud snapshot and vault remain unchanged.")){c8Disconnect();c8ForgetDevice();render()}break;
  case "chat":case "research":{const web=b.dataset.c8==="research";form(web?"Research a public topic":"Ask external AI",'<label>Question<textarea name="q" maxlength="2000" required></textarea></label><p>Only this question'+(web?"":" and the recent external AI conversation")+' will be sent. Requests may incur charges. Do not enter private records.</p><label><input type="checkbox" name="consent" required> I approve this request.</label>',async d=>{if(!d.has("consent")||S!==state)return;await c8Ask(String(d.get("q")),web);if(S===state)render()});break}
- case "clearAI":c8History=[];c8Result="";c8Sources=[];render();break;
+ case "clearAI":if(confirm("Clear saved external AI history? Main chat messages are separate.")){c8Abort?.abort();delete c8().conversation;c8History=[];c8Result="";c8Sources=[];await save()}break;
  case "voice":await c8StartVoice();break;
  case "voiceStop":c8StopVoice();c8Text("Neural voice stopped. Enable local voice to resume it.");break;
  case "bankLink":{if(!c8Flags?.bank)throw Error("Bank integration not configured");if(!confirm("Open read-only bank authorization? Sandbox is test data. Live providers may charge fees."))return;const a=await c8Call("/bank/link");if(S!==state||c8Conn!==conn)return;c8Link=conn.url+"/bank-connect#"+encodeURIComponent(a.ticket)+"&"+encodeURIComponent(a.linkToken);render();break}
@@ -93,6 +93,22 @@ async function c8ChatFallback(question){
  catch(e){return S===state&&c8Conn===conn?"Connected AI request failed: "+String(e.message||"Provider unavailable").slice(0,180):null}
 }
 
+/* Remember only the external conversation, scoped to the connected origin/provider. */
+function c8ValidHistory(rows){
+ return (Array.isArray(rows)?rows:[]).filter(a=>a&&["user","assistant"].includes(a.role)&&typeof a.content==="string"&&a.content.trim()&&!cmSensitive(a.content)).slice(-40).map(a=>({role:a.role,content:a.content.slice(0,a.role==="user"?2000:3000)}));
+}
+function c8LoadConversation(){
+ c8History=[];c8Result="";c8Sources=[];
+ const a=S?.compass?.integrations?.conversation;
+ if(!a||!c8Conn||a.origin!==c8Conn.url||a.provider!==c8Flags?.chatProvider)return;
+ c8History=c8ValidHistory(a.history);c8Result=c8History.filter(a=>a.role==="assistant").at(-1)?.content||"";
+}
+function c8SaveConversation(){
+ if(!S||!c8Conn||!c8Flags?.chat)return;
+ c8History=c8ValidHistory(c8History);
+ c8().conversation={origin:c8Conn.url,provider:c8Flags.chatProvider,history:c8History};
+}
+
 /* Optional device-only credentials, encrypted with the current local vault key.
    Not included in S, cloud snapshots, recovery kits or backup exports. */
 const c8DeviceKey=K+":connection:v1",c8DeviceAAD=E.encode("Compass device connection v1");
@@ -102,7 +118,7 @@ function c8ForgetDevice(){localStorage.removeItem(c8DeviceKey)}
 function c8Credential(x){
  if(!x||typeof x.token!=="string"||x.token.length<40||x.token.length>500)throw Error("Invalid owner token");
  const a={url:c8URL(x.url),token:x.token};
- if(x.cloudCode!==undefined){if(typeof x.cloudCode!=="string"||!/^[a-f0-9]{64}$/.test(x.cloudCode))throw Error("Invalid recovery code");a.cloudCode=x.cloudCode}
+ if(x.cloudCode!==undefined){if(typeof x.cloudCode!=="string"||!/^[a-f0-9]{64}$/.test(x.cloudCode))throw Error("Invalid recovery code");a.cloudCode=x.cloudCode;if(x.cloudSync&&typeof x.cloudSync==="object"&&Number.isSafeInteger(x.cloudSync.revision)&&x.cloudSync.revision>=0&&typeof x.cloudSync.hash==="string"&&/^[a-f0-9]{64}$/.test(x.cloudSync.hash))a.cloudSync={revision:x.cloudSync.revision,hash:x.cloudSync.hash,auto:x.cloudSync.auto===true}}
  return a;
 }
 async function c8DeviceRead(){
@@ -117,9 +133,9 @@ async function c8DeviceRead(){
 async function c8DeviceWrite(a){
  const k=key,st=S,epoch=c8ConnectEpoch;
  if(!k||!st)throw Error("Unlock the vault first");
- const record=c8Credential(a),iv=crypto.getRandomValues(new Uint8Array(12));
+ const previous=localStorage.getItem(c8DeviceKey),record=c8Credential(a),iv=crypto.getRandomValues(new Uint8Array(12));
  const data=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:c8DeviceAAD},k,E.encode(JSON.stringify(record)));
- if(S!==st||key!==k||epoch!==c8ConnectEpoch)throw Error("Connection changed; retry");
+ if(S!==st||key!==k||epoch!==c8ConnectEpoch||localStorage.getItem(c8DeviceKey)!==previous)throw Error("Connection changed; retry");
  localStorage.setItem(c8DeviceKey,JSON.stringify({v:1,iv:b64(iv),data:b64(data)}));
 }
 async function c8RememberCloud(code){
@@ -127,12 +143,12 @@ async function c8RememberCloud(code){
  const old=await c8DeviceRead();
  if(!old||!c8Conn||old.url!==c8Conn.url||old.token!==c8Conn.token)return;
  if(!confirm("Remember this cloud recovery key encrypted on this device? It will reopen after vault unlock. Keep your separate offline recovery copy."))return;
- await c8DeviceWrite({...old,cloudCode:c10Hex(c10Bytes(code))});
+ const cloudCode=c10Hex(c10Bytes(code));if(old.cloudCode!==cloudCode)delete old.cloudSync;await c8DeviceWrite({...old,cloudCode});
 }
 async function c8ForgetCloud(){
  if(!c8DevicePresent())return;
  const a=await c8DeviceRead();if(!a)return;
- if(a.cloudCode){delete a.cloudCode;await c8DeviceWrite(a)}
+ if(a.cloudCode){delete a.cloudCode;delete a.cloudSync;await c8DeviceWrite(a)}
 }
 async function c8ReconnectSaved(){
  if(!S||!key||!c8DevicePresent()||c8Conn)return;
@@ -142,7 +158,7 @@ async function c8ReconnectSaved(){
  const saved=await c8DeviceRead();if(!saved||S!==st||epoch!==c8ConnectEpoch)return;
  const conn={url:saved.url,token:saved.token},flags=await c8Call("/status",{},conn);
  if(S!==st||epoch!==c8ConnectEpoch)return;
- c8Conn=conn;c8Flags=flags;c8Text("Saved private backend connected.");render();
- if(saved.cloudCode&&flags.cloud){try{await c10Open(saved.cloudCode)}catch(e){if(S===st&&c8Conn===conn)c10Text("Cloud reopen failed. Check the recovery key or connection.");}}
+ c8Conn=conn;c8Flags=flags;if(typeof c8LoadConversation==="function")c8LoadConversation();c8Text("Saved private backend connected.");render();
+ if(saved.cloudCode&&flags.cloud){try{await c10Open(saved.cloudCode,false,saved.cloudSync)}catch(e){if(S===st&&c8Conn===conn)c10Text("Cloud reopen failed. Check the recovery key or connection.");}}
  }catch(e){if(S===st&&epoch===c8ConnectEpoch){c8Text("Saved connection could not reopen. Retry or enter the owner token again.");render()}}
 }
