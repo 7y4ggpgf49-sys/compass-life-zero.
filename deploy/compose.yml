@@ -1,0 +1,24 @@
+services:
+  compass:
+    build: ../backend
+    env_file:
+      - ../backend/.env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8787
+      STATE_FILE: /app/private/compass.enc
+      CLOUD_DB_FILE: /app/private/vault.sqlite
+    volumes:
+      - compass-state:/app/private
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:8787:8787"
+volumes:
+  compass-state:
