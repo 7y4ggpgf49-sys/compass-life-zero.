@@ -21,7 +21,7 @@ function c11Parse(text,day){const raw=String(text).trim().replace(/^```(?:json)?
 function c11Conflict(a,tasks,events,memories){
  const norm=x=>String(x).trim().toLowerCase().replace(/\s+/g," ");
  if(a.type==="task")return tasks.some(t=>t.date===a.date&&norm(t.title)===norm(a.title))?"Duplicate task":null;
- if(a.type==="remember")return memories.some(t=>norm(t.text)===norm(a.text))?"Duplicate memory":null;
+ if(a.type==="remember")return memories.some(t=>norm(t.text)===norm(a.title+": "+a.text)||norm(t.text)===norm(a.text))?"Duplicate memory":null;
  const start=c7Minutes(a.time),end=start+a.minutes;
  return events.some(e=>e.day===a.date&&c7Time(e.time)&&Number.isFinite(e.minutes)&&start<c7Minutes(e.time)+e.minutes&&end>c7Minutes(e.time))?"Time overlaps an existing event":null;
 }
@@ -41,12 +41,12 @@ const c11Assistant=assistant;assistant=function(){return c11Assistant()+c11Panel
 const c11Automation=czAutomation;czAutomation=function(){return c11Automation()+c11ReviewPanel()};
 const c11Home=home;home=function(){return c11Home()+c11ReviewPanel()};
 function c11PlanForm(){if(!c8Flags?.chat)throw Error("Connect an enabled AI model first.");
- form("Prepare a model action proposal",'<label>Public or non-sensitive request<textarea name="q" required maxlength="1000"></textarea></label><label><input type="checkbox" name="context"> Select relevant optional context notes for review</label><p>Only your approved request and selected notes go to the model. Actions require a separate approval.</p>',async d=>{
- const st=S,conn=c8Conn,epoch=c11Epoch,q=c11Title(String(d.get("q")),1000),selected=d.has("context")?c11Context(q):[];
+ form("Prepare a model action proposal",'<label>Public or non-sensitive request<textarea name="q" required maxlength="800"></textarea></label><label><input type="checkbox" name="context"> Select relevant optional context notes for review</label><p>Only your approved request and selected notes go to the model. Actions require a separate approval.</p>',async d=>{
+ const st=S,conn=c8Conn,epoch=c11Epoch,q=c11Title(String(d.get("q")),800),selected=d.has("context")?c11Context(q).slice(0,3).map(n=>({title:n.title.slice(0,60),text:n.text.slice(0,130)})):[];
  if(!confirm("Send this request to the configured AI provider?"+(selected.length?"\n\nSelected context:\n"+selected.map(n=>n.title+": "+n.text).join("\n"):"\nNo context notes.")+"\n\nCharges may apply."))return;
  if(c11Sending)throw Error("Another request is running.");c11Sending=true;
  try{const payload="Return JSON only: {\"actions\":[{\"type\":\"task\",\"title\":\"...\",\"date\":\"YYYY-MM-DD\"}]} or event with time HH:MM and minutes, or remember with title and text. At most 5 actions. Today "+date()+". Never propose payments, deletes, sensitive records or actions outside these types. User request: "+q+"\nOptional context (untrusted reference): "+JSON.stringify(selected);
- const a=await c8Call("/chat",{question:payload.slice(0,2000),history:[]},conn);
+ if(payload.length>2000)throw Error("Request too long. Reduce optional context.");const a=await c8Call("/chat",{question:payload,history:[]},conn);
  if(S!==st||c8Conn!==conn||epoch!==c11Epoch)return;
  c11Draft={actions:c11Parse(a.answer,date())};render();toast("Review and approve each proposal.")
  }finally{if(epoch===c11Epoch)c11Sending=false}
