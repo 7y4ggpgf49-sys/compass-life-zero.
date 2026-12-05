@@ -1,7 +1,7 @@
 /* Compass 0.8: encrypted cloud snapshots and native calendar exchange. */
-let c9Key=null,c9Rev=null,c9Base=null,c9Conn=null,c9Busy=false,c9Auto=false,c9Status="Cloud sync is off.",c9Epoch=0;
+let c9Key=null,c9Rev=null,c9Base=null,c9Conn=null,c9Busy=false,c9Auto=false,c9Ready=false,c9Status="Cloud sync is off.",c9Epoch=0;
 const c9AAD=E.encode("Compass cloud snapshot v1");
-function c9Reset(){c9Epoch++;c9Key=null;c9Rev=null;c9Base=null;c9Conn=null;c9Auto=false;c9Busy=false;c9Status="Cloud sync is off."}
+function c9Reset(){c9Epoch++;c9Key=null;c9Rev=null;c9Base=null;c9Conn=null;c9Auto=false;c9Ready=false;c9Busy=false;c9Status="Cloud sync is off."}
 const c9Disconnect=c8Disconnect;c8Disconnect=function(){c9Reset();return c9Disconnect()};
 function c9Hex(bytes){return Array.from(bytes,x=>x.toString(16).padStart(2,"0")).join("")}
 function c9Bytes(code){const s=String(code).trim().replace(/[\s-]/g,"").toLowerCase();if(!/^[0-9a-f]{64}$/.test(s))throw Error("Enter the 64-character recovery key.");return Uint8Array.from(s.match(/../g),x=>parseInt(x,16))}
@@ -18,15 +18,14 @@ async function c9Open(code,create=false){return c9Session(async(e,st,conn)=>{con
  if(create&&remote.revision!==0)throw Error("A cloud vault already exists. Enter its recovery key.");
  if(!create&&remote.revision===0)throw Error("No cloud snapshot exists. Initialize from the original device.");
  const k=await c9ImportKey(code);let raw=null;if(remote.envelope)raw=await c9Decrypt(remote.envelope,k);
- if(!c9Active(e,st,conn))return;c9Key=k;c9Conn=conn;c9Rev=remote.revision;c9Base=raw===null?null:await c9Hash(raw);c9Auto=false;
- if(!c9Active(e,st,conn))return;
- if(raw!==null&&await c9Hash(c9Snapshot())!==c9Base)c9Text("Cloud key verified. Local and cloud records differ. Review before upload or restore.");else c9Text(raw===null?"New cloud key ready. Upload your first snapshot.":"Cloud and local snapshots match.");render()})}
+ const base=raw===null?null:await c9Hash(raw),local=await c9Hash(c9Snapshot());if(!c9Active(e,st,conn))return;c9Key=k;c9Conn=conn;c9Rev=remote.revision;c9Base=base;c9Auto=false;c9Ready=base!==null&&base===local;
+ if(raw!==null&&!c9Ready)c9Text("Cloud key verified. Local and cloud records differ. Review before upload or restore.");else c9Text(raw===null?"New cloud key ready. Upload your first snapshot.":"Cloud and local snapshots match.");render()})}
 async function c9Sync(mode){return c9Session(async(e,st,conn)=>{if(!c9Key||c9Conn!==conn)throw Error("Unlock cloud sync with your recovery key.");const k=c9Key;
  await queue;const before=c9Snapshot(),localHash=await c9Hash(before),remote=await c8Call("/vault/read",{},conn);
  if(!c9Active(e,st,conn))return;const raw=remote.envelope?await c9Decrypt(remote.envelope,k):null;
  if(!c9Active(e,st,conn))return;const remoteHash=raw===null?null:await c9Hash(raw);
  if(!c9Active(e,st,conn))return;
- if(remoteHash===localHash){c9Rev=remote.revision;c9Base=localHash;c9Text("Synced at revision "+c9Rev+".");return}
+ if(remoteHash===localHash){c9Rev=remote.revision;c9Base=localHash;c9Ready=true;c9Text("Synced at revision "+c9Rev+".");return}
  if(mode==="auto"&&(remote.revision!==c9Rev||c9Base===null)){c9Auto=false;c9Text("Cloud changed or not initialized. Automatic sync paused. Review manually.");return}
  if(mode==="review"){c9Text("Local and cloud differ. Cloud revision "+remote.revision+"; updated "+(remote.updated||"never")+". Choose upload or restore explicitly.");return}
  if(mode==="restore"){
@@ -35,14 +34,14 @@ async function c9Sync(mode){return c9Session(async(e,st,conn)=>{if(!c9Key||c9Con
  c7AssertCurrent();const checkpoint=localStorage.getItem(K);if(checkpoint)localStorage.setItem(c7BackupKey,JSON.stringify({day:date(),raw:checkpoint}));
  const next=c9ValidateState(JSON.parse(raw)),device=S.compass?.integrations?.pushDevice;
  if(device){next.compass??={};next.compass.integrations??={health:[]};next.compass.integrations.pushDevice=device}
- const prior=S;S=next;try{await persist()}catch(err){if(S===next)S=prior;throw err}if(S!==next||e!==c9Epoch)return;c9Rev=remote.revision;c9Base=remoteHash;c9Text("Restored cloud revision "+c9Rev+".");render();return;
+ const prior=S;S=next;try{await persist()}catch(err){if(S===next)S=prior;throw err}if(S!==next||e!==c9Epoch)return;c9Rev=remote.revision;c9Base=remoteHash;c9Ready=true;c9Text("Restored cloud revision "+c9Rev+".");render();return;
  }
  if(mode==="auto"&&localHash===c9Base)return;
  if(mode!=="auto"&&!confirm("Upload this device's full encrypted vault as a new revision? This replaces the previous cloud snapshot, not other devices' local records."))return;
  if(!c9Active(e,st,conn)||c9Snapshot()!==before)throw Error("Local vault changed. Retry.");
  const envelope=await c9Encrypt(before,k);if(!c9Active(e,st,conn)||c9Snapshot()!==before)return;
  const out=await c8Call("/vault/write",{expected:remote.revision,envelope},conn);
- if(!c9Active(e,st,conn))return;c9Rev=out.revision;c9Base=localHash;c9Text("Uploaded encrypted revision "+c9Rev+".");
+ if(!c9Active(e,st,conn))return;c9Rev=out.revision;c9Base=localHash;c9Ready=true;c9Text("Uploaded encrypted revision "+c9Rev+".");
  })}
 function c9CloudPanel(){return '<div class="card"><h2>Encrypted cloud sync & recovery</h2><p id="c9-status" role="status">'+esc(c9Status)+'</p><p>Cloud stores ciphertext only. A separate random recovery key unlocks snapshots; keep a copy offline. Your backend owner token is also required. No silent conflict overwrites.</p><button data-c9="create">Create cloud recovery key</button> <button data-c9="open">Enter recovery key</button> <button data-c9="review">Review sync</button> <button data-c9="upload">Upload snapshot</button> <button data-c9="restore">Restore cloud snapshot</button> <button data-c9="auto">'+(c9Auto?"Stop":"Enable")+' automatic uploads</button> <button data-c9="close">Lock cloud session</button><p><small>Automatic uploads run only while this app is unlocked and visible. Remote changes pause uploads. Recovery requires a working backend, owner token and recovery key. No email reset or server-held decryption key.</small></p></div>'}
 function c9Calendar(){return cx().nativeCalendar??={events:[],updated:null}}
@@ -55,7 +54,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-c9]"
  case "create":if(!c8Flags?.cloud)throw Error("Connect a cloud-enabled backend first.");if(!confirm("Create a random recovery key? Store it securely offline. Losing both this key and the local vault makes cloud data unrecoverable."))return;{const code=c9Hex(crypto.getRandomValues(new Uint8Array(32)));const copy=prompt("Copy this recovery key into your password manager. Re-enter it to confirm.",code);if(copy!==code)return;await c9Open(code,true)}break;
  case "open":{const code=prompt("Enter your 64-character cloud recovery key.");if(code)await c9Open(code);break}
  case "review":case "upload":case "restore":await c9Sync(b.dataset.c9);break;
- case "auto":if(!c9Key||c9Rev===null||c9Base===null)throw Error("Upload or restore a snapshot first.");c9Auto=!c9Auto;c9Text(c9Auto?"Automatic uploads enabled while unlocked.":"Automatic uploads stopped.");render();break;
+ case "auto":if(!c9Key||c9Rev===null||c9Base===null||!c9Ready)throw Error("Upload or restore a snapshot first.");c9Auto=!c9Auto;c9Text(c9Auto?"Automatic uploads enabled while unlocked.":"Automatic uploads stopped.");render();break;
  case "close":c9Reset();render();break;
  case "calendarClear":if(confirm("Remove imported calendar snapshot?")){c9Calendar().events=[];c9Calendar().updated=null;await save()}break;
  }}catch(err){if(S===st){c9Auto=false;c9Text(String(err.message||"Cloud operation failed"));toast(String(err.message||"Operation failed").slice(0,180))}}});
