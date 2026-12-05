@@ -40,6 +40,7 @@ async function publishCalendar(b){if(!flag("ENABLE_CALENDAR_WRITE"))throw error(
 export async function extraRoute(path,b){
  switch(path){
  case "/calendar/records":if(!calendarEnabled)throw error("Calendar disabled",503);return cache;
+ case "/calendar/check":{if(!calendarEnabled)throw error("Google Calendar is not configured",503);const token=await googleToken();await request(base()+"?maxResults=1&fields=kind",{headers:{Authorization:"Bearer "+token}});return {authorized:true,writeConfigured:flag("ENABLE_CALENDAR_WRITE")}}
  case "/calendar/refresh":return refreshCalendar();
  case "/calendar/publish":return publishCalendar(b);
  default:throw error("Not found",404)}
