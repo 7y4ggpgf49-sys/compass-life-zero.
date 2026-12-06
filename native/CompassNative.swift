@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import PDFKit
 import LocalAuthentication
 import EventKit
 import CoreLocation
@@ -21,6 +22,7 @@ import UniformTypeIdentifiers
                         PlacesView(model: places).tabItem { Label("Places", systemImage: "location") }
                         HealthExportView().tabItem { Label("Health", systemImage: "heart") }
                         NativeReminderView().tabItem { Label("Reminders", systemImage: "bell") }
+                        NativePDFView().tabItem { Label("PDF", systemImage: "doc.text") }
                         VStack(spacing: 20) {
                             Text("Compass").font(.largeTitle.bold())
                             Text("Native companion. The browser vault is separately protected by its own passphrase.")
@@ -333,5 +335,73 @@ struct NativeReminderView: View {
     @MainActor private func refresh() async {
         pending = await UNUserNotificationCenter.current().pendingNotificationRequests()
             .filter { $0.identifier.hasPrefix(prefix) }
+    }
+}
+
+
+// PDFKit text extraction on the authenticated device. No network or OCR.
+struct NativePDFView: View {
+    @State private var importing = false
+    @State private var exporting = false
+    @State private var preview = ""
+    @State private var message = "Select a text-based PDF up to 15 MB."
+    @State private var busy = false
+    @State private var output = NativeTextExport(text: "")
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Private PDF reader").font(.largeTitle.bold())
+            Text("Extract text from up to 100 pages locally. Scanned images are not recognized. Nothing is uploaded. Exported text is not encrypted by Compass.")
+            Button("Choose PDF") { importing = true }.buttonStyle(.borderedProminent).disabled(busy)
+            Text(message).font(.footnote)
+            if !preview.isEmpty {
+                ScrollView { Text(preview).font(.body).frame(maxWidth: .infinity, alignment: .leading) }
+                Button("Export extracted text") {
+                    output = NativeTextExport(text: preview)
+                    exporting = true
+                }.disabled(busy)
+                Button("Clear preview") { preview = ""; output = NativeTextExport(text: "") }
+            }
+        }.padding()
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
+            do {
+                let url = try result.get()
+                busy = true
+                defer { busy = false }
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+                guard values.isRegularFile == true, let size = values.fileSize, size <= 15 * 1024 * 1024,
+                      let doc = PDFDocument(url: url), !doc.isLocked else {
+                    message = "Unsupported, locked or oversized PDF."; return
+                }
+                var text = ""
+                for i in 0..<min(doc.pageCount, 100) {
+                    guard text.count < 120_000 else { break }
+                    if let page = doc.page(at: i), let body = page.string, !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        text += "Page \(i + 1)\n" + String(body.prefix(max(0, 120_000 - text.count))) + "\n\n"
+                    }
+                }
+                preview = String(text.prefix(120_000))
+                message = preview.isEmpty ? "No extractable text. Scanned PDFs require separate OCR." : "Text extracted locally. Page and character limits apply."
+            } catch { message = "PDF could not be read." }
+        }
+        .fileExporter(isPresented: $exporting, document: output, contentType: .plainText, defaultFilename: "compass-pdf-text") { result in
+            switch result {
+            case .success: message = "Text exported. Import the TXT in Compass Document workspace."
+            case .failure: message = "Export was cancelled or failed."
+            }
+        }
+    }
+}
+
+struct NativeTextExport: FileDocument {
+    static var readableContentTypes: [UTType] { [.plainText] }
+    var text: String
+    init(text: String) { self.text = text }
+    init(configuration: ReadConfiguration) throws {
+        text = String(decoding: configuration.file.regularFileContents ?? Data(), as: UTF8.self)
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
     }
 }
