@@ -20,6 +20,7 @@ import UniformTypeIdentifiers
                         NativeCalendarView().tabItem { Label("Calendar", systemImage: "calendar") }
                         PlacesView(model: places).tabItem { Label("Places", systemImage: "location") }
                         HealthExportView().tabItem { Label("Health", systemImage: "heart") }
+                        NativeReminderView().tabItem { Label("Reminders", systemImage: "bell") }
                         VStack(spacing: 20) {
                             Text("Compass").font(.largeTitle.bold())
                             Text("Native companion. The browser vault is separately protected by its own passphrase.")
@@ -270,5 +271,67 @@ struct CompassWebView: UIViewRepresentable {
                 if action.navigationType == .linkActivated, url.scheme == "https" { UIApplication.shared.open(url) }
             }
         }
+    }
+}
+
+
+// System-owned local notifications; no server, private vault access or background AI.
+struct NativeReminderView: View {
+    @State private var when = Date().addingTimeInterval(300)
+    @State private var message = "Choose a future time for a generic Compass alert."
+    @State private var pending: [UNNotificationRequest] = []
+    @State private var busy = false
+    private let prefix = "compass.native.reminder."
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Native reminders").font(.largeTitle.bold())
+            Text("These generic notifications are managed by iOS even when the companion is closed. They do not synchronize with the browser vault.")
+            DatePicker("Alert time", selection: $when, in: Date()..., displayedComponents: [.date, .hourAndMinute])
+            Button("Schedule local notification") {
+                busy = true
+                Task { @MainActor in
+                    defer { busy = false }
+                    do {
+                        let center = UNUserNotificationCenter.current()
+                        guard try await center.requestAuthorization(options: [.alert, .sound]) else {
+                            message = "Notification permission was not granted."; return
+                        }
+                        let delay = when.timeIntervalSinceNow
+                        guard delay >= 5, delay <= 31 * 86400 else {
+                            message = "Choose a time between 5 seconds and 31 days from now."; return
+                        }
+                        let jobs = await center.pendingNotificationRequests()
+                        guard jobs.filter({ $0.identifier.hasPrefix(prefix) }).count < 20 else {
+                            message = "Remove an existing reminder first."; return
+                        }
+                        let content = UNMutableNotificationContent()
+                        content.title = "Compass"
+                        content.body = "Your scheduled Compass reminder is ready."
+                        content.sound = .default
+                        let request = UNNotificationRequest(identifier: prefix + UUID().uuidString, content: content,
+                            trigger: UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false))
+                        try await center.add(request)
+                        message = "Notification registered with iOS. Delivery depends on system settings."
+                        await refresh()
+                    } catch { message = "Notification could not be registered." }
+                }
+            }.buttonStyle(.borderedProminent).disabled(busy)
+            Text(message).font(.footnote)
+            Button("Refresh pending alerts") { Task { await refresh() } }.disabled(busy)
+            List(pending, id: \.identifier) { job in
+                HStack {
+                    Text((job.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate()?.formatted(date: .abbreviated, time: .shortened) ?? "Scheduled")
+                    Spacer()
+                    Button("Cancel") {
+                        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [job.identifier])
+                        Task { await refresh() }
+                    }.buttonStyle(.borderless)
+                }
+            }.listStyle(.plain)
+        }.padding().task { await refresh() }
+    }
+    @MainActor private func refresh() async {
+        pending = await UNUserNotificationCenter.current().pendingNotificationRequests()
+            .filter { $0.identifier.hasPrefix(prefix) }
     }
 }
