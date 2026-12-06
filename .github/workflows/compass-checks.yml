@@ -38,3 +38,12 @@ jobs:
           node-version: '22'
       - run: node tests/browser-check.mjs
       - run: node --test tests/device-connection.test.mjs
+  docker-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build exact Railway Docker image without secrets
+        run: docker build --progress=plain --tag compass-ci:check backend
