@@ -147,3 +147,26 @@ async function c21ReadOffice(file){
 const c21DocsPanel=c19DocsPanel;c19DocsPanel=function(){return c21DocsPanel().replace("PDF and Office extraction are not supported yet.","PDF extraction is not supported yet.")+'<div class="card"><h2>Word and Excel reading</h2><p>Read DOCX body text or XLSX cached cells locally, up to 5 MB. Formatting, images, macros, external relationships and live formulas are not processed. Supported modern browser required.</p><label>Choose Office file<input id="c21-office" type="file" accept=".docx,.xlsx"></label><small>Preview stays in the existing Document workspace, never uploaded. Large or unsupported archives are rejected.</small></div>'};
 c15Direct.push(["assistant","Word and Excel","DOCX XLSX local document reading","▤","Word and Excel reading"]);
 document.addEventListener("change",async e=>{if(!S||e.target.id!=="c21-office")return;const st=S,epoch=c19Epoch,file=e.target.files?.[0];if(!file)return;try{const doc=await c21ReadOffice(file);if(S!==st||epoch!==c19Epoch)return;c19Document=doc;c19Analysis="";render();toast("Office text loaded locally. Open Document workspace to review.")}catch(err){if(S===st&&epoch===c19Epoch)toast(String(err.message||"Office extraction failed").slice(0,180))}});
+
+
+// Apply the same calendar collision checks to individual approvals and bulk workflows.
+const c21Conflict=c11Conflict;c11Conflict=function(a,tasks,events,memories,reminders=[]){
+ const reason=c21Conflict(a,tasks,events,memories,reminders);if(reason||a.type!=="event")return reason;
+ const start=c7Minutes(a.time),previous=c7DayOffset(a.date,-1);
+ if(events.some(e=>e.day===previous&&c7Time(e.time)&&Number.isFinite(e.minutes)&&c7Minutes(e.time)+e.minutes>1440+start))return "Time overlaps a previous-day event";
+ return null;
+};
+const c21Apply=c11Apply;c11Apply=function(a){if(a.type==="event")c16Preflight([a]);return c21Apply(a)};
+async function c21ApproveOne(index){
+ if(!S||c21Busy||c19Busy||c18Running||c13Busy)throw Error("Another action is in progress");
+ const a=c11Draft?.actions?.[index];if(!a)return false;
+ const v=c11Action(a,date());c16Preflight([v]);
+ const st=S,x=cx(),z=cz(),intel=c11(),brain=c21(),old={tasks:S.tasks.slice(),events:x.events.slice(),memories:x.memories.slice(),reminders:z.reminders.slice(),approvals:intel.approvals.slice(),draft:c11Draft,pending:intel.pending,activity:brain.activity};
+ c21Busy=true;
+ try{
+  c11Apply(v);const rest=old.draft.actions.filter((_,i)=>i!==index);
+  c11Draft=rest.length?{...old.draft,actions:rest}:null;intel.pending=rest;
+  c21Record(v.type,"approved",1);await persist();if(S===st){render();toast("Approved record saved.")}return true;
+ }catch(e){if(S===st){S.tasks=old.tasks;x.events=old.events;x.memories=old.memories;z.reminders=old.reminders;intel.approvals=old.approvals;c11Draft=old.draft;intel.pending=old.pending;brain.activity=old.activity;render()}throw e}
+ finally{c21Busy=false}
+}
