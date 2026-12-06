@@ -58,7 +58,7 @@ function c11PlanForm(){if(!c8Flags?.chat)throw Error("Connect an enabled AI mode
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-c11]");if(!S||!b)return;const st=S,x=c11(),id=b.dataset.id;try{switch(b.dataset.c11){
  case "plan":c11PlanForm();break;
  case "localPlan":form("Local task proposal",field("Task title","title","text","","required maxlength='140'")+field("Due date","day","date",date(),"required min='"+date()+"'"),async d=>{c11Draft={actions:[c11Action({type:"task",title:d.get("title"),date:d.get("day")},date())]};c11().pending=c11Draft.actions;await save()});break;
- case "approve":{const i=Number(b.dataset.index),a=c11Draft?.actions[i];if(!a||!confirm("Save "+c11Describe(a)+"?"))return;c11Apply(c11Action(a,date()));c11Draft.actions.splice(i,1);c11().pending=c11Draft.actions;await save();break}
+ case "approve":{const i=Number(b.dataset.index),a=c11Draft?.actions[i];if(!a||!confirm("Save "+c11Describe(a)+"?"))return;if(typeof c21ApproveOne==="function"){await c21ApproveOne(i);break}c11Apply(c11Action(a,date()));c11Draft.actions.splice(i,1);c11().pending=c11Draft.actions;await save();break}
  case "reject":if(c11Draft){c11Draft.actions.splice(Number(b.dataset.index),1);c11().pending=c11Draft.actions;await save()}break;
  case "note":form("Optional AI context",field("Title","title","text","","required maxlength='80'")+'<label>Non-sensitive note<textarea name="text" required maxlength="500"></textarea></label>',async d=>{if(x.notes.length>=100)throw Error("Note limit reached");x.notes.push({id:uid(),title:c11Title(d.get("title"),80),text:c11Title(d.get("text"),500)});await save()});break;
  case "noteDelete":if(confirm("Delete this optional context note?")){x.notes=x.notes.filter(a=>a.id!==id);await save()}break;
