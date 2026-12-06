@@ -105,6 +105,9 @@ return (async()=>{
  S.tasks=S.tasks.filter(t=>t.id!==mission.links[1]);out.push(["mission detects missing task",c19MissionProgress(mission).missing===1]);await c19Repair(mission);out.push(["mission repairs missing task after approval",c19MissionProgress(mission).missing===0]);
  out.push(["document search grounded in excerpts",c19DocSearch("The sky is blue. The dog runs.","dog")[0]?.text==="The dog runs."]);
  out.push(["CSV injection blocked",c19CsvCell("=2+2").includes("'=2+2")]);
+ const pdf=c19PdfText({title:"Report (test)",date:future,body:"Sample text\n".repeat(55)});const xref=Number(pdf.match(/startxref\n(\d+)\n%%EOF/)[1]);
+ out.push(["PDF report has correct cross-reference and multiple pages",pdf.startsWith("%PDF-1.4")&&pdf.slice(xref,xref+4)==="xref"&&pdf.includes("/Count 2")&&pdf.includes("Report \\(test\\)")]);
+
  out.push(["financial scenario arithmetic",c19Forecast(100,200,150,25,2)[1].balance===175]);
  out.push(["executive modules render",assistant().includes("Mission control")&&assistant().includes("Document workspace")&&assistant().includes("Live information")&&cash().includes("Personal CFO scenarios")]);
  let weatherBlocked=false;try{await c8Call("/live/weather",{lat:38,lon:-92})}catch(e){weatherBlocked=/paused/.test(e.message)}out.push(["weather requires explicit local permission",weatherBlocked]);
