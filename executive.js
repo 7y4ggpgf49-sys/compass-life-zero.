@@ -110,7 +110,8 @@ async function c20AskBackup(question){
  finally{c20Busy=false}
 }
 const c20OldDisconnect=c8Disconnect;c8Disconnect=function(){c20Result="";return c20OldDisconnect()};
-function c20Panel(){return '<div class="card"><h2>Free AI backup</h2><p>OpenRouter: '+(c8Flags?.freeBackup?"Configured":"Not configured")+'. Primary AI remains Groq. Free-only routing, zero price caps, 45 attempts per UTC day, explicit consent for each backup question.</p><button data-c20="refresh">Refresh provider status</button> <button data-c20="test">Test free backup</button> <button data-c20="ask">Ask free backup</button>'+(c20Result?'<p style="white-space:pre-wrap">'+esc(c20Result)+'</p>':'')+'<small>No chat history or vault records are included. If free providers are unavailable, stop rather than switch to paid models.</small></div>'}
+function c20Status(conn,flags){if(!conn)return "Disconnected";if(!flags||!Object.hasOwn(flags,"freeBackup"))return "Backend update required";return flags.freeBackup?"Configured":"Disabled or key missing"}
+function c20Panel(){return '<div class="card"><h2>Free AI backup</h2><p>OpenRouter: '+esc(c20Status(c8Conn,c8Flags))+'. Primary AI remains Groq. Free-only routing, zero price caps, 45 attempts per UTC day, explicit consent for each backup question.</p><button data-c20="refresh">Refresh provider status</button> <button data-c20="test">Test free backup</button> <button data-c20="ask">Ask free backup</button>'+(c20Result?'<p style="white-space:pre-wrap">'+esc(c20Result)+'</p>':'')+'<small>No chat history or vault records are included. If free providers are unavailable, stop rather than switch to paid models.</small></div>'}
 const c20Settings=settings;settings=function(){return c20Settings()+c20Panel()};
 c15Direct.push(["settings","Free AI backup","OpenRouter provider free test","⚙","Free AI backup"]);
 document.addEventListener("click",async e=>{
@@ -118,7 +119,8 @@ document.addEventListener("click",async e=>{
  try{
  if(!conn)throw Error("Connect private backend first");
  if(b.dataset.c20==="refresh"){const a=await c8Call("/status",{},conn);if(S===st&&conn===c8Conn&&epoch===c19Epoch){c8Flags=a;render()}return}
- if(!c8Flags?.freeBackup)throw Error("Set OPENROUTER_API_KEY and ENABLE_FREE_BACKUP privately in Railway first.");
+ if(!c8Flags||!Object.hasOwn(c8Flags,"freeBackup"))throw Error("Connected to an older backend. Deploy the free-backup server update in Railway first.");
+ if(!c8Flags.freeBackup)throw Error("Free backup disabled or key missing. Verify the private Railway variables and live deployment.");
  if(b.dataset.c20==="test"){const result=await c20AskBackup("Reply with OK.");if(result&&S===st){c20Result=result;render()}return}
  if(b.dataset.c20==="ask")form("Ask free backup",'<label>Non-sensitive question<textarea name="q" required maxlength="2000"></textarea></label>',async d=>{if(S!==st||conn!==c8Conn)return;const a=await c20AskBackup(String(d.get("q")));if(a&&S===st){c20Result=a;render()}});
  }catch(err){if(S===st)toast(String(err.message||"Backup unavailable").slice(0,180))}
