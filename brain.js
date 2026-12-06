@@ -58,7 +58,7 @@ const c21Assistant=c15AssistantTools;c15AssistantTools=function(){return c21Pane
 const c21Insights=insights;insights=function(){return c21AnalyticsPanel()+c21Insights()};
 c15Direct.unshift(["assistant","Command center","agent activity goals routine financial review","✧","Command center"],["insights","Seven-day analytics","daily tracked metrics charts","▥","Seven-day analytics"]);
 const c21Command=command;command=async function(input){
- if(!S)return;const raw=String(input).trim(),a=c21Parse(raw);
+ if(!S)return;const raw=String(input).trim();if(cmSensitive(raw))return c21Command(input);const a=c21Parse(raw);
  if(!a){if(/^(?:show|review)(?: my)? (morning|evening) routine[.!?]?$/i.test(raw))return c18Reply(raw,c21RoutineText(/evening/i.test(raw)?"evening":"morning"),"routine");return c21Command(input)}
  try{
   switch(a.tool){
