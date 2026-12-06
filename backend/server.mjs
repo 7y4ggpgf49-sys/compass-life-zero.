@@ -1,6 +1,7 @@
 import http from "node:http";
 import {createLimiter,validOrigin} from "./guard.mjs";
 import {groqChat} from "./groq.mjs";
+import {freeChat} from "./free-router.mjs";
 import {nwsForecast} from "./live.mjs";
 import {providerFlags,publicSearch,scholarlySearch,createGmail,mailFingerprint} from "./world.mjs";
 import {readFileSync,writeFileSync,renameSync,mkdirSync} from "node:fs";
@@ -26,6 +27,8 @@ function validDay(d){if(typeof d!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(d))retu
 function quota(s,k,max){const day=today(),id=day+":"+k;s.usage=Object.fromEntries(Object.entries(s.usage).filter(([a])=>a.startsWith(day+":")));if((s.usage[id]||0)>=max)throw err("Daily request limit reached",429);s.usage[id]=(s.usage[id]||0)+1}
 const use=(k,n)=>mutate(s=>quota(s,k,n));
 const groq=flag("ENABLE_GROQ")&&!!E.GROQ_API_KEY,world=providerFlags(E),gmail=createGmail(E);
+const backup=flag("ENABLE_FREE_BACKUP")&&!!E.OPENROUTER_API_KEY;
+let backupDiagnostic={state:"not-tested",at:null};
 let aiDiagnostic={state:"not-tested",status:null,attempt:0,at:null};
 const paid=flag("ENABLE_PAID_AI")&&!!E.OPENAI_API_KEY,local=flag("ENABLE_LOCAL_AI")&&!!E.OLLAMA_MODEL,voice=paid&&flag("ENABLE_REALTIME"),research=paid&&flag("ENABLE_RESEARCH");
 const mode=E.PLAID_ENV==="production"?"production":"sandbox",bank=flag("ENABLE_BANK")&&!!E.PLAID_CLIENT_ID&&!!E.PLAID_SECRET&&(mode==="sandbox"||flag("ALLOW_LIVE_BANK"));
@@ -66,12 +69,13 @@ function dueOK(d,now=Date.now()){const t=Date.parse(d);return Number.isFinite(t)
 async function dispatch(){return mutate(async s=>{for(const j of s.jobs.filter(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()).slice(0,10)){const a=s.subs.find(a=>a.id===j.sub);if(!a){j.status="cancelled";continue}try{await webpush.sendNotification(a.value,JSON.stringify({title:"Compass",body:"A scheduled Compass reminder is ready."}),{TTL:3600,timeout:10000});j.status="sent"}catch(e){j.attempts++;if([404,410].includes(e.statusCode)){s.subs=s.subs.filter(x=>x.id!==a.id);j.status="expired"}else if(j.attempts>=3)j.status="failed";else j.due=new Date(Date.now()+60000*j.attempts).toISOString()}}s.jobs=s.jobs.filter(j=>j.status==="queued"||Date.parse(j.due)>Date.now()-7*86400000).slice(-200)})}
 const tickets=new Map();
 async function route(path,b){switch(path){
- case "/status":return {cloud:!!cloud,chat:local||groq||paid,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
+ case "/status":return {cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
  case "/vault/read":if(!cloud)throw err("Cloud sync disabled",503);return cloud.read();
  case "/vault/write":if(!cloud)throw err("Cloud sync disabled",503);return cloud.write(b.expected,b.envelope);
  case "/vault/delete":if(!cloud?.delete)throw err("Vault deletion unavailable",503);return cloud.delete(b);
  case "/live/weather":if(!flag("ENABLE_PUBLIC_WEATHER"))throw err("Public weather disabled",503);await use("weather",20);return nwsForecast(b);
- case "/diagnostics":return {ai:aiDiagnostic,groqRemaining:Math.max(0,60-(state.usage[today()+":groq"]||0)),gmail:world.gmail,calendar:calendarEnabled,bank,push,paid,serverTime:new Date().toISOString()};
+ case "/chat/backup":{if(!backup)throw err("Free backup disabled",503);if(b.confirm!=="SEND QUESTION TO FREE BACKUP")throw err("Explicit backup consent required",403);if(typeof b.question!=="string"||!b.question.trim()||b.question.length>2000)throw err("Question must be 1–2000 characters");await use("free-backup",45);try{const a=await freeChat({apiKey:E.OPENROUTER_API_KEY,question:b.question});backupDiagnostic={state:"ok",at:new Date().toISOString()};return a}catch(e){backupDiagnostic={state:"failed",at:new Date().toISOString()};throw e}}
+ case "/diagnostics":return {freeBackup:backup,backupDiagnostic,backupRemaining:Math.max(0,45-(state.usage[today()+":free-backup"]||0)),ai:aiDiagnostic,groqRemaining:Math.max(0,60-(state.usage[today()+":groq"]||0)),gmail:world.gmail,calendar:calendarEnabled,bank,push,paid,serverTime:new Date().toISOString()};
  case "/gmail/check":if(!world.gmail)throw err("Gmail authorization not configured",503);await use("gmail-read",30);return gmail.check();
  case "/research/scholarly":if(!flag("ENABLE_PUBLIC_RESEARCH"))throw err("Public research disabled",503);await use("public-search",20);return scholarlySearch(b.question);
  case "/chat":return chat(b);case "/research":if(world.publicResearch||world.webSearch){await use("public-search",20);return publicSearch(b.question)}return chat(b,true);case "/voice":return rtc(b);
