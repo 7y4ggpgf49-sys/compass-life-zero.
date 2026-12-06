@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
-const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js"];
+const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js","brain.js"];
 for(const p of scripts)assert.ok(html.includes('src="'+p+'"'),p);
 assert.ok(html.includes('src="core.js"')&&html.includes("Content-Security-Policy")&&!/<script>/.test(html));
 const combined=[body,...scripts.map(read)].join("\n");
@@ -140,6 +140,46 @@ return (async()=>{
  await command("Morning briefing");out.push(["local morning briefing",S.chat.at(-1).text.startsWith("Morning briefing:")]);
  await command("What did we just discuss?");out.push(["saved conversation context",S.chat.at(-1).text.includes("Morning briefing")]);
  await persist();const encrypted=JSON.parse(localStorage.getItem(K));const reopened=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(encrypted.iv)},key,unb(encrypted.data))));out.push(["queue progress survives encrypted reload",reopened.compass.independence.queue.find(q=>q.id===j.id).status==="complete"]);
+ 
+ // Phase 5: encrypted drafts and deterministic local requests, no network.
+ const brainDay=c7DayOffset(date(),4),brainDay2=c7DayOffset(date(),5);
+ const brainCall=c8Call;let brainNetwork=0;c8Call=async()=>{brainNetwork++;throw Error("Offline test")};
+ const initialTaskCount=S.tasks.length;
+ await command("Create tasks for "+brainDay+": Review notes; Buy groceries");
+ out.push(["multi-task command creates draft only",c11Draft?.actions.length===2&&S.tasks.length===initialTaskCount&&c11Draft.actions.every(a=>a.type==="task"&&a.date===brainDay)]);
+ const origPersist=persist,oldDraft=c11Draft;persist=async()=>{throw Error("Storage failure")};
+ let approvalFailed=false;try{await c21ApproveOne(0)}catch{approvalFailed=true}
+ out.push(["individual approval rolls back on failed persistence",approvalFailed&&S.tasks.length===initialTaskCount&&c11Draft===oldDraft&&c11Draft.actions.length===2]);
+ persist=origPersist;await c21ApproveOne(0);out.push(["individual approval persists exactly one record",S.tasks.length===initialTaskCount+1&&c11Draft?.actions.length===1&&S.tasks.some(t=>t.title==="Review notes")]);
+ c18().rules.push({id:"brain-reserved",weekday:new Date(brainDay+"T12:00:00").getDay(),start:"08:00",end:"10:00"});
+ await command("Plan "+brainDay+" with gym and studying");
+ out.push(["activity plan retains all requested titles and reserved hours",c11Draft?.actions.length===2&&c11Draft.actions.map(a=>a.title).join("|")==="gym|studying"&&c11Draft.actions.every(a=>a.time>="10:00")]);
+ const beforeBrain=JSON.parse(localStorage.getItem(K)),brainPlain=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(beforeBrain.iv)},key,unb(beforeBrain.data))));
+ out.push(["repeat plan context persisted encrypted",brainPlain.compass.brain.lastPlan.titles.join("|")==="gym|studying"]);
+ await command("Same plan for "+brainDay2);
+ out.push(["repeat plan uses previous activities for requested date",c11Draft?.actions.length===2&&c11Draft.actions.every(a=>a.date===brainDay2)&&c11Draft.actions[0].title==="gym"]);
+ out.push(["timed constraints require clarification",c21Parse("Plan tomorrow with gym at 6 PM").tool==="clarify"]);
+ await command("Find my conversation about studying");
+ out.push(["history search returns actual saved message",S.chat.at(-1).text.includes("gym and studying")]);
+ await command("Check my budget");out.push(["local financial review",/balance|payday/i.test(S.chat.at(-1).text)]);
+ out.push(["all new local commands avoid network",brainNetwork===0]);c8Call=brainCall;
+ const sampleSeriesDay=c7DayOffset(date(),-2);S.logs.push({id:"brain-log",date:sampleSeriesDay,type:"water",amount:24});
+ const series=c21Series("water",1,sampleSeriesDay);
+ out.push(["analytics uses recorded values and distinguishes missing",series[0].value===24&&c21Series("water",1,c7DayOffset(sampleSeriesDay,-2))[0].value===null]);
+ out.push(["command center and analytics available",assistant().includes("Command center")&&insights().includes("Seven-day analytics")&&assistant().includes("Word and Excel reading")]);
+ const overnight={type:"event",title:"Early appointment",date:brainDay,time:"00:15",minutes:30};
+ out.push(["previous-day overlap blocked",/previous-day/.test(c11Conflict(overnight,[],[{day:c7DayOffset(brainDay,-1),time:"23:30",minutes:60}],[],[]))]);
+ function zipSample(method,packed,plain){
+  const name=Buffer.from("word/document.xml"),crc=c21Crc32(plain),local=Buffer.alloc(30),central=Buffer.alloc(46),end=Buffer.alloc(22);
+  local.writeUInt32LE(0x04034b50,0);local.writeUInt16LE(20,4);local.writeUInt16LE(method,8);local.writeUInt32LE(crc,14);local.writeUInt32LE(packed.length,18);local.writeUInt32LE(plain.length,22);local.writeUInt16LE(name.length,26);
+  central.writeUInt32LE(0x02014b50,0);central.writeUInt16LE(20,4);central.writeUInt16LE(20,6);central.writeUInt16LE(method,10);central.writeUInt32LE(crc,16);central.writeUInt32LE(packed.length,20);central.writeUInt32LE(plain.length,24);central.writeUInt16LE(name.length,28);
+  end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(1,8);end.writeUInt16LE(1,10);end.writeUInt32LE(central.length+name.length,12);end.writeUInt32LE(local.length+name.length+packed.length,16);
+  return Buffer.concat([local,name,packed,central,name,end]);
+ }
+ const xml=Buffer.from("<document>Sample content</document>"),zip=zipSample(0,xml,xml);
+ out.push(["Office ZIP extraction validates stored entry",await c21ZipRead(c21ZipIndex(zip),"word/document.xml",{remaining:1000})===xml.toString()]);
+ const corrupt=Buffer.from(zip);corrupt[30+"word/document.xml".length]^=1;let crcBlocked=false;try{await c21ZipRead(c21ZipIndex(corrupt),"word/document.xml",{remaining:1000})}catch{crcBlocked=true}out.push(["Office ZIP checksum rejects damaged content",crcBlocked]);
+ let budgetBlocked=false;try{await c21ZipRead(c21ZipIndex(zip),"word/document.xml",{remaining:1})}catch{budgetBlocked=true}out.push(["Office extraction bounded",budgetBlocked]);
  return out;
 })();
 `)(()=>true);
