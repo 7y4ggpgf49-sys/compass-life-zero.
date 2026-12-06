@@ -101,7 +101,13 @@ async function c8ChatFallback(question){
  if(cmSensitive(question))return "This question may contain private information. It was not sent to the provider.";
  if(!c8SessionChat&&!confirm("Send this question and recent external AI conversation to "+String(c8Flags.chatProvider||"the connected provider")+"? Keep private information out of the conversation."))return "External AI request cancelled. Your question was not sent.";
  try{const answer=await c8Ask(question);return S===state&&c8Conn===conn?answer:null}
- catch(e){return S===state&&c8Conn===conn?"Connected AI request failed: "+String(e.message||"Provider unavailable").slice(0,180):null}
+ catch(e){
+ if(S!==state||c8Conn!==conn)return null;
+ if(c8Flags?.freeBackup&&typeof c20AskBackup==="function"&&!document.hidden&&e.name!=="AbortError"&&e.name!=="TimeoutError"){
+  try{const backup=await c20AskBackup(question);if(backup)return backup}catch(backupError){if(S===state&&c8Conn===conn)return "Primary AI failed. Free backup: "+String(backupError.message).slice(0,150);return null}
+ }
+ return S===state&&c8Conn===conn?"Connected AI request failed: "+String(e.message||"Provider unavailable").slice(0,180):null
+}
 }
 
 /* Remember only the external conversation, scoped to the connected origin/provider. */
