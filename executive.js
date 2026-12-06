@@ -98,3 +98,28 @@ document.addEventListener("click",async e=>{
  case "style":form("Response style",'<label>Style<select name="style">'+["balanced","concise","analytical","supportive"].map(v=>'<option '+(v===x.style?"selected":"")+'>'+v+'</option>').join("")+'</select></label>',async d=>{if(S!==st)return;const v=String(d.get("style"));if(!["balanced","concise","analytical","supportive"].includes(v))throw Error("Invalid style");x.style=v;await save()});break;
  }}catch(err){if(S===st)toast(String(err.message||"Operation failed").slice(0,180))}
 });
+
+
+// Optional second provider, never automatically shares previous conversations.
+let c20Busy=false,c20Result="";
+async function c20AskBackup(question){
+ if(!S||document.hidden||!c8Flags?.freeBackup||!c18Allowed("ai")||c20Busy||cmSensitive(question)||!question.trim()||question.length>2000)return null;
+ if(!confirm("Send ONLY this question to OpenRouter's free model router? No saved memories, files or previous chat will be sent. Keep personal information out.\n\n"+question))return null;
+ const st=S,conn=c8Conn,epoch=c19Epoch;c20Busy=true;
+ try{const a=await c8Call("/chat/backup",{question,confirm:"SEND QUESTION TO FREE BACKUP"},conn);if(S!==st||conn!==c8Conn||epoch!==c19Epoch||document.hidden)return null;return "OpenRouter free ("+String(a.model||"free model").slice(0,150)+"): "+String(a.answer||"No answer").slice(0,12000)}
+ finally{c20Busy=false}
+}
+const c20OldDisconnect=c8Disconnect;c8Disconnect=function(){c20Result="";return c20OldDisconnect()};
+function c20Panel(){return '<div class="card"><h2>Free AI backup</h2><p>OpenRouter: '+(c8Flags?.freeBackup?"Configured":"Not configured")+'. Primary AI remains Groq. Free-only routing, zero price caps, 45 attempts per UTC day, explicit consent for each backup question.</p><button data-c20="refresh">Refresh provider status</button> <button data-c20="test">Test free backup</button> <button data-c20="ask">Ask free backup</button>'+(c20Result?'<p style="white-space:pre-wrap">'+esc(c20Result)+'</p>':'')+'<small>No chat history or vault records are included. If free providers are unavailable, stop rather than switch to paid models.</small></div>'}
+const c20Settings=settings;settings=function(){return c20Settings()+c20Panel()};
+c15Direct.push(["settings","Free AI backup","OpenRouter provider free test","⚙","Free AI backup"]);
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-c20]");if(!b||!S||c20Busy)return;const st=S,conn=c8Conn,epoch=c19Epoch;
+ try{
+ if(!conn)throw Error("Connect private backend first");
+ if(b.dataset.c20==="refresh"){const a=await c8Call("/status",{},conn);if(S===st&&conn===c8Conn&&epoch===c19Epoch){c8Flags=a;render()}return}
+ if(!c8Flags?.freeBackup)throw Error("Set OPENROUTER_API_KEY and ENABLE_FREE_BACKUP privately in Railway first.");
+ if(b.dataset.c20==="test"){const result=await c20AskBackup("Reply with OK.");if(result&&S===st){c20Result=result;render()}return}
+ if(b.dataset.c20==="ask")form("Ask free backup",'<label>Non-sensitive question<textarea name="q" required maxlength="2000"></textarea></label>',async d=>{if(S!==st||conn!==c8Conn)return;const a=await c20AskBackup(String(d.get("q")));if(a&&S===st){c20Result=a;render()}});
+ }catch(err){if(S===st)toast(String(err.message||"Backup unavailable").slice(0,180))}
+});
