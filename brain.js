@@ -6,7 +6,7 @@ function c21Parse(raw,now=new Date()){
  const t=c18Text(raw),low=t.toLowerCase();let m;
  if(!t||cmSensitive(t)||/\b(?:don't|do not|never|cancel|delete|remove|instead of)\b/i.test(t))return null;
  if(/^(?:open|show)(?: me)?(?: my| the)? (?:command center|command centre|agent activity)$/.test(low))return {tool:"center"};
- if(/^(?:how am i doing|show my goal progress|review my goals|goal progress)$/.test(low))return {tool:"goals"};
+ if(/^(?:show my goal progress|review my goals|goal progress)$/.test(low))return {tool:"goals"};
  if(/^(?:check my budget|financial review|money check|review my finances)$/.test(low))return {tool:"money"};
  if((m=t.match(/^(?:find|search)(?: my)? (?:conversation|chat history|past conversations) (?:for|about) (.+)$/i)))return {tool:"history",query:m[1].slice(0,180)};
  if((m=t.match(/^(?:create|add|draft) (?:these )?tasks (?:for )?(today|tomorrow|\d{4}-\d{2}-\d{2})\s*:\s*(.+)$/is))){
@@ -44,7 +44,7 @@ async function c21Draft(raw,actions,tool,day,titles=null){
  catch(err){if(S===st){c11Draft=old.draft;c11().pending=old.pending;x.activity=old.activity;x.lastPlan=old.lastPlan;page=old.page;c15AssistantMode=old.mode;render()}throw err}
  finally{c21Busy=false}
 }
-function c21History(q,rows=S.chat){const terms=c16Words(q);if(!terms.length)return [];return rows.filter(r=>r.role==="you"&&typeof r.text==="string"&&!cmSensitive(r.text)&&!/^find (?:my )?(?:conversation|chat history)|^search (?:my )?(?:conversation|chat history)/i.test(r.text)).slice(-500).map((r,i)=>({text:r.text,score:terms.filter(t=>c16Words(r.text).includes(t)).length,i})).filter(r=>r.score===terms.length).sort((a,b)=>b.i-a.i).slice(0,5)}
+function c21History(q,rows=S.chat){const terms=c16Words(q);if(!terms.length)return [];return rows.filter(r=>r.role==="you"&&typeof r.text==="string"&&!cmSensitive(r.text)&&!/^(?:find|search)(?: my)? (?:conversation|chat history|past conversations) (?:for|about) /i.test(c18Text(r.text))).slice(-500).map((r,i)=>({text:r.text,score:terms.filter(t=>c16Words(r.text).includes(t)).length,i})).filter(r=>r.score===terms.length).sort((a,b)=>b.i-a.i).slice(0,5)}
 function c21GoalStats(){const g=S.goals.filter(v=>Number.isFinite(v.target)&&v.target>0&&Number.isFinite(v.progress));return {total:g.length,complete:g.filter(v=>v.progress>=v.target).length,overdue:g.filter(v=>validDay(v.date)&&v.date<date()&&v.progress<v.target).length,open:S.tasks.filter(t=>!t.done&&t.date<=date()).length,missions:c19().missions.filter(m=>c19MissionProgress(m).status!=="complete").length}}
 function c21GoalText(){const g=c21GoalStats();return "Recorded progress: "+g.complete+"/"+g.total+" goals complete; "+g.overdue+" overdue goals; "+g.open+" open tasks due today or earlier; "+g.missions+" open missions. Goal progress reflects your recorded values."}
 function c21MoneyText(){const f=finance(),p=cfProjected();if(f.balance===null)return "Set your opening balance and payday to calculate cash flow. No bank balance was fetched.";return "Recorded balance: "+money(f.balance)+". "+(p.ready?"Projected shortfall before payday: "+money(p.shortfall)+". Estimated discretionary spending today: "+money(f.safe)+".":"Set a future payday for a spending estimate.")+" Based on your local records; check pending bills and transactions."}
