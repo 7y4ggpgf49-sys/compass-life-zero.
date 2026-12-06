@@ -113,6 +113,7 @@ return (async()=>{
  let weatherBlocked=false;try{await c8Call("/live/weather",{lat:38,lon:-92})}catch(e){weatherBlocked=/paused/.test(e.message)}out.push(["weather requires explicit local permission",weatherBlocked]);
  out.push(["free backup settings available",settings().includes("Free AI backup")&&c18Scope("/chat/backup")==="ai"]);
  c18().permissions.ai=false;let freeBlocked=false;try{await c8Call("/chat/backup",{question:"test"})}catch(e){freeBlocked=/paused/.test(e.message)}out.push(["backup respects AI permission",freeBlocked]);delete c18().permissions.ai;
+ out.push(["backup distinguishes old server from disabled provider",c20Status(null,null)==="Disconnected"&&c20Status({}, {})==="Backend update required"&&c20Status({}, {freeBackup:false})==="Disabled or key missing"&&c20Status({}, {freeBackup:true})==="Configured"]);
  const queuedDay=c7DayOffset(date(),2);
  const j=c18QueueAdd(queuedDay);
  c18().rules.push({id:"weekly",weekday:new Date(queuedDay+"T12:00:00").getDay(),start:"08:00",end:"12:00"});
