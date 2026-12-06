@@ -194,7 +194,7 @@ return (async()=>{
  S.tasks=S.tasks.filter(t=>t.id!==workflow.steps[1].taskId);
  out.push(["missing workflow task detected",c22WorkflowState(workflow).status==="missing"]);await c22Advance(workflow.id);out.push(["missing workflow task explicitly repaired",c22WorkflowState(workflow).status==="waiting"]);
  out.push(["savings estimates and zero contribution handling",c22Savings(100,500,100).weeks===4&&c22Savings(100,500,0).weeks===null]);
- out.push(["recurring cost normalization",c22Recurring([{amount:120,cycle:"annual"},{amount:12,cycle:"monthly"},{amount:5,cycle:"weekly"}])===22+5*52/12]);
+ out.push(["recurring cost normalization",Math.abs(c22Recurring([{amount:120,cycle:"annual"},{amount:12,cycle:"monthly"},{amount:5,cycle:"weekly"}])-(22+5*52/12))<1e-9]);
  out.push(["wellness missing measurements stay missing",c22Wellness([],date()).every(v=>v.value===null&&v.days===0)]);
  const docItem=c22DocAdd({name:"Sample extract",text:"Confidential sample text"},[]);await c22Change(y=>y.documents.push(docItem));
  const savedOps=JSON.parse(localStorage.getItem(K)),plainOps=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(savedOps.iv)},key,unb(savedOps.data))));
