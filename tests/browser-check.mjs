@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
-const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js"];
+const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js"];
 for(const p of scripts)assert.ok(html.includes('src="'+p+'"'),p);
 assert.ok(html.includes('src="core.js"')&&html.includes("Content-Security-Policy")&&!/<script>/.test(html));
 const combined=[body,...scripts.map(read)].join("\n");
@@ -95,6 +95,19 @@ return (async()=>{
  const n=c11Draft.actions.length,before=cx().events.length;await c13RunPlan();out.push(["workflow applies approved records",cx().events.length===before+n&&!c11Draft&&c13().runs.at(-1).count===n]);
  const saved=JSON.parse(localStorage.getItem(K));const plain=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(saved.iv)},key,unb(saved.data))));out.push(["workflow and reminder survive encrypted persistence",plain.compass.events.length===before+n&&plain.compass.lifePlus.reminders.some(r=>r.title==="stretch")]);
 
+ out.push(["ISO date is not treated as private account number",!cmSensitive("Queue a plan for "+future)&&cmSensitive("account number 123456789")]);
+ const mission=c19Mission("Sample mission","Complete a test objective",c7DayOffset(date(),7),["Research sample requirements","Prepare sample deliverable"]);
+ await c19SaveMission(mission);
+ const missionBefore=S.tasks.length;await c19Execute(mission);
+ out.push(["mission activation verified",mission.status==="active"&&S.tasks.length===missionBefore+2&&mission.links.every(id=>S.tasks.some(t=>t.id===id))]);
+ let repeatBlocked=false;try{await c19Execute(mission)}catch{repeatBlocked=true}out.push(["mission duplicate execution blocked",repeatBlocked]);
+ S.tasks.find(t=>t.id===mission.links[0]).done=true;out.push(["mission progress follows task completion",c19MissionProgress(mission).done===1]);
+ S.tasks=S.tasks.filter(t=>t.id!==mission.links[1]);out.push(["mission detects missing task",c19MissionProgress(mission).missing===1]);await c19Repair(mission);out.push(["mission repairs missing task after approval",c19MissionProgress(mission).missing===0]);
+ out.push(["document search grounded in excerpts",c19DocSearch("The sky is blue. The dog runs.","dog")[0]?.text==="The dog runs."]);
+ out.push(["CSV injection blocked",c19CsvCell("=2+2").includes("'=2+2")]);
+ out.push(["financial scenario arithmetic",c19Forecast(100,200,150,25,2)[1].balance===175]);
+ out.push(["executive modules render",assistant().includes("Mission control")&&assistant().includes("Document workspace")&&assistant().includes("Live information")&&cash().includes("Personal CFO scenarios")]);
+ let weatherBlocked=false;try{await c8Call("/live/weather",{lat:38,lon:-92})}catch(e){weatherBlocked=/paused/.test(e.message)}out.push(["weather requires explicit local permission",weatherBlocked]);
  const queuedDay=c7DayOffset(date(),2);
  const j=c18QueueAdd(queuedDay);
  c18().rules.push({id:"weekly",weekday:new Date(queuedDay+"T12:00:00").getDay(),start:"08:00",end:"12:00"});
