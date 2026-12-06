@@ -80,3 +80,70 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-c21]
  if(b.dataset.c21==="alerts"){if(!x.financeAlerts&&!confirm("Show one generic local shortfall prompt per day while Compass is open?"))return;const old=x.financeAlerts;x.financeAlerts=!old;try{await save()}catch(err){x.financeAlerts=old;throw err}}
  if(b.dataset.c21==="assign"){const rows=cx().routines;if(!rows.length)throw Error("Create a routine in Planner first");form("Assign routine period",'<label>Routine<select name="id">'+rows.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.title)+'</option>').join("")+'</select></label>'+selection("Period","period",["morning","evening","none"],"morning"),async d=>{if(S!==st)return;const id=String(d.get("id")),period=String(d.get("period"));if(!cx().routines.some(r=>r.id===id)||!["morning","evening","none"].includes(period))throw Error("Invalid routine");const old={...x.routinePeriods};if(period==="none")delete x.routinePeriods[id];else x.routinePeriods[id]=period;try{await save()}catch(err){x.routinePeriods=old;throw err}})}
  }catch(err){if(S===st)toast(String(err.message||"Could not save").slice(0,150))}});
+
+
+// Local Office Open XML extraction. Never execute macros, formulas, relationships or embedded links.
+const c21OfficeLimit=2*1024*1024;
+function c21ZipIndex(bytes){
+ if(!(bytes instanceof Uint8Array)||bytes.length<22||bytes.length>5*1024*1024)throw Error("Office file must be under 5 MB");
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),u16=p=>v.getUint16(p,true),u32=p=>v.getUint32(p,true);
+ let end=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-65557);i--)if(u32(i)===0x06054b50&&i+22+u16(i+20)===bytes.length){end=i;break}
+ if(end<0||u16(end+4)||u16(end+6)||u16(end+8)!==u16(end+10))throw Error("Unsupported ZIP archive");
+ const count=u16(end+10),size=u32(end+12),start=u32(end+16);if(count>1024||start+size>end)throw Error("Archive directory exceeds limits");
+ const entries=new Map(),decoder=new TextDecoder("utf-8",{fatal:true});let p=start;
+ for(let i=0;i<count;i++){
+  if(p+46>start+size||u32(p)!==0x02014b50)throw Error("Invalid archive directory");
+  const flags=u16(p+8),method=u16(p+10),crc=u32(p+16),packed=u32(p+20),plain=u32(p+24),n=u16(p+28),extra=u16(p+30),comment=u16(p+32),offset=u32(p+42),next=p+46+n+extra+comment;
+  if(!n||next>start+size||flags&1||packed===0xffffffff||plain===0xffffffff||offset===0xffffffff||u16(p+34))throw Error("Encrypted, split or ZIP64 archive unsupported");
+  const name=decoder.decode(bytes.subarray(p+46,p+46+n));if(entries.has(name)||name.includes("\0")||name.startsWith("/")||name.includes("\\")||name.split("/").includes(".."))throw Error("Invalid archive path");
+  entries.set(name,{name,method,crc,packed,plain,offset,flags});p=next;
+ }
+ if(p!==start+size)throw Error("Invalid archive directory size");return {bytes,entries,start};
+}
+function c21Crc32(bytes){let c=0xffffffff;for(const v of bytes){c^=v;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (c^0xffffffff)>>>0}
+async function c21ZipRead(zip,name,budget){
+ const a=zip.entries.get(name);if(!a)return null;
+ if(a.plain>c21OfficeLimit||a.plain>budget.remaining||a.packed>5*1024*1024||![0,8].includes(a.method))throw Error("Office entry exceeds extraction limits");
+ const b=zip.bytes,v=new DataView(b.buffer,b.byteOffset,b.byteLength),p=a.offset;
+ if(p+30>zip.start||v.getUint32(p,true)!==0x04034b50||v.getUint16(p+8,true)!==a.method||v.getUint16(p+6,true)!==a.flags)throw Error("Invalid ZIP entry");
+ const n=v.getUint16(p+26,true),extra=v.getUint16(p+28,true),data=p+30+n+extra;
+ if(data+a.packed>zip.start||new TextDecoder("utf-8",{fatal:true}).decode(b.subarray(p+30,p+30+n))!==name)throw Error("Invalid ZIP entry bounds");
+ const packed=b.subarray(data,data+a.packed);let out;
+ if(a.method===0){if(a.packed!==a.plain)throw Error("Invalid uncompressed entry");out=packed}
+ else{
+  if(typeof DecompressionStream!=="function")throw Error("This browser cannot extract compressed Office files");
+  const reader=new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader(),parts=[];let length=0;
+  try{while(true){const r=await reader.read();if(r.done)break;length+=r.value.length;if(length>a.plain||length>c21OfficeLimit)throw Error("Office entry exceeds declared size");parts.push(r.value)}}catch(e){await reader.cancel().catch(()=>{});throw e}
+  if(length!==a.plain)throw Error("Office entry size mismatch");out=new Uint8Array(length);let at=0;for(const part of parts){out.set(part,at);at+=part.length}
+ }
+ if(c21Crc32(out)!==a.crc)throw Error("Office archive checksum failed");
+ budget.remaining-=out.length;return new TextDecoder("utf-8",{fatal:true}).decode(out);
+}
+function c21Xml(xml){
+ if(typeof xml!=="string"||/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error("Unsafe XML or unsupported file");
+ const d=new DOMParser().parseFromString(xml,"application/xml");if(d.getElementsByTagNameNS("*","parsererror").length)throw Error("Invalid Office XML");return d;
+}
+function c21Nodes(root,name){return Array.from(root.getElementsByTagNameNS("*",name))}
+function c21OfficeText(nodes){return nodes.map(n=>n.textContent||"").join("")}
+async function c21ReadOffice(file){
+ if(file.size>5*1024*1024||!/\.(docx|xlsx)$/i.test(file.name))throw Error("Choose a DOCX or XLSX under 5 MB");
+ const zip=c21ZipIndex(new Uint8Array(await file.arrayBuffer())),budget={remaining:4*1024*1024};
+ if(/\.docx$/i.test(file.name)){
+  const xml=await c21ZipRead(zip,"word/document.xml",budget);if(!xml)throw Error("Word document text not found");
+  const doc=c21Xml(xml);const paragraphs=c21Nodes(doc,"p").slice(0,2000).map(p=>c21OfficeText(c21Nodes(p,"t"))).filter(Boolean);
+  return c19DocumentText(file.name,("Word body text extraction (formatting, images, headers and other parts omitted)\n\n"+paragraphs.join("\n")).slice(0,120000));
+ }
+ const sharedXml=await c21ZipRead(zip,"xl/sharedStrings.xml",budget),shared=sharedXml?c21Nodes(c21Xml(sharedXml),"si").slice(0,20000).map(n=>c21OfficeText(c21Nodes(n,"t"))):[];
+ const names=[...zip.entries.keys()].filter(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a,b)=>Number(a.match(/sheet(\d+)/)[1])-Number(b.match(/sheet(\d+)/)[1])).slice(0,5);
+ if(!names.length)throw Error("No supported worksheet parts found");
+ const out=["Excel cached cell extraction. Up to five worksheet parts, 250 rows per part and 40 cells per row. Formula results are cached values only; dates may appear as serial numbers."];
+ for(const name of names){const xml=await c21ZipRead(zip,name,budget),doc=c21Xml(xml);out.push("\n"+name);for(const row of c21Nodes(doc,"row").slice(0,250)){const values=c21Nodes(row,"c").slice(0,40).map(cell=>{
+  const kind=cell.getAttribute("t"),ref=cell.getAttribute("r")||"cell",value=c21Nodes(cell,"v")[0]?.textContent||"";
+  let text=kind==="s"?shared[Number(value)]??"[Unavailable shared text]":kind==="inlineStr"?c21OfficeText(c21Nodes(cell,"t")):value;
+  if(c21Nodes(cell,"f").length&&!value)text="[Formula without cached value]";return ref+": "+String(text).slice(0,300);
+ });if(values.length)out.push(values.join(" | "))}}
+ return c19DocumentText(file.name,out.join("\n").slice(0,120000));
+}
+const c21DocsPanel=c19DocsPanel;c19DocsPanel=function(){return c21DocsPanel().replace("PDF and Office extraction are not supported yet.","PDF extraction is not supported yet.")+'<div class="card"><h2>Word and Excel reading</h2><p>Read DOCX body text or XLSX cached cells locally, up to 5 MB. Formatting, images, macros, external relationships and live formulas are not processed. Supported modern browser required.</p><label>Choose Office file<input id="c21-office" type="file" accept=".docx,.xlsx"></label><small>Preview stays in the existing Document workspace, never uploaded. Large or unsupported archives are rejected.</small></div>'};
+c15Direct.push(["assistant","Word and Excel","DOCX XLSX local document reading","▤","Word and Excel reading"]);
+document.addEventListener("change",async e=>{if(!S||e.target.id!=="c21-office")return;const st=S,epoch=c19Epoch,file=e.target.files?.[0];if(!file)return;try{const doc=await c21ReadOffice(file);if(S!==st||epoch!==c19Epoch)return;c19Document=doc;c19Analysis="";render();toast("Office text loaded locally. Open Document workspace to review.")}catch(err){if(S===st&&epoch===c19Epoch)toast(String(err.message||"Office extraction failed").slice(0,180))}});
