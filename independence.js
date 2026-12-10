@@ -174,7 +174,7 @@ document.addEventListener("click",async e=>{
  case "queueAdd":form("Queue a local day plan",field("Plan date","day","date",c7DayOffset(date(),1),"required min='"+date()+"'")+field("Prepare on or after","run","date",date(),"required min='"+date()+"'"),async d=>{if(S!==st)return;c18QueueAdd(String(d.get("day")),String(d.get("run")));await save()});break;
  case "autoQueue":if(!x.autoQueue&&!confirm("Automatically prepare queued local drafts while the vault is open? No actions saved until approval."))return;x.autoQueue=!x.autoQueue;await save();if(x.autoQueue)void c18QueueTick();break;
  case "queuePrepare":if(j){c18QueuePrepare(j);await save()}break;
- case "queueRetry":if(j&&j.status==="blocked"){j.status="queued";c18QueuePrepare(j);await save()}break;
+ case "queueRetry":if(j&&j.status==="blocked"){if(c18Running)throw Error("Queue busy");const before=JSON.parse(JSON.stringify(j));c18Running=true;try{j.status="queued";c18QueuePrepare(j);await persist();if(S===st){render();toast("Draft retry saved.")}}catch(err){if(S===st){for(const k of Object.keys(j))delete j[k];Object.assign(j,before);render()}throw err}finally{c18Running=false}}break;
  case "queueApply":if(j)await c18ApplyJob(j);break;
  case "queueRemove":if(j&&confirm("Remove this queue entry? Existing saved records remain.")){x.queue=x.queue.filter(q=>q!==j);await save()}break;
  case "consolidate":{const g=c18DuplicateGroups(cx().memories);if(!g.length){toast("No exact duplicate facts.");return}if(!confirm("Archive duplicate copies of these facts, retaining the latest entry?\n"+g.map(r=>r[0].text.slice(0,120)+" ("+r.length+" copies)").slice(0,15).join("\n")))return;const n=c18Consolidate();await save();toast(n+" copies archived.");break}
