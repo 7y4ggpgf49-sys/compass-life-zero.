@@ -9,6 +9,7 @@ export function createResearchJob(b,now=Date.now()){
 }
 export function nextDue(j,now){const p=period[j.repeat];if(!p)return null;const base=Date.parse(j.due);return iso(base+Math.max(1,Math.floor((now-base)/p)+1)*p)}
 export function claimJob(jobs,now=Date.now()){
+ for(const j of jobs)if(j.status==="running"&&Date.parse(j.leaseUntil)<=now&&j.attempts>=3){j.status="failed";delete j.lease;delete j.leaseUntil}
  const j=jobs.filter(j=>j.status==="queued"&&Date.parse(j.due)<=now||j.status==="running"&&Date.parse(j.leaseUntil)<=now).sort((a,b)=>a.due.localeCompare(b.due))[0];
  if(!j)return null;
  j.status="running";j.attempts=(j.attempts||0)+1;j.lease=randomUUID();j.leaseUntil=iso(now+120000);
