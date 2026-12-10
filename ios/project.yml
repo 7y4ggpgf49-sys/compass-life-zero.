@@ -13,6 +13,7 @@ targets:
       - CompassCompanion.swift
       - CompassNativeVoice.swift
       - CompassNativeVault.swift
+      - CompassScan.swift
     dependencies:
       - target: CompassWidget
         embed: true

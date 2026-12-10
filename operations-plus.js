@@ -889,3 +889,91 @@ document.addEventListener("click",async e=>{
  case "savings":form("Savings target projection",field("Current savings ($)","balance","number",0,"required min='0' step='.01'")+field("Target ($)","target","number","","required min='.01' step='.01'")+field("Weekly contribution ($)","weekly","number",0,"required min='0' step='.01'"),async d=>{if(S!==st)return;const v=c28Savings(...["balance","target","weekly"].map(k=>Number(d.get(k))));c28SavingsText=money(v.gap)+" remaining · "+(v.weeks===null?"No target date at zero contribution":v.weeks+" weeks at stated contribution");render()});break;
  }}catch(err){if(S===st)toast(String(err.message||"Request failed").slice(0,180))}
 });
+
+
+/* Structured local document analysis. No cloud AI, formula execution or external links are loaded. */
+let c29Tables=null,c29Excel=null,c29TagFilter="";
+function c29AlignedRows(items){
+ const points=items.filter(v=>v&&typeof v.str==="string"&&v.str.trim()&&Array.isArray(v.transform)&&v.transform.length===6&&v.transform.every(Number.isFinite)&&Math.abs(v.transform[1])<.1&&Math.abs(v.transform[2])<.1&&v.transform[0]>0&&v.transform[3]>0&&Number.isFinite(v.width)&&v.width>=0).slice(0,4000).map(v=>({text:v.str.trim().slice(0,500),x:v.transform[4],y:v.transform[5],width:v.width})).sort((a,b)=>b.y-a.y||a.x-b.x);
+ const rows=[];
+ for(const p of points){let row=rows.at(-1);if(!row||Math.abs(p.y-row.y)>2){row={y:p.y,items:[]};rows.push(row)}row.items.push(p)}
+ const lines=rows.map(row=>{
+  const cells=[];for(const p of row.items.sort((a,b)=>a.x-b.x)){const prev=cells.at(-1);if(prev&&p.x-prev.end<12){prev.text+=" "+p.text;prev.end=Math.max(prev.end,p.x+p.width)}else cells.push({x:p.x,end:p.x+p.width,text:p.text})}
+  return {y:row.y,cells}
+ });
+ const blocks=[];let group=[];
+ function flush(){
+  if(group.length>=3){const cols=group[0].cells.length;
+   if(cols>=2&&cols<=12)blocks.push({rows:group.map(r=>r.cells.map(c=>c.text)),columns:cols});
+  }group=[]
+ }
+ for(const row of lines){const n=row.cells.length;
+  if(n<2||n>12){flush();continue}
+  if(group.length){const first=group[0],prev=group.at(-1);if(n!==first.cells.length||prev.y-row.y>45||row.cells.some((c,i)=>Math.abs(c.x-first.cells[i].x)>5))flush()}
+  group.push(row);if(group.length>=100)flush()
+ }flush();return blocks.slice(0,10)
+}
+async function c29PdfTables(file,load=()=>import("./vendor/pdfjs/pdf.mjs")){
+ if(!file||file.size<5||file.size>10*1024*1024||!/\.pdf$/i.test(file.name))throw Error("Choose a PDF under 10 MB.");
+ const data=new Uint8Array(await file.arrayBuffer());if(new TextDecoder().decode(data.subarray(0,5))!=="%PDF-")throw Error("Invalid PDF header.");
+ const lib=await load(),base=new URL("./vendor/pdfjs/",document.baseURI||location.href||location.origin+"/");
+ lib.GlobalWorkerOptions.workerSrc=new URL("pdf.worker.mjs",base).href;
+ const job=lib.getDocument({data,isEvalSupported:false,useWasm:false,disableFontFace:true,useSystemFonts:false,enableXfa:false,stopAtErrors:true,cMapUrl:new URL("cmaps/",base).href,cMapPacked:true,standardFontDataUrl:new URL("standard_fonts/",base).href,wasmUrl:new URL("wasm/",base).href});
+ try{const pdf=await job.promise;if(pdf.numPages<1||pdf.numPages>30)throw Error("Table candidate analysis supports up to 30 pages.");const tables=[];
+  for(let i=1;i<=pdf.numPages&&tables.length<10;i++){const page=await pdf.getPage(i),content=await page.getTextContent();for(const t of c29AlignedRows(content.items)){tables.push({page:i,...t});if(tables.length>=10)break}page.cleanup()}
+  return {name:String(file.name).slice(0,120),tables}
+ }finally{try{await job.destroy()}catch{}}
+}
+function c29ColumnIndex(ref){
+ const m=String(ref||"").match(/^([A-Z]{1,3})([1-9]\d{0,6})$/i);if(!m)return -1;
+ const n=[...m[1].toUpperCase()].reduce((a,ch)=>a*26+ch.charCodeAt(0)-64,0)-1;return n<40?n:-1
+}
+function c29SheetStats(rows){
+ const stats=[];
+ for(let i=0;i<40;i++){const cells=rows.map(row=>row[i]).filter(Boolean);if(!cells.length)continue;
+  const nums=cells.filter(c=>c.numeric&&Number.isFinite(c.value)&&Math.abs(c.value)<=1e15).map(c=>c.value).sort((a,b)=>a-b);
+  const n=nums.length,sum=nums.reduce((s,v)=>s+v,0),median=n?(nums[Math.floor((n-1)/2)]+nums[Math.floor(n/2)])/2:null;
+  stats.push({column:i+1,filled:cells.length,missing:rows.length-cells.length,numeric:n,formulaCached:cells.filter(c=>c.formula&&c.numeric).length,formulaMissing:cells.filter(c=>c.formula&&!c.cached).length,sum:n?sum:null,mean:n?sum/n:null,median,min:n?nums[0]:null,max:n?nums.at(-1):null})
+ }
+ return stats
+}
+async function c29ExcelStats(file){
+ if(!file||file.size>5*1024*1024||!/\.xlsx$/i.test(file.name))throw Error("Choose an XLSX under 5 MB.");
+ const zip=c21ZipIndex(new Uint8Array(await file.arrayBuffer())),budget={remaining:4*1024*1024};
+ const names=[...zip.entries.keys()].filter(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a,b)=>Number(a.match(/sheet(\d+)/)[1])-Number(b.match(/sheet(\d+)/)[1])).slice(0,5);
+ if(!names.length)throw Error("No supported worksheet parts found.");
+ const sheets=[];
+ for(const name of names){const xml=await c21ZipRead(zip,name,budget),doc=c21Xml(xml),all=c21Nodes(doc,"row"),rows=[];
+  for(const row of all.slice(0,250)){const cells=[];
+   for(const cell of c21Nodes(row,"c").slice(0,40)){const i=c29ColumnIndex(cell.getAttribute("r"));if(i<0||cells[i])continue;const kind=cell.getAttribute("t"),raw=c21Nodes(cell,"v")[0]?.textContent?.trim()||"",formula=c21Nodes(cell,"f").length>0,inline=kind==="inlineStr"&&c21OfficeText(c21Nodes(cell,"t")).trim();
+    if(!raw&&!inline&&!formula)continue;
+    const value=/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)?Number(raw):NaN,numeric=(!kind||kind==="n")&&Number.isFinite(value);
+    cells[i]={numeric,value:numeric?value:null,formula,cached:!!raw};
+   }rows.push(cells)
+  }sheets.push({name,rows:rows.length,truncated:all.length>250,stats:c29SheetStats(rows)})
+ }
+ return {name:String(file.name).slice(0,120),sheets}
+}
+function c29Tags(raw){const tags=[...new Set(String(raw||"").split(",").map(s=>s.trim().toLowerCase()).filter(Boolean))];if(tags.length>8||tags.some(t=>t.length>30||!/^[\p{L}\p{N} _-]+$/u.test(t)))throw Error("Use up to eight short tags, separated by commas.");return tags}
+function c29TagDocs(docs,tag){return docs.filter(d=>!tag||(d.tags||[]).includes(tag))}
+function c29DocumentPanel(){
+ const tags=[...new Set(c22().documents.flatMap(d=>Array.isArray(d.tags)?d.tags:[]))].sort();
+ return '<div class="card"><h2>Document tags</h2><p>Organize saved encrypted extracts locally.</p><button data-c29="tagFilter">Choose tag filter</button><p>'+esc(c29TagFilter||"All extracts")+'</p>'+cxList(c29TagDocs(c22().documents,c29TagFilter),d=>'<div class="list"><strong>'+esc(d.name)+'</strong><p>'+esc((d.tags||[]).join(", ")||"Untagged")+'</p><button data-c29="tags" data-id="'+esc(d.id)+'">Edit tags</button> <button data-c22="openDoc" data-id="'+esc(d.id)+'">Open extract</button></div>','No matching extracts.')+'</div><div class="card"><h2>PDF aligned-text table candidates</h2><p>Find repeated text alignment on a PDF page. This is a heuristic, not a verified table parser. Scanned pages require OCR. Review the original before exporting.</p><label>Choose PDF<input id="c29-pdf" type="file" accept=".pdf,application/pdf"></label>'+(c29Tables?'<p>'+esc(c29Tables.name)+'</p>'+cxList(c29Tables.tables,(t)=>'<div class="list"><strong>'+esc("Page "+t.page+" · "+t.rows.length+" rows · "+t.columns+" columns")+'</strong><p style="white-space:pre-wrap">'+esc(t.rows.slice(0,4).map(r=>r.join(" | ")).join("\n"))+'</p><button data-c29="table" data-index="'+c29Tables.tables.indexOf(t)+'">Export candidate CSV</button></div>','No aligned table candidates.'):'')+'</div><div class="card"><h2>Excel column statistics</h2><p>Analyze up to five XLSX worksheet parts and 250 rows per sheet, first 40 columns. Formulas are not executed. Numeric date serials are not recognized as dates; cached formula results may be stale.</p><label>Choose workbook<input id="c29-xlsx" type="file" accept=".xlsx"></label>'+(c29Excel?'<p>'+esc(c29Excel.name)+'</p>'+cxList(c29Excel.sheets,s=>'<div class="list"><h3>'+esc(s.name+" · "+s.rows+" stored rows"+(s.truncated?" (truncated)":""))+'</h3>'+s.stats.map(r=>'<p>'+esc("Column "+r.column+" · "+r.numeric+" numeric · "+r.missing+" empty"+(r.numeric?" · total "+r.sum+" · median "+r.median+" · mean "+Number(r.mean.toFixed(3)):"")+(r.formulaMissing?" · "+r.formulaMissing+" formulas without cache":""))+'</p>').join("")+'</div>','No numeric cells.'):'')+'</div>'
+}
+const c29Docs=c19DocsPanel;c19DocsPanel=function(){return c29Docs()+c29DocumentPanel()};
+const c29Disconnect=c8Disconnect;c8Disconnect=function(){c29Tables=null;c29Excel=null;c29TagFilter="";return c29Disconnect()};
+const c29Validate=czVaultValid;czVaultValid=function(v){
+ return c29Validate(v)&&(v?.compass?.operationsPlus?.documents||[]).every(d=>d.tags===undefined||Array.isArray(d.tags)&&d.tags.length<=8&&d.tags.every(t=>typeof t==="string"&&t.length>0&&t.length<=30&&/^[\p{L}\p{N} _-]+$/u.test(t))&&new Set(d.tags).size===d.tags.length)
+};
+document.addEventListener("change",async e=>{
+ if(!S||!["c29-pdf","c29-xlsx"].includes(e.target.id))return;
+ const st=S,epoch=c19Epoch,file=e.target.files?.[0],isPDF=e.target.id==="c29-pdf";if(!file)return;
+ try{const value=await (isPDF?c29PdfTables(file):c29ExcelStats(file));if(S!==st||epoch!==c19Epoch||document.hidden)return;if(isPDF)c29Tables=value;else c29Excel=value;render()}
+ catch(err){if(S===st&&epoch===c19Epoch)toast(String(err.message||"Local analysis failed").slice(0,180))}
+});
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-c29]");if(!S||!b)return;const st=S;
+ if(b.dataset.c29==="tags"){const d=c22().documents.find(d=>d.id===b.dataset.id);if(!d)return;form("Document tags",field("Comma-separated tags","tags","text",(d.tags||[]).join(", "),"maxlength='250'"),async f=>{if(S!==st)return;const tags=c29Tags(f.get("tags"));await c22Change(x=>{const current=x.documents.find(v=>v.id===d.id);if(!current)throw Error("Document removed.");current.tags=tags})})}
+ if(b.dataset.c29==="tagFilter"){const tags=["",...new Set(c22().documents.flatMap(d=>d.tags||[]))];form("Filter extracts",selection("Tag","tag",tags,c29TagFilter),async d=>{if(S===st){c29TagFilter=String(d.get("tag")||"");render()}})}
+ if(b.dataset.c29==="table"){const t=c29Tables?.tables[Number(b.dataset.index)];if(t&&confirm("Export an unencrypted table candidate? Verify against the original first."))c19Download("compass-table-page-"+t.page+".csv",c19Csv(t.rows),"text/csv")}
+});
