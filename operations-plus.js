@@ -163,10 +163,10 @@ function c23RecurringPanel(){
 }
 async function c23LocalChange(fn){
  if(!c22Idle()||c23Busy)throw Error("Finish the current operation first.");
- const st=S,previous=JSON.stringify(c23()),tasks=S.tasks.slice();c23Busy=true;
- try{const result=fn(c23());await persist();if(S===st){render();toast("Saved in encrypted local vault.")}return result}
- catch(e){if(S===st){cx().releasePlus=JSON.parse(previous);S.tasks=tasks;render()}throw e}
- finally{c23Busy=false}
+ const st=S,previous=JSON.stringify(c23()),tasks=new Set(S.tasks);let added=[];c23Busy=true;c22Busy=true;
+ try{const result=fn(c23());added=S.tasks.filter(t=>!tasks.has(t));await persist();if(S===st){render();toast("Saved in encrypted local vault.")}return result}
+ catch(e){if(S===st){cx().releasePlus=JSON.parse(previous);S.tasks=S.tasks.filter(t=>!added.includes(t));render()}throw e}
+ finally{c22Busy=false;c23Busy=false}
 }
 function c23Generate(rule,day,tasks){
  const days=c23Occurrences(rule,day),made=[];
@@ -217,11 +217,12 @@ const c23Cash=cash;cash=function(){return c23Cash()+c23CashPanel()};
 const c23Settings=settings;settings=function(){return c23Settings()+c23ReleasePanel()};
 c15Direct.push(["assistant","Free public research","Wikipedia Crossref search online","⌕","Free public research"],["automation","Recurring tasks","daily weekly task rules","◎","Recurring tasks"],["settings","Release verification","synthetic tests migration native iPhone","⚙","Release verification"]);
 const c23Disconnect=c8Disconnect;c8Disconnect=function(){c23Abort?.abort();c23Checks=null;return c23Disconnect()};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)c23Abort?.abort()});
 const c23Cmd=command;command=async function(raw){
  if(!S)return;
- const t=c18Text(String(raw)),m=t.match(/^(?:search online for|public research on|search public sources for)\s+(.+)$/i);
+ const st=S,t=c18Text(String(raw)),m=t.match(/^(?:search online for|public research on|search public sources for)\s+(.+)$/i);
  if(!m)return c23Cmd(raw);
- try{await c23Research(m[1],true)}catch(e){if(S){const message="Public search not saved: "+String(e.message||"Provider unavailable").slice(0,180);S.chat.push({role:"compass",text:message});try{await persist()}catch{}render();toast(message)}}
+ try{await c23Research(m[1],true)}catch(e){if(S===st){const message="Public search not saved: "+String(e.message||"Provider unavailable").slice(0,180);S.chat.push({role:"compass",text:message});try{await persist()}catch{}render();toast(message)}}
 };
 document.addEventListener("click",async e=>{
  const b=e.target.closest("[data-c23]");if(!S||!b)return;const st=S,id=b.dataset.id;
