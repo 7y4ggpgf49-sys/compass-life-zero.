@@ -48,6 +48,23 @@ jobs:
           done
           node --check _site/vendor/pdfjs/pdf.mjs
           node --check _site/vendor/pdfjs/pdf.worker.mjs
+      - name: Test actual PDF parsing in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp tests/pdf-browser-smoke.mjs _site/pdf-smoke.mjs
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src '"'"'self'"'"'; script-src '"'"'self'"'"'; worker-src '"'"'self'"'"'; connect-src '"'"'self'"'"'; object-src '"'"'none'"'"'"><body data-result="pending"><script type="module" src="pdf-smoke.mjs"></script></body>' > _site/pdf-smoke.html
+          python3 -m http.server 8877 --bind 127.0.0.1 --directory _site > /tmp/compass-pdf-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; rm -f _site/pdf-smoke.mjs _site/pdf-smoke.html' EXIT
+          for i in {1..20}; do
+            if curl -fsS http://127.0.0.1:8877/pdf-smoke.html >/dev/null; then break; fi
+            sleep 1
+          done
+          browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          timeout 60 "$browser" --headless=new --no-sandbox --disable-dev-shm-usage --disable-background-networking --disable-gpu --virtual-time-budget=30000 --dump-dom http://127.0.0.1:8877/pdf-smoke.html > /tmp/compass-pdf-dom.html
+          cat /tmp/compass-pdf-dom.html
+          grep -q 'data-result="pass"' /tmp/compass-pdf-dom.html
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
