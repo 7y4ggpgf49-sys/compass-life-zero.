@@ -199,6 +199,7 @@ final class CompanionModel: ObservableObject {
 struct CompanionView: View {
     @StateObject private var model = CompanionModel()
     @StateObject private var voice = CompassNativeVoice()
+    @StateObject private var nativeVault = CompassNativeVault()
     @Environment(\.scenePhase) private var scenePhase
     @State private var due = Date().addingTimeInterval(3600)
     @State private var confirmCancel = false
@@ -220,6 +221,7 @@ struct CompanionView: View {
                     }
                 }
                 if model.unlocked {
+                    CompassNativeNotesView(vault: nativeVault)
                     Section("Apple Health") {
                         Text("Read-only, seven-day export. Import the JSON in Compass → Apple Health import.")
                         Button("Prepare HealthKit export") {
@@ -285,10 +287,10 @@ struct CompanionView: View {
                 Button("Cancel", role: .cancel) {}
             }
             .onChange(of: model.unlocked) { _, unlocked in
-                if !unlocked { voice.stop(clear: true); voiceApproval = false }
+                if !unlocked { voice.stop(clear: true); voiceApproval = false; nativeVault.lock() }
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .background { voice.stop(clear: true); model.lock() }
+                if phase == .background { voice.stop(clear: true); nativeVault.lock(); model.lock() }
             }
         }
     }
