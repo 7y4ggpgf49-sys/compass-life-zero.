@@ -1,0 +1,32 @@
+import {randomUUID} from "node:crypto";
+const fail=(message,status=400)=>Object.assign(Error(message),{status});
+const iso=n=>new Date(n).toISOString();
+const period={once:0,daily:86400000,weekly:604800000};
+export function createResearchJob(b,now=Date.now()){
+ const q=typeof b.question==="string"?b.question.trim():"",due=Date.parse(b.due);
+ if(b.confirm!=="SCHEDULE PUBLIC TOPIC"||q.length<3||q.length>120||!/^[\p{L}\p{N} .,'’&-]+$/u.test(q)||/\b(password|secret|ssn|token|private key|bank account)\b/i.test(q)||!Object.hasOwn(period,b.repeat)||!Number.isFinite(due)||due<now||due>now+31*86400000)throw fail("Choose an explicitly approved public topic and a future time within 31 days.");
+ return {id:randomUUID(),question:q,repeat:b.repeat,due:iso(due),status:"queued",attempts:0,runs:[]};
+}
+export function nextDue(j,now){const p=period[j.repeat];if(!p)return null;const base=Date.parse(j.due);return iso(base+Math.max(1,Math.floor((now-base)/p)+1)*p)}
+export function claimJob(jobs,now=Date.now()){
+ const j=jobs.filter(j=>j.status==="queued"&&Date.parse(j.due)<=now||j.status==="running"&&Date.parse(j.leaseUntil)<=now).sort((a,b)=>a.due.localeCompare(b.due))[0];
+ if(!j)return null;
+ j.status="running";j.attempts=(j.attempts||0)+1;j.lease=randomUUID();j.leaseUntil=iso(now+120000);
+ return structuredClone(j);
+}
+export function finishJob(jobs,claim,result,now=Date.now()){
+ const j=jobs.find(j=>j.id===claim.id&&j.lease===claim.lease&&j.status==="running");
+ if(!j)return false;
+ delete j.lease;delete j.leaseUntil;
+ const safe=(result?.sources||[]).filter(s=>{try{const u=new URL(s.url);return u.protocol==="https:"&&!u.username&&!u.password&&u.href.length<=2000&&typeof s.title==="string"}catch{return false}}).slice(0,10).map(s=>({title:s.title.slice(0,200),url:s.url}));
+ const ok=result?.ok===true;
+ j.runs=[...(j.runs||[]),{at:iso(now),ok,answer:ok?String(result.answer||"").slice(0,4000):"Public lookup failed",sources:ok?safe:[]}].slice(-10);
+ if(ok){const next=nextDue(j,now);j.status=next?"queued":"complete";if(next)j.due=next;j.attempts=0}
+ else if(j.attempts>=3){j.status="failed"}
+ else{j.status="queued";j.due=iso(now+Math.min(60,5*2**(j.attempts-1))*60000)}
+ return true;
+}
+export function createMetrics(now=Date.now()){
+ let total=0,errors=0,samples=[];
+ return {record(ms,status){total++;if(status>=500)errors++;samples.push(Math.max(0,Math.round(ms)));if(samples.length>200)samples.shift()},snapshot(at=Date.now()){const a=samples.slice().sort((x,y)=>x-y);return {uptimeSeconds:Math.max(0,Math.floor((at-now)/1000)),requests:total,serverErrors:errors,recentSamples:a.length,p95Ms:a.length?a[Math.ceil(a.length*.95)-1]:null}}};
+}
