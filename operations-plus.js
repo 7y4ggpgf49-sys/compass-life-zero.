@@ -100,7 +100,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-c22]
 
 /* Compass 1.6: zero-key public research, recurring tasks and release checks.
    No new paid provider, native permission, or background execution is implied. */
-const c23Version="1.8";
+const c23Version="1.9";
 let c23Busy=false,c23Abort=null,c23Checks=null;
 function c23(){const x=cx().releasePlus??={};x.rules??=[];return x}
 function c23Clean(v,n=240){return String(v??"").replace(/<[^>]*>/g,"").replace(/\s+/g," ").trim().slice(0,n)}
@@ -286,7 +286,7 @@ const c23VaultValidator=czVaultValid;czVaultValid=function(v){return c23VaultVal
 
 
 /* Compass 1.7 independent tools. Local, approval-gated writes; no external account access. */
-const c24Version="1.8";
+const c24Version="1.9";
 let c24Busy=false,c24DebtResult=null,c24VoiceRetries=0,c24VoiceLast=0;
 function c24(){const x=cx().independentTools??={};x.reports??=[];x.researchReviews??=[];x.autoReports??=false;x.feedback??=[];return x}
 function c24Ready(){return !!S&&c22Idle()&&!c23Busy&&!c24Busy&&!c7Rotating&&!c7Conflict}
@@ -834,4 +834,58 @@ document.addEventListener("click",async e=>{
  case "bills":form("Bill reminder preview",field("Days before due","lead","number",3,"required min='0' max='14' step='1'")+field("Local reminder time","time","time","09:00","required"),async d=>{if(S===st)await c27SaveBills(Number(d.get("lead")),String(d.get("time")))});break;
  case "resolve":{const g=c27Groups(cx().memories).find(([,rows])=>rows.some(r=>r.id===b.dataset.id));if(!g)break;const expected=g[1].map(r=>({id:r.id,text:r.text}));if(confirm("Keep selected statement and archive the alternatives?"))await c27Archive(b.dataset.id,expected);break}
  }}catch(err){if(S===st)toast(String(err.message||"Operation failed").slice(0,180))}
+});
+
+
+/* Compass 1.9: owner-authenticated scheduler and local decision support. */
+let c28Service=null,c28Jobs=null,c28Controller=null;
+function c28Priority(tasks,day){
+ return tasks.filter(t=>t&&!t.done&&validDay(t.date)&&typeof t.title==="string").map(t=>({id:t.id,title:t.title,day:t.date,rank:t.date<day?0:t.date===day?1:2})).sort((a,b)=>a.rank-b.rank||a.day.localeCompare(b.day)).slice(0,12)
+}
+function c28Savings(balance,target,weekly){
+ if(![balance,target,weekly].every(Number.isFinite)||balance<0||target<=0||weekly<0||[balance,target,weekly].some(n=>n>100000000))throw Error("Use valid nonnegative amounts and a positive target.");
+ const gap=Math.max(0,target-balance);return {gap,weeks:gap===0?0:weekly>0?Math.ceil(gap/weekly):null}
+}
+function c28ResearchIntent(raw){
+ const t=c14Text(raw),m=t.match(/^(?:research|look up|find public sources on|find information about)\s+(.+)$/i);
+ if(!m||/\b(?:my|our|your|password|secret|account|address|phone)\b/i.test(m[1])||cmSensitive(m[1])||m[1].length>300)return null;
+ return m[1].trim()
+}
+function c28Evidence(r){
+ const sources=(Array.isArray(r?.sources)?r.sources:[]).map(c23SafeSource).filter(Boolean),domains=[...new Set(sources.map(s=>new URL(s.url).hostname))];
+ return {sources,domains,assessment:domains.length<2?"Limited source coverage":"Multiple domains; independence and claim support unverified"}
+}
+function c28PriorityPanel(){return '<div class="card"><h2>Next priorities</h2><p>Unfinished tasks sorted by due date. Overdue and due-today tasks appear first. This does not infer urgency or move deadlines.</p>'+cxList(c28Priority(S.tasks,date()),r=>'<div class="list"><strong>'+esc(r.title)+'</strong><p>'+esc((r.rank===0?"Overdue":r.rank===1?"Today":"Upcoming")+" · "+r.day)+'</p></div>','No unfinished tasks.')+'</div>'}
+let c28SavingsText="";
+function c28FinancePanel(){return '<div class="card"><h2>Savings target projection</h2><p>Compare a savings target to your current balance and a weekly contribution you choose. No interest or automatic transfers assumed.</p><button data-c28="savings">Model target</button>'+(c28SavingsText?'<p>'+esc(c28SavingsText)+'</p>':'')+'</div>'}
+function c28HealthPanel(){const a=c28Service;return '<div class="card"><h2>Backend health and performance</h2><button data-c28="health">Check private backend</button>'+(a?'<p>'+esc("Uptime "+a.uptimeSeconds+" seconds · "+a.requests+" requests · "+a.serverErrors+" server errors · p95 "+(a.p95Ms===null?"not measured":a.p95Ms+" ms"))+'</p>':'<p>No measurement in this session.</p>')+'<small>Process-level metrics, reset on restart. No user prompts or URLs retained in these metrics.</small></div>'}
+function c28SchedulerPanel(){const a=c28Jobs;return '<div class="card"><h2>Server research queue</h2><p>Run approved public Wikipedia lookups when the server is awake, even if the app is closed. Topics are stored encrypted on the backend, separately from the device vault. No private chat or health/finance records are uploaded. Sleeping or offline hosting delays execution.</p><button data-c28="jobs">Refresh queue</button> <button data-c28="schedule">Schedule public topic</button>'+(a?'<p>'+esc(a.enabled?"Scheduler enabled":"Scheduler disabled")+'</p>'+cxList(a.jobs,j=>'<div class="list"><h3>'+esc(j.question)+'</h3><p>'+esc(j.status+" · "+j.repeat+" · "+j.due)+'</p>'+cxList((j.runs||[]).slice(-3).reverse(),r=>'<details><summary>'+esc(r.at+" · "+(r.ok?"Saved":"Failed"))+'</summary><p style="white-space:pre-wrap">'+esc(r.answer)+'</p>'+c28Evidence(r).sources.map(s=>'<p><a href="'+esc(s.url)+'" target="_blank" rel="noopener noreferrer">'+esc(s.title)+'</a></p>').join("")+'</details>','No results yet.')+(["queued","running"].includes(j.status)?'<button data-c28="cancel" data-id="'+esc(j.id)+'">Cancel schedule</button>':'<button data-c28="remove" data-id="'+esc(j.id)+'">Remove schedule and history</button>')+'</div>','No schedules.'):'')+'</div>'}
+async function c28Request(path,body={}){
+ if(!S||!c8Conn||document.hidden)throw Error("Connect the private backend while Compass is visible.");
+ if(c28Controller)throw Error("Finish the current backend request.");
+ const st=S,conn=c8Conn,controller=new AbortController();c28Controller=controller;
+ const timer=setTimeout(()=>controller.abort(),20000);
+ try{const a=await c8Call(path,body,conn,controller.signal);if(S!==st||c8Conn!==conn||document.hidden||controller.signal.aborted)return null;return a}
+ finally{clearTimeout(timer);if(c28Controller===controller)c28Controller=null}
+}
+async function c28RefreshJobs(){const a=await c28Request("/research/jobs");if(a){c28Jobs=a;render()}}
+const c28Disconnect=c8Disconnect;c8Disconnect=function(){c28Controller?.abort();c28Service=null;c28Jobs=null;c28SavingsText="";return c28Disconnect()};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)c28Controller?.abort()});
+const c28Settings=settings;settings=function(){return c28Settings()+c28HealthPanel()};
+const c28Auto=czAutomation;czAutomation=function(){return c28Auto()+c28PriorityPanel()+c28SchedulerPanel()};
+const c28Cash=cash;cash=function(){return c28Cash()+c28FinancePanel()};
+const c28Cmd=command;command=async function(raw){
+ if(!S)return;const q=c28ResearchIntent(raw),st=S;
+ if(!q||ci().active||ci().casualPending)return c28Cmd(raw);
+ try{await c23Research(q,true)}catch(e){if(S===st)toast(String(e.message||"Public research unavailable").slice(0,180))}
+};
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-c28]");if(!b||!S)return;const st=S;
+ try{switch(b.dataset.c28){
+ case "health":{const a=await c28Request("/diagnostics/health");if(a){c28Service=a;render()}break}
+ case "jobs":await c28RefreshJobs();break;
+ case "schedule":{const conn=c8Conn;form("Public server research",field("Public topic","topic","text","","required maxlength='120'")+field("First date","day","date",date(),"required")+field("Local time","time","time","09:00","required")+selection("Repeat (UTC interval)","repeat",["once","daily","weekly"],"weekly"),async d=>{if(S!==st||c8Conn!==conn)return;const q=c23PublicQuery(d.get("topic")),day=String(d.get("day")),time=String(d.get("time"));if(!validDay(day)||!c7Time(time))throw Error("Choose a valid date and time.");const due=new Date(day+"T"+time+":00");if(!Number.isFinite(+due)||+due<=Date.now())throw Error("Choose a future time.");if(!confirm("Store and repeatedly send this exact PUBLIC topic to Wikipedia from your backend? No private information. "+q))return;const a=await c28Request("/research/schedule",{question:q,due:due.toISOString(),repeat:d.get("repeat"),confirm:"SCHEDULE PUBLIC TOPIC"});if(a&&S===st)await c28RefreshJobs()});break}
+ case "cancel":case "remove":{const action=b.dataset.c28,yes=confirm(action==="cancel"?"Cancel future runs? Existing history stays.":"Remove this schedule and its server history?");if(yes){const a=await c28Request("/research/"+action,{id:b.dataset.id,confirm:action==="cancel"?"CANCEL PUBLIC SCHEDULE":"REMOVE PUBLIC SCHEDULE"});if(a&&S===st)await c28RefreshJobs()}break}
+ case "savings":form("Savings target projection",field("Current savings ($)","balance","number",0,"required min='0' step='.01'")+field("Target ($)","target","number","","required min='.01' step='.01'")+field("Weekly contribution ($)","weekly","number",0,"required min='0' step='.01'"),async d=>{if(S!==st)return;const v=c28Savings(...["balance","target","weekly"].map(k=>Number(d.get(k))));c28SavingsText=money(v.gap)+" remaining · "+(v.weeks===null?"No target date at zero contribution":v.weeks+" weeks at stated contribution");render()});break;
+ }}catch(err){if(S===st)toast(String(err.message||"Request failed").slice(0,180))}
 });
