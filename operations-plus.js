@@ -977,3 +977,82 @@ document.addEventListener("click",e=>{
  if(b.dataset.c29==="tagFilter"){const tags=["",...new Set(c22().documents.flatMap(d=>d.tags||[]))];form("Filter extracts",selection("Tag","tag",tags,c29TagFilter),async d=>{if(S===st){c29TagFilter=String(d.get("tag")||"");render()}})}
  if(b.dataset.c29==="table"){const t=c29Tables?.tables[Number(b.dataset.index)];if(t&&confirm("Export an unencrypted table candidate? Verify against the original first."))c19Download("compass-table-page-"+t.page+".csv",c19Csv(t.rows),"text/csv")}
 });
+
+
+/* Contextual local review. Recommendations are based on explicitly recorded inputs. */
+function c30GoalPace(goal,day){
+ if(!goal||!Number.isFinite(goal.target)||goal.target<=0||!Number.isFinite(goal.progress)||!validDay(day))return null;
+ const remaining=Math.max(0,goal.target-goal.progress),days=validDay(goal.date)?Math.round((Date.parse(goal.date)-Date.parse(day))/86400000):null;
+ return {title:String(goal.title||"Goal").slice(0,140),remaining,days,weekly:remaining===0?0:days!==null&&days>0?remaining*7/days:null,overdue:remaining>0&&days!==null&&days<0}
+}
+function c30HabitReview(routines,day){
+ const a=new Set(czDays(7,day)),b=new Set(czDays(7,c7DayOffset(day,-7)));
+ return routines.filter(r=>r&&typeof r.title==="string"&&Array.isArray(r.days)).map(r=>{const dates=new Set(r.days.filter(validDay));return {title:r.title,current:[...dates].filter(d=>a.has(d)).length,previous:[...dates].filter(d=>b.has(d)).length}}).sort((x,y)=>x.current-y.current||x.title.localeCompare(y.title)).slice(0,15)
+}
+function c30BudgetRisk(f,settings){
+ const rows=[];
+ if(f.balance===null||!Number.isFinite(f.balance))rows.push("No recorded balance available.");
+ else if(f.shortfall>0)rows.push("Recorded bills and reserved amounts exceed modeled balance by "+money(f.shortfall)+". Verify the balance and due amounts.");
+ if(f.safe!==null&&Number.isFinite(f.safe)&&f.safe<=0)rows.push("Recorded flexible-spending allowance is exhausted for today.");
+ if(!validDay(settings.payday))rows.push("No valid next payday set; daily allowance estimate is incomplete.");
+ return rows
+}
+function c30NextSteps(state,day){
+ const tasks=c28Priority(state.tasks,day),due=state.bills.filter(b=>!b.paid&&validDay(b.date)&&b.date<=day),g=state.goals.map(r=>c30GoalPace(r,day)).filter(Boolean),notes=[];
+ if(due.length)notes.push("Review "+due.length+" recorded due or overdue bills before discretionary spending.");
+ if(tasks.some(t=>t.rank===0))notes.push("Review overdue task: "+tasks.find(t=>t.rank===0).title+". Keep or reschedule it explicitly.");
+ else if(tasks.some(t=>t.rank===1))notes.push("Next due task: "+tasks.find(t=>t.rank===1).title+".");
+ const goal=g.find(r=>r.overdue)||g.find(r=>r.remaining>0&&r.days!==null&&r.days<=7);
+ if(goal)notes.push("Review target "+goal.title+"; "+goal.remaining+" units remaining"+(goal.overdue?" past deadline.":"."));
+ const h=c30HabitReview(state.compass?.routines||[],day).find(r=>r.current<r.previous);
+ if(h)notes.push("Recorded completions for "+h.title+" fell from "+h.previous+" to "+h.current+". Review logging and schedule.");
+ return notes.length?notes:["No flagged local priorities from these records. Choose your next measurable action."];
+}
+function c30MemorySearch(rows,q){
+ const terms=c16Words(q);if(!terms.length)return [];
+ return rows.filter(r=>r&&typeof r.text==="string").map((r,i)=>{const all=c16Words(r.title+" "+r.text),hits=terms.filter(t=>all.includes(t));return {r,i,hits:hits.length,coverage:hits.length/terms.length,exact:cmNorm(r.text).includes(cmNorm(q))}})
+ .filter(r=>r.hits>0&&r.coverage>=.5).sort((a,b)=>Number(b.exact)-Number(a.exact)||b.coverage-a.coverage||b.hits-a.hits||b.i-a.i).slice(0,8)
+}
+function c30ResearchDigest(records,reviews){
+ const rows=records.filter(r=>r&&r.status==="Complete").slice(-5).reverse(),lines=["Source digest of saved research. Titles, excerpts and user assessments are evidence pointers, not verified facts."],urls=new Set();
+ for(const r of rows){const info=c28Evidence(r);lines.push("\nTopic: "+String(r.question||"").slice(0,300),"Retrieved: "+String(r.retrieved||r.day||"unknown"),info.assessment);for(const s of info.sources.slice(0,5)){urls.add(s.url);lines.push(s.title+" — "+s.url+(s.snippet?"\nExcerpt: "+s.snippet:""))}
+  for(const v of reviews.filter(v=>v.researchId===r.id).slice(-3)){lines.push("User assessment: "+v.verdict+" — "+v.claim);for(const u of v.links||[]){if(info.sources.some(s=>s.url===u))urls.add(u)}}
+ }
+ return {body:lines.join("\n").slice(0,18000),count:rows.length,links:[...urls]}
+}
+function c30Meals(target,meals){if(!Number.isFinite(target)||target<=0||target>500||!Number.isInteger(meals)||meals<2||meals>6)throw Error("Choose a personal protein target and 2–6 meals.");const base=Math.floor(target/meals),remaining=Math.round(target)-base*meals;return Array.from({length:meals},(_,i)=>base+(i<remaining?1:0))}
+function c30Smoking(baseline,target,weeks){if(!Number.isInteger(baseline)||baseline<1||baseline>500||!Number.isInteger(target)||target<0||target>baseline||!Number.isInteger(weeks)||weeks<1||weeks>12)throw Error("Use your own recorded weekly session baseline, lower target and 1–12 weeks.");return Array.from({length:weeks},(_,i)=>({week:i+1,sessions:Math.round(baseline+(target-baseline)*(i+1)/weeks)}))}
+function c30Boxing(minutes,focus){if(!Number.isInteger(minutes)||minutes<20||minutes>60||!["Footwork","Jab and guard","Defense","Combinations"].includes(focus))throw Error("Choose 20–60 minutes and a technique focus.");const rounds=Math.floor((minutes-10)/3),rest=Math.max(0,minutes-10-rounds*3);return {focus,rounds,rest,warmup:5,cooldown:5,detail:{"Footwork":"Practice balanced stance, step-and-slide and controlled pivots.","Jab and guard":"Practice relaxed jabs, return the hand to guard and reset stance.","Defense":"Practice controlled slips, blocks and step-backs with a coach or shadowboxing.","Combinations":"Practice simple two- and three-punch combinations at controlled effort."}[focus]}}
+function c30ContextStyle(input){const t=String(input||"").toLowerCase();if(/^(?:help me understand|compare|analy[sz]e|explain|review my finances|check my budget)\b/.test(t))return "calm";if(/^(?:create|add|list|show|schedule|remind me|plan)\b/.test(t))return "crisp";return null}
+let c30PlanText="";
+function c30Panel(){return '<div class="card"><h2>Context review</h2><p>Local suggestions based on your own records. Nothing is transmitted to AI.</p>'+c30NextSteps(S,date()).map(t=>'<p>'+esc(t)+'</p>').join("")+'<button data-c30="digest">Export research digest</button> <button data-c30="memory">Search related memory</button><details><summary>Goal pace and routines</summary>'+S.goals.map(g=>c30GoalPace(g,date())).filter(Boolean).slice(0,12).map(r=>'<p>'+esc(r.title+" · "+r.remaining+" remaining"+(r.weekly!==null?" · arithmetic pace "+Number(r.weekly.toFixed(2))+" units/week":""))+'</p>').join("")+c30HabitReview(cx().routines,date()).map(r=>'<p>'+esc(r.title+" · "+r.previous+" → "+r.current+" logged completions")+'</p>').join("")+'</details></div>'}
+function c30HealthPanel(){return '<div class="card"><h2>Personal practice plans</h2><p>Use your own targets and available time. No medical assessment or sparring prescription.</p><button data-c30="meal">Split protein target</button> <button data-c30="smoking">Model reduction target</button> <button data-c30="boxing">Build technique session</button>'+(c30PlanText?'<p style="white-space:pre-wrap">'+esc(c30PlanText)+'</p>':'')+'</div>'}
+const c30Tools=c15AssistantTools;c15AssistantTools=function(){return c30Tools()+c30Panel()};
+const c30Health=czHealth;czHealth=function(){return c30Health()+c30HealthPanel()};
+const c30Money=cash;cash=function(){return c30Money()+'<div class="card"><h2>Recorded budget flags</h2>'+c30BudgetRisk(finance(),S.settings).map(t=>'<p>'+esc(t)+'</p>').join("")+'<small>These are bookkeeping checks, not verified balances or financial advice.</small></div>'};
+const c30Settings=settings;settings=function(){return c30Settings()+'<div class="card"><h2>Contextual speech style</h2><p>Optional voice-rate selection based on the type of request, not inferred mood or personality. Your saved default is unchanged.</p><button data-c30="style">'+(c25().contextStyle?"Disable":"Enable")+' contextual style</button></div>'};
+const c30Prosody=cvProsody;cvProsody=function(style){if(S&&c25().contextStyle){const last=S.chat.filter(r=>r.role==="you").at(-1);style=c30ContextStyle(last?.text)||style}return c30Prosody(style)};
+const c30Disconnect=c8Disconnect;c8Disconnect=function(){c30PlanText="";return c30Disconnect()};
+const c30Validate=czVaultValid;czVaultValid=function(v){return c30Validate(v)&&(v?.compass?.completion?.contextStyle===undefined||typeof v.compass.completion.contextStyle==="boolean")};
+const c30Cmd=command;command=async function(raw){
+ if(!S)return;const st=S,t=c14Text(raw);
+ if(ci().active||ci().casualPending)return c30Cmd(raw);
+ let result=null;
+ if(/^(?:what should i do next|review my priorities|give me my next priorities)$/i.test(t))result=c30NextSteps(S,date()).join("\n");
+ else if(/^(?:review my habits|habit progression)$/i.test(t)){const rows=c30HabitReview(cx().routines,date());result=rows.length?rows.map(r=>r.title+": "+r.previous+" → "+r.current+" recorded completions.").join("\n"):"No routines recorded."}
+ else if(/^(?:review my relationships|relationship review)$/i.test(t)){const rows=cz().records.filter(r=>r.kind==="Relationships"&&r.status!=="Complete").slice(0,8);result=rows.length?rows.map(r=>r.title+(r.next?" · your chosen next action: "+r.next:" · no next action set")).join("\n"):"No open relationship records. Use Life management to add your own next actions."}
+ if(result===null)return c30Cmd(raw);
+ if(!c24Ready()||c25Busy||c26Busy)return;
+ try{await c23LocalReply(String(raw),result)}catch(e){if(S===st)toast("Local review could not be saved.")}
+};
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-c30]");if(!b||!S)return;const st=S;
+ try{switch(b.dataset.c30){
+ case "digest":{const r=c30ResearchDigest(c11().research,c24().researchReviews);if(!r.count)throw Error("No saved research.");if(confirm("Export an unencrypted source digest of the last "+r.count+" research records?"))c19Download("compass-source-digest-"+date()+".txt",r.body,"text/plain");break}
+ case "memory":form("Related memory search",field("Search terms","q","text","","required maxlength='160'"),async d=>{if(S!==st)return;const q=String(d.get("q")),rows=c30MemorySearch(c16MemoryRows(false),q);c19Analysis=rows.length?rows.map(r=>"Saved "+r.r.kind+" · "+r.hits+" matching terms\n"+r.r.text.slice(0,450)).join("\n\n")+" \nRelated matches, not proof of an answer.":"No relevant saved notes.";render()});break;
+ case "meal":form("Protein target split",field("Your daily target (g)","target","number",S.settings.protein,"required min='1' max='500' step='1'")+field("Meals per day","meals","number",3,"required min='2' max='6' step='1'"),async d=>{if(S===st){c30PlanText=c30Meals(Number(d.get("target")),Number(d.get("meals"))).map((n,i)=>"Meal "+(i+1)+": "+n+" g of your chosen target").join("\n")+"\nUse foods you tolerate and have access to. A target split is arithmetic, not a prescribed diet.";render()}});break;
+ case "smoking":form("Model smoking reduction",field("Your weekly session baseline","baseline","number","","required min='1' max='500' step='1'")+field("Your chosen weekly target","target","number",0,"required min='0' max='500' step='1'")+field("Weeks","weeks","number",4,"required min='1' max='12' step='1'"),async d=>{if(S===st){c30PlanText=c30Smoking(...["baseline","target","weeks"].map(k=>Number(d.get(k)))).map(r=>"Week "+r.week+": "+r.sessions+" sessions target").join("\n")+"\nSelf-selected planning targets, not a medical taper. For nicotine dependence, professional cessation support can help.";render()}});break;
+ case "boxing":form("Controlled boxing technique",field("Session minutes","minutes","number",30,"required min='20' max='60' step='1'")+selection("Skill focus","focus",["Footwork","Jab and guard","Defense","Combinations"],"Footwork"),async d=>{if(S===st){const r=c30Boxing(Number(d.get("minutes")),String(d.get("focus")));c30PlanText="5 min warmup; "+r.rounds+" rounds of 2 min technique and 1 min recovery; "+r.rest+" min additional recovery; 5 min cooldown.\n"+r.detail+"\nNo hard sparring or load increase. Stop if pain, dizziness or unusual symptoms.";render()}});break;
+ case "style":await c25Change(x=>{x.contextStyle=!x.contextStyle});break;
+ }}catch(err){if(S===st)toast(String(err.message||"Local review failed").slice(0,180))}
+});
