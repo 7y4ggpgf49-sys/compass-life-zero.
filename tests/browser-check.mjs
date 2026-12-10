@@ -163,7 +163,7 @@ return (async()=>{
  out.push(["history search returns actual saved message",S.chat.at(-1).text.includes("gym and studying")]);
  await command("Check my budget");out.push(["local financial review",/balance|payday/i.test(S.chat.at(-1).text)]);
  out.push(["all new local commands avoid network",brainNetwork===0]);c8Call=brainCall;
- const sampleSeriesDay=c7DayOffset(date(),-2);S.logs.push({id:"brain-log",date:sampleSeriesDay,type:"water",amount:24});
+ const sampleSeriesDay=c7DayOffset(date(),-2);S.logs.push({id:"brain-log",date:sampleSeriesDay,type:"water",amount:24,note:"Synthetic test entry"});
  const series=c21Series("water",1,sampleSeriesDay);
  out.push(["analytics uses recorded values and distinguishes missing",series[0].value===24&&c21Series("water",1,c7DayOffset(sampleSeriesDay,-2))[0].value===null]);
  out.push(["command center and analytics available",assistant().includes("Command center")&&insights().includes("Seven-day analytics")&&assistant().includes("Word and Excel reading")]);
@@ -301,7 +301,10 @@ return (async()=>{
  const task26=S.tasks.find(t=>t.ruleId===rule26.id);
  out.push(["automatic scheduling saves a real task",!!task26&&task26.date===date()&&c23().rules.find(r=>r.id===rule26.id).generated.includes(date())]);
  const taskCount26=S.tasks.length;await c26AutoTick();
- out.push(["automatic foreground tick is idempotent",S.tasks.length===taskCount26&&czVaultValid(S)&&czAutomation().includes("Automatic local scheduling")&&cash().includes("Automatic spending categories")&&cash().includes("Recorded income baseline")&&cxMemory().includes("Memory conflict review")]);
+ out.push(["automatic foreground tick is idempotent",S.tasks.length===taskCount26]);
+ out.push(["automatic scheduling and income panels render",czAutomation().includes("Automatic local scheduling")&&cash().includes("Automatic spending categories")&&cash().includes("Recorded income baseline")&&cxMemory().includes("Memory conflict review")]);
+ const validation26={...init(),compass:{routines:[],events:[],memories:[],principles:[],imported:[],releasePlus:JSON.parse(JSON.stringify(c23())),completion:JSON.parse(JSON.stringify(c26Auto()))}};
+ out.push(["new automation data supports validated backup restores",czVaultValid(validation26)&&!czVaultValid({...validation26,compass:{...validation26.compass,completion:{...validation26.compass.completion,autoRules:["duplicate","duplicate"]}}})]);
  return out;
 })();
 `)(()=>true);
