@@ -230,10 +230,10 @@ return (async()=>{
  out.push(["voice readiness handles unsupported browser",c23VoiceCapabilities({},{}).recognition===false]);
  out.push(["recurring task parser distinguishes daily and weekly",c23RuleIntent("Create a recurring task to stretch every week")?.repeat==="weekly"&&c23RuleIntent("Create a recurring task to stretch every day")?.repeat==="daily"&&c23RuleIntent("Don't create a recurring task to stretch every day")===null]);
  await command("Create a recurring task to practice guitar every week");
- out.push(["voice recurrence command creates an actual encrypted rule",c23().rules.some(r=>r.title==="practice guitar"&&r.repeat==="weekly")&&S.chat.at(-1).text.includes("Recurring rule saved")));
+ out.push(["voice recurrence command creates an actual encrypted rule",c23().rules.some(r=>r.title==="practice guitar"&&r.repeat==="weekly")&&S.chat.at(-1).text.includes("Recurring rule saved")]);
  await command("Give me my local briefing");
- out.push(["local briefing is based on recorded task and wellness data",S.chat.at(-1).text.includes("open tasks")&&S.chat.at(-1).text.includes("Unlogged data")));
- out.push(["old backup remains supported and malformed recurrence data rejected",c23ValidReleaseData({})&&!c23ValidReleaseData({compass:{releasePlus:{rules:[{id:"malformed"}]}}})&&c23ValidReleaseData(S)));
+ out.push(["local briefing is based on recorded task and wellness data",S.chat.at(-1).text.includes("open tasks")&&S.chat.at(-1).text.includes("Unlogged data")]);
+ out.push(["old backup remains supported and malformed recurrence data rejected",c23ValidReleaseData({})&&!c23ValidReleaseData({compass:{releasePlus:{rules:[{id:"malformed"}]}}})&&c23ValidReleaseData(S)]);
  return out;
 })();
 `)(()=>true);
