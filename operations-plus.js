@@ -100,7 +100,7 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-c22]
 
 /* Compass 1.6: zero-key public research, recurring tasks and release checks.
    No new paid provider, native permission, or background execution is implied. */
-const c23Version="1.6";
+const c23Version="1.8";
 let c23Busy=false,c23Abort=null,c23Checks=null;
 function c23(){const x=cx().releasePlus??={};x.rules??=[];return x}
 function c23Clean(v,n=240){return String(v??"").replace(/<[^>]*>/g,"").replace(/\s+/g," ").trim().slice(0,n)}
@@ -286,7 +286,7 @@ const c23VaultValidator=czVaultValid;czVaultValid=function(v){return c23VaultVal
 
 
 /* Compass 1.7 independent tools. Local, approval-gated writes; no external account access. */
-const c24Version="1.7";
+const c24Version="1.8";
 let c24Busy=false,c24DebtResult=null,c24VoiceRetries=0,c24VoiceLast=0;
 function c24(){const x=cx().independentTools??={};x.reports??=[];x.researchReviews??=[];x.autoReports??=false;x.feedback??=[];return x}
 function c24Ready(){return !!S&&c22Idle()&&!c23Busy&&!c24Busy&&!c7Rotating&&!c7Conflict}
@@ -493,7 +493,7 @@ async function c25ResearchTick(){
   if(c11().research.length>=50)throw Error("Library full");
   c11().research.push({id:uid(),question:query,day,status:"Complete",answer:a.answer,sources:a.sources,retrieved:a.retrieved,providers:a.providers});
   j.next=c25Next(day,j.repeat);j.status="Saved";await persist();if(S===st){render();toast("Scheduled public research saved.")}
- }catch(e){if(S===st){cx().completion=JSON.parse(previous);c11().research=research;if(!controller.signal.aborted&&!document.hidden){const restored=c25().researchJobs.find(x=>x.id===j.id);if(restored){restored.next=c7DayOffset(day,1);restored.status="Retry tomorrow";try{await persist()}catch{cx().completion=JSON.parse(previous)}}}render()}}
+ }catch(e){if(S===st){cx().completion=JSON.parse(previous);c11().research=research;if(!document.hidden){const restored=c25().researchJobs.find(x=>x.id===j.id);if(restored){restored.next=c7DayOffset(day,1);restored.status="Retry tomorrow";try{await persist()}catch{cx().completion=JSON.parse(previous)}}}render()}}
  finally{clearTimeout(timer);if(c25Controller===controller)c25Controller=null;c25Busy=false;c22Busy=false}
 }
 setInterval(()=>void c25ResearchTick(),60000);
@@ -518,14 +518,14 @@ async function c25PdfExtract(file,load=()=>import("./vendor/pdfjs/pdf.mjs")){
  if(!file||!Number.isFinite(file.size)||file.size<5||file.size>10*1024*1024||!/\.pdf$/i.test(file.name))throw Error("Choose a PDF under 10 MB.");
  const bytes=new Uint8Array(await file.arrayBuffer());if(new TextDecoder().decode(bytes.subarray(0,5))!=="%PDF-")throw Error("Invalid PDF header.");
  const lib=await load();lib.GlobalWorkerOptions.workerSrc="./vendor/pdfjs/pdf.worker.mjs";
- const job=lib.getDocument({data:bytes,isEvalSupported:false,disableFontFace:true,useSystemFonts:false,enableXfa:false,stopAtErrors:true,cMapUrl:"./vendor/pdfjs/cmaps/",cMapPacked:true,standardFontDataUrl:"./vendor/pdfjs/standard_fonts/",wasmUrl:"./vendor/pdfjs/wasm/"});
+ const job=lib.getDocument({data:bytes,isEvalSupported:false,useWasm:false,disableFontFace:true,useSystemFonts:false,enableXfa:false,stopAtErrors:true,cMapUrl:"./vendor/pdfjs/cmaps/",cMapPacked:true,standardFontDataUrl:"./vendor/pdfjs/standard_fonts/",wasmUrl:"./vendor/pdfjs/wasm/"});
  try{
   const pdf=await job.promise;if(!Number.isInteger(pdf.numPages)||pdf.numPages<1||pdf.numPages>100)throw Error("PDF limit: 100 pages.");
   let out="",chars=0;
   for(let i=1;i<=pdf.numPages;i++){const page=await pdf.getPage(i),content=await page.getTextContent(),part=content.items.filter(v=>typeof v.str==="string").map(v=>v.str+(v.hasEOL?"\n":" ")).join("").trim();page.cleanup();chars+=part.length;out+="\n\nPage "+i+"\n"+(part||"[No extractable text; scanned page or unsupported encoding.]");if(out.length>119000)throw Error("Extracted text exceeds the 120,000-character workspace limit. Split the PDF.")}
   if(!chars)throw Error("No extractable PDF text. OCR is not included.");
   return c19DocumentText(file.name,("PDF text extraction; layout, images and handwriting are not interpreted."+out).slice(0,120000))
- }finally{await job.destroy()}
+ }finally{try{await job.destroy()}catch{}}
 }
 const c25Docs=c19DocsPanel;c19DocsPanel=function(){return c25Docs().replace("PDF extraction is not supported yet.","PDF text extraction is available below.")+'<div class="card"><h2>PDF text reading</h2><p>Read text-based PDFs on your device, up to 10 MB and 100 pages. Scans, OCR and image interpretation are not supported. The pinned PDF.js library is served from Compass itself.</p><label>Choose PDF<input id="c25-pdf" type="file" accept=".pdf,application/pdf"></label></div>'};
 document.addEventListener("change",async e=>{
@@ -554,7 +554,7 @@ const c25ValidBase=czVaultValid;czVaultValid=function(v){return c25ValidBase(v)&
 const c25Command=command;command=async function(raw){
  if(!S)return;
  const st=S,t=c14Text(raw),f=c25Favorite(raw);
- if(f&&(cx().autoMemory!==false||/^remember /i.test(t))){const existing=cx().memories.filter(r=>c25Favorite(r.text)?.key===f.key&&cmNorm(r.text)!==cmNorm(f.text));if(existing.length){
+ if(f&&cx().autoMemory!==false&&!/^remember /i.test(t)&&!ci().active&&!ci().casualPending){const existing=cx().memories.filter(r=>c25Favorite(r.text)?.key===f.key&&cmNorm(r.text)!==cmNorm(f.text));if(existing.length){
   if(!confirm("This conflicts with saved preferences:\n"+existing.map(r=>r.text).join("\n")+"\n\nSave the new statement for review without deleting anything?"))return;
   try{await c25Change(()=>{if(!cmExists(f.text))cx().memories.push({id:uid(),title:"Preference",text:f.text,day:date(),source:"user-confirmed"})});if(S===st)await c23LocalReply(String(raw),"Saved the new preference alongside the earlier statements. Open Memory conflict review to choose which statement is current.")}catch(e){if(S===st)toast(String(e.message||"Memory not saved"))}return
  }}
@@ -572,3 +572,77 @@ document.addEventListener("click",async e=>{
  case "checkpoint":await c25VerifyCheckpoint();break;
  }}catch(err){if(S===st)toast(String(err.message||"Operation failed").slice(0,180))}
 });
+
+
+/* Local tabular analysis and user-directed navigation. */
+let c25Sheet=null,c25MapURL="";
+function c25CSV(text){
+ if(typeof text!=="string"||text.length>500000||text.includes("\0"))throw Error("Choose a UTF-8 CSV under 500,000 characters.");
+ const rows=[];let row=[],field="",quoted=false,closed=false;
+ const cell=()=>{if(field.length>5000||row.length>=80)throw Error("CSV cell or column limit reached.");row.push(field);field="";closed=false};
+ const line=()=>{cell();if(rows.length>=1001)throw Error("CSV limit: 1000 data rows.");rows.push(row);row=[]};
+ for(let i=0;i<text.length;i++){const ch=text[i];
+  if(quoted){if(ch==='"'){if(text[i+1]==='"'){field+='"';i++}else{quoted=false;closed=true}}else field+=ch;continue}
+  if(closed&&!['\n','\r',','].includes(ch))throw Error("Unexpected text after quoted CSV field.");
+  if(ch==='"'){if(field.length)throw Error("Invalid CSV quote.");quoted=true}
+  else if(ch===',')cell();
+  else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&text[i+1]==='\n')i++;line()}
+  else field+=ch
+ }
+ if(quoted)throw Error("Unclosed CSV quote.");
+ if(row.length||field.length||closed)line();
+ if(rows.length<2)throw Error("CSV needs a header and at least one data row.");
+ if(rows.some(r=>r.length!==rows[0].length))throw Error("CSV rows have inconsistent column counts.");
+ return rows
+}
+function c25CSVStats(rows){
+ const header=rows[0],data=rows.slice(1);
+ return header.map((name,i)=>{
+  const values=data.map(r=>r[i].trim()),present=values.filter(v=>v!=="");
+  const nums=present.filter(v=>/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(v)).map(Number).filter(v=>Number.isFinite(v)&&Math.abs(v)<=1e15);
+  const numeric=present.length>0&&nums.length===present.length, sum=numeric?nums.reduce((n,v)=>n+v,0):null;
+  return {name:name||"Column "+(i+1),count:present.length,missing:data.length-present.length,numeric,sum,average:numeric?sum/nums.length:null,min:numeric?Math.min(...nums):null,max:numeric?Math.max(...nums):null}
+ })
+}
+function c25SheetPanel(){
+ return '<div class="card"><h2>CSV analysis</h2><p>Inspect up to 1000 rows and 80 columns locally. Numeric columns get totals, averages, minimums and maximums; mixed or empty columns remain unclassified. No formulas execute.</p><label>Choose CSV<input id="c25-csv" type="file" accept=".csv,text/csv"></label>'+(c25Sheet?'<p>'+esc(c25Sheet.name+" · "+c25Sheet.rows+" data rows")+'</p>'+cxList(c25Sheet.stats,r=>'<div class="list"><strong>'+esc(r.name)+'</strong><p>'+esc(r.count+" present · "+r.missing+" missing"+(r.numeric?" · total "+r.sum.toLocaleString()+" · average "+Number(r.average.toFixed(3))+" · range "+r.min+" to "+r.max:" · text or mixed"))+'</p></div>')+'<button data-c25extra="clearSheet">Clear analysis</button>':'')+'</div>'
+}
+function c25MapLink(query){
+ const q=String(query??"").trim();if(!q||q.length>200||/[\x00-\x1f]/.test(q))throw Error("Enter a destination or public place.");
+ return "https://maps.apple.com/?q="+encodeURIComponent(q)
+}
+function c25MapPanel(){
+ return '<div class="card"><h2>Navigation handoff</h2><p>Prepare an Apple Maps destination. The destination is shared with Maps only when you open the link. Compass does not transmit GPS or claim traffic estimates.</p><button data-c25extra="maps">Prepare destination</button>'+(c25MapURL?'<p><a href="'+esc(c25MapURL)+'" target="_blank" rel="noopener noreferrer">Open destination in Maps</a></p>':'')+'</div>'
+}
+function c25GoalsPanel(){
+ return '<div class="card"><h2>Goal review and next steps</h2>'+cxList(c24GoalReview(S.goals,date()),r=>'<div class="list"><strong>'+esc(r.title)+'</strong><p>'+esc(r.pct+"% complete · "+r.remaining+" remaining"+(r.overdue?" · overdue":""))+'</p></div>','No goals configured.')+'<p>Review the highest-priority unfinished goal. Set the next measurable task yourself or use the local plan tool.</p></div>'
+}
+function c25NutritionPanel(){
+ const d=date(),water=total("water",d),protein=total("meal",d),targetWater=S.settings.water,targetProtein=S.settings.protein;
+ return '<div class="card"><h2>Nutrition target check</h2><p>'+esc("Water recorded: "+water+" / "+targetWater+" oz. Protein recorded: "+protein+" / "+targetProtein+" g.")+'</p><p>'+esc("Remaining against your configured goals: "+Math.max(0,targetWater-water)+" oz water and "+Math.max(0,targetProtein-protein)+" g protein.")+'</p><small>These are your own goals, not individualized medical or hydration prescriptions. Log actual intake rather than trying to make up missing records.</small></div>'
+}
+const c25MoreDocs=c19DocsPanel;c19DocsPanel=function(){return c25MoreDocs()+c25SheetPanel()};
+const c25MoreAssistant=c15AssistantTools;c15AssistantTools=function(){return c25MoreAssistant()+c25MapPanel()};
+const c25MoreHealth=czHealth;czHealth=function(){return c25MoreHealth()+c25NutritionPanel()};
+const c25MoreGoals=goals;goals=function(){return c25MoreGoals()+c25GoalsPanel()};
+const c25MoreDisconnect=c8Disconnect;c8Disconnect=function(){c25Sheet=null;c25MapURL="";return c25MoreDisconnect()};
+c15Direct.push(["assistant","CSV analysis","numeric spreadsheet statistics","▤","CSV analysis"],["assistant","Navigation handoff","Apple Maps destination","⌕","Navigation handoff"]);
+document.addEventListener("change",async e=>{
+ if(!S||e.target.id!=="c25-csv")return;
+ const st=S,epoch=c19Epoch,f=e.target.files?.[0];if(!f)return;
+ try{if(f.size>600000||!/\.csv$/i.test(f.name))throw Error("Choose a CSV under 600 KB.");const rows=c25CSV((await f.text()).replace(/^\uFEFF/,""));if(S!==st||epoch!==c19Epoch||document.hidden)return;c25Sheet={name:String(f.name).slice(0,120),rows:rows.length-1,stats:c25CSVStats(rows)};render()}
+ catch(err){if(S===st&&epoch===c19Epoch)toast(String(err.message||"CSV analysis failed").slice(0,180))}
+});
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-c25extra]");if(!S||!b)return;const st=S;
+ if(b.dataset.c25extra==="clearSheet"){c25Sheet=null;render()}
+ if(b.dataset.c25extra==="maps")form("Prepare Maps destination",field("Destination or public place","q","text","","required maxlength='200'"),async d=>{if(S===st){c25MapURL=c25MapLink(d.get("q"));render()}})
+});
+const c25StyleCommand=command;command=async function(raw){
+ if(!S)return;
+ const t=c14Text(raw),m=t.match(/^(?:switch to|use|set) (?:a )?(warm|calm|crisp|concise|analytical|supportive|balanced) (?:voice|mode|style)$/i);
+ if(!m)return c25StyleCommand(raw);
+ const style=m[1].toLowerCase(),st=S,voice=cx().voiceStyle,writing=c19().style;
+ if(!c24Ready()||c25Busy)return;
+ try{await c25Change(()=>{if(["warm","calm","crisp"].includes(style))cx().voiceStyle=style;else c19().style=style});if(S===st)await c23LocalReply(String(raw),"Switched to "+style+" style.")}catch(e){if(S===st){cx().voiceStyle=voice;c19().style=writing;toast(String(e.message||"Style not saved"))}}
+};
