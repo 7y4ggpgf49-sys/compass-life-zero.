@@ -103,6 +103,7 @@ final class CompassScanModel: ObservableObject {
 
 struct CompassScanView: View {
     @ObservedObject var scan: CompassScanModel
+    let isUnlocked: () -> Bool
     @State private var importing = false
     @State private var exporting = false
     @State private var exportFile: CompassOCRDocument?
@@ -121,8 +122,9 @@ struct CompassScanView: View {
             Text("English OCR for image-only pages, up to 20 pages and 10 MB. Mixed pages use embedded text when present. Exported text is not encrypted; import into the web document workspace only if you choose.").font(.caption)
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
-            if case .success(let url) = result { Task { await scan.load(url) } }
+            if case .success(let url) = result, isUnlocked() { Task { if isUnlocked() { await scan.load(url) } } }
         }
         .fileExporter(isPresented: $exporting, document: exportFile, contentType: .plainText, defaultFilename: "compass-pdf-extract.txt") { _ in exportFile = nil }
+        .onDisappear { scan.clear(); exportFile = nil; importing = false; exporting = false }
     }
 }
