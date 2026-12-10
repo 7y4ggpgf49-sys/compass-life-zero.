@@ -3,6 +3,8 @@ name: Publish Compass to GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -32,10 +34,26 @@ jobs:
           done
           touch _site/.nojekyll
           printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
+      - name: Bundle pinned PDF.js locally
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          npm pack pdfjs-dist@6.5.438 --pack-destination "$tmp" --ignore-scripts
+          tar -xzf "$tmp/pdfjs-dist-6.5.438.tgz" -C "$tmp"
+          mkdir -p _site/vendor/pdfjs
+          cp "$tmp/package/legacy/build/pdf.mjs" "$tmp/package/legacy/build/pdf.worker.mjs" "$tmp/package/LICENSE" _site/vendor/pdfjs/
+          for dir in cmaps standard_fonts wasm; do
+            test -d "$tmp/package/$dir" && cp -R "$tmp/package/$dir" _site/vendor/pdfjs/ || true
+          done
+          node --check _site/vendor/pdfjs/pdf.mjs
+          node --check _site/vendor/pdfjs/pdf.worker.mjs
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: _site
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     permissions:
