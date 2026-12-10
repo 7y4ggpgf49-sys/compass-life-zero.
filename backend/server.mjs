@@ -1,5 +1,5 @@
 import http from "node:http";
-import {createLimiter,validOrigin} from "./guard.mjs";
+import {createLimiter,validOrigin,takeDailyQuota,readJsonObject} from "./guard.mjs";
 import {groqChat} from "./groq.mjs";
 import {freeChat} from "./free-router.mjs";
 import {publicNews} from "./news.mjs";
@@ -25,7 +25,7 @@ function commit(s){mkdirSync(dirname(file),{recursive:true,mode:0o700});writeFil
 let queue=Promise.resolve();function mutate(fn){const p=queue.then(async()=>{const s=structuredClone(state),out=await fn(s);commit(s);return out});queue=p.catch(()=>{});return p}
 const err=(message,status=400)=>Object.assign(Error(message),{status}),today=()=>new Date().toISOString().slice(0,10);
 function validDay(d){if(typeof d!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;const n=new Date(d+"T00:00:00Z");return Number.isFinite(+n)&&n.toISOString().slice(0,10)===d}
-function quota(s,k,max){const day=today(),id=day+":"+k;s.usage=Object.fromEntries(Object.entries(s.usage).filter(([a])=>a.startsWith(day+":")));if((s.usage[id]||0)>=max)throw err("Daily request limit reached",429);s.usage[id]=(s.usage[id]||0)+1}
+function quota(s,k,max){s.usage=takeDailyQuota(s.usage,k,max,today())}
 const use=(k,n)=>mutate(s=>quota(s,k,n));
 const groq=flag("ENABLE_GROQ")&&!!E.GROQ_API_KEY,world=providerFlags(E),gmail=createGmail(E);
 const backup=flag("ENABLE_FREE_BACKUP")&&!!E.OPENROUTER_API_KEY;
@@ -70,7 +70,7 @@ function dueOK(d,now=Date.now()){const t=Date.parse(d);return Number.isFinite(t)
 async function dispatch(){return mutate(async s=>{for(const j of s.jobs.filter(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()).slice(0,10)){const a=s.subs.find(a=>a.id===j.sub);if(!a){j.status="cancelled";continue}try{await webpush.sendNotification(a.value,JSON.stringify({title:"Compass",body:"A scheduled Compass reminder is ready."}),{TTL:3600,timeout:10000});j.status="sent"}catch(e){j.attempts++;if([404,410].includes(e.statusCode)){s.subs=s.subs.filter(x=>x.id!==a.id);j.status="expired"}else if(j.attempts>=3)j.status="failed";else j.due=new Date(Date.now()+60000*j.attempts).toISOString()}}s.jobs=s.jobs.filter(j=>j.status==="queued"||Date.parse(j.due)>Date.now()-7*86400000).slice(-200)})}
 const tickets=new Map();
 async function route(path,b){switch(path){
- case "/status":return {release:"1.5",publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
+ case "/status":return {release:"1.7",publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
  case "/vault/read":if(!cloud)throw err("Cloud sync disabled",503);return cloud.read();
  case "/vault/write":if(!cloud)throw err("Cloud sync disabled",503);return cloud.write(b.expected,b.envelope);
  case "/vault/delete":if(!cloud?.delete)throw err("Vault deletion unavailable",503);return cloud.delete(b);
@@ -112,9 +112,9 @@ async function route(path,b){switch(path){
  case "/push/unsubscribe":return mutate(s=>{s.subs=s.subs.filter(a=>a.id!==b.sub);s.jobs.forEach(j=>{if(j.sub===b.sub&&j.status==="queued")j.status="cancelled"});return {removed:true}});
  default:if(path.startsWith("/calendar/")){if(path!=="/calendar/records")await use("extra-write",100);return extraRoute(path,b)}throw err("Not found",404);
 }}
-async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>(req.url==="/vault/write"?2100000:100000))throw err("Request too large",413);c.push(a)}try{return JSON.parse(Buffer.concat(c).toString()||"{}")}catch{throw err("Invalid JSON")}}
+async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>(req.url==="/vault/write"?2100000:100000))throw err("Request too large",413);c.push(a)}return readJsonObject(Buffer.concat(c).toString())}
 const server=http.createServer(async(req,res)=>{
- res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("X-Frame-Options","DENY");res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
+ res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("X-Frame-Options","DENY");res.setHeader("X-Robots-Tag","noindex, nofollow");res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
  if(!limitRequest(req.socket.remoteAddress||"unknown")){res.setHeader("Retry-After","60");res.writeHead(429).end('{"error":"Request limit reached"}');return}res.setHeader("Content-Type","application/json; charset=utf-8");
  if(req.headers.origin===origin){res.setHeader("Access-Control-Allow-Origin",origin);res.setHeader("Vary","Origin")}
  if(req.headers.origin&&req.headers.origin!==origin&&!(req.url==="/bank/finish"&&req.headers.origin===E.BACKEND_ORIGIN)){res.writeHead(403).end('{"error":"Origin denied"}');return}
