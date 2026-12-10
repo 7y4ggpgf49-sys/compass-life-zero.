@@ -517,8 +517,8 @@ function c25TrainingPanel(){
 async function c25PdfExtract(file,load=()=>import("./vendor/pdfjs/pdf.mjs")){
  if(!file||!Number.isFinite(file.size)||file.size<5||file.size>10*1024*1024||!/\.pdf$/i.test(file.name))throw Error("Choose a PDF under 10 MB.");
  const bytes=new Uint8Array(await file.arrayBuffer());if(new TextDecoder().decode(bytes.subarray(0,5))!=="%PDF-")throw Error("Invalid PDF header.");
- const lib=await load();lib.GlobalWorkerOptions.workerSrc="./vendor/pdfjs/pdf.worker.mjs";
- const job=lib.getDocument({data:bytes,isEvalSupported:false,useWasm:false,disableFontFace:true,useSystemFonts:false,enableXfa:false,stopAtErrors:true,cMapUrl:"./vendor/pdfjs/cmaps/",cMapPacked:true,standardFontDataUrl:"./vendor/pdfjs/standard_fonts/",wasmUrl:"./vendor/pdfjs/wasm/"});
+ const lib=await load(),baseURL=new URL("./vendor/pdfjs/",document.baseURI||location.href||location.origin+"/");lib.GlobalWorkerOptions.workerSrc=new URL("pdf.worker.mjs",baseURL).href;
+ const job=lib.getDocument({data:bytes,isEvalSupported:false,useWasm:false,disableFontFace:true,useSystemFonts:false,enableXfa:false,stopAtErrors:true,cMapUrl:new URL("cmaps/",baseURL).href,cMapPacked:true,standardFontDataUrl:new URL("standard_fonts/",baseURL).href,wasmUrl:new URL("wasm/",baseURL).href});
  try{
   const pdf=await job.promise;if(!Number.isInteger(pdf.numPages)||pdf.numPages<1||pdf.numPages>100)throw Error("PDF limit: 100 pages.");
   let out="",chars=0;
@@ -644,5 +644,5 @@ const c25StyleCommand=command;command=async function(raw){
  if(!m)return c25StyleCommand(raw);
  const style=m[1].toLowerCase(),st=S,voice=cx().voiceStyle,writing=c19().style;
  if(!c24Ready()||c25Busy)return;
- try{await c25Change(()=>{if(["warm","calm","crisp"].includes(style))cx().voiceStyle=style;else c19().style=style});if(S===st)await c23LocalReply(String(raw),"Switched to "+style+" style.")}catch(e){if(S===st){cx().voiceStyle=voice;c19().style=writing;toast(String(e.message||"Style not saved"))}}
+ try{await c25Change(()=>{if(["warm","calm","crisp"].includes(style))cx().voiceStyle=style;else c19().style=style})}catch(e){if(S===st){cx().voiceStyle=voice;c19().style=writing;toast(String(e.message||"Style not saved"))}return}if(S===st){try{await c23LocalReply(String(raw),"Switched to "+style+" style.")}catch{if(S===st)toast("Style saved; chat acknowledgement failed.")}}
 };
