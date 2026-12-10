@@ -96,3 +96,190 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-c22]
  case "news":if(!c8Flags?.publicNews||!c18Allowed("research"))throw Error("New public news backend and research permission required");form("Public news search",field("Public topic","q","text","","required maxlength='120'"),async d=>{if(S!==st||c8Conn!==conn)return;const q=String(d.get("q")).trim();if(!q||cmSensitive(q)||!confirm("Send this public topic to GDELT for article metadata?"))return;const a=await c8Call("/live/news",{question:q},conn);if(S===st&&c8Conn===conn&&epoch===c19Epoch){c22Live={retrieved:String(a.retrieved||""),articles:(Array.isArray(a.articles)?a.articles:[]).filter(v=>v&&typeof v.url==="string"&&/^https:\/\/[^/\s]+/i.test(v.url)).slice(0,10).map(v=>({url:v.url,title:String(v.title||"").slice(0,220),domain:String(v.domain||"").slice(0,100),seen:String(v.seen||"").slice(0,30)}))};render()}});break;
  }}catch(err){if(S===st)toast(String(err.message||"Operation failed").slice(0,180))}
 });
+
+
+/* Compass 1.6: zero-key public research, recurring tasks and release checks.
+   No new paid provider, native permission, or background execution is implied. */
+const c23Version="1.6";
+let c23Busy=false,c23Abort=null,c23Checks=null;
+function c23(){const x=cx().releasePlus??={};x.rules??=[];return x}
+function c23Clean(v,n=240){return String(v??"").replace(/<[^>]*>/g,"").replace(/\s+/g," ").trim().slice(0,n)}
+function c23SafeSource(v){
+ if(!v||typeof v.url!=="string"||v.url.length>2000)return null;
+ try{const u=new URL(v.url);if(u.protocol!=="https:"||u.username||u.password)return null;
+ const title=c23Clean(v.title,200);return title?{title,url:u.href,snippet:c23Clean(v.snippet,400),provider:c23Clean(v.provider,50)}:null}catch{return null}
+}
+function c23PublicQuery(q){
+ const t=String(q??"").trim();if(!t||t.length>300||cmSensitive(t))throw Error("Use a non-sensitive public topic, 1–300 characters.");return t
+}
+async function c23PublicLookup(query,{fetcher=fetch,signal}={}){
+ const q=c23PublicQuery(query);
+ const wiki=new URL("https://en.wikipedia.org/w/api.php");
+ wiki.search=new URLSearchParams({action:"query",list:"search",srsearch:q,srlimit:"5",format:"json",origin:"*"}).toString();
+ const cross=new URL("https://api.crossref.org/works");
+ cross.search=new URLSearchParams({"query.bibliographic":q,rows:"5",select:"DOI,title,container-title,published"}).toString();
+ async function request(url){const r=await fetcher(url.href,{signal,credentials:"omit",redirect:"error",cache:"no-store",referrerPolicy:"no-referrer"});if(!r.ok)throw Error("Provider HTTP "+r.status);return r.json()}
+ const jobs=[
+  {name:"Wikipedia",run:async()=>{const a=await request(wiki);if(a.error||!Array.isArray(a.query?.search))throw Error("Unexpected Wikipedia response");return a.query.search.slice(0,5).filter(v=>Number.isSafeInteger(v.pageid)&&v.pageid>0).map(v=>({title:v.title,url:"https://en.wikipedia.org/?curid="+v.pageid,snippet:v.snippet,provider:"Wikipedia"}))}},
+  {name:"Crossref",run:async()=>{const a=await request(cross);if(!Array.isArray(a.message?.items))throw Error("Unexpected Crossref response");return a.message.items.slice(0,5).filter(v=>typeof v.DOI==="string"&&/^10\.\d{4,9}\/\S{1,300}$/.test(v.DOI)).map(v=>({title:v.title?.[0]||v.DOI,url:"https://doi.org/"+v.DOI.split("/").map(encodeURIComponent).join("/"),snippet:[v["container-title"]?.[0],v.published?.["date-parts"]?.[0]?.[0]].filter(Boolean).join(" · "),provider:"Crossref metadata"}))}}
+ ];
+ const results=await Promise.allSettled(jobs.map(j=>j.run()));
+ const providers=results.map((r,i)=>({name:jobs[i].name,status:r.status==="fulfilled"?"responded":"unavailable"}));
+ const seen=new Set(),sources=results.flatMap(r=>r.status==="fulfilled"?r.value:[]).map(c23SafeSource).filter(v=>v&&!seen.has(v.url)&&seen.add(v.url));
+ if(!sources.length)throw Error("No usable public sources returned. Previous research was not replaced.");
+ const retrieved=new Date().toISOString();
+ const answer="Public source lookup · "+retrieved+"\n"+providers.map(p=>p.name+": "+p.status).join(" · ")+"\n\n"+sources.map((s,i)=>(i+1)+". "+s.title+" ["+s.provider+"]\n"+s.snippet).join("\n\n")+"\n\nWikipedia excerpts and scholarly publication metadata are starting points, not independently verified findings or a comprehensive web search.";
+ return {retrieved,providers,sources,answer}
+}
+async function c23Research(q,spoken=false){
+ q=c23PublicQuery(q);if(!c18Allowed("research"))throw Error("Public research paused in Permissions center.");
+ if(c23Busy||!c22Idle())throw Error("Finish the current operation first.");
+ if(c11().research.length>=50)throw Error("Research library is full. Remove an older entry first.");
+ if(!confirm("Send this public topic directly to Wikipedia and Crossref? No API key or paid search is used. Do not include personal information.\n\n"+q))return;
+ const st=S,controller=new AbortController();c23Busy=true;c23Abort=controller;const timer=setTimeout(()=>controller.abort(),18000);
+ let item=null,chat=[];
+ try{
+  const a=await c23PublicLookup(q,{signal:controller.signal});
+  if(S!==st||document.hidden||controller.signal.aborted||!c18Allowed("research"))return;
+  item={id:uid(),question:q,day:date(),status:"Complete",answer:a.answer,sources:a.sources,retrieved:a.retrieved,providers:a.providers};
+  if(c11().research.length>=50)throw Error("Research library is full.");
+  c11().research.push(item);
+  if(spoken){chat=[{role:"you",text:"Search online for "+q},{role:"compass",text:"I found "+a.sources.length+" public source records. "+a.providers.map(p=>p.name+" "+p.status).join(". ")+". The results are saved in Research workspace. "+a.sources.slice(0,3).map(s=>s.title+". "+s.snippet).join(" ").slice(0,1000)+" These are excerpts and metadata, not verified conclusions."}];S.chat.push(...chat)}
+  await persist();if(S===st){render();toast("Public research saved with source links.")}
+ }catch(e){if(S===st){if(item)c11().research=c11().research.filter(v=>v!==item);S.chat=S.chat.filter(v=>!chat.includes(v));render()}throw e}
+ finally{clearTimeout(timer);if(c23Abort===controller)c23Abort=null;c23Busy=false}
+}
+function c23Rule(title,start,repeat){
+ const t=c11Title(title,140);if(!validDay(start)||!["daily","weekly"].includes(repeat))throw Error("Choose a valid date and recurrence.");
+ return {id:uid(),title:t,start,repeat,enabled:true,generated:[]}
+}
+function c23Occurrences(rule,today,horizon=14){
+ if(!rule||rule.enabled===false||!validDay(rule.start)||!validDay(today)||!["daily","weekly"].includes(rule.repeat)||!Number.isInteger(horizon)||horizon<1||horizon>31)return [];
+ const seen=new Set(Array.isArray(rule.generated)?rule.generated:[]),start=Date.parse(rule.start+"T00:00:00Z");
+ return Array.from({length:horizon},(_,i)=>c7DayOffset(today,i)).filter(day=>day>=rule.start&&!seen.has(day)&&(rule.repeat==="daily"||Math.round((Date.parse(day+"T00:00:00Z")-start)/86400000)%7===0))
+}
+function c23RecurringPanel(){
+ return '<div class="card"><h2>Recurring tasks</h2><p>Set daily or weekly task rules. Preview and approve the next 14 days of tasks. Existing tasks and reminders remain separate; no unattended actions.</p><button data-c23="rule">New recurring task</button>'+cxList(c23().rules,r=>'<div class="list"><h3>'+esc(r.title)+'</h3><p>'+esc(r.repeat+" · "+r.start+" · "+(r.enabled?"active":"paused"))+'</p><button data-c23="generate" data-id="'+esc(r.id)+'">Preview next 14 days ('+c23Occurrences(r,date()).length+')</button> <button data-c23="toggle" data-id="'+esc(r.id)+'">'+(r.enabled?"Pause":"Resume")+'</button> <button data-c23="remove" data-id="'+esc(r.id)+'">Remove rule</button></div>','No recurring task rules.')+'</div>'
+}
+async function c23LocalChange(fn){
+ if(!c22Idle()||c23Busy)throw Error("Finish the current operation first.");
+ const st=S,previous=JSON.stringify(c23()),tasks=new Set(S.tasks);let added=[];c23Busy=true;c22Busy=true;
+ try{const result=fn(c23());added=S.tasks.filter(t=>!tasks.has(t));await persist();if(S===st){render();toast("Saved in encrypted local vault.")}return result}
+ catch(e){if(S===st){cx().releasePlus=JSON.parse(previous);S.tasks=S.tasks.filter(t=>!added.includes(t));render()}throw e}
+ finally{c22Busy=false;c23Busy=false}
+}
+function c23Generate(rule,day,tasks){
+ const days=c23Occurrences(rule,day),made=[];
+ for(const d of days){if(tasks.some(t=>t.date===d&&cmNorm(t.title)===cmNorm(rule.title)))continue;const task={id:uid(),title:rule.title,date:d,done:false,ruleId:rule.id};tasks.push(task);made.push(task)}
+ rule.generated=[...new Set([...rule.generated,...days])].filter(d=>d>=c7DayOffset(day,-31)).sort().slice(-90);
+ return made
+}
+function c23Coverage(logs,type,target,days){
+ const rows=days.map(day=>{const matches=logs.filter(l=>l.type===type&&l.date===day&&Number.isFinite(l.amount)&&l.amount>=0);return {day,value:matches.length?matches.reduce((n,l)=>n+l.amount,0):null}});
+ const known=rows.filter(r=>r.value!==null);return {rows,recorded:known.length,met:known.filter(r=>r.value>=target).length}
+}
+function c23WellnessPanel(){
+ const days=czDays(7,date()),rows=[["Water","water",S.settings.water],["Protein","meal",S.settings.protein],["Sleep","sleep",7]];
+ return '<div class="card"><h2>Weekly target coverage</h2>'+rows.map(([name,type,target])=>{const v=c23Coverage(S.logs,type,target,days);return '<div class="list"><strong>'+esc(name)+'</strong><p>'+v.met+' target days · '+v.recorded+'/7 days recorded</p><small>'+esc(v.rows.map(r=>r.day.slice(5)+": "+(r.value===null?"not logged":r.value)).join(" · "))+'</small></div>'}).join("")+'<small>Sleep uses a seven-hour reference. Unlogged days are unknown, not failed targets. Not a medical assessment.</small></div>'
+}
+function c23Cashflow(logs,days){
+ return days.map(day=>{const rows=logs.filter(l=>l.date===day&&Number.isFinite(l.amount)&&l.amount>=0);return {day,income:rows.filter(l=>l.type==="income").reduce((n,l)=>n+l.amount,0),outflow:rows.filter(l=>["expense","vehicle","travel"].includes(l.type)).reduce((n,l)=>n+l.amount,0)}})
+}
+function c23CashPanel(){
+ const rows=c23Cashflow(S.logs,czDays(7,date())),n=rows.reduce((sum,r)=>sum+r.income-r.outflow,0);
+ return '<div class="card"><h2>Seven-day recorded cash flow</h2><div class="metric">'+esc(money(n))+'</div><small>Recorded net cash movement, not a bank balance.</small>'+rows.map(r=>'<div class="list row"><span>'+esc(r.day.slice(5))+'</span><span>'+esc("+"+money(r.income)+" / −"+money(r.outflow))+'</span></div>').join("")+'<small>Includes labeled transfers and debt payments as recorded outflows. Missing transactions affect results.</small></div>'
+}
+function c23ResearchPanel(){
+ return '<div class="card"><h2>Free public research</h2><p>Look up Wikipedia excerpts and Crossref publication records directly from GitHub Pages. A failed source is reported separately. Results are saved with links in your encrypted research library.</p><button data-c23="research">Search a public topic</button> <button data-c23="report">Export latest research report</button><small>Voice: “Search online for solar eclipses.” No paid provider is enabled. General web coverage is limited.</small></div>'
+}
+async function c23SelfCheck(){
+ const checks=[],test=(name,fn)=>{try{checks.push({name,ok:fn()===true})}catch{checks.push({name,ok:false})}};
+ const day="2027-01-01",rule={id:"sample",title:"Example task",start:day,repeat:"weekly",enabled:true,generated:[day]};
+ test("Recurring schedule and duplicate protection",()=>c23Occurrences(rule,day,14).join(",")==="2027-01-08");
+ test("Local task parser",()=>c14Parse("Create a task to stretch tomorrow",new Date(2027,0,1,8))?.date==="2027-01-02");
+ test("Local reminder parser",()=>c14Parse("Remind me to stretch in five minutes",new Date(2027,0,1,8))?.time==="08:05");
+ test("Local memory recall",()=>c14Recall("favorite color",[{title:"Preference",text:"my favorite color is gold"}])[0]?.text.endsWith("gold"));
+ test("Unsafe source blocked",()=>c23SafeSource({title:"Sample",url:"javascript:alert(1)"})===null);
+ test("Finance arithmetic",()=>c23Cashflow([{date:day,type:"income",amount:100},{date:day,type:"expense",amount:20}],[day])[0].outflow===20);
+ test("Missing wellness records remain unknown",()=>c23Coverage([],"water",64,[day]).rows[0].value===null);
+ test("Document export",()=>c22Xlsx([["Task","Date"],["Example",day]])[0]===80);
+ try{const k=await crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt","decrypt"]),iv=crypto.getRandomValues(new Uint8Array(12)),plain=new TextEncoder().encode("Compass synthetic test"),cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},k,plain),out=await crypto.subtle.decrypt({name:"AES-GCM",iv},k,cipher);checks.push({name:"Device encryption round trip",ok:new TextDecoder().decode(out)==="Compass synthetic test"})}catch{checks.push({name:"Device encryption round trip",ok:false})}
+ return checks
+}
+function c23ReleasePanel(){
+ const web=typeof navigator!=="undefined",standalone=web&&(navigator.standalone===true||typeof matchMedia==="function"&&matchMedia("(display-mode: standalone)").matches);
+ return '<div class="card"><h2>Release verification</h2><p>Compass '+c23Version+' · '+esc(standalone?"Home Screen app":"Browser app")+'</p><button data-c23="checks">Run local synthetic checks</button>'+ (c23Checks?cxList(c23Checks,r=>'<div class="list row"><span>'+esc(r.name)+'</span><strong>'+ (r.ok?"Passed":"Failed")+'</strong></div>'):'<p>No checks run in this session.</p>')+'<p>Checks do not modify your personal records or contact providers. They are not an independent security audit or proof of live integration success.</p><p><strong>iPhone:</strong> Safari → Share → Add to Home Screen. Native Face ID, HealthKit, widgets and CarPlay need a signed iOS app; background push and cloud need a configured backend.</p><p><strong>Migration:</strong> Export an encrypted backup from the old website and import into this one with the original passphrase. Reconnect the backend separately. Browser origins do not share vault storage.</p><button data-act="export">Export encrypted backup</button> <button data-page="settings">Connection and restore settings</button></div>'
+}
+const c23Tools=c15AssistantTools;c15AssistantTools=function(){return c23Tools()+c23ResearchPanel()+c23RecurringPanel()};
+const c23Auto=czAutomation;czAutomation=function(){return c23Auto()+c23RecurringPanel()};
+const c23Health=czHealth;czHealth=function(){return c23Health()+c23WellnessPanel()};
+const c23Cash=cash;cash=function(){return c23Cash()+c23CashPanel()};
+const c23Settings=settings;settings=function(){return c23Settings()+c23ReleasePanel()};
+c15Direct.push(["assistant","Free public research","Wikipedia Crossref search online","⌕","Free public research"],["automation","Recurring tasks","daily weekly task rules","◎","Recurring tasks"],["settings","Release verification","synthetic tests migration native iPhone","⚙","Release verification"]);
+const c23Disconnect=c8Disconnect;c8Disconnect=function(){c23Abort?.abort();c23Checks=null;return c23Disconnect()};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)c23Abort?.abort()});
+const c23Cmd=command;command=async function(raw){
+ if(!S)return;
+ const st=S,t=c18Text(String(raw)),m=t.match(/^(?:search online for|public research on|search public sources for)\s+(.+)$/i);
+ if(!m)return c23Cmd(raw);
+ try{await c23Research(m[1],true)}catch(e){if(S===st){const message="Public search not saved: "+String(e.message||"Provider unavailable").slice(0,180);S.chat.push({role:"compass",text:message});try{await persist()}catch{}render();toast(message)}}
+};
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-c23]");if(!S||!b)return;const st=S,id=b.dataset.id;
+ try{switch(b.dataset.c23){
+ case "research":form("Free public research",'<label>Public topic<textarea name="q" required maxlength="300"></textarea></label>',async d=>{if(S===st)await c23Research(d.get("q"))});break;
+ case "report":{const r=c11().research.filter(v=>v.status==="Complete"&&v.answer).at(-1);if(!r)throw Error("No completed research.");if(confirm("Export this unencrypted research report?"))c19Download("compass-research-"+date()+".txt",r.question+"\n\n"+r.answer+"\n\n"+c11Sources(r.sources).map(s=>s.title+"\n"+s.url).join("\n\n"),"text/plain");break}
+ case "rule":form("Recurring task rule",field("Task","title","text","","required maxlength='140'")+field("First date","start","date",date(),"required")+selection("Repeat","repeat",["daily","weekly"],"daily"),async d=>{if(S!==st)return;const r=c23Rule(d.get("title"),d.get("start"),d.get("repeat"));await c23LocalChange(x=>{if(x.rules.length>=30||x.rules.some(v=>cmNorm(v.title)===cmNorm(r.title)&&v.start===r.start&&v.repeat===r.repeat))throw Error("Duplicate rule or rule limit reached.");x.rules.push(r)})});break;
+ case "generate":{const r=c23().rules.find(v=>v.id===id);if(!r)break;const days=c23Occurrences(r,date());if(!days.length)throw Error("No new occurrences in the next 14 days.");if(!confirm("Create up to "+days.length+" local tasks?\n"+days.join("\n")))break;await c23LocalChange(x=>{const v=x.rules.find(z=>z.id===id);if(!v)throw Error("Rule no longer exists");c23Generate(v,date(),S.tasks)});break}
+ case "toggle":await c23LocalChange(x=>{const v=x.rules.find(z=>z.id===id);if(v)v.enabled=!v.enabled});break;
+ case "remove":if(confirm("Remove the recurrence rule? Existing tasks will remain."))await c23LocalChange(x=>{x.rules=x.rules.filter(z=>z.id!==id)});break;
+ case "checks":{const r=await c23SelfCheck();if(S===st){c23Checks=r;render()}break}
+ }}catch(err){if(S===st)toast(String(err.message||"Action failed").slice(0,180))}
+});
+
+
+/* Read-only personal briefing and voice diagnostics for the web release. */
+function c23VoiceCapabilities(n=typeof navigator==="undefined"?{}:navigator,w=typeof window==="undefined"?{}:window){
+ return {recognition:!!(w.SpeechRecognition||w.webkitSpeechRecognition),playback:!!w.speechSynthesis,microphone:typeof n.mediaDevices?.getUserMedia==="function",secure:typeof isSecureContext==="boolean"?isSecureContext:null,installed:n.standalone===true||(typeof matchMedia==="function"&&matchMedia("(display-mode: standalone)").matches)}
+}
+function c23VoicePanel(){
+ const a=c23VoiceCapabilities();
+ return '<div class="card"><h2>Voice readiness</h2><p>'+esc(Object.entries(a).map(([k,v])=>k+": "+(v===null?"unknown":v?"available":"not detected")).join(" · "))+'</p><small>Browser feature detection only, not a microphone permission or device playback test. Voice runs while unlocked and visible. Background voice and reliable simultaneous speech need native support.</small></div>'
+}
+function c23Brief(){
+ const day=date(),days=czDays(7,day),tasks=S.tasks.filter(t=>!t.done&&t.date<=day).sort((a,b)=>a.date.localeCompare(b.date));
+ const events=cx().events.filter(e=>e.day===day).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
+ const coverage=c23Coverage(S.logs,"water",S.settings.water,days),protein=c23Coverage(S.logs,"meal",S.settings.protein,days),cash=c23Cashflow(S.logs,days);
+ return "Your local briefing for "+day+". "+tasks.length+" open tasks due today or earlier"+(tasks.length?". First: "+tasks.slice(0,3).map(t=>t.title).join("; "):"")+". "+events.length+" local calendar blocks"+(events.length?". First: "+events[0].title+" at "+events[0].time:"")+". Water target reached on "+coverage.met+" of "+coverage.recorded+" logged days. Protein target reached on "+protein.met+" of "+protein.recorded+" logged days. Seven-day recorded net cash flow: "+money(cash.reduce((n,r)=>n+r.income-r.outflow,0))+". Unlogged data and external calendars are not included."
+}
+function c23RuleIntent(raw){
+ const t=c18Text(String(raw)),m=t.match(/^(?:create|add|set) (?:a )?recurring task (?:to )?(.+?) (every day|daily|every week|weekly)$/i);
+ return m?{title:m[1],repeat:/week/i.test(m[2])?"weekly":"daily"}:null
+}
+async function c23LocalReply(raw,reply){
+ const st=S,items=[{role:"you",text:raw},{role:"compass",text:reply}];S.chat.push(...items);
+ try{await persist();if(S===st)render()}catch(e){if(S===st){S.chat=S.chat.filter(v=>!items.includes(v));render()}throw e}
+}
+const c23ReadCmd=command;command=async function(raw){
+ if(!S)return;
+ const st=S,t=c18Text(String(raw)),rule=c23RuleIntent(raw);
+ try{
+  if(rule){if(cmSensitive(rule.title))throw Error("Use the private local form for sensitive information.");
+   const v=c23Rule(rule.title,date(),rule.repeat);
+   await c23LocalChange(x=>{if(x.rules.length>=30||x.rules.some(a=>cmNorm(a.title)===cmNorm(v.title)&&a.start===v.start&&a.repeat===v.repeat))throw Error("Duplicate rule or rule limit reached.");x.rules.push(v)});
+   if(S===st)await c23LocalReply(String(raw),"Recurring rule saved. Open Recurring tasks to review and generate the next 14 days.");return
+  }
+  if(/^(?:list|show)(?: my)? recurring tasks$/i.test(t)){const rows=c23().rules.filter(r=>r.enabled);await c23LocalReply(String(raw),rows.length?"Active recurring task rules: "+rows.map(r=>r.title+" "+r.repeat).join("; "):"No active recurring task rules.");return}
+  if(/^(?:give me |read me |show me )?(?:my )?(?:local briefing|weekly progress briefing|weekly progress report)$/i.test(t)){await c23LocalReply(String(raw),c23Brief());return}
+  return c23ReadCmd(raw)
+ }catch(e){if(S===st)toast(String(e.message||"Local command failed").slice(0,180))}
+};
+const c23VoiceSettings=settings;settings=function(){return c23VoiceSettings()+c23VoicePanel()};
+c15Direct.push(["settings","Voice readiness","microphone browser playback detection","◉","Voice readiness"]);
+function c23ValidReleaseData(v){
+ const x=v?.compass?.releasePlus;if(x===undefined)return true;
+ if(!x||typeof x!=="object"||Array.isArray(x)||!Array.isArray(x.rules)||x.rules.length>30)return false;
+ const ids=new Set();
+ return x.rules.every(r=>r&&typeof r.id==="string"&&r.id.length>0&&r.id.length<=100&&!ids.has(r.id)&&ids.add(r.id)&&typeof r.title==="string"&&r.title.trim().length>0&&r.title.length<=140&&validDay(r.start)&&["daily","weekly"].includes(r.repeat)&&typeof r.enabled==="boolean"&&Array.isArray(r.generated)&&r.generated.length<=90&&r.generated.every(d=>validDay(d)&&d>=r.start)&&new Set(r.generated).size===r.generated.length)
+}
+const c23VaultValidator=czVaultValid;czVaultValid=function(v){return c23VaultValidator(v)&&c23ValidReleaseData(v)};

@@ -12,3 +12,14 @@ test("Gmail read and exact send require separate config flags",async()=>{const e
 
 test("Crossref research returns DOI links and labels metadata limitations",async()=>{const a=await scholarlySearch("boxing",{fetcher:async(u,o)=>{assert.match(u,/^https:\/\/api\.crossref\.org\/works\?/);assert.equal(o.redirect,"error");return json({message:{items:[{DOI:"10.1234/test",title:["Test article"],"container-title":["Journal"],published:{"date-parts":[[2024]]}}]}})}});assert.equal(a.sources[0].url,"https://doi.org/10.1234/test");assert.match(a.answer,/not full-text/)});
 test("Gmail authorization check only requests metadata",async()=>{const g=createGmail({ENABLE_GMAIL:"true",GMAIL_CLIENT_ID:"x",GMAIL_CLIENT_SECRET:"x",GMAIL_REFRESH_TOKEN:"x"},async(u,o)=>{if(u.includes("oauth2.googleapis.com"))return json({access_token:"x"});assert.ok(u.endsWith("profile?fields=messagesTotal"));return json({messagesTotal:2})});assert.deepEqual(await g.check(),{authorized:true,sendConfigured:false})});
+
+test("public research falls back only to explicitly enabled free knowledge provider",async()=>{
+ const e={ENABLE_BRAVE_SEARCH:"true",BRAVE_SEARCH_API_KEY:"test",ENABLE_PUBLIC_RESEARCH:"true"},calls=[];
+ const a=await publicSearch("topic",{e,fetcher:async u=>{calls.push(u);if(u.includes("brave.com"))return {ok:false,status:429};return json({pages:[{key:"Topic",title:"Topic",excerpt:"Sample"}]})}});
+ assert.equal(calls.length,2);assert.equal(a.fallback,true);assert.equal(a.provider,"Wikipedia knowledge search");assert.match(a.answer,/not independently verified/);
+ await assert.rejects(publicSearch("topic",{e:{...e,ENABLE_PUBLIC_RESEARCH:"false"},fetcher:async()=>({ok:false,status:429})}),e=>e.status===429);
+});
+test("public research deduplicates sources and rejects credential-bearing URLs",async()=>{
+ const a=await publicSearch("topic",{e:{ENABLE_BRAVE_SEARCH:"true",BRAVE_SEARCH_API_KEY:"test"},fetcher:async()=>json({web:{results:[{title:"Safe",url:"https://example.com/"},{title:"Repeat",url:"https://example.com/"},{title:"Credentials",url:"https://name:secret@example.com/"}]}})});
+ assert.equal(a.sources.length,1);assert.equal(a.sources[0].title,"Safe");assert.equal(a.fallback,false);
+});
