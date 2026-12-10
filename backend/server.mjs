@@ -1,4 +1,5 @@
 import http from "node:http";
+import {createResearchJob,claimJob,finishJob,createMetrics} from "./scheduler.mjs";
 import {createLimiter,validOrigin,takeDailyQuota,readJsonObject} from "./guard.mjs";
 import {groqChat} from "./groq.mjs";
 import {freeChat} from "./free-router.mjs";
@@ -68,9 +69,21 @@ function pushHost(h){return h==="fcm.googleapis.com"||h==="web.push.apple.com"||
 function validSub(s){try{const u=new URL(s.endpoint);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&pushHost(u.hostname)&&typeof s.keys?.p256dh==="string"&&s.keys.p256dh.length<200&&typeof s.keys?.auth==="string"&&s.keys.auth.length<100}catch{return false}}
 function dueOK(d,now=Date.now()){const t=Date.parse(d);return Number.isFinite(t)&&t>now&&t<=now+31*86400000}
 async function dispatch(){return mutate(async s=>{for(const j of s.jobs.filter(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()).slice(0,10)){const a=s.subs.find(a=>a.id===j.sub);if(!a){j.status="cancelled";continue}try{await webpush.sendNotification(a.value,JSON.stringify({title:"Compass",body:"A scheduled Compass reminder is ready."}),{TTL:3600,timeout:10000});j.status="sent"}catch(e){j.attempts++;if([404,410].includes(e.statusCode)){s.subs=s.subs.filter(x=>x.id!==a.id);j.status="expired"}else if(j.attempts>=3)j.status="failed";else j.due=new Date(Date.now()+60000*j.attempts).toISOString()}}s.jobs=s.jobs.filter(j=>j.status==="queued"||Date.parse(j.due)>Date.now()-7*86400000).slice(-200)})}
-const tickets=new Map();
+const tickets=new Map(),metrics=createMetrics();
+const schedulerEnabled=flag("ENABLE_BACKGROUND_RESEARCH")&&world.publicResearch;
+async function runResearchJob(){
+ if(!schedulerEnabled||!(state.researchJobs||[]).some(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()||j.status==="running"&&Date.parse(j.leaseUntil)<=Date.now()))return;
+ const claim=await mutate(s=>claimJob(s.researchJobs??=[]));if(!claim)return;
+ let result;try{await use("scheduled-public",10);const a=await publicSearch(claim.question,{e:{ENABLE_PUBLIC_RESEARCH:"true",ENABLE_BRAVE_SEARCH:"false"}});result={ok:true,...a}}catch{result={ok:false}}
+ await mutate(s=>finishJob(s.researchJobs??=[],claim,result));
+}
 async function route(path,b){switch(path){
- case "/status":return {release:"1.8",publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
+ case "/status":return {release:"1.9",backgroundResearch:schedulerEnabled,publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
+ case "/diagnostics/health":return {...metrics.snapshot(),backgroundResearch:schedulerEnabled,pendingResearch:(state.researchJobs||[]).filter(j=>j.status==="queued"||j.status==="running").length};
+ case "/research/jobs":return {enabled:schedulerEnabled,jobs:(state.researchJobs||[]).map(({lease,leaseUntil,...j})=>j)};
+ case "/research/schedule":{if(!schedulerEnabled)throw err("Background public research disabled",503);const job=createResearchJob(b);return mutate(s=>{const a=s.researchJobs??=[];if(a.length>=20)throw err("Research queue limit reached",409);if(a.some(j=>["queued","running"].includes(j.status)&&j.question.toLowerCase()===job.question.toLowerCase()&&j.repeat===job.repeat))throw err("Duplicate public schedule",409);a.push(job);return {id:job.id,due:job.due}})}
+ case "/research/cancel":{if(b.confirm!=="CANCEL PUBLIC SCHEDULE")throw err("Explicit cancellation required",403);return mutate(s=>{const j=(s.researchJobs||[]).find(j=>j.id===b.id);if(!j)throw err("Job not found",404);j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}})}
+ case "/research/remove":{if(b.confirm!=="REMOVE PUBLIC SCHEDULE")throw err("Explicit removal required",403);return mutate(s=>{const j=(s.researchJobs||[]).find(j=>j.id===b.id);if(!j||["running","queued"].includes(j.status))throw err("Cancel the schedule before removing it",409);s.researchJobs=s.researchJobs.filter(j=>j.id!==b.id);return {removed:true}})}
  case "/vault/read":if(!cloud)throw err("Cloud sync disabled",503);return cloud.read();
  case "/vault/write":if(!cloud)throw err("Cloud sync disabled",503);return cloud.write(b.expected,b.envelope);
  case "/vault/delete":if(!cloud?.delete)throw err("Vault deletion unavailable",503);return cloud.delete(b);
@@ -114,6 +127,7 @@ async function route(path,b){switch(path){
 }}
 async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>(req.url==="/vault/write"?2100000:100000))throw err("Request too large",413);c.push(a)}return readJsonObject(Buffer.concat(c).toString())}
 const server=http.createServer(async(req,res)=>{
+ const started=performance.now();res.once("finish",()=>metrics.record(performance.now()-started,res.statusCode));
  res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("X-Frame-Options","DENY");res.setHeader("X-Robots-Tag","noindex, nofollow");res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
  if(!limitRequest(req.socket.remoteAddress||"unknown")){res.setHeader("Retry-After","60");res.writeHead(429).end('{"error":"Request limit reached"}');return}res.setHeader("Content-Type","application/json; charset=utf-8");
  if(req.headers.origin===origin){res.setHeader("Access-Control-Allow-Origin",origin);res.setHeader("Vary","Origin")}
@@ -130,6 +144,7 @@ const server=http.createServer(async(req,res)=>{
 });
 server.requestTimeout=60000;server.headersTimeout=15000;server.listen(Number(E.PORT||8787),E.HOST||"127.0.0.1",()=>console.log("Compass backend listening"));
 let busy=false;setInterval(async()=>{if(busy)return;busy=true;try{
+ if(schedulerEnabled)await runResearchJob();
  if(push&&state.jobs.some(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()))await dispatch();
  if(bank&&flag("ENABLE_BANK_AUTO_SYNC")&&state.items.length&&Date.now()-Date.parse(state.bankLast||"1970-01-01")>3600000)await syncBank();
  if(credit&&flag("ENABLE_CREDIT_AUTO_SYNC")&&Date.now()-Date.parse(state.creditLast||"1970-01-01")>86400000)await syncCredit();
