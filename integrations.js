@@ -5,7 +5,7 @@ let c8Conn=null,c8Flags=null,c8Abort=null,c8Peer=null,c8Media=null,c8Audio=null,
 function c8(){return cx().integrations??={health:[],pushDevice:null}}
 function c8Text(t){c8Status=String(t);const el=$("c8-status");if(el)el.textContent=c8Status}
 function c8URL(s){const u=new URL(s);if(u.protocol!=="https:"||u.username||u.password||u.search||u.hash||u.pathname!=="/"||u.origin===location.origin)throw Error("Use a dedicated HTTPS backend origin");return u.origin}
-async function c8Call(path,b={},conn=c8Conn,signal){if(!conn)throw Error("Connect your backend first");const r=await fetch(conn.url+path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+conn.token},body:JSON.stringify(b),cache:"no-store",credentials:"omit",redirect:"error",signal:signal||AbortSignal.timeout(50000)});const a=await r.json();if(!r.ok)throw Error(String(a.error||"Provider unavailable"));return a}
+async function c8Call(path,b={},conn=c8Conn,signal){if(!conn)throw Error("Connect your backend first");const r=await fetch(conn.url+path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+conn.token},body:JSON.stringify(b),cache:"no-store",credentials:"omit",redirect:"error",signal:signal||AbortSignal.timeout(50000)});let a;try{a=await r.json()}catch{throw Object.assign(Error("Unreadable backend response."),{status:r.status||502})}if(!r.ok)throw Object.assign(Error(String(a?.error||"Provider unavailable").slice(0,200)),{status:r.status});return a}
 function c8StopVoice(){c8VoiceEpoch++;clearTimeout(c8Timer);c8Timer=null;try{c8Peer?.close()}catch{}c8Peer=null;c8Media?.getTracks().forEach(t=>t.stop());c8Media=null;if(c8Audio){c8Audio.pause();c8Audio.srcObject=null;c8Audio.remove();c8Audio=null}}
 function c8Disconnect(){c8SessionChat=false;c8ConnectEpoch++;c8StopVoice();c8Abort?.abort();c8Abort=null;c8Conn=null;c8Flags=null;c8History=[];c8Result="";c8Sources=[];c8Bank=null;c8Credit=null;c8Jobs=[];c8Sub=null;c8Link="";c8Text("Backend disconnected.")}
 const c8Lock=lock;lock=async function(){c8Disconnect();return c8Lock()};$("locknow").onclick=()=>lock();
@@ -97,13 +97,19 @@ const c8Reset=cvReset;cvReset=function(){c8Abort?.abort();return c8Reset()};
 /* General-chat fallback: only reached after local command handlers decline. */
 async function c8ChatFallback(question){
  const state=S,conn=c8Conn;
- if(!conn||!c8Flags?.chat)return "Independent AI is unavailable in this session. Connect the private backend in Settings, then check the AI provider status.";
+ if(!conn)return "Independent AI is unavailable in this session. Connect the private backend in Settings, then check the AI provider status.";
+ if(!c8Flags?.chat){
+  if(c8Flags?.freeBackup&&typeof c20AskBackup==="function"&&!document.hidden&&!cmSensitive(question)){
+   try{const result=await c20AskBackup(question);if(S!==state||c8Conn!==conn)return null;if(result)return result}catch(e){if(S===state&&c8Conn===conn)return "Free backup unavailable: "+String(e.message||"Provider failed").slice(0,150);return null}
+  }
+  return "Primary AI is unavailable. Check provider status in Settings. Local tools remain available.";
+ }
  if(cmSensitive(question))return "This question may contain private information. It was not sent to the provider.";
  if(!c8SessionChat&&!confirm("Send this question and recent external AI conversation to "+String(c8Flags.chatProvider||"the connected provider")+"? Keep private information out of the conversation."))return "External AI request cancelled. Your question was not sent.";
  try{const answer=await c8Ask(question);return S===state&&c8Conn===conn?answer:null}
  catch(e){
  if(S!==state||c8Conn!==conn)return null;
- if(c8Flags?.freeBackup&&typeof c20AskBackup==="function"&&!document.hidden&&e.name!=="AbortError"&&e.name!=="TimeoutError"){
+ if(c8Flags?.freeBackup&&typeof c20AskBackup==="function"&&!document.hidden&&e.name!=="AbortError"&&e.name!=="TimeoutError"&&(e instanceof TypeError||e.status===429||e.status>=500)){
   try{const backup=await c20AskBackup(question);if(backup)return backup}catch(backupError){if(S===state&&c8Conn===conn)return "Primary AI failed. Free backup: "+String(backupError.message).slice(0,150);return null}
  }
  return S===state&&c8Conn===conn?"Connected AI request failed: "+String(e.message||"Provider unavailable").slice(0,180):null
