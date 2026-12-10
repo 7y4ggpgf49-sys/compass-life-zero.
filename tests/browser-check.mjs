@@ -226,7 +226,14 @@ return (async()=>{
  let privateBlocked23=false;try{await c23PublicLookup("password: example",{fetcher:async()=>{throw Error("must not be called")}})}catch(e){privateBlocked23=/non-sensitive/.test(e.message)}
  out.push(["public lookup blocks sensitive query before network",privateBlocked23]);
  out.push(["release synthetic checks pass",(await c23SelfCheck()).every(r=>r.ok)]);
- out.push(["new release screens render",assistant().includes("Free public research")&&czAutomation().includes("Recurring tasks")&&czHealth().includes("Weekly target coverage")&&cash().includes("Seven-day recorded cash flow")&&settings().includes("Release verification")]);
+ out.push(["new release screens render",assistant().includes("Free public research")&&czAutomation().includes("Recurring tasks")&&czHealth().includes("Weekly target coverage")&&cash().includes("Seven-day recorded cash flow")&&settings().includes("Release verification")&&settings().includes("Voice readiness")]);
+ out.push(["voice readiness handles unsupported browser",c23VoiceCapabilities({},{}).recognition===false]);
+ out.push(["recurring task parser distinguishes daily and weekly",c23RuleIntent("Create a recurring task to stretch every week")?.repeat==="weekly"&&c23RuleIntent("Create a recurring task to stretch every day")?.repeat==="daily"&&c23RuleIntent("Don't create a recurring task to stretch every day")===null]);
+ await command("Create a recurring task to practice guitar every week");
+ out.push(["voice recurrence command creates an actual encrypted rule",c23().rules.some(r=>r.title==="practice guitar"&&r.repeat==="weekly")&&S.chat.at(-1).text.includes("Recurring rule saved")));
+ await command("Give me my local briefing");
+ out.push(["local briefing is based on recorded task and wellness data",S.chat.at(-1).text.includes("open tasks")&&S.chat.at(-1).text.includes("Unlogged data")));
+ out.push(["old backup remains supported and malformed recurrence data rejected",c23ValidReleaseData({})&&!c23ValidReleaseData({compass:{releasePlus:{rules:[{id:"malformed"}]}}})&&c23ValidReleaseData(S)));
  return out;
 })();
 `)(()=>true);
