@@ -646,3 +646,97 @@ const c25StyleCommand=command;command=async function(raw){
  if(!c24Ready()||c25Busy)return;
  try{await c25Change(()=>{if(["warm","calm","crisp"].includes(style))cx().voiceStyle=style;else c19().style=style})}catch(e){if(S===st){cx().voiceStyle=voice;c19().style=writing;toast(String(e.message||"Style not saved"))}return}if(S===st){try{await c23LocalReply(String(raw),"Switched to "+style+" style.")}catch{if(S===st)toast("Style saved; chat acknowledgement failed.")}}
 };
+
+
+/* Foreground automation remains opt-in and uses the encrypted local vault. */
+function c26Auto(){const x=c25();x.autoRules??=[];x.autoCategories??=false;return x}
+function c26TodayTasks(rules,ids,tasks,day){
+ const selected=new Set(ids),created=[],nextRules=rules.map(r=>{
+  if(!selected.has(r.id)||!c23Occurrences(r,day,1).length)return r;
+  if(!tasks.some(t=>t.date===day&&cmNorm(t.title)===cmNorm(r.title))&&!created.some(t=>cmNorm(t.title)===cmNorm(r.title)))created.push({id:uid(),title:r.title,date:day,done:false,ruleId:r.id});
+  return {...r,generated:[...new Set([...r.generated,day])].filter(d=>d>=c7DayOffset(day,-31)).sort().slice(-90)}
+ });
+ return {rules:nextRules,created}
+}
+function c26CategoryDraft(logs,rules){
+ return logs.filter(l=>l&&["expense","vehicle","travel"].includes(l.type)&&category(l)==="Other").map(l=>({id:l.id,category:c5Category(l.note,rules)})).filter(l=>l.category!=="Other").slice(0,100)
+}
+let c26Busy=false;
+async function c26AutoTick(){
+ if(!S||document.hidden||!c24Ready()||c25Busy||c26Busy||$("modal").open)return;
+ const st=S,auto=c26Auto(),day=date(),plan=c26TodayTasks(c23().rules,auto.autoRules,S.tasks,day),changes=auto.autoCategories?c26CategoryDraft(S.logs,c5().rules):[];
+ if(!changes.length&&!plan.rules.some((r,i)=>r!==c23().rules[i]))return;
+ const oldRules=c23().rules,oldTasks=S.tasks,oldLogs=S.logs;
+ c26Busy=true;c22Busy=true;
+ try{
+  if(S.tasks.length+plan.created.length>20000)throw Error("Task storage limit reached.");
+  c23().rules=plan.rules;S.tasks=[...S.tasks,...plan.created];
+  const byId=new Map(changes.map(r=>[r.id,r.category]));S.logs=S.logs.map(l=>byId.has(l.id)&&category(l)==="Other"?{...l,category:byId.get(l.id)}:l);
+  await persist();if(S===st){render();toast("Local automation: "+plan.created.length+" tasks, "+changes.length+" categories.")}
+ }catch{if(S===st){c23().rules=oldRules;S.tasks=oldTasks;S.logs=oldLogs;render();toast("Local automation could not save. Records unchanged.")}}
+ finally{c26Busy=false;c22Busy=false}
+}
+setInterval(()=>void c26AutoTick(),60000);
+function c26AutoPanel(){
+ const a=c26Auto();
+ return '<div class="card"><h2>Automatic local scheduling</h2><p>Opt in separately for each recurring rule. Create today’s task while unlocked and visible, once per date. No past dates are backfilled. Existing tasks remain unchanged.</p>'+cxList(c23().rules,r=>'<div class="list row"><span>'+esc(r.title)+'</span><button data-c26="autoRule" data-id="'+esc(r.id)+'">'+(a.autoRules.includes(r.id)?"Auto on · turn off":"Enable automatic creation")+'</button></div>','Create a recurring rule first.')+'</div>'
+}
+function c26CategoryPanel(){return '<div class="card"><h2>Automatic spending categories</h2><p>Optional local categorization of records marked Other using your merchant rules and unambiguous keywords. Review or change categories later. No bank connection is required.</p><button data-c26="autoCategories">'+(c26Auto().autoCategories?"Disable":"Enable")+' automatic categories</button></div>'}
+function c26IncomeReview(logs,day){
+ const end=c7DayOffset(day,-1),days=czDays(28,end),rows=c23Cashflow(logs,days),weeks=Array.from({length:4},(_,i)=>{const a=rows.slice(i*7,i*7+7);return {start:a[0].day,end:a[6].day,income:a.reduce((s,r)=>s+r.income,0),outflow:a.reduce((s,r)=>s+r.outflow,0),recordedDays:a.filter(r=>logs.some(l=>l.date===r.day&&["income","expense","vehicle","travel"].includes(l.type))).length}});
+ const income=weeks.reduce((n,w)=>n+w.income,0),outflow=weeks.reduce((n,w)=>n+w.outflow,0);
+ return {weeks,income,outflow,weeklyIncome:income/4,weeklyOutflow:outflow/4}
+}
+function c26IncomePanel(){
+ const a=c26IncomeReview(S.logs,date());
+ return '<div class="card"><h2>Recorded income baseline</h2><p>Four past seven-day periods, ending yesterday. These are recorded totals, not verified paychecks or a guarantee of future income.</p>'+a.weeks.map(w=>'<div class="list"><strong>'+esc(w.start+" to "+w.end)+'</strong><p>'+esc(money(w.income)+" income · "+money(w.outflow)+" outflow · "+w.recordedDays+"/7 days with a financial entry")+'</p></div>').join("")+'<p>'+esc("Arithmetic weekly average: "+money(a.weeklyIncome)+" income, "+money(a.weeklyOutflow)+" outflow.")+'</p><small>Missing entries make forecasts incomplete. Use the cash-flow scenario tool to enter your expected actual amounts.</small></div>'
+}
+function c26NewsIntent(raw){
+ const t=c14Text(raw),m=t.match(/^(?:what(?: is|'s) the latest news (?:about|on)|(?:find|search for|show me|get) (?:the )?(?:latest|recent|current) news (?:about|on))\s+(.+)$/i);
+ if(!m)return null;const q=m[1].trim();return q.length&&q.length<=120&&!cmSensitive(q)?q:null
+}
+async function c26News(q,raw){
+ if(!c24Ready()||c25Busy||c26Busy)throw Error("Finish the current operation first.");
+ if(!c18Allowed("research")||!c8Conn||!c8Flags?.publicNews)throw Error("Public news provider is not configured. Open Live information for external news links.");
+ if(c11().research.length>=50)throw Error("Research library is full.");
+ if(!confirm("Send this public topic to GDELT for recent article metadata? No personal records or chat history will be sent.\n\n"+q))return;
+ const st=S,conn=c8Conn,controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000),oldResearch=c11().research.slice(),oldChat=S.chat.slice();
+ c25Controller=controller;c26Busy=true;c22Busy=true;
+ try{
+  const a=await c8Call("/live/news",{question:q},conn,controller.signal);
+  if(S!==st||c8Conn!==conn||document.hidden||controller.signal.aborted||!c18Allowed("research"))return;
+  const rows=(Array.isArray(a.articles)?a.articles:[]).slice(0,10).map(v=>c23SafeSource({title:v.title,url:v.url,snippet:"Indexed "+String(v.seen||"unknown"),provider:"GDELT article metadata"})).filter(Boolean);
+  const retrieved=String(a.retrieved||new Date().toISOString()),answer=rows.length?rows.map((r,i)=>(i+1)+". "+r.title+" ("+r.snippet+")").join("\n"):"No matching article metadata returned.";
+  c11().research.push({id:uid(),question:q,day:date(),status:"Complete",answer:"GDELT article metadata · "+retrieved+"\n"+answer+"\nArticle content and claims are not independently verified.",sources:rows,retrieved});
+  S.chat.push({role:"you",text:String(raw).slice(0,500)},{role:"compass",text:answer.slice(0,2200)+"\nSource links saved in Research workspace. These are article records, not verified conclusions."});
+  await persist();if(S===st)render()
+ }catch(e){if(S===st){c11().research=oldResearch;S.chat=oldChat;render()}throw e}
+ finally{clearTimeout(timer);if(c25Controller===controller)c25Controller=null;c26Busy=false;c22Busy=false}
+}
+const c26Command=command;command=async function(raw){
+ if(!S)return;const st=S,q=c26NewsIntent(raw);
+ if(!q)return c26Command(raw);
+ try{await c26News(q,raw)}catch(e){if(S===st)toast(String(e.message||"News lookup unavailable").slice(0,180))}
+};
+const c26Automation=czAutomation;czAutomation=function(){return c26Automation()+c26AutoPanel()};
+const c26Finance=cash;cash=function(){return c26Finance()+c26CategoryPanel()+c26IncomePanel()};
+const c26Memory=cxMemory;cxMemory=function(){return c26Memory()+c25MemoryPanel()};
+c15Direct.push(["automation","Automatic local scheduling","auto recurring tasks","◎","Automatic local scheduling"],["money","Recorded income baseline","income forecast cash flow history","$","Recorded income baseline"]);
+const c26Validate=czVaultValid;czVaultValid=function(v){
+ if(!c26Validate(v))return false;
+ const x=v?.compass?.completion;if(!x)return true;
+ return (x.autoCategories===undefined||typeof x.autoCategories==="boolean")&&(x.autoRules===undefined||Array.isArray(x.autoRules)&&x.autoRules.length<=30&&x.autoRules.every(s=>typeof s==="string"&&s.length<=100)&&new Set(x.autoRules).size===x.autoRules.length)
+};
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-c26]");if(!S||!b)return;const st=S;
+ try{if(b.dataset.c26==="autoRule"){
+  const id=b.dataset.id,r=c23().rules.find(v=>v.id===id);if(!r)return;
+  const on=c26Auto().autoRules.includes(id);
+  if(!on&&!confirm("Automatically create "+r.title+" on its scheduled days while Compass is unlocked?"))return;
+  await c25Change(x=>{x.autoRules=c26Auto().autoRules.filter(v=>v!==id&&c23().rules.some(r=>r.id===v));if(!on)x.autoRules.push(id)});
+  if(S===st&&!on)void c26AutoTick()
+ }else if(b.dataset.c26==="autoCategories"){
+  const on=c26Auto().autoCategories;if(!on&&!confirm("Automatically categorize Other expenses using local merchant and keyword rules? Existing assigned categories remain unchanged."))return;
+  await c25Change(x=>{x.autoCategories=!on});if(S===st&&!on)void c26AutoTick()
+ }}catch(err){if(S===st)toast(String(err.message||"Automation not saved").slice(0,180))}
+});
