@@ -24,12 +24,17 @@ final class CompassNativeVoice: ObservableObject {
     }
 
     static func parseMinutes(_ text: String) -> Int? {
-        let words = text.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let clean = text.lowercased().replacingOccurrences(of: "-", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "[.!?]+$", with: "", options: .regularExpression)
-            .split(separator: " ").map(String.init)
-        guard words.count == 6, Array(words.prefix(4)) == ["schedule", "check", "in", "in"],
-              let value = Int(words[4]), (1...1440).contains(value),
-              ["minute", "minutes"].contains(words[5]) else { return nil }
+        let words = clean.split(separator: " ").map(String.init)
+        let prefixes = [["schedule", "check", "in", "in"], ["remind", "me", "in"]]
+        guard let prefix = prefixes.first(where: { words.starts(with: $0) }),
+              words.count == prefix.count + 2, let unit = words.last,
+              ["minute", "minutes"].contains(unit) else { return nil }
+        let token = words[prefix.count]
+        let numbers = ["one":1,"two":2,"three":3,"four":4,"five":5,"six":6,"seven":7,"eight":8,"nine":9,"ten":10,"fifteen":15,"twenty":20,"thirty":30,"forty":40,"sixty":60]
+        guard let value = Int(token) ?? numbers[token], (1...1440).contains(value) else { return nil }
         return value
     }
 
@@ -136,7 +141,7 @@ final class CompassNativeVoice: ObservableObject {
     func speakReview() {
         guard !listening && !requesting else { return }
         let text = proposedMinutes.map { "Check-in proposal in \($0) minutes. Review and approve to schedule." }
-            ?? "No supported command recognized. Try schedule check in in fifteen minutes."
+            ?? "No supported command recognized. Try remind me in fifteen minutes."
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
         synthesizer.speak(utterance)
