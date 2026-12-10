@@ -258,6 +258,35 @@ return (async()=>{
  try{await c24Change(x=>{x.feedback.push({style:"concise",day:date()});S.tasks=[]})}catch{rolled24=true}finally{persist=oldPersist24}
  out.push(["independent tool transaction rolls back failed save",rolled24&&S.tasks.length===before24.length&&c24().feedback.length===0]);
  out.push(["new tool panels render",assistant().includes("Evidence review")&&assistant().includes("Document finder")&&czAutomation().includes("Overdue task recovery")&&czAutomation().includes("Local report history")&&cash().includes("Debt and recurring expense review")&&czHealth().includes("Personal progress trends")&&settings().includes("Local recovery verification")]);
+ const memory25=[{id:"old",text:"My favorite color is blue"},{id:"new",text:"My favorite color is gold"},{id:"other",text:"My favorite sport is boxing"}];
+ out.push(["conflicting preferences are shown instead of silently discarded",c25MemoryGroups(memory25).length===1&&c14Recall("favorite color",memory25).length===2]);
+ out.push(["explicit conflict resolution keeps selected fact and unrelated records",c25Resolve(memory25,"new",memory25.slice(0,2)).map(m=>m.id).join(",")==="new,other"]);
+ let stale25=false;try{c25Resolve([...memory25,{id:"third",text:"My favorite color is red"}],"new",memory25.slice(0,2))}catch{stale25=true}
+ out.push(["stale memory conflict resolution is blocked",stale25]);
+ const job25=c25ResearchJob("solar eclipse","weekly",date());
+ out.push(["schedule selection and recurrence",c25Due([job25],date())===job25&&c25Next("2027-01-01","weekly")==="2027-01-08"&&c25Due([{...job25,enabled:false}],date())===null]);
+ await c25Change(x=>x.researchJobs.push(job25));
+ const lookup25=c23PublicLookup,allowed25=c18Allowed;
+ c23PublicLookup=async q=>({answer:"Synthetic research record",sources:[{title:"Example",url:"https://example.com/"}],retrieved:"2027-01-01T00:00:00Z",providers:[]});c18Allowed=()=>true;
+ try{await c25ResearchTick()}finally{c23PublicLookup=lookup25;c18Allowed=allowed25}
+ out.push(["scheduled research saves result and advances once",c25().researchJobs[0].next===c25Next(date(),"weekly")&&c11().research.some(r=>r.answer==="Synthetic research record")&&c25Due(c25().researchJobs,date())===null]);
+ const high25=c25TrainingDraft([{date:"2027-01-01",type:"workout",effort:9}],"2027-01-01",4,60);
+ out.push(["training drafts reduce duration when recorded effort is high",high25.length===4&&high25.every(r=>r.minutes<=35)&&new Set(high25.map(r=>r.day)).size===4&&c25TrainingDraft([],"2027-01-01",2,90).every(r=>r.minutes===30)]);
+ let destroyed25=false,opts25=null;
+ const pdf25=await c25PdfExtract({name:"sample.pdf",size:8,arrayBuffer:async()=>new TextEncoder().encode("%PDF-1.4").buffer},async()=>({GlobalWorkerOptions:{},getDocument(o){opts25=o;return {promise:Promise.resolve({numPages:2,getPage:async i=>({getTextContent:async()=>({items:i===1?[{str:"Sample paragraph",hasEOL:true}]:[]}),cleanup(){}})}),destroy:async()=>{destroyed25=true}}}}));
+ out.push(["PDF extraction is page-labeled, bounded and disables evaluation",pdf25.text.includes("Sample paragraph")&&pdf25.text.includes("No extractable text")&&opts25.isEvalSupported===false&&destroyed25]);
+ let malformed25=false;try{await c25PdfExtract({name:"bad.pdf",size:8,arrayBuffer:async()=>new TextEncoder().encode("bad file").buffer},async()=>{throw Error("unexpected loader")})}catch(e){malformed25=/Invalid PDF header/.test(e.message)}
+ out.push(["malformed PDF blocked before parser load",malformed25]);
+ const csv25=c25CSV('Name,Amount,Note\r\n"A, B",10,"First\nline"\r\nC,20,"Quoted ""text"""'),stats25=c25CSVStats(csv25);
+ out.push(["CSV parses quoted separators, embedded newlines and doubled quotes",csv25[1][0]==="A, B"&&csv25[1][2]==="First\nline"&&csv25[2][2]==='Quoted "text"'&&stats25[1].sum===30&&stats25[1].average===15&&!stats25[0].numeric]);
+ let broken25=false;try{c25CSV('Name,Amount\nA,1,2')}catch{broken25=true}
+ out.push(["inconsistent spreadsheet rows rejected",broken25&&c25CSVStats([["Value"],[""],["=2+2"]])[0].numeric===false]);
+ out.push(["navigation destination encoded without executing a URL",c25MapLink("Park & ride")==="https://maps.apple.com/?q=Park%20%26%20ride"]);
+ await command("Switch to calm voice");
+ out.push(["spoken style changes affect saved local settings",cx().voiceStyle==="calm"&&S.chat.at(-1).text.includes("Switched to calm")]);
+ const encrypted25=JSON.parse(localStorage.getItem(K)),decoded25=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(encrypted25.iv)},key,unb(encrypted25.data))));
+ out.push(["scheduled topics persist encrypted and invalid schedules rejected",decoded25.compass.completion.researchJobs.length===1&&c25ValidData(decoded25)&&!c25ValidData({compass:{completion:{researchJobs:[{}]}}})]);
+ out.push(["completion panels render",assistant().includes("Memory conflict review")&&assistant().includes("PDF text reading")&&assistant().includes("CSV analysis")&&czAutomation().includes("Scheduled public research")&&czHealth().includes("Adaptive training draft")&&goals().includes("Goal review and next steps")&&settings().includes("Backup recovery drill")]);
  return out;
 })();
 `)(()=>true);
