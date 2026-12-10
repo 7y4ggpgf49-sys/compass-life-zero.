@@ -236,3 +236,50 @@ document.addEventListener("click",async e=>{
  case "checks":{const r=await c23SelfCheck();if(S===st){c23Checks=r;render()}break}
  }}catch(err){if(S===st)toast(String(err.message||"Action failed").slice(0,180))}
 });
+
+
+/* Read-only personal briefing and voice diagnostics for the web release. */
+function c23VoiceCapabilities(n=typeof navigator==="undefined"?{}:navigator,w=typeof window==="undefined"?{}:window){
+ return {recognition:!!(w.SpeechRecognition||w.webkitSpeechRecognition),playback:!!w.speechSynthesis,microphone:typeof n.mediaDevices?.getUserMedia==="function",secure:typeof isSecureContext==="boolean"?isSecureContext:null,installed:n.standalone===true||(typeof matchMedia==="function"&&matchMedia("(display-mode: standalone)").matches)}
+}
+function c23VoicePanel(){
+ const a=c23VoiceCapabilities();
+ return '<div class="card"><h2>Voice readiness</h2><p>'+esc(Object.entries(a).map(([k,v])=>k+": "+(v===null?"unknown":v?"available":"not detected")).join(" · "))+'</p><small>Browser feature detection only, not a microphone permission or device playback test. Voice runs while unlocked and visible. Background voice and reliable simultaneous speech need native support.</small></div>'
+}
+function c23Brief(){
+ const day=date(),days=czDays(7,day),tasks=S.tasks.filter(t=>!t.done&&t.date<=day).sort((a,b)=>a.date.localeCompare(b.date));
+ const events=cx().events.filter(e=>e.day===day).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
+ const coverage=c23Coverage(S.logs,"water",S.settings.water,days),protein=c23Coverage(S.logs,"meal",S.settings.protein,days),cash=c23Cashflow(S.logs,days);
+ return "Your local briefing for "+day+". "+tasks.length+" open tasks due today or earlier"+(tasks.length?". First: "+tasks.slice(0,3).map(t=>t.title).join("; "):"")+". "+events.length+" local calendar blocks"+(events.length?". First: "+events[0].title+" at "+events[0].time:"")+". Water target reached on "+coverage.met+" of "+coverage.recorded+" logged days. Protein target reached on "+protein.met+" of "+protein.recorded+" logged days. Seven-day recorded net cash flow: "+money(cash.reduce((n,r)=>n+r.income-r.outflow,0))+". Unlogged data and external calendars are not included."
+}
+function c23RuleIntent(raw){
+ const t=c18Text(String(raw)),m=t.match(/^(?:create|add|set) (?:a )?recurring task (?:to )?(.+?) (every day|daily|every week|weekly)$/i);
+ return m?{title:m[1],repeat:/week/i.test(m[2])?"weekly":"daily"}:null
+}
+async function c23LocalReply(raw,reply){
+ const st=S,items=[{role:"you",text:raw},{role:"compass",text:reply}];S.chat.push(...items);
+ try{await persist();if(S===st)render()}catch(e){if(S===st){S.chat=S.chat.filter(v=>!items.includes(v));render()}throw e}
+}
+const c23ReadCmd=command;command=async function(raw){
+ if(!S)return;
+ const st=S,t=c18Text(String(raw)),rule=c23RuleIntent(raw);
+ try{
+  if(rule){if(cmSensitive(rule.title))throw Error("Use the private local form for sensitive information.");
+   const v=c23Rule(rule.title,date(),rule.repeat);
+   await c23LocalChange(x=>{if(x.rules.length>=30||x.rules.some(a=>cmNorm(a.title)===cmNorm(v.title)&&a.start===v.start&&a.repeat===v.repeat))throw Error("Duplicate rule or rule limit reached.");x.rules.push(v)});
+   if(S===st)await c23LocalReply(String(raw),"Recurring rule saved. Open Recurring tasks to review and generate the next 14 days.");return
+  }
+  if(/^(?:list|show)(?: my)? recurring tasks$/i.test(t)){const rows=c23().rules.filter(r=>r.enabled);await c23LocalReply(String(raw),rows.length?"Active recurring task rules: "+rows.map(r=>r.title+" "+r.repeat).join("; "):"No active recurring task rules.");return}
+  if(/^(?:give me |read me |show me )?(?:my )?(?:local briefing|weekly progress briefing|weekly progress report)$/i.test(t)){await c23LocalReply(String(raw),c23Brief());return}
+  return c23ReadCmd(raw)
+ }catch(e){if(S===st)toast(String(e.message||"Local command failed").slice(0,180))}
+};
+const c23VoiceSettings=settings;settings=function(){return c23VoiceSettings()+c23VoicePanel()};
+c15Direct.push(["settings","Voice readiness","microphone browser playback detection","◉","Voice readiness"]);
+function c23ValidReleaseData(v){
+ const x=v?.compass?.releasePlus;if(x===undefined)return true;
+ if(!x||typeof x!=="object"||Array.isArray(x)||!Array.isArray(x.rules)||x.rules.length>30)return false;
+ const ids=new Set();
+ return x.rules.every(r=>r&&typeof r.id==="string"&&r.id.length>0&&r.id.length<=100&&!ids.has(r.id)&&ids.add(r.id)&&typeof r.title==="string"&&r.title.trim().length>0&&r.title.length<=140&&validDay(r.start)&&["daily","weekly"].includes(r.repeat)&&typeof r.enabled==="boolean"&&Array.isArray(r.generated)&&r.generated.length<=90&&r.generated.every(d=>validDay(d)&&d>=r.start)&&new Set(r.generated).size===r.generated.length)
+}
+const c23VaultValidator=czVaultValid;czVaultValid=function(v){return c23VaultValidator(v)&&c23ValidReleaseData(v)};
