@@ -198,9 +198,12 @@ final class CompanionModel: ObservableObject {
 
 struct CompanionView: View {
     @StateObject private var model = CompanionModel()
+    @StateObject private var voice = CompassNativeVoice()
     @Environment(\.scenePhase) private var scenePhase
     @State private var due = Date().addingTimeInterval(3600)
     @State private var confirmCancel = false
+    @State private var voiceApproval = false
+    @State private var voiceMinutes = 0
 
     var body: some View {
         NavigationStack {
@@ -232,6 +235,25 @@ struct CompanionView: View {
                             confirmCancel = true
                         }.disabled(model.busy)
                     }
+                    Section("Local voice") {
+                        Text(voice.status).foregroundStyle(.secondary)
+                        if !voice.transcript.isEmpty { Text(voice.transcript) }
+                        if voice.listening {
+                            Button("Stop listening") { voice.stop() }
+                        } else {
+                            Button("Listen on device") { Task { await voice.listen() } }
+                                .disabled(voice.requesting)
+                        }
+                        Button("Read proposal aloud") { voice.speakReview() }
+                            .disabled(voice.listening || voice.requesting)
+                        if let minutes = voice.proposedMinutes, !voice.listening {
+                            Button("Review check-in in \(minutes) minutes") {
+                                voiceMinutes = minutes
+                                voiceApproval = true
+                            }.disabled(model.busy || voice.requesting)
+                        }
+                        Text("Try “remind me in fifteen minutes.” Speech is limited to a local check-in proposal and requires approval before scheduling. No cloud transcription.")
+                    }
                     Section("Limits") {
                         Text("The companion does not unlock, synchronize or replace the separate encrypted Compass web vault. No background AI, automatic health upload, or CarPlay entitlement is provided.")
                     }
@@ -253,8 +275,20 @@ struct CompanionView: View {
                 Button("Cancel check-ins", role: .destructive) { Task { await model.cancelLocalReminders() } }
                 Button("Keep check-ins", role: .cancel) {}
             }
+            .confirmationDialog("Schedule local voice check-in?", isPresented: $voiceApproval) {
+                Button("Schedule in \(voiceMinutes) minutes") {
+                    guard model.unlocked, (1...1440).contains(voiceMinutes) else { return }
+                    let planned = Date().addingTimeInterval(Double(voiceMinutes) * 60 + 2)
+                    voice.stop(clear: true)
+                    Task { await model.scheduleReminder(planned) }
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+            .onChange(of: model.unlocked) { _, unlocked in
+                if !unlocked { voice.stop(clear: true); voiceApproval = false }
+            }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .background { model.lock() }
+                if phase == .background { voice.stop(clear: true); model.lock() }
             }
         }
     }
