@@ -1,0 +1,268 @@
+import SwiftUI
+import LocalAuthentication
+import HealthKit
+import UserNotifications
+import UniformTypeIdentifiers
+
+// Native companion for the existing Compass web app.
+// No account credentials, web-vault key or health data leave the device automatically.
+private let compassURL = URL(string: "https://7y4ggpgf49-sys.github.io/compass-life-zero./")!
+
+struct HealthDay: Codable {
+    let date: String
+    var steps: Double?
+    var activeEnergyKcal: Double?
+    var exerciseMinutes: Double?
+}
+struct HealthExport: Codable {
+    let version: Int = 1
+    let days: [HealthDay]
+}
+struct HealthFile: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    var bytes: Data
+    init(bytes: Data) { self.bytes = bytes }
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        bytes = data
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: bytes)
+    }
+}
+
+@MainActor
+final class CompanionModel: ObservableObject {
+    @Published private(set) var unlocked = false
+    @Published private(set) var busy = false
+    @Published var status = "Unlock this companion with device authentication."
+    @Published var document: HealthFile?
+    @Published var showingExporter = false
+    private let store = HKHealthStore()
+    private var generation = 0
+
+    func lock() {
+        generation += 1
+        unlocked = false
+        document = nil
+        showingExporter = false
+        status = "Companion locked."
+    }
+
+    func authenticate() async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        let ticket = generation
+        let context = LAContext()
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+            status = "Set up a device passcode or biometrics in iPhone Settings."
+            return
+        }
+        do {
+            let accepted = try await context.evaluatePolicy(
+                .deviceOwnerAuthentication,
+                localizedReason: "Unlock your Compass companion")
+            guard ticket == generation else { return }
+            unlocked = accepted
+            status = accepted ? "Companion unlocked. The web vault remains separately protected." : "Authentication was not accepted."
+        } catch {
+            if ticket == generation { status = "Authentication cancelled or unavailable." }
+        }
+    }
+
+    private func quantity(_ id: HKQuantityTypeIdentifier) -> HKQuantityType? {
+        HKObjectType.quantityType(forIdentifier: id)
+    }
+
+    private func dailyTotals(type: HKQuantityType, unit: HKUnit, start: Date, end: Date, calendar: Calendar) async throws -> [Date: Double] {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[Date: Double], Error>) in
+            let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
+            let query = HKStatisticsCollectionQuery(quantityType: type,
+                quantitySamplePredicate: predicate, options: .cumulativeSum,
+                anchorDate: start, intervalComponents: DateComponents(day: 1))
+            query.initialResultsHandler = { _, collection, error in
+                if let error { continuation.resume(throwing: error); return }
+                var values: [Date: Double] = [:]
+                collection?.enumerateStatistics(from: start, to: end) { statistics, _ in
+                    if let sum = statistics.sumQuantity() {
+                        let value = sum.doubleValue(for: unit)
+                        if value.isFinite && value >= 0 {
+                            values[calendar.startOfDay(for: statistics.startDate)] = value
+                        }
+                    }
+                }
+                continuation.resume(returning: values)
+            }
+            store.execute(query)
+        }
+    }
+
+    func prepareHealthExport() async {
+        guard unlocked && !busy else { return }
+        guard HKHealthStore.isHealthDataAvailable(),
+              let steps = quantity(.stepCount),
+              let energy = quantity(.activeEnergyBurned),
+              let exercise = quantity(.appleExerciseTime) else {
+            status = "HealthKit is unavailable on this device."
+            return
+        }
+        busy = true
+        defer { busy = false }
+        let ticket = generation
+        do {
+            try await store.requestAuthorization(toShare: [], read: Set<HKObjectType>([steps, energy, exercise]))
+            guard unlocked && ticket == generation else { return }
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = .current
+            let today = calendar.startOfDay(for: Date())
+            guard let start = calendar.date(byAdding: .day, value: -6, to: today),
+                  let end = calendar.date(byAdding: .day, value: 1, to: today) else {
+                status = "Unable to calculate the export range."
+                return
+            }
+            // Missing/denied read data is not equivalent to zero. Export only observed totals.
+            let stepValues = try await dailyTotals(type: steps, unit: .count(), start: start, end: end, calendar: calendar)
+            let energyValues = try await dailyTotals(type: energy, unit: .kilocalorie(), start: start, end: end, calendar: calendar)
+            let exerciseValues = try await dailyTotals(type: exercise, unit: .minute(), start: start, end: end, calendar: calendar)
+            guard unlocked && ticket == generation else { return }
+            let formatter = DateFormatter()
+            formatter.calendar = calendar
+            formatter.timeZone = calendar.timeZone
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.dateFormat = "yyyy-MM-dd"
+            let days: [HealthDay] = (0..<7).compactMap { offset in
+                guard let day = calendar.date(byAdding: .day, value: offset, to: start) else { return nil }
+                let s = stepValues[day].flatMap { $0 <= 200000 ? $0 : nil }
+                let e = energyValues[day].flatMap { $0 <= 15000 ? $0 : nil }
+                let x = exerciseValues[day].flatMap { $0 <= 1440 ? $0 : nil }
+                guard s != nil || e != nil || x != nil else { return nil }
+                return HealthDay(date: formatter.string(from: day), steps: s, activeEnergyKcal: e, exerciseMinutes: x)
+            }
+            guard !days.isEmpty else {
+                status = "No readable HealthKit records. Check Health permissions or recorded activity."
+                return
+            }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            document = HealthFile(bytes: try encoder.encode(HealthExport(days: days)))
+            status = "Prepared \(days.count) recorded days. Export only to a trusted location; the JSON is not encrypted."
+            showingExporter = true
+        } catch {
+            if ticket == generation { status = "Health export failed. Check permissions and try again." }
+        }
+    }
+
+    func scheduleReminder(_ due: Date) async {
+        guard unlocked && !busy else { return }
+        guard due.timeIntervalSinceNow >= 60, due.timeIntervalSinceNow <= 31 * 86400 else {
+            status = "Choose a time from one minute to 31 days in the future."
+            return
+        }
+        busy = true
+        defer { busy = false }
+        let ticket = generation
+        do {
+            let center = UNUserNotificationCenter.current()
+            let granted = try await center.requestAuthorization(options: [.alert, .sound])
+            guard unlocked && ticket == generation else { return }
+            guard granted else { status = "Notifications are disabled."; return }
+            let content = UNMutableNotificationContent()
+            content.title = "Compass"
+            content.body = "Your scheduled check-in is ready."
+            content.sound = .default
+            let interval = due.timeIntervalSinceNow
+            guard interval >= 1 else { status = "Choose a future time."; return }
+            let request = UNNotificationRequest(identifier: "compass-native-\(UUID().uuidString)",
+                content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false))
+            try await center.add(request)
+            if ticket == generation { status = "Local notification scheduled. Delivery depends on iPhone settings; web reminders are separate." }
+        } catch {
+            if ticket == generation { status = "Unable to schedule the local notification." }
+        }
+    }
+
+    func cancelLocalReminders() async {
+        guard unlocked && !busy else { return }
+        let ticket = generation
+        let center = UNUserNotificationCenter.current()
+        let requests = await center.pendingNotificationRequests()
+        guard unlocked && ticket == generation else { return }
+        center.removePendingNotificationRequests(withIdentifiers: requests.map(\.identifier).filter { $0.hasPrefix("compass-native-") })
+        status = "Pending native Compass notifications removed."
+    }
+}
+
+struct CompanionView: View {
+    @StateObject private var model = CompanionModel()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var due = Date().addingTimeInterval(3600)
+    @State private var confirmCancel = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Private companion") {
+                    Text(model.status).foregroundStyle(.secondary)
+                    if model.unlocked {
+                        Button("Lock companion") { model.lock() }
+                        Link("Open Compass web app", destination: compassURL)
+                    } else {
+                        Button("Unlock with Face ID or passcode") {
+                            Task { await model.authenticate() }
+                        }.disabled(model.busy)
+                    }
+                }
+                if model.unlocked {
+                    Section("Apple Health") {
+                        Text("Read-only, seven-day export. Import the JSON in Compass → Apple Health import.")
+                        Button("Prepare HealthKit export") {
+                            Task { await model.prepareHealthExport() }
+                        }.disabled(model.busy)
+                    }
+                    Section("On-device notifications") {
+                        DatePicker("Check-in", selection: $due, in: Date()...)
+                        Button("Schedule local check-in") {
+                            Task { await model.scheduleReminder(due) }
+                        }.disabled(model.busy)
+                        Button("Cancel pending native check-ins", role: .destructive) {
+                            confirmCancel = true
+                        }.disabled(model.busy)
+                    }
+                    Section("Limits") {
+                        Text("The companion does not unlock, synchronize or replace the separate encrypted Compass web vault. No background AI, automatic health upload, or CarPlay entitlement is provided.")
+                    }
+                }
+            }
+            .navigationTitle("Compass")
+            .tint(Color(red: 0.75, green: 0.57, blue: 0.22))
+            .preferredColorScheme(.dark)
+            .fileExporter(isPresented: $model.showingExporter, document: model.document, contentType: .json, defaultFilename: "compass-health.json") { result in
+                model.document = nil
+                if model.unlocked {
+                    switch result {
+                    case .success: model.status = "Export saved. Import the file in Compass and delete the unencrypted copy when no longer needed."
+                    case .failure: model.status = "Export cancelled or failed."
+                    }
+                }
+            }
+            .confirmationDialog("Cancel all pending native Compass check-ins?", isPresented: $confirmCancel) {
+                Button("Cancel check-ins", role: .destructive) { Task { await model.cancelLocalReminders() } }
+                Button("Keep check-ins", role: .cancel) {}
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { model.lock() }
+            }
+        }
+    }
+}
+
+@main
+struct CompassCompanionApp: App {
+    var body: some Scene {
+        WindowGroup { CompanionView() }
+    }
+}
