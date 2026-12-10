@@ -1,7 +1,8 @@
 // Bounded text retries, no alternate paid provider, no raw provider errors.
 const fail=(message,status,providerStatus=null)=>Object.assign(Error(message),{status,providerStatus});
 export function normalizeMessages(messages){
- const system=messages.filter(m=>m?.role==="system").slice(0,1).map(m=>({role:"system",content:String(m.content).slice(0,6000)})),rows=[];
+ if(!Array.isArray(messages))return [];
+ const system=messages.filter(m=>m?.role==="system"&&typeof m.content==="string"&&m.content.trim()).slice(0,1).map(m=>({role:"system",content:m.content.slice(0,6000)})),rows=[];
  for(const m of messages.filter(m=>m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"&&m.content.trim()).slice(-9)){
   const content=m.content.trim().slice(0,2000);
   if(!rows.length&&m.role==="assistant")continue;
@@ -29,8 +30,8 @@ export async function groqChat({apiKey,messages,model="openai/gpt-oss-20b",fetch
    }
    throw fail("Groq rejected the request (provider HTTP "+r.status+").",502,r.status);
   }
-  let data;try{data=await r.json()}catch{throw fail("Groq returned an unreadable response.",502)}
-  const answer=data.choices?.[0]?.message?.content;
+  let data;try{data=await r.json()}catch{onStatus({state:"invalid-response",status:r.status||200,attempt:attempt+1});if(!attempt){await onRetry();continue}throw fail("Groq returned an unreadable response.",502)}
+  const answer=data?.choices?.[0]?.message?.content;
   if(typeof answer==="string"&&answer.trim()){onStatus({state:"ok",status:200,attempt:attempt+1});return {answer:answer.slice(0,12000),sources:[]}}
   onStatus({state:"empty",status:200,attempt:attempt+1});
   if(!attempt){await onRetry();continue}
