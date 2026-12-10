@@ -274,7 +274,7 @@ return (async()=>{
  out.push(["training drafts reduce duration when recorded effort is high",high25.length===4&&high25.every(r=>r.minutes<=35)&&new Set(high25.map(r=>r.day)).size===4&&c25TrainingDraft([],"2027-01-01",2,90).every(r=>r.minutes===30)]);
  let destroyed25=false,opts25=null;
  const pdf25=await c25PdfExtract({name:"sample.pdf",size:8,arrayBuffer:async()=>new TextEncoder().encode("%PDF-1.4").buffer},async()=>({GlobalWorkerOptions:{},getDocument(o){opts25=o;return {promise:Promise.resolve({numPages:2,getPage:async i=>({getTextContent:async()=>({items:i===1?[{str:"Sample paragraph",hasEOL:true}]:[]}),cleanup(){}})}),destroy:async()=>{destroyed25=true}}}}));
- out.push(["PDF extraction is page-labeled, bounded and disables evaluation",pdf25.text.includes("Sample paragraph")&&pdf25.text.includes("No extractable text")&&opts25.isEvalSupported===false&&destroyed25]);
+ out.push(["PDF extraction is page-labeled, bounded and disables evaluation",pdf25.text.includes("Sample paragraph")&&pdf25.text.includes("No extractable text")&&opts25.isEvalSupported===false&&opts25.standardFontDataUrl==="https://example.com/vendor/pdfjs/standard_fonts/"&&destroyed25]);
  let malformed25=false;try{await c25PdfExtract({name:"bad.pdf",size:8,arrayBuffer:async()=>new TextEncoder().encode("bad file").buffer},async()=>{throw Error("unexpected loader")})}catch(e){malformed25=/Invalid PDF header/.test(e.message)}
  out.push(["malformed PDF blocked before parser load",malformed25]);
  const csv25=c25CSV('Name,Amount,Note\r\n"A, B",10,"First\nline"\r\nC,20,"Quoted ""text"""'),stats25=c25CSVStats(csv25);
