@@ -323,6 +323,16 @@ return (async()=>{
  out.push(["public research intent excludes personal requests",c28ResearchIntent("Research solar eclipses")==="solar eclipses"&&c28ResearchIntent("Look up my account")===null]);
  out.push(["source coverage avoids false verification",c28Evidence({sources:[{title:"A",url:"https://example.org/a"},{title:"B",url:"https://example.org/b"},{title:"unsafe",url:"javascript:alert(1)"}]}).domains.length===1&&c28Evidence({sources:[]}).assessment==="Limited source coverage"]);
  out.push(["server queue and diagnostics panels render",czAutomation().includes("Server research queue")&&czAutomation().includes("Next priorities")&&cash().includes("Savings target projection")&&settings().includes("Backend health and performance")]);
+ const pdf29=[...Array(3)].flatMap((_,i)=>[{str:"Item "+i,transform:[10,0,0,10,20,100-i*20],width:40},{str:String(i+1),transform:[10,0,0,10,150,100-i*20],width:10}]);
+ const aligned29=c29AlignedRows(pdf29);
+ out.push(["PDF candidate groups aligned rows into columns",aligned29.length===1&&aligned29[0].columns===2&&aligned29[0].rows[2].join(",")==="Item 2,3"&&c29AlignedRows(pdf29.slice(0,4)).length===0]);
+ out.push(["spreadsheet column references stay bounded",c29ColumnIndex("A1")===0&&c29ColumnIndex("AN250")===39&&c29ColumnIndex("AO1")===-1&&c29ColumnIndex("A0")===-1]);
+ const stat29=c29SheetStats([[{numeric:true,value:2,formula:false,cached:true}],[{numeric:true,value:6,formula:true,cached:true}],[],[{numeric:false,value:null,formula:true,cached:false}]]).at(0);
+ out.push(["Excel statistics distinguish missing and cached formula cells",stat29.sum===8&&stat29.mean===4&&stat29.median===4&&stat29.numeric===2&&stat29.missing===1&&stat29.formulaMissing===1&&stat29.formulaCached===1]);
+ out.push(["document tags deduplicate and filter locally",c29Tags("Work, work, bills").join(",")==="work,bills"&&c29TagDocs([{id:"a",tags:["work"]},{id:"b"}],"work").length===1]);
+ let invalid29=false;try{c29Tags("<script>")}catch{invalid29=true}
+ out.push(["malformed tags rejected",invalid29]);
+ out.push(["structured document tools render",assistant().includes("PDF aligned-text table candidates")&&assistant().includes("Excel column statistics")&&assistant().includes("Document tags")]);
  return out;
 })();
 `)(()=>true);
