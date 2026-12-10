@@ -740,3 +740,98 @@ document.addEventListener("click",async e=>{
   await c25Change(x=>{x.autoCategories=!on});if(S===st&&!on)void c26AutoTick()
  }}catch(err){if(S===st)toast(String(err.message||"Automation not saved").slice(0,180))}
 });
+
+
+/* Local planning improvements: explicit inputs, bounded computation, no account transfers. */
+let c27Debt=null;
+function c27Debts(rows,extra,method){
+ if(!Array.isArray(rows)||!rows.length||rows.length>20||!Number.isFinite(extra)||extra<0||extra>1000000||!["avalanche","snowball"].includes(method))throw Error("Invalid debt scenario.");
+ const debts=rows.map((r,i)=>{
+  if(![r.balance,r.apr,r.minimum].every(Number.isFinite)||r.balance<.01||r.balance>1000000||r.apr<0||r.apr>100||r.minimum<.01||r.minimum>1000000)throw Error("Check balances, APRs and minimum payments.");
+  return {i,name:String(r.name||"Debt "+(i+1)).slice(0,80),balance:Math.round(r.balance*100),apr:r.apr,minimum:Math.round(r.minimum*100)}
+ });
+ const budget=debts.reduce((n,r)=>n+r.minimum,Math.round(extra*100)),initial=debts.reduce((n,r)=>n+r.balance,0),order=[];
+ let interest=0,paid=0;
+ for(let month=1;month<=600;month++){
+  let available=budget;
+  for(const d of debts.filter(r=>r.balance>0)){const charge=Math.round(d.balance*d.apr/1200);d.balance+=charge;interest+=charge;const p=Math.min(d.minimum,d.balance);d.balance-=p;available-=p;paid+=p;if(!d.balance)order.push({name:d.name,month})}
+  const remaining=debts.filter(r=>r.balance>0).sort((a,b)=>method==="avalanche"?b.apr-a.apr||a.balance-b.balance||a.i-b.i:a.balance-b.balance||b.apr-a.apr||a.i-b.i);
+  for(const d of remaining){const p=Math.min(available,d.balance);d.balance-=p;available-=p;paid+=p;if(!d.balance)order.push({name:d.name,month});if(!available)break}
+  if(debts.every(d=>d.balance===0))return {months:month,interest:interest/100,paid:paid/100,budget:budget/100,order,initial:initial/100};
+  if(debts.some(d=>d.balance>1e13))break;
+ }
+ return {months:null,interest:null,paid:null,budget:budget/100,order,initial:initial/100}
+}
+function c27DebtPanel(){
+ return '<div class="card"><h2>Multiple-debt payoff comparison</h2><p>Compare highest-interest-first and smallest-balance-first using a fixed total monthly payment. Assumes fixed APR, monthly interest and no fees or new charges.</p><button data-c27="debts">Compare payoff strategies</button>'+(c27Debt?'<p style="white-space:pre-wrap">'+esc(c27Debt)+'</p>':'')+'</div>'
+}
+function c27BillDraft(bills,reminders,today,lead=3,time="09:00"){
+ if(!validDay(today)||!Number.isInteger(lead)||lead<0||lead>14||!c7Time(time))throw Error("Invalid reminder settings.");
+ const next=c7DayOffset(today,30);
+ return bills.filter(b=>b&&!b.paid&&validDay(b.date)&&b.date>=today&&b.date<=next&&typeof b.id==="string"&&typeof b.title==="string").slice(0,100).map(b=>({billId:b.id,title:("Bill due: "+b.title).slice(0,140),day:[today,c7DayOffset(b.date,-lead)].sort().at(-1),time,repeat:"once",enabled:true})).filter(b=>!reminders.some(r=>r.billId===b.billId||r.day===b.day&&cmNorm(r.title)===cmNorm(b.title))).slice(0,20)
+}
+function c27BillPanel(){return '<div class="card"><h2>Bill reminder generator</h2><p>Preview up to 20 local reminders for unpaid bills due within 30 days. No payments or background notifications are sent.</p><button data-c27="bills">Review reminders</button></div>'}
+async function c27SaveBills(lead,time){
+ if(!c24Ready()||c25Busy||c26Busy)throw Error("Finish the current operation first.");
+ const st=S,rows=c27BillDraft(S.bills,cz().reminders,date(),lead,time);
+ if(!rows.length)throw Error("No new reminders needed.");
+ if(!confirm("Save these local reminders?\n"+rows.map(r=>r.day+" "+r.time+" "+r.title).join("\n")))return;
+ const old=cz().reminders,latest=c27BillDraft(S.bills,old,date(),lead,time);
+ if(JSON.stringify(rows)!==JSON.stringify(latest))throw Error("Bills changed. Preview again.");
+ c22Busy=true;
+ try{cz().reminders=[...old,...rows.map(r=>({id:uid(),...r}))];await persist();if(S===st){render();toast(rows.length+" bill reminders saved.")}}
+ catch(e){if(S===st){cz().reminders=old;render()}throw e}finally{c22Busy=false}
+}
+function c27StrengthReview(sets,today){
+ const start=c7DayOffset(today,-27),groups=new Map();
+ for(const r of sets){if(!r||!validDay(r.day)||r.day<start||r.day>today||typeof r.exercise!=="string"||!r.exercise.trim()||!Number.isFinite(r.weight)||r.weight<0||!Number.isFinite(r.reps)||r.reps<=0)continue;
+  const k=cmNorm(r.exercise),a=groups.get(k)||[];a.push(r);groups.set(k,a)
+ }
+ return [...groups.values()].map(a=>{
+  const sorted=a.slice().sort((x,y)=>x.day.localeCompare(y.day)||String(x.created||"").localeCompare(String(y.created||"")));
+  const first=sorted[0],last=sorted.at(-1),best=sorted.reduce((x,y)=>y.weight>x.weight||y.weight===x.weight&&y.reps>x.reps?y:x);
+  return {exercise:last.exercise,sets:a.length,days:new Set(a.map(r=>r.day)).size,first:{weight:first.weight,reps:first.reps},last:{weight:last.weight,reps:last.reps},best:{weight:best.weight,reps:best.reps}}
+ }).sort((a,b)=>b.days-a.days||a.exercise.localeCompare(b.exercise)).slice(0,30)
+}
+function c27StrengthPanel(){return '<div class="card"><h2>Strength progression</h2><p>Compare the first and last recorded sets and the highest recorded load over 28 days. Different rep counts or exercise variations are not equivalent strength tests.</p>'+cxList(c27StrengthReview(c5().sets,date()),r=>'<div class="list"><strong>'+esc(r.exercise)+'</strong><p>'+esc(r.days+" days · "+r.sets+" sets · first "+r.first.weight+" × "+r.first.reps+" · last "+r.last.weight+" × "+r.last.reps+" · highest load "+r.best.weight+" × "+r.best.reps)+'</p></div>','No strength sets recorded in this period.')+'</div>'}
+function c27Fact(raw){
+ const t=c14Text(raw).replace(/^remember (?:that )?/i,""),m=t.match(/^my (preferred name|nickname|job title|employer|work schedule|home city|current city|training goal|preferred language|preferred response style) (?:is|are) (.{1,150})$/i);
+ return c25Favorite(raw)||(m&&!cmSensitive(t)&&!String(raw).includes("?")?{key:cmNorm(m[1]),text:t}:null)
+}
+function c27Groups(rows){
+ const groups=new Map();for(const r of rows){const f=r&&c27Fact(r.text);if(!f||typeof r.id!=="string")continue;const a=groups.get(f.key)||[];a.push(r);groups.set(f.key,a)}
+ return [...groups].filter(([,a])=>new Set(a.map(r=>cmNorm(r.text))).size>1)
+}
+function c27Resolution(rows,selected,expected){
+ const keep=rows.find(r=>r.id===selected),f=keep&&c27Fact(keep.text);if(!f)throw Error("Memory changed.");
+ const current=rows.filter(r=>c27Fact(r.text)?.key===f.key);
+ if(current.length!==expected.length||current.some(r=>!expected.some(e=>e.id===r.id&&e.text===r.text)))throw Error("Memory changed. Review again.");
+ const archived=current.filter(r=>r.id!==selected),ids=new Set(archived.map(r=>r.id));
+ return {active:rows.filter(r=>!ids.has(r.id)),archived}
+}
+const c27Recall=c14Recall;c14Recall=function(q,rows){const k=cmNorm(q).replace(/^(?:my|the)\s+/,""),g=c27Groups(rows).find(([key])=>key===k);return g?g[1].slice(-5):c27Recall(q,rows)};
+function c27MemoryPanel(){
+ return '<div class="card"><h2>Extended memory review</h2><p>Review conflicting saved names, work details, goals and preferences. Older entries move to the existing reversible memory archive rather than being deleted.</p>'+cxList(c27Groups(cx().memories),([k,rows])=>'<div class="list"><h3>'+esc(k)+'</h3>'+rows.map(r=>'<p>'+esc(r.text)+' <button data-c27="resolve" data-id="'+esc(r.id)+'">Keep and archive alternatives</button></p>').join("")+'</div>','No conflicting supported statements.')+'</div>'
+}
+async function c27Archive(id,expected){
+ if(!c24Ready()||c25Busy||c26Busy)throw Error("Finish the current operation first.");
+ const st=S,old=cx().memories,archive=c18().archive,plan=c27Resolution(old,id,expected);
+ if(archive.length+plan.archived.length>500)throw Error("Archive full. Export a backup first.");
+ c22Busy=true;try{cx().memories=plan.active;c18().archive=[...archive,...plan.archived];await persist();if(S===st)render()}
+ catch(e){if(S===st){cx().memories=old;c18().archive=archive;render()}throw e}finally{c22Busy=false}
+}
+const c27Cash=cash;cash=function(){return c27Cash()+c27DebtPanel()+c27BillPanel()};
+const c27Health=czHealth;czHealth=function(){return c27Health()+c27StrengthPanel()};
+const c27Mem=cxMemory;cxMemory=function(){return c27Mem()+c27MemoryPanel()};
+const c27Tools=c15AssistantTools;c15AssistantTools=function(){return c27Tools()+c27MemoryPanel()};
+const c27Disconnect=c8Disconnect;c8Disconnect=function(){c27Debt=null;return c27Disconnect()};
+c15Direct.push(["money","Multiple-debt payoff comparison","avalanche snowball debt","$","Multiple-debt payoff comparison"],["money","Bill reminder generator","due unpaid bills","!","Bill reminder generator"],["healthplus","Strength progression","sets lifting weight reps","+","Strength progression"],["memory","Extended memory review","conflicts archive correction","▤","Extended memory review"]);
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-c27]");if(!b||!S)return;const st=S;
+ try{switch(b.dataset.c27){
+ case "debts":form("Compare debt strategies",'<label>One debt per line: name, balance, APR %, monthly minimum<textarea name="debts" required maxlength="4000" placeholder="Card, 1000, 20, 50"></textarea></label>'+field("Extra monthly payment ($)","extra","number",0,"required min='0' step='.01'"),async d=>{if(S!==st)return;const rows=String(d.get("debts")).trim().split(/\n/).map(l=>{const p=l.split(",").map(v=>v.trim());if(p.length!==4||p.some(v=>!v))throw Error("Enter four fields on each line.");return {name:p[0],balance:Number(p[1]),apr:Number(p[2]),minimum:Number(p[3])}}),extra=Number(d.get("extra")),fmt=v=>v.months===null?"Not paid off within 50-year model":v.months+" months · "+money(v.interest)+" interest · "+money(v.paid)+" total\nPayoff order: "+v.order.map(r=>r.name+" (month "+r.month+")").join(", ");
+ const a=c27Debts(rows,extra,"avalanche"),s=c27Debts(rows,extra,"snowball");c27Debt="Monthly budget: "+money(a.budget)+"\nAvalanche: "+fmt(a)+"\nSnowball: "+fmt(s);render()});break;
+ case "bills":form("Bill reminder preview",field("Days before due","lead","number",3,"required min='0' max='14' step='1'")+field("Local reminder time","time","time","09:00","required"),async d=>{if(S===st)await c27SaveBills(Number(d.get("lead")),String(d.get("time")))});break;
+ case "resolve":{const g=c27Groups(cx().memories).find(([,rows])=>rows.some(r=>r.id===b.dataset.id));if(!g)break;const expected=g[1].map(r=>({id:r.id,text:r.text}));if(confirm("Keep selected statement and archive the alternatives?"))await c27Archive(b.dataset.id,expected);break}
+ }}catch(err){if(S===st)toast(String(err.message||"Operation failed").slice(0,180))}
+});
