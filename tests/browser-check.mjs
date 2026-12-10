@@ -208,6 +208,25 @@ return (async()=>{
  out.push(["integration status distinguishes configuration from connection",c22Readiness({freeBackup:true},null).every(v=>v[1]===false)&&c22Readiness({freeBackup:true},{}).find(v=>v[0]==="Free backup")[1]===true]);
  out.push(["operations panels render",assistant().includes("Dependent workflows")&&assistant().includes("Encrypted text library")&&cash().includes("Savings and recurring costs")&&czHealth().includes("Weekly personal review")&&settings().includes("Integration readiness")]);
  out.push(["news access uses research permission",c18Scope("/live/news")==="research"]);
+ const sampleDay="2027-01-01",rule23=c23Rule("Weekly sample",sampleDay,"weekly"),fixtureTasks=[];
+ const generated23=c23Generate(rule23,sampleDay,fixtureTasks);
+ out.push(["weekly task generation is bounded and idempotent",generated23.map(r=>r.date).join(",")==="2027-01-01,2027-01-08"&&c23Generate(rule23,sampleDay,fixtureTasks).length===0]);
+ const blocked23=c23Rule("Daily sample",sampleDay,"daily");blocked23.enabled=false;
+ out.push(["paused recurrence produces no tasks",c23Occurrences(blocked23,sampleDay).length===0]);
+ const duplicate23=c23Rule("Existing sample",sampleDay,"daily"),existing23=[{title:"Existing sample",date:sampleDay}];
+ out.push(["recurrence does not duplicate an existing task",c23Generate(duplicate23,sampleDay,existing23).length===13&&existing23.filter(t=>t.date===sampleDay).length===1]);
+ await c23LocalChange(x=>x.rules.push(rule23));
+ const envelope23=JSON.parse(localStorage.getItem(K)),vault23=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(envelope23.iv)},key,unb(envelope23.data))));
+ out.push(["recurrence rules persist in encrypted vault",vault23.compass.releasePlus.rules[0].generated.length===2]);
+ const persist23=persist,tasks23=S.tasks.length;persist=async()=>{throw Error("test failure")};
+ let rolled23=false;try{await c23LocalChange(x=>{const r=c23Rule("Rollback sample",sampleDay,"daily");x.rules.push(r);c23Generate(r,sampleDay,S.tasks)})}catch{rolled23=true}finally{persist=persist23}
+ out.push(["recurring task transaction rolls back failed save",rolled23&&S.tasks.length===tasks23&&c23().rules.length===1]);
+ const apiCalls23=[],reply23=await c23PublicLookup("solar eclipses",{fetcher:async(url,options)=>{apiCalls23.push([url,options]);if(url.includes("wikipedia.org"))return {ok:true,json:async()=>({query:{search:[{pageid:123,title:"Solar eclipse",snippet:"<span>Example</span>"}]}})};return {ok:false,status:429}}});
+ out.push(["free research returns citations and labels provider failure",reply23.sources.length===1&&reply23.sources[0].url==="https://en.wikipedia.org/?curid=123"&&reply23.providers[1].status==="unavailable"&&reply23.answer.includes("not independently verified")&&apiCalls23.every(r=>r[1].credentials==="omit"&&r[1].redirect==="error")]);
+ let privateBlocked23=false;try{await c23PublicLookup("password: example",{fetcher:async()=>{throw Error("must not be called")}})}catch(e){privateBlocked23=/non-sensitive/.test(e.message)}
+ out.push(["public lookup blocks sensitive query before network",privateBlocked23]);
+ out.push(["release synthetic checks pass",(await c23SelfCheck()).every(r=>r.ok)]);
+ out.push(["new release screens render",assistant().includes("Free public research")&&czAutomation().includes("Recurring tasks")&&czHealth().includes("Weekly target coverage")&&cash().includes("Seven-day recorded cash flow")&&settings().includes("Release verification")]);
  return out;
 })();
 `)(()=>true);
