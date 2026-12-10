@@ -283,3 +283,158 @@ function c23ValidReleaseData(v){
  return x.rules.every(r=>r&&typeof r.id==="string"&&r.id.length>0&&r.id.length<=100&&!ids.has(r.id)&&ids.add(r.id)&&typeof r.title==="string"&&r.title.trim().length>0&&r.title.length<=140&&validDay(r.start)&&["daily","weekly"].includes(r.repeat)&&typeof r.enabled==="boolean"&&Array.isArray(r.generated)&&r.generated.length<=90&&r.generated.every(d=>validDay(d)&&d>=r.start)&&new Set(r.generated).size===r.generated.length)
 }
 const c23VaultValidator=czVaultValid;czVaultValid=function(v){return c23VaultValidator(v)&&c23ValidReleaseData(v)};
+
+
+/* Compass 1.7 independent tools. Local, approval-gated writes; no external account access. */
+const c24Version="1.7";
+let c24Busy=false,c24DebtResult=null,c24VoiceRetries=0,c24VoiceLast=0;
+function c24(){const x=cx().independentTools??={};x.reports??=[];x.researchReviews??=[];x.autoReports??=false;x.feedback??=[];return x}
+function c24Ready(){return !!S&&c22Idle()&&!c23Busy&&!c24Busy&&!c7Rotating&&!c7Conflict}
+async function c24Change(fn){
+ if(!c24Ready())throw Error("Finish the current operation first.");
+ const st=S,before=JSON.stringify(c24()),memories=cx().memories.slice(),oldTasks=S.tasks.slice();
+ c24Busy=true;c22Busy=true;
+ try{const result=fn(c24());await persist();if(S===st)render();return result}
+ catch(e){if(S===st){cx().independentTools=JSON.parse(before);cx().memories=memories;S.tasks=oldTasks;render()}throw e}
+ finally{c24Busy=false;c22Busy=false}
+}
+function c24ResearchRows(research){
+ return research.filter(r=>r&&r.status==="Complete"&&typeof r.id==="string").slice(-20).reverse().map(r=>({id:r.id,question:String(r.question||"").slice(0,300),sources:c11Sources(r.sources).filter(v=>{try{const u=new URL(v.url);return u.protocol==="https:"&&!u.username&&!u.password}catch{return false}})}))
+}
+function c24Review(r,claim,verdict,links){
+ const text=c11Title(claim,350),allowed=new Set(r.sources.map(s=>s.url)),selected=[...new Set(links)];
+ if(!["Unverified","Supported by reviewed sources","Conflicting sources"].includes(verdict)||!selected.length||selected.some(url=>!allowed.has(url)))throw Error("Select source links from this research record.");
+ if(verdict!=="Unverified"&&new Set(selected.map(url=>new URL(url).hostname)).size<2)throw Error("Review at least two distinct source domains for this label.");
+ return {id:uid(),researchId:r.id,question:r.question,claim:text,verdict,links:selected,day:date()}
+}
+function c24ResearchPanel(){
+ const rows=c24ResearchRows(c11().research),reviews=c24().researchReviews;
+ return '<div class="card"><h2>Evidence review</h2><p>Compare cited sources and record your own assessment. Different domains are not proof of independence. Compass never labels uninspected source snippets as verified facts.</p>'+cxList(rows,r=>'<div class="list"><h3>'+esc(r.question)+'</h3>'+r.sources.map(s=>'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(s.url)+'">'+esc(s.title)+'</a></p>').join("")+'<button data-c24="review" data-id="'+esc(r.id)+'">Record source review</button></div>','No completed research yet.')+cxList(reviews.slice(-10).reverse(),r=>'<div class="list"><strong>'+esc(r.verdict)+'</strong><p>'+esc(r.claim)+'</p><small>'+esc(r.day+" · "+r.links.length+" cited links")+'</small><p>'+r.links.map(u=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(u)+'">'+esc(new URL(u).hostname)+'</a>').join(" · ")+'</p><button data-c24="rememberReview" data-id="'+esc(r.id)+'">Save cited note to memory</button></div>','No assessments saved.')+'</div>'
+}
+function c24Reschedule(tasks,today,target){
+ if(!validDay(today)||!validDay(target)||target<today||target>c7DayOffset(today,30))throw Error("Choose a date within the next 30 days.");
+ return tasks.filter(t=>!t.done&&t.date<today).slice(0,20).filter(t=>!tasks.some(v=>v.id!==t.id&&!v.done&&v.date===target&&cmNorm(v.title)===cmNorm(t.title))).map(t=>({id:t.id,title:t.title,from:t.date,to:target}))
+}
+function c24ApplyReschedule(tasks,plan){
+ const ids=new Set();for(const p of plan){const current=tasks.find(t=>t.id===p.id);if(ids.has(p.id)||!current||current.done||current.date!==p.from||current.title!==p.title||!validDay(p.to)||tasks.some(t=>t.id!==p.id&&!t.done&&t.date===p.to&&cmNorm(t.title)===cmNorm(p.title)))throw Error("Task list changed; create another preview.");ids.add(p.id)}
+ const keys=new Set();for(const p of plan){const k=p.to+"|"+cmNorm(p.title);if(keys.has(k))throw Error("Preview would create duplicate tasks. Reschedule individually.");keys.add(k)}
+ return tasks.map(t=>ids.has(t.id)?{...t,date:plan.find(p=>p.id===t.id).to}:t)
+}
+function c24PlanPanel(){
+ const n=S.tasks.filter(t=>!t.done&&t.date<date()).length;
+ return '<div class="card"><h2>Overdue task recovery</h2><p>'+n+' unfinished past-due tasks. Preview a new due date for up to 20 records. Linked task IDs remain unchanged; no events, reminders or external calendar entries are modified.</p><button data-c24="reschedule">Preview overdue task reschedule</button></div>'
+}
+function c24DebtPlan(balance,apr,payment,extra=0){
+ if(![balance,apr,payment,extra].every(Number.isFinite)||balance<=0||balance>100000000||apr<0||apr>100||payment<=0||payment>100000000||extra<0||extra>100000000)throw Error("Enter a positive balance and payment, and an APR from 0 to 100.");
+ let cents=Math.round(balance*100),interest=0,paid=0;const monthly=apr/1200,pay=Math.round((payment+extra)*100);
+ if(pay<=0||cents<=0)throw Error("Use dollar amounts of at least one cent.");
+ for(let month=1;month<=600;month++){const charge=Math.round(cents*monthly),due=cents+charge;if(pay<=charge)return {months:null,interest:null,total:null,reason:"Payment does not exceed monthly interest."};const actual=Math.min(pay,due);interest+=charge;paid+=actual;cents=due-actual;if(cents===0)return {months:month,interest:interest/100,total:paid/100,reason:null}}
+ return {months:null,interest:null,total:null,reason:"Balance remains after the 50-year modeling limit."}
+}
+function c24RecurringCandidates(logs,today){
+ const start=c7DayOffset(today,-120),groups=new Map();
+ for(const l of logs){if(!l||!["expense"].includes(l.type)||!validDay(l.date)||l.date<start||l.date>today||!Number.isFinite(l.amount)||l.amount<=0)continue;const merchant=String(l.note||"").trim();if(!merchant||merchant.length>100||cmSensitive(merchant))continue;
+ const key=cmNorm(merchant);if(!key)continue;const a=groups.get(key)||[];a.push({day:l.date,amount:l.amount,merchant});groups.set(key,a)}
+ const result=[];for(const a of groups.values()){const rows=a.sort((x,y)=>x.day.localeCompare(y.day));if(rows.length<3||new Set(rows.map(x=>x.day)).size!==rows.length)continue;
+ const amounts=rows.map(x=>x.amount),avg=amounts.reduce((n,v)=>n+v,0)/amounts.length;if(amounts.some(v=>Math.abs(v-avg)>Math.max(1,avg*.05)))continue;
+ const gaps=rows.slice(1).map((r,i)=>(Date.parse(r.day)-Date.parse(rows[i].day))/86400000),weekly=gaps.every(v=>v>=6&&v<=8),monthly=gaps.every(v=>v>=27&&v<=33);
+ if(weekly||monthly)result.push({merchant:rows[0].merchant,cycle:weekly?"weekly":"monthly",count:rows.length,amount:Math.round(avg*100)/100,last:rows.at(-1).day})}
+ return result.sort((a,b)=>b.count-a.count||a.merchant.localeCompare(b.merchant)).slice(0,20)
+}
+function c24FinancePanel(){
+ const rows=c24RecurringCandidates(S.logs,date());
+ return '<div class="card"><h2>Debt and recurring expense review</h2><p>Model a fixed-rate debt with your stated monthly payment. Estimates exclude fees and changing rates.</p><button data-c24="debt">Compare extra debt payments</button>'+(c24DebtResult?'<p style="white-space:pre-wrap">'+esc(c24DebtResult)+'</p>':'')+'<h3>Possible recurring expenses</h3><small>Three or more similar recorded amounts with a weekly or monthly interval. Candidates are not verified subscriptions or bills.</small>'+cxList(rows,r=>'<div class="list"><strong>'+esc(r.merchant)+'</strong><p>'+esc(money(r.amount)+" · "+r.cycle+" · "+r.count+" recorded charges")+'</p></div>','No recurring candidates found in the last 120 days.')+'</div>'
+}
+function c24CompareWeeks(logs,today){
+ const current=czDays(7,today),previous=czDays(7,c7DayOffset(today,-7));
+ const metric=(days,type,mode="sum")=>{const data=c23Coverage(logs,type,0,days),rows=data.rows.filter(r=>r.value!==null);if(!rows.length)return {value:null,days:0};const value=rows.reduce((n,r)=>n+r.value,0);return {value:mode==="average"?value/rows.length:value,days:rows.length}};
+ return [["Workout minutes","workout","sum"],["Recorded smoking sessions","smoke","sum"],["Water per logged day","water","average"],["Protein per logged day","meal","average"],["Sleep per logged day","sleep","average"],["Mood per recorded day","mood","last"]].map(([name,type,mode])=>{
+  if(mode==="last"){const mood=days=>{const values=days.map(day=>logs.filter(l=>l.type==="mood"&&l.date===day&&Number.isFinite(l.amount)&&l.amount>=0&&l.amount<=10).at(-1)?.amount).filter(Number.isFinite);return {value:values.length?values.reduce((n,v)=>n+v,0)/values.length:null,days:values.length}};return {name,type,current:mood(current),previous:mood(previous)}}
+  return {name,type,current:metric(current,type,mode),previous:metric(previous,type,mode)}
+ })
+}
+function c24TrendText(r){
+ const fmt=v=>v.value===null?"not logged":Number(v.value.toFixed(1))+" ("+v.days+"/7 days logged)";
+ return r.name+": "+fmt(r.previous)+" → "+fmt(r.current);
+}
+function c24WellnessPanel(){
+ return '<div class="card"><h2>Personal progress trends</h2>'+c24CompareWeeks(S.logs,date()).map(r=>'<div class="list">'+esc(c24TrendText(r))+'</div>').join("")+'<small>Missing records are unknown. A change in logged totals may reflect inconsistent logging rather than a real change. Not a diagnosis or a treatment recommendation.</small></div>'
+}
+function c24GoalReview(goals,today){
+ return goals.filter(g=>Number.isFinite(g.progress)&&Number.isFinite(g.target)&&g.target>0).map(g=>({title:g.title,pct:Math.max(0,Math.min(100,Math.round(g.progress/g.target*100))),remaining:Math.max(0,g.target-g.progress),day:validDay(g.date)?g.date:null,overdue:validDay(g.date)&&g.date<today&&g.progress<g.target})).sort((a,b)=>Number(b.overdue)-Number(a.overdue)||(a.day||"9999").localeCompare(b.day||"9999"))
+}
+function c24Report(period,day=date()){
+ const days=czDays(period==="weekly"?7:1,day),range=new Set(days),rows=c23Cashflow(S.logs,days),incoming=rows.reduce((n,r)=>n+r.income,0),outgoing=rows.reduce((n,r)=>n+r.outflow,0);
+ const open=S.tasks.filter(t=>!t.done&&t.date<=day),due=S.tasks.filter(t=>range.has(t.date)),goals=c24GoalReview(S.goals,day);
+ const body=[(period==="weekly"?"Weekly":"Daily")+" local review · "+days[0]+" to "+day,"Tasks due in period: "+due.length+"; marked complete: "+due.filter(t=>t.done).length+"; outstanding through today: "+open.length,"Recorded income "+money(incoming)+"; outflow "+money(outgoing)+"; net "+money(incoming-outgoing),"Financial totals are local records, not current bank balances.",...goals.slice(0,10).map(g=>"Goal: "+g.title+" · "+g.pct+"%"+(g.overdue?" · overdue":"")),...(period==="weekly"?c24CompareWeeks(S.logs,day).map(c24TrendText):["Water: "+total("water",day)+" recorded oz","Protein: "+total("meal",day)+" recorded g"]),"Unrecorded activity is not included. Review before sharing."].join("\n");
+ return {id:uid(),title:(period==="weekly"?"Weekly":"Daily")+" Compass report",date:day,period,body}
+}
+function c24ReportsPanel(){
+ const x=c24();
+ return '<div class="card"><h2>Local report history</h2><p>Generate daily and weekly reports from recorded tasks, goals, finances and wellness. Automatic snapshots run only while unlocked and visible, with no network use.</p><button data-c24="daily">Generate daily report</button> <button data-c24="weekly">Generate weekly report</button> <button data-c24="auto">'+(x.autoReports?"Disable":"Enable")+' automatic reports</button>'+cxList(x.reports.slice(-8).reverse(),r=>'<div class="list"><h3>'+esc(r.title+" · "+r.date)+'</h3><details><summary>Read report</summary><p style="white-space:pre-wrap">'+esc(r.body)+'</p></details><button data-c24="reportExport" data-id="'+esc(r.id)+'">Export DOCX</button></div>','No report snapshots saved.')+'</div>'
+}
+function c24StoreReport(x,r){const prior=x.reports.find(v=>v.period===r.period&&v.date===r.date);if(prior)x.reports=x.reports.filter(v=>v!==prior);x.reports.push(r);x.reports=x.reports.slice(-28)}
+async function c24ReportTick(){
+ if(!S||document.hidden||!c24Ready()||$( "modal").open||!c24().autoReports)return;
+ const day=date(),now=new Date();if(now.getHours()<20)return;
+ const periods=["daily",...(now.getDay()===0?["weekly"]:[])].filter(p=>!c24().reports.some(r=>r.period===p&&r.date===day));
+ if(!periods.length)return;
+ try{await c24Change(x=>periods.forEach(p=>c24StoreReport(x,c24Report(p,day))));toast("Local review saved.")}catch{}
+}
+setInterval(()=>void c24ReportTick(),60000);
+function c24SearchDocs(rows,q){
+ const terms=[...new Set(cmNorm(q).split(" ").filter(t=>t.length>=2))].slice(0,12);
+ if(!terms.length)return [];
+ return rows.map(r=>{const title=cmNorm(r.name),body=cmNorm(r.text),score=terms.reduce((n,t)=>n+(title.includes(t)?3:0)+(body.includes(t)?1:0),0);return {id:r.id,name:r.name,score}}).filter(r=>r.score>0).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)).slice(0,12)
+}
+let c24DocQuery="";
+function c24DocPanel(){
+ const rows=c24DocQuery?c24SearchDocs(c22().documents,c24DocQuery):[];
+ return '<div class="card"><h2>Document finder</h2><p>Search encrypted text extracts by name and contents. No files are uploaded.</p><button data-c24="docSearch">Find saved documents</button>'+(c24DocQuery?cxList(rows,r=>'<div class="list"><span>'+esc(r.name)+'</span><button data-c22="openDoc" data-id="'+esc(r.id)+'">Open extract</button></div>','No matching documents.'):'')+'</div>'
+}
+function c24VerifyEnvelope(raw){
+ if(typeof raw!=="string"||raw.length>4500000)throw Error("Invalid vault envelope.");
+ const v=JSON.parse(raw);if(v.v!==1||typeof v.salt!=="string"||typeof v.iv!=="string"||typeof v.data!=="string"||unb(v.salt).length!==16||unb(v.iv).length!==12)throw Error("Invalid encryption envelope.");return v
+}
+async function c24VerifyBackup(){
+ const st=S,k=key,raw=localStorage.getItem(K),v=c24VerifyEnvelope(raw),plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(v.iv)},k,unb(v.data));if(S!==st||key!==k)return;
+ if(!czVaultValid(JSON.parse(D.decode(plain))))throw Error("Stored vault schema is invalid.");toast("Current encrypted vault decrypted and validated. No data was restored or changed.")
+}
+function c24StylePanel(){
+ return '<div class="card"><h2>Feedback and communication style</h2><p>Explicit preferences only. Compass does not infer psychological traits or change personality without permission.</p><button data-c24="feedback">Save a response preference</button>'+cxList(c24().feedback.slice(-5).reverse(),r=>'<div class="list">'+esc(r.style+" · "+r.day)+'</div>','No response preferences recorded.')+'</div>'
+}
+function c24SecurityPanel(){return '<div class="card"><h2>Local recovery verification</h2><p>Decrypt and validate the current encrypted record using the unlocked key. Does not overwrite data or verify an independent backup.</p><button data-c24="backupCheck">Validate current encrypted vault</button><small>Version '+c24Version+' · independent audit still outstanding.</small></div>'}
+const c24Tools=c15AssistantTools;c15AssistantTools=function(){return c24Tools()+c24ResearchPanel()+c24DocPanel()+c24StylePanel()};
+const c24Auto=czAutomation;czAutomation=function(){return c24Auto()+c24PlanPanel()+c24ReportsPanel()};
+const c24Cash=cash;cash=function(){return c24Cash()+c24FinancePanel()};
+const c24Health=czHealth;czHealth=function(){return c24Health()+c24WellnessPanel()};
+const c24Settings=settings;settings=function(){return c24Settings()+c24SecurityPanel()};
+c15Direct.push(["assistant","Evidence review","source verification citations","⌕","Evidence review"],["assistant","Document finder","search file text library","▤","Document finder"],["automation","Overdue task recovery","reschedule unfinished tasks","◎","Overdue task recovery"],["automation","Local report history","daily weekly reports","▤","Local report history"],["money","Debt and recurring expense review","debt payoff subscriptions","$","Debt and recurring expense review"],["settings","Local recovery verification","backup validate encrypted vault","⚙","Local recovery verification"]);
+const c24Disconnect=c8Disconnect;c8Disconnect=function(){c24DebtResult=null;c24DocQuery="";c24VoiceRetries=0;return c24Disconnect()};
+const c24Fail=cvFail;cvFail=function(g,message){
+ const now=Date.now();if(now-c24VoiceLast>120000)c24VoiceRetries=0;c24VoiceLast=now;
+ if(cvCan(g)&&/Microphone unavailable: (network|aborted|no-speech)\./i.test(message)&&c24VoiceRetries<2){c24VoiceRetries++;cvStatus("Speech service interrupted. Retrying "+c24VoiceRetries+"/2.");cvSchedule(g,1000*c24VoiceRetries);return}
+ return c24Fail(g,message)
+};
+function c24ValidData(v){
+ const x=v?.compass?.independentTools;if(x===undefined)return true;
+ if(!x||typeof x!=="object"||Array.isArray(x)||typeof x.autoReports!=="boolean"||!Array.isArray(x.reports)||x.reports.length>28||!Array.isArray(x.researchReviews)||x.researchReviews.length>40||!Array.isArray(x.feedback)||x.feedback.length>30)return false;
+ const txt=(s,n)=>typeof s==="string"&&s.length>0&&s.length<=n;
+ return x.reports.every(r=>r&&txt(r.id,100)&&txt(r.title,150)&&txt(r.body,12000)&&validDay(r.date)&&["daily","weekly"].includes(r.period))&&x.feedback.every(r=>r&&["balanced","concise","analytical","supportive"].includes(r.style)&&validDay(r.day))&&x.researchReviews.every(r=>r&&txt(r.id,100)&&txt(r.researchId,100)&&txt(r.question,300)&&txt(r.claim,350)&&validDay(r.day)&&["Unverified","Supported by reviewed sources","Conflicting sources"].includes(r.verdict)&&Array.isArray(r.links)&&r.links.length>=1&&r.links.length<=20&&r.links.every(u=>{try{return typeof u==="string"&&u.length<2000&&new URL(u).protocol==="https:"&&!new URL(u).username&&!new URL(u).password}catch{return false}}))
+}
+const c24ValidBase=czVaultValid;czVaultValid=function(v){return c24ValidBase(v)&&c24ValidData(v)};
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-c24]");if(!S||!b)return;const st=S,id=b.dataset.id;
+ try{switch(b.dataset.c24){
+ case "review":{const r=c24ResearchRows(c11().research).find(v=>v.id===id);if(!r||!r.sources.length)throw Error("No cited sources.");form("Record evidence assessment",'<label>Claim<textarea name="claim" required maxlength="350"></textarea></label>'+selection("Your assessment","verdict",["Unverified","Supported by reviewed sources","Conflicting sources"],"Unverified")+r.sources.map((s,i)=>'<label><input type="checkbox" name="source'+i+'"> '+esc(s.title)+'</label>').join(""),async d=>{if(S!==st)return;const v=c24Review(r,d.get("claim"),d.get("verdict"),r.sources.filter((_,i)=>d.has("source"+i)).map(s=>s.url));await c24Change(x=>{if(x.researchReviews.length>=40)throw Error("Review limit reached.");x.researchReviews.push(v)})});break}
+ case "rememberReview":{const r=c24().researchReviews.find(v=>v.id===id);if(!r||!confirm("Save this assessment as a cited research note, not a personal fact?"))break;await c24Change(()=>{if(cx().memories.length>=500)throw Error("Memory limit reached.");const text=("Research assessment ("+r.verdict+"): "+r.claim).slice(0,500);if(cx().memories.some(m=>m.reviewId===r.id))throw Error("Review already saved.");cx().memories.push({id:uid(),title:"Research note",text,day:date(),source:"research-review",reviewId:r.id,sources:r.links.slice()})});break}
+ case "reschedule":form("Preview overdue task changes",field("New due date","target","date",date(),"required min='"+date()+"'"),async d=>{if(S!==st)return;const plan=c24Reschedule(S.tasks,date(),String(d.get("target")));if(!plan.length)throw Error("No eligible overdue tasks.");if(!confirm("Move "+plan.length+" tasks?\n"+plan.map(p=>p.title+": "+p.from+" → "+p.to).join("\n")))return;await c24Change(()=>{S.tasks=c24ApplyReschedule(S.tasks,plan)})});break;
+ case "debt":form("Debt payment scenario",field("Balance ($)","balance","number","","required min='.01' step='.01'")+field("APR (%)","apr","number",0,"required min='0' max='100' step='.01'")+field("Monthly payment ($)","pay","number","","required min='.01' step='.01'")+field("Extra monthly payment ($)","extra","number",0,"required min='0' step='.01'"),async d=>{if(S!==st)return;const a=Number(d.get("balance")),r=Number(d.get("apr")),p=Number(d.get("pay")),x=Number(d.get("extra")),base=c24DebtPlan(a,r,p),plus=c24DebtPlan(a,r,p,x),format=v=>v.months===null?v.reason:v.months+" months; "+money(v.interest)+" interest; "+money(v.total)+" total";c24DebtResult="Base: "+format(base)+"\nWith extra: "+format(plus);render()});break;
+ case "daily":case "weekly":await c24Change(x=>c24StoreReport(x,c24Report(b.dataset.c24)));break;
+ case "auto":await c24Change(x=>{x.autoReports=!x.autoReports});break;
+ case "reportExport":{const r=c24().reports.find(v=>v.id===id);if(r&&confirm("Export this private report as an unencrypted DOCX?"))c19Download("compass-"+r.period+"-"+r.date+".docx",c22Docx(r),"application/vnd.openxmlformats-officedocument.wordprocessingml.document");break}
+ case "docSearch":form("Find saved documents",field("Keywords","q","text","","required maxlength='100'"),async d=>{if(S===st){c24DocQuery=String(d.get("q")).trim().slice(0,100);render()}});break;
+ case "feedback":form("Response preference",selection("Preferred style","style",["balanced","concise","analytical","supportive"],c19().style),async d=>{if(S!==st)return;const style=String(d.get("style"));if(!["balanced","concise","analytical","supportive"].includes(style))throw Error("Invalid style");const previous=c19().style;try{await c24Change(x=>{c19().style=style;x.feedback.push({style,day:date()});x.feedback=x.feedback.slice(-30)})}catch(e){if(S===st)c19().style=previous;throw e}});break;
+ case "backupCheck":await c24VerifyBackup();break;
+ }}catch(err){if(S===st)toast(String(err.message||"Operation failed").slice(0,180))}
+});
