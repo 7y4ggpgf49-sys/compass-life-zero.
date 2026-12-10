@@ -438,3 +438,137 @@ document.addEventListener("click",async e=>{
  case "backupCheck":await c24VerifyBackup();break;
  }}catch(err){if(S===st)toast(String(err.message||"Operation failed").slice(0,180))}
 });
+
+
+/* Compass 1.8: explicit memory resolution, bounded public research queue,
+   fitness planning, local PDF extraction and backup checks. */
+let c25Busy=false,c25Controller=null,c25Training=null;
+function c25(){return cx().completion??={researchJobs:[]}}
+function c25Favorite(raw){
+ const t=c14Text(raw).replace(/^remember (?:that )?/i,""),m=t.match(/^my favorite ([\p{L}][\p{L} -]{0,60}) is (.{1,150})$/iu);
+ if(!m||cmSensitive(t)||/[?]/.test(raw))return null;
+ return {key:cmNorm("favorite "+m[1]),text:t}
+}
+function c25MemoryGroups(rows){
+ const groups=new Map();
+ for(const r of rows){const k=c25Favorite(r.text);if(!k||typeof r.id!=="string")continue;const a=groups.get(k.key)||[];a.push(r);groups.set(k.key,a)}
+ return [...groups].filter(([,a])=>new Set(a.map(r=>cmNorm(r.text))).size>1)
+}
+function c25Resolve(rows,selected,expected){
+ const keep=rows.find(r=>r.id===selected),k=keep&&c25Favorite(keep.text);if(!k)throw Error("Memory changed.");
+ const group=rows.filter(r=>c25Favorite(r.text)?.key===k.key);
+ if(group.length!==expected.length||group.some(r=>!expected.some(a=>a.id===r.id&&a.text===r.text)))throw Error("Memory changed; review again.");
+ const remove=new Set(group.filter(r=>r.id!==selected).map(r=>r.id));
+ return rows.filter(r=>!remove.has(r.id))
+}
+function c25MemoryPanel(){
+ return '<div class="card"><h2>Memory conflict review</h2><p>Conflicting favorite preferences are shown together rather than guessed. Pick the current statement to keep; the alternatives are removed only after approval.</p>'+cxList(c25MemoryGroups(cx().memories),([k,rows])=>'<div class="list"><h3>'+esc(k)+'</h3>'+rows.map(r=>'<p>'+esc(r.text)+' <button data-c25="resolve" data-id="'+esc(r.id)+'">Keep this statement</button></p>').join("")+'</div>','No conflicting favorite preferences detected.')+'</div>'
+}
+const c25RecallBase=c14Recall;c14Recall=function(q,rows){
+ const key=cmNorm(q).replace(/^(?:my|the)\s+/,"").trim(),g=c25MemoryGroups(rows).find(([k])=>k===key);
+ return g?g[1].slice(-5):c25RecallBase(q,rows)
+};
+function c25ResearchJob(topic,repeat,day){
+ const query=c23PublicQuery(topic);if(!["daily","weekly"].includes(repeat)||!validDay(day))throw Error("Invalid research schedule.");
+ return {id:uid(),query,repeat,next:day,enabled:true,status:"Queued"}
+}
+function c25Due(jobs,day){return jobs.filter(j=>j.enabled&&j.next<=day).sort((a,b)=>a.next.localeCompare(b.next))[0]||null}
+function c25Next(day,repeat){return c7DayOffset(day,repeat==="daily"?1:7)}
+async function c25Change(fn){
+ if(!c24Ready()||c25Busy)throw Error("Finish the current operation first.");
+ const st=S,before=JSON.stringify(c25()),oldResearch=c11().research.slice(),oldMemories=cx().memories.slice(),oldProgram=cz().program.slice();
+ c25Busy=true;c22Busy=true;
+ try{const v=fn(c25());await persist();if(S===st)render();return v}
+ catch(e){if(S===st){cx().completion=JSON.parse(before);c11().research=oldResearch;cx().memories=oldMemories;cz().program=oldProgram;render()}throw e}
+ finally{c25Busy=false;c22Busy=false}
+}
+async function c25ResearchTick(){
+ if(!S||document.hidden||!c24Ready()||c25Busy||$("modal").open||!c18Allowed("research")||c11().research.length>=50)return;
+ const day=date(),j=c25Due(c25().researchJobs,day);if(!j)return;
+ const st=S,query=j.query,controller=new AbortController();c25Controller=controller;c25Busy=true;c22Busy=true;
+ const previous=JSON.stringify(c25()),research=c11().research.slice(),timer=setTimeout(()=>controller.abort(),18000);
+ try{
+  const a=await c23PublicLookup(query,{signal:controller.signal});
+  if(S!==st||document.hidden||controller.signal.aborted||!c18Allowed("research")||!j.enabled)return;
+  if(c11().research.length>=50)throw Error("Library full");
+  c11().research.push({id:uid(),question:query,day,status:"Complete",answer:a.answer,sources:a.sources,retrieved:a.retrieved,providers:a.providers});
+  j.next=c25Next(day,j.repeat);j.status="Saved";await persist();if(S===st){render();toast("Scheduled public research saved.")}
+ }catch(e){if(S===st){cx().completion=JSON.parse(previous);c11().research=research;if(!controller.signal.aborted&&!document.hidden){const restored=c25().researchJobs.find(x=>x.id===j.id);if(restored){restored.next=c7DayOffset(day,1);restored.status="Retry tomorrow";try{await persist()}catch{cx().completion=JSON.parse(previous)}}}render()}}
+ finally{clearTimeout(timer);if(c25Controller===controller)c25Controller=null;c25Busy=false;c22Busy=false}
+}
+setInterval(()=>void c25ResearchTick(),60000);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)c25Controller?.abort()});
+const c25Disconnect=c8Disconnect;c8Disconnect=function(){c25Controller?.abort();c25Training=null;return c25Disconnect()};
+function c25ResearchPanel(){
+ return '<div class="card"><h2>Scheduled public research</h2><p>Opt in per public topic. The next due lookup runs while Compass is unlocked and visible. Uses Wikipedia and Crossref, not a comprehensive web crawler. Nothing runs while the vault is locked.</p><button data-c25="schedule">Schedule public topic</button>'+cxList(c25().researchJobs,r=>'<div class="list"><strong>'+esc(r.query)+'</strong><p>'+esc(r.repeat+" · "+r.next+" · "+r.status)+'</p><button data-c25="toggle" data-id="'+esc(r.id)+'">'+(r.enabled?"Pause":"Resume")+'</button> <button data-c25="delete" data-id="'+esc(r.id)+'">Remove</button></div>','No scheduled topics.')+'</div>'
+}
+function c25TrainingDraft(logs,day,days,minutes){
+ if(!validDay(day)||!Number.isInteger(days)||days<2||days>5||!Number.isInteger(minutes)||minutes<20||minutes>90)throw Error("Choose 2–5 sessions of 20–90 minutes.");
+ const recent=logs.filter(l=>l.type==="workout"&&validDay(l.date)&&l.date>=c7DayOffset(day,-6)&&l.date<=day),effort=recent.filter(l=>Number.isFinite(l.effort)&&l.effort>=1&&l.effort<=10),high=effort.length>0&&effort.reduce((n,l)=>n+l.effort,0)/effort.length>=8;
+ const effective=Math.min(minutes,high?35:recent.length?60:30),kinds=days===2?["Strength","Boxing"]:days===3?["Strength","Boxing","Strength"]:days===4?["Strength","Boxing","Strength","Boxing"]:["Strength","Boxing","Recovery","Strength","Boxing"];
+ return kinds.map((kind,i)=>{
+  const weekday=czWeekdays[new Date(c7DayOffset(day,Math.floor(i*7/days))+"T12:00:00").getDay()];
+  return {title:"Suggested "+kind.toLowerCase()+" session",day:weekday,kind,minutes:kind==="Recovery"?20:effective,details:kind==="Strength"?"Warm up. Choose familiar movements for upper/lower body; 2–3 sets of 8–12 at a comfortable load, stop before failure.":kind==="Boxing"?"Warm up, footwork, shadowboxing and controlled bag technique. No hard sparring prescribed.": "Easy mobility and walking. Rest as needed."}
+ })
+}
+function c25TrainingPanel(){
+ return '<div class="card"><h2>Adaptive training draft</h2><p>Build a conservative strength and boxing week using your recorded session effort and available time. No automatic load increases or medical conclusions. Review with your coach before applying.</p><button data-c25="training">Create training draft</button>'+(c25Training?cxList(c25Training,r=>'<div class="list"><strong>'+esc(r.day+" · "+r.kind+" · "+r.minutes+" min")+'</strong><p>'+esc(r.details)+'</p></div>')+'<button data-c25="saveTraining">Add reviewed sessions</button>':'')+'</div>'
+}
+async function c25PdfExtract(file,load=()=>import("./vendor/pdfjs/pdf.mjs")){
+ if(!file||!Number.isFinite(file.size)||file.size<5||file.size>10*1024*1024||!/\.pdf$/i.test(file.name))throw Error("Choose a PDF under 10 MB.");
+ const bytes=new Uint8Array(await file.arrayBuffer());if(new TextDecoder().decode(bytes.subarray(0,5))!=="%PDF-")throw Error("Invalid PDF header.");
+ const lib=await load();lib.GlobalWorkerOptions.workerSrc="./vendor/pdfjs/pdf.worker.mjs";
+ const job=lib.getDocument({data:bytes,isEvalSupported:false,disableFontFace:true,useSystemFonts:false,enableXfa:false,stopAtErrors:true,cMapUrl:"./vendor/pdfjs/cmaps/",cMapPacked:true,standardFontDataUrl:"./vendor/pdfjs/standard_fonts/",wasmUrl:"./vendor/pdfjs/wasm/"});
+ try{
+  const pdf=await job.promise;if(!Number.isInteger(pdf.numPages)||pdf.numPages<1||pdf.numPages>100)throw Error("PDF limit: 100 pages.");
+  let out="",chars=0;
+  for(let i=1;i<=pdf.numPages;i++){const page=await pdf.getPage(i),content=await page.getTextContent(),part=content.items.filter(v=>typeof v.str==="string").map(v=>v.str+(v.hasEOL?"\n":" ")).join("").trim();page.cleanup();chars+=part.length;out+="\n\nPage "+i+"\n"+(part||"[No extractable text; scanned page or unsupported encoding.]");if(out.length>119000)throw Error("Extracted text exceeds the 120,000-character workspace limit. Split the PDF.")}
+  if(!chars)throw Error("No extractable PDF text. OCR is not included.");
+  return c19DocumentText(file.name,("PDF text extraction; layout, images and handwriting are not interpreted."+out).slice(0,120000))
+ }finally{await job.destroy()}
+}
+const c25Docs=c19DocsPanel;c19DocsPanel=function(){return c25Docs().replace("PDF extraction is not supported yet.","PDF text extraction is available below.")+'<div class="card"><h2>PDF text reading</h2><p>Read text-based PDFs on your device, up to 10 MB and 100 pages. Scans, OCR and image interpretation are not supported. The pinned PDF.js library is served from Compass itself.</p><label>Choose PDF<input id="c25-pdf" type="file" accept=".pdf,application/pdf"></label></div>'};
+document.addEventListener("change",async e=>{
+ if(!S||e.target.id!=="c25-pdf")return;
+ const st=S,epoch=c19Epoch,file=e.target.files?.[0];if(!file)return;
+ try{const doc=await c25PdfExtract(file);if(S!==st||epoch!==c19Epoch||document.hidden)return;c19Document=doc;c19Analysis="";render();toast("PDF text loaded locally.")}
+ catch(err){if(S===st&&epoch===c19Epoch)toast(String(err.message||"PDF extraction failed").slice(0,180))}
+});
+async function c25VerifyCheckpoint(){
+ const st=S,a=c7BackupRead();if(!a)throw Error("No local checkpoint exists.");
+ const v=c24VerifyEnvelope(a.raw),k=key,plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(v.iv)},k,unb(v.data));
+ if(S!==st||key!==k)return;if(!czVaultValid(JSON.parse(D.decode(plain))))throw Error("Checkpoint failed schema validation.");toast("Checkpoint dated "+a.day+" decrypted and validated. Current vault unchanged.")
+}
+function c25SecurityPanel(){return '<div class="card"><h2>Backup recovery drill</h2><p>Validate the saved local checkpoint without restoring or overwriting anything. Older checkpoints may require their original passphrase.</p><button data-c25="checkpoint">Verify local checkpoint</button></div>'}
+const c25Tools=c15AssistantTools;c15AssistantTools=function(){return c25Tools()+c25MemoryPanel()+c25ResearchPanel()};
+const c25Auto=czAutomation;czAutomation=function(){return c25Auto()+c25ResearchPanel()};
+const c25Health=czHealth;czHealth=function(){return c25Health()+c25TrainingPanel()};
+const c25Settings=settings;settings=function(){return c25Settings()+c25SecurityPanel()};
+c15Direct.push(["assistant","Memory conflict review","resolve preferences memory contradictions","◇","Memory conflict review"],["assistant","PDF text reading","PDF files documents extract text","▤","PDF text reading"],["automation","Scheduled public research","recurring public lookup","◎","Scheduled public research"],["health","Adaptive training draft","boxing strength weekly plan","⚡","Adaptive training draft"],["settings","Backup recovery drill","checkpoint validation","⚙","Backup recovery drill"]);
+function c25ValidData(v){
+ const x=v?.compass?.completion;if(x===undefined)return true;
+ if(!x||typeof x!=="object"||!Array.isArray(x.researchJobs)||x.researchJobs.length>10)return false;
+ const ids=new Set();return x.researchJobs.every(j=>j&&typeof j.id==="string"&&j.id.length<=100&&!ids.has(j.id)&&ids.add(j.id)&&typeof j.query==="string"&&j.query.trim()&&j.query.length<=300&&!cmSensitive(j.query)&&["daily","weekly"].includes(j.repeat)&&validDay(j.next)&&typeof j.enabled==="boolean"&&["Queued","Saved","Retry tomorrow"].includes(j.status))
+}
+const c25ValidBase=czVaultValid;czVaultValid=function(v){return c25ValidBase(v)&&c25ValidData(v)};
+const c25Command=command;command=async function(raw){
+ if(!S)return;
+ const st=S,t=c14Text(raw),f=c25Favorite(raw);
+ if(f&&(cx().autoMemory!==false||/^remember /i.test(t))){const existing=cx().memories.filter(r=>c25Favorite(r.text)?.key===f.key&&cmNorm(r.text)!==cmNorm(f.text));if(existing.length){
+  if(!confirm("This conflicts with saved preferences:\n"+existing.map(r=>r.text).join("\n")+"\n\nSave the new statement for review without deleting anything?"))return;
+  try{await c25Change(()=>{if(!cmExists(f.text))cx().memories.push({id:uid(),title:"Preference",text:f.text,day:date(),source:"user-confirmed"})});if(S===st)await c23LocalReply(String(raw),"Saved the new preference alongside the earlier statements. Open Memory conflict review to choose which statement is current.")}catch(e){if(S===st)toast(String(e.message||"Memory not saved"))}return
+ }}
+ return c25Command(raw)
+};
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-c25]");if(!S||!b)return;const st=S,id=b.dataset.id;
+ try{switch(b.dataset.c25){
+ case "resolve":{const g=c25MemoryGroups(cx().memories).find(([,rows])=>rows.some(r=>r.id===id));if(!g)break;const expected=g[1].map(r=>({id:r.id,text:r.text}));if(confirm("Keep the chosen statement and remove "+(expected.length-1)+" conflicting statements from the local memory list?"))await c25Change(()=>{cx().memories=c25Resolve(cx().memories,id,expected)});break}
+ case "schedule":form("Scheduled public research",field("Public topic","topic","text","","required maxlength='300'")+selection("Repeat","repeat",["daily","weekly"],"weekly"),async d=>{if(S!==st)return;const j=c25ResearchJob(d.get("topic"),d.get("repeat"),date());if(!confirm("Allow recurring public lookups of this exact topic at Wikipedia and Crossref while Compass is open?\n"+j.query))return;await c25Change(x=>{if(x.researchJobs.length>=10||x.researchJobs.some(r=>cmNorm(r.query)===cmNorm(j.query)))throw Error("Duplicate topic or limit reached.");x.researchJobs.push(j)})});break;
+ case "toggle":await c25Change(x=>{const j=x.researchJobs.find(r=>r.id===id);if(j){j.enabled=!j.enabled;if(j.enabled)j.next=date()}});break;
+ case "delete":if(confirm("Remove this scheduled topic? Past research remains."))await c25Change(x=>{x.researchJobs=x.researchJobs.filter(r=>r.id!==id)});break;
+ case "training":form("Training draft",field("Sessions per week","days","number",4,"required min='2' max='5' step='1'")+field("Maximum minutes per session","minutes","number",45,"required min='20' max='90' step='1'"),async d=>{if(S===st){c25Training=c25TrainingDraft(S.logs,date(),Number(d.get("days")),Number(d.get("minutes")));render()}});break;
+ case "saveTraining":if(c25Training&&confirm("Add the reviewed sessions to your existing training program?")){const rows=c25Training.slice();await c25Change(()=>{if(cz().program.length+rows.length>60)throw Error("Training program limit reached.");for(const r of rows)if(!cz().program.some(p=>p.title===r.title&&p.day===r.day))cz().program.push({id:uid(),...r})});c25Training=null;render()}break;
+ case "checkpoint":await c25VerifyCheckpoint();break;
+ }}catch(err){if(S===st)toast(String(err.message||"Operation failed").slice(0,180))}
+});
