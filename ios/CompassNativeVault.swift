@@ -1,0 +1,184 @@
+import SwiftUI
+import CryptoKit
+import Security
+import LocalAuthentication
+
+// Separate device-only native notes. This does not decrypt the web vault.
+struct CompassPrivateNote: Codable, Identifiable {
+    let id: UUID
+    let created: Date
+    var text: String
+}
+
+@MainActor
+final class CompassNativeVault: ObservableObject {
+    @Published private(set) var notes: [CompassPrivateNote] = []
+    @Published private(set) var unlocked = false
+    @Published private(set) var status = "Native notes are locked."
+    @Published private(set) var busy = false
+    private var key: SymmetricKey?
+    private var generation = 0
+    private var context: LAContext?
+    private let service = "com.compasslifezero.companion.native-notes"
+    private let account = "device-only-key-v1"
+
+    private func fileURL() throws -> URL {
+        let dir = try FileManager.default.url(for: .applicationSupportDirectory,
+            in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent("CompassPrivate", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var mutable = dir
+        var options = URLResourceValues()
+        options.isExcludedFromBackup = true
+        try mutable.setResourceValues(options)
+        return dir.appendingPathComponent("notes.enc")
+    }
+
+    func lock() {
+        generation += 1
+        context?.invalidate()
+        context = nil
+        key = nil
+        notes = []
+        unlocked = false
+        busy = false
+        status = "Native notes are locked."
+    }
+
+    func unlock() async {
+        guard !busy && !unlocked else { return }
+        busy = true
+        let ticket = generation
+        defer { if ticket == generation { busy = false } }
+        let ctx = LAContext()
+        context = ctx
+        do {
+            guard try await ctx.evaluatePolicy(.deviceOwnerAuthentication,
+                localizedReason: "Unlock encrypted Compass notes") else { return }
+            guard ticket == generation else { return }
+            let file = try fileURL()
+            let exists = FileManager.default.fileExists(atPath: file.path)
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account,
+                kSecReturnData as String: true,
+                kSecMatchLimit as String: kSecMatchLimitOne,
+                kSecUseAuthenticationContext as String: ctx
+            ]
+            var result: CFTypeRef?
+            let found = SecItemCopyMatching(query as CFDictionary, &result)
+            let data: Data
+            if found == errSecSuccess, let stored = result as? Data, stored.count == 32 {
+                data = stored
+            } else if found == errSecItemNotFound && !exists {
+                let bytes = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
+                guard let access = SecAccessControlCreateWithFlags(nil,
+                    kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .userPresence, nil) else {
+                    throw CocoaError(.fileWriteNoPermission)
+                }
+                let add: [String: Any] = [
+                    kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrService as String: service,
+                    kSecAttrAccount as String: account,
+                    kSecAttrAccessControl as String: access,
+                    kSecValueData as String: bytes,
+                    kSecUseAuthenticationContext as String: ctx
+                ]
+                guard SecItemAdd(add as CFDictionary, nil) == errSecSuccess else {
+                    throw CocoaError(.fileWriteNoPermission)
+                }
+                data = bytes
+            } else {
+                throw CocoaError(.fileReadNoPermission)
+            }
+            guard ticket == generation else { return }
+            let candidate = SymmetricKey(data: data)
+            let decoded: [CompassPrivateNote]
+            if exists {
+                let encrypted = try Data(contentsOf: file)
+                guard encrypted.count <= 2_000_000 else { throw CocoaError(.fileReadCorruptFile) }
+                let clear = try AES.GCM.open(AES.GCM.SealedBox(combined: encrypted), using: candidate)
+                decoded = try JSONDecoder().decode([CompassPrivateNote].self, from: clear)
+                guard decoded.count <= 200, Set(decoded.map(\.id)).count == decoded.count,
+                    decoded.allSatisfy({ !$0.text.isEmpty && $0.text.count <= 4000 }) else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+            } else { decoded = [] }
+            guard ticket == generation else { return }
+            key = candidate
+            notes = decoded
+            unlocked = true
+            status = "Native notes unlocked. Separate from the browser vault."
+        } catch {
+            if ticket == generation {
+                key = nil
+                notes = []
+                unlocked = false
+                status = "Unable to unlock. Existing encrypted data was not changed."
+            }
+        }
+    }
+
+    private func save(_ next: [CompassPrivateNote]) throws {
+        guard unlocked, let key, next.count <= 200 else { throw CocoaError(.fileWriteNoPermission) }
+        let clear = try JSONEncoder().encode(next)
+        guard clear.count <= 1_900_000,
+              let encrypted = try AES.GCM.seal(clear, using: key).combined else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        try encrypted.write(to: fileURL(), options: [.atomic, .completeFileProtection])
+        notes = next
+    }
+
+    func add(_ text: String) {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty && clean.count <= 4000 else { status = "Enter 1 to 4000 characters."; return }
+        do {
+            try save(notes + [CompassPrivateNote(id: UUID(), created: Date(), text: clean)])
+            status = "Encrypted note saved."
+        } catch { status = "Note not saved. Existing notes unchanged." }
+    }
+
+    func remove(_ id: UUID) {
+        do {
+            try save(notes.filter { $0.id != id })
+            status = "Note removed."
+        } catch { status = "Unable to remove note." }
+    }
+}
+
+struct CompassNativeNotesView: View {
+    @ObservedObject var vault: CompassNativeVault
+    @State private var draft = ""
+    @State private var removal: UUID?
+    var body: some View {
+        Section("Native encrypted notes") {
+            Text(vault.status).foregroundStyle(.secondary)
+            if vault.unlocked {
+                TextField("Private note", text: $draft, axis: .vertical).lineLimit(3...6)
+                Button("Save encrypted note") {
+                    let previous = vault.notes.count
+                    vault.add(draft)
+                    if vault.notes.count > previous { draft = "" }
+                }
+                ForEach(vault.notes.reversed()) { note in
+                    VStack(alignment: .leading) {
+                        Text(note.text)
+                        Text(note.created, style: .date).font(.caption)
+                        Button("Remove", role: .destructive) { removal = note.id }
+                    }
+                }
+                Button("Lock native notes") { draft = ""; vault.lock() }
+            } else {
+                Button("Unlock encrypted notes") { Task { await vault.unlock() } }.disabled(vault.busy)
+            }
+            Text("Device-only encryption. The key requires Face ID or device passcode and is not backed up. Loss of the device or passcode-protected key means loss of these notes. No sync or account recovery for native notes yet.").font(.caption)
+        }
+        .confirmationDialog("Remove this encrypted note?", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } })) {
+            Button("Remove note", role: .destructive) { if let id = removal { vault.remove(id) }; removal = nil }
+            Button("Cancel", role: .cancel) { removal = nil }
+        }
+        .onChange(of: vault.unlocked) { _, value in if !value { draft = ""; removal = nil } }
+    }
+}
