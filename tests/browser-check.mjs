@@ -333,6 +333,21 @@ return (async()=>{
  let invalid29=false;try{c29Tags("<script>")}catch{invalid29=true}
  out.push(["malformed tags rejected",invalid29]);
  out.push(["structured document tools render",assistant().includes("PDF aligned-text table candidates")&&assistant().includes("Excel column statistics")&&assistant().includes("Document tags")]);
+ const pace30=c30GoalPace({title:"Goal",target:100,progress:30,date:"2027-01-15"},"2027-01-01");
+ out.push(["goal pace is based on stated deadline, not projected success",pace30.remaining===70&&pace30.weekly===35&&c30GoalPace({target:100,progress:0,date:"2026-12-31"},"2027-01-01").overdue]);
+ const habits30=c30HabitReview([{title:"Review",days:["2027-01-01","2027-01-01","2026-12-25"]}],"2027-01-01");
+ out.push(["routine comparisons deduplicate recorded completions",habits30[0].current===1&&habits30[0].previous===1]);
+ const near30=c30NextSteps({tasks:[{id:"t",title:"Stretch",done:false,date:"2026-12-31"}],bills:[{paid:false,date:"2027-01-01"}],goals:[],compass:{routines:[]}},"2027-01-01");
+ out.push(["local recommendations use recorded obligations before other tasks",near30[0].includes("bills")&&near30[1].includes("Stretch")]);
+ const memory30=c30MemorySearch([{title:"Work schedule",text:"I work mornings"},{title:"Unrelated",text:"I enjoy pizza"}],"work mornings");
+ out.push(["related memory ranks matching notes without unrelated results",memory30.length===1&&memory30[0].coverage===1]);
+ const research30=c30ResearchDigest([{id:"r",status:"Complete",question:"Public example",sources:[{title:"Example",url:"https://example.com/"}]}],[{researchId:"r",verdict:"Unverified",claim:"Example claim",links:["https://example.com/"]}]);
+ out.push(["research digest preserves citations and uncertainty",research30.links.length===1&&research30.body.includes("not verified facts")&&research30.body.includes("Example claim")]);
+ out.push(["personal target split and smoking scenarios reconcile",c30Meals(161,3).reduce((n,v)=>n+v,0)===161&&c30Smoking(20,8,4).at(-1).sessions===8]);
+ const box30=c30Boxing(30,"Footwork");
+ out.push(["boxing draft accounts for all minutes without prescribing sparring",box30.rounds*3+box30.rest+box30.warmup+box30.cooldown===30]);
+ out.push(["context speech classification is task-based",c30ContextStyle("Compare these options")==="calm"&&c30ContextStyle("Create a task")==="crisp"&&c30ContextStyle("Hello")===null]);
+ out.push(["contextual review panels render",assistant().includes("Context review")&&czHealth().includes("Personal practice plans")&&cash().includes("Recorded budget flags")&&settings().includes("Contextual speech style")]);
  return out;
 })();
 `)(()=>true);
