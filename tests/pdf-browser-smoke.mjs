@@ -9,8 +9,9 @@ function samplePDF() {
 }
 let task;
 try{
- pdfjs.GlobalWorkerOptions.workerSrc="./vendor/pdfjs/pdf.worker.mjs";
- task=pdfjs.getDocument({data:samplePDF(),isEvalSupported:false,useWasm:false,disableFontFace:true,useSystemFonts:false,enableXfa:false,stopAtErrors:true,cMapUrl:"./vendor/pdfjs/cmaps/",cMapPacked:true,standardFontDataUrl:"./vendor/pdfjs/standard_fonts/",wasmUrl:"./vendor/pdfjs/wasm/"});
+ const baseURL=new URL("./vendor/pdfjs/",document.baseURI);
+ pdfjs.GlobalWorkerOptions.workerSrc=new URL("pdf.worker.mjs",baseURL).href;
+ task=pdfjs.getDocument({data:samplePDF(),isEvalSupported:false,useWasm:false,disableFontFace:true,useSystemFonts:false,enableXfa:false,stopAtErrors:true,cMapUrl:new URL("cmaps/",baseURL).href,cMapPacked:true,standardFontDataUrl:new URL("standard_fonts/",baseURL).href,wasmUrl:new URL("wasm/",baseURL).href});
  const pdf=await task.promise;if(pdf.numPages!==1)throw Error("Unexpected page count");
  const page=await pdf.getPage(1),text=await page.getTextContent();
  if(!text.items.map(i=>i.str||"").join(" ").includes("Compass PDF extraction test"))throw Error("Expected PDF text missing");
