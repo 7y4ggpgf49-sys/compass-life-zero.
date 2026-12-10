@@ -3,6 +3,8 @@ name: Publish Compass to GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -32,10 +34,58 @@ jobs:
           done
           touch _site/.nojekyll
           printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
+      - name: Bundle pinned PDF.js locally
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          npm pack pdfjs-dist@6.5.438 --pack-destination "$tmp" --ignore-scripts
+          tar -xzf "$tmp/pdfjs-dist-6.5.438.tgz" -C "$tmp"
+          mkdir -p _site/vendor/pdfjs
+          cp "$tmp/package/legacy/build/pdf.mjs" "$tmp/package/legacy/build/pdf.worker.mjs" "$tmp/package/LICENSE" _site/vendor/pdfjs/
+          for dir in cmaps standard_fonts wasm; do
+            test -d "$tmp/package/$dir" && cp -R "$tmp/package/$dir" _site/vendor/pdfjs/ || true
+          done
+          node --check _site/vendor/pdfjs/pdf.mjs
+          node --check _site/vendor/pdfjs/pdf.worker.mjs
+      - name: Test actual PDF parsing in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp tests/pdf-browser-smoke.mjs _site/pdf-smoke.mjs
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src '"'"'self'"'"'; script-src '"'"'self'"'"'; worker-src '"'"'self'"'"'; connect-src '"'"'self'"'"'; object-src '"'"'none'"'"'"><body data-result="pending"><script type="module" src="pdf-smoke.mjs"></script></body>' > _site/pdf-smoke.html
+          python3 -m http.server 8877 --bind 127.0.0.1 --directory _site > /tmp/compass-pdf-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; rm -f _site/pdf-smoke.mjs _site/pdf-smoke.html' EXIT
+          for i in {1..20}; do
+            if curl -fsS http://127.0.0.1:8877/pdf-smoke.html >/dev/null; then break; fi
+            sleep 1
+          done
+          browser="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          runner="$(mktemp -d)"
+          npm install --prefix "$runner" --ignore-scripts --no-audit --no-fund --omit=optional playwright-core@1.56.1
+          node --input-type=module - "$runner" "$browser" <<'JS'
+          import {pathToFileURL} from "node:url";
+          import {join} from "node:path";
+          const {chromium}=await import(pathToFileURL(join(process.argv[2],"node_modules/playwright-core/index.mjs")));
+          const browser=await chromium.launch({executablePath:process.argv[3],headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+          try{
+            const page=await browser.newPage();
+            page.on("pageerror",e=>console.error("Browser error:",e.message));
+            page.on("console",m=>console.log("Browser:",m.text()));
+            await page.goto("http://127.0.0.1:8877/pdf-smoke.html",{waitUntil:"load",timeout:30000});
+            await page.waitForFunction(()=>["pass","fail"].includes(document.body.dataset.result),{},{timeout:30000});
+            const result=await page.locator("body").getAttribute("data-result");
+            const detail=await page.locator("body").innerText();console.log(detail);
+            if(result!=="pass")throw Error(detail);
+          }finally{await browser.close()}
+          JS
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: _site
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     permissions:

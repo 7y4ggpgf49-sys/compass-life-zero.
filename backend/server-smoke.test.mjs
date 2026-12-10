@@ -25,7 +25,7 @@ test("actual backend process: health, authorization, CORS, input validation, pro
  assert.equal((await post("/status",null)).status,400);
  assert.equal((await post("/status",[])).status,400);
  const status=await post("/status");assert.equal(status.headers.get("access-control-allow-origin"),origin);const flags=await status.json();
- assert.equal(flags.release,"1.7");assert.equal(flags.chat,false);assert.equal(flags.bank,false);assert.equal(flags.freeBackup,false);
+ assert.equal(flags.release,"1.8");assert.equal(flags.chat,false);assert.equal(flags.bank,false);assert.equal(flags.freeBackup,false);
  assert.equal((await post("/chat",{question:"Synthetic question"})).status,503);
  assert.equal((await post("/chat/backup",{question:"Synthetic question"})).status,503);
 });
