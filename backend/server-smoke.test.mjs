@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import {createServer} from "node:net";
+import {mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {once} from "node:events";
+const origin="https://compass.example";
+const token="synthetic-test-token-012345678901234567890123456789";
+test("actual backend process: health, authorization, CORS, input validation, providers off", {timeout:20000},async t=>{
+ const dir=await mkdtemp(join(tmpdir(),"compass-test-")),reservation=createServer();
+ reservation.listen(0,"127.0.0.1");await once(reservation,"listening");const port=reservation.address().port;
+ await new Promise((resolve,reject)=>reservation.close(e=>e?reject(e):resolve()));
+ const child=spawn(process.execPath,[new URL("./server.mjs",import.meta.url).pathname],{env:{PATH:process.env.PATH,HOME:dir,HOST:"127.0.0.1",PORT:String(port),APP_ORIGIN:origin,OWNER_TOKEN:token,STATE_KEY_HEX:"ab".repeat(32),STATE_FILE:join(dir,"state.enc")},stdio:["ignore","pipe","pipe"]});
+ let logs="";child.stdout.on("data",b=>logs+=b);child.stderr.on("data",b=>logs+=b);
+ t.after(async()=>{if(child.exitCode===null){const done=once(child,"exit");child.kill();await done}await rm(dir,{recursive:true,force:true})});
+ const base="http://127.0.0.1:"+port;
+ let ready=false;for(let i=0;i<80;i++){if(child.exitCode!==null)break;try{if((await fetch(base+"/health",{signal:AbortSignal.timeout(500)})).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,100))}
+ assert.ok(ready,"Synthetic server failed to start: "+logs.slice(-500));
+ const health=await fetch(base+"/health");assert.deepEqual(await health.json(),{ok:true});assert.equal(health.headers.get("cache-control"),"no-store");
+ const post=(path,body={},headers={})=>fetch(base+path,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token,Origin:origin,...headers},body:JSON.stringify(body)});
+ assert.equal((await post("/status",{},{Authorization:"Bearer invalid"})).status,401);
+ assert.equal((await post("/status",{},{Origin:"https://untrusted.example"})).status,403);
+ assert.equal((await post("/status",null)).status,400);
+ assert.equal((await post("/status",[])).status,400);
+ const status=await post("/status");assert.equal(status.headers.get("access-control-allow-origin"),origin);const flags=await status.json();
+ assert.equal(flags.release,"1.7");assert.equal(flags.chat,false);assert.equal(flags.bank,false);assert.equal(flags.freeBackup,false);
+ assert.equal((await post("/chat",{question:"Synthetic question"})).status,503);
+ assert.equal((await post("/chat/backup",{question:"Synthetic question"})).status,503);
+});
