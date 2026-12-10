@@ -317,6 +317,12 @@ return (async()=>{
  const archiveBefore27=c18().archive.length;cx().memories.push(...facts27);await c27Archive("b",facts27.slice(0,2));
  out.push(["conflicting memory archived rather than deleted",!cx().memories.some(r=>r.id==="a")&&cx().memories.some(r=>r.id==="b")&&c18().archive.length===archiveBefore27+1]);
  out.push(["new independent panels render",cash().includes("Multiple-debt payoff comparison")&&cash().includes("Bill reminder generator")&&czHealth().includes("Strength progression")&&cxMemory().includes("Extended memory review")]);
+ const priority28=c28Priority([{id:"a",title:"Future",date:"2027-01-03",done:false},{id:"b",title:"Due",date:"2027-01-02",done:false},{id:"c",title:"Late",date:"2027-01-01",done:false},{id:"d",title:"Done",date:"2027-01-01",done:true}],"2027-01-02");
+ out.push(["local priority ordering ignores completed records",priority28.map(r=>r.id).join(",")==="c,b,a"]);
+ out.push(["savings projections handle zero contribution and completed goals",c28Savings(100,1000,100).weeks===9&&c28Savings(100,1000,0).weeks===null&&c28Savings(1000,1000,0).weeks===0]);
+ out.push(["public research intent excludes personal requests",c28ResearchIntent("Research solar eclipses")==="solar eclipses"&&c28ResearchIntent("Look up my account")===null]);
+ out.push(["source coverage avoids false verification",c28Evidence({sources:[{title:"A",url:"https://example.org/a"},{title:"B",url:"https://example.org/b"},{title:"unsafe",url:"javascript:alert(1)"}]}).domains.length===1&&c28Evidence({sources:[]}).assessment==="Limited source coverage"]);
+ out.push(["server queue and diagnostics panels render",czAutomation().includes("Server research queue")&&czAutomation().includes("Next priorities")&&cash().includes("Savings target projection")&&settings().includes("Backend health and performance")]);
  return out;
 })();
 `)(()=>true);
