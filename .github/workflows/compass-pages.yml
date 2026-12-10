@@ -78,6 +78,42 @@ jobs:
             const result=await page.locator("body").getAttribute("data-result");
             const detail=await page.locator("body").innerText();console.log(detail);
             if(result!=="pass")throw Error(detail);
+            const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"allow"});
+            try{
+              await context.route("**/*",route=>route.request().url().startsWith("http://127.0.0.1:8877/")?route.continue():route.abort());
+              const app=await context.newPage(),errors=[];
+              app.on("pageerror",e=>errors.push(e.message));
+              app.on("dialog",d=>d.accept());
+              await app.goto("http://127.0.0.1:8877/index.html",{waitUntil:"load"});
+              const pass="synthetic-compass-test-2026";
+              await app.locator("#password").fill(pass);
+              await app.locator("#unlockbtn").click();
+              await app.locator("#app").waitFor({state:"visible",timeout:20000});
+              await app.evaluate(async()=>{cx().autoGreeting=false;await persist();go("assistant")});
+              await app.locator("#chat-input").fill("Remember my favorite color is gold");
+              await app.locator("#chat-form button").click();
+              await app.waitForFunction(()=>cx().memories.some(m=>m.text.toLowerCase().includes("favorite color is gold")));
+              await app.locator("#chat-input").fill("Create a task to stretch tomorrow");
+              await app.locator("#chat-form button").click();
+              await app.waitForFunction(()=>S.tasks.some(t=>/stretch/i.test(t.title)));
+              await app.evaluate(async()=>{await queue});
+              if(!await app.evaluate(()=>{const raw=localStorage.getItem(K),v=JSON.parse(raw);return v.v===1&&typeof v.data==="string"&&!raw.includes("favorite color is gold")&&!raw.includes("stretch")}))throw Error("Encrypted storage check failed");
+              await app.waitForFunction(()=>navigator.serviceWorker.controller!==null,{},{timeout:20000});
+              await app.locator("#locknow").click();
+              await app.locator("#lock").waitFor({state:"visible"});
+              await context.setOffline(true);
+              await app.reload({waitUntil:"load"});
+              await app.locator("#password").fill(pass);
+              await app.locator("#unlockbtn").click();
+              await app.locator("#app").waitFor({state:"visible",timeout:20000});
+              if(!await app.evaluate(()=>cx().memories.some(m=>m.text.toLowerCase().includes("favorite color is gold"))&&S.tasks.some(t=>/stretch/i.test(t.title))))throw Error("Offline encrypted recall failed");
+              await app.evaluate(()=>go("assistant"));
+              await app.locator("#chat-input").fill("What is my favorite color?");
+              await app.locator("#chat-form button").click();
+              await app.waitForFunction(()=>S.chat.at(-1)?.role==="compass"&&/gold/i.test(S.chat.at(-1).text));
+              if(errors.length)throw Error("Compass browser errors: "+errors.join("; "));
+              console.log("Actual browser unlock, local commands, encrypted persistence and offline recall passed");
+            }finally{await context.close()}
           }finally{await browser.close()}
           JS
       - uses: actions/upload-pages-artifact@v3
