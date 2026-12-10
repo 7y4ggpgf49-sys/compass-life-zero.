@@ -305,6 +305,18 @@ return (async()=>{
  out.push(["automatic scheduling and income panels render",czAutomation().includes("Automatic local scheduling")&&cash().includes("Automatic spending categories")&&cash().includes("Recorded income baseline")&&cxMemory().includes("Memory conflict review")]);
  const validation26={...init(),compass:{routines:[],events:[],memories:[],principles:[],imported:[],releasePlus:JSON.parse(JSON.stringify(c23())),completion:JSON.parse(JSON.stringify(c26Auto()))}};
  out.push(["new automation data supports validated backup restores",czVaultValid(validation26)&&!czVaultValid({...validation26,compass:{...validation26.compass,completion:{...validation26.compass.completion,autoRules:["duplicate","duplicate"]}}})]);
+ const debts27=[{name:"A",balance:1000,apr:20,minimum:50},{name:"B",balance:500,apr:5,minimum:25}],av27=c27Debts(debts27,100,"avalanche"),sn27=c27Debts(debts27,100,"snowball");
+ out.push(["debt portfolio strategy honors fixed budget and principal reconciliation",av27.budget===175&&av27.months>0&&Math.abs(av27.paid-av27.interest-1500)<.01&&av27.interest<=sn27.interest]);
+ out.push(["zero APR debt comparison",c27Debts([{balance:100,apr:0,minimum:10}],0,"snowball").months===10]);
+ const bill27={id:"b27",title:"Example",date:c7DayOffset(date(),5),paid:false},draft27=c27BillDraft([bill27],[],date(),3,"09:00");
+ out.push(["bill reminders bounded and deduplicated",draft27.length===1&&draft27[0].day===c7DayOffset(date(),2)&&c27BillDraft([bill27],draft27,date()).length===0&&c27BillDraft([{...bill27,paid:true}],[],date()).length===0]);
+ const sets27=c27StrengthReview([{exercise:"Bench",day:date(),weight:100,reps:8},{exercise:"Bench",day:date(),weight:110,reps:6}],date());
+ out.push(["strength review retains actual load and repetitions",sets27.length===1&&sets27[0].best.weight===110&&sets27[0].best.reps===6&&sets27[0].days===1]);
+ const facts27=[{id:"a",text:"My job title is driver"},{id:"b",text:"My job title is engineer"},{id:"c",text:"My hobbies are reading and boxing"}];
+ out.push(["extended memory conflicts avoid guessing and preserve other facts",c27Groups(facts27).length===1&&c14Recall("job title",facts27).length===2&&c27Resolution(facts27,"b",facts27.slice(0,2)).active.map(r=>r.id).join(",")==="b,c"&&c27Resolution(facts27,"b",facts27.slice(0,2)).archived[0].id==="a"]);
+ const archiveBefore27=c18().archive.length;cx().memories.push(...facts27);await c27Archive("b",facts27.slice(0,2));
+ out.push(["conflicting memory archived rather than deleted",!cx().memories.some(r=>r.id==="a")&&cx().memories.some(r=>r.id==="b")&&c18().archive.length===archiveBefore27+1]);
+ out.push(["new independent panels render",cash().includes("Multiple-debt payoff comparison")&&cash().includes("Bill reminder generator")&&czHealth().includes("Strength progression")&&cxMemory().includes("Extended memory review")]);
  return out;
 })();
 `)(()=>true);
