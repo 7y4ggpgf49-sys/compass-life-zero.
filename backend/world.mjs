@@ -13,18 +13,22 @@ async function request(url,opts={},fetcher=fetch){
 }
 export async function publicSearch(query,{e=process.env,fetcher=fetch}={}){
  if(typeof query!=="string"||!query.trim()||query.length>500)throw error("Use a public search query of 1–500 characters.");
- const f=providerFlags(e);let rows=[],provider="";
+ const f=providerFlags(e);let rows=[],provider="",fallback=false;
+ const safe=items=>items.filter(x=>{try{const u=new URL(x.url);return u.protocol==="https:"&&!u.username&&!u.password&&x.title}catch{return false}}).filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i).slice(0,5);
  if(f.webSearch){
-  const p=new URLSearchParams({q:query,count:"5",safesearch:"moderate"});
-  const a=await request("https://api.search.brave.com/res/v1/web/search?"+p,{headers:{"X-Subscription-Token":e.BRAVE_SEARCH_API_KEY,Accept:"application/json"}},fetcher);
-  rows=(a.web?.results||[]).map(x=>({title:clean(x.title,200),url:x.url,snippet:clean(x.description,500)}));provider="Brave web search";
- }else if(f.publicResearch){
+  try{
+   const p=new URLSearchParams({q:query,count:"5",safesearch:"moderate"});
+   const a=await request("https://api.search.brave.com/res/v1/web/search?"+p,{headers:{"X-Subscription-Token":e.BRAVE_SEARCH_API_KEY,Accept:"application/json"}},fetcher);
+   rows=safe((Array.isArray(a.web?.results)?a.web.results:[]).map(x=>({title:clean(x.title,200),url:x.url,snippet:clean(x.description,500)})));provider="Brave web search";
+   if(!rows.length&&f.publicResearch)fallback=true;
+  }catch(err){if(!f.publicResearch)throw err;fallback=true}
+ }
+ if(f.publicResearch&&(!f.webSearch||fallback)){
   const p=new URLSearchParams({q:query,limit:"5"});
   const a=await request("https://en.wikipedia.org/w/rest.php/v1/search/page?"+p,{headers:{"User-Agent":"CompassLifeOS/1.0 (https://github.com/7y4ggpgf49-sys/compass-life-zero.)",Accept:"application/json"}},fetcher);
-  rows=(a.pages||[]).filter(x=>typeof x.key==="string").map(x=>({title:clean(x.title,200),url:"https://en.wikipedia.org/wiki/"+encodeURIComponent(x.key),snippet:clean(x.excerpt||x.description,500)}));provider="Wikipedia knowledge search";
- }else throw error("Public research provider disabled",503);
- rows=rows.filter(x=>{try{const u=new URL(x.url);return u.protocol==="https:"&&!u.username&&!u.password&&x.title}catch{return false}}).slice(0,5);
- return {provider,answer:provider+" • Retrieved "+new Date().toISOString()+"\n\n"+(rows.length?rows.map((x,i)=>(i+1)+". "+x.title+"\n"+x.snippet).join("\n\n"):"No matching results.")+"\n\nSearch excerpts, not independently verified findings.",sources:rows.map(({title,url})=>({title,url}))};
+  rows=safe((Array.isArray(a.pages)?a.pages:[]).filter(x=>typeof x.key==="string").map(x=>({title:clean(x.title,200),url:"https://en.wikipedia.org/wiki/"+encodeURIComponent(x.key),snippet:clean(x.excerpt||x.description,500)})));provider="Wikipedia knowledge search";
+ }else if(!f.webSearch)throw error("Public research provider disabled",503);
+ return {provider,fallback,answer:provider+" • Retrieved "+new Date().toISOString()+(fallback?"\nPrimary web search returned no usable results or was unavailable. Using the explicitly enabled free knowledge provider.":"")+"\n\n"+(rows.length?rows.map((x,i)=>(i+1)+". "+x.title+"\n"+x.snippet).join("\n\n"):"No matching results.")+"\n\nSearch excerpts, not independently verified findings.",sources:rows.map(({title,url})=>({title,url}))};
 }
 export async function scholarlySearch(query,{fetcher=fetch}={}){
  if(typeof query!=="string"||!query.trim()||query.length>500)throw error("Use a public research query of 1–500 characters.");
