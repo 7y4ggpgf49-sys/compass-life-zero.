@@ -234,6 +234,30 @@ return (async()=>{
  await command("Give me my local briefing");
  out.push(["local briefing is based on recorded task and wellness data",S.chat.at(-1).text.includes("open tasks")&&S.chat.at(-1).text.includes("Unlogged data")]);
  out.push(["old backup remains supported and malformed recurrence data rejected",c23ValidReleaseData({})&&!c23ValidReleaseData({compass:{releasePlus:{rules:[{id:"malformed"}]}}})&&c23ValidReleaseData(S)]);
+ const day24="2027-03-01",sample24=[{id:"t1",title:"Overdue example",date:"2027-02-28",done:false},{id:"t2",title:"Finished",date:"2027-02-27",done:true}];
+ const move24=c24Reschedule(sample24,day24,day24),moved24=c24ApplyReschedule(sample24,move24);
+ out.push(["overdue recovery retains IDs and completed records",move24.length===1&&moved24[0].id==="t1"&&moved24[0].date===day24&&sample24[0].date==="2027-02-28"&&moved24[1]===sample24[1]]);
+ let stale24=false;try{c24ApplyReschedule([{...sample24[0],done:true}],move24)}catch{stale24=true}
+ out.push(["stale task reschedule is blocked",stale24]);
+ out.push(["debt payoff handles zero interest and insufficient payment",c24DebtPlan(1000,0,100).months===10&&c24DebtPlan(1000,12,10).months===null&&c24DebtPlan(1000,12,100,50).interest<c24DebtPlan(1000,12,100).interest]);
+ const repeat24=c24RecurringCandidates(["2027-01-01","2027-02-01","2027-03-01"].map(date=>({date,type:"expense",note:"Sample service",amount:10})),day24);
+ out.push(["recurring cost candidates require repeated intervals",repeat24.length===1&&repeat24[0].cycle==="monthly"&&repeat24[0].amount===10&&c24RecurringCandidates([{date:day24,type:"expense",note:"One charge",amount:10}],day24).length===0]);
+ const source24={id:"r24",question:"Public topic",sources:[{title:"Example",url:"https://example.com/"},{title:"Second",url:"https://example.org/"}]};
+ let insufficient24=false;try{c24Review(source24,"Sample claim","Supported by reviewed sources",["https://example.com/"])}catch{insufficient24=true}
+ const review24=c24Review(source24,"Sample claim","Supported by reviewed sources",source24.sources.map(s=>s.url));
+ out.push(["evidence reviews preserve citations and require two domains",insufficient24&&review24.links.length===2]);
+ const trend24=c24CompareWeeks([{date:day24,type:"water",amount:64}],day24).find(r=>r.type==="water");
+ out.push(["wellness trends distinguish missing measurements",trend24.previous.value===null&&trend24.current.value===64&&trend24.current.days===1]);
+ out.push(["goal review flags incomplete overdue goals",c24GoalReview([{title:"Goal",target:100,progress:25,date:"2027-02-01"}],day24)[0].overdue===true]);
+ out.push(["local document search ranks title matches first",c24SearchDocs([{id:"a",name:"Training",text:"sample"},{id:"b",name:"Misc",text:"training example"}],"training")[0].id==="a"]);
+ await c24Change(x=>{x.researchReviews.push(review24);c24StoreReport(x,c24Report("weekly",date()))});
+ const envelope24=JSON.parse(localStorage.getItem(K)),plain24=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(envelope24.iv)},key,unb(envelope24.data))));
+ out.push(["reports and research reviews persist encrypted",plain24.compass.independentTools.reports.length===1&&plain24.compass.independentTools.researchReviews[0].links.length===2&&!envelope24.data.includes("Sample claim")]);
+ out.push(["independent tool data validation accepts current vault and rejects malformed imports",c24ValidData(S)&&!c24ValidData({compass:{independentTools:{autoReports:true,reports:[{}],researchReviews:[],feedback:[]}}})]);
+ const before24=S.tasks.slice(),oldPersist24=persist;persist=async()=>{throw Error("test storage failure")};let rolled24=false;
+ try{await c24Change(x=>{x.feedback.push({style:"concise",day:date()});S.tasks=[]})}catch{rolled24=true}finally{persist=oldPersist24}
+ out.push(["independent tool transaction rolls back failed save",rolled24&&S.tasks.length===before24.length&&c24().feedback.length===0]);
+ out.push(["new tool panels render",assistant().includes("Evidence review")&&assistant().includes("Document finder")&&czAutomation().includes("Overdue task recovery")&&czAutomation().includes("Local report history")&&cash().includes("Debt and recurring expense review")&&czHealth().includes("Personal progress trends")&&settings().includes("Local recovery verification")]);
  return out;
 })();
 `)(()=>true);
