@@ -1,0 +1,50 @@
+name: Publish Compass to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compass-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check and stage only public frontend assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          for file in index.html manifest.webmanifest icon-192.png icon-512.png sw.js core.js integrations.js connectivity.js cloud-sync.js intelligence.js world.js compact.js agent.js independence.js executive.js brain.js operations-plus.js; do
+            test -f "$file"
+            if [[ "$file" == *.js ]]; then node --check "$file"; fi
+            cp "$file" _site/
+          done
+          touch _site/.nojekyll
+          printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
