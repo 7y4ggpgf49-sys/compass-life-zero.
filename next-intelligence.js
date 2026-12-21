@@ -229,3 +229,29 @@ function c141Panel(){const r=c141Schedule(S.tasks||[],date(),c141Capacity);
 const c141ExtraBase=c37Extra;
 c37Extra=function(tab){return c141ExtraBase(tab)+(tab==="plan"?c141Panel():"")};
 document.addEventListener("change",e=>{if(S&&e.target.id==="c141-capacity"){const n=Number(e.target.value);if([1,2,3,4,5,6,8,10].includes(n)){c141Capacity=n;render()}}});
+
+/* Apply reviewed scheduling suggestions using existing vault transaction helper. */
+let c142Draft=null;
+const c142PanelBase=c141Panel;
+c141Panel=function(){return c142PanelBase()+'<section class="card"><h3>Apply scheduling suggestions</h3><button data-c142="preview">Review proposed dates</button><div id="c142-preview" role="status"></div><button data-c142="apply">Apply reviewed dates</button></section>'};
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-c142]");if(!b||!S)return;const st=S;
+ try{
+ if(b.dataset.c142==="preview"){
+ const plan=c141Schedule(S.tasks||[],date(),c141Capacity);
+ const changes=plan.days.flatMap(d=>d.tasks.filter(t=>t.id!=null).map(t=>({id:t.id,old:t.date||"",title:t.title,next:d.date})));
+ c142Draft={owner:st,day:date(),capacity:c141Capacity,changes};
+ const out=$("c142-preview");if(out)out.textContent=changes.length?changes.map(t=>t.title+": "+(t.old||"Unscheduled")+" → "+t.next).join(" | "):"No changes proposed.";
+ return;
+ }
+ const draft=c142Draft;if(!draft||draft.owner!==st||draft.day!==date()||draft.capacity!==c141Capacity||!draft.changes.length)throw Error("Review current suggestions first.");
+ if(!confirm("Apply "+draft.changes.length+" reviewed task date changes?"))return;
+ await c37Change(()=>{
+ if(S!==st)throw Error("Vault changed.");
+ const current=c141Schedule(S.tasks||[],date(),c141Capacity).days.flatMap(d=>d.tasks.filter(t=>t.id!=null).map(t=>({id:t.id,old:t.date||"",title:t.title,next:d.date})));
+ if(JSON.stringify(current)!==JSON.stringify(draft.changes))throw Error("Schedule changed. Review again.");
+ for(const change of draft.changes){const t=S.tasks.find(x=>x.id===change.id);if(!t||t.done||(t.date||"")!==change.old)throw Error("Task changed. Review again.")}
+ for(const change of draft.changes)S.tasks.find(x=>x.id===change.id).date=change.next;
+ });c142Draft=null;render();toast("Reviewed task dates applied.");
+ }catch(err){if(S===st)toast(String(err.message).slice(0,180))}
+});
