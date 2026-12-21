@@ -111,14 +111,14 @@ document.addEventListener("click",async e=>{
  const gl=canvas.getContext("webgl",{alpha:true,antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:false});if(!gl)return false;
  const shader=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh};
  const vs=shader(gl.VERTEX_SHADER,"attribute vec2 pos; void main(){gl_Position=vec4(pos,0.,1.);}");
- const fs=shader(gl.FRAGMENT_SHADER,`precision mediump float;
+ const fs=shader(gl.FRAGMENT_SHADER,`precision highp float;
  uniform vec2 resolution; uniform vec3 drops[24];
  void main(){
  vec2 p=vec2(gl_FragCoord.x,resolution.y-gl_FragCoord.y);
  float f=0.;vec2 grad=vec2(0.);
  for(int i=0;i<24;i++){vec2 d=(p-drops[i].xy)/max(drops[i].z,1.);float q=dot(d,d)+.18;float a=.19/(q*q);f+=a;grad-=d*a/q;}
- float mask=smoothstep(.78,1.02,f);if(mask<.005){gl_FragColor=vec4(0.);return;}
- vec3 n=normalize(vec3(grad*.7,1.));float light=dot(n,normalize(vec3(-.5,-.7,.7)));float band=.5+.5*sin(n.x*8.+n.y*5.+n.z*4.);
+ float mask=smoothstep(.68,1.12,f);if(mask<.005){gl_FragColor=vec4(0.);return;}
+ vec3 n=normalize(vec3(grad*.7,1.));float light=dot(n,normalize(vec3(-.5,-.7,.7)));float band=.5+.5*sin(n.x*4.+n.y*3.+n.z*2.);
  vec3 gold=mix(vec3(.22,.075,.008),vec3(1.,.69,.19),clamp(light*.65+band*.35,0.,1.));
  float spec=pow(max(0.,dot(n,normalize(vec3(-.4,-.5,1.)))),18.);
  gold+=vec3(1.,.84,.45)*spec*.9;gl_FragColor=vec4(gold,mask);
@@ -132,14 +132,14 @@ document.addEventListener("click",async e=>{
  frame=requestAnimationFrame(draw);if(!canvas)return;
  const show=visible();if(canvas.hidden!==(!show||stopped))canvas.hidden=!show||stopped;if(button.hidden!==(!show||!S))button.hidden=!show||!S;if(!show||stopped){menu.hidden=true;return}
  if(t-lastDraw<33)return;const dt=Math.min(2,(t-(lastDraw||t-33))/33);lastDraw=t;
- const w=innerWidth,h=innerHeight,d=.45,W=Math.max(1,Math.round(w*d)),H=Math.max(1,Math.round(h*d));
+ const w=innerWidth,h=innerHeight,d=.85,W=Math.max(1,Math.round(w*d)),H=Math.max(1,Math.round(h*d));
  if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;canvas.style.width=w+"px";canvas.style.height=h+"px"}
  if(!liquid.length)for(let i=0;i<24;i++)liquid.push({x:w*.5,y:h*.5,seed:i*2.39996});
  const p=reduced()?0:t/1000,attract=!!tap||t<followUntil,dx=tap?tap.x:tx,dy=tap?tap.y:ty;
  for(let i=0;i<24;i++){const l=liquid[i],g=Math.floor(i/6),u=i%6,theta=p*.45+g*1.7;let gx,gy;
  if(attract){gx=dx+Math.cos(l.seed+p*3)*u*2;gy=dy+Math.sin(l.seed+p*3)*u*2}
- else{gx=w*(.5+.34*Math.sin(theta+u*.085))+Math.sin(p*2+u*.6+g)*19;gy=h*(.5+.33*Math.cos(theta*.83+u*.085))+Math.cos(p*1.7+u*.5+g)*18}
- const k=reduced()?1:1-Math.pow(attract?.56:.86,dt);l.x+=(gx-l.x)*k;l.y+=(gy-l.y)*k;points[i*3]=l.x*d;points[i*3+1]=l.y*d;points[i*3+2]=(7+3*Math.sin(p*2+l.seed)+ (u===0?5:0))*d;
+ else{gx=w*(.5+.34*Math.sin(theta+u*.12))+Math.sin(p*2+u*.6+g)*27;gy=h*(.5+.33*Math.cos(theta*.83+u*.12))+Math.cos(p*1.7+u*.5+g)*25}
+ const k=reduced()?1:1-Math.pow(attract?.56:.86,dt);l.x+=(gx-l.x)*k;l.y+=(gy-l.y)*k;points[i*3]=l.x*d;points[i*3+1]=l.y*d;points[i*3+2]=(10+4*Math.sin(p*2+l.seed)+ (u===0?5:0))*d;
  }
  if(gpu&&!gpu.isContextLost()){gpu.viewport(0,0,W,H);gpu.useProgram(program);gpu.uniform2f(uniforms.resolution,W,H);gpu.uniform3fv(uniforms.drops,points);gpu.drawArrays(gpu.TRIANGLE_STRIP,0,4)}
  else if(ctx){ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);for(let i=0;i<24;i++){const l=liquid[i],r=points[i*3+2]/d;const g=ctx.createRadialGradient(l.x-r*.3,l.y-r*.4,0,l.x,l.y,r);g.addColorStop(0,"#fff0ad");g.addColorStop(.4,"#d49a35");g.addColorStop(1,"#79440d");ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(l.x,l.y,r,r*.7,0,0,Math.PI*2);ctx.fill()}}
