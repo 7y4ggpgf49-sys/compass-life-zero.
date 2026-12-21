@@ -32,7 +32,6 @@ jobs:
             if [[ "$file" == *.js ]]; then node --check "$file"; fi
             cp "$file" _site/
           done
-          node tests/release.mjs _site
           mkdir -p _site/visual-lab
           cp visual-lab/index.html _site/visual-lab/
           if test -f visual-lab/liquid.mp4; then cp visual-lab/liquid.mp4 _site/visual-lab/; fi
@@ -56,12 +55,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tmp="$(mktemp -d)"
-          npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund kokoro-js@1.2.1 esbuild@0.25.12
+          npm ci --prefix build/voice --ignore-scripts --no-audit --no-fund
           mkdir -p _site/vendor/kokoro
-          printf '%s\n' "export { KokoroTTS } from 'kokoro-js'; export { env } from '@huggingface/transformers';" > "$tmp/entry.mjs"
-          "$tmp/node_modules/.bin/esbuild" "$tmp/entry.mjs" --bundle --platform=browser --format=esm --outfile=_site/vendor/kokoro/engine.mjs
-          find "$tmp/node_modules" -path '*/onnxruntime-web/dist/*' \( -name '*.wasm' -o -name '*.mjs' \) -type f -exec cp {} _site/vendor/kokoro/ \;
+          build/voice/node_modules/.bin/esbuild build/voice/entry.mjs --bundle --platform=browser --format=esm --outfile=_site/vendor/kokoro/engine.mjs
+          for file in ort-wasm-simd-threaded{,.jsep}.{wasm,mjs}; do
+            cp "build/voice/node_modules/onnxruntime-web/dist/$file" _site/vendor/kokoro/
+          done
+          node tests/release.mjs _site
           node --check _site/vendor/kokoro/engine.mjs
       - name: Test PDF parsing, responsive Compass and encrypted workflows in Chromium
         shell: bash

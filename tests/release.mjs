@@ -15,6 +15,9 @@ for(const path of paths){
 }
 assert(html.includes('· '+sw.match(/CACHE=PREFIX\+'(v\d+)'/)[1]));
 if(base==='_site'){
+ for(const name of ['engine.mjs','ort-wasm-simd-threaded.jsep.mjs','ort-wasm-simd-threaded.jsep.wasm','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm']){
+  hash.update(readFileSync(base+'/vendor/kokoro/'+name));
+ }
  const id=hash.update(sw).digest('hex').slice(0,16);
  writeFileSync(base+'/sw.js',sw.replace(/CACHE=PREFIX\+'(v\d+)'/,"CACHE=PREFIX+'$1-"+id+"'"));
  writeFileSync(base+'/index.html',html.replace('· v64','· v64 · '+id.slice(0,7)));

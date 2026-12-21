@@ -31,7 +31,7 @@ The following entries describe tested subsets. Open items include unimplemented 
 
 | Area | Evidence | Open |
 |---|---|---|
-| 1 Infrastructure | Fingerprinted shell, staged update script, pinned backend lock, offline browser reload | Long-run battery and memory profiling, frontend dependency lock |
+| 1 Infrastructure | Fingerprinted shell, staged update script, pinned backend lock, offline browser reload | Long-run battery and memory profiling, PDF dependency integrity verification |
 | 2 AI | Backend routing, fallback and private gateway tests | Live provider quality, model switching with real accounts, accuracy evaluation |
 | 3 Research | Source filtering, PDF worker, reviewed evidence, mock model | Live multi-source claim validation, current news and media providers |
 | 4 Voice | Chromium generated and played 2 seconds with real q8 model and local fixtures | iPhone downloads, Bluetooth, interruptions, original custom voice |
@@ -54,7 +54,7 @@ The following entries describe tested subsets. Open items include unimplemented 
 
 ## Security review and test boundaries
 
-Supabase security advisor reported zero findings. Backend npm audit reported zero known vulnerabilities. Owner tests used temporary identities within transactions rolled back after checks. The checks covered checkpoint reads and deletes and queue edits across owners. Database policies scope snapshots and inbox by owner. Queue edits are limited to time, recurrence, zone and priority. No customer vault was opened. Database tests do not establish live authentication or token renewal.
+Supabase security advisor reported zero findings. Backend and locked voice-build npm audits reported zero known vulnerabilities. Four high-severity findings in the original voice build dependency tree were cleared by pinning sharp and tar in the browser-only build. The workflow disables install scripts. Owner tests used temporary identities within transactions rolled back after checks. The checks covered checkpoint reads and deletes and queue edits across owners. Database policies scope snapshots and inbox by owner. Queue edits are limited to time, recurrence, zone and priority. No customer vault was opened. Database tests do not establish live authentication or token renewal.
 
 The web vault uses browser storage on a shared GitHub Pages origin. Other code on this origin is a trust boundary. Keep unrelated apps off the origin. Use a dedicated hostname after planning encrypted data migration. Cloud sessions stay in memory. Backup ciphertext is encrypted locally, while schedule metadata is visible to the server. Calendar and Health JSON exports are plaintext. Remove them after import. Review external actions and never enter bank passwords into Compass.
 
@@ -65,3 +65,7 @@ Tests in tests/recovery-smoke.py use Playwright with local synthetic data and mo
 The default for an unset voice engine is device speech. An explicit saved engine selection takes precedence. Use Friday Human Voice Studio to test Kokoro without changing the saved preference. The first neural session downloads the runtime on demand. A failed library import retries at a fresh URL. Only allowlisted public voice runtime assets enter the shell cache. The model library manages its own weight cache separately. Browser storage pressure or an updated shell may require a new online session.
 
 On Chromium the live online model generated and played a two-second sample before this fix. An offline-first reload reproduced a rejected module import. The updated staged browser test deliberately fails the first offline request, reconnects to real model files served locally, plays the sample and repeats after an offline reload. Both playbacks completed.
+
+### Upgrade and deployment evidence
+
+A synthetic encrypted task created in the original v62 service worker environment remained readable after moving to the fingerprinted v64 shell and unlocking offline. The 19c95dd build passed public mobile-width startup, offline reload and online neural playback with the live model. The browser test permitted the execution environment's TLS proxy. Separate HTTPS downloads used certificate verification. The follow-up voice lock makes the build reproducible and adds voice runtime content to the release fingerprint.

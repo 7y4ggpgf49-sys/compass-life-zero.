@@ -1,0 +1,7 @@
+{
+  "name":"compass-voice-browser-build",
+  "private":true,
+  "type":"module",
+  "dependencies":{"esbuild":"0.25.12","kokoro-js":"1.2.1","@huggingface/transformers":"3.8.1"},
+  "overrides":{"sharp":"0.35.5","tar":"8.1.12"}
+}

@@ -47,3 +47,15 @@ jobs:
           persist-credentials: false
       - name: Build exact Railway Docker image without secrets
         run: docker build --progress=plain --tag compass-ci:check backend
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm audit --prefix backend --audit-level=high
+      - run: npm audit --prefix build/voice --audit-level=high
