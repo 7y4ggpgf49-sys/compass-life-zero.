@@ -211,3 +211,21 @@ function c140PlanPanel(){
 }
 const c140ExtraBase=c37Extra;
 c37Extra=function(tab){return c140ExtraBase(tab)+(tab==="plan"?c140PlanPanel():"")};
+
+/* Local task scheduling suggestions, without automatic mutation. */
+function c141Schedule(tasks,today,capacity=3){
+ const days=Array.from({length:7},(_,i)=>{const d=new Date(today+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+i);return {date:d.toISOString().slice(0,10),count:0,tasks:[]}});
+ const pending=tasks.filter(t=>!t.done);
+ for(const t of pending){const day=days.find(d=>d.date===t.date);if(day)day.count++}
+ const backlog=pending.filter(t=>!t.date||t.date<today).slice().sort((a,b)=>String(a.date||"9999").localeCompare(String(b.date||"9999")));
+ const overflow=[];
+ for(const t of backlog){const day=days.find(d=>d.count<capacity);if(!day){overflow.push(t);continue}day.count++;day.tasks.push(t)}
+ return {days,overflow};
+}
+let c141Capacity=3;
+function c141Panel(){const r=c141Schedule(S.tasks||[],date(),c141Capacity);
+ return '<section class="card"><h2>Suggested weekly workload</h2><p>Task count is a rough workload estimate, not a duration estimate. Existing future deadlines remain unchanged.</p><label>Daily task limit <select id="c141-capacity">'+[1,2,3,4,5,6,8,10].map(n=>'<option value="'+n+'"'+(n===c141Capacity?' selected':'')+'>'+n+'</option>').join("")+'</select></label>'+r.days.map(d=>'<div class="list"><strong>'+esc(d.date)+'</strong><small class="c34-block">'+d.count+' total tasks</small>'+d.tasks.map(t=>'<p>Suggested: '+esc(t.title)+'</p>').join("")+'</div>').join("")+'<p>'+r.overflow.length+' backlog tasks exceed the selected capacity.</p></section>';
+}
+const c141ExtraBase=c37Extra;
+c37Extra=function(tab){return c141ExtraBase(tab)+(tab==="plan"?c141Panel():"")};
+document.addEventListener("change",e=>{if(S&&e.target.id==="c141-capacity"){const n=Number(e.target.value);if([1,2,3,4,5,6,8,10].includes(n)){c141Capacity=n;render()}}});
