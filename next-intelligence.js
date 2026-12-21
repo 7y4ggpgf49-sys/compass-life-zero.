@@ -285,3 +285,12 @@ function c145Budget(f){
 }
 const c145ExtraBase=c37Extra;
 c37Extra=function(tab){const base=c145ExtraBase(tab);if(tab!=="plan")return base;const f=finance(),r=c145Budget(f);return base+'<section class="card"><h2>Budget guidance</h2><h3>'+esc(r.status)+'</h3><p>'+esc(r.message)+'</p><p>Estimated balance: '+esc(f.balance===null?"Not configured":money(f.balance))+' · Obligations before payday: '+esc(money(f.due))+'</p><small>Uses existing manual records and budget settings. No bank connection or payment execution.</small></section>'};
+
+/* Recorded cash flow comparison across two consecutive seven-day periods. */
+function c146Cash(logs,today){
+ const shift=n=>{const d=new Date(today+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+ const summarize=(start,end)=>{let income=0,expense=0,vehicle=0,travel=0,count=0;for(const l of logs){if(!l.date||l.date<start||l.date>end||!Number.isFinite(l.amount)||!["income","expense","vehicle","travel"].includes(l.type))continue;const cents=Math.round(l.amount*100);count++;switch(l.type){case "income":income+=cents;break;case "expense":expense+=cents;break;case "vehicle":vehicle+=cents;break;case "travel":travel+=cents;break}}const spent=expense+vehicle+travel;return {income:income/100,spent:spent/100,net:(income-spent)/100,expense:expense/100,vehicle:vehicle/100,travel:travel/100,count}};
+ return {current:summarize(shift(-6),today),previous:summarize(shift(-13),shift(-7))};
+}
+const c146ExtraBase=c37Extra;
+c37Extra=function(tab){const base=c146ExtraBase(tab);if(tab!=="plan")return base;const r=c146Cash(S.logs||[],date()),a=r.current,b=r.previous;return base+'<section class="card"><h2>Weekly cash flow</h2><p>Recorded income: '+esc(money(a.income))+' · Spending: '+esc(money(a.spent))+' · Net: '+esc(money(a.net))+'</p><p>General expenses: '+esc(money(a.expense))+' · Vehicle: '+esc(money(a.vehicle))+' · Travel: '+esc(money(a.travel))+'</p><p>'+ (b.count?'Spending change versus previous seven days: '+esc(money(a.spent-b.spent)):'No previous-week financial records for comparison.')+'</p><small>'+a.count+' financial records in the current period. Unrecorded transactions are excluded.</small></section>'};
