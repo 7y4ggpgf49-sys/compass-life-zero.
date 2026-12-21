@@ -294,3 +294,17 @@ function c146Cash(logs,today){
 }
 const c146ExtraBase=c37Extra;
 c37Extra=function(tab){const base=c146ExtraBase(tab);if(tab!=="plan")return base;const r=c146Cash(S.logs||[],date()),a=r.current,b=r.previous;return base+'<section class="card"><h2>Weekly cash flow</h2><p>Recorded income: '+esc(money(a.income))+' · Spending: '+esc(money(a.spent))+' · Net: '+esc(money(a.net))+'</p><p>General expenses: '+esc(money(a.expense))+' · Vehicle: '+esc(money(a.vehicle))+' · Travel: '+esc(money(a.travel))+'</p><p>'+ (b.count?'Spending change versus previous seven days: '+esc(money(a.spent-b.spent)):'No previous-week financial records for comparison.')+'</p><small>'+a.count+' financial records in the current period. Unrecorded transactions are excluded.</small></section>'};
+
+/* Compact planning sections: native accessible disclosure, no additional dependencies. */
+function c147Compact(html){
+ const headings=["Seven-day planning review","Suggested weekly workload","Goal completion forecast","Payment risk review","Budget guidance","Weekly cash flow"];
+ for(const heading of headings){
+ const prefix='<section class="card"><h2>'+heading+'</h2>';
+ const start=html.indexOf(prefix);if(start<0)continue;
+ const end=html.indexOf("</section>",start+prefix.length);if(end<0)continue;
+ html=html.slice(0,start)+'<details class="card"><summary><strong>'+heading+'</strong></summary>'+html.slice(start+prefix.length,end)+'</details>'+html.slice(end+10);
+ }
+ return html;
+}
+const c147ExtraBase=c37Extra;
+c37Extra=function(tab){const html=c147ExtraBase(tab);return tab==="plan"?c147Compact(html):html};
