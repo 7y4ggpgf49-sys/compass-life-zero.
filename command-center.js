@@ -36,8 +36,8 @@ function c33Dashboard(){
 }
 const c33OldHome=home;home=function(){return c15FullHome?c33OldHome():c33Dashboard()};
 
-const c33NavPrimary=[["home","⌂","Home"],["assistant","✧","Chat"],["studio","◎","Studio"],["planner","◷","Plan"],["more","▦","Tools"]];
-const c33NavDesktop=[["agents","◎","Agents"],["money","$","Money"],["goals","✓","Tasks"],["automation","!","Reminders"],["healthplus","+","Health"],["memory","▤","Memory"],["settings","⚙","Settings"]];
+const c33NavPrimary=[["home","⌂","Home"],["assistant","✧","Chat"],["agents","◎","Agents"],["studio","▧","Studio"],["planner","◷","Plan"],["more","▦","Tools"]];
+const c33NavDesktop=[["money","$","Money"],["goals","✓","Tasks"],["automation","!","Reminders"],["healthplus","+","Health"],["memory","▤","Memory"],["settings","⚙","Settings"]];
 function c33NavButton([p,icon,label],desktop=false){return '<button data-page="'+p+'" class="'+(page===p?"active ":"")+(desktop?"c33-desktop-nav":"")+'" '+(page===p?'aria-current="page"':'')+' aria-label="'+label+'"><b aria-hidden="true">'+icon+'</b><span>'+label+'</span></button>'}
 const c33Render=render;render=function(){
  c33Render();if(!S)return;const nav=$("nav");if(nav){nav.innerHTML=c33NavPrimary.map(n=>c33NavButton(n)).join("")+'<div class="c33-nav-divider c33-desktop-nav" aria-hidden="true"></div>'+c33NavDesktop.map(n=>c33NavButton(n,true)).join("");nav.setAttribute("aria-label","Main navigation")}
