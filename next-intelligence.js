@@ -255,3 +255,12 @@ document.addEventListener("click",async e=>{
  });c142Draft=null;render();toast("Reviewed task dates applied.");
  }catch(err){if(S===st)toast(String(err.message).slice(0,180))}
 });
+
+/* Local goal forecasting with explicit assumptions. */
+function c143Forecast(target,progress,weekly){
+ if(![target,progress,weekly].every(Number.isFinite)||target<=0||progress<0||weekly<=0)return null;
+ const remaining=Math.max(0,target-progress);return {remaining,weeks:Math.ceil(remaining/weekly),percent:Math.round(progress/target*100)};
+}
+const c143ExtraBase=c37Extra;
+c37Extra=function(tab){return c143ExtraBase(tab)+(tab==="plan"?'<section class="card"><h2>Goal completion forecast</h2><p>Estimate completion from a weekly contribution you enter. No assumed growth or guaranteed outcome.</p><label>Goal <select id="c143-goal">'+(S.goals||[]).filter(g=>Number.isFinite(g.target)&&g.target>0&&Number.isFinite(g.progress)&&g.progress>=0).map(g=>'<option value="'+esc(String(g.id))+'">'+esc(g.title)+'</option>').join("")+'</select></label><label>Progress per week <input id="c143-rate" type="number" min="0.01" step="any"></label><button data-c143="forecast">Calculate</button><p id="c143-result" role="status"></p></section>':"")};
+document.addEventListener("click",e=>{if(!e.target.closest("[data-c143]")||!S)return;const g=(S.goals||[]).find(x=>String(x.id)===$("c143-goal")?.value),rate=Number($("c143-rate")?.value),r=g?c143Forecast(g.target,g.progress,rate):null;const out=$("c143-result");if(out)out.textContent=r?r.remaining+" remaining · "+r.percent+"% complete · "+r.weeks+" weeks at the entered rate.":"Choose a measurable goal and a positive weekly rate."});
