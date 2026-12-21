@@ -1123,4 +1123,4 @@ function c7MaybeMorning(){
 }
 const c7ScheduleBase=cvSchedule;cvSchedule=function(g,delay=350){if(cvCan(g)&&c7MaybeMorning())return;return c7ScheduleBase(g,delay)};
 
-setup();window.addEventListener('load',()=>{void c27AutoOpen()},{once:true});if(location.protocol.startsWith('http')&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+setup();window.addEventListener('load',()=>{void c27AutoOpen()},{once:true});if(location.protocol.startsWith('http')&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});

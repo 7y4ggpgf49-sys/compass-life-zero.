@@ -96,7 +96,7 @@ async function ccCloudRequest(path,method="GET",body,auth=true){
  return data;
  }catch(err){if(controller.signal.aborted)throw Error(method==="GET"?"Cloud request timed out. Try again.":"Cloud request timed out. Review remote state before repeating.");throw err}finally{clearTimeout(timeout)}
 }
-function ccCloudPanel(){return '<div class="card"><h2>Compass Cloud</h2><p id="cc-cloud-status" role="status">'+(ccCloudSession&&ccCloudOwner===S?"Signed in. Review before uploading.":"Optional cloud account. Local vault remains independent.")+'</p><label>Email <input id="cc-cloud-email" type="email" autocomplete="email"></label><label>Password <input id="cc-cloud-password" type="password" autocomplete="current-password"></label><button data-cc-cloud="signup">Create account</button> <button data-cc-cloud="login">Sign in</button> <button data-cc-cloud="logout">Sign out</button><hr><button data-cc-cloud="review">Review remote revision</button> <button data-cc-cloud="upload">Upload encrypted snapshot</button> <button data-cc-cloud="restore">Restore encrypted snapshot</button><p>Keep your separate 64-character recovery key offline. Sign-in is required only for cloud features. Sessions are held in memory.</p></div>'}
+function ccCloudPanel(){return '<div class="card"><h2>Compass Cloud</h2><p id="cc-cloud-status" role="status">'+(ccCloudSession&&ccCloudOwner===S?"Signed in. Review before uploading.":"Optional cloud account. Local vault remains independent.")+'</p><label>Email <input id="cc-cloud-email" type="email" autocomplete="email"></label><label>Password <input id="cc-cloud-password" type="password" autocomplete="current-password"></label><button data-cc-cloud="signup">Create account</button> <button data-cc-cloud="login">Sign in</button> <button data-cc-cloud="logout">Sign out</button><hr><button data-cc-cloud="review">Review remote revision</button> <button data-cc-cloud="upload">Upload encrypted snapshot</button> <button data-cc-cloud="restore">Restore encrypted snapshot</button><details><summary>Encrypted backup history</summary><p>Save the current cloud revision in an empty slot. Each copy stays until you remove the copy. Restoring changes this device only and pauses automatic uploads.</p><button data-cc-cloud="history">Load slots</button><div id="cc-slots"></div></details><p>Keep your separate 64-character recovery key offline. Sign-in is required only for cloud features. Sessions are held in memory.</p></div>'}
 const ccCloudSettings=settings;settings=function(){return ccCloudSettings()+ccCloudPanel()};
 function ccCloudStatus(message){const el=$("cc-cloud-status");if(el)el.textContent=message;toast(message.slice(0,180))}
 async function ccCloudRead(){const rows=await ccCloudRequest("/rest/v1/compass_snapshots?select=revision,ciphertext,nonce,updated_at");return rows[0]||null}
@@ -104,20 +104,56 @@ document.addEventListener("click",async e=>{
  const b=e.target.closest("[data-cc-cloud]");if(!b||!S||ccCloudBusy)return;
  ccCloudBusy=true;const st=S;try{
  const action=b.dataset.ccCloud;
- if(action==="logout"){ccClearSession();render();return}
+ if(action==="logout"){
+ const revoke=ccCloudSession?ccCloudRequest("/auth/v1/logout?scope=local","POST"):Promise.resolve();
+ ccClearSession();render();
+ try{await revoke}catch{if(S===st)ccCloudStatus("Signed out here. Server revocation failed.")}
+ return}
  if(action==="signup"||action==="login"){
  const email=$("cc-cloud-email").value.trim(),password=$("cc-cloud-password").value;$("cc-cloud-password").value="";
  if(!email||!password)throw Error("Enter email and password.");
  const data=await ccCloudRequest(action==="signup"?"/auth/v1/signup":"/auth/v1/token?grant_type=password","POST",{email,password},false);
  if(S!==st)return;ccClearSession();ccCloudSession=data.access_token?data:null;ccCloudOwner=ccCloudSession?st:null;ccCloudRevision=null;
  ccCloudStatus(ccCloudSession?"Cloud sign-in successful.":"Check your email for confirmation, then sign in.");return}
- await ccAutoRefresh();const remote=await ccCloudRead();if(S!==st)return;
+ await ccAutoRefresh();if(S!==st)return;
+ const table="/rest/v1/compass_checkpoints",slot=Number(b.dataset.slot);
+ if(["pin","unpin","recover"].includes(action)&&![1,2,3].includes(slot))return;
+ const filter="?slot=eq."+slot+"&revision=eq."+encodeURIComponent(b.dataset.rev||"0")+"&created_at=eq."+encodeURIComponent(b.dataset.created||"");
+ if(action==="unpin"){
+  if(!confirm("Delete only the encrypted copy in slot "+slot+"?"))return;
+  const deleted=await ccCloudRequest(table+filter,"DELETE");
+  if(!deleted?.length)throw Error("Slot changed. Load slots again.");
+ }
+ if(action==="pin"){
+  const current=await ccCloudRead();
+  if(S!==st)return;
+  if(!current)throw Error("Upload a backup first.");
+  if(!confirm("Save cloud revision "+current.revision+" in slot "+slot+"?"))return;
+  await ccCloudRequest(table,"POST",{user_id:ccCloudSession.user.id,slot,revision:current.revision,ciphertext:current.ciphertext,nonce:current.nonce});
+ }
+ if(["history","pin","unpin"].includes(action)){
+  if(S!==st)return;
+  const list=await ccCloudRequest(table+"?select=slot,revision,created_at");
+  if(S!==st||!$("cc-slots"))return;
+  $("cc-slots").replaceChildren();
+  for(const n of [1,2,3]){
+   const row=list.find(r=>r.slot===n),line=document.createElement("div");
+   line.className="list";line.textContent="Slot "+n+(row?" · Revision "+row.revision+" · "+new Date(row.created_at).toLocaleString():" · Empty");
+   for(const [name,label] of row?[["recover","Restore locally"],["unpin","Delete copy"]]:[["pin","Save cloud copy"]]){
+    const button=document.createElement("button");button.textContent=label;
+    Object.assign(button.dataset,{ccCloud:name,slot:n,rev:row?.revision||0,created:row?.created_at||""});line.append(button);
+   }
+   $("cc-slots").append(line);
+  }
+  ccCloudStatus("Loaded "+list.length+" of 3 slots.");return
+ }
+ const remote=action==="recover"?(await ccCloudRequest(table+filter+"&select=revision,nonce,ciphertext"))[0]:await ccCloudRead();if(S!==st)return;
  if(action==="review"){ccCloudRevision=remote?.revision??0;ccCloudStatus(remote?"Remote revision "+remote.revision+". Review before replacing.":"No remote snapshot yet.");return}
  if(action==="upload"&&ccCloudRevision!==(remote?.revision??0))throw Error("Review the remote revision first.");
- if(action==="restore"&&!remote)throw Error("No remote snapshot exists.");
+ if((action==="restore"||action==="recover")&&!remote)throw Error("No remote snapshot exists.");
  const code=prompt("Enter your existing 64-character cloud recovery key. For a first backup, cancel and use the existing recovery-key generator or a secure password manager.");if(!code)return;
  const key=await c10ImportKey(code);
- if(remote)await c10Decrypt({v:1,iv:remote.nonce,data:remote.ciphertext},key);
+ if(remote&&action==="upload")await c10Decrypt({v:1,iv:remote.nonce,data:remote.ciphertext},key);
  if(S!==st)return;
  if(action==="upload"){
  if(!confirm("Upload this device's encrypted vault?"))return;
@@ -126,12 +162,12 @@ document.addEventListener("click",async e=>{
  const uid=encodeURIComponent(ccCloudSession.user.id);
  const rows=remote?await ccCloudRequest("/rest/v1/compass_snapshots?user_id=eq."+uid+"&revision=eq."+remote.revision,"PATCH",payload):await ccCloudRequest("/rest/v1/compass_snapshots","POST",{...payload,user_id:ccCloudSession.user.id});
  if(!rows?.length)throw Error("Remote revision changed. Review again.");ccCloudRevision=rows[0].revision;ccCloudStatus("Encrypted snapshot uploaded. Revision "+ccCloudRevision);return}
- if(action==="restore"){
+ if(action==="restore"||action==="recover"){
  const raw=await c10Decrypt({v:1,iv:remote.nonce,data:remote.ciphertext},key);
  if(S!==st||!confirm("Replace this local vault with the encrypted cloud snapshot? Export a separate backup first."))return;
  const restoreBaseline=c10Snapshot();await queue;if(S!==st)return;if(restoreBaseline!==c10Snapshot())throw Error("Local vault changed during restore. Review and retry.");c7AssertCurrent();const checkpoint=localStorage.getItem(K);if(checkpoint)localStorage.setItem(c7BackupKey,JSON.stringify({day:date(),raw:checkpoint}));
  const next=c10ValidateState(JSON.parse(raw));const device=st.compass?.integrations?.pushDevice;if(device){next.compass??={};next.compass.integrations??={};next.compass.integrations.pushDevice=device}
- S=next;try{await persist()}catch(err){if(S===next)S=st;throw err}ccAutoStop();ccDeliveryReset();ccJobs=[];ccJobsOwner=null;ccInbox=[];ccInboxOwner=null;ccCloudOwner=next;ccCloudRevision=remote.revision;render();ccCloudStatus("Cloud snapshot restored.");}
+ S=next;try{await persist()}catch(err){if(S===next)S=st;throw err}ccAutoStop();ccDeliveryReset();ccJobs=[];ccJobsOwner=null;ccInbox=[];ccInboxOwner=null;ccCloudOwner=next;ccCloudRevision=null;render();ccCloudStatus("Cloud snapshot restored.");}
  }catch(err){if(S===st)ccCloudStatus(String(err.message||"Cloud operation failed"))}finally{ccCloudBusy=false}
 });
 
@@ -182,16 +218,23 @@ setInterval(async()=>{
 /* Cloud workflow queue controls. Scheduling is not execution. */
 let ccJobs=[],ccJobsOwner=null;
 const ccJobsPanelBase=ccCloudPanel;
-ccCloudPanel=function(){const rows=ccJobsOwner===S?ccJobs:[];return ccJobsPanelBase()+'<div class="card"><h2>Cloud workflows</h2><p>Persistent schedule. Server execution is not yet enabled.</p><label>Workflow <select id="cc-job-kind"><option value="reminder">Reminder</option><option value="briefing">Daily briefing</option><option value="review">Goal review</option></select></label><label>Run at <input type="datetime-local" id="cc-job-time"></label><label>Repeat <select id="cc-job-repeat"><option value="0">Once</option><option value="1440">Every 24 hours</option><option value="10080">Every 7 days</option></select></label><button data-cc-job="add">Schedule</button> <button data-cc-job="list">Refresh queue</button><p id="cc-job-status" role="status"></p>'+rows.map(j=>'<div class="list"><h3>'+esc(j.kind)+'</h3><small>'+esc(new Date(j.run_at).toLocaleString()+" · "+j.status+(j.repeat_minutes===1440?" · Daily":j.repeat_minutes===10080?" · Weekly":""))+'</small>'+(j.status==="queued"?'<button data-cc-job="remove" data-job-id="'+esc(j.id)+'">Cancel</button>':'')+'</div>').join("")+'</div>'};
+ccCloudPanel=function(){const rows=ccJobsOwner===S?ccJobs:[];return ccJobsPanelBase()+'<div class="card"><h2>Cloud workflows</h2><p>Persistent schedule. Server execution is not yet enabled.</p><label>Workflow <select id="cc-job-kind"><option value="reminder">Reminder</option><option value="briefing">Daily briefing</option><option value="review">Goal review</option></select></label><label>Run at <input type="datetime-local" id="cc-job-time"></label><label>Repeat <select id="cc-job-repeat"><option value="0">Once</option><option value="1440">Every 24 hours</option><option value="10080">Every 7 days</option></select></label><button data-cc-job="add">Schedule</button> <button data-cc-job="list">Refresh queue</button><p id="cc-job-status" role="status"></p>'+rows.map(j=>'<div class="list"><h3>'+esc(j.kind)+'</h3><small>'+esc(new Date(j.run_at).toLocaleString()+" · "+j.status+(j.repeat_minutes===1440?" · Daily":j.repeat_minutes===10080?" · Weekly":""))+'</small>'+(j.status==="queued"?'<button data-cc-job="edit" data-job-id="'+esc(j.id)+'">Apply time and repeat</button><button data-cc-job="remove" data-job-id="'+esc(j.id)+'">Cancel</button>':'')+'</div>').join("")+'</div>'};
 document.addEventListener("click",async e=>{
  const b=e.target.closest("[data-cc-job]");if(!b||!S||ccCloudBusy)return;ccCloudBusy=true;const st=S;
  try{await ccAutoRefresh();if(S!==st)return;
- if(b.dataset.ccJob==="add"){const kind=$("cc-job-kind").value,when=new Date($("cc-job-time").value);
+ if(b.dataset.ccJob==="edit"){
+ const job=ccJobs.find(j=>j.id===b.dataset.jobId&&j.status==="queued");
+ const when=new Date($("cc-job-time").value),repeat=Number($("cc-job-repeat").value);
+ if(!job||!(+when>Date.now())||![0,1440,10080].includes(repeat))throw Error("Choose a future time and repeat interval.");
+ if(!confirm("Move "+job.kind+" to "+when.toLocaleString()+" · "+$("cc-job-repeat").selectedOptions[0].textContent+"?"))return;
+ const changed=await ccCloudRequest("/rest/v1/compass_jobs?id=eq."+encodeURIComponent(job.id)+"&status=eq.queued&run_at=eq."+encodeURIComponent(job.run_at)+"&repeat_minutes=eq."+job.repeat_minutes,"PATCH",{run_at:when.toISOString(),repeat_minutes:repeat});
+ if(!changed?.length)throw Error("Schedule changed. Refresh the queue.");
+ }else if(b.dataset.ccJob==="add"){const kind=$("cc-job-kind").value,when=new Date($("cc-job-time").value);
  if(!["reminder","briefing","review"].includes(kind)||!Number.isFinite(+when)||+when<=Date.now())throw Error("Choose a future time.");
  if(!confirm("Save this workflow schedule to Compass Cloud? Only its type and scheduled time are shared."))return;
  await ccCloudRequest("/rest/v1/compass_jobs","POST",{user_id:ccCloudSession.user.id,kind,run_at:when.toISOString(),repeat_minutes:Number($("cc-job-repeat").value)});
  }else if(b.dataset.ccJob==="remove"){const id=b.dataset.jobId;if(!/^[0-9a-f-]{36}$/i.test(id)||!confirm("Cancel this queued workflow?"))return;await ccCloudRequest("/rest/v1/compass_jobs?id=eq."+encodeURIComponent(id)+"&status=eq.queued","DELETE")}
- const rows=await ccCloudRequest("/rest/v1/compass_jobs?select=id,kind,run_at,status,repeat_minutes&order=run_at.desc&limit=100");if(S!==st)return;ccJobs=rows;ccJobsOwner=st;render();toast("Cloud queue refreshed.");
+ if(S!==st)return;const rows=await ccCloudRequest("/rest/v1/compass_jobs?select=id,kind,run_at,status,repeat_minutes&order=run_at.desc&limit=100");if(S!==st)return;ccJobs=rows;ccJobsOwner=st;render();toast("Cloud queue refreshed.");
  }catch(err){if(S===st){const el=$("cc-job-status");if(el)el.textContent=String(err.message);toast(String(err.message).slice(0,180))}}finally{ccCloudBusy=false}
 });
 
@@ -278,5 +321,5 @@ document.addEventListener("click",e=>{
  const owner=S;setTimeout(()=>{field.value="";if(output.contains(field))output.replaceChildren()},120000);
 });
 
-function ccClearSession(){ccAutoStop();ccDeliveryReset();ccJobs=[];ccJobsOwner=null;ccInbox=[];ccInboxOwner=null;ccCloudSession=null;ccCloudOwner=null;ccCloudRevision=null;const key=$("cc-key-output");if(key){for(const input of key.querySelectorAll("input"))input.value="";key.replaceChildren()}}
+function ccClearSession(){ccAutoStop();ccDeliveryReset();ccJobs=[];ccJobsOwner=null;ccInbox=[];ccInboxOwner=null;ccCloudSession=null;ccCloudOwner=null;ccCloudRevision=null;$("cc-slots")?.replaceChildren();const key=$("cc-key-output");if(key){for(const input of key.querySelectorAll("input"))input.value="";key.replaceChildren()}}
 setInterval(()=>{if(ccCloudSession&&(!S||ccCloudOwner!==S)&&!ccCloudBusy)ccClearSession()},2000);

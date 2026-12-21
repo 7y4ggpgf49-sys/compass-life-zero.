@@ -18,3 +18,5 @@ compass-checkpoint-*.json
 node_modules/
 *.xcuserstate
 DerivedData/
+
+_site/

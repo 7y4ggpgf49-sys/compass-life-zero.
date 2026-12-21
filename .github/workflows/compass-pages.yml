@@ -27,11 +27,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _site
-          for file in index.html manifest.webmanifest icon-192.png icon-512.png sw.js core.js integrations.js connectivity.js cloud-sync.js intelligence.js world.js compact.js agent.js independence.js executive.js brain.js operations-plus.js agent-platform.js command-center.js command-center.css mission-studio.js creative-studio.js studio.css intelligence-center.js next-intelligence.js; do
+          for file in index.html manifest.webmanifest icon-192.png icon-512.png sw.js core.js integrations.js connectivity.js cloud-sync.js intelligence.js world.js compact.js agent.js independence.js executive.js brain.js operations-plus.js agent-platform.js command-center.js command-center.css mission-studio.js creative-studio.js studio.css intelligence-center.js next-intelligence.js update-recovery.js; do
             test -f "$file"
             if [[ "$file" == *.js ]]; then node --check "$file"; fi
             cp "$file" _site/
           done
+          node tests/release.mjs _site
           mkdir -p _site/visual-lab
           cp visual-lab/index.html _site/visual-lab/
           if test -f visual-lab/liquid.mp4; then cp visual-lab/liquid.mp4 _site/visual-lab/; fi

@@ -1,6 +1,6 @@
 const PREFIX='compass:'+self.registration.scope+':';
-const CACHE=PREFIX+'v62';
-const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./integrations.js','./connectivity.js','./cloud-sync.js','./intelligence.js','./world.js','./compact.js','./core.js','./agent.js','./independence.js','./executive.js','./brain.js','./operations-plus.js','./agent-platform.js','./command-center.js','./command-center.css','./mission-studio.js','./creative-studio.js','./studio.css','./intelligence-center.js','./next-intelligence.js'];
+const CACHE=PREFIX+'v64';
+const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./integrations.js','./connectivity.js','./cloud-sync.js','./intelligence.js','./world.js','./compact.js','./core.js','./agent.js','./independence.js','./executive.js','./brain.js','./operations-plus.js','./agent-platform.js','./command-center.js','./command-center.css','./mission-studio.js','./creative-studio.js','./studio.css','./intelligence-center.js','./next-intelligence.js','./update-recovery.js'];
 const URLS=new Set(ASSETS.map(x=>new URL(x,self.registration.scope).href));
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

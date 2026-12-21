@@ -99,6 +99,22 @@ function c15Attach(){
  else if(!["home","more","agents","studio"].includes(page)&&!page.startsWith("module:")){
   c15FoldCards(root,page,["settings","automation","memory","lifeplus","healthplus"].includes(page)?0:1);
  }
+ if(["settings","money","goals","healthplus","automation"].includes(page)&&root.children){
+  const sections=Array.from(root.querySelectorAll(":scope > .c15-card-fold"));
+  if(sections.length>3){
+   const label=document.createElement("label"),search=document.createElement("input"),count=document.createElement("small");
+   label.className="section-search";label.textContent="Find a section";
+   search.type="search";search.autocomplete="off";search.placeholder="Filter by heading";
+   count.setAttribute("role","status");label.append(search,count);sections[0].before(label);
+   const titles=sections.map(d=>d.firstElementChild.textContent.toLowerCase());
+   search.addEventListener("input",()=>{
+    const words=search.value.trim().toLowerCase().split(/\s+/);
+    let matches=0;
+    sections.forEach((d,i)=>{d.hidden=!words.every(w=>titles[i].includes(w));if(!d.hidden)matches++});
+    count.textContent=search.value?matches+" matching sections":"";
+   });
+  }
+ }
  for(const d of root.querySelectorAll("details[data-c15-disclosure]")){
   if(c15Opened.has(d.dataset.c15Disclosure))d.open=true;
   d.addEventListener("toggle",()=>{if(!d.isConnected)return;if(d.open)c15Opened.add(d.dataset.c15Disclosure);else c15Opened.delete(d.dataset.c15Disclosure)});

@@ -24,15 +24,15 @@ function c33Dashboard(){
  const priority=m.proactive.enabled&&m.proactive.day===day&&!m.proactive.dismissed;
  const available=!!c8Conn&&!!c8Flags?.agentJobs;
  return '<div class="c33-home-title"><div><p class="c33-date">'+esc(now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"}))+'</p><h1>'+hello+', Dee.</h1></div><button class="small c33-brief" data-act="brief">Daily briefing <span aria-hidden="true">›</span></button></div>'+
- '<div class="c33-dashboard">'+
+ widgetMenu()+'<div class="c33-dashboard'+(hiddenWidgets().size?' custom-grid':'')+'">'+
  '<section class="card c33-hero"><div class="c33-hero-content"><div class="c33-live"><span class="c33-dot '+(c8Flags?.chat?'connected':'')+'"></span>'+esc(model)+'</div><h2>COMMAND CENTER</h2><p>Personal intelligence system</p><div class="c33-hero-actions"><button class="primary" data-page="assistant">Open chat <span aria-hidden="true">↗</span></button><button data-page="agents">Agent team <span aria-hidden="true">›</span></button></div></div><div class="c33-compass" aria-hidden="true"><div class="c33-ring c33-ring-outer"></div><div class="c33-ring c33-ring-inner"></div><div class="c33-cross"></div><div class="c33-needle"></div><div class="c33-core"></div><span class="c60-n">N</span><span class="c60-e">E</span><span class="c60-s">S</span><span class="c60-w">W</span></div><div class="c60-wave" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i><i style="--i:12"></i><i style="--i:13"></i><i style="--i:14"></i><i style="--i:15"></i><i style="--i:16"></i><i style="--i:17"></i><i style="--i:18"></i></div><div class="c33-hero-voice">'+c15VoiceBar()+'</div></section>'+
- '<section class="c33-metrics" aria-label="Daily overview">'+c33Stat("money","$","Safe spend",f.safe===null?"Not set":money(f.safe),"Recorded estimate")+c33Stat("goals","✓","Open tasks",counts.due,counts.overdue?counts.overdue+" overdue":"Due today or earlier")+c33Stat("healthplus","◉","Water",water+" / "+waterTarget+" oz","Today",waterTarget?water/waterTarget*100:0)+c33Stat("healthplus","+","Protein",protein+" / "+proteinTarget+" g","Logged today",proteinTarget?protein/proteinTarget*100:0)+'</section>'+
- '<section class="card c33-today"><div class="row c33-section-heading"><div><h2>Today</h2><small>'+tasks.length+' due tasks · '+events.length+' events</small></div><button class="small" data-act="task">+ Task</button></div>'+
+ '<section class="c33-metrics" '+(hiddenWidgets().has("metrics")?'hidden':'')+' aria-label="Daily overview">'+c33Stat("money","$","Safe spend",f.safe===null?"Not set":money(f.safe),"Recorded estimate")+c33Stat("goals","✓","Open tasks",counts.due,counts.overdue?counts.overdue+" overdue":"Due today or earlier")+c33Stat("healthplus","◉","Water",water+" / "+waterTarget+" oz","Today",waterTarget?water/waterTarget*100:0)+c33Stat("healthplus","+","Protein",protein+" / "+proteinTarget+" g","Logged today",proteinTarget?protein/proteinTarget*100:0)+'</section>'+
+ '<section class="card c33-today" '+(hiddenWidgets().has("today")?'hidden':'')+'><div class="row c33-section-heading"><div><h2>Today</h2><small>'+tasks.length+' due tasks · '+events.length+' events</small></div><button class="small" data-act="task">+ Task</button></div>'+
  (tasks.length?'<div class="c33-subhead">Priorities</div>'+tasks.slice(0,4).map(t=>'<div class="list row c33-task"><input class="check" type="checkbox" data-task="'+esc(t.id)+'" aria-label="Complete '+esc(t.title)+'"><div class="c15-grow"><strong>'+esc(t.title)+'</strong><small>'+esc(t.date<day?"Overdue":"Due today")+'</small></div></div>').join(""):'<div class="c33-empty"><span aria-hidden="true">✓</span><div><strong>No due tasks</strong><small>Plan the next thing you want to finish.</small></div></div>')+
  (events.length?'<div class="c33-subhead">Schedule</div>'+events.slice(0,3).map(e=>'<div class="list row c33-event"><span>'+esc(e.time)+'</span><strong class="c15-grow">'+esc(e.title)+'</strong></div>').join(""):'<p class="muted c33-quiet">No events scheduled today.</p>')+'<div class="c33-link-row"><button data-page="planner" class="small">View schedule</button><button data-page="goals" class="small">All tasks</button></div></section>'+
- '<section class="card c33-agents"><div class="row c33-section-heading"><div><h2>Agent workspace</h2><small>'+esc(available?"Private server available":"Local workers available")+'</small></div><button class="small" data-page="agents">Open <span aria-hidden="true">›</span></button></div><div class="c33-agent-grid">'+c33Stat("agents","↗","Open missions",counts.missions,counts.failed?counts.failed+" need retry":"Pending work")+c33Stat("agents","▤","Reports",counts.reports,counts.jobs+" active jobs")+'</div><div class="c33-link-row"><button class="primary" data-c33="missions">Missions</button><button data-c33="review">Priority review'+(priority?' · Ready':'')+'</button></div></section>'+
- '<section class="card c33-quick"><div class="row c33-section-heading"><div><h2>Quick log</h2><small>Update your daily records</small></div><button class="small" data-page="log">History</button></div>'+quick(["water","meal","expense","workout","sleep","mood"])+'</section>'+
- '<section class="card c33-shortcuts"><h2>Life systems</h2><div class="c15-shortcuts">'+c15Button("planner","Planner","◷")+c15Button("goals","Tasks","✓")+c15Button("automation","Reminders","!")+c15Button("memory","Memory","▤")+'</div>'+(activeReminders?'<button class="c15-wide" data-page="automation">'+activeReminders+' active reminders</button>':'')+(c11Draft?.actions?.length?'<button class="c15-wide primary" data-page="assistant">Review pending actions</button>':'')+'<div class="c33-link-row"><button class="small" data-c11="review">Accountability</button><button class="small" data-c15="fullHome">Expanded dashboard</button></div></section></div>';
+ '<section class="card c33-agents" '+(hiddenWidgets().has("agents")?'hidden':'')+'><div class="row c33-section-heading"><div><h2>Agent workspace</h2><small>'+esc(available?"Private server available":"Local workers available")+'</small></div><button class="small" data-page="agents">Open <span aria-hidden="true">›</span></button></div><div class="c33-agent-grid">'+c33Stat("agents","↗","Open missions",counts.missions,counts.failed?counts.failed+" need retry":"Pending work")+c33Stat("agents","▤","Reports",counts.reports,counts.jobs+" active jobs")+'</div><div class="c33-link-row"><button class="primary" data-c33="missions">Missions</button><button data-c33="review">Priority review'+(priority?' · Ready':'')+'</button></div></section>'+
+ '<section class="card c33-quick" '+(hiddenWidgets().has("quick")?'hidden':'')+'><div class="row c33-section-heading"><div><h2>Quick log</h2><small>Update your daily records</small></div><button class="small" data-page="log">History</button></div>'+quick(["water","meal","expense","workout","sleep","mood"])+'</section>'+
+ '<section class="card c33-shortcuts" '+(hiddenWidgets().has("shortcuts")?'hidden':'')+'><h2>Life systems</h2><div class="c15-shortcuts">'+c15Button("planner","Planner","◷")+c15Button("goals","Tasks","✓")+c15Button("automation","Reminders","!")+c15Button("memory","Memory","▤")+'</div>'+(activeReminders?'<button class="c15-wide" data-page="automation">'+activeReminders+' active reminders</button>':'')+(c11Draft?.actions?.length?'<button class="c15-wide primary" data-page="assistant">Review pending actions</button>':'')+'<div class="c33-link-row"><button class="small" data-c11="review">Accountability</button><button class="small" data-c15="fullHome">Expanded dashboard</button></div></section></div>';
 }
 const c33OldHome=home;home=function(){return c15FullHome?c33OldHome():c33Dashboard()};
 
@@ -189,3 +189,30 @@ document.addEventListener("click",async e=>{
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
+
+// Only display preferences are saved outside the vault.
+const compassWidgets={metrics:"Daily overview",today:"Today's agenda",agents:"Agent workspace",quick:"Quick log",shortcuts:"Life systems"};
+const widgetStorage="compass.home.hidden.v1";
+function hiddenWidgets(){
+ try{
+  const names=JSON.parse(localStorage.getItem(widgetStorage)||"[]");
+  return new Set(Array.isArray(names)?names.filter(n=>Object.hasOwn(compassWidgets,n)):[]);
+ }catch{return new Set()}
+}
+function widgetMenu(){
+ const hidden=hiddenWidgets();
+ return '<details class="widget-menu"><summary>Customize home</summary><div>'+
+ Object.entries(compassWidgets).map(([name,label])=>'<label><input type="checkbox" data-widget="'+name+'" '+(hidden.has(name)?'':'checked')+'>'+esc(label)+'</label>').join('')+'</div></details>';
+}
+document.addEventListener("change",e=>{
+ const name=e.target.dataset?.widget;
+ if(!S||!Object.hasOwn(compassWidgets,name))return;
+ const hidden=hiddenWidgets();
+ if(e.target.checked)hidden.delete(name);else hidden.add(name);
+ try{localStorage.setItem(widgetStorage,JSON.stringify([...hidden]))}
+ catch{toast("Display preference unavailable on this device.");e.target.checked=!e.target.checked;return}
+ const grid=document.querySelector(".c33-dashboard");
+ grid?.classList.toggle("custom-grid",hidden.size>0);
+ const section=grid?.querySelector(".c33-"+name);
+ if(section)section.hidden=hidden.has(name);
+});
