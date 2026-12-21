@@ -156,7 +156,7 @@ final class CompanionModel: ObservableObject {
         }
     }
 
-    func scheduleReminder(_ due: Date) async {
+    func scheduleReminder(_ due: Date, agentReview: Bool = false) async {
         guard unlocked && !busy else { return }
         guard due.timeIntervalSinceNow >= 60, due.timeIntervalSinceNow <= 31 * 86400 else {
             status = "Choose a time from one minute to 31 days in the future."
@@ -172,7 +172,7 @@ final class CompanionModel: ObservableObject {
             guard granted else { status = "Notifications are disabled."; return }
             let content = UNMutableNotificationContent()
             content.title = "Compass"
-            content.body = "Your scheduled check-in is ready."
+            content.body = agentReview ? "Your scheduled agent review is ready." : "Your scheduled check-in is ready."
             content.sound = .default
             let interval = due.timeIntervalSinceNow
             guard interval >= 1 else { status = "Choose a future time."; return }
@@ -228,6 +228,15 @@ struct CompanionView: View {
                         Text("Read-only, seven-day export. Import the JSON in Compass → Apple Health import.")
                         Button("Prepare HealthKit export") {
                             Task { await model.prepareHealthExport() }
+                        }.disabled(model.busy)
+                    }
+                    Section("Compass agent workspace") {
+                        Link("Open specialist team", destination: URL(string: compassURL.absoluteString + "#agents")!)
+                        Link("Open delegated missions", destination: URL(string: compassURL.absoluteString + "#missions")!)
+                        Link("Open cloud workers", destination: URL(string: compassURL.absoluteString + "#cloud-agents")!)
+                        Link("Open priority review", destination: URL(string: compassURL.absoluteString + "#agent-review")!)
+                        Button("Schedule local agent review") {
+                            Task { await model.scheduleReminder(due, agentReview: true) }
                         }.disabled(model.busy)
                     }
                     Section("On-device notifications") {

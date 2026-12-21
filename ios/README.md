@@ -21,3 +21,7 @@ Unlock the companion, request read-only HealthKit permission, export the JSON to
 ## Local voice and widgets
 
 After unlocking the companion, tap Listen on device and say “remind me in fifteen minutes.” Review the transcript and approve the check-in before scheduling. Recognition requires a device that supports on-device English recognition; there is no cloud transcription fallback. The widget and Shortcuts action only open the companion. No private vault data is placed in widgets or App Shortcuts. The native companion and browser vault remain separate.
+
+## Agent workspace (1.2)
+
+After companion authentication, open the specialist team, delegated missions, cloud workers, or priority review directly in Compass web. The web vault remains separately protected. Select the time in On-device notifications and choose Schedule local agent review for a generic iOS notification. This reminder opens the companion; it does not run agents in the background. Agent execution when the web app is closed requires the separately configured private backend. A signed companion must be installed before native features are available.

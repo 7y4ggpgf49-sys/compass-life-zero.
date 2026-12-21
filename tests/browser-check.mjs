@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
-const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js","brain.js","operations-plus.js"];
+const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js","brain.js","operations-plus.js","agent-platform.js"];
 for(const p of scripts)assert.ok(html.includes('src="'+p+'"'),p);
 assert.ok(html.includes('src="core.js"')&&html.includes("Content-Security-Policy")&&!/<script>/.test(html));
 const combined=[body,...scripts.map(read)].join("\n");
@@ -446,3 +446,39 @@ return (async()=>{
 })();
 `)();
 for(const [name,passed] of agentTests){assert.ok(passed,name);console.log("PASS",name)}
+
+// Ordered missions and recovery retain only actually completed work.
+const missionTests=await new Function(stub+combined+String.raw`
+return (async()=>{
+ const out=[],day=date(),clock=c31Clock();
+ S=init();salt=crypto.getRandomValues(new Uint8Array(16));key=await derive("mission-test-passphrase",salt);c7Expected=null;c7Conflict=false;
+ S.tasks.push({id:"m1",title:"Review contracts",date:day,done:false});
+ S.logs.push({id:"pay",type:"income",date:day,amount:500,note:"Sample pay"});
+ const m=c32Mission("Morning review",["planner","finance","chief"],"",day,clock,true);
+ c32().missions.push(m);await persist();
+ const seen=[];
+ await c32RunMission(m.id,{automatic:true,executor:async(s,v,signal,conn)=>{seen.push(s.kind);return c32Execute(s,v,signal,conn)}});
+ out.push(["local mission executes specialists in order and records each completion",seen.join(",")==="planner,finance,chief"&&m.status==="complete"&&m.steps.every(s=>s.body&&s.at)&&c32().audit.length===3]);
+ const f=c32Mission("Retry test",["planner","finance"],"",day,clock);c32().missions.push(f);await persist();
+ try{await c32RunMission(f.id,{approved:true,executor:async(s)=>{if(s.kind==="finance")throw Error("simulated provider failure");return "Saved planner report"}})}catch{}
+ const failed=c32().missions.find(x=>x.id===f.id);
+ out.push(["failed mission keeps earlier report and marks unfinished step",failed.status==="failed"&&failed.steps[0].body==="Saved planner report"&&failed.steps[1].status==="failed"]);
+ const retried=[];await c32RunMission(f.id,{approved:true,executor:async(s)=>{retried.push(s.kind);return "Recovered finance report"}});
+ out.push(["retry resumes only unfinished step",retried.join(",")==="finance"&&c32().missions.find(x=>x.id===f.id).status==="complete"]);
+ const v=JSON.parse(localStorage.getItem(K)),reloaded=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(v.iv)},key,unb(v.data))));
+ out.push(["mission reports and receipts survive encrypted reload",czVaultValid(reloaded)&&!JSON.stringify(v).includes("Saved planner report")&&reloaded.compass.agentPlatform.missions[1].steps[0].body==="Saved planner report"]);
+ let denied=0;for(const kind of ["research","calendar","reason","inbox"])try{c32Mission("Private automatic",["planner",kind],"solar weather",day,clock,true)}catch{denied++}
+ try{c32Mission("Private input",["reason"],"my bank account",day,clock)}catch{denied++}
+ out.push(["external automatic steps and sensitive public topics rejected",denied===5]);
+ let invalid=0;for(const url of ["http://en.wikipedia.org/wiki/Test","https://en.wikipedia.org/wiki/Special:Search","https://docs.python.org/3/library/os.html?q=secret","https://evil.example/wiki/Test","https://user@en.wikipedia.org/wiki/Test"])try{c32URL(url)}catch{invalid++}
+ out.push(["browser allowlist rejects unsafe URL variants",invalid===5&&c32URL("https://docs.python.org/3/library/os.html").includes("/3/library/")]);
+ const ready=c32Mission("Due local",["chief"],"",day,clock,true);c32().missions.push(ready);out.push(["automatic queue respects due time and pending state",c32Due(c32().missions,day,clock).id===ready.id]);ready.status="paused";
+ const savedTasks=JSON.stringify(S.tasks);c32().proactive.enabled=true;await c32Tick();
+ out.push(["proactive review produces local priorities without creating tasks",c32().proactive.day===day&&c32().proactive.items.length>0&&JSON.stringify(S.tasks)===savedTasks]);
+ out.push(["external scopes distinguish public jobs from reasoning",c18Scope("/agents/schedule")==="agent-cloud"&&c18Scope("/agents/think")==="agent-reasoning"]);
+ c32Tab="missions";out.push(["mission and cloud panels render real saved state",c31Panel().includes("Morning review")&&c31Panel().includes("Read result")&&c32CloudPanel().includes("Not connected")]);
+ await command("open missions");out.push(["text and voice mission navigation",page==="agents"&&c32Tab==="missions"]);
+ return out;
+})();
+`)();
+for(const [name,passed] of missionTests){assert.ok(passed,name);console.log("PASS",name)}

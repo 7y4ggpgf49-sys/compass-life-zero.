@@ -1,5 +1,6 @@
 import http from "node:http";
 import {createResearchJob,claimJob,finishJob,createMetrics} from "./scheduler.mjs";
+import {browserDomains,browserEnabled,publicTopic,readPublicPage,createAgentJob,sameAgentJob,retryAgentJob,publicJobView} from "./agent-platform.mjs";
 import {createLimiter,validOrigin,takeDailyQuota,readJsonObject} from "./guard.mjs";
 import {groqChat} from "./groq.mjs";
 import {freeChat} from "./free-router.mjs";
@@ -71,15 +72,54 @@ function dueOK(d,now=Date.now()){const t=Date.parse(d);return Number.isFinite(t)
 async function dispatch(){return mutate(async s=>{for(const j of s.jobs.filter(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()).slice(0,10)){const a=s.subs.find(a=>a.id===j.sub);if(!a){j.status="cancelled";continue}try{await webpush.sendNotification(a.value,JSON.stringify({title:"Compass",body:"A scheduled Compass reminder is ready."}),{TTL:3600,timeout:10000});j.status="sent"}catch(e){j.attempts++;if([404,410].includes(e.statusCode)){s.subs=s.subs.filter(x=>x.id!==a.id);j.status="expired"}else if(j.attempts>=3)j.status="failed";else j.due=new Date(Date.now()+60000*j.attempts).toISOString()}}s.jobs=s.jobs.filter(j=>j.status==="queued"||Date.parse(j.due)>Date.now()-7*86400000).slice(-200)})}
 const tickets=new Map(),metrics=createMetrics();
 const schedulerEnabled=flag("ENABLE_BACKGROUND_RESEARCH")&&world.publicResearch;
+const agentJobsEnabled=flag("ENABLE_AGENT_JOBS"),agentBrowser=agentJobsEnabled&&browserEnabled(E);
 async function runResearchJob(){
  if(!schedulerEnabled||!(state.researchJobs||[]).some(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()||j.status==="running"&&Date.parse(j.leaseUntil)<=Date.now()))return;
  const claim=await mutate(s=>claimJob(s.researchJobs??=[]));if(!claim)return;
  let result;try{await use("scheduled-public",10);const a=await publicSearch(claim.question,{e:{ENABLE_PUBLIC_RESEARCH:"true",ENABLE_BRAVE_SEARCH:"false"}});result={ok:true,...a}}catch{result={ok:false}}
  await mutate(s=>finishJob(s.researchJobs??=[],claim,result));
 }
+function agentProvider(kind){return agentJobsEnabled&&(kind==="search"?world.publicResearch:kind==="browser"?agentBrowser:false)}
+async function runAgentJob(){
+ if(!agentJobsEnabled||!(state.agentJobs||[]).some(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()||j.status==="running"&&Date.parse(j.leaseUntil)<=Date.now()))return;
+ const claim=await mutate(s=>claimJob(s.agentJobs??=[]));if(!claim)return;
+ let result;
+ try{
+  if(!agentProvider(claim.kind))throw err("Agent provider disabled",503);
+  await use("public-agent",12);
+  const a=claim.kind==="browser"?(await use("public-browser",5),await readPublicPage(claim.input,{e:E})):await publicSearch(claim.input,{e:{ENABLE_PUBLIC_RESEARCH:"true",ENABLE_BRAVE_SEARCH:"false"}});
+  result={ok:true,...a};
+ }catch{result={ok:false}}
+ const committed=await mutate(s=>finishJob(s.agentJobs??=[],claim,result));
+ // An approved notification is generic. Failure does not change report completion.
+ if(committed&&result.ok&&claim.notifySub){
+  let notification="not available";
+  const sub=state.subs.find(x=>x.id===claim.notifySub),job=state.agentJobs.find(x=>x.id===claim.id);
+  if(push&&sub&&job&&job.status!=="cancelled")try{await webpush.sendNotification(sub.value,JSON.stringify({kind:"agent",title:"Compass",body:"An agent report is ready."}),{TTL:3600,timeout:10000});notification="sent"}catch{notification="failed"}
+  await mutate(s=>{const j=(s.agentJobs||[]).find(x=>x.id===claim.id),last=j?.runs?.at(-1);if(last?.ok)last.notification=notification});
+ }
+}
 async function route(path,b){switch(path){
- case "/status":return {release:"1.9",backgroundResearch:schedulerEnabled,publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
- case "/diagnostics/health":return {...metrics.snapshot(),backgroundResearch:schedulerEnabled,pendingResearch:(state.researchJobs||[]).filter(j=>j.status==="queued"||j.status==="running").length};
+ case "/status":return {release:"2.1",agentJobs:agentJobsEnabled,agentSearch:agentJobsEnabled&&world.publicResearch,agentBrowser,agentReasoning:local||groq,browserDomains:agentBrowser?browserDomains:[],backgroundResearch:schedulerEnabled,publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
+ case "/diagnostics/health":return {...metrics.snapshot(),agentJobs:agentJobsEnabled,pendingAgentJobs:(state.agentJobs||[]).filter(j=>["queued","running"].includes(j.status)).length,backgroundResearch:schedulerEnabled,pendingResearch:(state.researchJobs||[]).filter(j=>j.status==="queued"||j.status==="running").length};
+ case "/agents/jobs":return {enabled:agentJobsEnabled,search:agentJobsEnabled&&world.publicResearch,browser:agentBrowser,domains:agentBrowser?browserDomains:[],jobs:(state.agentJobs||[]).map(publicJobView)};
+ case "/agents/schedule":{
+  if(!agentProvider(b.kind))throw err("This public agent provider is disabled",503);
+  const job=createAgentJob(b);
+  return mutate(s=>{const a=s.agentJobs??=[];const prior=a.find(j=>j.requestId===job.requestId);if(prior){if(!sameAgentJob(prior,job))throw err("Request ID reused with different content",409);return publicJobView(prior)}if(a.length>=30)throw err("Agent queue limit reached",409);if(job.notifySub&&(!push||!s.subs.some(x=>x.id===job.notifySub)))throw err("Subscribe this device before requesting agent notifications",409);a.push(job);return publicJobView(job)});
+ }
+ case "/agents/cancel":case "/agents/retry":case "/agents/remove":{
+  const action=path.split("/").at(-1),words={cancel:"CANCEL PUBLIC AGENT",retry:"RETRY PUBLIC AGENT",remove:"REMOVE PUBLIC AGENT"};
+  if(b.confirm!==words[action])throw err("Explicit approval required",403);
+  return mutate(s=>{const j=(s.agentJobs||[]).find(x=>x.id===b.id);if(!j)throw err("Agent job not found",404);if(action==="cancel"){j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}}if(action==="retry"){if(!agentProvider(j.kind))throw err("Provider disabled",503);return publicJobView(retryAgentJob(j))}if(["queued","running"].includes(j.status))throw err("Cancel the agent before removal",409);s.agentJobs=s.agentJobs.filter(x=>x.id!==j.id);return {removed:true}});
+ }
+ case "/agents/think":{
+  if(!local&&!groq)throw err("Configure a free local or Groq reasoning provider",503);
+  if(b.confirm!=="ANALYZE PUBLIC TOPIC")throw err("Explicit public analysis consent required",403);
+  const topic=publicTopic(b.topic);await use("agent-reasoning",15);
+  const result=await chat({question:"Provide an evidence-aware analysis of this public topic. Separate facts, assumptions and suggestions, and do not claim to have taken actions: "+topic,history:[]});
+  return {answer:result.answer,sources:result.sources||[],provider:local?"local Ollama":"Groq"};
+ }
  case "/research/jobs":return {enabled:schedulerEnabled,jobs:(state.researchJobs||[]).map(({lease,leaseUntil,...j})=>j)};
  case "/research/schedule":{if(!schedulerEnabled)throw err("Background public research disabled",503);const job=createResearchJob(b);return mutate(s=>{const a=s.researchJobs??=[];if(a.length>=20)throw err("Research queue limit reached",409);if(a.some(j=>["queued","running"].includes(j.status)&&j.question.toLowerCase()===job.question.toLowerCase()&&j.repeat===job.repeat))throw err("Duplicate public schedule",409);a.push(job);return {id:job.id,due:job.due}})}
  case "/research/cancel":{if(b.confirm!=="CANCEL PUBLIC SCHEDULE")throw err("Explicit cancellation required",403);return mutate(s=>{const j=(s.researchJobs||[]).find(j=>j.id===b.id);if(!j)throw err("Job not found",404);j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}})}
@@ -145,6 +185,7 @@ const server=http.createServer(async(req,res)=>{
 server.requestTimeout=60000;server.headersTimeout=15000;server.listen(Number(E.PORT||8787),E.HOST||"127.0.0.1",()=>console.log("Compass backend listening"));
 let busy=false;setInterval(async()=>{if(busy)return;busy=true;try{
  if(schedulerEnabled)await runResearchJob();
+ if(agentJobsEnabled)await runAgentJob();
  if(push&&state.jobs.some(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()))await dispatch();
  if(bank&&flag("ENABLE_BANK_AUTO_SYNC")&&state.items.length&&Date.now()-Date.parse(state.bankLast||"1970-01-01")>3600000)await syncBank();
  if(credit&&flag("ENABLE_CREDIT_AUTO_SYNC")&&Date.now()-Date.parse(state.creditLast||"1970-01-01")>86400000)await syncCredit();
