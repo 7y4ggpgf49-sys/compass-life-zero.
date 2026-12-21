@@ -257,3 +257,20 @@ document.addEventListener("click",async e=>{
  lines.push("Project billing and scheduler execution require server-side verification.");
  }catch(err){lines.push("Diagnostic stopped: "+String(err.message).slice(0,180))}finally{show();ccCloudBusy=false}
 });
+
+/* Independent recovery-key generator. Never persist the plaintext key. */
+const ccRecoveryPanelBase=ccCloudPanel;
+ccCloudPanel=function(){return ccRecoveryPanelBase()+'<div class="card"><h2>Backup recovery key</h2><p>For a new backup only. Existing backups require their original key. Save your new key somewhere private before uploading.</p><button data-cc-key="generate">Generate recovery key</button><div id="cc-key-output"></div></div>'};
+document.addEventListener("click",e=>{
+ if(!e.target.closest('[data-cc-key="generate"]')||!S)return;
+ if(!window.crypto?.getRandomValues){toast("Secure randomness unavailable.");return}
+ const output=$("cc-key-output");if(!output)return;
+ const key=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join("");
+ output.replaceChildren();
+ const field=document.createElement("input");field.type="password";field.readOnly=true;field.value=key;field.setAttribute("aria-label","New recovery key");
+ const reveal=document.createElement("button");reveal.textContent="Show key";reveal.onclick=()=>{field.type=field.type==="password"?"text":"password";reveal.textContent=field.type==="password"?"Show key":"Hide key"};
+ const copy=document.createElement("button");copy.textContent="Copy key";copy.onclick=async()=>{try{await navigator.clipboard.writeText(field.value);toast("Copied. Store privately.")}catch{toast("Clipboard unavailable. Reveal and copy manually.")}};
+ const clear=document.createElement("button");clear.textContent="Clear key";clear.onclick=()=>{field.value="";output.replaceChildren()};
+ output.append(field,reveal,copy,clear);
+ const owner=S;setTimeout(()=>{field.value="";if(output.contains(field))output.replaceChildren()},120000);
+});
