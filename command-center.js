@@ -105,44 +105,25 @@ document.addEventListener("click",async e=>{
  const reduced=()=>!!motionQuery?.matches;
  const visible=()=>!document.hidden&&!document.querySelector("dialog[open]");
  function target(el){if(!el||stopped||!visible())return;const r=el.getBoundingClientRect();tx=Math.max(55,Math.min(innerWidth-55,r.left+r.width/2));ty=Math.max(100,Math.min(innerHeight-105,r.top+r.height/2-45));followUntil=performance.now()+1700}
- let gpu=null,program=null,uniforms=null,points=new Float32Array(24*3),liquid=[],lastDraw=0;
- function initGPU(){
- try{
- const gl=canvas.getContext("webgl",{alpha:true,antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:false});if(!gl)return false;
+ let gpu=null,program=null,uniforms=null,lastDraw=0,meshBuffer=null,vertexCount=0;
+ const N=48,R=10,streams=5,verts=new Float32Array(streams*N*R*6*6);
+ function initGPU(){try{
+ const gl=canvas.getContext("webgl",{alpha:true,antialias:true,premultipliedAlpha:false});if(!gl)return false;
  const shader=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh};
- const vs=shader(gl.VERTEX_SHADER,"attribute vec2 pos; void main(){gl_Position=vec4(pos,0.,1.);}");
- const fs=shader(gl.FRAGMENT_SHADER,`precision highp float;
- uniform vec2 resolution; uniform vec3 drops[24];
- void main(){
- vec2 p=vec2(gl_FragCoord.x,resolution.y-gl_FragCoord.y);
- float f=0.;vec2 grad=vec2(0.);
- for(int i=0;i<24;i++){vec2 d=(p-drops[i].xy)/max(drops[i].z,1.);float q=dot(d,d)+.18;float a=.19/(q*q);f+=a;grad-=d*a/q;}
- float mask=smoothstep(.68,1.12,f);if(mask<.005){gl_FragColor=vec4(0.);return;}
- vec3 n=normalize(vec3(grad*.7,1.));float light=dot(n,normalize(vec3(-.5,-.7,.7)));float band=.5+.5*sin(n.x*4.+n.y*3.+n.z*2.);
- vec3 gold=mix(vec3(.22,.075,.008),vec3(1.,.69,.19),clamp(light*.65+band*.35,0.,1.));
- float spec=pow(max(0.,dot(n,normalize(vec3(-.4,-.5,1.)))),18.);
- gold+=vec3(1.,.84,.45)*spec*.9;gl_FragColor=vec4(gold,mask);
- }`);
- program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
- const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const loc=gl.getAttribLocation(program,"pos");gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
- uniforms={resolution:gl.getUniformLocation(program,"resolution"),drops:gl.getUniformLocation(program,"drops[0]")};gpu=gl;return true;
- }catch(e){return false}
- }
- function draw(t){
- frame=requestAnimationFrame(draw);if(!canvas)return;
- const show=visible();if(canvas.hidden!==(!show||stopped))canvas.hidden=!show||stopped;if(button.hidden!==(!show||!S))button.hidden=!show||!S;if(!show||stopped){menu.hidden=true;return}
- if(t-lastDraw<33)return;const dt=Math.min(2,(t-(lastDraw||t-33))/33);lastDraw=t;
- const w=innerWidth,h=innerHeight,d=.85,W=Math.max(1,Math.round(w*d)),H=Math.max(1,Math.round(h*d));
- if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;canvas.style.width=w+"px";canvas.style.height=h+"px"}
- if(!liquid.length)for(let i=0;i<24;i++)liquid.push({x:w*.5,y:h*.5,seed:i*2.39996});
- const p=reduced()?0:t/1000,attract=!!tap||t<followUntil,dx=tap?tap.x:tx,dy=tap?tap.y:ty;
- for(let i=0;i<24;i++){const l=liquid[i],g=Math.floor(i/6),u=i%6,theta=p*.45+g*1.7;let gx,gy;
- if(attract){gx=dx+Math.cos(l.seed+p*3)*u*2;gy=dy+Math.sin(l.seed+p*3)*u*2}
- else{gx=w*(.5+.34*Math.sin(theta+u*.12))+Math.sin(p*2+u*.6+g)*27;gy=h*(.5+.33*Math.cos(theta*.83+u*.12))+Math.cos(p*1.7+u*.5+g)*25}
- const k=reduced()?1:1-Math.pow(attract?.56:.86,dt);l.x+=(gx-l.x)*k;l.y+=(gy-l.y)*k;points[i*3]=l.x*d;points[i*3+1]=l.y*d;points[i*3+2]=(10+4*Math.sin(p*2+l.seed)+ (u===0?5:0))*d;
- }
- if(gpu&&!gpu.isContextLost()){gpu.viewport(0,0,W,H);gpu.useProgram(program);gpu.uniform2f(uniforms.resolution,W,H);gpu.uniform3fv(uniforms.drops,points);gpu.drawArrays(gpu.TRIANGLE_STRIP,0,4)}
- else if(ctx){ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);for(let i=0;i<24;i++){const l=liquid[i],r=points[i*3+2]/d;const g=ctx.createRadialGradient(l.x-r*.3,l.y-r*.4,0,l.x,l.y,r);g.addColorStop(0,"#fff0ad");g.addColorStop(.4,"#d49a35");g.addColorStop(1,"#79440d");ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(l.x,l.y,r,r*.7,0,0,Math.PI*2);ctx.fill()}}
+ const vs=shader(gl.VERTEX_SHADER,`attribute vec3 pos;attribute vec3 normal;varying vec3 n;uniform vec2 res;void main(){n=normal;gl_Position=vec4(pos.x/res.x*2.-1.,1.-pos.y/res.y*2.,pos.z*.002,1.);}`);
+ const fs=shader(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 n;void main(){vec3 N=normalize(n);vec3 r=reflect(vec3(0.,0.,-1.),N);float a=atan(r.y,r.x);float b=r.z;float strip=pow(max(0.,cos(a*2.+b*2.)),16.);float soft=pow(max(0.,cos(a-1.1+b)),5.);float rim=pow(1.-abs(N.z),3.);vec3 c=vec3(.065,.045,.025)+vec3(.56,.39,.21)*soft+vec3(.95,.91,.82)*strip+vec3(.48,.31,.15)*rim;gl_FragColor=vec4(c,1.);}`);
+ program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);meshBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,meshBuffer);for(const [name,offset] of [["pos",0],["normal",12]]){const loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,3,gl.FLOAT,false,24,offset)}uniforms={res:gl.getUniformLocation(program,"res")};gl.enable(gl.DEPTH_TEST);gpu=gl;return true;
+ }catch(e){return false}}
+ function draw(t){frame=requestAnimationFrame(draw);if(!canvas)return;const show=visible();canvas.hidden=!show||stopped;button.hidden=!show||!S;if(!show||stopped){menu.hidden=true;return}if(t-lastDraw<33)return;lastDraw=t;
+ const w=innerWidth,h=innerHeight,d=Math.min(devicePixelRatio||1,1.5),W=Math.round(w*d),H=Math.round(h*d);if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;canvas.style.width=w+"px";canvas.style.height=h+"px"}
+ const p=reduced()?0:t/1000,active=!!tap||t<followUntil;const gx=active?(tap?tap.x:tx):w*.5,gy=active?(tap?tap.y:ty):h*.5;if(!x){x=gx;y=gy}x+=(gx-x)*.24;y+=(gy-y)*.24;
+ let k=0;const rings=[];
+ for(let g=0;g<streams;g++){const phase=g*2.39996+p*.32;const centerX=x+(active?0:w*.24*Math.sin(phase)),centerY=y+(active?0:h*.23*Math.cos(phase*.9));const len=Math.min(w,h)*(active?.16:.34);const grid=[];
+ for(let i=0;i<=N;i++){const u=i/N,q=(u-.5)*len,angle=phase+Math.sin(u*5+p*.8+g)*.85;const cx=centerX+q*Math.cos(phase)+Math.sin(u*8+p+g)*len*.16,cy=centerY+q*Math.sin(phase)+Math.cos(u*7-p*.8+g)*len*.17;const rad=(2+7*Math.pow(Math.sin(Math.PI*u),.7))*(.75+.25*Math.sin(u*17+p*2+g));const row=[];
+ for(let j=0;j<R;j++){const a=j/R*Math.PI*2,nx=-Math.sin(angle)*Math.cos(a),ny=Math.cos(angle)*Math.cos(a),nz=Math.sin(a);row.push([cx+nx*rad,cy+ny*rad,g*12+nz*rad,nx,ny,nz])}grid.push(row)}
+ rings.push(grid);for(let i=0;i<N;i++)for(let j=0;j<R;j++){const z=(j+1)%R;for(const v of [grid[i][j],grid[i+1][j],grid[i][z],grid[i][z],grid[i+1][j],grid[i+1][z]]){verts.set(v,k);k+=6}}}
+ if(gpu&&!gpu.isContextLost()){gpu.viewport(0,0,W,H);gpu.clearColor(0,0,0,0);gpu.clear(gpu.COLOR_BUFFER_BIT|gpu.DEPTH_BUFFER_BIT);gpu.useProgram(program);gpu.uniform2f(uniforms.res,w,h);gpu.bindBuffer(gpu.ARRAY_BUFFER,meshBuffer);gpu.bufferData(gpu.ARRAY_BUFFER,verts,gpu.DYNAMIC_DRAW);gpu.drawArrays(gpu.TRIANGLES,0,k/6)}
+ else if(ctx){ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);ctx.lineCap="round";for(const grid of rings){for(const [color,width] of [["#5c4128",12],["#b99a6c",8],["#f1e5d1",2]]){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();grid.forEach((row,i)=>{const v=row[0];if(i)ctx.lineTo(v[0],v[1]);else ctx.moveTo(v[0],v[1])});ctx.stroke()}}}
  }
 
  let replay=false;
