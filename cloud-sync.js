@@ -104,14 +104,14 @@ document.addEventListener("click",async e=>{
  const b=e.target.closest("[data-cc-cloud]");if(!b||!S||ccCloudBusy)return;
  ccCloudBusy=true;const st=S;try{
  const action=b.dataset.ccCloud;
- if(action==="logout"){ccCloudSession=null;ccCloudOwner=null;ccCloudRevision=null;render();return}
+ if(action==="logout"){ccClearSession();render();return}
  if(action==="signup"||action==="login"){
  const email=$("cc-cloud-email").value.trim(),password=$("cc-cloud-password").value;$("cc-cloud-password").value="";
  if(!email||!password)throw Error("Enter email and password.");
  const data=await ccCloudRequest(action==="signup"?"/auth/v1/signup":"/auth/v1/token?grant_type=password","POST",{email,password},false);
- if(S!==st)return;ccCloudSession=data.access_token?data:null;ccCloudOwner=ccCloudSession?st:null;ccCloudRevision=null;
+ if(S!==st)return;ccClearSession();ccCloudSession=data.access_token?data:null;ccCloudOwner=ccCloudSession?st:null;ccCloudRevision=null;
  ccCloudStatus(ccCloudSession?"Cloud sign-in successful.":"Check your email for confirmation, then sign in.");return}
- const remote=await ccCloudRead();if(S!==st)return;
+ await ccAutoRefresh();const remote=await ccCloudRead();if(S!==st)return;
  if(action==="review"){ccCloudRevision=remote?.revision??0;ccCloudStatus(remote?"Remote revision "+remote.revision+". Review before replacing.":"No remote snapshot yet.");return}
  if(action==="upload"&&ccCloudRevision!==(remote?.revision??0))throw Error("Review the remote revision first.");
  if(action==="restore"&&!remote)throw Error("No remote snapshot exists.");
@@ -129,9 +129,9 @@ document.addEventListener("click",async e=>{
  if(action==="restore"){
  const raw=await c10Decrypt({v:1,iv:remote.nonce,data:remote.ciphertext},key);
  if(S!==st||!confirm("Replace this local vault with the encrypted cloud snapshot? Export a separate backup first."))return;
- await queue;if(S!==st)return;c7AssertCurrent();const checkpoint=localStorage.getItem(K);if(checkpoint)localStorage.setItem(c7BackupKey,JSON.stringify({day:date(),raw:checkpoint}));
+ const restoreBaseline=c10Snapshot();await queue;if(S!==st)return;if(restoreBaseline!==c10Snapshot())throw Error("Local vault changed during restore. Review and retry.");c7AssertCurrent();const checkpoint=localStorage.getItem(K);if(checkpoint)localStorage.setItem(c7BackupKey,JSON.stringify({day:date(),raw:checkpoint}));
  const next=c10ValidateState(JSON.parse(raw));const device=st.compass?.integrations?.pushDevice;if(device){next.compass??={};next.compass.integrations??={};next.compass.integrations.pushDevice=device}
- S=next;try{await persist()}catch(err){if(S===next)S=st;throw err}ccCloudOwner=next;ccCloudRevision=remote.revision;render();ccCloudStatus("Cloud snapshot restored.");}
+ S=next;try{await persist()}catch(err){if(S===next)S=st;throw err}ccAutoStop();ccDeliveryReset();ccJobs=[];ccJobsOwner=null;ccInbox=[];ccInboxOwner=null;ccCloudOwner=next;ccCloudRevision=remote.revision;render();ccCloudStatus("Cloud snapshot restored.");}
  }catch(err){if(S===st)ccCloudStatus(String(err.message||"Cloud operation failed"))}finally{ccCloudBusy=false}
 });
 
@@ -277,3 +277,6 @@ document.addEventListener("click",e=>{
  output.append(field,reveal,copy,clear);
  const owner=S;setTimeout(()=>{field.value="";if(output.contains(field))output.replaceChildren()},120000);
 });
+
+function ccClearSession(){ccAutoStop();ccDeliveryReset();ccJobs=[];ccJobsOwner=null;ccInbox=[];ccInboxOwner=null;ccCloudSession=null;ccCloudOwner=null;ccCloudRevision=null;const key=$("cc-key-output");if(key){for(const input of key.querySelectorAll("input"))input.value="";key.replaceChildren()}}
+setInterval(()=>{if(ccCloudSession&&(!S||ccCloudOwner!==S)&&!ccCloudBusy)ccClearSession()},2000);
