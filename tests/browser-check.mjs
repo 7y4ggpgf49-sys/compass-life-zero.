@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
-const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js","brain.js","operations-plus.js","agent-platform.js","command-center.js","mission-studio.js","creative-studio.js","intelligence-center.js"];
+const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js","brain.js","operations-plus.js","agent-platform.js","command-center.js","mission-studio.js","creative-studio.js","intelligence-center.js","next-intelligence.js"];
 for(const p of scripts)assert.ok(html.includes('src="'+p+'"'),p);
 assert.ok(html.includes('src="core.js"')&&html.includes("Content-Security-Policy")&&!/<script>/.test(html));
 const combined=[body,...scripts.map(read)].join("\n");
@@ -577,3 +577,44 @@ return(async()=>{
 `)();
 for(const [name,passed] of intelligenceTests){assert.ok(passed,name);console.log("PASS",name)}
 assert.ok(read("sw.js").includes("'./intelligence-center.js'")&&read("sw.js").includes("c.match(e.request)"),"versioned offline shell");
+
+// Compass 5.0 local model boundary, goal approval, practice and project audits.
+const nextTests=await new Function(stub+combined+String.raw`
+return(async()=>{
+ const out=[],today=date(),deadline=c7DayOffset(today,14);S=init();salt=crypto.getRandomValues(new Uint8Array(16));key=await derive("next-intelligence-test",salt);c7Expected=null;c7Conflict=false;
+ S.goals.push({id:"next-goal",title:"Finish portfolio",target:10,progress:2,date:deadline});
+ cx().memories.push({id:"note-photo",title:"Photography",text:"Review portrait lighting",day:today},{id:"note-finance",title:"Budget",text:"Track expenses",day:today});
+ const search=c37ExpandedRecall("camera",c37Records());
+ out.push(["offline related memory expands explicit terms without calling a model",search[0]?.id==="memory:note-photo"&&search[0].related>0&&search[0].exact===0&&!search.some(r=>r.id==="memory:note-finance")]);
+ await command("find related memory camera");out.push(["local command returns recorded source note",S.chat.at(-1).text.includes("Review portrait lighting")]);
+ const g=S.goals[0],p=c37GoalPlan(g,today,deadline,2);out.push(["goal checkpoints derive actual remaining units and dates",p.items.length===2&&p.items[0].value===6&&p.items[1].value===10&&p.items[1].date===deadline&&S.tasks.length===0]);
+ await persist();const n=await c37Change(()=>c37ApproveGoal(S,p));const dup=await c37Change(()=>c37ApproveGoal(S,p));out.push(["goal approval creates local tasks once without inventing progress",n===2&&dup===0&&S.tasks.length===2&&g.progress===2]);
+ g.progress=3;let stale=false;try{c37ApproveGoal(S,p)}catch{stale=true}out.push(["changed goal rejects stale checkpoint proposal",stale]);g.progress=2;
+ const card=c37Card("Camera exposure factor?","Shutter speed",today);await c37Change(x=>x.cards.push(card));await c37Change(x=>c37Practice(x.cards[0],true,today));let repeat=false;try{c37Practice(card,true,today)}catch{repeat=true}
+ out.push(["practice interval changes only after explicit self-assessment",card.attempts===1&&card.remembered===1&&card.due===c7DayOffset(today,3)&&repeat]); 
+ const quote=c37Quote(2,100.25,19.5,10);out.push(["photo quote arithmetic stays in integer cents",quote.labor===20050&&quote.expenses===1950&&quote.markup===2200&&quote.total===24200]);
+ const project={id:"shoot-demo",title:"Portfolio shoot",day:today,hours:2,rate:10025,expenses:1950,markup:1000,shots:[{id:"shot1",title:"Wide portrait",done:false},{id:"shot2",title:"Detail",done:true}]};await c37Change(x=>x.projects.push(project));
+ out.push(["shoot project exports actual recorded labels and estimate",c37ProjectExport(project).includes("$242.00")&&c37ProjectExport(project).includes("[x] Detail")]);
+ const rawDoc="Heading\nThe subject uses a softbox and a white reflector.\nEnd.";
+ out.push(["local document passage lookup uses copied text",c37DocMatches(rawDoc,"softbox")[0]?.excerpt.includes("softbox")&&!c37DocMatches(rawDoc,"unmatched").length]);
+ const claim={id:"claim1",claim:"Example claim",day:today,evidence:[{title:"Public A",url:"https://a.example/page",quote:"Reviewed statement",verdict:"Supports"},{title:"Public B",url:"https://b.example/page",quote:"Contrasting statement",verdict:"Contradicts"}]};await c37Change(x=>x.claims.push(claim));const ev=c37EvidenceSummary(claim.evidence);
+ out.push(["claim worksheet counts only explicit assessments",ev.supports===1&&ev.contradicts===1&&ev.domains===2]);
+ let order=false;try{c32Mission("Invalid review",["planner","reviewer","coordinator"],"",today,"00:00",false)}catch{order=true}
+ const m=c32Mission("Reviewed handoffs",["planner","finance","projects","reviewer","coordinator"],"",today,"00:00",false);await c37Change(()=>c32().missions.push(m));await c32RunMission(m.id,{approved:true});out.push(["reviewer requires two or more completed workers and coordinator consumes review",order&&m.status==="complete"&&m.steps[3].body.includes("Reviewer read 3 completed worker reports")&&m.steps[4].body.includes("4 completed worker handoffs")]);
+ const local=structuredClone(S),remote=structuredClone(S);remote.tasks[0].title="Different title";remote.tasks.pop();remote.tasks.push({id:"cloud-task",title:"Other device",date:today,done:false});const diff=c37VaultDiff(local,remote).find(r=>r.name==="Tasks");
+ out.push(["read-only sync comparison detects conflicting and both-side records",diff.localOnly===1&&diff.remoteOnly===1&&diff.changed===1&&S.tasks.length===2]);
+ c8Conn={url:"https://private.example",token:"synthetic"};c8Flags={privateModel:true,privateEmbeddings:true,privateVision:true};const refs=[{id:"R1",title:"Reviewed",text:"Approved excerpt",kind:"Saved memory"}];
+ let exact=false;const reply=await c37Ask("chat","Question",refs,null,async(path,body)=>{exact=path==="/model/chat"&&body.confirm==="ANALYZE SELECTED DATA LOCALLY"&&body.refs.length===1&&JSON.stringify(body.refs[0])===JSON.stringify({id:"R1",title:"Reviewed",text:"Approved excerpt"})&&!JSON.stringify(body).includes("Review portrait lighting");return {answer:"Model response based on R1"}});
+ out.push(["model adapter sends only explicitly selected excerpt and returns read-only response",exact&&reply.answer.includes("R1")&&S.tasks.length===2]);
+ const semantic=await c37Ask("semantic","Question",refs,null,async()=>({matches:[{id:"R1",score:.85}]}));out.push(["actual model similarity response remains linked to reviewed record",semantic.matches[0].score===.85&&semantic.refs[0].text==="Approved excerpt"]);
+ c18().permissions["private-model"]=false;let blocked=false;try{await c37Ask("chat","Question",refs,null,async()=>{throw Error("should not call")})}catch{blocked=true}out.push(["private model permission blocks requests",blocked&&!c37ModelAvailable("chat")&&c18Scope("/model/vision")==="private-model"]);c18().permissions["private-model"]=true;
+ c8Conn=null;c8Flags=null;await persist();const raw=localStorage.getItem(K),envelope=JSON.parse(raw),restored=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(envelope.iv)},key,unb(envelope.data))));
+ out.push(["projects practice and claims survive encrypted reload",czVaultValid(restored)&&restored.compass.next5.projects[0].shots[1].done&&restored.compass.next5.cards[0].attempts===1&&restored.compass.next5.claims[0].evidence.length===2&&!raw.includes("Portfolio shoot")]);
+ const invalid=structuredClone(restored);invalid.compass.next5.projects[0].shots.push(invalid.compass.next5.projects[0].shots[0]);out.push(["duplicate shot IDs reject corrupted recovery state",!czVaultValid(invalid)]);
+ const unsafe=structuredClone(restored);unsafe.compass.next5.claims[0].evidence[0].url="javascript:alert(1)";out.push(["unsafe source links reject corrupted recovery state",!czVaultValid(unsafe)]);
+ for(const [id] of c36Sections){c36Tab=id;out.push(["5.0 intelligence renders "+id,c36Panel().length>100])}
+ return out;
+})();
+`)();
+for(const [name,passed] of nextTests){assert.ok(passed,name);console.log("PASS",name)}
+assert.ok(read("sw.js").includes("'./next-intelligence.js'"),"5.0 offline asset");

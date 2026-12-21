@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _site
-          for file in index.html manifest.webmanifest icon-192.png icon-512.png sw.js core.js integrations.js connectivity.js cloud-sync.js intelligence.js world.js compact.js agent.js independence.js executive.js brain.js operations-plus.js agent-platform.js command-center.js command-center.css mission-studio.js creative-studio.js studio.css intelligence-center.js; do
+          for file in index.html manifest.webmanifest icon-192.png icon-512.png sw.js core.js integrations.js connectivity.js cloud-sync.js intelligence.js world.js compact.js agent.js independence.js executive.js brain.js operations-plus.js agent-platform.js command-center.js command-center.css mission-studio.js creative-studio.js studio.css intelligence-center.js next-intelligence.js; do
             test -f "$file"
             if [[ "$file" == *.js ]]; then node --check "$file"; fi
             cp "$file" _site/
@@ -152,6 +152,53 @@ jobs:
               await app.locator('[data-c36="verify"]').click();
               await app.waitForFunction(()=>c36AuditResult?.tasks>=2&&!!c36().lastVerification);
               console.log("Approved focus plan, local autopilot and encrypted readback passed");
+              await app.evaluate(async()=>{S.goals.push({id:"ci-goal",title:"Browser portfolio",target:10,progress:2,date:c7DayOffset(date(),28)});cx().memories.push({id:"ci-selected-memory",title:"Selected portrait note",text:"Use soft portrait lighting",day:date()});await persist();c36Open("plan")});
+              await app.locator('[data-c37="goal"]').click();
+              await app.locator('#modal input[name="weeks"]').fill("2");
+              await app.locator('#form button.primary').click();
+              await app.waitForFunction(()=>c37GoalDraft?.items.length===2);
+              await app.locator('[data-c37="applyGoal"]').click();
+              await app.waitForFunction(()=>S.tasks.filter(t=>t.title.startsWith("Checkpoint: Browser portfolio")).length===2);
+              await app.locator('[data-c36="tab"][data-tab="model"]').click();
+              await app.evaluate(()=>{c8Conn={url:"https://example.invalid",token:"synthetic"};c8Flags={privateModel:true};window.ciOriginalCall=c8Call;c8Call=async(path,body,...rest)=>{if(path==="/model/chat"){if(body.refs.length!==1||body.refs[0].text!=="Use soft portrait lighting")throw Error("Incorrect selected excerpts");return {answer:"Simulated local model response R1"}}return window.ciOriginalCall(path,body,...rest)};render()});
+              await app.locator('[data-c37="ask"]').click();
+              await app.locator('#modal textarea[name="q"]').fill("portrait lighting");
+              await app.locator('#form button.primary').click();
+              await app.locator('#modal input[name="ref"][value="R1"]').check();
+              await app.locator('#modal input[name="approve"]').check();
+              await app.locator('#form button.primary').click();
+              await app.waitForFunction(()=>c37Result?.answer==="Simulated local model response R1");
+              await app.evaluate(()=>{c8Call=window.ciOriginalCall;c8Conn=null;c8Flags=null;render()});
+              await app.locator('[data-c36="tab"][data-tab="work"]').click();
+              await app.locator('[data-c37="project"]').first().click();
+              await app.locator('#modal input[name="title"]').fill("Browser shoot");
+              await app.locator('#modal input[name="hours"]').fill("2");
+              await app.locator('#modal input[name="rate"]').fill("100");
+              await app.locator('#modal textarea[name="shots"]').fill("Wide portrait\nDetail shot");
+              await app.locator('#form button.primary').click();
+              await app.waitForFunction(()=>c37().projects.some(p=>p.title==="Browser shoot"&&p.shots.length===2));
+              await app.locator('[data-c37-shot]').first().check();
+              await app.waitForFunction(()=>c37().projects.find(p=>p.title==="Browser shoot").shots[0].done);
+              await app.locator('#c37-document').setInputFiles({name:"test.txt",mimeType:"text/plain",buffer:Buffer.from("Camera notes: soft lighting and portrait composition.")});
+              await app.waitForFunction(()=>c37Doc?.name==="test.txt");
+              await app.locator('[data-c37="docFind"]').click();
+              await app.locator('#modal input[name="q"]').fill("lighting");
+              await app.locator('#form button.primary').click();
+              await app.waitForFunction(()=>c37DocQuery==="lighting"&&c37DocMatches(c37Doc.text,c37DocQuery).length>0);
+              const sampleImage=await app.evaluate(()=>{const c=document.createElement("canvas");c.width=32;c.height=24;const x=c.getContext("2d");x.fillStyle="#444444";x.fillRect(0,0,32,24);return c.toDataURL("image/png").split(",")[1]});
+              await app.locator('#c37-photo').setInputFiles({name:"sample.png",mimeType:"image/png",buffer:Buffer.from(sampleImage,"base64")});
+              await app.waitForFunction(()=>c37Photo?.width===32&&c37Photo?.height===24&&c37Photo.jpeg.length<160000);
+              await app.locator('[data-c36="tab"][data-tab="memory"]').click();
+              await app.locator('[data-c37="card"]').click();
+              await app.locator('#modal textarea[name="q"]').fill("Browser practice question");
+              await app.locator('#modal textarea[name="a"]').fill("Browser practice answer");
+              await app.locator('#form button.primary').click();
+              await app.waitForFunction(()=>c37().cards.some(c=>c.question==="Browser practice question"));
+              await app.locator('[data-c37="practice"]').click();
+              await app.locator('[data-c37="reveal"]').click();
+              await app.locator('[data-c37="grade"][data-value="remembered"]').click();
+              await app.waitForFunction(()=>c37().cards.some(c=>c.question==="Browser practice question"&&c.remembered===1));
+              console.log("Goal approval, mock-model consent, shoot checklist, document passage and practice passed");
               await app.evaluate(()=>go("assistant"));
               await app.locator("#chat-input").fill("Remember my favorite color is gold");
               await app.locator("#chat-form button").click();
@@ -169,7 +216,7 @@ jobs:
               await app.locator("#password").fill(pass);
               await app.locator("#unlockbtn").click();
               await app.locator("#app").waitFor({state:"visible",timeout:20000});
-              if(!await app.evaluate(()=>cx().memories.some(m=>m.text.toLowerCase().includes("favorite color is gold"))&&S.tasks.some(t=>/stretch/i.test(t.title))))throw Error("Offline encrypted recall failed");
+              if(!await app.evaluate(()=>cx().memories.some(m=>m.text.toLowerCase().includes("favorite color is gold"))&&S.tasks.some(t=>/stretch/i.test(t.title))&&c37().projects.some(p=>p.title==="Browser shoot"&&p.shots[0].done)&&c37().cards.some(c=>c.remembered===1)))throw Error("Offline encrypted recall failed");
               await app.evaluate(()=>go("assistant"));
               await app.locator("#chat-input").fill("What is my favorite color?");
               await app.locator("#chat-form button").click();

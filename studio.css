@@ -36,3 +36,6 @@
 @media(max-width:390px){.c36-slot{grid-template-columns:95px minmax(0,1fr);gap:7px}.c36-nav button{padding:7px 9px}}
 @media(min-width:680px){.c34-tabs{grid-template-columns:repeat(9,minmax(0,1fr))}}
 .c34-tabs button{overflow-wrap:anywhere}
+/* 5.0 intelligence additions */
+.c37-photo{display:block;max-width:100%;max-height:420px;height:auto;margin:12px auto;border:1px solid var(--line);border-radius:10px}
+.c37-diff{display:grid;gap:1px}.c37-diff-row{display:grid;grid-template-columns:minmax(72px,1.3fr) repeat(3,minmax(35px,1fr));gap:5px;align-items:center;border-top:1px solid var(--line);padding:8px 2px;font-size:12px;overflow-wrap:anywhere}.c37-diff-row>*:not(:first-child){text-align:right}.c37-check{display:flex;align-items:center;gap:10px;white-space:normal;overflow-wrap:anywhere}.c37-check input{width:auto;flex:none}.c37-check:has(input:checked){color:var(--muted)}

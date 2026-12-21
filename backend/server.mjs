@@ -5,6 +5,7 @@ import {createLimiter,validOrigin,takeDailyQuota,readJsonObject} from "./guard.m
 import {groqChat} from "./groq.mjs";
 import {freeChat} from "./free-router.mjs";
 import {freeAgentReason,newsJobReport} from "./free-agent-router.mjs";
+import {privateModelFlags,privateModel} from "./private-model.mjs";
 import {publicNews} from "./news.mjs";
 import {nwsForecast} from "./live.mjs";
 import {providerFlags,publicSearch,scholarlySearch,createGmail,mailFingerprint} from "./world.mjs";
@@ -101,7 +102,7 @@ async function runAgentJob(){
  }
 }
 async function route(path,b){switch(path){
- case "/status":return {release:"4.0",agentJobs:agentJobsEnabled,agentSearch:agentJobsEnabled&&world.publicResearch,agentBrowser,agentNews,agentFallback,agentReasoning:local||groq||backup,browserDomains:agentBrowser?browserDomains:[],backgroundResearch:schedulerEnabled,publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
+ case "/status":return {release:"5.0",...privateModelFlags(E),agentJobs:agentJobsEnabled,agentSearch:agentJobsEnabled&&world.publicResearch,agentBrowser,agentNews,agentFallback,agentReasoning:local||groq||backup,browserDomains:agentBrowser?browserDomains:[],backgroundResearch:schedulerEnabled,publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
  case "/diagnostics/health":return {...metrics.snapshot(),agentJobs:agentJobsEnabled,pendingAgentJobs:(state.agentJobs||[]).filter(j=>["queued","running"].includes(j.status)).length,backgroundResearch:schedulerEnabled,pendingResearch:(state.researchJobs||[]).filter(j=>j.status==="queued"||j.status==="running").length};
  case "/agents/jobs":return {enabled:agentJobsEnabled,search:agentJobsEnabled&&world.publicResearch,browser:agentBrowser,news:agentNews,domains:agentBrowser?browserDomains:[],jobs:(state.agentJobs||[]).map(publicJobView)};
  case "/agents/schedule":{
@@ -113,6 +114,12 @@ async function route(path,b){switch(path){
   const action=path.split("/").at(-1),words={cancel:"CANCEL PUBLIC AGENT",retry:"RETRY PUBLIC AGENT",remove:"REMOVE PUBLIC AGENT"};
   if(b.confirm!==words[action])throw err("Explicit approval required",403);
   return mutate(s=>{const j=(s.agentJobs||[]).find(x=>x.id===b.id);if(!j)throw err("Agent job not found",404);if(action==="cancel"){j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}}if(action==="retry"){if(!agentProvider(j.kind))throw err("Provider disabled",503);return publicJobView(retryAgentJob(j))}if(["queued","running"].includes(j.status))throw err("Cancel the agent before removal",409);s.agentJobs=s.agentJobs.filter(x=>x.id!==j.id);return {removed:true}});
+ }
+ case "/model/chat":case "/model/semantic":case "/model/vision":{
+  const mode=path.split("/").at(-1),f=privateModelFlags(E),available={chat:f.privateModel,semantic:f.privateEmbeddings,vision:f.privateVision}[mode];
+  if(!available)throw err("Private local model not configured",503);
+  await use("private-local-model",30);
+  return privateModel(mode,b,{e:E});
  }
  case "/agents/think":{
   if(!local&&!groq&&!backup)throw err("Configure a free-first reasoning provider",503);
@@ -170,7 +177,7 @@ async function route(path,b){switch(path){
  case "/push/unsubscribe":return mutate(s=>{s.subs=s.subs.filter(a=>a.id!==b.sub);s.jobs.forEach(j=>{if(j.sub===b.sub&&j.status==="queued")j.status="cancelled"});return {removed:true}});
  default:if(path.startsWith("/calendar/")){if(path!=="/calendar/records")await use("extra-write",100);return extraRoute(path,b)}throw err("Not found",404);
 }}
-async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>(req.url==="/vault/write"?2100000:100000))throw err("Request too large",413);c.push(a)}return readJsonObject(Buffer.concat(c).toString())}
+async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>(req.url==="/vault/write"?2100000:req.url==="/model/vision"?180000:100000))throw err("Request too large",413);c.push(a)}return readJsonObject(Buffer.concat(c).toString())}
 const server=http.createServer(async(req,res)=>{
  const started=performance.now();res.once("finish",()=>metrics.record(performance.now()-started,res.statusCode));
  res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("X-Frame-Options","DENY");res.setHeader("X-Robots-Tag","noindex, nofollow");res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
