@@ -275,3 +275,13 @@ function c144Bills(bills,today){
 }
 const c144ExtraBase=c37Extra;
 c37Extra=function(tab){const base=c144ExtraBase(tab);if(tab!=="plan")return base;const r=c144Bills(S.bills||[],date());return base+'<section class="card"><h2>Payment risk review</h2><p>Overdue: '+esc(money(r.overdueTotal))+' · Due within seven days: '+esc(money(r.soonTotal))+' · Total unpaid: '+esc(money(r.total))+'</p><h3>Priority payments</h3>'+cxList([...r.overdue,...r.soon].sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,12),b=>'<div class="list">'+esc(b.title)+'<small class="c34-block">'+esc(money(b.amount))+' · '+esc(b.date)+(b.date<date()?' · Overdue':'')+'</small></div>',"No recorded urgent payments.")+'<p>'+r.unknown.length+' unpaid bills without due dates. Based only on manually recorded bills, not bank balances.</p></section>'};
+
+/* Budget recommendations based on the existing finance engine. */
+function c145Budget(f){
+ if(f.balance===null)return {status:"Setup needed",message:"Record a starting balance to estimate available funds."};
+ if(f.shortfall>0)return {status:"Funding gap",message:"Recorded obligations and reserves exceed estimated funds by "+money(f.shortfall)+". Review upcoming bills before discretionary purchases."};
+ if(f.safe===null)return {status:"Payday needed",message:"Set a future payday to calculate a daily spending allowance."};
+ return {status:f.safe===0?"No discretionary allowance":"Allowance available",message:"Estimated daily discretionary allowance: "+money(f.safe)+". Remaining unallocated funds: "+money(f.free)+"."};
+}
+const c145ExtraBase=c37Extra;
+c37Extra=function(tab){const base=c145ExtraBase(tab);if(tab!=="plan")return base;const f=finance(),r=c145Budget(f);return base+'<section class="card"><h2>Budget guidance</h2><h3>'+esc(r.status)+'</h3><p>'+esc(r.message)+'</p><p>Estimated balance: '+esc(f.balance===null?"Not configured":money(f.balance))+' · Obligations before payday: '+esc(money(f.due))+'</p><small>Uses existing manual records and budget settings. No bank connection or payment execution.</small></section>'};
