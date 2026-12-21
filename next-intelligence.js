@@ -173,3 +173,27 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-c37]
  case "vision":c37VisionEditor();break;case "clearPhoto":c37FileEpoch++;c37Photo=null;render();break;
  case "syncInspect":await c37InspectSync();break;
  }}catch(err){if(S===st)toast(String(err.message||"Operation unavailable").slice(0,180))}});
+
+
+/* Compass phases 69–72: local decision support and runtime diagnostics. */
+let c75Health=null;
+function c75Brief(){
+ const today=date(), tasks=Array.isArray(S.tasks)?S.tasks:[], goals=Array.isArray(S.goals)?S.goals:[];
+ const due=tasks.filter(t=>!t.done&&t.date&&t.date<=today).sort((a,b)=>a.date.localeCompare(b.date));
+ const active=goals.filter(g=>Number.isFinite(g.target)&&g.target>0&&Number.isFinite(g.progress)&&g.progress<g.target);
+ return {today,due,active,completed:tasks.filter(t=>t.done&&t.date===today).length,memories:c37Records().length};
+}
+function c75Panel(){
+ const b=c75Brief();
+ return '<section class="card"><h2>Daily intelligence</h2><p>'+esc(b.today)+' · '+b.due.length+' due or overdue · '+b.completed+' completed tasks scheduled today · '+b.memories+' recall records</p><h3>Next actions</h3>'+cxList(b.due.slice(0,5),t=>'<div class="list">'+esc(t.title)+'<small class="c34-block">'+esc(t.date)+'</small></div>',"No due tasks.")+'<h3>Goal progress</h3>'+cxList(b.active.slice(0,5),g=>'<div class="list">'+esc(g.title)+'<small class="c34-block">'+Math.round(100*g.progress/g.target)+'% complete</small></div>',"No unfinished measurable goals.")+'<p>Recommendations use recorded deadlines and goal progress. No tasks are executed automatically.</p><button data-c75="brief">Read briefing</button></section>';
+}
+function c75System(){
+ return '<section class="card"><h2>Runtime health</h2><p>Network: '+(navigator.onLine?'online':'offline')+' · WebAssembly: '+(typeof WebAssembly==='object'?'available':'unavailable')+' · Voice API: '+('speechSynthesis'in window?'available':'unavailable')+'</p><button data-c75="health">Check local voice asset</button>'+(c75Health?'<p role="status">'+esc(c75Health)+'</p>':'')+'<p>Asset checks do not prove neural playback. Offline support depends on previously cached assets.</p></section>';
+}
+const c75ExtraBase=c37Extra;
+c37Extra=function(tab){return c75ExtraBase(tab)+(tab==='plan'?c75Panel():tab==='system'?c75System():'')};
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-c75]');if(!b||!S)return;const st=S;
+ if(b.dataset.c75==='brief'){const d=c75Brief();const msg='You have '+d.due.length+' due or overdue tasks and '+d.active.length+' unfinished measurable goals. '+(d.due.length?'Start with '+d.due[0].title+'.':'No scheduled tasks are due.');return c23LocalReply('Daily briefing',msg)}
+ if(b.dataset.c75==='health'){b.disabled=true;try{const r=await fetch(new URL('./vendor/kokoro/engine.mjs',document.baseURI),{method:'HEAD',cache:'no-store'});c75Health=r.ok&&/javascript|ecmascript/i.test(r.headers.get('content-type')||'')?'Local neural module reachable. Playback not tested.':'Neural asset unavailable or unexpected content type: '+r.status}catch(err){c75Health='Asset check failed: '+String(err.message).slice(0,150)}finally{if(S===st)render()}}
+});
