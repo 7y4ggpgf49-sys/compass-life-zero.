@@ -1,7 +1,6 @@
 import SwiftUI
 import Speech
 import AVFoundation
-import AppIntents
 
 // Local recognition only. No cloud transcription fallback or private web-vault access.
 @MainActor
@@ -92,7 +91,7 @@ final class CompassNativeVoice: ObservableObject {
         do {
             synthesizer.stopSpeaking(at: .immediate)
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement)
+            try session.setCategory(.playAndRecord, mode: .measurement, options: [.allowBluetooth, .defaultToSpeaker])
             try session.setActive(true)
             audioSessionActive = true
             let bufferRequest = SFSpeechAudioBufferRecognitionRequest()
@@ -143,22 +142,7 @@ final class CompassNativeVoice: ObservableObject {
         let text = proposedMinutes.map { "Check-in proposal in \($0) minutes. Review and approve to schedule." }
             ?? "No supported command recognized. Try remind me in fifteen minutes."
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
+        utterance.voice = AVSpeechSynthesisVoice(language: "en-IE") ?? AVSpeechSynthesisVoice(language: "en-US")
         synthesizer.speak(utterance)
-    }
-}
-
-struct OpenCompassIntent: AppIntent {
-    static var title: LocalizedStringResource = "Open Compass"
-    static var description = IntentDescription("Open the Compass companion. Authentication remains required.")
-    static var openAppWhenRun = true
-    func perform() async throws -> some IntentResult { .result() }
-}
-
-struct CompassShortcuts: AppShortcutsProvider {
-    static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: OpenCompassIntent(),
-                    phrases: ["Open \(.applicationName)"],
-                    shortTitle: "Open Compass", systemImageName: "location.north.circle")
     }
 }

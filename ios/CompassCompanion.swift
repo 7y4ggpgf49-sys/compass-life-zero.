@@ -1,3 +1,5 @@
+import EventKit
+import CoreLocation
 import SwiftUI
 import LocalAuthentication
 import HealthKit
@@ -38,6 +40,7 @@ final class CompanionModel: ObservableObject {
     @Published private(set) var unlocked = false
     @Published private(set) var busy = false
     @Published var status = "Unlock this companion with device authentication."
+    @Published var exportName = "compass-health.json"
     @Published var document: HealthFile?
     @Published var showingExporter = false
     private let store = HKHealthStore()
@@ -148,11 +151,84 @@ final class CompanionModel: ObservableObject {
             }
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            exportName = "compass-health.json"
             document = HealthFile(bytes: try encoder.encode(HealthExport(days: days)))
             status = "Prepared \(days.count) recorded days. Export only to a trusted location; the JSON is not encrypted."
             showingExporter = true
         } catch {
             if ticket == generation { status = "Health export failed. Check permissions and try again." }
+        }
+    }
+
+    func exportCalendar(includeTitles: Bool) async {
+        guard unlocked && !busy else { return }
+        busy = true
+        defer { busy = false }
+        let ticket = generation
+        do {
+            let calendarStore = EKEventStore()
+            let granted = try await calendarStore.requestFullAccessToEvents()
+            guard unlocked && ticket == generation else { return }
+            guard granted else { status = "Calendar access declined."; return }
+            let start = Calendar.current.startOfDay(for: Date())
+            guard let end = Calendar.current.date(byAdding: .day, value: 30, to: start) else { return }
+            let predicate = calendarStore.predicateForEvents(withStart: start, end: end, calendars: nil)
+            let events = calendarStore.events(matching: predicate)
+            guard !events.isEmpty, events.count <= 2000 else {
+                status = "Export requires 1 to 2,000 events."
+                return
+            }
+            let formatter = ISO8601DateFormatter()
+            var rows: [[String: Any]] = []
+            for event in events {
+                guard let from = event.startDate, let to = event.endDate, to >= from else {
+                    status = "An event has invalid dates. Export stopped."
+                    return
+                }
+                rows.append(["id": UUID().uuidString, "calendar": "Apple Calendar",
+                             "title": includeTitles ? String((event.title ?? "Busy").prefix(250)) : "Busy",
+                             "start": formatter.string(from: from), "end": formatter.string(from: to),
+                             "allDay": event.isAllDay])
+            }
+            let bytes = try JSONSerialization.data(withJSONObject: ["version": 1, "events": rows])
+            guard bytes.count <= 1_000_000 else { status = "Export too large. Turn off titles."; return }
+            exportName = "compass-calendar.json"
+            document = HealthFile(bytes: bytes)
+            showingExporter = true
+        } catch {
+            if ticket == generation { status = "Unable to read Calendar. Check permissions." }
+        }
+    }
+
+    func placeAlert(latitude: String, longitude: String, entering: Bool) async {
+        guard unlocked && !busy else { return }
+        guard let lat = Double(latitude), let lon = Double(longitude), lat.isFinite, lon.isFinite,
+              (-90...90).contains(lat), (-180...180).contains(lon),
+              CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) else {
+            status = "Enter valid decimal coordinates on a device with region monitoring."
+            return
+        }
+        busy = true
+        defer { busy = false }
+        let ticket = generation
+        let center = UNUserNotificationCenter.current()
+        do {
+            let allowed = try await center.requestAuthorization(options: [.alert, .sound])
+            guard unlocked && ticket == generation else { return }
+            guard allowed else { status = "Notifications are disabled."; return }
+            let region = CLCircularRegion(center: CLLocationCoordinate2D(latitude: lat, longitude: lon),
+                                          radius: 200, identifier: UUID().uuidString)
+            region.notifyOnEntry = entering
+            region.notifyOnExit = !entering
+            let content = UNMutableNotificationContent()
+            content.title = "Compass"
+            content.body = entering ? "Arrival check-in" : "Departure check-in"
+            content.sound = .default
+            let trigger = UNLocationNotificationTrigger(region: region, repeats: false)
+            try await center.add(UNNotificationRequest(identifier: "compass-place", content: content, trigger: trigger))
+            if ticket == generation { status = "Place alert submitted. Check location and notification permissions." }
+        } catch {
+            if ticket == generation { status = "Unable to schedule place alert." }
         }
     }
 
@@ -202,6 +278,10 @@ struct CompanionView: View {
     @StateObject private var nativeVault = CompassNativeVault()
     @StateObject private var scan = CompassScanModel()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var includeTitles = false
+    @State private var arrival = true
+    @State private var latitude = ""
+    @State private var longitude = ""
     @State private var due = Date().addingTimeInterval(3600)
     @State private var confirmCancel = false
     @State private var voiceApproval = false
@@ -224,6 +304,25 @@ struct CompanionView: View {
                 if model.unlocked {
                     CompassNativeNotesView(vault: nativeVault)
                     CompassScanView(scan: scan, isUnlocked: { model.unlocked })
+                    Section("Apple Calendar") {
+                        Text("Export 30 days to Planner. The JSON file is unencrypted. Event titles are hidden by default.")
+                        Toggle("Include event titles", isOn: $includeTitles)
+                        Button("Prepare calendar export") {
+                            Task { await model.exportCalendar(includeTitles: includeTitles) }
+                        }.disabled(model.busy)
+                    }
+                    Section("One-time place alert") {
+                        Text("One alert at a time, within 200 meters. Use decimal coordinates.")
+                        TextField("Latitude", text: $latitude)
+                        TextField("Longitude", text: $longitude)
+                        Toggle("On arrival instead of departure", isOn: $arrival)
+                        Button("Set or replace place alert") {
+                            Task { await model.placeAlert(latitude: latitude, longitude: longitude, entering: arrival) }
+                        }.disabled(model.busy)
+                        Button("Cancel place alert", role: .destructive) {
+                            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["compass-place"])
+                        }.disabled(model.busy)
+                    }
                     Section("Apple Health") {
                         Text("Read-only, seven-day export. Import the JSON in Compass → Apple Health import.")
                         Button("Prepare HealthKit export") {
@@ -277,7 +376,7 @@ struct CompanionView: View {
             .navigationTitle("Compass")
             .tint(Color(red: 0.75, green: 0.57, blue: 0.22))
             .preferredColorScheme(.dark)
-            .fileExporter(isPresented: $model.showingExporter, document: model.document, contentType: .json, defaultFilename: "compass-health.json") { result in
+            .fileExporter(isPresented: $model.showingExporter, document: model.document, contentType: .json, defaultFilename: model.exportName) { result in
                 model.document = nil
                 if model.unlocked {
                     switch result {
@@ -300,7 +399,7 @@ struct CompanionView: View {
                 Button("Cancel", role: .cancel) {}
             }
             .onChange(of: model.unlocked) { _, unlocked in
-                if !unlocked { voice.stop(clear: true); voiceApproval = false; nativeVault.lock(); scan.clear() }
+                if !unlocked { latitude = ""; longitude = ""; includeTitles = false; voice.stop(clear: true); voiceApproval = false; nativeVault.lock(); scan.clear() }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { voice.stop(clear: true); nativeVault.lock(); scan.clear(); model.lock() }

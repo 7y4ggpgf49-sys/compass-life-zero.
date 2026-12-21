@@ -20,4 +20,12 @@ jobs:
         run: |
           cd ios
           xcodegen generate
-          xcodebuild -project CompassCompanion.xcodeproj -scheme CompassCompanion -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -derivedDataPath build -project CompassCompanion.xcodeproj -scheme CompassCompanion -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Package simulator build
+        run: ditto -c -k --keepParent ios/build/Build/Products/Debug-iphonesimulator/CompassCompanion.app CompassSimulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CompassSimulator
+          path: CompassSimulator.zip
+          retention-days: 7
+          if-no-files-found: error

@@ -27,12 +27,14 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: Compass
-        CFBundleShortVersionString: "1.4"
-        CFBundleVersion: "5"
+        CFBundleShortVersionString: "1.5"
+        CFBundleVersion: "6"
         UILaunchScreen: {}
         CFBundleURLTypes:
           - CFBundleURLSchemes:
               - compasscompanion
+        NSCalendarsFullAccessUsageDescription: Read upcoming events for your optional local Planner export.
+        NSLocationWhenInUseUsageDescription: Schedule your selected arrival or departure alert.
         NSMicrophoneUsageDescription: Dictate a local check-in proposal.
         NSSpeechRecognitionUsageDescription: Recognize a local check-in command using on-device speech recognition.
         NSFaceIDUsageDescription: Unlock the local Compass companion.
@@ -57,7 +59,7 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: Compass
-        CFBundleShortVersionString: "1.4"
-        CFBundleVersion: "5"
+        CFBundleShortVersionString: "1.5"
+        CFBundleVersion: "6"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
