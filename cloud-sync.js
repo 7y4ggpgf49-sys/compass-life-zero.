@@ -175,3 +175,19 @@ setInterval(async()=>{
  ccCloudRevision=rows[0].revision;ccAutoBase=hash;ccAutoFailures=0;ccAutoNext=0;ccAutoStatus("Synced revision "+ccCloudRevision);
  }catch(err){if(/revision changed|content changed|sign in|session|decrypt/i.test(String(err.message))||++ccAutoFailures>=3){ccAutoStop();ccAutoStatus("Paused: "+err.message)}else{ccAutoNext=Date.now()+60000*Math.pow(2,ccAutoFailures);ccAutoStatus("Temporary failure. Retrying with backoff.")}}finally{ccCloudBusy=false}
 },60000);
+
+/* Cloud workflow queue controls. Scheduling is not execution. */
+let ccJobs=[],ccJobsOwner=null;
+const ccJobsPanelBase=ccCloudPanel;
+ccCloudPanel=function(){const rows=ccJobsOwner===S?ccJobs:[];return ccJobsPanelBase()+'<div class="card"><h2>Cloud workflows</h2><p>Persistent schedule. Server execution is not yet enabled.</p><label>Workflow <select id="cc-job-kind"><option value="reminder">Reminder</option><option value="briefing">Daily briefing</option><option value="review">Goal review</option></select></label><label>Run at <input type="datetime-local" id="cc-job-time"></label><button data-cc-job="add">Schedule</button> <button data-cc-job="list">Refresh queue</button><p id="cc-job-status" role="status"></p>'+rows.map(j=>'<div class="list"><h3>'+esc(j.kind)+'</h3><small>'+esc(new Date(j.run_at).toLocaleString()+" · "+j.status)+'</small>'+(j.status==="queued"?'<button data-cc-job="remove" data-job-id="'+esc(j.id)+'">Cancel</button>':'')+'</div>').join("")+'</div>'};
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-cc-job]");if(!b||!S||ccCloudBusy)return;ccCloudBusy=true;const st=S;
+ try{await ccAutoRefresh();if(S!==st)return;
+ if(b.dataset.ccJob==="add"){const kind=$("cc-job-kind").value,when=new Date($("cc-job-time").value);
+ if(!["reminder","briefing","review"].includes(kind)||!Number.isFinite(+when)||+when<=Date.now())throw Error("Choose a future time.");
+ if(!confirm("Save this workflow schedule to Compass Cloud? Only its type and scheduled time are shared."))return;
+ await ccCloudRequest("/rest/v1/compass_jobs","POST",{user_id:ccCloudSession.user.id,kind,run_at:when.toISOString()});
+ }else if(b.dataset.ccJob==="remove"){const id=b.dataset.jobId;if(!/^[0-9a-f-]{36}$/i.test(id)||!confirm("Cancel this queued workflow?"))return;await ccCloudRequest("/rest/v1/compass_jobs?id=eq."+encodeURIComponent(id)+"&status=eq.queued","DELETE")}
+ const rows=await ccCloudRequest("/rest/v1/compass_jobs?select=id,kind,run_at,status&order=run_at.asc&limit=100");if(S!==st)return;ccJobs=rows;ccJobsOwner=st;render();toast("Cloud queue refreshed.");
+ }catch(err){if(S===st){const el=$("cc-job-status");if(el)el.textContent=String(err.message);toast(String(err.message).slice(0,180))}}finally{ccCloudBusy=false}
+});
