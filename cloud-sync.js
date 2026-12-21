@@ -191,3 +191,12 @@ document.addEventListener("click",async e=>{
  const rows=await ccCloudRequest("/rest/v1/compass_jobs?select=id,kind,run_at,status&order=run_at.asc&limit=100");if(S!==st)return;ccJobs=rows;ccJobsOwner=st;render();toast("Cloud queue refreshed.");
  }catch(err){if(S===st){const el=$("cc-job-status");if(el)el.textContent=String(err.message);toast(String(err.message).slice(0,180))}}finally{ccCloudBusy=false}
 });
+
+/* Persistent due-workflow inbox. */
+let ccInbox=[],ccInboxOwner=null;
+const ccInboxPanelBase=ccCloudPanel;
+ccCloudPanel=function(){return ccInboxPanelBase().replace("Server execution is not yet enabled.","Server delivers due schedules to the inbox every five minutes.")+'<div class="card"><h2>Cloud inbox</h2><button data-cc-inbox="refresh">Refresh inbox</button>'+((ccInboxOwner===S?ccInbox:[]).map(j=>'<div class="list"><h3>'+esc(({reminder:"Reminder due",briefing:"Briefing due",review:"Goal review due"})[j.kind]||"Workflow due")+'</h3><small>'+esc(new Date(j.created_at).toLocaleString())+'</small>'+(!j.read_at?'<button data-cc-inbox="ack" data-inbox-id="'+esc(j.job_id)+'">Mark read</button>':'<small>Read</small>')+'</div>').join("")||'<p>No loaded messages.</p>')+'</div>'};
+document.addEventListener("click",async e=>{const b=e.target.closest("[data-cc-inbox]");if(!b||!S||ccCloudBusy)return;ccCloudBusy=true;const st=S;try{await ccAutoRefresh();if(S!==st)return;
+if(b.dataset.ccInbox==="ack"){const id=b.dataset.inboxId;if(!/^[0-9a-f-]{36}$/i.test(id))throw Error("Invalid inbox ID");await ccCloudRequest("/rest/v1/compass_inbox?job_id=eq."+encodeURIComponent(id),"PATCH",{read_at:new Date().toISOString()})}
+const rows=await ccCloudRequest("/rest/v1/compass_inbox?select=job_id,kind,created_at,read_at&order=created_at.desc&limit=100");if(S!==st)return;ccInbox=rows;ccInboxOwner=st;render();toast("Cloud inbox refreshed.");
+}catch(err){if(S===st)toast(String(err.message).slice(0,180))}finally{ccCloudBusy=false}});
