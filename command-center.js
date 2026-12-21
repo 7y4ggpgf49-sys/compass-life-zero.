@@ -100,7 +100,7 @@ document.addEventListener("click",async e=>{
 
 /* Living Gold: local procedural visual companion. No external graphics service. */
 (function(){
- let canvas,ctx,menu,button,frame=0,x=0,y=0,tx=0,ty=0,followUntil=0,stopped=false,drag=false,last=0,tap=null,busy=false,epoch=0;
+ let canvas,ctx,menu,button,frame=0,x=0,y=0,tx=0,ty=0,followUntil=0,stopped=false,drag=false,last=0,tap=null,busy=false,epoch=0,swarm=[],previous=0;
  const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
  const visible=()=>!document.hidden&&!document.querySelector("dialog[open]");
  function target(el){if(!el||stopped||!visible())return;const r=el.getBoundingClientRect();tx=Math.max(55,Math.min(innerWidth-55,r.left+r.width/2));ty=Math.max(100,Math.min(innerHeight-105,r.top+r.height/2-45));followUntil=performance.now()+1700}
@@ -115,21 +115,28 @@ document.addEventListener("click",async e=>{
  if(reduced()){x=tx;y=ty}else{x+=(tx-x)*.065;y+=(ty-y)*.065}
  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
  const active=!!S&&!!cvActive,phase=reduced()?0:t/1000,rad=(active?29:24)+Math.sin(phase*2)*2;
- const angle=Math.atan2(ty-y,tx-x),mode=Math.floor(t/6500)%4;
- const length=mode===1?145:mode===2?100:82, spread=mode===2?45:24;
- const q=tap?Math.min(1,Math.max(0,(t-tap.start)/650)):0;
- const hx=tap?x+(tap.x-x)*q:x,hy=tap?y+(tap.y-y)*q:y;
- const heading=tap?Math.atan2(tap.y-y,tap.x-x):angle;
+ const dt=Math.min(2,Math.max(.2,(t-(previous||t-16))/16.67));previous=t;
+ const phase2=reduced()?0:t/1000,mode=Math.floor(t/9000)%4,attract=!!tap||t<followUntil;
+ const destX=tap?tap.x:tx,destY=tap?tap.y:ty;
+ if(!swarm.length)for(let i=0;i<1250;i++)swarm.push({x:Math.random()*w,y:Math.random()*h,vx:0,vy:0,seed:Math.random()*Math.PI*2,group:i%9,size:.45+Math.random()*1.15});
  ctx.globalCompositeOperation="lighter";
- for(let i=0;i<1250;i++){
- const u=((i*0.61803398875)%1),v=((i*0.754877666)%1)-.5,j=i%7;
- const wave=Math.sin(u*8-phase*2+j*.7)*spread*.65+Math.cos(u*13+phase+j)*spread*.25;
- const along=-u*length*(.75+.25*Math.sin(phase*.7+j));
- const across=wave+v*spread*(.25+Math.sin(u*Math.PI));
- const px=hx+Math.cos(heading)*along-Math.sin(heading)*across,py=hy+Math.sin(heading)*along+Math.cos(heading)*across;
- const alpha=(.12+.65*(1-u))*(.65+.35*Math.sin(i*2.4+phase*3)**2);
- ctx.globalAlpha=alpha;ctx.fillStyle=i%13===0?"#fff5c5":i%3===0?"#ffc34c":"#b76b18";
- const size=i%31===0?2.6:.45+(i%5)*.24;ctx.beginPath();ctx.arc(px,py,size,0,Math.PI*2);ctx.fill();
+ for(let i=0;i<swarm.length;i++){
+ const p=swarm[i],g=p.group,seed=p.seed,theta=phase2*(.24+g*.023)+g*2.39996;
+ let gx,gy;
+ if(attract){const spread=tap?9:24;gx=destX+Math.cos(seed+phase2*2)*spread;gy=destY+Math.sin(seed+phase2*2)*spread}
+ else if(mode===0){gx=w*(.5+.42*Math.sin(theta+seed*.45));gy=h*(.5+.39*Math.cos(theta*.83+seed*.7))}
+ else if(mode===1){gx=w*(.5+.38*Math.sin(theta))+Math.cos(seed+phase2)*35;gy=h*(.5+.35*Math.cos(theta*1.3))+Math.sin(seed+phase2)*35}
+ else if(mode===2){gx=w*(.5+.43*Math.sin(theta+seed));gy=h*(.5+.4*Math.sin(theta*2+seed*.8))}
+ else {gx=w*(.5+.37*Math.cos(theta+seed*.2));gy=h*(.5+.36*Math.sin(theta+seed*.2))}
+ gx=Math.max(8,Math.min(w-8,gx));gy=Math.max(8,Math.min(h-8,gy));
+ if(reduced()){p.x=gx;p.y=gy}else{
+ const dx=gx-p.x,dy=gy-p.y,force=attract?.075:.0028;
+ p.vx=(p.vx+dx*force*dt+Math.sin(p.y*.016+phase2+seed)*.19*dt)*Math.pow(attract?.69:.94,dt);
+ p.vy=(p.vy+dy*force*dt+Math.cos(p.x*.014-phase2+seed)*.19*dt)*Math.pow(attract?.69:.94,dt);
+ p.x=Math.max(0,Math.min(w,p.x+p.vx*dt));p.y=Math.max(0,Math.min(h,p.y+p.vy*dt));
+ }
+ ctx.globalAlpha=(attract?.45:.23)+.35*Math.sin(seed+phase2*2)**2;ctx.fillStyle=i%13===0?"#fff5c5":i%3===0?"#ffc34c":"#b76b18";
+ ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();
  }
  ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
 
