@@ -116,19 +116,30 @@ document.addEventListener("click",async e=>{
  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
  const active=!!S&&!!cvActive,phase=reduced()?0:t/1000,rad=(active?29:24)+Math.sin(phase*2)*2;
  const angle=Math.atan2(ty-y,tx-x),mode=Math.floor(t/6500)%4;
- const spread=mode===2?1.8:1, length=mode===1?110:mode===3?76:54;
- for(let j=0;j<5;j++){
- ctx.beginPath();for(let k=0;k<=36;k++){const u=k/36,a=angle+Math.PI+j*.32,dist=u*length*spread;const px=x+Math.cos(a)*dist+Math.sin(u*7-phase*3+j)*14*u,py=y+Math.sin(a)*dist+Math.cos(u*6-phase*2+j)*16*u;if(k===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)}
- const g=ctx.createLinearGradient(x,y,x+Math.cos(angle+Math.PI)*length,y+Math.sin(angle+Math.PI)*length);g.addColorStop(0,"#fff0b9");g.addColorStop(.35,"#b87925");g.addColorStop(.75,"#e9b84b99");g.addColorStop(1,"#a46c1800");ctx.strokeStyle=g;ctx.lineWidth=mode===2?2:5+j*.6;ctx.lineCap="round";ctx.stroke();ctx.strokeStyle="#fff4ca88";ctx.lineWidth=1;ctx.stroke();
+ const length=mode===1?145:mode===2?100:82, spread=mode===2?45:24;
+ const q=tap?Math.min(1,Math.max(0,(t-tap.start)/650)):0;
+ const hx=tap?x+(tap.x-x)*q:x,hy=tap?y+(tap.y-y)*q:y;
+ const heading=tap?Math.atan2(tap.y-y,tap.x-x):angle;
+ ctx.globalCompositeOperation="lighter";
+ for(let i=0;i<1250;i++){
+ const u=((i*0.61803398875)%1),v=((i*0.754877666)%1)-.5,j=i%7;
+ const wave=Math.sin(u*8-phase*2+j*.7)*spread*.65+Math.cos(u*13+phase+j)*spread*.25;
+ const along=-u*length*(.75+.25*Math.sin(phase*.7+j));
+ const across=wave+v*spread*(.25+Math.sin(u*Math.PI));
+ const px=hx+Math.cos(heading)*along-Math.sin(heading)*across,py=hy+Math.sin(heading)*along+Math.cos(heading)*across;
+ const alpha=(.12+.65*(1-u))*(.65+.35*Math.sin(i*2.4+phase*3)**2);
+ ctx.globalAlpha=alpha;ctx.fillStyle=i%13===0?"#fff5c5":i%3===0?"#ffc34c":"#b76b18";
+ const size=i%31===0?2.6:.45+(i%5)*.24;ctx.beginPath();ctx.arc(px,py,size,0,Math.PI*2);ctx.fill();
  }
- for(let i=0;i<260;i++){const u=(i%53)/53,a=angle+Math.PI+(i%7-3)*.22,dist=u*length*spread;const px=x+Math.cos(a)*dist+Math.sin(i*2.4+phase*3)*u*26,py=y+Math.sin(a)*dist+Math.cos(i*1.7+phase*2)*u*25;ctx.globalAlpha=.15+.75*(1-u);ctx.fillStyle=i%4===0?"#fff4ce":"#dba74d";ctx.beginPath();ctx.arc(px,py,.5+(i%5)*.32,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
- if(tap){const q=Math.min(1,Math.max(0,(t-tap.start)/650));const ex=x+(tap.x-x)*q,ey=y+(tap.y-y)*q;ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+18*Math.sin(phase*5),y-15,ex-12,ey+8,ex,ey);ctx.strokeStyle="#a56a23";ctx.lineWidth=8;ctx.lineCap="round";ctx.stroke();ctx.strokeStyle="#ffe7a3";ctx.lineWidth=2;ctx.stroke();ctx.beginPath();ctx.arc(ex,ey,4+q*9,0,Math.PI*2);ctx.stroke();}else if(t<followUntil&&!drag){ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+(tx-x)*.7,y-20,tx,ty+38);ctx.strokeStyle="#eac67588";ctx.lineWidth=2;ctx.stroke()}
+ ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+
  }
- async function visualTap(el){
+ let replay=false;
+ async function visualTap(el,point){
  if(!S||!el||!el.isConnected||!visible()||stopped||busy||el.disabled)return false;
  const r=el.getBoundingClientRect();if(!r.width||!r.height)return false;
- busy=true;const token=epoch;target(el);tap={x:r.left+r.width/2,y:r.top+r.height/2,start:performance.now()};
- try{await new Promise(resolve=>setTimeout(resolve,reduced()?0:680));if(!S||token!==epoch||stopped||!visible()||!el.isConnected||el.disabled)return false;el.click();return true}finally{tap=null;busy=false}
+ busy=true;const token=epoch;target(el);tap={x:point?.x??r.left+r.width/2,y:point?.y??r.top+r.height/2,start:performance.now()};tx=tap.x;ty=tap.y;
+ try{await new Promise(resolve=>setTimeout(resolve,reduced()?0:680));if(!S||token!==epoch||stopped||!visible()||!el.isConnected||el.disabled)return false;replay=true;try{el.click()}finally{replay=false}return true}finally{tap=null;busy=false}
  }
  function init(){
  if(typeof requestAnimationFrame!=="function"||typeof document.createElement!=="function")return;
@@ -139,10 +150,16 @@ document.addEventListener("click",async e=>{
  function populate(){menu.replaceChildren();const label=document.createElement("strong");label.textContent="Living Gold";menu.append(label);for(const [name,fn] of [["Talk",()=>{visualTap(document.querySelector('#nav button[data-page="assistant"]'))}],["Planner",()=>visualTap(document.querySelector('#nav button[data-page="planner"]'))],["Money",()=>visualTap(document.querySelector('#nav button[data-page="money"]'))],["Studio",()=>visualTap(document.querySelector('#nav button[data-page="studio"]'))],["Agents",()=>visualTap(document.querySelector('#nav button[data-page="agents"]'))],[stopped?"Resume motion":"Stop motion",()=>{stopped=!stopped;epoch++;populate()}]]){const b=document.createElement("button");b.type="button";b.textContent=name;b.addEventListener("click",()=>{fn();menu.hidden=true});menu.append(b)}}
  populate();button.addEventListener("click",()=>{menu.hidden=!menu.hidden});
  document.addEventListener("click",e=>{
- if(stopped||!visible()||e.target.closest?.("#c60-living-menu,#c60-living-toggle,input,textarea,select,label"))return;
- const el=e.target.closest?.("button,[role=button],a");
- if(el){target(el);const r=el.getBoundingClientRect();const effect={x:r.left+r.width/2,y:r.top+r.height/2,start:performance.now()};if(!busy){tap=effect;setTimeout(()=>{if(tap===effect)tap=null},700)}}
- else if(e.clientX||e.clientY){tx=e.clientX;ty=e.clientY;followUntil=performance.now()+1800}
+ if(replay||stopped||!visible()||e.target.closest?.("#c60-living-menu,#c60-living-toggle,input,textarea,select,label"))return;
+ const el=e.target.closest?.("button,[role=button],a,summary");
+ if(el){
+ target(el);
+ // Delay only safe in-app navigation and non-submit disclosure controls.
+ const safe=!!S&&e.isTrusted&&e.detail>0&&!el.disabled&&!el.closest("form,dialog")&&(el.matches("button[data-page],summary"));
+ if(safe&&!busy){e.preventDefault();e.stopImmediatePropagation();visualTap(el,{x:e.clientX,y:e.clientY});return}
+ const r=el.getBoundingClientRect(),effect={x:e.clientX||r.left+r.width/2,y:e.clientY||r.top+r.height/2,start:performance.now()};
+ if(!busy){tap=effect;tx=effect.x;ty=effect.y;setTimeout(()=>{if(tap===effect)tap=null},700)}
+ }else if(e.clientX||e.clientY){tx=e.clientX;ty=e.clientY;followUntil=performance.now()+1800}
  },true);
  document.addEventListener("pointerdown",e=>{if(!stopped&&visible()&&Math.hypot(e.clientX-x,e.clientY-y)<24&&!e.target.closest("button,input,a,textarea,select")){drag=true;tx=e.clientX;ty=e.clientY}}, {passive:true});
  document.addEventListener("pointermove",e=>{if(drag){tx=e.clientX;ty=e.clientY}}, {passive:true});document.addEventListener("pointerup",()=>{if(drag){drag=false;followUntil=performance.now()+900}},{passive:true});document.addEventListener("pointercancel",()=>{drag=false},{passive:true});
