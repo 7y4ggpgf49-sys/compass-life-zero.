@@ -11,7 +11,7 @@ new Function(combined);new Function(read("sw.js"));
 const stub=String.raw`
 const els=new Map();const document={hidden:false,getElementById(id){if(!els.has(id))els.set(id,{addEventListener(){},setAttribute(){},replaceChildren(){},dataset:{},hidden:false,innerHTML:"",textContent:"",open:false});return els.get(id)},addEventListener(){}};
 const window={addEventListener(){}},navigator={userAgent:"iPhone",platform:"iPhone",maxTouchPoints:1};const memory=new Map(),localStorage={getItem(k){return memory.get(k)||null},setItem(k,v){memory.set(k,String(v))},removeItem(k){memory.delete(k)}};
-const location={protocol:"file:",origin:"https://example.com"};const setInterval=()=>0;const setTimeout=()=>0;const clearTimeout=()=>{};`;
+const location={protocol:"file:",origin:"https://example.com"};const setInterval=()=>0;const setTimeout=()=>0;const clearTimeout=()=>{};const scrollTo=()=>{};`;
 const results=new Function(stub+combined+String.raw`
 S=init();const out=[];for(const [name,fn] of Object.entries({home,assistant,cash,czHealth,czLife,settings,insights,goals,cxProgress,czAutomation,cxPlanner})){try{out.push([name,fn().length>100])}catch(e){out.push([name,false,String(e)])}}
 out.push(["AI action controls",assistant().includes('data-c11="plan"')]);
@@ -406,3 +406,43 @@ return (async()=>{
 `)();
 for(const [name,passed] of trustedTests){assert.ok(passed,name);console.log("PASS",name)}
 delete globalThis.indexedDB;
+
+// Specialist-agent runs use real encrypted persistence, with network calls injected in the test.
+const agentTests=await new Function(stub+combined+String.raw`
+return (async()=>{
+ const out=[],now=new Date(),day=date(now),clock=c31Clock(now);
+ S=init();salt=crypto.getRandomValues(new Uint8Array(16));key=await derive("agent-queue-test-passphrase",salt);c7Expected=null;c7Conflict=false;
+ S.tasks.push({id:"task",title:"Review personal goals",date:day,done:false});
+ S.logs.push({id:"money",type:"income",date:day,amount:500,note:"Test pay",created:now.toISOString()});
+ cx().events.push({id:"event",title:"Test appointment",day,time:"13:30",minutes:30,note:""});
+ cz().records.push({id:"career",kind:"Career",title:"Job applications",next:"Update resume",status:"Open"});
+ c7().projects.push({id:"project",title:"Compass",due:"",steps:[{title:"Design",done:true},{title:"Test",done:false}]});
+ const chief=c31NewJob("chief","once",day,clock),planner=c31NewJob("planner","daily",day,clock),research=c31NewJob("research","once",day,clock,"solar eclipses");
+ c31().jobs.push(chief,planner,research);
+ await persist();
+ out.push(["Agents is a real restorable application screen",c12ResumePage("agents")==="agents"&&c31Panel().includes("Job queue")&&c31Panel().includes("Chief of Staff")&&home().includes('data-page="agents"')]);
+ // The Team tab actually contains the role cards.
+ c31View="team";out.push(["Agents team tab exposes all seven specialists",Object.values(c31Roles).every(r=>c31Panel().includes(r.name))]);
+ out.push(["due queue sorts and honors time and paused state",c31Due([{...chief,enabled:false},planner,{...research,day:c7DayOffset(day,1)}],day,clock).id===planner.id]);
+ const priorTasks=JSON.stringify(S.tasks),body=await c31Run(chief.id,now);
+ out.push(["Chief delegates to real local specialist reports",body.includes("Review personal goals")&&body.includes("Test appointment")&&body.includes("$500.00")&&body.includes("Update resume")&&body.includes("Recorded wellness review")&&JSON.stringify(S.tasks)===priorTasks]);
+ out.push(["one-off agent only completes after report is saved",chief.status==="Completed"&&chief.enabled===false&&c31().runs.some(r=>r.jobId===chief.id)]);
+ await c31Run(planner.id,now);
+ out.push(["daily agent schedules next occurrence",planner.status==="Scheduled"&&planner.day===c7DayOffset(day,1)&&planner.enabled&&c31().runs.length===2]);
+ let seen="",networkCalls=0;
+ const fakeLookup=async(q)=>{seen=q;networkCalls++;return {answer:"Public starting point",sources:[{title:"Eclipse",url:"https://example.org/eclipse"}]}};
+ await c31Run(research.id,now,fakeLookup);
+ out.push(["public lookup uses only approved topic and reports sources",seen==="solar eclipses"&&networkCalls===1&&c31().runs.at(-1).body.includes("https://example.org/eclipse")&&research.status==="Completed"]);
+ const envelope=JSON.parse(localStorage.getItem(K)),restored=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(envelope.iv)},key,unb(envelope.data))));
+ out.push(["job schedule and completed results survive encrypted reload",restored.compass.agentTeam.jobs.find(j=>j.id===planner.id).day===c7DayOffset(day,1)&&restored.compass.agentTeam.runs.length===3&&c31Valid(restored)&&czVaultValid(restored)]);
+ const fail=c31NewJob("research","daily",day,clock,"cloud formation");c31().jobs.push(fail);
+ try{await c31Run(fail.id,now,async()=>{throw Error("simulated failure")})}catch{}
+ out.push(["failed research pauses with no fabricated report",c31().jobs.find(j=>j.id===fail.id).status==="Failed"&&!c31().jobs.find(j=>j.id===fail.id).enabled&&c31().runs.length===3]);
+ let invalid=false;try{c31NewJob("research","once",day,clock,"my account password")}catch{invalid=true}
+ out.push(["private research requests and malformed agent backups rejected",invalid&&!c31Valid({compass:{agentTeam:{jobs:[{...chief,role:"unknown"}],runs:[]}}})]);
+ await command("run projects agent");
+ out.push(["voice or text command executes a specialist and records the report",page==="agents"&&c31().runs.at(-1).role==="projects"&&c31().runs.at(-1).body.includes("Next: Test")&&S.chat.at(-1).text.includes("completed the local report")]);
+ return out;
+})();
+`)();
+for(const [name,passed] of agentTests){assert.ok(passed,name);console.log("PASS",name)}

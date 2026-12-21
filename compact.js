@@ -3,6 +3,7 @@ let c15FullHome=false,c15ChatCount=12,c15LastPage="",c15LastChat=-1,c15DraftText
 const c15Opened=new Set();
 const c15Routes=[
  ["assistant","Chat & AI","Conversation, voice, research, email, workflows","✧"],
+ ["agents","Agents","Specialist team, delegated jobs, scheduled reports, results","✧"],
  ["planner","Planner","Calendar, appointments, daily routines, schedule","◷"],
  ["goals","Tasks & goals","Priorities, quests, responsibilities, targets","◎"],
  ["automation","Reminders","Alerts, notifications, accountability, workflows","!"],
@@ -42,7 +43,7 @@ home=function(){
  const f=finance(),day=date(),x=cx(),today=S.tasks.filter(t=>!t.done&&t.date<=day),events=x.events.filter(e=>e.day===day).sort((a,b)=>a.time.localeCompare(b.time)),pending=cz().reminders.filter(r=>r.enabled!==false);
  const hour=new Date().getHours(),hello=hour<12?"Good morning":hour<18?"Good afternoon":"Good evening";
  return '<p class="eyebrow">'+esc(new Date().toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"}))+'</p><div class="row c15-welcome"><h1>'+hello+', Zero.</h1><button class="small" data-act="brief">Briefing</button></div>'+
- '<div class="card c15-ask"><div class="row"><div><h2>Compass</h2><small>'+esc(c8Flags?.chat?c8Flags.chatProvider+" connected":"Local tools ready")+'</small></div><button class="primary" data-page="assistant">Open chat</button></div>'+c15VoiceBar()+'</div>'+
+ '<div class="card c15-ask"><div class="row"><div><h2>Compass</h2><small>'+esc(c8Flags?.chat?c8Flags.chatProvider+" connected":"Local tools ready")+'</small></div><div><button class="primary" data-page="assistant">Open chat</button> <button data-page="agents">Agents</button></div></div>'+c15VoiceBar()+'</div>'+
  '<div class="grid c15-stats">'+metric("Safe spend",f.safe===null?"Not set":money(f.safe),"Recorded estimate")+metric("Water",total("water")+" / "+S.settings.water+" oz","Today")+metric("Protein",total("meal")+" / "+S.settings.protein+" g","Today")+metric("Open tasks",today.length,"Due today or earlier")+'</div>'+
  '<div class="c15-shortcuts">'+c15Button("planner","Planner","◷")+c15Button("goals","Tasks","◎")+c15Button("automation","Reminders","!")+c15Button("memory","Memory","▤")+'</div>'+
  '<div class="card"><div class="row"><h2>Today</h2><button class="small" data-act="task">+ Task</button></div>'+today.slice(0,3).map(t=>'<div class="list row"><input class="check" type="checkbox" data-task="'+esc(t.id)+'" aria-label="Complete '+esc(t.title)+'"><span class="c15-grow">'+esc(t.title)+'</span></div>').join("")+events.slice(0,2).map(e=>'<div class="list row"><small>'+esc(e.time)+'</small><span class="c15-grow">'+esc(e.title)+'</span></div>').join("")+(!today.length&&!events.length?'<p class="muted">No due tasks or events.</p>':'')+'<button class="small" data-page="planner">View schedule</button> <button class="small" data-page="goals">All tasks</button></div>'+
@@ -95,7 +96,7 @@ function c15Attach(){
  const root=$("main");if(!root?.querySelectorAll)return;
  if(root.dataset)root.dataset.assistantMode=c15AssistantMode;
  if(page==="assistant"){const p=$("c15-assistant-tools");if(p){c15FoldCards(p.querySelector(".c15-fold-body"),"assistant",0);if(c15AssistantMode==="tools")p.open=true}}
- else if(!["home","more"].includes(page)&&!page.startsWith("module:")){
+ else if(!["home","more","agents"].includes(page)&&!page.startsWith("module:")){
   c15FoldCards(root,page,["settings","automation","memory","lifeplus","healthplus"].includes(page)?0:1);
  }
  for(const d of root.querySelectorAll("details[data-c15-disclosure]")){

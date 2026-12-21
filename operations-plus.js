@@ -1056,3 +1056,171 @@ document.addEventListener("click",async e=>{
  case "style":await c25Change(x=>{x.contextStyle=!x.contextStyle});break;
  }}catch(err){if(S===st)toast(String(err.message||"Local review failed").slice(0,180))}
 });
+
+/* Compass 2.0: local specialist agent team and persistent delegated work.
+   These workers execute bounded, read-only tools. No paid model or remote
+   computer is implied. Public research is the sole optional network job. */
+const c31Roles={
+ chief:{name:"Chief of Staff",icon:"✧",desc:"Combines planner, finance, career and wellness reviews into one priority briefing."},
+ planner:{name:"Secretary",icon:"◷",desc:"Reviews your calendar, outstanding tasks and upcoming appointments."},
+ finance:{name:"Finance",icon:"$",desc:"Summarizes recorded cash flow, bills and budget flags."},
+ career:{name:"Career",icon:"↗",desc:"Reviews career and learning records with your recorded next actions."},
+ projects:{name:"Projects",icon:"▣",desc:"Reports open projects and unfinished milestones."},
+ wellness:{name:"Wellness",icon:"♡",desc:"Reviews logged activity and coverage over the last two weeks."},
+ research:{name:"Research",icon:"⌕",desc:"Finds public source references via Wikipedia and Crossref, without paid search."}
+};
+const c31Repeat=["once","daily","weekly"],c31Statuses=["Queued","Scheduled","Completed","Paused","Failed"];
+let c31Busy=false,c31Controller=null,c31View=null;
+function c31(){return cx().agentTeam??={jobs:[],runs:[]}}
+function c31Clock(now=new Date()){return String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0")}
+function c31NewJob(role,repeat,day,time,query=""){
+ if(!Object.hasOwn(c31Roles,role)||!c31Repeat.includes(repeat)||!validDay(day)||!c7Time(time))throw Error("Choose a valid agent and schedule.");
+ if(role==="research"){
+  query=c23PublicQuery(query);if(!c28ResearchIntent("research "+query))throw Error("Use a public topic, not private records.");
+ }else query="";
+ return {id:uid(),role,repeat,day,time,query,enabled:true,status:"Queued",error:"",last:""};
+}
+function c31JobValid(j){
+ return !!j&&typeof j.id==="string"&&j.id.length>0&&j.id.length<=100&&Object.hasOwn(c31Roles,j.role)&&c31Repeat.includes(j.repeat)&&validDay(j.day)&&c7Time(j.time)&&typeof j.query==="string"&&j.query.length<=300&&(j.role==="research"?!!j.query:j.query==="")&&typeof j.enabled==="boolean"&&c31Statuses.includes(j.status)&&typeof j.error==="string"&&j.error.length<=200&&typeof j.last==="string"&&j.last.length<=40;
+}
+function c31Valid(v){
+ const x=v?.compass?.agentTeam;if(x===undefined)return true;
+ if(!x||Array.isArray(x)||!Array.isArray(x.jobs)||x.jobs.length>40||!Array.isArray(x.runs)||x.runs.length>60||!x.jobs.every(c31JobValid)||new Set(x.jobs.map(j=>j.id)).size!==x.jobs.length)return false;
+ return x.runs.every(r=>r&&typeof r.id==="string"&&r.id.length<=100&&typeof r.jobId==="string"&&r.jobId.length<=100&&Object.hasOwn(c31Roles,r.role)&&typeof r.at==="string"&&r.at.length<=40&&Number.isFinite(Date.parse(r.at))&&typeof r.body==="string"&&r.body.length>0&&r.body.length<=12000);
+}
+const c31ValidBase=czVaultValid;czVaultValid=function(v){return c31ValidBase(v)&&c31Valid(v)};
+function c31Due(jobs,day,clock){
+ return jobs.filter(j=>j.enabled&&["Queued","Scheduled"].includes(j.status)&&(j.day<day||j.day===day&&j.time<=clock)).sort((a,b)=>(a.day+a.time).localeCompare(b.day+b.time))[0]||null;
+}
+function c31NextRun(j,day,clock){
+ if(j.repeat==="once"){j.enabled=false;j.status="Completed";return}
+ if(j.day<day||j.day===day&&j.time<=clock)j.day=c7DayOffset(day,j.repeat==="daily"?1:7);
+ j.status=j.enabled?"Scheduled":"Paused";
+}
+function c31LocalReport(role,day=date()){
+ const list=(rows,empty)=>rows.length?rows.map(v=>"• "+v):[empty];
+ const clean=v=>String(v??"").slice(0,180);
+ switch(role){
+ case "planner":{
+  const tasks=c28Priority(S.tasks,day).slice(0,7),events=cx().events.filter(e=>e.day>=day&&e.day<=c7DayOffset(day,6)).sort((a,b)=>(String(a.day)+String(a.time)).localeCompare(String(b.day)+String(b.time))).slice(0,8);
+  return ["Schedule and priorities · "+day,...list(tasks.map(t=>clean(t.title)+" · "+t.day+(t.rank===0?" (overdue)":t.rank===1?" (today)":"")),"No unfinished tasks."),"Upcoming seven-day calendar:",...list(events.map(e=>e.day+" "+e.time+" · "+clean(e.title)),"No recorded events in this period."),"Only saved Compass calendar records are included."].join("\n");
+ }
+ case "finance":{
+  const days=czDays(7,day),rows=c23Cashflow(S.logs,days),incoming=rows.reduce((a,r)=>a+r.income,0),outgoing=rows.reduce((a,r)=>a+r.outflow,0),bills=S.bills.filter(b=>!b.paid&&b.date<=c7DayOffset(day,7)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,8);
+  return ["Recorded seven-day finances · "+day,"Income: "+money(incoming)+" | Outflow: "+money(outgoing)+" | Net: "+money(incoming-outgoing),...c30BudgetRisk(finance(),S.settings),"Bills due or upcoming:",...list(bills.map(b=>clean(b.title)+" · "+money(b.amount)+" · "+b.date),"No unpaid bills recorded for this period."),"Local estimates only; no bank or credit account was accessed."].join("\n");
+ }
+ case "career":{
+  const rows=cz().records.filter(r=>["Career","Learning"].includes(r.kind)&&r.status!=="Complete").slice(0,8);
+  return ["Career & learning · "+day,...list(rows.map(r=>clean(r.title)+" · "+(r.next?"Next: "+clean(r.next):"No next action recorded")),"No open career or learning records. Add goals in Life management."),"No applications have been sent."].join("\n");
+ }
+ case "projects":{
+  const rows=c7().projects.filter(p=>p.steps.some(m=>!m.done)).slice(0,8);
+  return ["Project progress · "+day,...list(rows.map(p=>clean(p.title)+" · "+p.steps.filter(m=>m.done).length+"/"+p.steps.length+" complete · Next: "+clean(p.steps.find(m=>!m.done)?.title)),"No unfinished project milestones recorded."),"This is a local project report, not a code-editing agent."].join("\n");
+ }
+ case "wellness":return ["Recorded wellness review · "+day,...c24CompareWeeks(S.logs,day).map(c24TrendText),"Missing records are unknown. No medical diagnosis or treatment recommendation."].join("\n");
+ case "chief":{
+  // Real local delegation to the four specialist workers. No extra model calls.
+  const parts=["planner","finance","career","wellness"].map(id=>c31Roles[id].name+"\n"+c31LocalReport(id,day));
+  return ["Chief of Staff · "+day,"Top priorities",...c30NextSteps(S,day).map(t=>"• "+clean(t)),"Specialist findings",...parts,"No records were changed."].join("\n\n").slice(0,12000);
+ }
+ default:throw Error("This job requires external public research.");
+ }
+}
+function c31ResearchReport(result){return (result.answer+"\n\nSources:\n"+result.sources.map(s=>s.title+" · "+s.url).join("\n")).slice(0,12000)}
+function c31Ready(){return !c31Busy&&c24Ready()&&!c25Busy&&!c26Busy}
+async function c31Mutate(fn){
+ if(!c31Ready())throw Error("Finish the current operation first.");
+ const st=S,before=JSON.stringify(c31());c31Busy=true;c22Busy=true;
+ try{const value=fn(c31());await persist();if(S===st)render();return value}
+ catch(err){if(S===st){cx().agentTeam=JSON.parse(before);render()}throw err}
+ finally{c31Busy=false;c22Busy=false}
+}
+async function c31Run(id,now=new Date(),lookup=c23PublicLookup){
+ if(!c31Ready()||document.hidden)throw Error("Agent requires Compass to be visible and unlocked.");
+ const x=c31(),j=x.jobs.find(r=>r.id===id);if(!j)throw Error("Job not found.");
+ if(j.role==="research"&&!c18Allowed("research"))throw Error("Public research is paused in Permissions center.");
+ const st=S,before=JSON.stringify(x),day=date(now),clock=c31Clock(now);
+ let controller=null,timer=null;
+ c31Busy=true;c22Busy=true;
+ try{
+  let body="";
+  if(j.role==="research"){
+   const topic=c23PublicQuery(j.query);if(!c28ResearchIntent("research "+topic))throw Error("Public topic required.");
+   controller=new AbortController();c31Controller=controller;timer=setTimeout(()=>controller.abort(),18000);
+   body=c31ResearchReport(await lookup(topic,{signal:controller.signal}));
+   if(document.hidden||S!==st||!c18Allowed("research"))return null;if(controller.signal.aborted)throw Error("Public lookup timed out.");
+  }else body=c31LocalReport(j.role,day).slice(0,12000);
+  if(S!==st||document.hidden)return null;
+  const at=now.toISOString();x.runs.push({id:uid(),jobId:j.id,role:j.role,at,body});x.runs=x.runs.slice(-60);
+  j.last=at;j.error="";c31NextRun(j,day,clock);
+  await persist();if(S===st){if(page==="agents")render();toast(c31Roles[j.role].name+" · report ready.")}
+  return body;
+ }catch(err){
+  if(S===st){
+   cx().agentTeam=JSON.parse(before);
+   if(!document.hidden){
+    const failed=c31().jobs.find(v=>v.id===id);if(failed){failed.status="Failed";failed.enabled=false;failed.error="Job did not complete. Review the settings and retry.";try{await persist()}catch{cx().agentTeam=JSON.parse(before)}}
+    if(page==="agents")render();
+   }
+  }
+  throw err;
+ }finally{clearTimeout(timer);if(c31Controller===controller)c31Controller=null;c31Busy=false;c22Busy=false}
+}
+async function c31Tick(){
+ if(!S||document.hidden||$("modal").open||!c31Ready())return;
+ const now=new Date(),eligible=c31().jobs.filter(j=>j.role!=="research"||c18Allowed("research")),j=c31Due(eligible,date(now),c31Clock(now));if(!j)return;
+ try{await c31Run(j.id,now)}catch{if(S)toast("Agent job needs attention. Open Agents.")}
+}
+setInterval(()=>void c31Tick(),30000);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)c31Controller?.abort();else void c31Tick()});
+const c31Disconnect=c8Disconnect;c8Disconnect=function(){c31Controller?.abort();c31View=null;return c31Disconnect()};
+function c31Panel(){
+ const x=c31(),ready=x.jobs.filter(j=>j.enabled).length;
+ const roles=Object.entries(c31Roles).map(([id,r])=>'<div class="card"><div class="row"><h2>'+esc(r.icon+" "+r.name)+'</h2><button class="small primary" data-c31="new" data-role="'+id+'">Assign</button></div><p>'+esc(r.desc)+'</p></div>').join("");
+ const jobs=cxList(x.jobs.slice().reverse(),j=>'<div class="list"><div class="row"><strong>'+esc(c31Roles[j.role].name)+'</strong><small>'+esc(j.status)+'</small></div>'+(j.query?'<p>'+esc(j.query)+'</p>':'')+'<p class="muted">'+esc(j.repeat+" · "+j.day+" "+j.time)+(j.last?' · Last '+esc(j.last.slice(0,10)):'')+'</p>'+(j.error?'<p class="danger">'+esc(j.error)+'</p>':'')+'<button class="small" data-c31="run" data-id="'+esc(j.id)+'">'+(j.status==="Completed"?"Run again":j.status==="Failed"?"Retry":"Run now")+'</button> '+(j.status==="Completed"?'':'<button class="small" data-c31="toggle" data-id="'+esc(j.id)+'">'+(j.enabled?"Pause":"Resume")+'</button> ')+'<button class="small" data-c31="remove" data-id="'+esc(j.id)+'">Remove</button></div>',"No delegated jobs. Choose a specialist to get started.");
+ const runs=cxList(x.runs.slice().reverse(),r=>'<details class="list"><summary>'+esc(c31Roles[r.role].name+" · "+new Date(r.at).toLocaleString())+'</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(r.body)+'</p><button class="small" data-c31="export" data-id="'+esc(r.id)+'">Export report</button></details>',"Reports will appear here after a job completes.");
+ const view=c31View||(x.jobs.length?"jobs":"team"),tabs=[["team","Team"],["jobs","Jobs ("+x.jobs.length+")"],["results","Results ("+x.runs.length+")"]];
+ return '<p class="eyebrow">COMPASS</p><div class="row"><h1>Agents</h1><button data-c31="new" class="primary">New job</button></div><p class="muted">Free local workers · '+ready+' active '+(ready===1?"job":"jobs")+'. Scheduled jobs run while Compass is open and visible.</p><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0">'+tabs.map(([id,label])=>'<button class="'+(view===id?'primary':'')+'" data-c31="tab" data-tab="'+id+'" aria-pressed="'+(view===id)+'">'+esc(label)+'</button>').join("")+'</div>'+(view==="team"?'<div class="grid">'+roles+'</div>':view==="jobs"?'<div class="card"><h2>Job queue</h2>'+jobs+'</div>':'<div class="card"><h2>Completed work</h2>'+runs+'</div>');
+}
+function c31JobEditor(role="chief"){
+ const st=S;
+ if(!Object.hasOwn(c31Roles,role))role="chief";
+ const opts=Object.entries(c31Roles).map(([id,r])=>'<option value="'+id+'" '+(id===role?'selected':'')+'>'+esc(r.name)+'</option>').join("");
+ form("Delegate a job",'<label>Specialist<select name="role">'+opts+'</select></label><label>Schedule<select name="repeat"><option value="once">One time</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>'+field("Start date","day","date",date(),"required min='"+date()+"'")+field("Time","time","time",c31Clock(),"required")+field("Public research topic (Research only)","topic","text","","maxlength='300'")+'<p class="muted">Local reports use your saved records. Research queries leave the device only after explicit approval.</p>',async d=>{
+  if(S!==st)return;
+  const id=String(d.get("role")),j=c31NewJob(id,String(d.get("repeat")),String(d.get("day")),String(d.get("time")),String(d.get("topic")||""));
+  if(j.role==="research"&&!confirm("Send this public topic to Wikipedia and Crossref at the chosen schedule? Do not include private information.\n\n"+j.query))return;
+  c31View="jobs";await c31Mutate(x=>{if(x.jobs.length>=40)throw Error("Job queue full. Remove an old job.");x.jobs.push(j)});
+  toast("Job assigned. Use Run now or leave Compass open until due.");
+ });
+}
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-c31]");if(!b||!S)return;const st=S,id=b.dataset.id;
+ try{switch(b.dataset.c31){
+ case "new":c31JobEditor(b.dataset.role);break;
+ case "tab":if(["team","jobs","results"].includes(b.dataset.tab)){c31View=b.dataset.tab;render()}break;
+ case "run":if(await c31Run(id)){c31View="results";if(S===st)render()}break;
+ case "toggle":await c31Mutate(x=>{const j=x.jobs.find(v=>v.id===id);if(!j||j.status==="Completed")return;j.enabled=!j.enabled;j.status=j.enabled?"Queued":"Paused";j.error=""});break;
+ case "remove":if(confirm("Remove this job? Completed reports will stay in history."))await c31Mutate(x=>{x.jobs=x.jobs.filter(v=>v.id!==id)});break;
+ case "export":{const r=c31().runs.find(v=>v.id===id);if(r&&confirm("Export this report as unencrypted text?"))c19Download("compass-agent-"+r.role+"-"+r.at.slice(0,10)+".txt",r.body,"text/plain");break}
+ }}catch(err){if(S===st)toast(String(err.message||"Agent operation failed.").slice(0,180))}
+});
+const c31CommandBase=command;command=async function(raw){
+ if(!S)return;const t=c14Text(raw);if(ci().active||ci().casualPending)return c31CommandBase(raw);
+ if(/^(?:open|show|list)(?: me)?(?: my| the)? (?:agents|agent team|specialist agents|agent jobs)$/i.test(t)){go("agents");return}
+ const match=t.match(/^(ask|run|assign) (?:the |my )?(chief of staff|secretary|planner|finance|career|projects|wellness|research)(?: agent)?$/i);
+ if(match){
+  const role=({"chief of staff":"chief",secretary:"planner",planner:"planner",finance:"finance",career:"career",projects:"projects",wellness:"wellness",research:"research"})[match[2].toLowerCase()],st=S;
+  if(match[1].toLowerCase()==="run"&&role!=="research"){
+   try{
+    const j=c31NewJob(role,"once",date(),c31Clock());
+    c31View="results";go("agents");
+    await c31Mutate(x=>{if(x.jobs.length>=40)throw Error("Job queue full. Remove an old job.");x.jobs.push(j)});
+    if(S===st&&await c31Run(j.id)&&S===st)await c23LocalReply(String(raw),c31Roles[role].name+" completed the local report. Open Agents, Results, to review it.");
+   }catch(err){if(S===st)toast(String(err.message||"Agent request failed.").slice(0,180))}
+   return;
+  }
+  go("agents");c31JobEditor(role);return;
+ }
+ return c31CommandBase(raw);
+};
