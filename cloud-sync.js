@@ -80,3 +80,54 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-c10]
  }}catch(err){if(S===st){c10Auto=false;c10Text(String(err.message||"Cloud operation failed"));toast(String(err.message||"Operation failed").slice(0,180))}}});
 setInterval(()=>{if(S&&c10Auto&&!c10Busy&&!document.hidden&&c10Conn===c8Conn)c10Sync("auto").catch(err=>{c10Auto=false;c10Text(String(err.message||"Automatic sync paused"));void c10RememberSafe()})},60000);
 document.addEventListener("change",async e=>{if(!S||e.target.id!=="c10-calendar")return;const st=S,f=e.target.files?.[0];if(!f)return;try{if(f.size>1000000)throw Error("Calendar snapshot too large");const rows=c10CalendarRows(JSON.parse(await f.text()));if(S!==st)return;if(confirm("Replace imported calendar snapshot with "+rows.length+" events? Manual planner events remain unchanged.")){c10Calendar().events=rows;c10Calendar().updated=new Date().toISOString();await save()}}catch(err){if(S===st)toast(String(err.message||"Calendar import failed"))}});
+
+
+/* Dedicated Compass Cloud: explicit account session, encrypted snapshots. */
+const ccCloudURL="https://pnpmgmmblohrsxgpkazn.supabase.co",ccCloudPublic="sb_publishable_JFLOJw8hdMEuIMGS16M5uA_dNyzfuN_";
+let ccCloudSession=null,ccCloudOwner=null,ccCloudBusy=false,ccCloudRevision=null;
+async function ccCloudRequest(path,method="GET",body,auth=true){
+ const headers={apikey:ccCloudPublic,"Content-Type":"application/json"};
+ if(auth){if(!ccCloudSession||ccCloudOwner!==S)throw Error("Sign in to Compass Cloud again.");headers.Authorization="Bearer "+ccCloudSession.access_token;headers.Prefer="return=representation"}
+ const response=await fetch(ccCloudURL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"});
+ const data=await response.json().catch(()=>null);
+ if(!response.ok)throw Error(data?.msg||data?.message||data?.error_description||"Cloud request failed ("+response.status+")");
+ return data;
+}
+function ccCloudPanel(){return '<div class="card"><h2>Compass Cloud</h2><p id="cc-cloud-status" role="status">'+(ccCloudSession&&ccCloudOwner===S?"Signed in. Review before uploading.":"Optional cloud account. Local vault remains independent.")+'</p><label>Email <input id="cc-cloud-email" type="email" autocomplete="email"></label><label>Password <input id="cc-cloud-password" type="password" autocomplete="current-password"></label><button data-cc-cloud="signup">Create account</button> <button data-cc-cloud="login">Sign in</button> <button data-cc-cloud="logout">Sign out</button><hr><button data-cc-cloud="review">Review remote revision</button> <button data-cc-cloud="upload">Upload encrypted snapshot</button> <button data-cc-cloud="restore">Restore encrypted snapshot</button><p>Keep your separate 64-character recovery key offline. Sign-in is required only for cloud features. Sessions are held in memory.</p></div>'}
+const ccCloudSettings=settings;settings=function(){return ccCloudSettings()+ccCloudPanel()};
+function ccCloudStatus(message){const el=$("cc-cloud-status");if(el)el.textContent=message;toast(message.slice(0,180))}
+async function ccCloudRead(){const rows=await ccCloudRequest("/rest/v1/compass_snapshots?select=revision,ciphertext,nonce,updated_at");return rows[0]||null}
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-cc-cloud]");if(!b||!S||ccCloudBusy)return;
+ ccCloudBusy=true;const st=S;try{
+ const action=b.dataset.ccCloud;
+ if(action==="logout"){ccCloudSession=null;ccCloudOwner=null;ccCloudRevision=null;render();return}
+ if(action==="signup"||action==="login"){
+ const email=$("cc-cloud-email").value.trim(),password=$("cc-cloud-password").value;$("cc-cloud-password").value="";
+ if(!email||!password)throw Error("Enter email and password.");
+ const data=await ccCloudRequest(action==="signup"?"/auth/v1/signup":"/auth/v1/token?grant_type=password","POST",{email,password},false);
+ if(S!==st)return;ccCloudSession=data.access_token?data:null;ccCloudOwner=ccCloudSession?st:null;ccCloudRevision=null;
+ ccCloudStatus(ccCloudSession?"Cloud sign-in successful.":"Check your email for confirmation, then sign in.");return}
+ const remote=await ccCloudRead();if(S!==st)return;
+ if(action==="review"){ccCloudRevision=remote?.revision??0;ccCloudStatus(remote?"Remote revision "+remote.revision+". Review before replacing.":"No remote snapshot yet.");return}
+ if(action==="upload"&&ccCloudRevision!==(remote?.revision??0))throw Error("Review the remote revision first.");
+ if(action==="restore"&&!remote)throw Error("No remote snapshot exists.");
+ const code=prompt("Enter your existing 64-character cloud recovery key. For a first backup, cancel and use the existing recovery-key generator or a secure password manager.");if(!code)return;
+ const key=await c10ImportKey(code);
+ if(remote)await c10Decrypt({v:1,iv:remote.nonce,data:remote.ciphertext},key);
+ if(S!==st)return;
+ if(action==="upload"){
+ if(!confirm("Upload this device's encrypted vault?"))return;
+ const before=c10Snapshot(),envelope=await c10Encrypt(before,key);if(S!==st||before!==c10Snapshot())throw Error("Vault changed. Retry.");
+ const payload={revision:(remote?.revision??0)+1,ciphertext:envelope.data,nonce:envelope.iv,updated_at:new Date().toISOString()};
+ const uid=encodeURIComponent(ccCloudSession.user.id);
+ const rows=remote?await ccCloudRequest("/rest/v1/compass_snapshots?user_id=eq."+uid+"&revision=eq."+remote.revision,"PATCH",payload):await ccCloudRequest("/rest/v1/compass_snapshots","POST",{...payload,user_id:ccCloudSession.user.id});
+ if(!rows?.length)throw Error("Remote revision changed. Review again.");ccCloudRevision=rows[0].revision;ccCloudStatus("Encrypted snapshot uploaded. Revision "+ccCloudRevision);return}
+ if(action==="restore"){
+ const raw=await c10Decrypt({v:1,iv:remote.nonce,data:remote.ciphertext},key);
+ if(S!==st||!confirm("Replace this local vault with the encrypted cloud snapshot? Export a separate backup first."))return;
+ await queue;if(S!==st)return;c7AssertCurrent();const checkpoint=localStorage.getItem(K);if(checkpoint)localStorage.setItem(c7BackupKey,JSON.stringify({day:date(),raw:checkpoint}));
+ const next=c10ValidateState(JSON.parse(raw));const device=st.compass?.integrations?.pushDevice;if(device){next.compass??={};next.compass.integrations??={};next.compass.integrations.pushDevice=device}
+ S=next;try{await persist()}catch(err){if(S===next)S=st;throw err}ccCloudOwner=next;ccCloudRevision=remote.revision;render();ccCloudStatus("Cloud snapshot restored.");}
+ }catch(err){if(S===st)ccCloudStatus(String(err.message||"Cloud operation failed"))}finally{ccCloudBusy=false}
+});
