@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
-const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js","brain.js","operations-plus.js","agent-platform.js"];
+const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js","brain.js","operations-plus.js","agent-platform.js","command-center.js"];
 for(const p of scripts)assert.ok(html.includes('src="'+p+'"'),p);
 assert.ok(html.includes('src="core.js"')&&html.includes("Content-Security-Policy")&&!/<script>/.test(html));
 const combined=[body,...scripts.map(read)].join("\n");
@@ -482,3 +482,29 @@ return (async()=>{
 })();
 `)();
 for(const [name,passed] of missionTests){assert.ok(passed,name);console.log("PASS",name)}
+
+
+// Command-center visual shell. Counts come from real local state and templates
+// compose validated missions without enabling external or automatic actions.
+const cockpitTests=await new Function(stub+combined+String.raw`
+return (async()=>{
+ const out=[],day=date(),clock=c31Clock();S=init();
+ salt=crypto.getRandomValues(new Uint8Array(16));key=await derive("command-center-test-passphrase",salt);c7Expected=null;c7Conflict=false;
+ S.tasks.push({id:"past",title:"Unsafe <img onerror=bad>",date:c7DayOffset(day,-1),done:false},{id:"today",title:"Read a book",date:day,done:false},{id:"future",title:"Later",date:c7DayOffset(day,1),done:false});
+ const m=c32Mission("Retry",["planner","finance"],"",day,clock);m.status="failed";m.steps[0].status="complete";m.steps[0].body="Planner report";m.steps[0].at=new Date().toISOString();m.steps[1].status="failed";c32().missions.push(m);
+ const a=c33Counts();
+ out.push(["dashboard counts due, overdue, failed missions and actual reports",a.due===2&&a.overdue===1&&a.failed===1&&a.missions===1&&a.reports===1]);
+ const dashboard=home();out.push(["dashboard escapes private titles and preserves direct actions",dashboard.includes("&lt;img onerror=bad&gt;")&&!dashboard.includes("<img onerror=bad>")&&dashboard.includes('data-page="money"')&&dashboard.includes('data-page="agents"')&&dashboard.includes('data-act="task"')&&dashboard.includes('data-c33="missions"')]);
+ out.push(["dashboard does not claim a connected backend while offline",dashboard.includes("Local assistant")&&dashboard.includes("Local workers available")&&!dashboard.includes("Private server available")]);
+ out.push(["mobile navigation includes chat, agent and planner access",c33NavPrimary.map(n=>n[0]).join(",")==="home,assistant,agents,planner,more"]);
+ for(const t of Object.values(c33Templates)){const fresh=c32Mission(t.title,t.roles,"",day,clock);out.push(["validated local template: "+t.title,fresh.steps.every(s=>!c32External.includes(s.kind))&&!fresh.automatic&&fresh.status==="queued"])}
+ c32Tab="missions";out.push(["mission templates render without auto-creating workflows",c31Panel().includes("Use template")&&c32().missions.length===1]);
+ const dir=more();out.push(["directory groups retain all existing destinations",c15SearchEntries().every(v=>dir.includes(c15EntryButton(v)))]);
+ out.push(["chat empty state keeps composer and local shortcuts",assistant().includes('id="chat-input"')&&assistant().includes('data-c33="prompt"')&&assistant().includes('data-c33="missions"')]);
+ await persist();const envelope=JSON.parse(localStorage.getItem(K));const restored=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(envelope.iv)},key,unb(envelope.data))));
+ out.push(["same encrypted vault schema remains valid",czVaultValid(restored)&&restored.compass.agentPlatform.missions[0].steps[0].body==="Planner report"]);
+ return out;
+})();
+`)();
+for(const [name,passed] of cockpitTests){assert.ok(passed,name);console.log("PASS",name)}
+assert.ok(html.includes('href="command-center.css"')&&read("sw.js").includes("'./command-center.css'")&&read("sw.js").includes("'./command-center.js'"),"offline visual assets");

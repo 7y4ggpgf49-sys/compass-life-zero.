@@ -1,0 +1,98 @@
+// Compass 2.2: presentation and local navigation. Uses the existing encrypted state.
+const c33Templates=Object.freeze({
+ morning:{title:"Morning briefing",roles:["planner","finance","wellness","chief"],description:"Review your schedule, money, wellness logs and daily priorities.",icon:"☀"},
+ weekly:{title:"Weekly life review",roles:["finance","career","projects","wellness","chief"],description:"Review spending, career, projects and recorded wellness.",icon:"◷"},
+ project:{title:"Project planning",roles:["career","projects","planner"],description:"Review next milestones and the tasks on your schedule.",icon:"↗"}
+});
+function c33Counts(state=S,day=date()){
+ const platform=state.compass?.agentPlatform||{missions:[]},team=state.compass?.agentTeam||{jobs:[],runs:[]};
+ const tasks=state.tasks.filter(t=>!t.done&&t.date<=day);
+ return {due:tasks.length,overdue:tasks.filter(t=>t.date<day).length,missions:platform.missions.filter(m=>m.status!=="complete").length,failed:platform.missions.filter(m=>m.status==="failed").length,jobs:team.jobs.filter(j=>j.enabled).length,reports:team.runs.length+platform.missions.reduce((n,m)=>n+m.steps.filter(s=>s.status==="complete").length,0)};
+}
+function c33Stat(target,icon,title,value,caption,progress){
+ return '<button class="c33-stat" data-page="'+esc(target)+'"><span class="c33-stat-head"><span class="c33-stat-icon" aria-hidden="true">'+esc(icon)+'</span><span>'+esc(title)+'</span><span class="c33-arrow" aria-hidden="true">›</span></span><strong>'+esc(value)+'</strong><small>'+esc(caption)+'</small>'+(Number.isFinite(progress)?'<span class="bar" aria-hidden="true"><i style="width:'+Math.max(0,Math.min(100,progress))+'%"></i></span>':'')+'</button>';
+}
+function c33Dashboard(){
+ const f=finance(),day=date(),x=cx(),counts=c33Counts(),m=c32(),now=new Date();
+ const tasks=S.tasks.filter(t=>!t.done&&t.date<=day).sort((a,b)=>a.date.localeCompare(b.date));
+ const events=x.events.filter(e=>e.day===day).sort((a,b)=>a.time.localeCompare(b.time));
+ const activeReminders=cz().reminders.filter(r=>r.enabled!==false).length;
+ const h=now.getHours(),hello=h<12?"Good morning":h<18?"Good afternoon":"Good evening";
+ const water=total("water"),protein=total("meal"),waterTarget=S.settings.water,proteinTarget=S.settings.protein;
+ const model=c8Flags?.chat?String(c8Flags.chatProvider||"Connected AI"):"Local assistant";
+ const priority=m.proactive.enabled&&m.proactive.day===day&&!m.proactive.dismissed;
+ const available=!!c8Conn&&!!c8Flags?.agentJobs;
+ return '<div class="c33-home-title"><div><p class="c33-date">'+esc(now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"}))+'</p><h1>'+hello+', Dee.</h1></div><button class="small c33-brief" data-act="brief">Daily briefing <span aria-hidden="true">›</span></button></div>'+
+ '<div class="c33-dashboard">'+
+ '<section class="card c33-hero"><div class="c33-hero-content"><div class="c33-live"><span class="c33-dot '+(c8Flags?.chat?'connected':'')+'"></span>'+esc(model)+'</div><h2>Your Compass.</h2><p>Ask a question, plan your day or delegate work.</p><div class="c33-hero-actions"><button class="primary" data-page="assistant">Open chat <span aria-hidden="true">↗</span></button><button data-page="agents">Agent team <span aria-hidden="true">›</span></button></div></div><div class="c33-compass" aria-hidden="true"><div class="c33-ring c33-ring-outer"></div><div class="c33-ring c33-ring-inner"></div><div class="c33-cross"></div><div class="c33-needle"></div><div class="c33-core"></div></div><div class="c33-hero-voice">'+c15VoiceBar()+'</div></section>'+
+ '<section class="c33-metrics" aria-label="Daily overview">'+c33Stat("money","$","Safe spend",f.safe===null?"Not set":money(f.safe),"Recorded estimate")+c33Stat("goals","✓","Open tasks",counts.due,counts.overdue?counts.overdue+" overdue":"Due today or earlier")+c33Stat("healthplus","◉","Water",water+" / "+waterTarget+" oz","Today",waterTarget?water/waterTarget*100:0)+c33Stat("healthplus","+","Protein",protein+" / "+proteinTarget+" g","Logged today",proteinTarget?protein/proteinTarget*100:0)+'</section>'+
+ '<section class="card c33-today"><div class="row c33-section-heading"><div><h2>Today</h2><small>'+tasks.length+' due tasks · '+events.length+' events</small></div><button class="small" data-act="task">+ Task</button></div>'+
+ (tasks.length?'<div class="c33-subhead">Priorities</div>'+tasks.slice(0,4).map(t=>'<div class="list row c33-task"><input class="check" type="checkbox" data-task="'+esc(t.id)+'" aria-label="Complete '+esc(t.title)+'"><div class="c15-grow"><strong>'+esc(t.title)+'</strong><small>'+esc(t.date<day?"Overdue":"Due today")+'</small></div></div>').join(""):'<div class="c33-empty"><span aria-hidden="true">✓</span><div><strong>No due tasks</strong><small>Plan the next thing you want to finish.</small></div></div>')+
+ (events.length?'<div class="c33-subhead">Schedule</div>'+events.slice(0,3).map(e=>'<div class="list row c33-event"><span>'+esc(e.time)+'</span><strong class="c15-grow">'+esc(e.title)+'</strong></div>').join(""):'<p class="muted c33-quiet">No events scheduled today.</p>')+'<div class="c33-link-row"><button data-page="planner" class="small">View schedule</button><button data-page="goals" class="small">All tasks</button></div></section>'+
+ '<section class="card c33-agents"><div class="row c33-section-heading"><div><h2>Agent workspace</h2><small>'+esc(available?"Private server available":"Local workers available")+'</small></div><button class="small" data-page="agents">Open <span aria-hidden="true">›</span></button></div><div class="c33-agent-grid">'+c33Stat("agents","↗","Open missions",counts.missions,counts.failed?counts.failed+" need retry":"Pending work")+c33Stat("agents","▤","Reports",counts.reports,counts.jobs+" active jobs")+'</div><div class="c33-link-row"><button class="primary" data-c33="missions">Missions</button><button data-c33="review">Priority review'+(priority?' · Ready':'')+'</button></div></section>'+
+ '<section class="card c33-quick"><div class="row c33-section-heading"><div><h2>Quick log</h2><small>Update your daily records</small></div><button class="small" data-page="log">History</button></div>'+quick(["water","meal","expense","workout","sleep","mood"])+'</section>'+
+ '<section class="card c33-shortcuts"><h2>Life systems</h2><div class="c15-shortcuts">'+c15Button("planner","Planner","◷")+c15Button("goals","Tasks","✓")+c15Button("automation","Reminders","!")+c15Button("memory","Memory","▤")+'</div>'+(activeReminders?'<button class="c15-wide" data-page="automation">'+activeReminders+' active reminders</button>':'')+(c11Draft?.actions?.length?'<button class="c15-wide primary" data-page="assistant">Review pending actions</button>':'')+'<div class="c33-link-row"><button class="small" data-c11="review">Accountability</button><button class="small" data-c15="fullHome">Expanded dashboard</button></div></section></div>';
+}
+const c33OldHome=home;home=function(){return c15FullHome?c33OldHome():c33Dashboard()};
+
+const c33NavPrimary=[["home","⌂","Home"],["assistant","✧","Chat"],["agents","◎","Agents"],["planner","◷","Plan"],["more","▦","Tools"]];
+const c33NavDesktop=[["money","$","Money"],["goals","✓","Tasks"],["automation","!","Reminders"],["healthplus","+","Health"],["memory","▤","Memory"],["settings","⚙","Settings"]];
+function c33NavButton([p,icon,label],desktop=false){return '<button data-page="'+p+'" class="'+(page===p?"active ":"")+(desktop?"c33-desktop-nav":"")+'" '+(page===p?'aria-current="page"':'')+' aria-label="'+label+'"><b aria-hidden="true">'+icon+'</b><span>'+label+'</span></button>'}
+const c33Render=render;render=function(){
+ c33Render();if(!S)return;const nav=$("nav");if(nav){nav.innerHTML=c33NavPrimary.map(n=>c33NavButton(n)).join("")+'<div class="c33-nav-divider c33-desktop-nav" aria-hidden="true"></div>'+c33NavDesktop.map(n=>c33NavButton(n,true)).join("");nav.setAttribute("aria-label","Main navigation")}
+ const g=$("cv-global");if(g)g.setAttribute("aria-pressed",String(!!cvActive));
+};
+const c33VoiceStatus=cvStatus;cvStatus=function(t){c33VoiceStatus(t);const b=$("cv-global");if(b)b.setAttribute("aria-pressed",String(!!cvActive));};
+
+const c33Groups=[
+ ["Plan & organize",["planner","goals","automation","lifeplus","progression","alerts"]],
+ ["Assist & connect",["assistant","agents","memory","profile"]],
+ ["Money & wellbeing",["money","healthplus","log","insights","growth"]],
+ ["Data & settings",["imports","settings"]]
+];
+more=function(){
+ const entries=c15SearchEntries(),normal=entries.filter(v=>!v.module&&!v.section),direct=entries.filter(v=>v.section),logs=entries.filter(v=>v.module);
+ const card=(label,items)=>'<section class="c33-tool-group"><h2>'+esc(label)+'</h2><div class="c15-tool-list">'+items.map(c15EntryButton).join("")+'</div></section>';
+ const known=new Set(c33Groups.flatMap(g=>g[1]));
+ return '<div class="c33-page-heading"><h1>Tools</h1><p class="muted">Find a part of your life system.</p></div><label class="c15-search-label c33-search">Search tools<input type="search" id="c15-tool-search" placeholder="Try email, banking, fitness…" autocomplete="off"></label><div id="c15-tool-empty" hidden class="muted">No matching tools.</div><div id="c15-tool-list">'+c33Groups.map(([name,keys])=>card(name,normal.filter(v=>keys.includes(v.key)))).join("")+card("Quick connections",direct)+(normal.some(v=>!known.has(v.key))?card("Other tools",normal.filter(v=>!known.has(v.key))):"")+'</div><details class="c15-disclosure" id="c15-modules" data-c15-disclosure="modules"><summary>All personal logs · '+logs.length+'</summary><div class="c15-tool-list">'+logs.map(c15EntryButton).join("")+'</div></details>';
+};
+const c33Attach=c15Attach;c15Attach=function(){
+ c33Attach();if(!S||page!=="more")return;const root=$("main"),search=$("c15-tool-search");if(!root?.querySelectorAll||!search?.addEventListener)return;
+ const groups=()=>{for(const section of root.querySelectorAll(".c33-tool-group"))section.hidden=Array.from(section.querySelectorAll("[data-c15-search]")).every(b=>b.hidden)};
+ search.addEventListener("input",groups);groups();
+};
+
+const c33Assistant=assistant;assistant=function(){
+ const content=c33Assistant();
+ if(S.chat.length||c15AssistantMode==="tools")return content;
+ return content.replace('<p class="muted c15-empty">Ask a question, create a task, or tell Compass something to remember.</p>','<div class="c33-chat-empty"><div class="c33-chat-mark" aria-hidden="true">✧</div><h2>What are we working on?</h2><p class="muted">Start a conversation or use a local command.</p><div class="c33-chat-prompts"><button data-c33="prompt" data-prompt="briefing">Daily briefing <span>↗</span></button><button data-c33="prompt" data-prompt="schedule">My schedule <span>↗</span></button><button data-c33="missions">Delegate a mission <span>↗</span></button></div></div>');
+};
+function c33TemplateEditor(id){
+ const t=c33Templates[id];if(!t||!Object.hasOwn(c33Templates,id))return;
+ const st=S;
+ form("Use mission template",field("Mission name","title","text",t.title,"required maxlength='100'")+'<div class="c33-template-preview"><strong>Included specialists</strong>'+t.roles.map(role=>'<p>'+esc(c32Kinds[role])+'</p>').join("")+'</div>'+field("Start date","day","date",date(),"required min='"+date()+"'")+field("Time","time","time",c31Clock(),"required")+'<label class="c33-check-label"><input type="checkbox" name="automatic"> Run automatically while Compass is open and unlocked</label><p class="muted">Uses saved local records. No external requests or paid model.</p>',async d=>{
+  if(S!==st)return;
+  const m=c32Mission(d.get("title"),t.roles,"",String(d.get("day")),String(d.get("time")),d.has("automatic"));
+  await c32Change(x=>{if(x.missions.length>=20)throw Error("Mission limit reached");x.missions.push(m);c32Audit(x,"created",m.title+" · template")});
+  if(S===st){c32Tab="missions";render();toast("Mission saved. Run or resume from Missions.")}
+ });
+}
+const c33MissionPanel=c32MissionPanel;c32MissionPanel=function(){
+ const html=c33MissionPanel();
+ const cards=Object.entries(c33Templates).map(([id,t])=>'<button class="c33-template" data-c33="template" data-id="'+id+'"><span class="c33-stat-icon" aria-hidden="true">'+t.icon+'</span><strong>'+esc(t.title)+'</strong><small>'+esc(t.description)+'</small><span class="c33-template-link">Use template ›</span></button>').join("");
+ const content='<p class="muted">These workflows use local specialists and require no paid model.</p><div class="c33-template-grid">'+cards+'</div>';
+ return c32().missions.length?html+'<details class="c15-disclosure c33-template-fold"><summary>Mission templates</summary><div class="c33-mission-intro">'+content+'</div></details>':'<section class="c33-mission-intro"><h2>Start with a template</h2>'+content+'</section>'+html;
+};
+const c33TeamPanel=c31Panel;c31Panel=function(){
+ const counts=c33Counts();
+ return '<div class="c33-agent-top"><div><h1>Agent workspace</h1><p class="muted">Delegate, review and manage your specialists.</p></div><div class="c33-agent-totals"><span><strong>'+counts.missions+'</strong> open missions</span><span><strong>'+counts.reports+'</strong> reports</span></div></div>'+c33TeamPanel().replace('<p class="eyebrow">COMPASS</p>','').replace('<h1>Agents</h1>','<h2>Specialist team</h2>').replace('<h1>Missions</h1>','<h2>Missions</h2>').replace('<h1>Cloud workers</h1>','<h2>Cloud workers</h2>').replace('<h1>Review &amp; controls</h1>','<h2>Review &amp; controls</h2>');
+};
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-c33]");if(!S||!b)return;
+ try{switch(b.dataset.c33){
+ case "missions":c32Open("missions");break;
+ case "review":c32Open("review");break;
+ case "template":c33TemplateEditor(b.dataset.id);break;
+ case "prompt":if(["briefing","schedule"].includes(b.dataset.prompt))await command(b.dataset.prompt);break;
+ }}catch{if(S)toast("Unable to complete this operation. Try again.")}
+});

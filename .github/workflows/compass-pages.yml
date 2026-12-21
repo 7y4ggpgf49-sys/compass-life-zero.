@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _site
-          for file in index.html manifest.webmanifest icon-192.png icon-512.png sw.js core.js integrations.js connectivity.js cloud-sync.js intelligence.js world.js compact.js agent.js independence.js executive.js brain.js operations-plus.js agent-platform.js; do
+          for file in index.html manifest.webmanifest icon-192.png icon-512.png sw.js core.js integrations.js connectivity.js cloud-sync.js intelligence.js world.js compact.js agent.js independence.js executive.js brain.js operations-plus.js agent-platform.js command-center.js command-center.css; do
             test -f "$file"
             if [[ "$file" == *.js ]]; then node --check "$file"; fi
             cp "$file" _site/
@@ -48,7 +48,7 @@ jobs:
           done
           node --check _site/vendor/pdfjs/pdf.mjs
           node --check _site/vendor/pdfjs/pdf.worker.mjs
-      - name: Test actual PDF parsing in Chromium
+      - name: Test PDF parsing, responsive Compass and encrypted workflows in Chromium
         shell: bash
         run: |
           set -euo pipefail
@@ -89,7 +89,27 @@ jobs:
               await app.locator("#password").fill(pass);
               await app.locator("#unlockbtn").click();
               await app.locator("#app").waitFor({state:"visible",timeout:20000});
-              await app.evaluate(async()=>{cx().autoGreeting=false;await persist();go("assistant")});
+              await app.evaluate(async()=>{cx().autoGreeting=false;await persist();go("home")});
+              for(const width of [320,390,768,1280]){
+                await app.setViewportSize({width,height:844});
+                for(const screen of ["home","assistant","agents","more"]){
+                  await app.evaluate(p=>go(p),screen);
+                  await app.waitForFunction(p=>document.getElementById("main")?.dataset.screen===p,screen);
+                  const layout=await app.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,main:document.getElementById("main").getBoundingClientRect().width}));
+                  if(layout.width>layout.viewport+2||layout.main<230)throw Error("Responsive overflow: "+screen+" "+JSON.stringify(layout));
+                }
+              }
+              await app.setViewportSize({width:390,height:844});
+              await app.locator('#nav button[data-page="agents"]').click();
+              await app.locator('[data-c32="tab"][data-tab="missions"]').click();
+              await app.locator('[data-c33="template"][data-id="morning"]').click();
+              await app.locator('#modal input[name="title"]').fill("Browser mission demo");
+              await app.locator('#form button.primary').click();
+              await app.waitForFunction(()=>c32().missions.some(m=>m.title==="Browser mission demo"));
+              await app.locator('[data-c32="runMission"]').first().click();
+              await app.waitForFunction(()=>c32().missions.some(m=>m.title==="Browser mission demo"&&m.status==="complete"));
+              console.log("Responsive screens and actual local template mission passed");
+              await app.evaluate(()=>go("assistant"));
               await app.locator("#chat-input").fill("Remember my favorite color is gold");
               await app.locator("#chat-form button").click();
               await app.waitForFunction(()=>cx().memories.some(m=>m.text.toLowerCase().includes("favorite color is gold")));
