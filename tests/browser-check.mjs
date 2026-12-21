@@ -353,3 +353,56 @@ return (async()=>{
 `)(()=>true);
 for(const [name,passed] of commandTests){assert.ok(passed,name);console.log("PASS",name)}
 console.log(commandTests.length+" encrypted command-path checks passed");
+
+// Trusted-device regression: browser IndexedDB semantics are mocked here; WebCrypto is real.
+const savedDeviceKeys=new Map();
+globalThis.indexedDB={
+ open(){
+  const request={};
+  queueMicrotask(()=>{
+   request.result={
+    close(){},createObjectStore(){},
+    transaction(){
+     const tx={objectStore(){return {
+      get(id){return operation(()=>structuredClone(savedDeviceKeys.get(id)))},
+      put(value,id){return operation(()=>{savedDeviceKeys.set(id,structuredClone(value));return id})},
+      delete(id){return operation(()=>savedDeviceKeys.delete(id))}
+     }}};
+     function operation(fn){const r={};queueMicrotask(()=>{r.result=fn();r.onsuccess?.();tx.oncomplete?.()});return r}
+     return tx;
+    }
+   };
+   request.onsuccess?.();
+  });
+  return request;
+ }
+};
+const trustedTests=await new Function(stub+combined+String.raw`
+return (async()=>{
+ const out=[],pass="local-test-passphrase-only";
+ // Keep this test focused on vault handling rather than rendering or speaking.
+ let opened=0;c27OpenVault=()=>{opened++};
+ S=init();S.tasks.push({id:"kept",title:"Preserved task",date:date(),done:false});
+ salt=crypto.getRandomValues(new Uint8Array(16));key=await derive(pass,salt);c7Expected=null;c7Conflict=false;
+ await persist();const raw=localStorage.getItem(K);
+ await c27RememberDevice();
+ const stored=await c27KeyStore("get");
+ out.push(["trusted device stores non-extractable encryption key, not password",c27Trusted&&stored.key.extractable===false&&!JSON.stringify(stored).includes(pass)&&!raw.includes("Preserved task")]);
+ S=null;key=null;salt=null;c27Trusted=false;
+ await c27AutoOpen();
+ out.push(["trusted device opens existing encrypted vault without password",opened===1&&c27Trusted&&S.tasks[0].id==="kept"&&raw===localStorage.getItem(K)]);
+ await c27ForgetDevice();S=null;key=null;salt=null;
+ await c27AutoOpen();
+ out.push(["forgetting the device disables automatic unlock",opened===1&&!S&&!localStorage.getItem(c27DeviceMark)&&!(await c27KeyStore("get"))]);
+ const v=JSON.parse(raw);
+ const recovered=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(v.iv)},await derive(pass,unb(v.salt)),unb(v.data))));
+ out.push(["original password remains usable for recovery",recovered.tasks[0].id==="kept"]);
+ S=recovered;key=await derive(pass,unb(v.salt));salt=unb(v.salt);await c27RememberDevice();
+ await c27KeyStore("delete");S=null;key=null;salt=null;c27Trusted=false;
+ await c27AutoOpen();
+ out.push(["missing browser key falls back safely without erasing vault",!S&&!localStorage.getItem(c27DeviceMark)&&localStorage.getItem(K)===raw&&$("error").textContent.includes("original passphrase")]);
+ return out;
+})();
+`)();
+for(const [name,passed] of trustedTests){assert.ok(passed,name);console.log("PASS",name)}
+delete globalThis.indexedDB;
