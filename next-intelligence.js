@@ -317,3 +317,13 @@ try{const saved=JSON.parse(localStorage.getItem(c148Key)||"[]");if(Array.isArray
 const c148CompactBase=c147Compact;
 c147Compact=function(html){let out=c148CompactBase(html);for(const name of c148Labels){const old='<details class="card"><summary><strong>'+name+'</strong>';out=out.replace(old,'<details class="card" data-c148="'+name+'"'+(c148Open.has(name)?' open':'')+'><summary><strong>'+name+'</strong>')}return out};
 document.addEventListener("toggle",e=>{const el=e.target;if(!el.matches?.("details[data-c148]")||!el.isConnected)return;const name=el.dataset.c148;if(!c148Labels.includes(name))return;if(el.open)c148Open.add(name);else c148Open.delete(name);try{localStorage.setItem(c148Key,JSON.stringify([...c148Open]))}catch{}},true);
+
+/* Local operational review: deadline collisions and recorded activity trends. */
+function c149Review(tasks,logs,today){
+ const days=new Map();for(const t of tasks){if(t.done||!t.date||t.date<today)continue;days.set(t.date,(days.get(t.date)||0)+1)}
+ const start=new Date(today+"T12:00:00Z");start.setUTCDate(start.getUTCDate()-6);const first=start.toISOString().slice(0,10);
+ const counts=new Map();for(const l of logs){if(l.date>=first&&l.date<=today&&typeof l.type==="string")counts.set(l.type,(counts.get(l.type)||0)+1)}
+ return {busy:[...days].filter(x=>x[1]>=4).sort((a,b)=>a[0].localeCompare(b[0])),activity:[...counts].sort((a,b)=>b[1]-a[1]),completed:tasks.filter(t=>t.done&&t.date>=first&&t.date<=today).length};
+}
+const c149ExtraBase=c37Extra;
+c37Extra=function(tab){const base=c149ExtraBase(tab);if(tab!=="plan")return base;const r=c149Review(S.tasks||[],S.logs||[],date());return base+'<details class="card"><summary><strong>Weekly activity review</strong></summary><p>'+r.completed+' completed tasks with scheduled dates in the last seven days.</p><h3>Heavy deadline days</h3>'+cxList(r.busy.slice(0,7),d=>'<p>'+esc(d[0])+': '+d[1]+' pending tasks</p>',"No dates with four or more pending tasks.")+'<h3>Recorded activity</h3>'+cxList(r.activity.slice(0,10),d=>'<p>'+esc(d[0])+': '+d[1]+' records</p>',"No activity recorded.")+'<small>Task counts do not measure hours worked or actual calendar conflicts.</small></details>'};
