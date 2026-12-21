@@ -51,6 +51,17 @@ jobs:
           done
           node --check _site/vendor/pdfjs/pdf.mjs
           node --check _site/vendor/pdfjs/pdf.worker.mjs
+      - name: Bundle local neural voice
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          npm install --prefix "$tmp" --ignore-scripts --no-audit --no-fund kokoro-js@1.2.1 esbuild@0.25.12
+          mkdir -p _site/vendor/kokoro
+          printf '%s\n' "export { KokoroTTS } from 'kokoro-js'; export { env } from '@huggingface/transformers';" > "$tmp/entry.mjs"
+          "$tmp/node_modules/.bin/esbuild" "$tmp/entry.mjs" --bundle --platform=browser --format=esm --outfile=_site/vendor/kokoro/engine.mjs
+          find "$tmp/node_modules" -path '*/onnxruntime-web/dist/*' \( -name '*.wasm' -o -name '*.mjs' \) -type f -exec cp {} _site/vendor/kokoro/ \;
+          node --check _site/vendor/kokoro/engine.mjs
       - name: Test PDF parsing, responsive Compass and encrypted workflows in Chromium
         shell: bash
         run: |
