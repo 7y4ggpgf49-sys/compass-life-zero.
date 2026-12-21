@@ -101,14 +101,15 @@ document.addEventListener("click",async e=>{
 /* Living Gold: local procedural visual companion. No external graphics service. */
 (function(){
  let canvas,ctx,menu,button,frame=0,x=0,y=0,tx=0,ty=0,followUntil=0,stopped=false,drag=false,last=0,tap=null,busy=false,epoch=0,swarm=[],previous=0,sprites=[],quality=1,slowFrames=0;
- const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const motionQuery=typeof matchMedia==="function"?matchMedia("(prefers-reduced-motion: reduce)"):null;
+ const reduced=()=>!!motionQuery?.matches;
  const visible=()=>!document.hidden&&!document.querySelector("dialog[open]");
  function target(el){if(!el||stopped||!visible())return;const r=el.getBoundingClientRect();tx=Math.max(55,Math.min(innerWidth-55,r.left+r.width/2));ty=Math.max(100,Math.min(innerHeight-105,r.top+r.height/2-45));followUntil=performance.now()+1700}
  function draw(t){
  frame=requestAnimationFrame(draw);if(!canvas)return;
- const show=visible();if(canvas.hidden!==(!show||stopped))canvas.hidden=!show||stopped;button.hidden=!show||!S;if(!show||stopped){menu.hidden=true;return}
+ const show=visible();if(canvas.hidden!==(!show||stopped))canvas.hidden=!show||stopped;if(button.hidden!==(!show||!S))button.hidden=!show||!S;if(!show||stopped){menu.hidden=true;return}
  if(t-last<32)return;const elapsed=t-last;last=t;if(elapsed>55)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);if(slowFrames>12){quality=Math.max(.45,quality-.15);slowFrames=0;}
- const w=innerWidth,h=innerHeight,d=1;
+ const w=innerWidth,h=innerHeight,d=.65;
  if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);canvas.style.width=w+"px";canvas.style.height=h+"px"}
  if(!x){x=tx=w-65;y=ty=h*.42}
  if(!drag&&t>followUntil){tx=w*.5+Math.sin(t/2700)*w*.39;ty=h*.48+Math.cos(t/3900)*h*.34}
@@ -118,9 +119,9 @@ document.addEventListener("click",async e=>{
  const dt=Math.min(2,Math.max(.2,(t-(previous||t-16))/16.67));previous=t;
  const phase2=reduced()?0:t/1000,mode=Math.floor(t/9000)%4,attract=!!tap||t<followUntil;
  const destX=tap?tap.x:tx,destY=tap?tap.y:ty;
- if(!swarm.length)for(let i=0;i<650;i++)swarm.push({x:Math.random()*w,y:Math.random()*h,vx:0,vy:0,seed:Math.random()*Math.PI*2,group:i%9,size:.45+Math.random()*1.15});
+ if(!swarm.length)for(let i=0;i<300;i++)swarm.push({x:Math.random()*w,y:Math.random()*h,vx:0,vy:0,seed:Math.random()*Math.PI*2,group:i%9,size:.45+Math.random()*1.15});
  ctx.globalCompositeOperation="source-over";
- const count=Math.floor(swarm.length*quality);
+ const count=Math.floor(swarm.length*quality),rm=reduced(),damping=Math.pow(attract?.69:.94,dt);
  for(let i=0;i<count;i++){
  const p=swarm[i],g=p.group,seed=p.seed,theta=phase2*(.24+g*.023)+g*2.39996;
  let gx,gy;
@@ -130,10 +131,10 @@ document.addEventListener("click",async e=>{
  else if(mode===2){gx=w*(.5+.43*Math.sin(theta+seed));gy=h*(.5+.4*Math.sin(theta*2+seed*.8))}
  else {gx=w*(.5+.37*Math.cos(theta+seed*.2));gy=h*(.5+.36*Math.sin(theta+seed*.2))}
  gx=Math.max(8,Math.min(w-8,gx));gy=Math.max(8,Math.min(h-8,gy));
- if(reduced()){p.x=gx;p.y=gy}else{
+ if(rm){p.x=gx;p.y=gy}else{
  const dx=gx-p.x,dy=gy-p.y,force=attract?.075:.0028;
- p.vx=(p.vx+dx*force*dt+Math.sin(p.y*.016+phase2+seed)*.19*dt)*Math.pow(attract?.69:.94,dt);
- p.vy=(p.vy+dy*force*dt+Math.cos(p.x*.014-phase2+seed)*.19*dt)*Math.pow(attract?.69:.94,dt);
+ p.vx=(p.vx+dx*force*dt+Math.sin(p.y*.016+phase2+seed)*.19*dt)*damping;
+ p.vy=(p.vy+dy*force*dt+Math.cos(p.x*.014-phase2+seed)*.19*dt)*damping;
  p.x=Math.max(0,Math.min(w,p.x+p.vx*dt));p.y=Math.max(0,Math.min(h,p.y+p.vy*dt));
  }
  ctx.globalAlpha=(attract?.45:.23)+.35*Math.sin(seed+phase2*2)**2;ctx.fillStyle=i%13===0?"#fff5c5":i%3===0?"#ffc34c":"#b76b18";
@@ -147,7 +148,7 @@ document.addEventListener("click",async e=>{
  if(!S||!el||!el.isConnected||!visible()||stopped||busy||el.disabled)return false;
  const r=el.getBoundingClientRect();if(!r.width||!r.height)return false;
  busy=true;const token=epoch;target(el);tap={x:point?.x??r.left+r.width/2,y:point?.y??r.top+r.height/2,start:performance.now()};tx=tap.x;ty=tap.y;
- try{await new Promise(resolve=>setTimeout(resolve,reduced()?0:680));if(!S||token!==epoch||stopped||!visible()||!el.isConnected||el.disabled)return false;replay=true;try{el.click()}finally{replay=false}return true}finally{tap=null;busy=false}
+ try{await new Promise(resolve=>setTimeout(resolve,reduced()?0:260));if(!S||token!==epoch||stopped||!visible()||!el.isConnected||el.disabled)return false;replay=true;try{el.click()}finally{replay=false}return true}finally{tap=null;busy=false}
  }
  function init(){
  if(typeof requestAnimationFrame!=="function"||typeof document.createElement!=="function")return;
