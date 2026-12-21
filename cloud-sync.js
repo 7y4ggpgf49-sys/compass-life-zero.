@@ -238,3 +238,22 @@ setInterval(async()=>{
  toast(fresh.length+" due workflow(s). Open Cloud settings to review.");
  }catch(err){if(S===st&&ccDeliveryEnabled)toast("Cloud delivery paused for this check: "+String(err.message).slice(0,100))}finally{ccCloudBusy=false}
 },120000);
+
+/* On-demand cloud diagnostics, no background polling. */
+const ccHealthPanelBase=ccCloudPanel;
+ccCloudPanel=function(){return ccHealthPanelBase()+'<div class="card"><h2>Cloud health</h2><p>Check connectivity, account access, encrypted backup size and workflow availability.</p><button data-cc-health="check">Run diagnostics</button><pre id="cc-health-result" style="white-space:pre-wrap" role="status"></pre></div>'};
+document.addEventListener("click",async e=>{
+ if(!e.target.closest("[data-cc-health]")||!S||ccCloudBusy)return;
+ ccCloudBusy=true;const st=S,account=ccCloudSession?.user?.id,lines=["Network: "+(navigator.onLine?"online":"offline"),"Secure context: "+(window.isSecureContext?"yes":"no"),"Web Crypto: "+(window.crypto?.subtle?"available":"unavailable")];
+ const show=()=>{if(S===st&&account===ccCloudSession?.user?.id){const el=$("cc-health-result");if(el)el.textContent=lines.join("\n")}};
+ try{show();const start=performance.now();await ccAutoRefresh();lines.push("Account: authenticated");const remote=await ccCloudRead();if(S!==st||account!==ccCloudSession?.user?.id)return;
+ lines.push("Cloud response: "+Math.round(performance.now()-start)+" ms");
+ lines.push(remote?"Backup revision: "+remote.revision:"No cloud backup");
+ if(remote){const size=new TextEncoder().encode(remote.ciphertext||"").length;lines.push("Encrypted payload: "+Math.round(size/1024)+" KiB");lines.push("Snapshot field usage: "+(size/8000000*100).toFixed(2)+"% (not project quota)")}
+ const jobs=await ccCloudRequest("/rest/v1/compass_jobs?select=id,status&limit=100");
+ lines.push("Workflow access: available");lines.push("Queued in first 100 records: "+jobs.filter(j=>j.status==="queued").length);
+ await ccCloudRequest("/rest/v1/compass_inbox?select=job_id&limit=1");lines.push("Inbox access: available");
+ lines.push("Automatic sync: "+(ccAutoEnabled?"enabled":"off"));lines.push("Foreground delivery: "+(ccDeliveryEnabled?"enabled":"off"));
+ lines.push("Project billing and scheduler execution require server-side verification.");
+ }catch(err){lines.push("Diagnostic stopped: "+String(err.message).slice(0,180))}finally{show();ccCloudBusy=false}
+});
