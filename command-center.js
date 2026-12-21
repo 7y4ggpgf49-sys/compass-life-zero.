@@ -100,54 +100,63 @@ document.addEventListener("click",async e=>{
 
 /* Living Gold: local procedural visual companion. No external graphics service. */
 (function(){
- let canvas,ctx,menu,button,frame=0,x=0,y=0,tx=0,ty=0,followUntil=0,stopped=false,drag=false,last=0,tap=null,busy=false,epoch=0,swarm=[],previous=0,sprites=[],quality=1,slowFrames=0;
+ let canvas,ctx,menu,button,frame=0,x=0,y=0,tx=0,ty=0,followUntil=0,stopped=false,drag=false,last=0,tap=null,busy=false,epoch=0,swarm=[],previous=0,sprites=[],quality=1,slowFrames=0,graphics='medium';
  const motionQuery=typeof matchMedia==="function"?matchMedia("(prefers-reduced-motion: reduce)"):null;
  const reduced=()=>!!motionQuery?.matches;
  const visible=()=>!document.hidden&&!document.querySelector("dialog[open]");
  function target(el){if(!el||stopped||!visible())return;const r=el.getBoundingClientRect();tx=Math.max(55,Math.min(innerWidth-55,r.left+r.width/2));ty=Math.max(100,Math.min(innerHeight-105,r.top+r.height/2-45));followUntil=performance.now()+1700}
- let gpu=null,program=null,uniforms=null,lastDraw=0,buf=null;
- const drops=new Float32Array(36*4);
- function initGPU(){try{
- const gl=canvas.getContext("webgl",{alpha:true,antialias:false,premultipliedAlpha:false});if(!gl)return false;
- const shader=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh};
- const vs=shader(gl.VERTEX_SHADER,"attribute vec2 pos;void main(){gl_Position=vec4(pos,0.,1.);}");
- const fs=shader(gl.FRAGMENT_SHADER,`precision highp float;
- uniform vec2 res;uniform vec4 drops[36];
- void main(){vec2 p=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y);float f=0.;vec2 g=vec2(0.);
- for(int i=0;i<36;i++){vec4 s=drops[i];vec2 d=(p-s.xy)/s.z;float q=dot(d,d);if(q<4.){float a=1.-q*.25;float v=a*a*a*s.w;f+=v;g-=d*(1.5*a*a*s.w/s.z);}}
- float mask=smoothstep(.89,1.02,f);if(mask<.005){gl_FragColor=vec4(0.);return;}
- vec3 n=normalize(vec3(-g*28.,sqrt(max(.025,f-.85))*.65));vec3 r=reflect(vec3(0.,0.,-1.),n);
- float sky=smoothstep(-.15,.45,r.y);float panel=exp(-pow((r.x+.35)*4.,2.))*smoothstep(-.8,-.2,r.y);float strip=exp(-pow((r.y+.42+.18*r.x)*13.,2.));float strip2=exp(-pow((r.x-.62+.2*r.y)*9.,2.));
- vec3 metal=vec3(.10,.065,.038)+sky*vec3(.38,.29,.18)+panel*vec3(.85,.79,.68)+strip*vec3(1.,.94,.82)+strip2*vec3(.8,.68,.49);
- metal+=pow(1.-abs(n.z),3.)*vec3(.32,.22,.12);gl_FragColor=vec4(metal,mask);
- }`);
- program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);const loc=gl.getAttribLocation(program,"pos");gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);uniforms={res:gl.getUniformLocation(program,"res"),drops:gl.getUniformLocation(program,"drops[0]")};gpu=gl;return true;
- }catch(e){return false}}
- function draw(t){frame=requestAnimationFrame(draw);if(!canvas)return;const show=visible();if(canvas.hidden!==(!show||stopped))canvas.hidden=!show||stopped;if(button.hidden!==(!show||!S))button.hidden=!show||!S;if(!show||stopped){menu.hidden=true;return}if(t-lastDraw<40)return;lastDraw=t;
- const w=innerWidth,h=innerHeight,d=.85,W=Math.round(w*d),H=Math.round(h*d);if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;canvas.style.width=w+"px";canvas.style.height=h+"px"}
- const p=reduced()?0:t/1000,active=!!tap||t<followUntil,scale=Math.min(w,h),gx=active?(tap?tap.x:tx):w*(.5+.22*Math.sin(p*.23)),gy=active?(tap?tap.y:ty):h*(.5+.25*Math.cos(p*.19));if(!x){x=gx;y=gy}x+=(gx-x)*(active?.35:.07);y+=(gy-y)*(active?.35:.07);
- for(let i=0;i<36;i++){let px,py,r,weight;const a=i*2.39996;
- if(i<24){const branch=Math.floor(i/6),u=(i%6)/5,theta=branch*Math.PI/2+p*.34+Math.sin(p*.7+branch)*.6;const len=scale*(active?.09:.24);const bend=Math.sin(u*5+p*1.2+branch)*len*.32;px=x+Math.cos(theta)*u*len-Math.sin(theta)*bend;py=y+Math.sin(theta)*u*len+Math.cos(theta)*bend;r=scale*(.032+.035*Math.sin(Math.PI*(.15+.8*u)))*(1+.16*Math.sin(p*2+i));weight=1.65}
- else {const dist=scale*(active?.045:.13+.09*Math.sin(p*.5+a));px=x+Math.cos(a+p*.42)*dist;py=y+Math.sin(a+p*.42)*dist;r=scale*(.008+.009*(.5+.5*Math.sin(a+p)));weight=1.5}
- drops.set([px*d,py*d,Math.max(2,r*d),weight],i*4)}
- if(gpu&&!gpu.isContextLost()){gpu.viewport(0,0,W,H);gpu.useProgram(program);gpu.uniform2f(uniforms.res,W,H);gpu.uniform4fv(uniforms.drops,drops);gpu.drawArrays(gpu.TRIANGLE_STRIP,0,4)}
- else if(ctx){ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);for(let i=0;i<36;i++){const px=drops[i*4]/d,py=drops[i*4+1]/d,r=drops[i*4+2]/d*.65;const g=ctx.createRadialGradient(px-r*.4,py-r*.4,0,px,py,r);g.addColorStop(0,"#f8efdf");g.addColorStop(.35,"#b9a080");g.addColorStop(.75,"#58422d");g.addColorStop(1,"#25190e");ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,r,0,Math.PI*2);ctx.fill()}}
+ function draw(t){
+ frame=requestAnimationFrame(draw);if(!canvas)return;
+ const show=visible();if(canvas.hidden!==(!show||stopped))canvas.hidden=!show||stopped;if(button.hidden!==(!show||!S))button.hidden=!show||!S;if(!show||stopped){menu.hidden=true;return}
+ if(t-last<32)return;const elapsed=t-last;last=t;if(elapsed>55)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);if(slowFrames>12){quality=Math.max(.45,quality-.15);slowFrames=0;}
+ const w=innerWidth,h=innerHeight,d=.65;
+ if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);canvas.style.width=w+"px";canvas.style.height=h+"px"}
+ if(!x){x=tx=w-65;y=ty=h*.42}
+ if(!drag&&t>followUntil){tx=w*.5+Math.sin(t/2700)*w*.39;ty=h*.48+Math.cos(t/3900)*h*.34}
+ if(reduced()){x=tx;y=ty}else{x+=(tx-x)*.065;y+=(ty-y)*.065}
+ ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
+ const active=!!S&&!!cvActive,phase=reduced()?0:t/1000,rad=(active?29:24)+Math.sin(phase*2)*2;
+ const dt=Math.min(2,Math.max(.2,(t-(previous||t-16))/16.67));previous=t;
+ const phase2=reduced()?0:t/1000,mode=Math.floor(t/9000)%4,attract=!!tap||t<followUntil;
+ const destX=tap?tap.x:tx,destY=tap?tap.y:ty;
+ if(!swarm.length)for(let i=0;i<600;i++)swarm.push({x:Math.random()*w,y:Math.random()*h,vx:0,vy:0,seed:Math.random()*Math.PI*2,group:i%9,size:.45+Math.random()*1.15});
+ ctx.globalCompositeOperation="source-over";
+ const count=Math.floor(swarm.length*quality*({low:.25,medium:.5,high:1,off:0}[graphics])),rm=reduced(),damping=Math.pow(attract?.69:.94,dt);
+ for(let i=0;i<count;i++){
+ const p=swarm[i],g=p.group,seed=p.seed,theta=phase2*(.24+g*.023)+g*2.39996;
+ let gx,gy;
+ if(attract){const spread=tap?9:24;gx=destX+Math.cos(seed+phase2*2)*spread;gy=destY+Math.sin(seed+phase2*2)*spread}
+ else if(mode===0){gx=w*(.5+.42*Math.sin(theta+seed*.45));gy=h*(.5+.39*Math.cos(theta*.83+seed*.7))}
+ else if(mode===1){gx=w*(.5+.38*Math.sin(theta))+Math.cos(seed+phase2)*35;gy=h*(.5+.35*Math.cos(theta*1.3))+Math.sin(seed+phase2)*35}
+ else if(mode===2){gx=w*(.5+.43*Math.sin(theta+seed));gy=h*(.5+.4*Math.sin(theta*2+seed*.8))}
+ else {gx=w*(.5+.37*Math.cos(theta+seed*.2));gy=h*(.5+.36*Math.sin(theta+seed*.2))}
+ gx=Math.max(8,Math.min(w-8,gx));gy=Math.max(8,Math.min(h-8,gy));
+ if(rm){p.x=gx;p.y=gy}else{
+ const dx=gx-p.x,dy=gy-p.y,force=attract?.075:.0028;
+ p.vx=(p.vx+dx*force*dt+Math.sin(p.y*.016+phase2+seed)*.19*dt)*damping;
+ p.vy=(p.vy+dy*force*dt+Math.cos(p.x*.014-phase2+seed)*.19*dt)*damping;
+ p.x=Math.max(0,Math.min(w,p.x+p.vx*dt));p.y=Math.max(0,Math.min(h,p.y+p.vy*dt));
  }
+ ctx.globalAlpha=(attract?.45:.23)+.35*Math.sin(seed+phase2*2)**2;ctx.fillStyle=i%13===0?"#fff5c5":i%3===0?"#ffc34c":"#b76b18";
+ const size=p.size*1.6;ctx.fillRect(p.x,p.y,size,size);
+ }
+ ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
 
+ }
  let replay=false;
  async function visualTap(el,point){
  if(!S||!el||!el.isConnected||!visible()||stopped||busy||el.disabled)return false;
  const r=el.getBoundingClientRect();if(!r.width||!r.height)return false;
  busy=true;const token=epoch;target(el);tap={x:point?.x??r.left+r.width/2,y:point?.y??r.top+r.height/2,start:performance.now()};tx=tap.x;ty=tap.y;
- try{await new Promise(resolve=>setTimeout(resolve,reduced()?0:260));if(!S||token!==epoch||stopped||!visible()||!el.isConnected||el.disabled)return false;replay=true;try{el.click()}finally{replay=false}return true}finally{tap=null;busy=false}
+ try{await new Promise(resolve=>setTimeout(resolve,reduced()?0:100));if(!S||token!==epoch||stopped||!visible()||!el.isConnected||el.disabled)return false;replay=true;try{el.click()}finally{replay=false}return true}finally{tap=null;busy=false}
  }
  function init(){
  if(typeof requestAnimationFrame!=="function"||typeof document.createElement!=="function")return;
  const app=document.getElementById("app");if(!app||document.getElementById("c60-living"))return;
- canvas=document.createElement("canvas");canvas.id="c60-living";canvas.setAttribute("aria-hidden","true");document.body.append(canvas);if(!initGPU()){const replacement=canvas.cloneNode(false);canvas.replaceWith(replacement);canvas=replacement;ctx=canvas.getContext("2d");if(!ctx){canvas.remove();return}}
+ canvas=document.createElement("canvas");canvas.id="c60-living";canvas.setAttribute("aria-hidden","true");document.body.append(canvas);ctx=canvas.getContext("2d");if(!ctx){canvas.remove();return}
  button=document.createElement("button");button.id="c60-living-toggle";button.type="button";button.textContent="✧ AI";button.setAttribute("aria-label","Living AI controls");document.body.append(button);
  menu=document.createElement("section");menu.id="c60-living-menu";menu.hidden=true;menu.setAttribute("aria-label","Living AI controls");document.body.append(menu);
- function populate(){menu.replaceChildren();const label=document.createElement("strong");label.textContent="Living Gold";menu.append(label);for(const [name,fn] of [["Talk",()=>{visualTap(document.querySelector('#nav button[data-page="assistant"]'))}],["Planner",()=>visualTap(document.querySelector('#nav button[data-page="planner"]'))],["Money",()=>visualTap(document.querySelector('#nav button[data-page="money"]'))],["Studio",()=>visualTap(document.querySelector('#nav button[data-page="studio"]'))],["Agents",()=>visualTap(document.querySelector('#nav button[data-page="agents"]'))],[stopped?"Resume motion":"Stop motion",()=>{stopped=!stopped;epoch++;populate()}]]){const b=document.createElement("button");b.type="button";b.textContent=name;b.addEventListener("click",()=>{fn();menu.hidden=true});menu.append(b)}}
+ function populate(){menu.replaceChildren();const label=document.createElement("strong");label.textContent="Living Gold";menu.append(label);const sel=document.createElement("select");sel.setAttribute("aria-label","Graphics quality");for(const q of ["low","medium","high","off"]){const o=document.createElement("option");o.value=q;o.textContent="Graphics: "+q;sel.append(o)}sel.value=graphics;sel.onchange=()=>{graphics=sel.value;quality=1};menu.append(sel);for(const [name,fn] of [["Talk",()=>{visualTap(document.querySelector('#nav button[data-page="assistant"]'))}],["Planner",()=>visualTap(document.querySelector('#nav button[data-page="planner"]'))],["Money",()=>visualTap(document.querySelector('#nav button[data-page="money"]'))],["Studio",()=>visualTap(document.querySelector('#nav button[data-page="studio"]'))],["Agents",()=>visualTap(document.querySelector('#nav button[data-page="agents"]'))],[stopped?"Resume motion":"Stop motion",()=>{stopped=!stopped;epoch++;populate()}]]){const b=document.createElement("button");b.type="button";b.textContent=name;b.addEventListener("click",()=>{fn();menu.hidden=true});menu.append(b)}}
  populate();button.addEventListener("click",()=>{menu.hidden=!menu.hidden});
  document.addEventListener("click",e=>{
  if(replay||stopped||!visible()||e.target.closest?.("#c60-living-menu,#c60-living-toggle,input,textarea,select,label"))return;
@@ -156,7 +165,7 @@ document.addEventListener("click",async e=>{
  target(el);
  // Delay only safe in-app navigation and non-submit disclosure controls.
  const safe=!!S&&e.isTrusted&&e.detail>0&&!el.disabled&&!el.closest("form,dialog")&&(el.matches("button[data-page],summary"));
- if(safe&&!busy){e.preventDefault();e.stopImmediatePropagation();visualTap(el,{x:e.clientX,y:e.clientY});return}
+ if(safe&&!busy&&graphics!=='off'){e.preventDefault();e.stopImmediatePropagation();visualTap(el,{x:e.clientX,y:e.clientY});return}
  const r=el.getBoundingClientRect(),effect={x:e.clientX||r.left+r.width/2,y:e.clientY||r.top+r.height/2,start:performance.now()};
  if(!busy){tap=effect;tx=effect.x;ty=effect.y;setTimeout(()=>{if(tap===effect)tap=null},700)}
  }else if(e.clientX||e.clientY){tx=e.clientX;ty=e.clientY;followUntil=performance.now()+1800}
