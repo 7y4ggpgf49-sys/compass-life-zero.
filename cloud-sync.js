@@ -200,3 +200,16 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-cc-i
 if(b.dataset.ccInbox==="ack"){const id=b.dataset.inboxId;if(!/^[0-9a-f-]{36}$/i.test(id))throw Error("Invalid inbox ID");await ccCloudRequest("/rest/v1/compass_inbox?job_id=eq."+encodeURIComponent(id),"PATCH",{read_at:new Date().toISOString()})}
 const rows=await ccCloudRequest("/rest/v1/compass_inbox?select=job_id,kind,created_at,read_at&order=created_at.desc&limit=100");if(S!==st)return;ccInbox=rows;ccInboxOwner=st;render();toast("Cloud inbox refreshed.");
 }catch(err){if(S===st)toast(String(err.message).slice(0,180))}finally{ccCloudBusy=false}});
+
+/* Local fulfillment of cloud triggers, no private payload sent to server. */
+function ccLocalWorkflow(kind){
+ const tasks=Array.isArray(S?.tasks)?S.tasks:[],goals=Array.isArray(S?.goals)?S.goals:[],bills=Array.isArray(S?.bills)?S.bills:[];
+ const today=date(),due=tasks.filter(t=>!t.done&&t.date&&String(t.date).slice(0,10)<=today);
+ const lines=[kind==="review"?"Goal review":kind==="briefing"?"Daily briefing":"Reminder review",due.length+" due or overdue tasks."];
+ for(const t of due.slice(0,10))lines.push("Task: "+String(t.title||"Untitled"));
+ if(kind!=="reminder"){lines.push(goals.length+" tracked goals.");for(const g of goals.slice(0,10))lines.push(String(g.title||"Goal")+": "+String(g.progress??0)+" / "+String(g.target??"Not set"));lines.push(bills.length+" tracked bill records. Review balances and due dates in Finance.")}
+ return lines.join("\n");
+}
+const ccLocalInboxBase=ccCloudPanel;
+ccCloudPanel=function(){return ccLocalInboxBase()+'<div class="card"><h2>Private workflow reports</h2><p>Reports use your unlocked local vault only.</p><button data-cc-report="briefing">Daily briefing</button> <button data-cc-report="review">Goal review</button> <button data-cc-report="reminder">Due tasks</button><pre id="cc-local-report" style="white-space:pre-wrap"></pre></div>'};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-cc-report]");if(!b||!S)return;const out=$("cc-local-report");if(out)out.textContent=ccLocalWorkflow(b.dataset.ccReport)});
