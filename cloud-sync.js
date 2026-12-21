@@ -213,3 +213,28 @@ function ccLocalWorkflow(kind){
 const ccLocalInboxBase=ccCloudPanel;
 ccCloudPanel=function(){return ccLocalInboxBase()+'<div class="card"><h2>Private workflow reports</h2><p>Reports use your unlocked local vault only.</p><button data-cc-report="briefing">Daily briefing</button> <button data-cc-report="review">Goal review</button> <button data-cc-report="reminder">Due tasks</button><pre id="cc-local-report" style="white-space:pre-wrap"></pre></div>'};
 document.addEventListener("click",e=>{const b=e.target.closest("[data-cc-report]");if(!b||!S)return;const out=$("cc-local-report");if(out)out.textContent=ccLocalWorkflow(b.dataset.ccReport)});
+
+/* Foreground delivery of due cloud workflows. */
+let ccDeliveryOwner=null,ccDeliveryAccount=null,ccDeliveryEnabled=false,ccDeliverySeen=new Set(),ccDeliveryReport="";
+const ccDeliveryPanelBase=ccCloudPanel;
+ccCloudPanel=function(){return ccDeliveryPanelBase()+'<div class="card"><h2>Automatic private briefings</h2><p>While unlocked and visible, Compass checks due cloud triggers every two minutes. Reports stay on this device.</p><button data-cc-delivery="toggle">'+(ccDeliveryEnabled?"Disable":"Enable")+' foreground delivery</button> <button data-cc-delivery="read">Read latest aloud</button><pre id="cc-delivery-report" style="white-space:pre-wrap">'+esc(ccDeliveryOwner===S&&ccDeliveryAccount===ccCloudSession?.user?.id?ccDeliveryReport:"")+'</pre></div>'};
+function ccDeliveryReset(){ccDeliveryEnabled=false;ccDeliveryOwner=null;ccDeliveryAccount=null;ccDeliverySeen.clear();ccDeliveryReport=""}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-cc-delivery]");if(!b||!S)return;
+ if(b.dataset.ccDelivery==="toggle"){if(ccDeliveryEnabled){ccDeliveryReset();render();return}if(!ccCloudSession||ccCloudOwner!==S){toast("Sign in to Compass Cloud first.");return}ccDeliveryOwner=S;ccDeliveryAccount=ccCloudSession.user.id;ccDeliveryEnabled=true;render();return}
+ if(b.dataset.ccDelivery==="read"&&ccDeliveryOwner===S&&ccDeliveryAccount===ccCloudSession?.user?.id&&ccDeliveryReport){if(!("speechSynthesis" in window)){toast("Device speech unavailable.");return}speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(ccDeliveryReport))}
+});
+setInterval(async()=>{
+ if(ccDeliveryEnabled&&(!S||S!==ccDeliveryOwner||ccCloudOwner!==S||ccDeliveryAccount!==ccCloudSession?.user?.id)){ccDeliveryReset();return}
+ if(!ccDeliveryEnabled||ccCloudBusy||document.hidden||!navigator.onLine)return;
+ ccCloudBusy=true;const st=S;
+ try{await ccAutoRefresh();const rows=await ccCloudRequest("/rest/v1/compass_inbox?select=job_id,kind,created_at&read_at=is.null&order=created_at.asc&limit=20");
+ if(S!==st||!ccDeliveryEnabled||ccDeliveryOwner!==st)return;
+ const fresh=rows.filter(j=>!ccDeliverySeen.has(j.job_id));if(!fresh.length)return;
+ ccDeliveryReport=fresh.map(j=>ccLocalWorkflow(j.kind)).join("\n\n");
+ for(const j of fresh)ccDeliverySeen.add(j.job_id);
+ if(ccDeliverySeen.size>500)ccDeliverySeen=new Set(fresh.map(j=>j.job_id));
+ const el=$("cc-delivery-report");if(el)el.textContent=ccDeliveryReport;
+ toast(fresh.length+" due workflow(s). Open Cloud settings to review.");
+ }catch(err){if(S===st&&ccDeliveryEnabled)toast("Cloud delivery paused for this check: "+String(err.message).slice(0,100))}finally{ccCloudBusy=false}
+},120000);
