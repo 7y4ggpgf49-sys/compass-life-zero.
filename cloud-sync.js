@@ -88,10 +88,13 @@ let ccCloudSession=null,ccCloudOwner=null,ccCloudBusy=false,ccCloudRevision=null
 async function ccCloudRequest(path,method="GET",body,auth=true){
  const headers={apikey:ccCloudPublic,"Content-Type":"application/json"};
  if(auth){if(!ccCloudSession||ccCloudOwner!==S)throw Error("Sign in to Compass Cloud again.");headers.Authorization="Bearer "+ccCloudSession.access_token;headers.Prefer="return=representation"}
- const response=await fetch(ccCloudURL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store"});
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+ try{
+ const response=await fetch(ccCloudURL+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",signal:controller.signal});
  const data=await response.json().catch(()=>null);
- if(!response.ok)throw Error(data?.msg||data?.message||data?.error_description||"Cloud request failed ("+response.status+")");
+ if(!response.ok){const err=Error(data?.msg||data?.message||data?.error_description||"Cloud request failed ("+response.status+")");err.status=response.status;throw err}
  return data;
+ }catch(err){if(controller.signal.aborted)throw Error(method==="GET"?"Cloud request timed out. Try again.":"Cloud request timed out. Review remote state before repeating.");throw err}finally{clearTimeout(timeout)}
 }
 function ccCloudPanel(){return '<div class="card"><h2>Compass Cloud</h2><p id="cc-cloud-status" role="status">'+(ccCloudSession&&ccCloudOwner===S?"Signed in. Review before uploading.":"Optional cloud account. Local vault remains independent.")+'</p><label>Email <input id="cc-cloud-email" type="email" autocomplete="email"></label><label>Password <input id="cc-cloud-password" type="password" autocomplete="current-password"></label><button data-cc-cloud="signup">Create account</button> <button data-cc-cloud="login">Sign in</button> <button data-cc-cloud="logout">Sign out</button><hr><button data-cc-cloud="review">Review remote revision</button> <button data-cc-cloud="upload">Upload encrypted snapshot</button> <button data-cc-cloud="restore">Restore encrypted snapshot</button><p>Keep your separate 64-character recovery key offline. Sign-in is required only for cloud features. Sessions are held in memory.</p></div>'}
 const ccCloudSettings=settings;settings=function(){return ccCloudSettings()+ccCloudPanel()};
