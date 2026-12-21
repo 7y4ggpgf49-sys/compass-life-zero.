@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
-const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js","brain.js","operations-plus.js","agent-platform.js","command-center.js"];
+const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js","brain.js","operations-plus.js","agent-platform.js","command-center.js","mission-studio.js","creative-studio.js"];
 for(const p of scripts)assert.ok(html.includes('src="'+p+'"'),p);
 assert.ok(html.includes('src="core.js"')&&html.includes("Content-Security-Policy")&&!/<script>/.test(html));
 const combined=[body,...scripts.map(read)].join("\n");
@@ -508,3 +508,33 @@ return (async()=>{
 `)();
 for(const [name,passed] of cockpitTests){assert.ok(passed,name);console.log("PASS",name)}
 assert.ok(html.includes('href="command-center.css"')&&read("sw.js").includes("'./command-center.css'")&&read("sw.js").includes("'./command-center.js'"),"offline visual assets");
+
+// New v3.0 studio regression coverage.
+const studioTests=await new Function(stub+combined+String.raw`
+return (async()=>{
+ const out=[],day=date(),clock=c31Clock();S=init();salt=crypto.getRandomValues(new Uint8Array(16));key=await derive("studio-test-passphrase",salt);c7Expected=null;c7Conflict=false;
+ S.tasks.push({id:"t1",title:"Review contracts",date:day,done:false});
+ S.logs.push({id:"income1",type:"income",amount:500,date:day,note:"Sample pay"});
+ await persist();await command("Remember my favorite color is gold");await command("Correct my favorite color to blue");await command("What is my favorite color?");
+ out.push(["explicit memory correction drives later recall",c34Recall("favorite color")?.value==="blue"&&cx().memories.filter(m=>m.text==="My favorite color is blue").length===1&&c34().corrections.at(-1)?.old==="gold"&&/blue/.test(S.chat.at(-1).text)]);
+ const coordinated=c32Mission("Joint review",["planner","finance","coordinator"],"",day,clock,false);c32().missions.push(coordinated);await persist();await c32RunMission(coordinated.id,{approved:true});
+ out.push(["coordinator consumes actual completed worker reports",coordinated.status==="complete"&&coordinated.steps.at(-1).body.includes("2 completed worker handoffs")&&coordinated.steps.at(-1).body.includes("Review contracts")]);
+ let bad=false;try{c32Mission("Invalid",["coordinator","finance"],"",day,clock)}catch{bad=true}out.push(["reject coordinator before workers",bad]);
+ const r=c34Rule("morning","daily",day,clock,true);c34().rules.push(r);const now=Date.now(),scheduled=await c34Change(x=>c34ApplySchedule(x,c32(),r.id,day,clock,now));
+ out.push(["recurring mission creates one due job",scheduled.automatic&&r.lastMission===scheduled.id&&r.next===c7DayOffset(day,1)&&c34ScheduleAction(r,c32().missions,day,clock,now)===null]);
+ scheduled.status="failed";out.push(["bounded recurrence retry waits before requeue",c34ScheduleAction(r,c32().missions,day,clock,now+60000)===null&&c34ScheduleAction(r,c32().missions,day,clock,now+120000)?.kind==="retry"]);
+ await c34Change(x=>c34ApplySchedule(x,c32(),r.id,day,clock,now+120000));out.push(["retry reuses mission and increments attempt",scheduled.status==="queued"&&r.attempts===1]);scheduled.status="failed";r.attempts=2;out.push(["retry stops after two attempts",c34ScheduleAction(r,c32().missions,day,clock,now+300000)===null]);
+ const wake=c34WakeText("Hey Compass",true,0,now);
+ out.push(["wake word gates finalized foreground recognition",wake.value===""&&c34WakeText("Review my day",true,wake.until,now+1000).value==="Review my day"&&c34WakeText("ambient talking",true,wake.until,now+21000).value===null&&c34WakeText("ordinary command",false,0,now).value==="ordinary command"]);
+ const ledger=c34CashRows(S.logs,7,day);out.push(["studio chart uses recorded money",ledger.income===500&&ledger.outflow===0&&ledger.rows.length===7]);
+ const draft=c35Draft("business",{title:"Photo studio",brief:"Portraits",price:100,cost:40,fixed:120});let invalid=false;try{c35Draft("json",{title:"Bad",brief:"{no}"})}catch{invalid=true}
+ out.push(["creative templates calculate break-even and validate JSON",draft.body.includes("2 units")&&invalid&&c35Draft("json",{title:"Sample",brief:'{"ok":true}'}).body.includes('"ok": true')]);
+ const palette=c35Palette(new Uint8ClampedArray([255,0,0,255,255,0,0,255,0,255,0,0]));out.push(["photo analysis derives colors from local visible pixels",palette.average==="#ff0000"&&palette.colors[0].percent===100]);
+ c34().drafts.push(draft);await persist();const envelope=JSON.parse(localStorage.getItem(K)),restored=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(envelope.iv)},key,unb(envelope.data))));
+ out.push(["new facts, schedules and drafts survive encrypted reload",czVaultValid(restored)&&restored.compass.studio.facts[0].value==="blue"&&restored.compass.studio.drafts[0].title==="Photo studio"&&!JSON.stringify(envelope).includes("Photo studio")]);
+ for(const [id] of c34Tabs){c34Tab=id;out.push(["studio renders "+id,c34Panel().length>100])}
+ return out;
+})();
+`)();
+for(const [name,passed] of studioTests){assert.ok(passed,name);console.log("PASS",name)}
+assert.ok(html.includes('href="studio.css"')&&read("sw.js").includes("'./studio.css'")&&read("sw.js").includes("'./creative-studio.js'"),"offline studio assets");

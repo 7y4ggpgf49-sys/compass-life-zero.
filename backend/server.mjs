@@ -4,6 +4,7 @@ import {browserDomains,browserEnabled,publicTopic,readPublicPage,createAgentJob,
 import {createLimiter,validOrigin,takeDailyQuota,readJsonObject} from "./guard.mjs";
 import {groqChat} from "./groq.mjs";
 import {freeChat} from "./free-router.mjs";
+import {freeAgentReason,newsJobReport} from "./free-agent-router.mjs";
 import {publicNews} from "./news.mjs";
 import {nwsForecast} from "./live.mjs";
 import {providerFlags,publicSearch,scholarlySearch,createGmail,mailFingerprint} from "./world.mjs";
@@ -72,14 +73,14 @@ function dueOK(d,now=Date.now()){const t=Date.parse(d);return Number.isFinite(t)
 async function dispatch(){return mutate(async s=>{for(const j of s.jobs.filter(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()).slice(0,10)){const a=s.subs.find(a=>a.id===j.sub);if(!a){j.status="cancelled";continue}try{await webpush.sendNotification(a.value,JSON.stringify({title:"Compass",body:"A scheduled Compass reminder is ready."}),{TTL:3600,timeout:10000});j.status="sent"}catch(e){j.attempts++;if([404,410].includes(e.statusCode)){s.subs=s.subs.filter(x=>x.id!==a.id);j.status="expired"}else if(j.attempts>=3)j.status="failed";else j.due=new Date(Date.now()+60000*j.attempts).toISOString()}}s.jobs=s.jobs.filter(j=>j.status==="queued"||Date.parse(j.due)>Date.now()-7*86400000).slice(-200)})}
 const tickets=new Map(),metrics=createMetrics();
 const schedulerEnabled=flag("ENABLE_BACKGROUND_RESEARCH")&&world.publicResearch;
-const agentJobsEnabled=flag("ENABLE_AGENT_JOBS"),agentBrowser=agentJobsEnabled&&browserEnabled(E);
+const agentJobsEnabled=flag("ENABLE_AGENT_JOBS"),agentBrowser=agentJobsEnabled&&browserEnabled(E),agentNews=agentJobsEnabled&&flag("ENABLE_PUBLIC_NEWS"),agentFallback=flag("ENABLE_AGENT_FREE_FALLBACK");
 async function runResearchJob(){
  if(!schedulerEnabled||!(state.researchJobs||[]).some(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()||j.status==="running"&&Date.parse(j.leaseUntil)<=Date.now()))return;
  const claim=await mutate(s=>claimJob(s.researchJobs??=[]));if(!claim)return;
  let result;try{await use("scheduled-public",10);const a=await publicSearch(claim.question,{e:{ENABLE_PUBLIC_RESEARCH:"true",ENABLE_BRAVE_SEARCH:"false"}});result={ok:true,...a}}catch{result={ok:false}}
  await mutate(s=>finishJob(s.researchJobs??=[],claim,result));
 }
-function agentProvider(kind){return agentJobsEnabled&&(kind==="search"?world.publicResearch:kind==="browser"?agentBrowser:false)}
+function agentProvider(kind){return agentJobsEnabled&&(kind==="search"?world.publicResearch:kind==="browser"?agentBrowser:kind==="news"?agentNews:false)}
 async function runAgentJob(){
  if(!agentJobsEnabled||!(state.agentJobs||[]).some(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()||j.status==="running"&&Date.parse(j.leaseUntil)<=Date.now()))return;
  const claim=await mutate(s=>claimJob(s.agentJobs??=[]));if(!claim)return;
@@ -87,7 +88,7 @@ async function runAgentJob(){
  try{
   if(!agentProvider(claim.kind))throw err("Agent provider disabled",503);
   await use("public-agent",12);
-  const a=claim.kind==="browser"?(await use("public-browser",5),await readPublicPage(claim.input,{e:E})):await publicSearch(claim.input,{e:{ENABLE_PUBLIC_RESEARCH:"true",ENABLE_BRAVE_SEARCH:"false"}});
+  const a=claim.kind==="news"?(await use("public-news",10),newsJobReport(await publicNews(claim.input))):claim.kind==="browser"?(await use("public-browser",5),await readPublicPage(claim.input,{e:E})):await publicSearch(claim.input,{e:{ENABLE_PUBLIC_RESEARCH:"true",ENABLE_BRAVE_SEARCH:"false"}});
   result={ok:true,...a};
  }catch{result={ok:false}}
  const committed=await mutate(s=>finishJob(s.agentJobs??=[],claim,result));
@@ -100,9 +101,9 @@ async function runAgentJob(){
  }
 }
 async function route(path,b){switch(path){
- case "/status":return {release:"2.1",agentJobs:agentJobsEnabled,agentSearch:agentJobsEnabled&&world.publicResearch,agentBrowser,agentReasoning:local||groq,browserDomains:agentBrowser?browserDomains:[],backgroundResearch:schedulerEnabled,publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
+ case "/status":return {release:"3.0",agentJobs:agentJobsEnabled,agentSearch:agentJobsEnabled&&world.publicResearch,agentBrowser,agentNews,agentFallback,agentReasoning:local||groq||backup,browserDomains:agentBrowser?browserDomains:[],backgroundResearch:schedulerEnabled,publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
  case "/diagnostics/health":return {...metrics.snapshot(),agentJobs:agentJobsEnabled,pendingAgentJobs:(state.agentJobs||[]).filter(j=>["queued","running"].includes(j.status)).length,backgroundResearch:schedulerEnabled,pendingResearch:(state.researchJobs||[]).filter(j=>j.status==="queued"||j.status==="running").length};
- case "/agents/jobs":return {enabled:agentJobsEnabled,search:agentJobsEnabled&&world.publicResearch,browser:agentBrowser,domains:agentBrowser?browserDomains:[],jobs:(state.agentJobs||[]).map(publicJobView)};
+ case "/agents/jobs":return {enabled:agentJobsEnabled,search:agentJobsEnabled&&world.publicResearch,browser:agentBrowser,news:agentNews,domains:agentBrowser?browserDomains:[],jobs:(state.agentJobs||[]).map(publicJobView)};
  case "/agents/schedule":{
   if(!agentProvider(b.kind))throw err("This public agent provider is disabled",503);
   const job=createAgentJob(b);
@@ -114,11 +115,15 @@ async function route(path,b){switch(path){
   return mutate(s=>{const j=(s.agentJobs||[]).find(x=>x.id===b.id);if(!j)throw err("Agent job not found",404);if(action==="cancel"){j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}}if(action==="retry"){if(!agentProvider(j.kind))throw err("Provider disabled",503);return publicJobView(retryAgentJob(j))}if(["queued","running"].includes(j.status))throw err("Cancel the agent before removal",409);s.agentJobs=s.agentJobs.filter(x=>x.id!==j.id);return {removed:true}});
  }
  case "/agents/think":{
-  if(!local&&!groq)throw err("Configure a free local or Groq reasoning provider",503);
+  if(!local&&!groq&&!backup)throw err("Configure a free-first reasoning provider",503);
   if(b.confirm!=="ANALYZE PUBLIC TOPIC")throw err("Explicit public analysis consent required",403);
   const topic=publicTopic(b.topic);await use("agent-reasoning",15);
-  const result=await chat({question:"Provide an evidence-aware analysis of this public topic. Separate facts, assumptions and suggestions, and do not claim to have taken actions: "+topic,history:[]});
-  return {answer:result.answer,sources:result.sources||[],provider:local?"local Ollama":"Groq"};
+  const question="Provide an evidence-aware analysis of this public topic. Separate facts, assumptions and suggestions, and do not claim to have taken actions: "+topic;
+  const messages=[{role:"system",content:instructions},{role:"user",content:question}],adapters=[];
+  if(local)adapters.push({name:"local Ollama",run:async()=>{await use("local",100);const a=await (await remote("http://127.0.0.1:11434/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:E.OLLAMA_MODEL,stream:false,messages,options:{num_predict:700}})})).json();return {answer:String(a.message?.content||""),sources:[]}}});
+  if(groq)adapters.push({name:"Groq",run:async()=>{await use("groq",60);return groqChat({apiKey:E.GROQ_API_KEY,model:E.GROQ_MODEL||"openai/gpt-oss-20b",messages,onRetry:()=>use("groq",60),onStatus:d=>{aiDiagnostic={...d,at:new Date().toISOString()}}})}});
+  if(backup)adapters.push({name:"OpenRouter free",run:async()=>{await use("free-backup",45);return freeChat({apiKey:E.OPENROUTER_API_KEY,question})}});
+  return freeAgentReason({adapters,allowFallback:agentFallback&&b.allowFallback===true});
  }
  case "/research/jobs":return {enabled:schedulerEnabled,jobs:(state.researchJobs||[]).map(({lease,leaseUntil,...j})=>j)};
  case "/research/schedule":{if(!schedulerEnabled)throw err("Background public research disabled",503);const job=createResearchJob(b);return mutate(s=>{const a=s.researchJobs??=[];if(a.length>=20)throw err("Research queue limit reached",409);if(a.some(j=>["queued","running"].includes(j.status)&&j.question.toLowerCase()===job.question.toLowerCase()&&j.repeat===job.repeat))throw err("Duplicate public schedule",409);a.push(job);return {id:job.id,due:job.due}})}

@@ -49,9 +49,10 @@ export async function readPublicPage(value,{e=process.env,fetcher=fetch,launch=d
  }finally{try{await context?.close()}finally{await browser.close()}}
 }
 export function createAgentJob(b,now=Date.now()){
- if(!b||b.confirm!=="SCHEDULE PUBLIC AGENT"||!["search","browser"].includes(b.kind)||!["once","daily","weekly"].includes(b.repeat)||typeof b.requestId!=="string"||!/^[a-zA-Z0-9-]{1,100}$/.test(b.requestId))throw fail("Explicit public job approval is required.",403);
+ if(!b||b.confirm!=="SCHEDULE PUBLIC AGENT"||!["search","browser","news"].includes(b.kind)||!["once","daily","weekly"].includes(b.repeat)||typeof b.requestId!=="string"||!/^[a-zA-Z0-9-]{1,100}$/.test(b.requestId))throw fail("Explicit public job approval is required.",403);
  const due=Date.parse(b.due);if(!Number.isFinite(due)||due<now-60000||due>now+31*86400000)throw fail("Choose a time within the next 31 days.");
- const input=b.kind==="search"?publicTopic(b.input):publicPageURL(b.input);
+ const input=b.kind==="browser"?publicPageURL(b.input):publicTopic(b.input);
+ if(b.kind==="news"&&(input.length>120||!/^[\p{L}\p{N} .,'’&-]+$/u.test(input)))throw fail("Use a 3–120 character public news topic.");
  const notifySub=typeof b.notifySub==="string"&&/^[a-f0-9-]{36}$/i.test(b.notifySub)?b.notifySub:null;
  if(b.notifySub!==undefined&&b.notifySub!==null&&!notifySub)throw fail("Invalid notification device.");
  return {id:randomUUID(),requestId:b.requestId,kind:b.kind,input,repeat:b.repeat,due:iso(Math.max(due,now)),originalDue:iso(due),notifySub,status:"queued",attempts:0,runs:[]};

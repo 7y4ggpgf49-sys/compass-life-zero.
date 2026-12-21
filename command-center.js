@@ -46,7 +46,7 @@ const c33VoiceStatus=cvStatus;cvStatus=function(t){c33VoiceStatus(t);const b=$("
 
 const c33Groups=[
  ["Plan & organize",["planner","goals","automation","lifeplus","progression","alerts"]],
- ["Assist & connect",["assistant","agents","memory","profile"]],
+ ["Assist & connect",["studio","assistant","agents","memory","profile"]],
  ["Money & wellbeing",["money","healthplus","log","insights","growth"]],
  ["Data & settings",["imports","settings"]]
 ];

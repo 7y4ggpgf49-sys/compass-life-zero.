@@ -55,7 +55,7 @@ async function c32Execute(step,mission,signal,conn=c8Conn){
  if(!conn)throw Error("Connect the private backend first.");
  if(step.kind==="reason"){
   if(!c8Flags?.agentReasoning||!c18Allowed("agent-reasoning")||!c18Allowed("ai"))throw Error("Free reasoning provider unavailable or paused.");
-  const a=await c8Call("/agents/think",{topic:c32Topic(mission.topic),confirm:"ANALYZE PUBLIC TOPIC"},conn,signal);
+  const a=await c8Call("/agents/think",{topic:c32Topic(mission.topic),confirm:"ANALYZE PUBLIC TOPIC",allowFallback:c8Flags?.agentFallback===true},conn,signal);
   if(typeof a.answer!=="string"||!a.answer.trim())throw Error("Provider returned no answer.");
   return "Public analysis ("+String(a.provider||"connected provider")+")\n"+a.answer.slice(0,8500)+"\nNo actions were taken; review independently.";
  }
@@ -76,7 +76,7 @@ async function c32Execute(step,mission,signal,conn=c8Conn){
 function c32Consent(m){
  const external=m.steps.filter(s=>s.status!=="complete"&&c32External.includes(s.kind)).map(s=>c32Kinds[s.kind]);
  if(!external.length)return true;
- return confirm("Approve these read-only external steps for this run?\n"+external.join("\n")+(m.topic?"\nPublic topic: "+m.topic:"")+"\nNo private report is sent to AI. Nothing will be posted, purchased, or sent as email.");
+ return confirm("Approve these read-only external steps for this run?\n"+external.join("\n")+(m.topic?"\nPublic topic: "+m.topic:"")+"\nNo private report is sent to AI. Public reasoning may use explicitly enabled free-first fallback providers. Nothing will be posted, purchased, or sent as email.");
 }
 async function c32RunMission(id,{automatic=false,executor=c32Execute,approved=false}={}){
  if(!c32Ready()||document.hidden)throw Error("Open and unlock Compass before running the mission.");
@@ -165,12 +165,13 @@ async function c32CloudRefresh(){const a=await c32CloudRequest("/agents/jobs");i
 function c32CloudEditor(){
  const st=S,conn=c8Conn,sub=c8Sub||(c8().pushDevice?.origin===conn?.url?c8().pushDevice.id:null);
  if(!conn||!(c32Cloud?.enabled||c8Flags?.agentJobs))throw Error("Enable the private server agent queue first.");
- const opts=(c32Cloud?.search||c8Flags?.agentSearch?'<option value="search">Public knowledge search</option>':'')+(c32Cloud?.browser||c8Flags?.agentBrowser?'<option value="browser">Read public page in browser</option>':'');
+ const opts=(c32Cloud?.news||c8Flags?.agentNews?'<option value="news">Monitor public news metadata</option>':'')+(c32Cloud?.search||c8Flags?.agentSearch?'<option value="search">Public knowledge search</option>':'')+(c32Cloud?.browser||c8Flags?.agentBrowser?'<option value="browser">Read public page in browser</option>':'');
  if(!opts)throw Error("Enable a public worker on the backend.");
  const requestId=uid();
  form("Schedule server-side public job",'<label>Worker<select name="kind">'+opts+'</select></label>'+field("Public topic or approved HTTPS page","input","text","","required maxlength='1000'")+'<label>Repeat<select name="repeat"><option value="once">One time</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>'+field("Date","day","date",date(),"required min='"+date()+"'")+field("Time","time","time",c31Clock(new Date(Date.now()+5*60000)),"required")+(sub&&c8Flags?.push?'<label><input type="checkbox" name="notify"> Generic phone notification on success</label>':'')+'<p class="muted">Only public input is sent. Jobs run when your private server is awake; no paid fallback or remote login.</p>',async d=>{
   if(S!==st||c8Conn!==conn)return;
   const kind=String(d.get("kind")),input=kind==="browser"?c32URL(d.get("input")):c32Topic(d.get("input"));
+  if(kind==="news"&&(input.length>120||!/^[\p{L}\p{N} .,'’&-]+$/u.test(input)))throw Error("Use a public news topic of 3–120 characters.");
   const due=new Date(String(d.get("day"))+"T"+String(d.get("time")));if(!Number.isFinite(+due))throw Error("Invalid time.");
   if(!confirm("Schedule this public job on your private server?\n"+input+"\nNo private records will be sent."))return;
   const a=await c32CloudRequest("/agents/schedule",{kind,input,repeat:String(d.get("repeat")),due:due.toISOString(),requestId,confirm:"SCHEDULE PUBLIC AGENT",notifySub:d.has("notify")?sub:null});
@@ -179,7 +180,7 @@ function c32CloudEditor(){
 }
 function c32CloudPanel(){
  const r=c32Cloud,flags=c8Flags||{},ready=!!c8Conn&&(r?.enabled||flags.agentJobs);
- return '<div class="row"><h1>Cloud workers</h1><button data-c32="cloudRefresh" '+(!c8Conn?'disabled':'')+'>Refresh</button></div><div class="card"><h2>Private backend</h2><p>'+esc(c8Conn?(ready?"Agent queue enabled":"Agent queue not enabled or backend needs update"):"Not connected")+'</p><p>Server jobs continue after closing Compass only while your configured server is running. Public browser mode reads approved documentation pages offline in a sandboxed browser; no accounts or forms.</p><p>Public search: '+(r?.search||flags.agentSearch?"Available":"Off")+' · Browser: '+(r?.browser||flags.agentBrowser?"Available":"Off")+' · Free AI: '+(flags.agentReasoning?"Available":"Off")+'</p><button data-c15-jump="settings" data-c15-section="External integrations">Connections</button> '+(ready?'<button class="primary" data-c32="cloudNew">Schedule public job</button>':'')+'</div><div class="card"><h2>Server jobs</h2>'+cxList(r?.jobs||[],j=>'<div class="list"><strong>'+esc(j.kind+" · "+j.input)+'</strong><p>'+esc(j.status+" · "+j.due)+'</p>'+((j.runs||[]).slice(-3).reverse().map(run=>'<details><summary>'+esc((run.ok?"Report":"Failed attempt")+" · "+run.at)+'</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(run.answer||"")+'</p>'+c11Sources(run.sources).map(s=>'<p class="muted" style="overflow-wrap:anywhere">'+esc(s.title+' · '+s.url)+'</p>').join("")+(run.notification?'<small>'+esc("Notification: "+run.notification)+'</small>':'')+'</details>').join(""))+(["queued","running"].includes(j.status)?'<button class="small" data-c32="cloudCancel" data-id="'+esc(j.id)+'">Cancel</button>':(j.status==="failed"?'<button class="small" data-c32="cloudRetry" data-id="'+esc(j.id)+'">Retry</button> ':'')+'<button class="small" data-c32="cloudRemove" data-id="'+esc(j.id)+'">Remove</button>')+'</div>',r?"No server jobs.":"Refresh after connecting.")+'</div>';
+ return '<div class="row"><h1>Cloud workers</h1><button data-c32="cloudRefresh" '+(!c8Conn?'disabled':'')+'>Refresh</button></div><div class="card"><h2>Private backend</h2><p>'+esc(c8Conn?(ready?"Agent queue enabled":"Agent queue not enabled or backend needs update"):"Not connected")+'</p><p>Server jobs continue after closing Compass only while your configured server is running. Public browser mode reads approved documentation pages offline in a sandboxed browser; no accounts or forms.</p><p>Public search: '+(r?.search||flags.agentSearch?"Available":"Off")+' · News: '+(r?.news||flags.agentNews?"Available":"Off")+' · Browser: '+(r?.browser||flags.agentBrowser?"Available":"Off")+' · Free AI: '+(flags.agentReasoning?"Available":"Off")+'</p><button data-c15-jump="settings" data-c15-section="External integrations">Connections</button> '+(ready?'<button class="primary" data-c32="cloudNew">Schedule public job</button>':'')+'</div><div class="card"><h2>Server jobs</h2>'+cxList(r?.jobs||[],j=>'<div class="list"><strong>'+esc(j.kind+" · "+j.input)+'</strong><p>'+esc(j.status+" · "+j.due)+'</p>'+((j.runs||[]).slice(-3).reverse().map(run=>'<details><summary>'+esc((run.ok?"Report":"Failed attempt")+" · "+run.at)+'</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(run.answer||"")+'</p>'+c11Sources(run.sources).map(s=>'<p class="muted" style="overflow-wrap:anywhere">'+esc(s.title+' · '+s.url)+'</p>').join("")+(run.notification?'<small>'+esc("Notification: "+run.notification)+'</small>':'')+'</details>').join(""))+(["queued","running"].includes(j.status)?'<button class="small" data-c32="cloudCancel" data-id="'+esc(j.id)+'">Cancel</button>':(j.status==="failed"?'<button class="small" data-c32="cloudRetry" data-id="'+esc(j.id)+'">Retry</button> ':'')+'<button class="small" data-c32="cloudRemove" data-id="'+esc(j.id)+'">Remove</button>')+'</div>',r?"No server jobs.":"Refresh after connecting.")+'</div>';
 }
 function c32ReviewPanel(){
  const x=c32(),v=x.proactive,items=v.day===date()?v.items:c30NextSteps(S,date()).slice(0,5);

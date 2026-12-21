@@ -46,6 +46,6 @@ struct CompassWidget: Widget {
         StaticConfiguration(kind: kind, provider: CompassProvider()) { _ in CompassWidgetView() }
             .configurationDisplayName("Compass")
             .description("Open Compass without exposing any vault data.")
-            .supportedFamilies([.systemSmall, .accessoryCircular, .accessoryInline, .accessoryRectangular])
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryInline, .accessoryRectangular])
     }
 }

@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _site
-          for file in index.html manifest.webmanifest icon-192.png icon-512.png sw.js core.js integrations.js connectivity.js cloud-sync.js intelligence.js world.js compact.js agent.js independence.js executive.js brain.js operations-plus.js agent-platform.js command-center.js command-center.css; do
+          for file in index.html manifest.webmanifest icon-192.png icon-512.png sw.js core.js integrations.js connectivity.js cloud-sync.js intelligence.js world.js compact.js agent.js independence.js executive.js brain.js operations-plus.js agent-platform.js command-center.js command-center.css mission-studio.js creative-studio.js studio.css; do
             test -f "$file"
             if [[ "$file" == *.js ]]; then node --check "$file"; fi
             cp "$file" _site/
@@ -92,7 +92,7 @@ jobs:
               await app.evaluate(async()=>{cx().autoGreeting=false;await persist();go("home")});
               for(const width of [320,390,768,1280]){
                 await app.setViewportSize({width,height:844});
-                for(const screen of ["home","assistant","agents","more"]){
+                for(const screen of ["home","assistant","agents","more","studio"]){
                   await app.evaluate(p=>go(p),screen);
                   await app.waitForFunction(p=>document.getElementById("main")?.dataset.screen===p,screen);
                   const layout=await app.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth,main:document.getElementById("main").getBoundingClientRect().width}));
@@ -109,6 +109,27 @@ jobs:
               await app.locator('[data-c32="runMission"]').first().click();
               await app.waitForFunction(()=>c32().missions.some(m=>m.title==="Browser mission demo"&&m.status==="complete"));
               console.log("Responsive screens and actual local template mission passed");
+              await app.evaluate(()=>go("studio"));
+              await app.locator('[data-c34="tab"][data-tab="agents"]').click();
+              await app.locator('[data-c34="delegate"][data-id="project"]').click();
+              await app.locator('#modal input[name="title"]').fill("Browser coordinated mission");
+              await app.locator('#form button.primary').click();
+              await app.waitForFunction(()=>page==="agents"&&c32().missions.some(m=>m.title==="Browser coordinated mission"));
+              const missionId=await app.evaluate(()=>c32().missions.find(m=>m.title==="Browser coordinated mission").id);
+              await app.locator('[data-c32="runMission"][data-id="'+missionId+'"]').click();
+              await app.waitForFunction(()=>c32().missions.some(m=>m.title==="Browser coordinated mission"&&m.status==="complete"&&m.steps.at(-1).body.includes("3 completed worker handoffs")));
+              await app.evaluate(()=>go("studio"));
+              await app.locator('[data-c34="tab"][data-tab="creative"]').click();
+              await app.locator('[data-c35="draft"][data-kind="document"]').click();
+              await app.locator('#modal input[name="title"]').fill("Browser draft");
+              await app.locator('#modal textarea[name="brief"]').fill("Verify local creative tools");
+              await app.locator('#form button.primary').click();
+              await app.waitForFunction(()=>c34().drafts.some(d=>d.title==="Browser draft"));
+              await app.locator('[data-c35="graphic"]').click();
+              await app.locator('#modal input[name="title"]').fill("Compass Studio");
+              await app.locator('#form button.primary').click();
+              await app.waitForFunction(()=>document.getElementById("c35-canvas")?.width===1080);
+              console.log("Coordinated handoffs, local creative draft and graphic preview passed");
               await app.evaluate(()=>go("assistant"));
               await app.locator("#chat-input").fill("Remember my favorite color is gold");
               await app.locator("#chat-form button").click();

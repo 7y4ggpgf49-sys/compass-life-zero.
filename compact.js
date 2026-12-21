@@ -96,7 +96,7 @@ function c15Attach(){
  const root=$("main");if(!root?.querySelectorAll)return;
  if(root.dataset)root.dataset.assistantMode=c15AssistantMode;
  if(page==="assistant"){const p=$("c15-assistant-tools");if(p){c15FoldCards(p.querySelector(".c15-fold-body"),"assistant",0);if(c15AssistantMode==="tools")p.open=true}}
- else if(!["home","more","agents"].includes(page)&&!page.startsWith("module:")){
+ else if(!["home","more","agents","studio"].includes(page)&&!page.startsWith("module:")){
   c15FoldCards(root,page,["settings","automation","memory","lifeplus","healthplus"].includes(page)?0:1);
  }
  for(const d of root.querySelectorAll("details[data-c15-disclosure]")){

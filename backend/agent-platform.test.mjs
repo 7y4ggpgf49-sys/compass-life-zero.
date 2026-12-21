@@ -27,3 +27,9 @@ test("offline browser receives only bounded public HTML; no subresource network 
  assert.equal(requests,1);assert.ok(routed&&closed);assert.equal(options.javaScriptEnabled,false);assert.equal(options.serviceWorkers,"block");assert.match(received,/Public article/);assert.match(result.answer,/Public article text/);assert.equal(result.sources[0].url,url);
  await assert.rejects(()=>readPublicPage(url,{e:flags,fetcher:async()=>new Response("x".repeat(1048577),{headers:{"Content-Type":"text/html"}}),launch:async()=>{throw Error("must not launch")}}),/limit/);
 });
+test("public news schedules validate and reject private topics",()=>{
+ const j=createAgentJob({...base,kind:"news",input:"Renewable energy"},now);
+ assert.equal(j.kind,"news");assert.equal(j.input,"Renewable energy");
+ assert.throws(()=>createAgentJob({...base,kind:"news",input:"my bank account"},now));
+ assert.throws(()=>createAgentJob({...base,kind:"news",input:"a".repeat(121)},now));
+});
