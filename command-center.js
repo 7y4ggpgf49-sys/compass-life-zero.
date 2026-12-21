@@ -100,15 +100,15 @@ document.addEventListener("click",async e=>{
 
 /* Living Gold: local procedural visual companion. No external graphics service. */
 (function(){
- let canvas,ctx,menu,button,frame=0,x=0,y=0,tx=0,ty=0,followUntil=0,stopped=false,drag=false,last=0,tap=null,busy=false,epoch=0,swarm=[],previous=0;
+ let canvas,ctx,menu,button,frame=0,x=0,y=0,tx=0,ty=0,followUntil=0,stopped=false,drag=false,last=0,tap=null,busy=false,epoch=0,swarm=[],previous=0,sprites=[],quality=1,slowFrames=0;
  const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
  const visible=()=>!document.hidden&&!document.querySelector("dialog[open]");
  function target(el){if(!el||stopped||!visible())return;const r=el.getBoundingClientRect();tx=Math.max(55,Math.min(innerWidth-55,r.left+r.width/2));ty=Math.max(100,Math.min(innerHeight-105,r.top+r.height/2-45));followUntil=performance.now()+1700}
  function draw(t){
  frame=requestAnimationFrame(draw);if(!canvas)return;
- const show=visible();canvas.hidden=!show||stopped;button.hidden=!show||!S;if(!show||stopped){menu.hidden=true;return}
- if(t-last<16)return;last=t;
- const w=innerWidth,h=innerHeight,d=Math.min(devicePixelRatio||1,2);
+ const show=visible();if(canvas.hidden!==(!show||stopped))canvas.hidden=!show||stopped;button.hidden=!show||!S;if(!show||stopped){menu.hidden=true;return}
+ if(t-last<32)return;const elapsed=t-last;last=t;if(elapsed>55)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);if(slowFrames>12){quality=Math.max(.45,quality-.15);slowFrames=0;}
+ const w=innerWidth,h=innerHeight,d=1;
  if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);canvas.style.width=w+"px";canvas.style.height=h+"px"}
  if(!x){x=tx=w-65;y=ty=h*.42}
  if(!drag&&t>followUntil){tx=w*.5+Math.sin(t/2700)*w*.39;ty=h*.48+Math.cos(t/3900)*h*.34}
@@ -118,9 +118,10 @@ document.addEventListener("click",async e=>{
  const dt=Math.min(2,Math.max(.2,(t-(previous||t-16))/16.67));previous=t;
  const phase2=reduced()?0:t/1000,mode=Math.floor(t/9000)%4,attract=!!tap||t<followUntil;
  const destX=tap?tap.x:tx,destY=tap?tap.y:ty;
- if(!swarm.length)for(let i=0;i<1250;i++)swarm.push({x:Math.random()*w,y:Math.random()*h,vx:0,vy:0,seed:Math.random()*Math.PI*2,group:i%9,size:.45+Math.random()*1.15});
- ctx.globalCompositeOperation="lighter";
- for(let i=0;i<swarm.length;i++){
+ if(!swarm.length)for(let i=0;i<650;i++)swarm.push({x:Math.random()*w,y:Math.random()*h,vx:0,vy:0,seed:Math.random()*Math.PI*2,group:i%9,size:.45+Math.random()*1.15});
+ ctx.globalCompositeOperation="source-over";
+ const count=Math.floor(swarm.length*quality);
+ for(let i=0;i<count;i++){
  const p=swarm[i],g=p.group,seed=p.seed,theta=phase2*(.24+g*.023)+g*2.39996;
  let gx,gy;
  if(attract){const spread=tap?9:24;gx=destX+Math.cos(seed+phase2*2)*spread;gy=destY+Math.sin(seed+phase2*2)*spread}
@@ -136,7 +137,7 @@ document.addEventListener("click",async e=>{
  p.x=Math.max(0,Math.min(w,p.x+p.vx*dt));p.y=Math.max(0,Math.min(h,p.y+p.vy*dt));
  }
  ctx.globalAlpha=(attract?.45:.23)+.35*Math.sin(seed+phase2*2)**2;ctx.fillStyle=i%13===0?"#fff5c5":i%3===0?"#ffc34c":"#b76b18";
- ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();
+ const size=p.size*1.6;ctx.fillRect(p.x,p.y,size,size);
  }
  ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
 
