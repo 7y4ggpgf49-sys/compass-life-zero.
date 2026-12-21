@@ -131,3 +131,47 @@ document.addEventListener("click",async e=>{
  S=next;try{await persist()}catch(err){if(S===next)S=st;throw err}ccCloudOwner=next;ccCloudRevision=remote.revision;render();ccCloudStatus("Cloud snapshot restored.");}
  }catch(err){if(S===st)ccCloudStatus(String(err.message||"Cloud operation failed"))}finally{ccCloudBusy=false}
 });
+
+/* Compass cloud reliability: opt-in automatic sync, memory-only credentials. */
+let ccAutoKey=null,ccAutoBase=null,ccAutoOwner=null,ccAutoEnabled=false,ccAutoFailures=0,ccAutoNext=0;
+function ccAutoStop(){ccAutoKey=null;ccAutoBase=null;ccAutoOwner=null;ccAutoEnabled=false;ccAutoFailures=0;ccAutoNext=0}
+const ccAutoPanelBase=ccCloudPanel;
+ccCloudPanel=function(){return ccAutoPanelBase()+'<div class="card"><h2>Cloud automation</h2><p>Automatic uploads run only while the vault is unlocked and this page is visible. Remote changes pause uploads.</p><button data-cc-auto="start">Enable automatic sync</button> <button data-cc-auto="stop">Stop automatic sync</button><p id="cc-auto-status">'+(ccAutoEnabled?"Enabled":"Off")+'</p><p>Network: '+(navigator.onLine?"Online":"Offline")+'</p></div>'};
+function ccAutoStatus(s){const el=$("cc-auto-status");if(el)el.textContent=s}
+async function ccAutoRefresh(){
+ if(!ccCloudSession||ccCloudOwner!==S)throw Error("Sign in again.");
+ if(Number(ccCloudSession.expires_at||0)*1000>Date.now()+90000)return;
+ if(!ccCloudSession.refresh_token)throw Error("Cloud session expired.");
+ const old=ccCloudSession,owner=S;
+ const data=await ccCloudRequest("/auth/v1/token?grant_type=refresh_token","POST",{refresh_token:old.refresh_token},false);
+ if(S!==owner||ccCloudSession!==old||!data.access_token||data.user?.id!==old.user?.id)throw Error("Cloud session changed.");
+ ccCloudSession=data;
+}
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-cc-auto]");if(!b)return;
+ if(b.dataset.ccAuto==="stop"){ccAutoStop();ccAutoStatus("Off");return}
+ if(!S||ccCloudBusy)return;ccCloudBusy=true;const st=S;
+ try{await ccAutoRefresh();const remote=await ccCloudRead();if(!remote)throw Error("Upload an initial snapshot first.");
+ const code=prompt("Enter your cloud recovery key to enable automatic uploads while unlocked.");if(!code)return;
+ const key=await c10ImportKey(code),raw=await c10Decrypt({v:1,iv:remote.nonce,data:remote.ciphertext},key);
+ const hash=await c10Hash(raw),local=await c10Hash(c10Snapshot());
+ if(S!==st||hash!==local)throw Error("Local and cloud differ. Reconcile manually first.");
+ ccAutoKey=key;ccAutoBase=hash;ccAutoOwner=st;ccCloudRevision=remote.revision;ccAutoEnabled=true;ccAutoStatus("Enabled");
+ }catch(err){ccAutoStop();ccAutoStatus(String(err.message))}finally{ccCloudBusy=false}
+});
+setInterval(async()=>{
+ if(ccAutoEnabled&&(!S||S!==ccAutoOwner||!ccCloudSession||ccCloudOwner!==S)){ccAutoStop();return}
+ if(!ccAutoEnabled||ccCloudBusy||document.hidden||!navigator.onLine||Date.now()<ccAutoNext)return;
+ ccCloudBusy=true;const st=S,key=ccAutoKey;
+ try{await ccAutoRefresh();await queue;const before=c10Snapshot(),hash=await c10Hash(before);if(hash===ccAutoBase)return;
+ const remote=await ccCloudRead();if(!remote||remote.revision!==ccCloudRevision)throw Error("Remote revision changed. Reconcile manually.");
+ const raw=await c10Decrypt({v:1,iv:remote.nonce,data:remote.ciphertext},key);
+ if(await c10Hash(raw)!==ccAutoBase)throw Error("Remote content changed. Reconcile manually.");
+ const envelope=await c10Encrypt(before,key);
+ if(S!==st||!ccAutoEnabled||ccAutoKey!==key||before!==c10Snapshot())return;
+ const rows=await ccCloudRequest("/rest/v1/compass_snapshots?user_id=eq."+encodeURIComponent(ccCloudSession.user.id)+"&revision=eq."+remote.revision,"PATCH",{revision:remote.revision+1,ciphertext:envelope.data,nonce:envelope.iv,updated_at:new Date().toISOString()});
+ if(!rows?.length)throw Error("Remote revision changed. Reconcile manually.");
+ if(S!==st||!ccAutoEnabled||ccAutoKey!==key)return;
+ ccCloudRevision=rows[0].revision;ccAutoBase=hash;ccAutoFailures=0;ccAutoNext=0;ccAutoStatus("Synced revision "+ccCloudRevision);
+ }catch(err){if(/revision changed|content changed|sign in|session|decrypt/i.test(String(err.message))||++ccAutoFailures>=3){ccAutoStop();ccAutoStatus("Paused: "+err.message)}else{ccAutoNext=Date.now()+60000*Math.pow(2,ccAutoFailures);ccAutoStatus("Temporary failure. Retrying with backoff.")}}finally{ccCloudBusy=false}
+},60000);
