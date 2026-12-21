@@ -32,6 +32,9 @@ jobs:
             if [[ "$file" == *.js ]]; then node --check "$file"; fi
             cp "$file" _site/
           done
+          mkdir -p _site/visual-lab
+          cp visual-lab/index.html _site/visual-lab/
+          if test -f visual-lab/liquid.mp4; then cp visual-lab/liquid.mp4 _site/visual-lab/; fi
           touch _site/.nojekyll
           printf 'User-agent: *\nDisallow: /\n' > _site/robots.txt
       - name: Bundle pinned PDF.js locally
