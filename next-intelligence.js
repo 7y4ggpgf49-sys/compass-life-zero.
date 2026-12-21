@@ -308,3 +308,12 @@ function c147Compact(html){
 }
 const c147ExtraBase=c37Extra;
 c37Extra=function(tab){const html=c147ExtraBase(tab);return tab==="plan"?c147Compact(html):html};
+
+/* Remember non-sensitive dashboard display preferences across renders and reloads. */
+const c148Labels=["Seven-day planning review","Suggested weekly workload","Goal completion forecast","Payment risk review","Budget guidance","Weekly cash flow"];
+const c148Key="compass.plan.disclosure.v1";
+let c148Open=new Set();
+try{const saved=JSON.parse(localStorage.getItem(c148Key)||"[]");if(Array.isArray(saved))c148Open=new Set(saved.filter(x=>c148Labels.includes(x)))}catch{}
+const c148CompactBase=c147Compact;
+c147Compact=function(html){let out=c148CompactBase(html);for(const name of c148Labels){const old='<details class="card"><summary><strong>'+name+'</strong>';out=out.replace(old,'<details class="card" data-c148="'+name+'"'+(c148Open.has(name)?' open':'')+'><summary><strong>'+name+'</strong>')}return out};
+document.addEventListener("toggle",e=>{const el=e.target;if(!el.matches?.("details[data-c148]")||!el.isConnected)return;const name=el.dataset.c148;if(!c148Labels.includes(name))return;if(el.open)c148Open.add(name);else c148Open.delete(name);try{localStorage.setItem(c148Key,JSON.stringify([...c148Open]))}catch{}},true);
