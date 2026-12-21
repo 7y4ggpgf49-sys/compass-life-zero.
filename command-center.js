@@ -36,8 +36,8 @@ function c33Dashboard(){
 }
 const c33OldHome=home;home=function(){return c15FullHome?c33OldHome():c33Dashboard()};
 
-const c33NavPrimary=[["home","⌂","Home"],["assistant","✧","Chat"],["agents","◎","Agents"],["studio","▧","Studio"],["planner","◷","Plan"],["more","▦","Tools"]];
-const c33NavDesktop=[["money","$","Money"],["goals","✓","Tasks"],["automation","!","Reminders"],["healthplus","+","Health"],["memory","▤","Memory"],["settings","⚙","Settings"]];
+const c33NavPrimary=[["home","⌂","Home"],["assistant","✧","Chat"],["agents","◎","Agents"],["planner","◷","Plan"],["more","▦","Tools"]];
+const c33NavDesktop=[["studio","▧","Studio"],["money","$","Money"],["goals","✓","Tasks"],["automation","!","Reminders"],["healthplus","+","Health"],["memory","▤","Memory"],["settings","⚙","Settings"]];
 function c33NavButton([p,icon,label],desktop=false){return '<button data-page="'+p+'" class="'+(page===p?"active ":"")+(desktop?"c33-desktop-nav":"")+'" '+(page===p?'aria-current="page"':'')+' aria-label="'+label+'"><b aria-hidden="true">'+icon+'</b><span>'+label+'</span></button>'}
 const c33Render=render;render=function(){
  c33Render();if(!S)return;const nav=$("nav");if(nav){nav.innerHTML=c33NavPrimary.map(n=>c33NavButton(n)).join("")+'<div class="c33-nav-divider c33-desktop-nav" aria-hidden="true"></div>'+c33NavDesktop.map(n=>c33NavButton(n,true)).join("");nav.setAttribute("aria-label","Main navigation")}
@@ -123,11 +123,12 @@ document.addEventListener("click",async e=>{
  if(t<followUntil&&!drag){ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+(tx-x)*.7,y-20,tx,ty+38);ctx.strokeStyle="#eac67588";ctx.lineWidth=2;ctx.stroke()}
  }
  function init(){
+ if(typeof requestAnimationFrame!=="function"||typeof document.createElement!=="function")return;
  const app=document.getElementById("app");if(!app||document.getElementById("c60-living"))return;
  canvas=document.createElement("canvas");canvas.id="c60-living";canvas.setAttribute("aria-hidden","true");app.append(canvas);ctx=canvas.getContext("2d");if(!ctx){canvas.remove();return}
  button=document.createElement("button");button.id="c60-living-toggle";button.type="button";button.textContent="✧ AI";button.setAttribute("aria-label","Living AI controls");app.append(button);
  menu=document.createElement("section");menu.id="c60-living-menu";menu.hidden=true;menu.setAttribute("aria-label","Living AI controls");app.append(menu);
- function populate(){menu.replaceChildren();const label=document.createElement("strong");label.textContent="Living Gold";menu.append(label);for(const [name,fn] of [["Talk",()=>{go("assistant")}],["Planner",()=>go("planner")],["Money",()=>go("money")],["Studio",()=>go("studio")],["Agents",()=>go("agents")],[stopped?"Resume motion":"Stop motion",()=>{stopped=!stopped;populate()}]]){const b=document.createElement("button");b.type="button";b.textContent=name;b.addEventListener("click",()=>{fn();menu.hidden=true});menu.append(b)}}
+ function populate(){menu.replaceChildren();const label=document.createElement("strong");label.textContent="Living Gold";menu.append(label);for(const [name,fn] of [["Talk",()=>{document.querySelector('#nav button[data-page="assistant"]')?.click()}],["Planner",()=>document.querySelector('#nav button[data-page="planner"]')?.click()],["Money",()=>document.querySelector('#nav button[data-page="money"]')?.click()],["Studio",()=>document.querySelector('#nav button[data-page="studio"]')?.click()],["Agents",()=>document.querySelector('#nav button[data-page="agents"]')?.click()],[stopped?"Resume motion":"Stop motion",()=>{stopped=!stopped;populate()}]]){const b=document.createElement("button");b.type="button";b.textContent=name;b.addEventListener("click",()=>{fn();menu.hidden=true});menu.append(b)}}
  populate();button.addEventListener("click",()=>{menu.hidden=!menu.hidden});
  document.addEventListener("click",e=>{const el=e.target.closest?.("[data-page],[data-act],[data-cv]");if(el)target(el)},true);
  document.addEventListener("pointerdown",e=>{if(!stopped&&visible()&&Math.hypot(e.clientX-x,e.clientY-y)<24&&!e.target.closest("button,input,a,textarea,select")){drag=true;tx=e.clientX;ty=e.clientY}}, {passive:true});
