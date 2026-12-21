@@ -1,6 +1,6 @@
 # Compass hosting migration
 
-All current application files are on main. No build command is needed. The manifest and asset URLs are relative, and the service worker uses project-scoped caches.
+The production workflow builds and tests the public site from main. The manifest and asset URLs are relative, and the service worker uses project-scoped caches.
 
 ## Before publishing
 
@@ -11,7 +11,7 @@ All current application files are on main. No build command is needed. The manif
 
 ## Enable Pages
 
-Repository Settings > Pages > Build and deployment > Deploy from a branch > main > / (root) > Save. This requires an eligible repository and account. Enable HTTPS if offered. Use the URL shown by GitHub after a successful deployment.
+Repository Settings > Pages > Build and deployment > Source > GitHub Actions. This requires an eligible repository and account. Enable HTTPS if offered. Use the URL shown by GitHub after a successful deployment.
 
 ## Verify and migrate
 

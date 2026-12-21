@@ -618,3 +618,10 @@ return(async()=>{
 `)();
 for(const [name,passed] of nextTests){assert.ok(passed,name);console.log("PASS",name)}
 assert.ok(read("sw.js").includes("'./next-intelligence.js'"),"5.0 offline asset");
+const balanceTests=new Function(stub+combined+String.raw`
+const r={day:"2026-12-21",liquid:150000,assets:30000,liabilities:200000,reserve:120000,essentials:80000,target:250000,contribution:30000};
+const periods=spendingPeriods([{date:r.day,type:"expense",amount:0.1},{date:"2026-12-15",type:"vehicle",amount:0.2},{date:"2026-12-14",type:"income",amount:55},{date:"2026-12-22",type:"travel",amount:99}],r.day,7);
+return [balanceSummary(r),validBalance({...r,reserve:160000}),periods,balanceSummary({...r,contribution:0}).months];
+`)();
+assert.deepEqual(balanceTests,[{net:-20000,gap:130000,months:5,coverage:1.5},false,[{spent:30,income:0,count:2},{spent:0,income:5500,count:1}],null]);
+console.log("PASS cent rounding, negative net worth, reserve bounds, savings forecasts and date boundaries");

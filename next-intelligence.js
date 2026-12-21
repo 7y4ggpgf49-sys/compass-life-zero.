@@ -7,6 +7,7 @@ const c37Id=v=>c37Text(v,100);
 const c37Ratings=["Supports","Contradicts","Unclear"];
 function c37Valid(v){
  const x=v?.compass?.next5;if(x===undefined)return true;
+ if(x?.balances!==undefined&&(!Array.isArray(x.balances)||x.balances.length>1000||!x.balances.every((r,i)=>validBalance(r)&&(!i||r.day>x.balances[i-1].day))))return false;
  const list=(k,n,fn)=>Array.isArray(x[k])&&x[k].length<=n&&x[k].every(r=>r&&c37Id(r.id)&&fn(r))&&new Set(x[k].map(r=>r.id)).size===x[k].length;
  const amount=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000;
  return !!x&&x.v===1&&list("claims",30,r=>c37Text(r.claim,350)&&validDay(r.day)&&Array.isArray(r.evidence)&&r.evidence.length>=1&&r.evidence.length<=6&&r.evidence.every(e=>e&&c37Text(e.title,200)&&c37Text(e.url,2000)&&!!c23SafeSource(e)&&c37Text(e.quote,600)&&c37Ratings.includes(e.verdict))&&new Set(r.evidence.map(e=>e.url)).size===r.evidence.length)&&
@@ -327,3 +328,82 @@ function c149Review(tasks,logs,today){
 }
 const c149ExtraBase=c37Extra;
 c37Extra=function(tab){const base=c149ExtraBase(tab);if(tab!=="plan")return base;const r=c149Review(S.tasks||[],S.logs||[],date());return base+'<details class="card"><summary><strong>Weekly activity review</strong></summary><p>'+r.completed+' completed tasks with scheduled dates in the last seven days.</p><h3>Heavy deadline days</h3>'+cxList(r.busy.slice(0,7),d=>'<p>'+esc(d[0])+': '+d[1]+' pending tasks</p>',"No dates with four or more pending tasks.")+'<h3>Recorded activity</h3>'+cxList(r.activity.slice(0,10),d=>'<p>'+esc(d[0])+': '+d[1]+' records</p>',"No activity recorded.")+'<small>Task counts do not measure hours worked or actual calendar conflicts.</small></details>'};
+
+// Personal balance sheet. All amounts are integer cents, with no account identifiers.
+const balanceFields={
+ liquid:"Cash and deposits, including emergency savings",
+ assets:"Other assets, excluding cash",
+ liabilities:"Total outstanding debt",
+ reserve:"Emergency savings included in cash",
+ essentials:"Monthly essential costs",
+ target:"Emergency savings target",
+ contribution:"Planned monthly savings"
+};
+function validBalance(r){
+ return !!r&&validDay(r.day)&&Object.keys(balanceFields).every(k=>Number.isSafeInteger(r[k])&&r[k]>=0&&r[k]<=99999999999)&&r.reserve<=r.liquid;
+}
+function balanceSummary(r){
+ if(!validBalance(r))throw Error("Check amounts and reserve.");
+ const gap=Math.max(0,r.target-r.reserve);
+ return {net:r.liquid+r.assets-r.liabilities,gap,
+  months:gap===0?0:r.contribution?Math.ceil(gap/r.contribution):null,
+  coverage:r.essentials?r.reserve/r.essentials:null};
+}
+function spendingPeriods(logs,day,days){
+ const end=Date.parse(day+"T00:00:00Z"),result=[{income:0,spent:0,count:0},{income:0,spent:0,count:0}];
+ for(const l of logs){
+  if(!["income","expense","vehicle","travel"].includes(l.type)||!validDay(l.date)||!Number.isFinite(l.amount))continue;
+  const age=(end-Date.parse(l.date+"T00:00:00Z"))/86400000;
+  if(age<0||age>=days*2)continue;
+  const p=result[age<days?0:1];
+  p[l.type==="income"?"income":"spent"]+=Math.round(l.amount*100);p.count++;
+ }
+ return result;
+}
+const asCash=cents=>(cents/100).toLocaleString("en-US",{style:"currency",currency:"USD"});
+function balancePanel(){
+ const rows=c37().balances||[],r=rows.at(-1),s=r&&balanceSummary(r);
+ let html='<div class="card"><h2>Net worth and reserves</h2><p>Manual snapshots in your encrypted vault. Log totals only.</p>';
+ if(s){
+  html+='<small>'+esc(r.day)+'</small><h3>'+asCash(s.net)+' net worth</h3>';
+  if(rows.length>1)html+='<p>Change since '+esc(rows.at(-2).day)+' · '+asCash(s.net-balanceSummary(rows.at(-2)).net)+'</p>';
+  html+='<p>Emergency fund · '+asCash(r.reserve)+(s.coverage===null?'':' · '+s.coverage.toFixed(1)+' months of essentials')+'</p>';
+  if(r.target)html+='<progress style="width:100%" aria-label="Emergency fund" value="'+Math.min(r.reserve,r.target)+'" max="'+r.target+'"></progress><p>'+(!s.gap?'Target reached':asCash(s.gap)+' left · '+(s.months===null?'Set a monthly contribution':s.months+' months at '+asCash(r.contribution)+'/month, assuming no withdrawals or interest'))+'</p>';
+ }
+ html+='<button data-balance="add">Record snapshot</button><details><summary>History ('+rows.length+')</summary>';
+ for(const row of rows.slice().reverse())html+='<div class="list"><strong>'+esc(row.day)+' · '+asCash(balanceSummary(row).net)+'</strong><p>Reserves '+asCash(row.reserve)+' · Debt '+asCash(row.liabilities)+'</p><button data-balance="edit" data-day="'+esc(row.day)+'">Edit</button> <button data-balance="remove" data-day="'+esc(row.day)+'">Delete</button></div>';
+ html+='</details><h3>Recorded cash flow</h3>';
+ for(const n of [7,30]){
+  const [a,b]=spendingPeriods(S.logs,date(),n);
+  html+='<p>Last '+n+' days · '+(!a.count?'No entries':asCash(a.income)+' income · '+asCash(a.spent)+' spent · '+asCash(a.income-a.spent)+' net'+(b.count?'<br>Spending change vs prior '+n+' days · '+asCash(a.spent-b.spent):''))+'</p>';
+ }
+ return html+'</div>';
+}
+const balanceCashBase=cash;
+cash=function(){return balanceCashBase()+balancePanel()};
+const balanceIntelligenceBase=c37Extra;
+c37Extra=function(tab){return balanceIntelligenceBase(tab)+(tab==="money"?balancePanel():"")};
+document.addEventListener("click",async e=>{
+ const button=e.target.closest("[data-balance]");if(!button||!S)return;
+ const st=S,action=button.dataset.balance,rows=c37().balances||[],old=rows.find(r=>r.day===button.dataset.day);
+ if(action==="remove"){
+  if(old&&confirm("Delete the saved snapshot for "+old.day+"?")){
+   try{await c37Change(x=>{x.balances=x.balances.filter(r=>r!==old)})}catch{toast("Unable to delete snapshot.")}
+  }
+  return;
+ }
+ const base=old||rows.at(-1);
+ form("Balance sheet",field("Date","day","date",old?.day||date(),'required max="'+date()+'" '+(old?'readonly':''))+
+ Object.entries(balanceFields).map(([k,label])=>field(label+" ($)",k,"number",base?(base[k]/100).toFixed(2):"","required min=0 max=999999999.99 step=0.01")).join("")+
+ '<p id="balance-error" role="alert"></p>',async data=>{
+  if(S!==st)throw Error("Vault changed");
+  const row={day:data.get("day")};
+  for(const k of Object.keys(balanceFields))row[k]=Math.round(Number(data.get(k))*100);
+  const conflict=rows.some(r=>r.day===row.day&&r!==old);
+  if(!validBalance(row)||row.day>date()||conflict||(!old&&rows.length>=1000)){
+   $("balance-error").textContent=conflict?"Date already recorded. Edit the existing entry.":row.reserve>row.liquid?"Reserve exceeds total cash.":"Check date and amounts. Limit 1,000 snapshots.";
+   throw Error("Invalid balance");
+  }
+  await c37Change(x=>{x.balances=[...(x.balances||[]).filter(r=>r!==old),row].sort((a,b)=>a.day.localeCompare(b.day))});
+ });
+});

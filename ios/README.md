@@ -32,3 +32,11 @@ The companion includes an App Intent for opening the protected app from Siri and
 
 ## 1.4 companion
 The authenticated companion opens the browser intelligence workspace through the #intelligence deep link. Siri and existing widgets still open the protected companion. Browser vault and native authentication are separate. No new entitlements, background mic use, continuous HealthKit data transfer or CarPlay support are claimed. Requires building, signing and physical-device verification for installation.
+
+## 1.5 companion
+
+The iOS workflow builds the ios target. The separate native directory contains an older alternative. The simulator archive expires after seven days. Download CompassSimulator from the workflow, expand both zip layers, then drag CompassCompanion.app into a running compatible iOS Simulator on a Mac. Re-run the build to regenerate the archive.
+
+For a phone, generate the Xcode project as above, configure signing for the app and widget with distinct identifiers under your team, select the phone and run in Developer Mode. Check provisioning for HealthKit. Personal Team testing has capability restrictions. TestFlight, App Store distribution and production remote push require Apple Developer Program access. No APNs credentials, provisioning profiles or distribution certificates are included.
+
+Use Apple Calendar to export the next 30 days. Titles default to Busy. Import through Planner → Apple Calendar companion. Place alerts use one replaceable 200 m arrival or departure notification. Verify location authorization, notification permissions and delivery on hardware. App and widget builds do not establish real device behavior.
