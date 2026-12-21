@@ -264,3 +264,14 @@ function c143Forecast(target,progress,weekly){
 const c143ExtraBase=c37Extra;
 c37Extra=function(tab){return c143ExtraBase(tab)+(tab==="plan"?'<section class="card"><h2>Goal completion forecast</h2><p>Estimate completion from a weekly contribution you enter. No assumed growth or guaranteed outcome.</p><label>Goal <select id="c143-goal">'+(S.goals||[]).filter(g=>Number.isFinite(g.target)&&g.target>0&&Number.isFinite(g.progress)&&g.progress>=0).map(g=>'<option value="'+esc(String(g.id))+'">'+esc(g.title)+'</option>').join("")+'</select></label><label>Progress per week <input id="c143-rate" type="number" min="0.01" step="any"></label><button data-c143="forecast">Calculate</button><p id="c143-result" role="status"></p></section>':"")};
 document.addEventListener("click",e=>{if(!e.target.closest("[data-c143]")||!S)return;const g=(S.goals||[]).find(x=>String(x.id)===$("c143-goal")?.value),rate=Number($("c143-rate")?.value),r=g?c143Forecast(g.target,g.progress,rate):null;const out=$("c143-result");if(out)out.textContent=r?r.remaining+" remaining · "+r.percent+"% complete · "+r.weeks+" weeks at the entered rate.":"Choose a measurable goal and a positive weekly rate."});
+
+/* Private bill risk review using existing bill records. */
+function c144Bills(bills,today){
+ const end=new Date(today+"T12:00:00Z");end.setUTCDate(end.getUTCDate()+7);const horizon=end.toISOString().slice(0,10);
+ const valid=bills.filter(b=>!b.paid&&Number.isFinite(b.amount)&&b.amount>=0);
+ const overdue=valid.filter(b=>b.date&&b.date<today),soon=valid.filter(b=>b.date>=today&&b.date<=horizon),unknown=valid.filter(b=>!b.date);
+ const sum=a=>a.reduce((n,b)=>n+Math.round(b.amount*100),0)/100;
+ return {overdue,soon,unknown,overdueTotal:sum(overdue),soonTotal:sum(soon),total:sum(valid)};
+}
+const c144ExtraBase=c37Extra;
+c37Extra=function(tab){const base=c144ExtraBase(tab);if(tab!=="plan")return base;const r=c144Bills(S.bills||[],date());return base+'<section class="card"><h2>Payment risk review</h2><p>Overdue: '+esc(money(r.overdueTotal))+' · Due within seven days: '+esc(money(r.soonTotal))+' · Total unpaid: '+esc(money(r.total))+'</p><h3>Priority payments</h3>'+cxList([...r.overdue,...r.soon].sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,12),b=>'<div class="list">'+esc(b.title)+'<small class="c34-block">'+esc(money(b.amount))+' · '+esc(b.date)+(b.date<date()?' · Overdue':'')+'</small></div>',"No recorded urgent payments.")+'<p>'+r.unknown.length+' unpaid bills without due dates. Based only on manually recorded bills, not bank balances.</p></section>'};
