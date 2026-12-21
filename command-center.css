@@ -295,3 +295,13 @@ dialog input,dialog select,dialog textarea{box-sizing:border-box;min-width:0;max
 dialog #form>button.primary:last-child{position:sticky;bottom:0;z-index:2;min-height:48px;box-shadow:0 -6px 16px #101216}
 @media(max-width:679px){.c33-hero{padding:16px 12px}.c33-compass{opacity:1;inset:auto}.c33-quick{grid-row:auto}.c33-hero-actions button{flex:1}.c33-home-title h1{font-size:26px}}
 @media(prefers-reduced-motion:reduce){.c60-wave i{animation:none!important}}
+
+/* Living Gold overlay stays transparent to normal app controls. */
+#c60-living{position:fixed;inset:0;z-index:10;pointer-events:none}
+#c60-living-toggle{position:fixed;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:11;min-height:44px;background:#17130e;border:1px solid #b99a58;color:#f5d99d;border-radius:24px;padding:8px 13px;box-shadow:0 4px 18px #0008}
+#c60-living-menu{position:fixed;right:12px;bottom:calc(130px + env(safe-area-inset-bottom));z-index:12;width:min(230px,calc(100vw - 24px));max-height:55dvh;overflow:auto;background:#101216;border:1px solid #b99a58;border-radius:16px;padding:12px;box-shadow:0 12px 36px #0009}
+#c60-living-menu strong{display:block;color:#f5d99d;margin-bottom:8px}
+#c60-living-menu button{display:block;width:100%;margin:5px 0;text-align:left}
+#c60-living[hidden],#c60-living-toggle[hidden],#c60-living-menu[hidden]{display:none!important}
+@media(min-width:1000px){#c60-living-toggle{bottom:20px}#c60-living-menu{bottom:72px}}
+@media print{#c60-living,#c60-living-toggle,#c60-living-menu{display:none!important}}
