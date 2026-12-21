@@ -25,7 +25,7 @@ test("actual backend process: health, authorization, CORS, input validation, pro
  assert.equal((await post("/status",null)).status,400);
  assert.equal((await post("/status",[])).status,400);
  const status=await post("/status");assert.equal(status.headers.get("access-control-allow-origin"),origin);const flags=await status.json();
- assert.equal(flags.release,"3.0");assert.equal(flags.chat,false);assert.equal(flags.bank,false);assert.equal(flags.freeBackup,false);assert.equal(flags.agentNews,false);assert.equal(flags.agentFallback,false);
+ assert.equal(flags.release,"4.0");assert.equal(flags.chat,false);assert.equal(flags.bank,false);assert.equal(flags.freeBackup,false);assert.equal(flags.agentNews,false);assert.equal(flags.agentFallback,false);
  assert.equal(flags.backgroundResearch,false);
  const m=await (await post("/diagnostics/health")).json();assert.ok(m.requests>=5);assert.ok(m.uptimeSeconds>=0);assert.equal(m.pendingResearch,0);
  assert.equal((await post("/diagnostics/health",{},{Authorization:"Bearer invalid"})).status,401);

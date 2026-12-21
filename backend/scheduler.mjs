@@ -15,13 +15,19 @@ export function claimJob(jobs,now=Date.now()){
  j.status="running";j.attempts=(j.attempts||0)+1;j.lease=randomUUID();j.leaseUntil=iso(now+120000);
  return structuredClone(j);
 }
+// Compare only successful public results. Missing from a result set does not imply deletion.
+export function sourceChanges(previous,current){
+ const safe=rows=>new Map((Array.isArray(rows)?rows:[]).filter(s=>s&&typeof s.url==="string"&&typeof s.title==="string").slice(0,10).map(s=>[s.url,s.title]));
+ const old=safe(previous),now=safe(current);
+ return {baseline:previous===null,added:[...now.keys()].filter(u=>!old.has(u)),absent:[...old.keys()].filter(u=>!now.has(u)),retained:[...now.keys()].filter(u=>old.has(u)).length,changed:[...now.keys()].filter(u=>old.has(u)&&old.get(u)!==now.get(u))};
+}
 export function finishJob(jobs,claim,result,now=Date.now()){
  const j=jobs.find(j=>j.id===claim.id&&j.lease===claim.lease&&j.status==="running");
  if(!j)return false;
  delete j.lease;delete j.leaseUntil;
  const safe=(result?.sources||[]).filter(s=>{try{const u=new URL(s.url);return u.protocol==="https:"&&!u.username&&!u.password&&u.href.length<=2000&&typeof s.title==="string"}catch{return false}}).slice(0,10).map(s=>({title:s.title.slice(0,200),url:s.url}));
- const ok=result?.ok===true;
- j.runs=[...(j.runs||[]),{at:iso(now),ok,answer:ok?String(result.answer||"").slice(0,4000):"Public lookup failed",sources:ok?safe:[]}].slice(-10);
+ const ok=result?.ok===true,prior=(j.runs||[]).filter(r=>r.ok).at(-1);
+ j.runs=[...(j.runs||[]),{at:iso(now),ok,answer:ok?String(result.answer||"").slice(0,4000):"Public lookup failed",sources:ok?safe:[],...(ok?{changes:sourceChanges(prior?.sources??null,safe)}:{})}].slice(-10);
  if(ok){const next=nextDue(j,now);j.status=next?"queued":"complete";if(next)j.due=next;j.attempts=0}
  else if(j.attempts>=3){j.status="failed"}
  else{j.status="queued";j.due=iso(now+Math.min(60,5*2**(j.attempts-1))*60000)}

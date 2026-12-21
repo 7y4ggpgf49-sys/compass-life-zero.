@@ -231,6 +231,7 @@ struct CompanionView: View {
                         }.disabled(model.busy)
                     }
                     Section("Compass agent workspace") {
+                        Link("Open private intelligence", destination: URL(string: compassURL.absoluteString + "#intelligence")!)
                         Link("Open Compass Studio", destination: URL(string: compassURL.absoluteString + "#studio")!)
                         Link("Open specialist team", destination: URL(string: compassURL.absoluteString + "#agents")!)
                         Link("Open delegated missions", destination: URL(string: compassURL.absoluteString + "#missions")!)

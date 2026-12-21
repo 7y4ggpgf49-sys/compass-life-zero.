@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _site
-          for file in index.html manifest.webmanifest icon-192.png icon-512.png sw.js core.js integrations.js connectivity.js cloud-sync.js intelligence.js world.js compact.js agent.js independence.js executive.js brain.js operations-plus.js agent-platform.js command-center.js command-center.css mission-studio.js creative-studio.js studio.css; do
+          for file in index.html manifest.webmanifest icon-192.png icon-512.png sw.js core.js integrations.js connectivity.js cloud-sync.js intelligence.js world.js compact.js agent.js independence.js executive.js brain.js operations-plus.js agent-platform.js command-center.js command-center.css mission-studio.js creative-studio.js studio.css intelligence-center.js; do
             test -f "$file"
             if [[ "$file" == *.js ]]; then node --check "$file"; fi
             cp "$file" _site/
@@ -130,6 +130,28 @@ jobs:
               await app.locator('#form button.primary').click();
               await app.waitForFunction(()=>document.getElementById("c35-canvas")?.width===1080);
               console.log("Coordinated handoffs, local creative draft and graphic preview passed");
+              const tomorrow=await app.evaluate(()=>c7DayOffset(date(),1));
+              await app.evaluate(async day=>{S.tasks.push({id:"ci-focus-task",title:"Browser focus test",date:day,done:false});cx().events.push({id:"ci-meeting",title:"Recorded meeting",day,time:"09:00",minutes:30,note:""});await persist();c36Open("plan")},tomorrow);
+              await app.locator('[data-c36="plan"]').click();
+              await app.locator('#modal input[name="day"]').fill(tomorrow);
+              await app.locator('#modal input[name="start"]').fill("09:00");
+              await app.locator('#modal input[name="end"]').fill("11:00");
+              await app.locator('#form button.primary').click();
+              await app.waitForFunction(()=>c36Preview?.slots.some(s=>s.id==="ci-focus-task"&&s.time==="09:30"));
+              if(await app.evaluate(()=>cx().events.some(e=>e.note==="Compass focus task: ci-focus-task")))throw Error("Focus plan changed calendar without approval");
+              await app.locator('[data-c36="applyPlan"]').click();
+              await app.waitForFunction(()=>cx().events.some(e=>e.note==="Compass focus task: ci-focus-task"&&e.time==="09:30"));
+              await app.locator('[data-c36="tab"][data-tab="auto"]').click();
+              await app.locator('[data-c36="rule"]').click();
+              await app.locator('#modal input[name="title"]').fill("Browser automation test");
+              await app.locator('#modal input[name="time"]').fill("00:00");
+              await app.locator('#modal input[name="approve"]').check();
+              await app.locator('#form button.primary').click();
+              await app.waitForFunction(()=>c36().receipts.some(r=>r.title==="Browser automation test"&&r.result==="created"),{},{timeout:35000});
+              await app.locator('[data-c36="tab"][data-tab="system"]').click();
+              await app.locator('[data-c36="verify"]').click();
+              await app.waitForFunction(()=>c36AuditResult?.tasks>=2&&!!c36().lastVerification);
+              console.log("Approved focus plan, local autopilot and encrypted readback passed");
               await app.evaluate(()=>go("assistant"));
               await app.locator("#chat-input").fill("Remember my favorite color is gold");
               await app.locator("#chat-form button").click();

@@ -29,3 +29,6 @@ After companion authentication, open the specialist team, delegated missions, cl
 ## 1.3 companion
 
 The companion includes an App Intent for opening the protected app from Siri and Shortcuts, the existing small and lock-screen widgets plus a medium home widget, and a direct link to the web Studio. Device authentication remains mandatory for private companion data. The web Studio has separate vault protection. Existing HealthKit manual export and native local notifications remain read-only/permission-gated. CarPlay is not claimed: compatible app categories and entitlement approval must be assessed with Apple, and any in-car interface would need safe hands-free-only interaction. No CarPlay entitlement or automatic background recording is enabled. Install requires signing and device testing.
+
+## 1.4 companion
+The authenticated companion opens the browser intelligence workspace through the #intelligence deep link. Siri and existing widgets still open the protected companion. Browser vault and native authentication are separate. No new entitlements, background mic use, continuous HealthKit data transfer or CarPlay support are claimed. Requires building, signing and physical-device verification for installation.

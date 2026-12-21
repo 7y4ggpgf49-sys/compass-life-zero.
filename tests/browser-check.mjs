@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 const root=new URL("../",import.meta.url);
 const read=p=>readFileSync(new URL(p,root),"utf8");
-const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js","brain.js","operations-plus.js","agent-platform.js","command-center.js","mission-studio.js","creative-studio.js"];
+const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js","brain.js","operations-plus.js","agent-platform.js","command-center.js","mission-studio.js","creative-studio.js","intelligence-center.js"];
 for(const p of scripts)assert.ok(html.includes('src="'+p+'"'),p);
 assert.ok(html.includes('src="core.js"')&&html.includes("Content-Security-Policy")&&!/<script>/.test(html));
 const combined=[body,...scripts.map(read)].join("\n");
@@ -538,3 +538,42 @@ return (async()=>{
 `)();
 for(const [name,passed] of studioTests){assert.ok(passed,name);console.log("PASS",name)}
 assert.ok(html.includes('href="studio.css"')&&read("sw.js").includes("'./studio.css'")&&read("sw.js").includes("'./creative-studio.js'"),"offline studio assets");
+
+// Compass 4.0: verified local decision support, execution and encrypted recovery.
+const intelligenceTests=await new Function(stub+combined+String.raw`
+return(async()=>{
+ const out=[],today=date(),day=c7DayOffset(today,1);S=init();salt=crypto.getRandomValues(new Uint8Array(16));key=await derive("intelligence-test-passphrase",salt);c7Expected=null;c7Conflict=false;
+ S.tasks.push({id:"t1",title:"Project edits",date:day,done:false},{id:"t2",title:"File paperwork",date:today,done:false},{id:"t3",title:"Long appointment",date:day,done:false},{id:"t4",title:"Future task",date:c7DayOffset(day,1),done:false});
+ S.goals.push({id:"g1",title:"Deliver project",target:5,progress:1,date:day});
+ cx().events.push({id:"e1",title:"Existing meeting",day,time:"09:30",minutes:60,note:""});
+ const x=c36();x.meta.push({id:"t1",priority:3,minutes:30,goal:"g1"},{id:"t2",priority:3,minutes:30,goal:""},{id:"t3",priority:2,minutes:240,goal:""});
+ const rank=c36Rank(S.tasks,S.goals,x.meta,today);
+ out.push(["private reasoning ranks by due date, explicit priority and goal",rank[0].id==="t2"&&rank.find(r=>r.id==="t1").goal==="Deliver project"&&rank.find(r=>r.id==="t4").estimated]);
+ const p=c36Plan(S,x,day,"09:00","11:00");out.push(["focus plan avoids existing calendar events and excludes future tasks",p.slots.length===2&&p.slots[0].time==="09:00"&&p.slots[1].time==="10:30"&&p.unplaced.some(t=>t.id==="t3")&&!p.unplaced.some(t=>t.id==="t4")]);
+ const original=JSON.stringify(cx().events);out.push(["planning does not mutate calendar before approval",cx().events.length===1&&JSON.stringify(cx().events)===original]);
+ cx().events.push({id:"e2",title:"New conflict",day,time:"09:00",minutes:30,note:""});let stale=false;try{c36CommitPlan(S,p,x)}catch{stale=true}cx().events.pop();
+ out.push(["approval rejects stale calendar preview",stale&&cx().events.length===1]);
+ await persist();const count=await c36Change(a=>c36CommitPlan(S,p,a));
+ out.push(["approved calendar blocks are real and subsequent plans don't repeat tasks",count===2&&cx().events.length===3&&c36Plan(S,x,day,"09:00","11:00").slots.length===0]);
+ await command("brief me");out.push(["local briefing uses recorded tasks and goals",S.chat.at(-1).text.includes("File paperwork")&&S.chat.at(-1).text.includes("Deliver project")]);
+ await c36Change(a=>a.lessons.push({id:"lesson1",topic:"Focus schedule",text:"Work in thirty-minute blocks",day:today}));await command("recall about focus schedule");
+ out.push(["explicit lesson is retrieved by local command",S.chat.at(-1).text.includes("thirty-minute blocks")&&c36Recall("nonexistent",S,c36()).length===0]);
+ const rule=c36Rule("Review invoices","daily",today,"00:00");await c36Change(a=>a.rules.push(rule));const r=await c36Change(a=>c36RunRule(a,S.tasks,rule.id,today,c31Clock()));
+ out.push(["approved autopilot creates one actual task and receipt",r.result==="created"&&S.tasks.some(t=>t.id===r.task)&&c36().receipts.at(-1).rule===rule.id&&c36RunRule(c36(),S.tasks,rule.id,today,c31Clock())===null]);
+ const other=c36Rule("Review invoices","weekly",today,"00:00");await c36Change(a=>a.rules.push(other));const dup=await c36Change(a=>c36RunRule(a,S.tasks,other.id,today,c31Clock()));
+ out.push(["autopilot skips duplicate task and records why",dup.result==="duplicate"&&S.tasks.filter(t=>t.title==="Review invoices").length===1]);
+ const src=(url,title,snippet)=>({url,title,snippet,provider:"Test"}),a={sources:[src("https://a.example/one","First","old"),src("https://b.example/two","Old","")]},b={sources:[src("https://a.example/one","First","new"),src("https://a.example/three","New",""),src("javascript:bad","Unsafe","")]};const diff=c36Diff(a,b);
+ out.push(["research comparison detects new, absent and changed safe source URLs",diff.added.length===1&&diff.missing.length===1&&diff.changed.length===1&&diff.retained.length===1]);
+ const scenario=c36CashScenario([{id:"b1",title:"Bill",date:today,amount:40.15,paid:false},{id:"b2",title:"Paid",date:day,amount:100,paid:true},{id:"b3",title:"Future",date:c7DayOffset(day,1),amount:200,paid:false}],today,day,100,50,25.10,20);
+ out.push(["cash scenario includes only unpaid due bills and uses cents",scenario.obligations===40.15&&scenario.closing===84.75&&scenario.afterReserve===64.75]);
+ out.push(["device-only voice selection refuses nonlocal fallback",!c36CanSpeak([{lang:"en-US",localService:false}],true)&&c36CanSpeak([{lang:"en-US",localService:true}],true)&&c36P95([1,2,3,4,5])===5]);
+ await persist();const raw=localStorage.getItem(K),envelope=JSON.parse(raw),restored=JSON.parse(D.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb(envelope.iv)},key,unb(envelope.data))));
+ out.push(["new data survives encrypted save and schema validation",czVaultValid(restored)&&restored.compass.intelligence4.lessons[0].text.includes("thirty-minute")&&restored.compass.intelligence4.receipts.length===2&&!raw.includes("Review invoices")]);
+ const damaged=structuredClone(restored);damaged.compass.intelligence4.rules[0].repeat="hourly";out.push(["corrupted automation backup refuses invalid recurrence",!czVaultValid(damaged)]);
+ localStorage.setItem(c7BackupKey,JSON.stringify({day:today,raw}));const audit=await c36Verify();out.push(["authenticated readback verifies saved vault and checkpoint",audit.tasks===S.tasks.length&&audit.events===3&&audit.checkpoint==="Decrypted and validated"&&!!c36().lastVerification]);
+ for(const [id] of c36Sections){c36Tab=id;out.push(["intelligence renders "+id,c36Panel().length>100])}
+ return out;
+})();
+`)();
+for(const [name,passed] of intelligenceTests){assert.ok(passed,name);console.log("PASS",name)}
+assert.ok(read("sw.js").includes("'./intelligence-center.js'")&&read("sw.js").includes("c.match(e.request)"),"versioned offline shell");
