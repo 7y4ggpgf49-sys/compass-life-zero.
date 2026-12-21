@@ -197,3 +197,17 @@ document.addEventListener('click',async e=>{
  if(b.dataset.c75==='brief'){const d=c75Brief();const msg='You have '+d.due.length+' due or overdue tasks and '+d.active.length+' unfinished measurable goals. '+(d.due.length?'Start with '+d.due[0].title+'.':'No scheduled tasks are due.');return c23LocalReply('Daily briefing',msg)}
  if(b.dataset.c75==='health'){b.disabled=true;try{const r=await fetch(new URL('./vendor/kokoro/engine.mjs',document.baseURI),{method:'HEAD',cache:'no-store'});c75Health=r.ok&&/javascript|ecmascript/i.test(r.headers.get('content-type')||'')?'Local neural module reachable. Playback not tested.':'Neural asset unavailable or unexpected content type: '+r.status}catch(err){c75Health='Asset check failed: '+String(err.message).slice(0,150)}finally{if(S===st)render()}}
 });
+
+/* Local weekly planning and measurable goal accountability. */
+function c140Review(tasks,goals,today){
+ const end=new Date(today+"T12:00:00Z");end.setUTCDate(end.getUTCDate()+7);const horizon=end.toISOString().slice(0,10);
+ const pending=tasks.filter(t=>!t.done),overdue=pending.filter(t=>t.date&&t.date<today),upcoming=pending.filter(t=>t.date>=today&&t.date<horizon);
+ const measurable=goals.filter(g=>Number.isFinite(g.target)&&g.target>0&&Number.isFinite(g.progress));
+ return {overdue,upcoming,unscheduled:pending.filter(t=>!t.date),measurable:measurable.map(g=>({title:g.title,percent:Math.round(g.progress/g.target*100),remaining:Math.max(0,g.target-g.progress)})),scheduledDone:tasks.filter(t=>t.done&&t.date>=today&&t.date<horizon).length};
+}
+function c140PlanPanel(){
+ const r=c140Review(S.tasks||[],S.goals||[],date());
+ return '<section class="card"><h2>Seven-day planning review</h2><p>'+r.overdue.length+' overdue · '+r.upcoming.length+' upcoming · '+r.unscheduled.length+' unscheduled</p><h3>Prioritize overdue work</h3>'+cxList(r.overdue.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,8),t=>'<div class="list">'+esc(t.title)+'<small class="c34-block">'+esc(t.date)+'</small></div>',"No overdue work.")+'<h3>Upcoming deadlines</h3>'+cxList(r.upcoming.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,8),t=>'<div class="list">'+esc(t.title)+'<small class="c34-block">'+esc(t.date)+'</small></div>',"No upcoming deadlines.")+'<h3>Measurable goals</h3>'+cxList(r.measurable.slice(0,8),g=>'<div class="list">'+esc(g.title)+'<small class="c34-block">'+g.percent+'% · '+g.remaining+' remaining</small></div>',"No measurable goals.")+'<p>Review only. No deadlines or progress records are changed.</p></section>';
+}
+const c140ExtraBase=c37Extra;
+c37Extra=function(tab){return c140ExtraBase(tab)+(tab==="plan"?c140PlanPanel():"")};
