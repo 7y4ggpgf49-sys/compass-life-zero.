@@ -318,10 +318,15 @@ ciQuestions.push(
  ['setupRoutine','Routines','Name one daily routine to add, or say skip.','setup',()=>cx().routines.length>0],
  ['setupPriority','Tasks','Name one priority task to add for today, or say skip.','setup',()=>S.tasks.some(t=>!t.done)]
 );
+ciQuestions.push(
+ ['setupLearning','Learning','Name a learning task to add for today, or say skip.','setup',()=>S.tasks.some(t=>t.title.startsWith('Learn: '))],
+ ['setupProject','Projects','Name a project task to add for today, or say skip.','setup',()=>S.tasks.some(t=>t.title.startsWith('Project: '))],
+ ['setupFitness','Fitness','Name a fitness routine to add, or say skip.','setup',()=>cx().routines.some(r=>r.area==='Fitness')]
+);
 function ciSetupApply(id,value){
  const t=value.trim().toLowerCase();
  if(id==='setupMorning'||id==='setupEvening'){
- if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(t))return 'Use 24-hour time such as 07:30, or say skip.';
+ if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(t))return 'Use 24-hour time such as 07:30, or say skip.';
  const k=id==='setupMorning'?'morning':'evening', fallback=k==='morning'?'07:00':'20:00';
  if(cz().auto[k]!==fallback)return 'An existing time is configured. Change it in Automation settings or say skip.';
  cz().auto[k]=t;
@@ -334,6 +339,11 @@ function ciSetupApply(id,value){
  if(value.length>160)return 'Use a title of 160 characters or fewer.';
  const rows=id==='setupRoutine'?cx().routines:S.tasks;
  if(!rows.some(v=>v.title.trim().toLowerCase()===t))rows.push(id==='setupRoutine'?{id:uid(),title:value,area:'Discipline',time:'',days:[]}:{id:uid(),title:value,date:date(),done:false});
+ }else if(['setupLearning','setupProject','setupFitness'].includes(id)){
+ if(value.length>150)return 'Use a shorter title or say skip.';
+ const routine=id==='setupFitness',title=routine?value:(id==='setupLearning'?'Learn: ':'Project: ')+value;
+ const rows=routine?cx().routines:S.tasks;
+ if(!rows.some(v=>String(v.title).toLowerCase()===title.toLowerCase()))rows.push(routine?{id:uid(),title,area:'Fitness',time:'',days:[]}:{id:uid(),title,date:date(),done:false});
  }else return 'Unknown setup question.';
  return null;
 }
