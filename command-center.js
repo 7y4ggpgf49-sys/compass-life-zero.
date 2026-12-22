@@ -99,6 +99,25 @@ document.addEventListener("click",async e=>{
  const reduced=()=>!!motionQuery?.matches;
  const visible=()=>!document.hidden&&!document.querySelector("dialog[open]");
  function target(el){if(!el||stopped||!visible())return;const r=el.getBoundingClientRect();tx=Math.max(55,Math.min(innerWidth-55,r.left+r.width/2));ty=Math.max(100,Math.min(innerHeight-105,r.top+r.height/2-45));followUntil=performance.now()+2400}
+ let speechState=null,speechSeen=null,speechOwner=null,speechMask=null,speechDots=[],speechKey="",speechDrag=false,speechPoint=null;
+ function particleSpeech(t,w,h){
+ if(!S){speechState=null;speechSeen=null;speechOwner=null;speechDots=[];speechKey="";return false}
+ const last=S.chat?.[S.chat.length-1];
+ if(speechOwner!==S){speechOwner=S;speechSeen=last;speechState=null}
+ if(last!==speechSeen){speechSeen=last;if(last?.role==="compass"&&last.text){const words=String(last.text).trim().split(/\s+/),pages=[];let part="";for(const word of words){if(part.length+word.length>125&&part){pages.push(part);part=""}part+=(part?" ":"")+word}if(part)pages.push(part);speechState={pages,start:t};speechKey=""}else speechState=null}
+ if(!speechState)return false;
+ const elapsed=t-speechState.start,index=Math.floor(elapsed/6500);if(index>=speechState.pages.length){speechState=null;return false}
+ const bw=Math.min(w-24,340),bh=154,px=Math.max(bw/2+8,Math.min(w-bw/2-8,speechPoint?.x??w/2)),py=Math.max(bh/2+12,Math.min(h-bh/2-12,speechPoint?.y??h*.38));
+ const key=index+":"+bw+":"+speechState.pages[index];if(key!==speechKey){
+ speechKey=key;speechMask=speechMask||document.createElement("canvas");speechMask.width=Math.round(bw);speechMask.height=bh;const m=speechMask.getContext("2d");if(!m)return false;
+ m.fillStyle="#fff";m.font="bold 16px sans-serif";m.textAlign="center";let lines=[],line="";for(const word of speechState.pages[index].split(" ")){if(m.measureText(line+" "+word).width>bw-32&&line){lines.push(line);line=""}line+=(line?" ":"")+word}if(line)lines.push(line);
+ lines.forEach((v,i)=>m.fillText(v,bw/2,bh/2-(lines.length-1)*10+i*20));
+ const pixels=m.getImageData(0,0,speechMask.width,bh).data,targets=[];for(let yy=0;yy<bh;yy+=2)for(let xx=0;xx<speechMask.width;xx+=2)if(pixels[(yy*speechMask.width+xx)*4+3]>100)targets.push([xx-bw/2,yy-bh/2]);
+ for(let i=0;i<180;i++){const a=i*Math.PI*2/180;targets.push([Math.cos(a)*(bw/2-3),Math.sin(a)*(bh/2-3)])}
+ speechDots=targets.map(([dx,dy],i)=>({dx,dy,x:speechDots[i]?.x??swarm[i%Math.max(1,swarm.length)]?.x??Math.random()*w,y:speechDots[i]?.y??swarm[i%Math.max(1,swarm.length)]?.y??Math.random()*h}));
+ }
+ const fade=Math.min(1,(elapsed%6500)/350,(6500-elapsed%6500)/450);ctx.globalCompositeOperation="lighter";for(let i=0;i<speechDots.length;i++){const p=speechDots[i];p.x+=(px+p.dx-p.x)*(reduced()?1:.16);p.y+=(py+p.dy-p.y)*(reduced()?1:.16);ctx.globalAlpha=fade*(.65+.25*Math.sin(i+t*.003)**2);ctx.fillStyle=i%7===0?"#fff5c5":"#e6b65b";ctx.beginPath();ctx.arc(p.x,p.y,.9,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";return true
+ }
  function draw(t){
  frame=requestAnimationFrame(draw);if(!canvas)return;
  const show=visible();if(canvas.hidden!==(!show||stopped))canvas.hidden=!show||stopped;if(button.hidden!==(!show||!S))button.hidden=!show||!S;if(!show||stopped){menu.hidden=true;return}
@@ -128,6 +147,7 @@ document.addEventListener("click",async e=>{
  ctx.globalAlpha=(attract?.55:.26)+.25*Math.sin(p.seed+phase*2)**2;ctx.fillStyle=i%11===0?"#fff2b0":i%3===0?"#ffc45b":"#b87522";ctx.beginPath();ctx.arc(p.x,p.y,p.size*(active?1.3:1),0,Math.PI*2);ctx.fill();
  }
  ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+ if(graphics!=="off")particleSpeech(t,w,h);
 
  }
  let replay=false;
@@ -157,8 +177,8 @@ document.addEventListener("click",async e=>{
  if(!busy){tap=effect;tx=effect.x;ty=effect.y;setTimeout(()=>{if(tap===effect)tap=null},700)}
  }else if(e.clientX||e.clientY){tx=e.clientX;ty=e.clientY;followUntil=performance.now()+1800}
  },true);
- document.addEventListener("pointerdown",e=>{if(!stopped&&visible()&&Math.hypot(e.clientX-x,e.clientY-y)<24&&!e.target.closest("button,input,a,textarea,select")){drag=true;tx=e.clientX;ty=e.clientY}}, {passive:true});
- document.addEventListener("pointermove",e=>{if(drag){tx=e.clientX;ty=e.clientY}}, {passive:true});document.addEventListener("pointerup",()=>{if(drag){drag=false;followUntil=performance.now()+900}},{passive:true});document.addEventListener("pointercancel",()=>{drag=false},{passive:true});
+ document.addEventListener("pointerdown",e=>{if(speechState&&!e.target.closest("button,input,a,textarea,select")&&Math.abs(e.clientX-(speechPoint?.x??innerWidth/2))<Math.min(innerWidth-24,340)/2&&Math.abs(e.clientY-(speechPoint?.y??innerHeight*.38))<77){speechDrag=true;return}if(!stopped&&visible()&&Math.hypot(e.clientX-x,e.clientY-y)<24&&!e.target.closest("button,input,a,textarea,select")){drag=true;tx=e.clientX;ty=e.clientY}}, {passive:true});
+ document.addEventListener("pointermove",e=>{if(speechDrag){speechPoint={x:e.clientX,y:e.clientY};return}if(drag){tx=e.clientX;ty=e.clientY}}, {passive:true});document.addEventListener("pointerup",()=>{speechDrag=false;if(drag){drag=false;followUntil=performance.now()+900}},{passive:true});document.addEventListener("pointercancel",()=>{drag=false;speechDrag=false},{passive:true});
  const root=document.getElementById("main");if(root)new MutationObserver(()=>{if(!stopped&&visible()){/* Keep idle particles dispersed on automatic renders. */}}).observe(root,{childList:true});
  const base=command;
  command=async function(input){
