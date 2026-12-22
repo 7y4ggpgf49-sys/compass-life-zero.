@@ -249,6 +249,8 @@ document.addEventListener("change",e=>{
  case "settings":title="System diagnostics";html='<div class="v80-line">Network: '+(navigator.onLine?"Online":"Offline")+'</div><div class="v80-line">Vault: unlocked</div><div class="v80-line">Voice: '+(cvActive?"Active":"Inactive")+'</div><div class="v80-line">Service worker: '+(navigator.serviceWorker?.controller?"Controlling page":"Not controlling page")+'</div>';break;
  default:return;
  }
+ const shortcuts={home:[["planner","Today"],["goals","Priorities"]],agents:[["automation","Automations"],["assistant","AI chat"]],planner:[["goals","Tasks"],["automation","Reminders"]],money:[["insights","Reports"],["goals","Targets"]],healthplus:[["log","Daily log"],["insights","Trends"]],goals:[["progression","Achievements"],["planner","Schedule"]],progression:[["goals","Goals"]],memory:[["assistant","Ask Compass"],["profile","Profile"]],studio:[["assistant","Create with AI"],["lifeplus","Projects"]],more:[["settings","Settings"]],profile:[["lifeplus","Life management"],["goals","Goals"]],lifeplus:[["profile","Profile"]],settings:[["imports","Backups"],["alerts","Alerts"]]};
+ const links=shortcuts[page]||[];html+='<div class="v82-shortcuts">'+links.map(([p,l])=>btn(p,l)).join("")+'</div>';
  const panel=document.createElement("section");panel.className="v80-visual";panel.innerHTML='<h2>'+e(title)+'</h2>'+html;const heading=root.querySelector("h1");if(heading)heading.after(panel);else root.prepend(panel);
  panel.addEventListener("click",ev=>{const b=ev.target.closest("[data-v80-memory]");if(!b||!S)return;const m=(cx().memories||[]).find(v=>String(v.id)===b.dataset.v80Memory);const out=panel.querySelector(".v80-memory-detail");if(out)out.textContent=m?.text||""});
  }
