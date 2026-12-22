@@ -116,9 +116,9 @@ document.addEventListener("click",async e=>{
  const cx=tap?.x??tx,cy=tap?.y??ty,radius=Math.min(w,h)*.14;
  ctx.globalCompositeOperation="lighter";
  for(let i=0;i<count;i++){
- const p=swarm[i],r=p.r*radius,angle=p.group*Math.PI*2/5+p.r*7+phase*(active?2.1:1.1)*(1.4-p.r);
+ const p=swarm[i],r=radius*(.72+.28*p.r),angle=p.seed+phase*(active?2.1:1.1)*(1.25-.25*p.r);
  const gx=attract?cx+Math.cos(angle)*r:w*(.5+.47*Math.sin(p.seed+phase*.12+p.r*11));
- const gy=attract?cy+Math.sin(angle)*r*.78:h*(.5+.47*Math.cos(p.seed*2+phase*.09+p.r*7));
+ const gy=attract?cy+Math.sin(angle)*r:h*(.5+.47*Math.cos(p.seed*2+phase*.09+p.r*7));
  if(rm){p.x=gx;p.y=gy}else{const force=attract?.095:.008,damp=attract?.72:.92;p.vx=(p.vx+(gx-p.x)*force*dt)*Math.pow(damp,dt);p.vy=(p.vy+(gy-p.y)*force*dt)*Math.pow(damp,dt);p.x=Math.max(2,Math.min(w-2,p.x+p.vx*dt));p.y=Math.max(2,Math.min(h-2,p.y+p.vy*dt))}
  ctx.globalAlpha=(attract?.55:.26)+.25*Math.sin(p.seed+phase*2)**2;ctx.fillStyle=i%11===0?"#fff2b0":i%3===0?"#ffc45b":"#b87522";ctx.beginPath();ctx.arc(p.x,p.y,p.size*(active?1.3:1),0,Math.PI*2);ctx.fill();
  }
