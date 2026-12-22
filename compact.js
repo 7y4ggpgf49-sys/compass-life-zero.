@@ -150,3 +150,16 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-c15]");if(
 const c15OldVoiceStatus=cvStatus;cvStatus=function(t){c15OldVoiceStatus(t);const b=$("c15-voice-toggle");if(b){b.textContent=cvActive?"Stop voice":"Start voice";b.dataset.cv=cvActive?"stop":"listen";b.setAttribute("aria-label",b.textContent)}};
 
 document.addEventListener("click",e=>{const b=e.target.closest("[data-c15-jump]");if(S&&b)c15OpenSection(b.dataset.c15Jump,b.dataset.c15Section)});
+
+/* Fullscreen conversation overlay, including iOS standalone browsers. */
+(function(){
+ let expanded=false;
+ const style=document.createElement("style");
+ style.textContent="#main.c15-full-chat{position:fixed!important;inset:0!important;z-index:8!important;max-width:none!important;width:100%!important;height:100dvh!important;margin:0!important;padding:calc(10px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom))!important;background:var(--bg);display:flex!important;flex-direction:column;overflow:hidden;box-sizing:border-box}#main.c15-full-chat .c15-chat-title{flex:none}#main.c15-full-chat .c15-chat-shell{display:flex!important;flex-direction:column;flex:1;min-height:0;height:auto!important;max-height:none!important}#main.c15-full-chat .c15-messages{flex:1;min-height:0;height:auto!important;max-height:none!important;overflow-y:auto}#main.c15-full-chat .c15-composer{flex:none}#main.c15-full-chat .c15-chat-shortcuts,#main.c15-full-chat #c15-assistant-tools,#main.c15-full-chat .c15-chat-title [data-c15=assistantTools]{display:none!important}#main.c15-full-chat>.c15-pending{max-height:20vh;overflow:auto}";
+ document.head.appendChild(style);
+ function sync(){const root=document.getElementById("main");if(!root)return;const title=root.querySelector(".c15-chat-title");if(!title||page!=="assistant"||c15AssistantMode!=="chat"||!S)expanded=false;root.classList.toggle("c15-full-chat",expanded);if(!title)return;let b=title.querySelector("[data-full-chat]");if(!b){b=document.createElement("button");b.type="button";b.className="small";b.dataset.fullChat="1";title.appendChild(b)}b.textContent=expanded?"Exit fullscreen":"Fullscreen";b.setAttribute("aria-pressed",String(expanded));b.hidden=c15AssistantMode!=="chat";}
+ const previous=render;render=function(){previous.apply(this,arguments);sync()};
+ document.addEventListener("click",e=>{if(!e.target.closest("[data-full-chat]")||!S)return;expanded=!expanded;sync();const log=document.getElementById("c15-messages");if(log)log.scrollTop=log.scrollHeight});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&expanded){expanded=false;sync()}});
+ document.getElementById("locknow")?.addEventListener("click",()=>{expanded=false;sync()});
+})();
