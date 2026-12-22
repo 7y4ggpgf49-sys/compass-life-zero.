@@ -309,6 +309,34 @@ const ciQuestions=[
  ["shoppingPreference","Lifestyle","What shopping priorities should Compass consider?","profile"],
  ["socialRoutine","Relationships","How often would you like to make time for friends or family?","profile"]
 ];
+// Guided setup: apply only validated, explicitly requested settings.
+ciQuestions.push(
+ ['setupMorning','Automation','What time should your morning briefing run? Use 24-hour HH:MM or say skip.','setup',()=>cz().auto.morning!=='07:00'],
+ ['setupEvening','Automation','What time should your evening review run? Use 24-hour HH:MM or say skip.','setup',()=>cz().auto.evening!=='20:00'],
+ ['setupWeekly','Automation','Which day should your weekly review run? Say a weekday or skip.','setup',()=>cz().auto.weekly!=='Sunday'],
+ ['setupVoice','Voice','Choose a speaking style: Friday, warm, calm or crisp.','setup',()=>!!cx().voiceStyle],
+ ['setupRoutine','Routines','Name one daily routine to add, or say skip.','setup',()=>cx().routines.length>0],
+ ['setupPriority','Tasks','Name one priority task to add for today, or say skip.','setup',()=>S.tasks.some(t=>!t.done)]
+);
+function ciSetupApply(id,value){
+ const t=value.trim().toLowerCase();
+ if(id==='setupMorning'||id==='setupEvening'){
+ if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(t))return 'Use 24-hour time such as 07:30, or say skip.';
+ const k=id==='setupMorning'?'morning':'evening', fallback=k==='morning'?'07:00':'20:00';
+ if(cz().auto[k]!==fallback)return 'An existing time is configured. Change it in Automation settings or say skip.';
+ cz().auto[k]=t;
+ }else if(id==='setupWeekly'){
+ const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];const d=days.find(v=>v.toLowerCase()===t);
+ if(!d)return 'Say a weekday or skip.';if(cz().auto.weekly!=='Sunday')return 'A weekly review day already exists. Change it in settings or say skip.';cz().auto.weekly=d;
+ }else if(id==='setupVoice'){
+ if(!['friday','warm','calm','crisp'].includes(t))return 'Choose Friday, warm, calm or crisp.';if(cx().voiceStyle)return 'A voice style is already configured. Change it in Settings or say skip.';cx().voiceStyle=t;
+ }else if(id==='setupRoutine'||id==='setupPriority'){
+ if(value.length>160)return 'Use a title of 160 characters or fewer.';
+ const rows=id==='setupRoutine'?cx().routines:S.tasks;
+ if(!rows.some(v=>v.title.trim().toLowerCase()===t))rows.push(id==='setupRoutine'?{id:uid(),title:value,area:'Discipline',time:'',days:[]}:{id:uid(),title:value,date:date(),done:false});
+ }else return 'Unknown setup question.';
+ return null;
+}
 function ci(){return cx().interview??={answers:{},skipped:[],active:false,current:null}}
 function ciKnown(q){return Boolean(q[4]?.())}
 function ciStatus(q){const x=ci();if(Object.hasOwn(x.answers,q[0]))return 'answered';if(x.skipped.includes(q[0]))return 'skipped';return ciKnown(q)?'already recorded':'unanswered'}
@@ -316,7 +344,7 @@ function ciNext(){return ciQuestions.find(q=>ciStatus(q)==='unanswered')||null}
 function ciAsk(){const x=ci();let q=ciQuestions.find(a=>a[0]===x.current&&ciStatus(a)==='unanswered')||ciNext();x.current=q?.[0]||null;x.active=!!q;return q?q[2]:'Your current profile interview is complete. You can revisit skipped questions or update answers in your profile.'}
 function ciCount(){return ciQuestions.filter(q=>['answered','already recorded'].includes(ciStatus(q))).length}
 function ciNumber(raw){const t=raw.toLowerCase().trim().replace(/\b(?:ounces?|oz|grams?|g|per day|daily)\b/g,'').trim();if(/^\d+(?:\.\d+)?$/.test(t))return Number(t);const small={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};let v=0;for(let word of t.replace(/-/g,' ').split(/\s+/)){if(word==='and')continue;if(word==='hundred'){if(!v)return NaN;v*=100}else if(Object.hasOwn(small,word))v+=small[word];else return NaN}return v}
-function ciRecord(q,raw){let x=ci(),value=raw.trim().slice(0,1000);if(!value)return 'Please answer or say skip.';if(q[3]!=='profile'){let n=ciNumber(value),max=q[3]==='water'?400:500;if(!Number.isFinite(n)||n<1||n>max)return 'Please give a valid number between 1 and '+max+', or say skip.';S.settings[q[3]]=n;cx().targetSet??={};cx().targetSet[q[3]]=true;value=String(n)}x.answers[q[0]]={value,updated:new Date().toISOString()};x.skipped=x.skipped.filter(k=>k!==q[0]);x.current=null;return null}
+function ciRecord(q,raw){let x=ci(),value=raw.trim().slice(0,1000);if(!value)return 'Please answer or say skip.';if(q[3]==='setup'){const error=ciSetupApply(q[0],value);if(error)return error}else if(q[3]!=='profile'){let n=ciNumber(value),max=q[3]==='water'?400:500;if(!Number.isFinite(n)||n<1||n>max)return 'Please give a valid number between 1 and '+max+', or say skip.';S.settings[q[3]]=n;cx().targetSet??={};cx().targetSet[q[3]]=true;value=String(n)}x.answers[q[0]]={value,updated:new Date().toISOString()};x.skipped=x.skipped.filter(k=>k!==q[0]);x.current=null;return null}
 function ciProfile(){const x=ci(),count=ciCount(),q=ciQuestions.find(a=>a[0]===x.current);return cxHead('GET TO KNOW ZERO','Your profile','A guided, optional voice interview. Answers stay in your encrypted vault. Browser speech may send audio to its provider; avoid sensitive details.')+'<div class="card hero"><p class="eyebrow">PROFILE PROGRESS</p><div class="metric">'+count+' / '+ciQuestions.length+'</div><div class="bar"><i style="width:'+count/ciQuestions.length*100+'%"></i></div><small>'+x.skipped.length+' skipped · '+ciQuestions.filter(a=>ciStatus(a)==='unanswered').length+' remaining</small><p>'+esc(x.active&&q?q[2]:'Start or resume whenever you choose.')+'</p><button class="primary" data-ci="start">Start / resume interview</button> <button class="small" data-ci="pause">Pause</button></div>'+cvControls()+'<div class="card"><h2>Profile answers</h2>'+ciQuestions.map(a=>{const st=ciStatus(a),ans=x.answers[a[0]];return '<div class="list"><h3>'+esc(a[1])+'</h3><small>'+esc(a[2])+'</small><p>'+esc(ans?ans.value:st)+'</p>'+(st==='already recorded'?'':'<button class="small" data-ci="revisit" data-id="'+a[0]+'">'+(ans?'Update by voice':'Answer by voice')+'</button>')+(ans?'<button class="small" data-ci="forget" data-id="'+a[0]+'">Remove answer</button>':'')+'</div>'}).join('')+'</div><div class="card"><h2>Private financial and health records</h2><p>Use the appropriate manual forms for sensitive figures, medical records or personal identifiers. Never say passwords, PINs, bank credentials or other secrets.</p><button data-page="money">Financial settings</button> <button data-page="settings">Personal targets</button></div>'}
 function ciRoleIntro(mode){return ({Friend:'Here’s your update. ',CFO:'Recorded figures and actions: ',Coach:'Focus on the next action. ',Assistant:'',Mentor:'Review your direction. '})[mode]||''}
 function ciAdaptive(raw){const t=raw.toLowerCase();if(/\b(money|budget|bank|bill|bills|spend|spent|paid|payday|income|debt|savings|balance|expense|purchase|cash)\b/.test(t))return 'CFO';if(/\b(stress|sad|lonely|upset|grief|overwhelmed|anxious|relationship|feel|feeling)\b/.test(t))return 'Friend';if(/\b(faith|scripture|prayer|values|purpose|principles|reflection)\b/.test(t))return 'Mentor';if(/\b(workout|training|fitness|boxing|routine|routines|habit|goal|goals|protein|water|smoked)\b/.test(t))return 'Coach';return 'Assistant'}
