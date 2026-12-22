@@ -98,7 +98,7 @@ document.addEventListener("click",async e=>{
  const motionQuery=typeof matchMedia==="function"?matchMedia("(prefers-reduced-motion: reduce)"):null;
  const reduced=()=>!!motionQuery?.matches;
  const visible=()=>!document.hidden&&!document.querySelector("dialog[open]");
- function target(el){if(!el||stopped||!visible())return;const r=el.getBoundingClientRect();tx=Math.max(55,Math.min(innerWidth-55,r.left+r.width/2));ty=Math.max(100,Math.min(innerHeight-105,r.top+r.height/2-45));followUntil=performance.now()+1800}
+ function target(el){if(!el||stopped||!visible())return;const r=el.getBoundingClientRect();tx=Math.max(55,Math.min(innerWidth-55,r.left+r.width/2));ty=Math.max(100,Math.min(innerHeight-105,r.top+r.height/2-45));followUntil=performance.now()+2400}
  function draw(t){
  frame=requestAnimationFrame(draw);if(!canvas)return;
  const show=visible();if(canvas.hidden!==(!show||stopped))canvas.hidden=!show||stopped;if(button.hidden!==(!show||!S))button.hidden=!show||!S;if(!show||stopped){menu.hidden=true;return}
@@ -116,10 +116,15 @@ document.addEventListener("click",async e=>{
  const cx=tap?.x??tx,cy=tap?.y??ty,radius=Math.min(w,h)*.14;
  ctx.globalCompositeOperation="lighter";
  for(let i=0;i<count;i++){
- const p=swarm[i],r=radius*(.72+.28*p.r),angle=p.seed+phase*(active?2.1:1.1)*(1.25-.25*p.r);
+ const p=swarm[i],r=p.r*radius,angle=p.group*Math.PI*2/5+p.r*7+phase*(active?2.1:1.1);
  const gx=attract?cx+Math.cos(angle)*r:w*(.5+.47*Math.sin(p.seed+phase*.12+p.r*11));
  const gy=attract?cy+Math.sin(angle)*r:h*(.5+.47*Math.cos(p.seed*2+phase*.09+p.r*7));
- if(rm){p.x=gx;p.y=gy}else{const force=attract?.095:.008,damp=attract?.72:.92;p.vx=(p.vx+(gx-p.x)*force*dt)*Math.pow(damp,dt);p.vy=(p.vy+(gy-p.y)*force*dt)*Math.pow(damp,dt);p.x=Math.max(2,Math.min(w-2,p.x+p.vx*dt));p.y=Math.max(2,Math.min(h-2,p.y+p.vy*dt))}
+ if(rm){p.x=gx;p.y=gy}else{
+ const force=attract?.095:.008,damp=attract?.72:.92;
+ const dx=p.x-cx,dy=p.y-cy,dist=Math.hypot(dx,dy),curl=attract?Math.min(9,dist*.045)*Math.min(1,Math.max(0,(dist-radius)/radius)):0;
+ p.vx=(p.vx+((gx-p.x)*force-dy/Math.max(1,dist)*curl)*dt)*Math.pow(damp,dt);
+ p.vy=(p.vy+((gy-p.y)*force+dx/Math.max(1,dist)*curl)*dt)*Math.pow(damp,dt);
+ p.x=Math.max(2,Math.min(w-2,p.x+p.vx*dt));p.y=Math.max(2,Math.min(h-2,p.y+p.vy*dt))}
  ctx.globalAlpha=(attract?.55:.26)+.25*Math.sin(p.seed+phase*2)**2;ctx.fillStyle=i%11===0?"#fff2b0":i%3===0?"#ffc45b":"#b87522";ctx.beginPath();ctx.arc(p.x,p.y,p.size*(active?1.3:1),0,Math.PI*2);ctx.fill();
  }
  ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
