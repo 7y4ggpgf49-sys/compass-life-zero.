@@ -79,20 +79,12 @@ let c15Editing=false;
 function c15ToolPrefs(){try{return JSON.parse(localStorage.getItem("compass-tool-layout")||"null")||{pins:["Money","Planner","Agents","Memory"],recent:[]}}catch{return {pins:["Money","Planner","Agents","Memory"],recent:[]}}}
 function c15SaveToolPrefs(p){try{localStorage.setItem("compass-tool-layout",JSON.stringify(p))}catch{}}
 function c15BrowseTools(){
- const entries=c15SearchEntries(), groups=[
- ["AI & communication",["Chat & AI","Agents","Research","Email","Workflows","iPhone actions"]],
- ["Planning & productivity",["Planner","Tasks & goals","Reminders","Daily alerts","Progress"]],
- ["Money & wellbeing",["Money","Health & fitness","Daily log","Insights"]],
- ["Personal life",["Memory","Life management","Profile","Faith & principles"]],
- ["Settings & connections",["Settings","Connections","Cloud sync","Import & export"]]
- ];
+ const entries=c15SearchEntries(),groups=[["AI & communication",["Chat & AI","Agents","Compass Studio","Research","Email","Workflows","iPhone actions","Memory","Knowledge"]],["Planning & productivity",["Planner","Tasks & goals","Reminders","Daily alerts","Progress","Insights","Decisions","Learning"]],["Money & finances",["Money","Expense","Income","Inventory"]],["Health & fitness",["Health & fitness","Water","Meal","Workout","Sleep","Supplements","Caffeine","Alcohol","Smoking","Health notes","Grooming"]],["Personal & emotional wellbeing",["Profile","Mood","Journal","Relationships","Faith & principles","Faith","Daily log"]],["Work & projects",["Life management","Work","Projects"]],["Home & travel",["Housing","Vehicle","Travel","Emergency plan"]],["Settings & connections",["Settings","Connections","Cloud sync","Import & export"]]];
  const used=new Set();const section=(name,items,i)=>'<details class="c15-disclosure c15-tool-group" data-c15-disclosure="tool-group-'+i+'" '+(c15Opened.has("tool-group-"+i)?'open':'')+'><summary>'+esc(name)+' · '+items.length+'</summary><div class="c15-tool-list">'+items.map(c15EntryButton).join("")+'</div></details>';
- const grouped=groups.map(([name,labels],i)=>section(name,entries.filter(v=>!v.module&&labels.includes(v.label)&&!used.has(v)&&(used.add(v),true)),i)).join("");
- const rest=entries.filter(v=>!v.module&&!used.has(v));
- return '<div id="c15-tool-list">'+grouped+(rest.length?section("More tools",rest,5):"")+'</div>'+
- '<details class="c15-disclosure" id="c15-modules" data-c15-disclosure="modules"><summary>Personal logs · '+Object.keys(modules).length+'</summary><div class="c15-tool-list">'+entries.filter(v=>v.module).map(c15EntryButton).join("")+'</div></details>';
-};
-
+ const grouped=groups.map(([name,labels],i)=>section(name,entries.filter(v=>labels.includes(v.label)&&!used.has(v)&&(used.add(v),true)),i)).join("");
+ const rest=entries.filter(v=>!used.has(v));
+ return '<div id="c15-tool-list">'+grouped+(rest.length?section("Additional tools",rest,groups.length):"")+'</div>';
+}
 more=function(){
  const p=c15ToolPrefs(),entries=c15SearchEntries(),lookup=n=>entries.find(v=>v.label===n);
  const pinned=p.pins.map(lookup).filter(Boolean),recent=p.recent.map(lookup).filter(Boolean).slice(0,4);
