@@ -287,7 +287,27 @@ const ciQuestions=[
  ['grooming','Personal care','Which grooming or personal care routines would you like to stay consistent with?','profile'],
  ['accountability','Accountability','What kind of accountability feels useful: gentle reminders, direct feedback, or a mix?','profile'],
  ['quietHours','Notifications','During which hours would you prefer no nonurgent interruptions?','profile'],
- ['review','Reflection','How often would you like to review progress: daily, weekly or monthly?','profile']
+ ['review','Reflection','How often would you like to review progress: daily, weekly or monthly?','profile'],
+ ["preferredName","Personal","What name should Compass call you?","profile"],
+ ["occupation","Employment","What is your current job or occupation?","profile"],
+ ["payFrequency","Finances","How often are you paid? Do not share account details.","profile"],
+ ["billTypes","Finances","Which recurring bills should we set up in your private financial forms?","profile"],
+ ["debtTypes","Finances","Which types of debt would you like to track, if any?","profile"],
+ ["savingsPurpose","Finances","What are you saving for?","profile"],
+ ["sleepGoal","Recovery","How many hours of sleep are you aiming for each night?","profile"],
+ ["equipment","Fitness","What training equipment or gym access do you have?","profile"],
+ ["mealAccess","Nutrition","What cooking and food storage options do you have?","profile"],
+ ["vehicleType","Transportation","What vehicle do you use? Avoid plate numbers and VINs.","profile"],
+ ["maintenance","Transportation","Which vehicle maintenance tasks should Compass help track?","profile"],
+ ["housingTimeline","Housing","When would you like to reach your housing goal?","profile"],
+ ["projectDeadline","Projects","What deadline are you aiming for on your main project?","profile"],
+ ["calendarPreference","Schedule","How far ahead should Compass help you plan?","profile"],
+ ["reminderPreference","Notifications","How far in advance do you prefer reminders?","profile"],
+ ["briefingPreference","Automation","What should your morning briefing include?","profile"],
+ ["eveningReview","Automation","What should Compass ask during your evening review?","profile"],
+ ["voicePreference","Voice","What speaking style and pace do you prefer?","profile"],
+ ["shoppingPreference","Lifestyle","What shopping priorities should Compass consider?","profile"],
+ ["socialRoutine","Relationships","How often would you like to make time for friends or family?","profile"]
 ];
 function ci(){return cx().interview??={answers:{},skipped:[],active:false,current:null}}
 function ciKnown(q){return Boolean(q[4]?.())}
