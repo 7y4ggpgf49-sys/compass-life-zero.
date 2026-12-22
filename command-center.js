@@ -111,23 +111,23 @@ document.addEventListener("click",async e=>{
  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
  const active=!!S&&!!cvActive,phase=reduced()?0:t/1000;
  const attract=!!tap||t<followUntil,rm=reduced(),speed=active?1.7:.55;
- if(!swarm.length)for(let i=0;i<600;i++)swarm.push({seed:Math.random()*Math.PI*2,group:i%5,r:Math.sqrt(Math.random()),size:.5+Math.random()*1.5});
+ if(!swarm.length)for(let i=0;i<600;i++)swarm.push({seed:Math.random()*Math.PI*2,group:i%5,r:Math.sqrt(Math.random()),size:.5+Math.random()*1.5,drift:i%5===0});
  const count=Math.floor(swarm.length*quality*({low:.25,medium:.5,high:1,off:0}[graphics]));
  if(!count)return;
- const cx=attract?(tap?.x??tx):w*.5,cy=attract?(tap?.y??ty):h*.46;
- const radius=Math.min(w,h)*(attract?.13:.44),pulse=1+.07*Math.sin(phase*3);
+ const cx=rm?w*.5:x,cy=rm?h*.46:y;
+ const radius=Math.min(w,h)*(attract?.13:.30),pulse=1+.07*Math.sin(phase*3);
  ctx.globalCompositeOperation="lighter";
  const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,radius*.42);
  glow.addColorStop(0,active?"rgba(255,210,100,.22)":"rgba(255,180,55,.12)");glow.addColorStop(1,"rgba(180,80,10,0)");
  ctx.fillStyle=glow;ctx.fillRect(cx-radius,cy-radius,radius*2,radius*2);
  for(let i=0;i<count;i++){
  const p=swarm[i],r=p.r*radius*pulse,angle=p.group*Math.PI*2/5+p.r*7+phase*speed*(1.4-p.r)+Math.sin(p.seed)*.22;
- const px=cx+Math.cos(angle)*r,py=cy+Math.sin(angle)*r*.78;
+ const roaming=p.drift&&!attract&&!rm; const px=roaming?w*(.5+.46*Math.sin(phase*.17+p.seed+p.r*9)):cx+Math.cos(angle)*r,py=roaming?h*(.5+.45*Math.cos(phase*.13+p.seed*2+p.r*5)):cy+Math.sin(angle)*r*.78;
  const alpha=(.18+.55*(1-p.r))*(.7+.3*Math.sin(p.seed+phase*2)**2);
  ctx.globalAlpha=alpha;ctx.fillStyle=i%11===0?"#fff2b0":i%3===0?"#ffc45b":"#b87522";
  const size=p.size*(active?1.4:1);
  ctx.beginPath();ctx.arc(px,py,size,0,Math.PI*2);ctx.fill();
- if(i%4===0&&!rm){ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(cx+Math.cos(angle-.065)*r,cy+Math.sin(angle-.065)*r*.78);ctx.stroke()}
+ if(i%4===0&&!rm&&!roaming){ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(cx+Math.cos(angle-.065)*r,cy+Math.sin(angle-.065)*r*.78);ctx.stroke()}
  }
  ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
 
