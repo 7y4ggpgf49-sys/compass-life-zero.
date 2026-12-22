@@ -223,3 +223,35 @@ document.addEventListener("change",e=>{
  const section=grid?.querySelector(".c33-"+name);
  if(section)section.hidden=hidden.has(name);
 });
+
+/* v80 visual workspace enhancements. Read-only summaries of existing state. */
+(function(){
+ if(typeof document.createElement!=="function"||!document.head)return;
+ const style=document.createElement("style");style.textContent=".v80-visual{margin:12px 0;padding:16px;border:1px solid #665330;border-radius:20px;background:radial-gradient(ellipse at top,#30241488,#101010 70%);color:#f0d59d}.v80-visual h2{font-size:16px;margin-bottom:12px}.v80-orbit{position:relative;width:min(100%,300px);height:270px;margin:auto}.v80-orbit button{position:absolute;transform:translate(-50%,-50%);font-size:11px;max-width:90px;background:#17130d;border-radius:18px;padding:8px}.v80-core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1px solid #d5b36c;border-radius:50%;width:70px;height:70px;display:grid;place-items:center;box-shadow:0 0 24px #d5b36c44}.v80-bars{display:grid;gap:8px}.v80-bar{display:grid;grid-template-columns:90px 1fr auto;align-items:center;gap:8px;font-size:12px}.v80-track{height:8px;background:#302a20;border-radius:8px;overflow:hidden}.v80-track i{display:block;height:100%;background:linear-gradient(90deg,#8b6028,#e8c777)}.v80-line{border-left:2px solid #b89450;padding:8px 12px;margin-left:8px}.v80-line small{display:block}.v80-nodes{display:flex;flex-wrap:wrap;gap:8px}.v80-nodes button{border-radius:22px;font-size:12px}.v80-visual svg{width:100%;max-height:220px}.v80-visual details{margin-top:8px}";document.head.append(style);
+ const e=v=>esc(String(v??"")),btn=(p,l)=>'<button data-page="'+e(p)+'">'+e(l)+'</button>';
+ const bars=rows=>{const max=Math.max(1,...rows.map(r=>Math.abs(Number(r[1])||0)));return '<div class="v80-bars">'+rows.map(([n,v])=>'<div class="v80-bar"><span>'+e(n)+'</span><span class="v80-track"><i style="width:'+Math.min(100,Math.abs(Number(v)||0)/max*100)+'%"></i></span><strong>'+e(v)+'</strong></div>').join("")+'</div>'};
+ const orbit=items=>'<div class="v80-orbit"><div class="v80-core">✧</div>'+items.map(([p,l],i)=>{const a=i*Math.PI*2/items.length-Math.PI/2;return '<button data-page="'+e(p)+'" style="left:'+(50+39*Math.cos(a))+'%;top:'+(50+40*Math.sin(a))+'%">'+e(l)+'</button>'}).join("")+'</div>';
+ function visual(){
+ const root=document.getElementById("main");if(!S||!root||root.querySelector(".v80-visual"))return;
+ let title="",html="";const logs=S.logs||[],tasks=S.tasks||[],goals=S.goals||[],day=date(),today=logs.filter(l=>l.date===day);
+ const sum=(type,list=today)=>list.filter(l=>l.type===type).reduce((a,l)=>a+(Number(l.amount)||0),0);
+ switch(page){
+ case "home":title="Life command center";html=orbit([["planner","Planner"],["agents","Agents"],["money","Money"],["healthplus","Health"],["goals","Goals"],["memory","Memory"]])+bars([["Open tasks",tasks.filter(t=>!t.done).length],["Goals",goals.length],["Today's logs",today.length]]);break;
+ case "agents":{title="Mission control";const p=S.compass?.agentPlatform?.missions||[];html=bars([["Active",p.filter(m=>m.status!=="complete"&&m.status!=="failed").length],["Complete",p.filter(m=>m.status==="complete").length],["Failed",p.filter(m=>m.status==="failed").length]])+p.slice(-4).map(m=>'<div class="v80-line">'+e(m.title||m.name||"Mission")+'<small>'+e(m.status)+'</small></div>').join("");break}
+ case "planner":{title="Today's timeline";const events=(cx().events||[]).filter(v=>v.day===day).sort((a,b)=>String(a.time).localeCompare(String(b.time)));html=events.length?events.map(v=>'<div class="v80-line"><small>'+e(v.time||"Any time")+'</small>'+e(v.title)+'</div>').join(""):"No appointments recorded today.";break}
+ case "money":{title="Financial intelligence · last 7 days";const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return d.toLocaleDateString("en-CA")});const rows=days.map(d=>[d.slice(-5),sum("expense",logs.filter(l=>l.date===d))]);html=bars(rows)+ '<p>Recorded income: $'+e(sum("income",logs.filter(l=>days.includes(l.date))).toFixed(2))+'</p>';break}
+ case "healthplus":title="Biometric overview · recorded activity";html='<svg viewBox="0 0 240 180" aria-label="Decorative human silhouette"><g fill="none" stroke="#d5b36c" stroke-width="2"><circle cx="120" cy="25" r="15"/><path d="M105 44 L91 82 L68 115 M135 44 L149 82 L172 115 M105 44 Q120 53 135 44 L140 104 L130 167 M105 44 L100 104 L110 167 M100 104 Q120 114 140 104"/><circle cx="120" cy="72" r="23" stroke-dasharray="3 5"/><circle cx="120" cy="72" r="5"/></g></svg>'+bars([["Water",sum("water")],["Workout logs",today.filter(l=>l.type==="workout").length],["Sleep logs",today.filter(l=>l.type==="sleep").length]])+'<small>Illustration only, not a medical scan.</small>';break;
+ case "goals":case "progression":title="Life progression";html=goals.length?goals.map(g=>'<div class="v80-line">'+e(g.title)+bars([["Progress",Math.round(Math.min(100,Math.max(0,100*(Number(g.progress)||0)/Math.max(1,Number(g.target)||1))))]])+'</div>').join(""):"No goals recorded.";break;
+ case "memory":{title="Memory constellation";const memories=cx().memories||[];html='<div class="v80-nodes">'+memories.slice(-12).map(m=>'<button type="button" data-v80-memory="'+e(m.id)+'">✧ '+e(String(m.title||"Memory").slice(0,45))+'</button>').join("")+'</div><p>'+e(memories.length)+' saved memories</p><p class="v80-memory-detail" aria-live="polite"></p>';break}
+ case "studio":title="Creative command center";html=orbit([["assistant","AI"],["memory","Knowledge"],["agents","Agents"],["planner","Plan"],["lifeplus","Projects"]]);break;
+ case "more":title="Orbital navigation";html=orbit([["assistant","AI"],["planner","Plan"],["money","Money"],["healthplus","Health"],["studio","Studio"],["settings","System"]]);break;
+ case "profile":case "lifeplus":title="Life overview";html=orbit([["goals","Goals"],["money","Finances"],["healthplus","Health"],["planner","Routine"],["memory","Memory"],["growth","Values"]]);break;
+ case "settings":title="System diagnostics";html='<div class="v80-line">Network: '+(navigator.onLine?"Online":"Offline")+'</div><div class="v80-line">Vault: unlocked</div><div class="v80-line">Voice: '+(cvActive?"Active":"Inactive")+'</div><div class="v80-line">Service worker: '+(navigator.serviceWorker?.controller?"Controlling page":"Not controlling page")+'</div>';break;
+ default:return;
+ }
+ const panel=document.createElement("section");panel.className="v80-visual";panel.innerHTML='<h2>'+e(title)+'</h2>'+html;const heading=root.querySelector("h1");if(heading)heading.after(panel);else root.prepend(panel);
+ panel.addEventListener("click",ev=>{const b=ev.target.closest("[data-v80-memory]");if(!b||!S)return;const m=(cx().memories||[]).find(v=>String(v.id)===b.dataset.v80Memory);const out=panel.querySelector(".v80-memory-detail");if(out)out.textContent=m?.text||""});
+ }
+ const base=render;render=function(){const result=base.apply(this,arguments);try{visual()}catch(err){console.warn("Visual workspace",err)}return result};
+ if(S)try{visual()}catch{}
+})();
