@@ -109,30 +109,25 @@ document.addEventListener("click",async e=>{
  if(!drag&&t>followUntil){tx=w*.5+Math.sin(t/2700)*w*.39;ty=h*.48+Math.cos(t/3900)*h*.34}
  if(reduced()){x=tx;y=ty}else{x+=(tx-x)*.065;y+=(ty-y)*.065}
  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
- const active=!!S&&!!cvActive,phase=reduced()?0:t/1000,rad=(active?29:24)+Math.sin(phase*2)*2;
- const dt=Math.min(2,Math.max(.2,(t-(previous||t-16))/16.67));previous=t;
- const phase2=reduced()?0:t/1000,mode=Math.floor(t/9000)%4,attract=!!tap||t<followUntil;
- const destX=tap?tap.x:tx,destY=tap?tap.y:ty;
- if(!swarm.length)for(let i=0;i<600;i++)swarm.push({x:Math.random()*w,y:Math.random()*h,vx:0,vy:0,seed:Math.random()*Math.PI*2,group:i%9,size:.45+Math.random()*1.15});
- ctx.globalCompositeOperation="source-over";
- const count=Math.floor(swarm.length*quality*({low:.25,medium:.5,high:1,off:0}[graphics])),rm=reduced(),damping=Math.pow(attract?.69:.94,dt);
+ const active=!!S&&!!cvActive,phase=reduced()?0:t/1000;
+ const attract=!!tap||t<followUntil,rm=reduced(),speed=active?1.7:.55;
+ if(!swarm.length)for(let i=0;i<600;i++)swarm.push({seed:Math.random()*Math.PI*2,group:i%5,r:Math.sqrt(Math.random()),size:.5+Math.random()*1.5});
+ const count=Math.floor(swarm.length*quality*({low:.25,medium:.5,high:1,off:0}[graphics]));
+ if(!count)return;
+ const cx=attract?(tap?.x??tx):w*.5,cy=attract?(tap?.y??ty):h*.46;
+ const radius=Math.min(w,h)*(attract?.13:.44),pulse=1+.07*Math.sin(phase*3);
+ ctx.globalCompositeOperation="lighter";
+ const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,radius*.42);
+ glow.addColorStop(0,active?"rgba(255,210,100,.22)":"rgba(255,180,55,.12)");glow.addColorStop(1,"rgba(180,80,10,0)");
+ ctx.fillStyle=glow;ctx.fillRect(cx-radius,cy-radius,radius*2,radius*2);
  for(let i=0;i<count;i++){
- const p=swarm[i],g=p.group,seed=p.seed,theta=phase2*(.24+g*.023)+g*2.39996;
- let gx,gy;
- if(attract){const spread=tap?9:24;gx=destX+Math.cos(seed+phase2*2)*spread;gy=destY+Math.sin(seed+phase2*2)*spread}
- else if(mode===0){gx=w*(.5+.42*Math.sin(theta+seed*.45));gy=h*(.5+.39*Math.cos(theta*.83+seed*.7))}
- else if(mode===1){gx=w*(.5+.38*Math.sin(theta))+Math.cos(seed+phase2)*35;gy=h*(.5+.35*Math.cos(theta*1.3))+Math.sin(seed+phase2)*35}
- else if(mode===2){gx=w*(.5+.43*Math.sin(theta+seed));gy=h*(.5+.4*Math.sin(theta*2+seed*.8))}
- else {gx=w*(.5+.37*Math.cos(theta+seed*.2));gy=h*(.5+.36*Math.sin(theta+seed*.2))}
- gx=Math.max(8,Math.min(w-8,gx));gy=Math.max(8,Math.min(h-8,gy));
- if(rm){p.x=gx;p.y=gy}else{
- const dx=gx-p.x,dy=gy-p.y,force=attract?.075:.0028;
- p.vx=(p.vx+dx*force*dt+Math.sin(p.y*.016+phase2+seed)*.19*dt)*damping;
- p.vy=(p.vy+dy*force*dt+Math.cos(p.x*.014-phase2+seed)*.19*dt)*damping;
- p.x=Math.max(0,Math.min(w,p.x+p.vx*dt));p.y=Math.max(0,Math.min(h,p.y+p.vy*dt));
- }
- ctx.globalAlpha=(attract?.45:.23)+.35*Math.sin(seed+phase2*2)**2;ctx.fillStyle=i%13===0?"#fff5c5":i%3===0?"#ffc34c":"#b76b18";
- const size=p.size*1.6;ctx.fillRect(p.x,p.y,size,size);
+ const p=swarm[i],r=p.r*radius*pulse,angle=p.group*Math.PI*2/5+p.r*7+phase*speed*(1.4-p.r)+Math.sin(p.seed)*.22;
+ const px=cx+Math.cos(angle)*r,py=cy+Math.sin(angle)*r*.78;
+ const alpha=(.18+.55*(1-p.r))*(.7+.3*Math.sin(p.seed+phase*2)**2);
+ ctx.globalAlpha=alpha;ctx.fillStyle=i%11===0?"#fff2b0":i%3===0?"#ffc45b":"#b87522";
+ const size=p.size*(active?1.4:1);
+ ctx.beginPath();ctx.arc(px,py,size,0,Math.PI*2);ctx.fill();
+ if(i%4===0&&!rm){ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(cx+Math.cos(angle-.065)*r,cy+Math.sin(angle-.065)*r*.78);ctx.stroke()}
  }
  ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
 
@@ -150,7 +145,7 @@ document.addEventListener("click",async e=>{
  canvas=document.createElement("canvas");canvas.id="c60-living";canvas.setAttribute("aria-hidden","true");document.body.append(canvas);ctx=canvas.getContext("2d");if(!ctx){canvas.remove();return}
  button=document.createElement("button");button.id="c60-living-toggle";button.type="button";button.textContent="✧ AI";button.setAttribute("aria-label","Living AI controls");document.body.append(button);
  menu=document.createElement("section");menu.id="c60-living-menu";menu.hidden=true;menu.setAttribute("aria-label","Living AI controls");document.body.append(menu);
- function populate(){menu.replaceChildren();const label=document.createElement("strong");label.textContent="Living Gold";menu.append(label);const sel=document.createElement("select");sel.setAttribute("aria-label","Graphics quality");for(const q of ["low","medium","high","off"]){const o=document.createElement("option");o.value=q;o.textContent="Graphics: "+q;sel.append(o)}sel.value=graphics;sel.onchange=()=>{graphics=sel.value;quality=1};menu.append(sel);for(const [name,fn] of [["Talk",()=>{visualTap(document.querySelector('#nav button[data-page="assistant"]'))}],["Planner",()=>visualTap(document.querySelector('#nav button[data-page="planner"]'))],["Money",()=>visualTap(document.querySelector('#nav button[data-page="money"]'))],["Studio",()=>visualTap(document.querySelector('#nav button[data-page="studio"]'))],["Agents",()=>visualTap(document.querySelector('#nav button[data-page="agents"]'))],[stopped?"Resume motion":"Stop motion",()=>{stopped=!stopped;epoch++;populate()}]]){const b=document.createElement("button");b.type="button";b.textContent=name;b.addEventListener("click",()=>{fn();menu.hidden=true});menu.append(b)}}
+ function populate(){menu.replaceChildren();const label=document.createElement("strong");label.textContent="Quantum Vortex";menu.append(label);const sel=document.createElement("select");sel.setAttribute("aria-label","Graphics quality");for(const q of ["low","medium","high","off"]){const o=document.createElement("option");o.value=q;o.textContent="Graphics: "+q;sel.append(o)}sel.value=graphics;sel.onchange=()=>{graphics=sel.value;quality=1};menu.append(sel);for(const [name,fn] of [["Talk",()=>{visualTap(document.querySelector('#nav button[data-page="assistant"]'))}],["Planner",()=>visualTap(document.querySelector('#nav button[data-page="planner"]'))],["Money",()=>visualTap(document.querySelector('#nav button[data-page="money"]'))],["Studio",()=>visualTap(document.querySelector('#nav button[data-page="studio"]'))],["Agents",()=>visualTap(document.querySelector('#nav button[data-page="agents"]'))],[stopped?"Resume motion":"Stop motion",()=>{stopped=!stopped;epoch++;populate()}]]){const b=document.createElement("button");b.type="button";b.textContent=name;b.addEventListener("click",()=>{fn();menu.hidden=true});menu.append(b)}}
  populate();button.addEventListener("click",()=>{menu.hidden=!menu.hidden});
  document.addEventListener("click",e=>{
  if(replay||stopped||!visible()||e.target.closest?.("#c60-living-menu,#c60-living-toggle,input,textarea,select,label"))return;
