@@ -75,10 +75,18 @@ function c15SearchEntries(){
 function c15EntryButton(v){return '<button class="c15-tool" '+(v.section?'data-c15-jump="'+esc(v.key)+'" data-c15-section="'+esc(v.section)+'"':(v.module?'data-module':'data-page')+'="'+esc(v.key)+'"')+' data-c15-search="'+esc((v.label+" "+v.key+" "+v.keywords).toLowerCase())+'"><span class="c15-tool-icon" aria-hidden="true">'+esc(v.icon)+'</span><span>'+esc(v.label)+'</span><span aria-hidden="true" class="c15-chevron">›</span></button>'}
 const c15OldMore=more;
 more=function(){
- const entries=c15SearchEntries();
- return '<p class="eyebrow">COMMAND CENTER</p><h1>Tools</h1><label class="c15-search-label">Find a tool<input type="search" id="c15-tool-search" placeholder="Search email, banking, fitness…" autocomplete="off"></label><div id="c15-tool-empty" hidden class="muted">No matching tools.</div>'+
- '<div class="c15-tool-list" id="c15-tool-list">'+entries.filter(v=>!v.module).map(c15EntryButton).join("")+'</div>'+
- '<details class="c15-disclosure" id="c15-modules" data-c15-disclosure="modules"><summary>All personal logs · '+Object.keys(modules).length+'</summary><div class="c15-tool-list">'+entries.filter(v=>v.module).map(c15EntryButton).join("")+'</div></details>';
+ const entries=c15SearchEntries(), groups=[
+ ["AI & communication",["Chat & AI","Agents","Research","Email","Workflows","iPhone actions"]],
+ ["Planning & productivity",["Planner","Tasks & goals","Reminders","Daily alerts","Progress"]],
+ ["Money & wellbeing",["Money","Health & fitness","Daily log","Insights"]],
+ ["Personal life",["Memory","Life management","Profile","Faith & principles"]],
+ ["Settings & connections",["Settings","Connections","Cloud sync","Import & export"]]
+ ];
+ const used=new Set();const section=(name,items,i)=>'<details class="c15-disclosure c15-tool-group" data-c15-disclosure="tool-group-'+i+'" '+(c15Opened.has("tool-group-"+i)?'open':'')+'><summary>'+esc(name)+' · '+items.length+'</summary><div class="c15-tool-list">'+items.map(c15EntryButton).join("")+'</div></details>';
+ const grouped=groups.map(([name,labels],i)=>section(name,entries.filter(v=>!v.module&&labels.includes(v.label)&&!used.has(v)&&(used.add(v),true)),i)).join("");
+ const rest=entries.filter(v=>!v.module&&!used.has(v));
+ return '<p class="eyebrow">COMMAND CENTER</p><h1>Tools</h1><label class="c15-search-label">Find a tool<input type="search" id="c15-tool-search" placeholder="Search all tools…" autocomplete="off"></label><div id="c15-tool-empty" hidden class="muted">No matching tools.</div><div id="c15-tool-list">'+grouped+(rest.length?section("More tools",rest,5):"")+'</div>'+
+ '<details class="c15-disclosure" id="c15-modules" data-c15-disclosure="modules"><summary>Personal logs · '+Object.keys(modules).length+'</summary><div class="c15-tool-list">'+entries.filter(v=>v.module).map(c15EntryButton).join("")+'</div></details>';
 };
 function c15FolderTitle(el,i){const heading=el.querySelector("h2,h3,.eyebrow");return (heading?.textContent||"Details "+i).trim().slice(0,100)}
 function c15FoldCards(root,scope,keep=0){
@@ -122,7 +130,7 @@ function c15Attach(){
  if(page==="more"){
   const search=$("c15-tool-search"),mods=$("c15-modules"),empty=$("c15-tool-empty");
   if(search)search.value=c15SearchText;
-  const applySearch=()=>{c15SearchText=search.value;const words=search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);let found=0,moduleFound=0;for(const b of root.querySelectorAll("[data-c15-search]")){const match=words.every(w=>b.dataset.c15Search.includes(w));b.hidden=!match;if(match){found++;if(b.hasAttribute("data-module"))moduleFound++}}if(mods&&words.length){mods.open=moduleFound>0;mods.hidden=moduleFound===0}else if(mods){mods.hidden=false;mods.open=c15Opened.has("modules")}if(empty)empty.hidden=found>0};
+  const applySearch=()=>{c15SearchText=search.value;const words=search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);let found=0,moduleFound=0;for(const b of root.querySelectorAll("[data-c15-search]")){const match=words.every(w=>b.dataset.c15Search.includes(w));b.hidden=!match;if(match){found++;if(b.hasAttribute("data-module"))moduleFound++}}if(mods&&words.length){mods.open=moduleFound>0;mods.hidden=moduleFound===0}else if(mods){mods.hidden=false;mods.open=c15Opened.has("modules")}for(const group of root.querySelectorAll(".c15-tool-group")){const matches=Array.from(group.querySelectorAll("[data-c15-search]")).some(b=>!b.hidden);group.hidden=words.length>0&&!matches;group.open=words.length>0?matches:c15Opened.has(group.dataset.c15Disclosure)}if(empty)empty.hidden=found>0};
   if(search){search.addEventListener("input",applySearch);if(c15SearchText)applySearch()}
  }
  if(page==="assistant"){
