@@ -79,11 +79,28 @@ let c15Editing=false;
 function c15ToolPrefs(){try{return JSON.parse(localStorage.getItem("compass-tool-layout")||"null")||{pins:["Money","Planner","Agents","Memory"],recent:[]}}catch{return {pins:["Money","Planner","Agents","Memory"],recent:[]}}}
 function c15SaveToolPrefs(p){try{localStorage.setItem("compass-tool-layout",JSON.stringify(p))}catch{}}
 function c15BrowseTools(){
- const entries=c15SearchEntries(),groups=[["AI & communication",["Chat & AI","Agents","Compass Studio","Research","Email","Workflows","iPhone actions","Memory","Knowledge"]],["Planning & productivity",["Planner","Tasks & goals","Reminders","Daily alerts","Progress","Insights","Decisions","Learning"]],["Money & finances",["Money","Expense","Income","Inventory"]],["Health & fitness",["Health & fitness","Water","Meal","Workout","Sleep","Supplements","Caffeine","Alcohol","Smoking","Health notes","Grooming"]],["Personal & emotional wellbeing",["Profile","Mood","Journal","Relationships","Faith & principles","Faith","Daily log"]],["Work & projects",["Life management","Work","Projects"]],["Home & travel",["Housing","Vehicle","Travel","Emergency plan"]],["Settings & connections",["Settings","Connections","Cloud sync","Import & export"]]];
- const used=new Set();const section=(name,items,i)=>'<details class="c15-disclosure c15-tool-group" data-c15-disclosure="tool-group-'+i+'" '+(c15Opened.has("tool-group-"+i)?'open':'')+'><summary>'+esc(name)+' · '+items.length+'</summary><div class="c15-tool-list">'+items.map(c15EntryButton).join("")+'</div></details>';
- const grouped=groups.map(([name,labels],i)=>section(name,entries.filter(v=>labels.includes(v.label)&&!used.has(v)&&(used.add(v),true)),i)).join("");
- const rest=entries.filter(v=>!used.has(v));
- return '<div id="c15-tool-list">'+grouped+(rest.length?section("Additional tools",rest,groups.length):"")+'</div>';
+ const entries=c15SearchEntries(),groups=[
+ ["AI intelligence & research",["Chat & AI","Research","Memory","Knowledge"],/research|intelligence|reasoning|model|memory|knowledge|search|ai\b/i],
+ ["Agents & automation",["Agents","Workflows","Reminders","Daily alerts"],/agent|automat|workflow|mission|schedule|alert|reminder/i],
+ ["Voice & communication",["Email","iPhone actions"],/voice|speech|email|message|communication|call|chat/i],
+ ["Planning & productivity",["Planner","Tasks & goals","Progress","Insights","Decisions"],/planner|task|goal|progress|insight|decision|calendar|routine|productiv/i],
+ ["Career & education",["Work","Learning"],/career|work|job|education|learn|study|skill/i],
+ ["Photography & creative studio",["Compass Studio","Projects"],/photo|creative|studio|design|image|video|project|document/i],
+ ["Personal development",["Profile","Faith & principles","Faith","Journal","Daily log","Life management"],/profile|faith|journal|personal|growth|habit|life/i],
+ ["Banking & finances",["Money","Expense","Income","Inventory"],/bank|money|financ|expense|income|inventory|budget|bill|credit|debt|saving|payment/i],
+ ["Nutrition & fitness",["Health & fitness","Water","Meal","Workout","Sleep","Supplements","Caffeine","Alcohol","Smoking","Health notes","Grooming"],/health|fitness|nutrition|water|meal|workout|sleep|supplement|caffeine|alcohol|smok|groom/i],
+ ["Relationships & wellbeing",["Relationships","Mood"],/relationship|social|mood|emotion|wellbeing|mental/i],
+ ["Housing & transportation",["Housing","Vehicle","Travel","Emergency plan"],/hous|vehicle|travel|transport|emergency|home/i],
+ ["Security & privacy",["Cloud sync"],/security|privacy|vault|encrypt|recovery|backup|cloud/i],
+ ["Device integrations",["Connections"],/device|integration|connection|apple|iphone|sync|shortcut/i],
+ ["System maintenance & diagnostics",["Settings","Import & export"],/setting|import|export|diagnostic|system|update|maintenance|performance|status/i]
+ ];
+ const buckets=groups.map(()=>[]),other=[];
+ for(const v of entries){let i=groups.findIndex(g=>g[1].includes(v.label));if(i<0)i=groups.findIndex(g=>g[2].test(v.label+" "+v.key));if(i<0)other.push(v);else buckets[i].push(v)}
+ const section=(name,items,i)=>'<details class="c15-disclosure c15-tool-group" data-c15-disclosure="tool-group-'+i+'" '+(c15Opened.has("tool-group-"+i)?'open':'')+'><summary>'+esc(name)+' · '+items.length+'</summary><div class="c15-tool-list">'+items.map(c15EntryButton).join("")+'</div></details>';
+ const grouped=groups.map((g,i)=>buckets[i].length?section(g[0],buckets[i],i):"").join("");
+ const remaining={};for(const v of other){const name=v.module?"Other tracking logs":v.section?"Other connected actions":"Other app features";(remaining[name]||=[]).push(v)}
+ return '<div id="c15-tool-list">'+grouped+Object.entries(remaining).map(([n,items],i)=>section(n,items,groups.length+i)).join("")+'</div>';
 }
 more=function(){
  const p=c15ToolPrefs(),entries=c15SearchEntries(),lookup=n=>entries.find(v=>v.label===n);
