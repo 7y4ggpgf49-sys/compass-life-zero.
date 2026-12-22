@@ -74,7 +74,11 @@ function c15SearchEntries(){
 }
 function c15EntryButton(v){return '<button class="c15-tool" '+(v.section?'data-c15-jump="'+esc(v.key)+'" data-c15-section="'+esc(v.section)+'"':(v.module?'data-module':'data-page')+'="'+esc(v.key)+'"')+' data-c15-search="'+esc((v.label+" "+v.key+" "+v.keywords).toLowerCase())+'"><span class="c15-tool-icon" aria-hidden="true">'+esc(v.icon)+'</span><span>'+esc(v.label)+'</span><span aria-hidden="true" class="c15-chevron">›</span></button>'}
 const c15OldMore=more;
-more=function(){
+
+let c15Editing=false;
+function c15ToolPrefs(){try{return JSON.parse(localStorage.getItem("compass-tool-layout")||"null")||{pins:["Money","Planner","Agents","Memory"],recent:[]}}catch{return {pins:["Money","Planner","Agents","Memory"],recent:[]}}}
+function c15SaveToolPrefs(p){try{localStorage.setItem("compass-tool-layout",JSON.stringify(p))}catch{}}
+function c15BrowseTools(){
  const entries=c15SearchEntries(), groups=[
  ["AI & communication",["Chat & AI","Agents","Research","Email","Workflows","iPhone actions"]],
  ["Planning & productivity",["Planner","Tasks & goals","Reminders","Daily alerts","Progress"]],
@@ -85,9 +89,24 @@ more=function(){
  const used=new Set();const section=(name,items,i)=>'<details class="c15-disclosure c15-tool-group" data-c15-disclosure="tool-group-'+i+'" '+(c15Opened.has("tool-group-"+i)?'open':'')+'><summary>'+esc(name)+' · '+items.length+'</summary><div class="c15-tool-list">'+items.map(c15EntryButton).join("")+'</div></details>';
  const grouped=groups.map(([name,labels],i)=>section(name,entries.filter(v=>!v.module&&labels.includes(v.label)&&!used.has(v)&&(used.add(v),true)),i)).join("");
  const rest=entries.filter(v=>!v.module&&!used.has(v));
- return '<p class="eyebrow">COMMAND CENTER</p><h1>Tools</h1><label class="c15-search-label">Find a tool<input type="search" id="c15-tool-search" placeholder="Search all tools…" autocomplete="off"></label><div id="c15-tool-empty" hidden class="muted">No matching tools.</div><div id="c15-tool-list">'+grouped+(rest.length?section("More tools",rest,5):"")+'</div>'+
+ return '<div id="c15-tool-list">'+grouped+(rest.length?section("More tools",rest,5):"")+'</div>'+
  '<details class="c15-disclosure" id="c15-modules" data-c15-disclosure="modules"><summary>Personal logs · '+Object.keys(modules).length+'</summary><div class="c15-tool-list">'+entries.filter(v=>v.module).map(c15EntryButton).join("")+'</div></details>';
 };
+
+more=function(){
+ const p=c15ToolPrefs(),entries=c15SearchEntries(),lookup=n=>entries.find(v=>v.label===n);
+ const pinned=p.pins.map(lookup).filter(Boolean),recent=p.recent.map(lookup).filter(Boolean).slice(0,4);
+ const edit=pinned.map((v,i)=>'<div class="row"><span>'+esc(v.label)+'</span><button class="small" data-tool-layout="up" data-index="'+i+'" '+(!i?'disabled':'')+'>↑</button><button class="small" data-tool-layout="down" data-index="'+i+'" '+(i===pinned.length-1?'disabled':'')+'>↓</button><button class="small" data-tool-layout="remove" data-index="'+i+'">Remove</button></div>').join("");
+ return '<h1>Command center</h1><label class="c15-search-label">Find a tool<input type="search" id="c15-tool-search" placeholder="Search all tools…" autocomplete="off"></label><div id="c15-tool-empty" hidden class="muted">No matching tools.</div><div class="row"><h2>Pinned tools</h2><button class="small" data-tool-layout="edit">'+(c15Editing?'Done':'Edit')+'</button></div><div class="c15-tool-list">'+pinned.map(c15EntryButton).join("")+'</div>'+
+ (c15Editing?'<div class="card">'+edit+'<label>Add favorite<select id="c15-pin-choice">'+entries.filter(v=>!p.pins.includes(v.label)).map(v=>'<option>'+esc(v.label)+'</option>').join("")+'</select></label><button data-tool-layout="add">Pin tool</button></div>':'')+
+ '<h2>Recently used</h2><div class="c15-tool-list">'+(recent.length?recent.map(c15EntryButton).join(""):'<p class="muted">Your recently opened tools appear here.</p>')+'</div><details id="c15-browse-all" class="c15-disclosure"><summary>Browse all tools</summary>'+c15BrowseTools()+'</details>';
+};
+document.addEventListener("click",e=>{
+ if(page!=="more")return;
+ const action=e.target.closest("[data-tool-layout]"),p=c15ToolPrefs();
+ if(action){const i=Number(action.dataset.index);switch(action.dataset.toolLayout){case "edit":c15Editing=!c15Editing;break;case "add":{const n=document.getElementById("c15-pin-choice")?.value;if(n&&!p.pins.includes(n))p.pins.push(n);break}case "remove":p.pins.splice(i,1);break;case "up":if(i>0)[p.pins[i-1],p.pins[i]]=[p.pins[i],p.pins[i-1]];break;case "down":if(i<p.pins.length-1)[p.pins[i+1],p.pins[i]]=[p.pins[i],p.pins[i+1]];break}c15SaveToolPrefs(p);render();return}
+ const tool=e.target.closest(".c15-tool");if(tool){const n=tool.children[1]?.textContent;if(n){p.recent=[n,...p.recent.filter(v=>v!==n)].slice(0,8);c15SaveToolPrefs(p)}}
+},true);
 function c15FolderTitle(el,i){const heading=el.querySelector("h2,h3,.eyebrow");return (heading?.textContent||"Details "+i).trim().slice(0,100)}
 function c15FoldCards(root,scope,keep=0){
  if(!root?.children||typeof document.createElement!=="function")return;
@@ -130,7 +149,7 @@ function c15Attach(){
  if(page==="more"){
   const search=$("c15-tool-search"),mods=$("c15-modules"),empty=$("c15-tool-empty");
   if(search)search.value=c15SearchText;
-  const applySearch=()=>{c15SearchText=search.value;const words=search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);let found=0,moduleFound=0;for(const b of root.querySelectorAll("[data-c15-search]")){const match=words.every(w=>b.dataset.c15Search.includes(w));b.hidden=!match;if(match){found++;if(b.hasAttribute("data-module"))moduleFound++}}if(mods&&words.length){mods.open=moduleFound>0;mods.hidden=moduleFound===0}else if(mods){mods.hidden=false;mods.open=c15Opened.has("modules")}for(const group of root.querySelectorAll(".c15-tool-group")){const matches=Array.from(group.querySelectorAll("[data-c15-search]")).some(b=>!b.hidden);group.hidden=words.length>0&&!matches;group.open=words.length>0?matches:c15Opened.has(group.dataset.c15Disclosure)}if(empty)empty.hidden=found>0};
+  const applySearch=()=>{c15SearchText=search.value;const words=search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);let found=0,moduleFound=0;for(const b of root.querySelectorAll("[data-c15-search]")){const match=words.every(w=>b.dataset.c15Search.includes(w));b.hidden=!match;if(match){found++;if(b.hasAttribute("data-module"))moduleFound++}}if(mods&&words.length){mods.open=moduleFound>0;mods.hidden=moduleFound===0}else if(mods){mods.hidden=false;mods.open=c15Opened.has("modules")}for(const group of root.querySelectorAll(".c15-tool-group")){const matches=Array.from(group.querySelectorAll("[data-c15-search]")).some(b=>!b.hidden);group.hidden=words.length>0&&!matches;group.open=words.length>0?matches:c15Opened.has(group.dataset.c15Disclosure)}const browse=document.getElementById('c15-browse-all');if(browse&&words.length)browse.open=true;if(empty)empty.hidden=found>0};
   if(search){search.addEventListener("input",applySearch);if(c15SearchText)applySearch()}
  }
  if(page==="assistant"){
