@@ -121,7 +121,7 @@ document.addEventListener("click",async e=>{
  function draw(t){
  frame=requestAnimationFrame(draw);if(!canvas)return;
  const show=visible();if(canvas.hidden!==(!show||stopped))canvas.hidden=!show||stopped;if(button.hidden!==(!show||!S))button.hidden=!show||!S;if(!show||stopped){menu.hidden=true;return}
- if(t-last<32)return;const elapsed=t-last;last=t;if(elapsed>55)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);if(slowFrames>12){quality=Math.max(.45,quality-.15);slowFrames=0;}
+ if(t-last<(graphics==="low"?65:32))return;const elapsed=t-last;last=t;if(elapsed>55)slowFrames++;else slowFrames=Math.max(0,slowFrames-1);if(slowFrames>12){quality=Math.max(.45,quality-.15);slowFrames=0;}
  const w=innerWidth,h=innerHeight,d=.65;
  if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);canvas.style.width=w+"px";canvas.style.height=h+"px"}
  if(!x){x=tx=w-65;y=ty=h*.42}
@@ -135,7 +135,7 @@ document.addEventListener("click",async e=>{
  const cx=tap?.x??tx,cy=tap?.y??ty,radius=Math.min(w,h)*.14;
  ctx.globalCompositeOperation="lighter";
  for(let i=0;i<count;i++){
- const p=swarm[i],r=p.r*radius,angle=p.group*Math.PI*2/5+p.r*7+phase*(active?2.1:1.1);
+ const p=swarm[i],r=p.r*radius,angle=p.group*Math.PI*2/5+p.r*7+phase*(cvSpeaking?2.8:active?1.7:1.1);
  const gx=attract?cx+Math.cos(angle)*r:w*(.5+.47*Math.sin(p.seed+phase*.12+p.r*11));
  const gy=attract?cy+Math.sin(angle)*r:h*(.5+.47*Math.cos(p.seed*2+phase*.09+p.r*7));
  if(rm){p.x=gx;p.y=gy}else{
@@ -163,7 +163,7 @@ document.addEventListener("click",async e=>{
  canvas=document.createElement("canvas");canvas.id="c60-living";canvas.setAttribute("aria-hidden","true");document.body.append(canvas);ctx=canvas.getContext("2d");if(!ctx){canvas.remove();return}
  button=document.createElement("button");button.id="c60-living-toggle";button.type="button";button.textContent="✧ AI";button.setAttribute("aria-label","Living AI controls");document.body.append(button);
  menu=document.createElement("section");menu.id="c60-living-menu";menu.hidden=true;menu.setAttribute("aria-label","Living AI controls");document.body.append(menu);
- function populate(){menu.replaceChildren();const label=document.createElement("strong");label.textContent="Quantum Vortex";menu.append(label);const sel=document.createElement("select");sel.setAttribute("aria-label","Graphics quality");for(const q of ["low","medium","high","off"]){const o=document.createElement("option");o.value=q;o.textContent="Graphics: "+q;sel.append(o)}sel.value=graphics;sel.onchange=()=>{graphics=sel.value;quality=1};menu.append(sel);for(const [name,fn] of [["Talk",()=>{visualTap(document.querySelector('#nav button[data-page="assistant"]'))}],["Planner",()=>visualTap(document.querySelector('#nav button[data-page="planner"]'))],["Money",()=>visualTap(document.querySelector('#nav button[data-page="money"]'))],["Studio",()=>visualTap(document.querySelector('#nav button[data-page="studio"]'))],["Agents",()=>visualTap(document.querySelector('#nav button[data-page="agents"]'))],[stopped?"Resume motion":"Stop motion",()=>{stopped=!stopped;epoch++;populate()}]]){const b=document.createElement("button");b.type="button";b.textContent=name;b.addEventListener("click",()=>{fn();menu.hidden=true});menu.append(b)}}
+ function populate(){menu.replaceChildren();const label=document.createElement("strong");label.textContent="Quantum Vortex";menu.append(label);const sel=document.createElement("select");sel.setAttribute("aria-label","Graphics quality");for(const q of ["low","medium","high","off"]){const o=document.createElement("option");o.value=q;o.textContent="Graphics: "+q;sel.append(o)}sel.value=graphics;sel.onchange=()=>{graphics=sel.value;quality=1};menu.append(sel);for(const [name,fn] of [["Talk",()=>{visualTap(document.querySelector('#nav button[data-page="assistant"]'))}],["Planner",()=>visualTap(document.querySelector('#nav button[data-page="planner"]'))],["Money",()=>visualTap(document.querySelector('#nav button[data-page="money"]'))],["Studio",()=>visualTap(document.querySelector('#nav button[data-page="studio"]'))],["Agents",()=>visualTap(document.querySelector('#nav button[data-page="agents"]'))],["Dismiss speech",()=>{speechState=null;speechDrag=false}],["Hold speech",()=>{if(speechState){speechState.interval=60000;speechState.start=performance.now()}}],[stopped?"Resume motion":"Stop motion",()=>{stopped=!stopped;epoch++;populate()}]]){const b=document.createElement("button");b.type="button";b.textContent=name;b.addEventListener("click",()=>{fn();menu.hidden=true});menu.append(b)}}
  populate();button.addEventListener("click",()=>{menu.hidden=!menu.hidden});
  document.addEventListener("click",e=>{
  if(replay||stopped||!visible()||e.target.closest?.("#c60-living-menu,#c60-living-toggle,input,textarea,select,label"))return;
