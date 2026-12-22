@@ -51,12 +51,6 @@ const c33Groups=[
  ["Money & wellbeing",["money","healthplus","log","insights","growth"]],
  ["Data & settings",["imports","settings"]]
 ];
-more=function(){
- const entries=c15SearchEntries(),normal=entries.filter(v=>!v.module&&!v.section),direct=entries.filter(v=>v.section),logs=entries.filter(v=>v.module);
- const card=(label,items)=>'<section class="c33-tool-group"><h2>'+esc(label)+'</h2><div class="c15-tool-list">'+items.map(c15EntryButton).join("")+'</div></section>';
- const known=new Set(c33Groups.flatMap(g=>g[1]));
- return '<div class="c33-page-heading"><h1>Tools</h1><p class="muted">Find a part of your life system.</p></div><label class="c15-search-label c33-search">Search tools<input type="search" id="c15-tool-search" placeholder="Try email, banking, fitness…" autocomplete="off"></label><div id="c15-tool-empty" hidden class="muted">No matching tools.</div><div id="c15-tool-list">'+c33Groups.map(([name,keys])=>card(name,normal.filter(v=>keys.includes(v.key)))).join("")+card("Quick connections",direct)+(normal.some(v=>!known.has(v.key))?card("Other tools",normal.filter(v=>!known.has(v.key))):"")+'</div><details class="c15-disclosure" id="c15-modules" data-c15-disclosure="modules"><summary>All personal logs · '+logs.length+'</summary><div class="c15-tool-list">'+logs.map(c15EntryButton).join("")+'</div></details>';
-};
 const c33Attach=c15Attach;c15Attach=function(){
  c33Attach();if(!S||page!=="more")return;const root=$("main"),search=$("c15-tool-search");if(!root?.querySelectorAll||!search?.addEventListener)return;
  const groups=()=>{for(const section of root.querySelectorAll(".c33-tool-group"))section.hidden=Array.from(section.querySelectorAll("[data-c15-search]")).every(b=>b.hidden)};
