@@ -151,15 +151,25 @@ const c15OldVoiceStatus=cvStatus;cvStatus=function(t){c15OldVoiceStatus(t);const
 
 document.addEventListener("click",e=>{const b=e.target.closest("[data-c15-jump]");if(S&&b)c15OpenSection(b.dataset.c15Jump,b.dataset.c15Section)});
 
-/* Fullscreen conversation overlay, including iOS standalone browsers. */
+
+/* Fullscreen applies to the conversation panel itself, not the surrounding page. */
 (function(){
  let expanded=true;
  const style=document.createElement("style");
- style.textContent="#main.c15-full-chat{position:fixed!important;inset:0!important;z-index:8!important;max-width:none!important;width:100%!important;height:100dvh!important;margin:0!important;padding:calc(10px + env(safe-area-inset-top)) 12px calc(8px + env(safe-area-inset-bottom))!important;background:var(--bg);display:flex!important;flex-direction:column;overflow:hidden;box-sizing:border-box}#main.c15-full-chat .c15-chat-title{display:none!important}#main.c15-full-chat>.c15-chat-shell{margin:0!important;border-radius:0!important}#main.c15-full-chat>.c15-chat-shell .c15-chat-status{flex-wrap:wrap}#main.c15-full-chat> :not(.c15-chat-shell){display:none!important}#main.c15-full-chat .c15-chat-shell{display:flex!important;flex-direction:column;flex:1;min-height:0;height:auto!important;max-height:none!important}#main.c15-full-chat .c15-messages{flex:1;min-height:0;height:auto!important;max-height:none!important;overflow-y:auto}#main.c15-full-chat .c15-composer{flex:none}#main.c15-full-chat .c15-chat-shortcuts,#main.c15-full-chat #c15-assistant-tools,#main.c15-full-chat .c15-chat-title [data-c15=assistantTools]{display:none!important}#main.c15-full-chat>.c15-pending{max-height:20vh;overflow:auto}";
+ style.textContent=".c15-chat-shell.c15-panel-full{position:fixed!important;inset:0!important;z-index:2147483000!important;width:100%!important;height:100dvh!important;max-width:none!important;max-height:none!important;min-height:0!important;margin:0!important;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)!important;border:0!important;border-radius:0!important;background:#15171a!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;box-sizing:border-box!important}.c15-panel-full .c15-chat-status{flex:0 0 auto!important;flex-wrap:wrap}.c15-panel-full .c15-messages{flex:1 1 0!important;min-height:0!important;height:0!important;max-height:none!important;overflow-y:auto!important;overscroll-behavior:contain}.c15-panel-full .c15-composer,.c15-panel-full .c15-voice{flex:0 0 auto!important}body:has(.c15-panel-full){overflow:hidden!important}";
  document.head.appendChild(style);
- function sync(){const root=document.getElementById("main");if(!root)return;const title=root.querySelector(".c15-chat-status");if(!title||page!=="assistant"||c15AssistantMode!=="chat"||!S){root.classList.remove("c15-full-chat");return;}root.classList.toggle("c15-full-chat",expanded);if(!title)return;let b=title.querySelector("[data-full-chat]");if(!b){b=document.createElement("button");b.type="button";b.className="small";b.dataset.fullChat="1";title.appendChild(b)}b.textContent=expanded?"Exit fullscreen":"Fullscreen";b.setAttribute("aria-pressed",String(expanded));b.hidden=c15AssistantMode!=="chat";}
- const previous=render;render=function(){previous.apply(this,arguments);sync()};
+ function sync(){
+ const root=document.getElementById("main"),app=document.getElementById("app");
+ const shell=root?.querySelector(".c15-chat-shell");
+ if(!shell)return;
+ const active=!!S&&!app?.hidden&&page==="assistant"&&c15AssistantMode==="chat";
+ shell.classList.toggle("c15-panel-full",active&&expanded);
+ const bar=shell.querySelector(".c15-chat-status");if(!bar)return;
+ let b=bar.querySelector("[data-full-chat]");if(!b){b=document.createElement("button");b.type="button";b.className="small";b.dataset.fullChat="1";bar.appendChild(b)}
+ const label=expanded?"Exit fullscreen":"Fullscreen";if(b.textContent!==label)b.textContent=label;b.setAttribute("aria-pressed",String(expanded));
+ }
+ const root=document.getElementById("main");if(root)new MutationObserver(sync).observe(root,{childList:true,subtree:true});
  document.addEventListener("click",e=>{if(!e.target.closest("[data-full-chat]")||!S)return;expanded=!expanded;sync();const log=document.getElementById("c15-messages");if(log)log.scrollTop=log.scrollHeight});
  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&expanded){expanded=false;sync()}});
- document.getElementById("locknow")?.addEventListener("click",()=>{expanded=false;sync()});
+ sync();
 })();
