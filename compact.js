@@ -181,6 +181,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-c15-jump]"
 
 /* Fullscreen applies to the conversation panel itself, not the surrounding page. */
 (function(){
+ if(typeof document.createElement!=="function"||!document.head)return;
  let expanded=true;
  const style=document.createElement("style");
  style.textContent=".c15-chat-shell.c15-panel-full{position:fixed!important;inset:0!important;z-index:2147483000!important;width:100%!important;height:100dvh!important;max-width:none!important;max-height:none!important;min-height:0!important;margin:0!important;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)!important;border:0!important;border-radius:0!important;background:#15171a!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;box-sizing:border-box!important}.c15-panel-full .c15-chat-status{flex:0 0 auto!important;flex-wrap:wrap}.c15-panel-full .c15-messages{flex:1 1 0!important;min-height:0!important;height:0!important;max-height:none!important;overflow-y:auto!important;overscroll-behavior:contain}.c15-panel-full .c15-composer,.c15-panel-full .c15-voice{flex:0 0 auto!important}body:has(.c15-panel-full){overflow:hidden!important}";
