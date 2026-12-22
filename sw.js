@@ -1,5 +1,5 @@
 const PREFIX='compass:'+self.registration.scope+':';
-const CACHE=PREFIX+'v75';
+const CACHE=PREFIX+'v80';
 const ASSETS=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./integrations.js','./connectivity.js','./cloud-sync.js','./intelligence.js','./world.js','./compact.js','./core.js','./agent.js','./independence.js','./executive.js','./brain.js','./operations-plus.js','./agent-platform.js','./command-center.js','./command-center.css','./mission-studio.js','./creative-studio.js','./studio.css','./intelligence-center.js','./next-intelligence.js','./update-recovery.js'];
 const VOICE_ASSETS=new Set(['engine.mjs','ort-wasm-simd-threaded.jsep.mjs','ort-wasm-simd-threaded.jsep.wasm','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm'].map(file=>new URL('vendor/kokoro/'+file,self.registration.scope).href));
 const URLS=new Set(ASSETS.map(x=>new URL(x,self.registration.scope).href));
