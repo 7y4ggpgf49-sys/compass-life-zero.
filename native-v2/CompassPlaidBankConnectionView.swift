@@ -16,7 +16,7 @@ struct CompassPlaidAPIClient: CompassPlaidBackend {
     var session: URLSession = .shared
 
     func createLinkToken() async throws -> String {
-        let response: LinkTokenResponse = try await request(path: "/plaid/link-token", method: "POST", body: EmptyBody())
+        let response: LinkTokenResponse = try await request(path: "/bank/link", method: "POST", body: EmptyBody())
         guard !response.linkToken.isEmpty else { throw CompassIntegrationError.invalidResponse }
         return response.linkToken
     }
@@ -24,7 +24,7 @@ struct CompassPlaidAPIClient: CompassPlaidBackend {
     func exchangePublicToken(_ publicToken: String, institutionName: String?) async throws {
         guard !publicToken.isEmpty else { throw CompassIntegrationError.invalidResponse }
         let _: ExchangeResponse = try await request(
-            path: "/plaid/exchange",
+            path: "/bank/exchange",
             method: "POST",
             body: ExchangeBody(publicToken: publicToken, institutionName: institutionName)
         )
@@ -54,7 +54,7 @@ struct CompassPlaidAPIClient: CompassPlaidBackend {
     }
 
     private struct EmptyBody: Encodable {}
-    private struct LinkTokenResponse: Decodable { let linkToken: String }
+    private struct LinkTokenResponse: Decodable { let linkToken: String; let ticket: String? }
     private struct ExchangeBody: Encodable {
         let publicToken: String
         let institutionName: String?
