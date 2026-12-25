@@ -1,0 +1,37 @@
+name: Compass Native v2 validation
+on:
+  push:
+    branches: [native-app-foundation]
+    paths:
+      - 'native-v2/**'
+      - '.github/workflows/compass-native-v2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: compass-native-v2-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  simulator-build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate native project
+        run: |
+          cd native-v2
+          xcodegen generate
+      - name: Compile SwiftUI app for iOS Simulator
+        run: |
+          cd native-v2
+          xcodebuild -project CompassNativeV2.xcodeproj \
+            -scheme CompassNativeV2 \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build
