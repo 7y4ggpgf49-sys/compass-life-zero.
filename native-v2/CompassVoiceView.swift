@@ -64,7 +64,7 @@ final class CompassSpeechController: ObservableObject {
     private func startEngine(using recognizer: SFSpeechRecognizer) throws {
         tearDownAudioSession()
         let audioSession = AVAudioSession.sharedInstance()
-        try audioSession.setCategory(.record, mode: .measurement, options: [.duckOthers])
+        try audioSession.setCategory(.playAndRecord, mode: .measurement, options: [.allowBluetooth, .allowBluetoothA2DP, .duckOthers])
         try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
         let recognition = SFSpeechAudioBufferRecognitionRequest()
         recognition.shouldReportPartialResults = true
@@ -148,6 +148,15 @@ final class CompassSpeechController: ObservableObject {
         }
     }
 
+    private func activeRouteDescription() -> String {
+        let route = AVAudioSession.sharedInstance().currentRoute
+        let inputs = route.inputs.map(\.portName)
+        let outputs = route.outputs.map(\.portName)
+        let inputText = inputs.isEmpty ? "default input" : inputs.joined(separator: ", ")
+        let outputText = outputs.isEmpty ? "default output" : outputs.joined(separator: ", ")
+        return "Audio input: \(inputText). Output: \(outputText)."
+    }
+
     private func recoverAudioSession(message: String) {
         guard let recognizer, recognizer.isAvailable else {
             status = "Audio route changed, but speech recognition is unavailable. Tap Start to retry."
@@ -156,7 +165,7 @@ final class CompassSpeechController: ObservableObject {
         do {
             try startEngine(using: recognizer)
             isRecoveringAudio = false
-            status = message
+            status = message + " " + activeRouteDescription()
         } catch {
             tearDownAudioSession()
             status = "Could not restore the audio session. Tap Start to retry."
