@@ -278,6 +278,12 @@ check("Legacy timestamp bounds",
       and "text.count <= 80" in MIGRATION,
       "Numeric timestamps are bounded and malformed timestamps fall back safely")
 
+# 35. CSV import ignores empty lines and rejects unclosed quoted fields.
+check("Money CSV malformed-row handling",
+      "row.allSatisfy" in MONEY_IMPORT
+      and "guard !quoted else { return [] }" in MONEY_IMPORT,
+      "Blank lines are ignored and unterminated quoted fields invalidate the file")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
