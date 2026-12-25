@@ -92,7 +92,7 @@ enum CompassLegacyVaultImporter {
             let target = finiteNumber(item["target"])
             let progress = finiteNumber(item["progress"])
             let due = item["date"] as? String ?? ""
-            let progressText = progress.map(String.init) ?? "0"
+            let progressText = progress.map { String($0) } ?? "0"
             let detailParts: [String?] = ["Progress: \(progressText)",
                                            due.isEmpty ? nil : "Deadline: \(due)"]
             let detail = detailParts.compactMap { $0 }.joined(separator: "\n")
