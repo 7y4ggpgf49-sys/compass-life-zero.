@@ -1,0 +1,121 @@
+import SwiftUI
+import SwiftData
+import UniformTypeIdentifiers
+
+struct CompassStudioView: View {
+    @Environment(\.modelContext) private var context
+    @Query private var all: [CompassEntry]
+    @State private var documentTitle = ""
+    @State private var bodyText = ""
+    @State private var importing = false
+    @State private var exporting = false
+    @State private var status = "Create a text or Markdown draft. Files stay on this iPhone until you export them."
+
+    private var projects: [CompassEntry] {
+        all.filter { $0.moduleID == "studio" }.sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Form {
+                Section("Document") {
+                    TextField("Document name", text: $documentTitle)
+                    TextEditor(text: $bodyText)
+                        .frame(minHeight: 240)
+                        .font(.body.monospaced())
+                    HStack {
+                        Text("\(bodyText.count.formatted()) characters")
+                        Spacer()
+                        Text("\(bodyText.utf8.count.formatted()) bytes")
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                    Button {
+                        importing = true
+                    } label: {
+                        Label("Import text file", systemImage: "doc.text")
+                    }
+                    Button {
+                        saveProject()
+                    } label: {
+                        Label("Save to Studio library", systemImage: "tray.and.arrow.down")
+                    }
+                    .disabled(cleanTitle.isEmpty || bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || bodyText.utf8.count > 1_000_000)
+                    Button {
+                        exporting = true
+                    } label: {
+                        Label("Export as TXT", systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(bodyText.isEmpty || bodyText.utf8.count > 1_000_000)
+                }
+                Section("Saved projects") {
+                    if projects.isEmpty {
+                        Text("No saved Studio documents yet.").foregroundStyle(.secondary)
+                    }
+                    ForEach(projects) { project in
+                        Button {
+                            documentTitle = project.title
+                            bodyText = project.details
+                            status = "Loaded \(project.title)."
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(project.title).font(.headline)
+                                Text("\(project.details.count.formatted()) characters · \(project.updatedAt.formatted(date: .abbreviated, time: .shortened))")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .swipeActions {
+                            Button("Delete", role: .destructive) { context.delete(project) }
+                        }
+                    }
+                }
+                Section("Status") {
+                    Text(status).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .navigationTitle("Studio")
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText], allowsMultipleSelection: false) { result in
+            do {
+                guard let url = try result.get().first else { return }
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                let data = try Data(contentsOf: url)
+                guard data.count <= 1_000_000, let text = String(data: data, encoding: .utf8) else {
+                    status = "File exceeds 1 MB or is not UTF-8 text."
+                    return
+                }
+                bodyText = text
+                if documentTitle.isEmpty { documentTitle = url.deletingPathExtension().lastPathComponent }
+                status = "Text imported locally. Save it to the Studio library when ready."
+            } catch {
+                status = "Import failed or was cancelled."
+            }
+        }
+        .fileExporter(
+            isPresented: $exporting,
+            document: CompassTextDocument(text: bodyText),
+            contentType: .plainText,
+            defaultFilename: exportName
+        ) { result in
+            status = result.isSuccess ? "TXT exported. The file is not encrypted." : "Export failed or was cancelled."
+        }
+    }
+
+    private var cleanTitle: String {
+        documentTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var exportName: String {
+        let safe = cleanTitle.isEmpty ? "Compass-document" : cleanTitle
+        return String(safe.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }.prefix(64))
+    }
+
+    private func saveProject() {
+        guard !cleanTitle.isEmpty, !bodyText.isEmpty, bodyText.utf8.count <= 1_000_000 else { return }
+        context.insert(CompassEntry(moduleID: "studio", title: cleanTitle, details: bodyText, category: "Text document"))
+        status = "Saved a new local Studio document."
+        documentTitle = ""
+        bodyText = ""
+    }
+}
