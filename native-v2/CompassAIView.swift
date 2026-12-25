@@ -148,8 +148,14 @@ final class CompassAIClient: ObservableObject {
                 return
             }
             var receivedCharacters = 0
+            var receivedBytes = 0
             for try await line in bytes.lines {
                 guard !requestCancelled else { return }
+                receivedBytes += line.utf8.count
+                guard receivedBytes <= 2_000_000 else {
+                    status = "Provider response exceeded the 2 MB streaming limit."
+                    break
+                }
                 guard line.count <= 2_000_000, line.hasPrefix("data:") else { continue }
                 let payload = line.dropFirst(5).trimmingCharacters(in: .whitespacesAndNewlines)
                 if payload == "[DONE]" { break }
