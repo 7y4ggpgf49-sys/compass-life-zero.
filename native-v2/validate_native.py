@@ -508,6 +508,21 @@ check("Money budget forecast",
       and "Month-end pace:" in FEATURES,
       "Budget views estimate month-end spending from elapsed calendar days")
 
+# 69. AI provider responses stream into the native chat view.
+check("AI streaming response",
+      '"stream": true' in AI
+      and "session.bytes(for: request)" in AI
+      and "for try await line in bytes.lines" in AI
+      and "answer += fragment" in AI,
+      "Approved AI replies are rendered incrementally from bounded server-sent events")
+
+# 70. AI streaming preserves cancellation and response-size limits.
+check("AI streaming safety bounds",
+      "guard !requestCancelled else { return }" in AI
+      and "line.count <= 2_000_000" in AI
+      and "20_000 - receivedCharacters" in AI,
+      "Streaming stops on cancellation and caps individual event and displayed response sizes")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
