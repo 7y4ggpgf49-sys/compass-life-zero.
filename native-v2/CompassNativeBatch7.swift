@@ -46,7 +46,7 @@ struct CompassDataQualityView: View {
                 LabeledContent("Total findings", value: checks.reduce(0) { $0 + $1.1 }.formatted())
             }
             Section("Eight integrity checks") {
-                ForEach(checks, id: \.0) { item in
+                ForEach(Array(checks.enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .top) {
                         Image(systemName: item.1 == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                             .foregroundStyle(item.1 == 0 ? .green : .orange)
