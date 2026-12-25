@@ -643,7 +643,7 @@ struct CompassDataToolsView: View {
                 let data = try Data(contentsOf: url)
                 let outcome = try CompassLegacyVaultImporter.importBackup(data, passphrase: legacyPassword, into: modelContext)
                 legacyPassword = ""
-                status = "Legacy migration complete. Added \(outcome.inserted), skipped \(outcome.skipped). Tasks: \(outcome.tasks), goals: \(outcome.goals), bills: \(outcome.bills), logs: \(outcome.logs), chat messages: \(outcome.chat)."
+                status = "Legacy migration complete. Added \(outcome.inserted), skipped \(outcome.skipped). Tasks: \(outcome.tasks), goals: \(outcome.goals), bills: \(outcome.bills), logs: \(outcome.logs), chat messages: \(outcome.chat). Unsupported sections not imported: \(outcome.unsupportedSections.isEmpty ? "none" : outcome.unsupportedSections.joined(separator: ", "))."
             } catch {
                 status = "Legacy import failed. Check the old passphrase and encrypted backup. No web app connection was used."
             }
