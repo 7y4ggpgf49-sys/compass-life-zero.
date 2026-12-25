@@ -167,12 +167,12 @@ struct CompassPlanningView: View {
         let parts = entry.category.components(separatedBy: "|")
         return parts.count >= 4 ? parts[3] : "Normal"
     }
-    private func dependencyID(_ entry: CompassEntry) -> String? {
+    private func dependencyIdentifier(for entry: CompassEntry) -> String? {
         let parts = entry.category.components(separatedBy: "|")
         return parts.count >= 5 && !parts[4].isEmpty ? parts[4] : nil
     }
     private func dependencyTask(_ entry: CompassEntry) -> CompassEntry? {
-        guard let id = dependencyID(entry), let uuid = UUID(uuidString: id) else { return nil }
+        guard let id = dependencyIdentifier(for: entry), let uuid = UUID(uuidString: id) else { return nil }
         return tasks.first { $0.id == uuid && !$0.isComplete }
     }
     private func isBlocked(_ entry: CompassEntry) -> Bool {
@@ -187,7 +187,7 @@ struct CompassPlanningView: View {
             if recurrence != "Never",
                let next = Calendar.current.date(byAdding: recurrence == "Daily" ? .day : (recurrence == "Weekly" ? .weekOfYear : .month),
                                                 value: 1, to: taskDate(entry)) {
-                let category = "Task|\(ISO8601DateFormatter().string(from: next))|\(recurrence)|\(taskPriority(entry))"
+                let category = "Task|\(ISO8601DateFormatter().string(from: next))|\(recurrence)|\(taskPriority(entry))|\(dependencyIdentifier(for: entry) ?? "")"
                 context.insert(CompassEntry(moduleID: "planning", title: entry.title, details: entry.details, category: category))
             }
         }
@@ -212,6 +212,18 @@ private struct CompassTaskEditor: View {
     @State private var recurrence = "Never"
     @State private var dependencyID = ""
 
+    private func createsDependencyCycle(using candidate: CompassEntry) -> Bool {
+        var visited = Set<UUID>()
+        var current: CompassEntry? = candidate
+        while let node = current, visited.insert(node.id).inserted {
+            if node.id == entry.id { return true }
+            let parts = node.category.components(separatedBy: "|")
+            guard parts.count >= 5, let id = UUID(uuidString: parts[4]) else { return false }
+            current = availableTasks.first { $0.id == id }
+        }
+        return current != nil
+    }
+
     var body: some View {
         Form {
             Section("Task") {
@@ -226,7 +238,7 @@ private struct CompassTaskEditor: View {
                 }
                 Picker("Blocked by", selection: $dependencyID) {
                     Text("No dependency").tag("")
-                    ForEach(availableTasks.filter { $0.id != entry.id }) { task in
+                    ForEach(availableTasks.filter { $0.id != entry.id && !createsDependencyCycle(using: $0) }) { task in
                         Text(task.title).tag(task.id.uuidString)
                     }
                 }
