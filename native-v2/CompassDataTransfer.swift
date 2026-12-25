@@ -62,7 +62,11 @@ struct CompassArchiveDocument: FileDocument {
 }
 
 enum CompassArchiveService {
+    private static let maximumArchiveBytes = 5_000_000
+    private static let maximumRecords = 5_000
+
     static func export(_ entries: [CompassEntry]) throws -> Data {
+        guard entries.count <= maximumRecords else { throw ArchiveError.tooManyRecords }
         let archive = CompassArchive(
             formatVersion: 1,
             exportedAt: .now,
@@ -71,29 +75,46 @@ enum CompassArchiveService {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try encoder.encode(archive)
+        let data = try encoder.encode(archive)
+        guard data.count <= maximumArchiveBytes else { throw ArchiveError.archiveTooLarge }
+        return data
     }
 
     static func importArchive(_ data: Data, into context: ModelContext) throws -> (inserted: Int, updated: Int, skipped: Int) {
+        guard data.count <= maximumArchiveBytes else { throw ArchiveError.archiveTooLarge }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let archive = try decoder.decode(CompassArchive.self, from: data)
-        guard archive.formatVersion == 1 else {
-            throw ArchiveError.unsupportedVersion
-        }
+        guard archive.formatVersion == 1 else { throw ArchiveError.unsupportedVersion }
+        guard archive.records.count <= maximumRecords else { throw ArchiveError.tooManyRecords }
+
         let existing = try context.fetch(FetchDescriptor<CompassEntry>())
-        let byID = Dictionary(uniqueKeysWithValues: existing.map { ($0.id, $0) })
+        let byID = existing.reduce(into: [UUID: CompassEntry]()) { result, entry in
+            if result[entry.id] == nil { result[entry.id] = entry }
+        }
+        var seen = Set<UUID>()
         var inserted = 0
         var updated = 0
         var skipped = 0
 
         for record in archive.records {
-            guard !record.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            let createdTime = record.createdAt.timeIntervalSince1970
+            let updatedTime = record.updatedAt.timeIntervalSince1970
+            guard seen.insert(record.id).inserted,
+                  !record.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  record.title.count <= 200,
+                  record.details.count <= 10_000,
+                  record.category.count <= 120,
                   CompassModuleCatalog.all.contains(where: { $0.id == record.moduleID }),
-                  record.amount == nil || record.amount?.isFinite == true else {
+                  record.amount == nil || record.amount?.isFinite == true,
+                  createdTime.isFinite, updatedTime.isFinite,
+                  abs(createdTime) <= 8_000_000_000_000,
+                  abs(updatedTime) <= 8_000_000_000_000,
+                  record.updatedAt >= record.createdAt else {
                 skipped += 1
                 continue
             }
+
             if let current = byID[record.id] {
                 guard record.updatedAt > current.updatedAt else {
                     skipped += 1
@@ -119,6 +140,8 @@ enum CompassArchiveService {
 
     enum ArchiveError: Error {
         case unsupportedVersion
+        case archiveTooLarge
+        case tooManyRecords
     }
 }
 
