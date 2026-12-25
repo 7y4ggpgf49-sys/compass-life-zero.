@@ -126,7 +126,7 @@ final class CompassNativeSecurityTests: XCTestCase {
         let duplicate = CompassFinancialTransaction(date: date, title: " coffee   shop ", amount: 4.50,
                                                     account: "Checking", externalID: "txn-2")
         XCTAssertEqual(CompassFinancialReconciliation.classify([first, duplicate], existing: [first]),
-                       [.duplicate, .duplicate])
+                       [.matched, .duplicate])
         XCTAssertEqual(CompassFinancialReconciliation.projectedMonthEnd(spent: 100, elapsedDays: 10, totalDays: 30), 300)
     }
 
@@ -143,6 +143,20 @@ final class CompassNativeSecurityTests: XCTestCase {
         XCTAssertEqual(result.daysMeetingTarget, 1)
         XCTAssertEqual(result.recordedDays, 2)
         XCTAssertEqual(result.completionRate, 0.5)
+    }
+
+    func testCalendarConflictDetectorFindsOnlyOverlappingEvents() {
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        let events = [
+            CompassCalendarConflict(eventID: "overlap", start: base.addingTimeInterval(300),
+                                     end: base.addingTimeInterval(900)),
+            CompassCalendarConflict(eventID: "before", start: base.addingTimeInterval(-900),
+                                     end: base),
+            CompassCalendarConflict(eventID: "self", start: base, end: base.addingTimeInterval(600))
+        ]
+        XCTAssertEqual(CompassCalendarConflictDetector.overlaps(
+            start: base, end: base.addingTimeInterval(600), existing: events, excluding: "self"
+        ).map(\\.eventID), ["overlap"])
     }
 
     func testOfflineQueueBackoffAndSyncConflictPolicy() {
