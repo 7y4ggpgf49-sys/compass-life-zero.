@@ -11,6 +11,7 @@ struct CompassPlanningView: View {
     @State private var due = Date.now
     @State private var priority = "Normal"
     @State private var recurrence = "Never"
+    @State private var dependencyID = ""
     @State private var goalMode = false
     @State private var searchText = ""
     @State private var statusFilter = "Open"
@@ -77,6 +78,12 @@ struct CompassPlanningView: View {
                     Picker("Repeat", selection: $recurrence) {
                         ForEach(["Never", "Daily", "Weekly", "Monthly"], id: \.self) { Text($0) }
                     }
+                    Picker("Blocked by", selection: $dependencyID) {
+                        Text("No dependency").tag("")
+                        ForEach(tasks.filter { !$0.isComplete }) { task in
+                            Text(task.title).tag(task.id.uuidString)
+                        }
+                    }
                 }
                 Button("Save \(goalMode ? "goal" : "task")") { add() }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -108,7 +115,10 @@ struct CompassPlanningView: View {
                             Image(systemName: entry.isComplete ? "checkmark.circle.fill" : "circle")
                                 .foregroundStyle(entry.isComplete ? .green : .secondary)
                                 .font(.title2)
-                        }.buttonStyle(.plain)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isBlocked(entry))
+                        .accessibilityHint(isBlocked(entry) ? "Complete the prerequisite task first." : "Toggle task completion.")
                         VStack(alignment: .leading, spacing: 4) {
                             Text(entry.title).strikethrough(entry.isComplete)
                             HStack(spacing: 8) {
@@ -116,6 +126,10 @@ struct CompassPlanningView: View {
                                 Text(taskPriority(entry))
                                 if taskRecurrence(entry) != "Never" { Text("Repeats \(taskRecurrence(entry).lowercased())") }
                             }.font(.caption).foregroundStyle(.secondary)
+                            if let prerequisite = dependencyTask(entry) {
+                                Label("Blocked by: \(prerequisite.title)", systemImage: "link")
+                                    .font(.caption).foregroundStyle(.orange)
+                            }
                             if !entry.details.isEmpty { Text(entry.details).font(.caption).foregroundStyle(.secondary) }
                             if !entry.isComplete && Calendar.current.startOfDay(for: taskDate(entry)) < Calendar.current.startOfDay(for: .now) {
                                 Text("Overdue").font(.caption.weight(.semibold)).foregroundStyle(.red)
@@ -135,7 +149,7 @@ struct CompassPlanningView: View {
         .navigationTitle("Planning")
         .sheet(item: $editingTask) { task in
             NavigationStack {
-                CompassTaskEditor(entry: task)
+                CompassTaskEditor(entry: task, availableTasks: tasks)
             }
         }
     }
@@ -153,7 +167,19 @@ struct CompassPlanningView: View {
         let parts = entry.category.components(separatedBy: "|")
         return parts.count >= 4 ? parts[3] : "Normal"
     }
+    private func dependencyID(_ entry: CompassEntry) -> String? {
+        let parts = entry.category.components(separatedBy: "|")
+        return parts.count >= 5 && !parts[4].isEmpty ? parts[4] : nil
+    }
+    private func dependencyTask(_ entry: CompassEntry) -> CompassEntry? {
+        guard let id = dependencyID(entry), let uuid = UUID(uuidString: id) else { return nil }
+        return tasks.first { $0.id == uuid && !$0.isComplete }
+    }
+    private func isBlocked(_ entry: CompassEntry) -> Bool {
+        !entry.isComplete && dependencyTask(entry) != nil
+    }
     private func toggle(_ entry: CompassEntry) {
+        guard !isBlocked(entry) else { return }
         entry.isComplete.toggle()
         entry.updatedAt = .now
         if entry.isComplete {
@@ -169,20 +195,22 @@ struct CompassPlanningView: View {
     private func add() {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
-        let category = goalMode ? "Goal" : "Task|\(ISO8601DateFormatter().string(from: due))|\(recurrence)|\(priority)"
+        let category = goalMode ? "Goal" : "Task|\(ISO8601DateFormatter().string(from: due))|\(recurrence)|\(priority)|\(dependencyID)"
         context.insert(CompassEntry(moduleID: "planning", title: clean, details: detail, category: category))
-        title = ""; detail = ""; goalMode = false; recurrence = "Never"; priority = "Normal"; due = .now
+        title = ""; detail = ""; goalMode = false; recurrence = "Never"; priority = "Normal"; dependencyID = ""; due = .now
     }
 }
 
 private struct CompassTaskEditor: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var entry: CompassEntry
+    let availableTasks: [CompassEntry]
     @State private var title = ""
     @State private var details = ""
     @State private var due = Date.now
     @State private var priority = "Normal"
     @State private var recurrence = "Never"
+    @State private var dependencyID = ""
 
     var body: some View {
         Form {
@@ -196,6 +224,12 @@ private struct CompassTaskEditor: View {
                 Picker("Repeat", selection: $recurrence) {
                     ForEach(["Never", "Daily", "Weekly", "Monthly"], id: \.self) { Text($0) }
                 }
+                Picker("Blocked by", selection: $dependencyID) {
+                    Text("No dependency").tag("")
+                    ForEach(availableTasks.filter { $0.id != entry.id }) { task in
+                        Text(task.title).tag(task.id.uuidString)
+                    }
+                }
             }
         }
         .navigationTitle("Edit task")
@@ -205,7 +239,7 @@ private struct CompassTaskEditor: View {
                 Button("Save") {
                     entry.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
                     entry.details = details
-                    entry.category = "Task|\(ISO8601DateFormatter().string(from: due))|\(recurrence)|\(priority)"
+                    entry.category = "Task|\(ISO8601DateFormatter().string(from: due))|\(recurrence)|\(priority)|\(dependencyID)"
                     entry.updatedAt = .now
                     dismiss()
                 }.disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -218,6 +252,7 @@ private struct CompassTaskEditor: View {
             if parts.count >= 2, let date = ISO8601DateFormatter().date(from: parts[1]) { due = date }
             if parts.count >= 3, ["Never", "Daily", "Weekly", "Monthly"].contains(parts[2]) { recurrence = parts[2] }
             if parts.count >= 4, ["Low", "Normal", "High"].contains(parts[3]) { priority = parts[3] }
+            if parts.count >= 5 { dependencyID = parts[4] }
         }
     }
 }
