@@ -115,6 +115,16 @@ struct CompassHomeView: View {
             .navigationDestination(for: CompassModule.self) { module in
                 CompassModuleView(module: module)
             }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        CompassDataToolsView()
+                    } label: {
+                        Image(systemName: "externaldrive")
+                    }
+                    .accessibilityLabel("Data and device tools")
+                }
+            }
         }
         .tint(Color(red: 0.84, green: 0.70, blue: 0.42))
     }
