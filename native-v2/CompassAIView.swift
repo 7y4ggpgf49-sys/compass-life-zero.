@@ -295,6 +295,7 @@ final class CompassAIClient: ObservableObject {
 
     private static func endpointURL(_ value: String) -> URL? {
         guard let components = URLComponents(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
+              components.scheme?.lowercased() == "https",
               CompassNetworkPolicy.isAllowedHTTPSURL(components),
               components.query == nil, components.fragment == nil,
               let url = components.url else { return nil }
