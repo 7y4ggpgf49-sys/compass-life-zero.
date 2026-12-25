@@ -219,7 +219,7 @@ final class CompassReminderService: ObservableObject {
     }
 
     func cancelAll() async {
-        let ids = reminders.map(\\.id)
+        let ids = reminders.map(\.id)
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
         status = "Compass reminders cleared."
         await refresh()
@@ -238,7 +238,7 @@ struct CompassReminderView: View {
                 TextField("Reminder title", text: $title)
                 DatePicker("Date and time", selection: $date, in: Date()...)
                 Picker("Repeat", selection: $repeatMode) {
-                    ForEach(["Never", "Daily", "Weekly", "Monthly"], id: \\.self) { Text($0) }
+                    ForEach(["Never", "Daily", "Weekly", "Monthly"], id: \.self) { Text($0) }
                 }
                 Button("Schedule reminder") {
                     Task {
