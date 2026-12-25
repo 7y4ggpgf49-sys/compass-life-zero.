@@ -4,10 +4,10 @@ This matrix describes the current native-v2 branch. A native screen or local rec
 
 | Workspace | Works without web in current native v2 | Still requires migration or a connection |
 |---|---|---|
-| Planning | Native task and goal planner, due dates, priorities, completion tracking, daily/weekly/monthly recurring task generation and completion totals | Calendar views, reminder linkage, richer progress analytics and full existing-data parity |
-| Money | Local income/expense ledger, category budget targets and totals, expense-by-category chart, six-month income/expense chart | Automatic budget periods, account imports, reconciliation and connected financial providers |
-| Health | Read-only seven-day HealthKit steps, active energy and exercise metrics after permission | Trends, device validation, historical import and full wellness workflows |
-| Studio | Local PDF text extraction, on-device OCR for scanned PDFs (up to 20 pages), TXT export, text and Markdown editing with preview and quick-format controls, UTF-8 text import, saved local projects and TXT export | DOCX/XLSX workflows, image tools, rich layout editing and sharing |
+| Planning | Native tasks, goals, due dates, priorities, dependencies, milestone verification linked to tasks, overdue/upcoming status, recurring task recovery, and EventKit event create/edit/delete conflict checks | Cross-device calendar sync, reminder linkage, legacy parity and physical-device verification |
+| Money | Local ledger, category budgets, recurring bills, monthly budget pace forecasts, expense/category and six-month cash-flow charts, CSV import with duplicate reconciliation and invalid-row handling | Connected bank accounts, provider authentication, automatic transaction sync and changed/removed transaction reconciliation |
+| Health | Read-only HealthKit activity history, custom named goals, configurable targets, goal success analytics, meal/workout logs and daily logged totals | Physical-device HealthKit permission/query testing and independent nutrition/workout verification |
+| Studio | Text/Markdown/RTF editing, basic DOCX/XLSX import/export, local image filters/brightness/saturation/rotation and PNG export, PDF text extraction/OCR and page-note annotation/export | Full Office formatting fidelity, advanced crop/layout tools, PDF text editing and broader round-trip/device testing |
 | System | Workspace shell | Full settings, diagnostics, release checks and native permission controls |
 | Chat | Native conversation UI, searchable local message history including supported legacy imports, optional OpenAI-compatible replies with per-message approval and no automatic history/context attachment | Full legacy history migration, tool/action routing, attachments and robust streaming/cancellation |
 | Agents | Local step-based mission checklists, explicit start, persisted progress, completion and reset | Specialist agent execution, dependency graph, retries, worker handoffs and job history |
@@ -19,7 +19,7 @@ This matrix describes the current native-v2 branch. A native screen or local rec
 | Communications | Read next-30-day Apple Calendar events and create events in the default calendar after an explicit Save tap | Event editing/deletion, mail, OAuth and connected-service actions |
 | Cloud & Sync | Local records remain on device | Encrypted backup, restore, revision checks and cross-device sync. These require a network. |
 | Security | Local workspace shell | Face ID/Keychain vault integration, credential isolation, recovery and independent security review |
-| AI | No provider call is made offline. Native provider settings use Keychain for the API key and explicit per-prompt approval. | Model inference requires internet and a configured compatible provider. Provider retention policies apply. |
+| AI | Primary and separately keyed fallback HTTPS providers, explicit prompt approval, streaming, token usage display, model-list lookup and error recovery. No provider call is made offline. | Model inference requires internet and configured keys. Provider capability metadata and failover behavior need live provider/device testing. Provider retention policies apply. |
 
 ## Current implementation
 
