@@ -22,6 +22,9 @@ struct CompassChatView: View {
     @State private var importingAttachment = false
     @State private var attachmentText = ""
     @State private var attachmentName = ""
+    @State private var messageFolder = "Personal"
+    @State private var folderFilter = "All"
+    @AppStorage("compass.native.chat.draft") private var recoveredDraft = ""
 
     private var messages: [CompassEntry] {
         all.filter { $0.moduleID == "chat" }.sorted { $0.createdAt < $1.createdAt }
@@ -35,7 +38,8 @@ struct CompassChatView: View {
                 item.details.localizedCaseInsensitiveContains(query) ||
                 item.category.localizedCaseInsensitiveContains(query)
             let roleMatches = roleFilter == "All" || item.title == roleFilter
-            return textMatches && roleMatches
+            let folderMatches = folderFilter == "All" || folderName(for: item) == folderFilter
+            return textMatches && roleMatches && folderMatches
         }
         return newestFirst ? matched.sorted { $0.createdAt > $1.createdAt } :
             matched.sorted { $0.createdAt < $1.createdAt }
@@ -65,6 +69,14 @@ struct CompassChatView: View {
                     TextField("Search saved conversations", text: $searchText)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                    Picker("Folder", selection: $folderFilter) {
+                        Text("All folders").tag("All")
+                        ForEach(["Personal", "Work", "Projects", "Research"], id: \.self) { Text($0) }
+                        Text("Unsorted").tag("Unsorted")
+                    }
+                    Picker("Save new messages in", selection: $messageFolder) {
+                        ForEach(["Personal", "Work", "Projects", "Research"], id: \.self) { Text($0) }
+                    }
                     Picker("Role", selection: $roleFilter) {
                         Text("All").tag("All")
                         Text("You").tag("You")
@@ -111,7 +123,7 @@ struct CompassChatView: View {
                             HStack {
                                 Text(item.createdAt.formatted(date: .abbreviated, time: .shortened))
                                 Text("·")
-                                Text(item.category)
+                                Text(folderName(for: item))
                                 Spacer()
                                 Button {
                                     UIPasteboard.general.string = item.details
@@ -142,6 +154,10 @@ struct CompassChatView: View {
                         Button("Remove") { attachmentName = ""; attachmentText = "" }
                             .font(.caption).foregroundStyle(.red)
                     }
+                    DisclosureGroup("Preview extracted attachment text") {
+                        Text(String(attachmentText.prefix(2500)))
+                            .font(.caption).textSelection(.enabled)
+                    }
                 }
                 TextField("Message Compass…", text: $draft, axis: .vertical)
                     .lineLimit(2...5)
@@ -167,6 +183,12 @@ struct CompassChatView: View {
             .background(.bar)
         }
         .navigationTitle("Chat")
+        .onAppear {
+            if draft.isEmpty { draft = recoveredDraft }
+        }
+        .onChange(of: draft) { _, value in
+            recoveredDraft = String(value.prefix(12000))
+        }
         .fileImporter(isPresented: $importingAttachment,
                       allowedContentTypes: [.plainText, .pdf, .image],
                       allowsMultipleSelection: false) { result in
@@ -177,6 +199,7 @@ struct CompassChatView: View {
                 for item in messages { context.delete(item) }
                 searchText = ""
                 roleFilter = "All"
+                folderFilter = "All"
             }
             Button("Cancel", role: .cancel) { }
         } message: {
@@ -198,6 +221,11 @@ struct CompassChatView: View {
                  ? "The exact message and the locally extracted text from \(attachmentName.isEmpty ? "no attachment" : attachmentName) will be sent to \(endpoint) using model \(model). No other chat history, saved memory, files, Health or Money data will be attached."
                  : "This message will stay on this iPhone and will not be sent online.")
         }
+    }
+
+    private func folderName(for item: CompassEntry) -> String {
+        guard item.category.hasPrefix("ChatFolder:") else { return "Unsorted" }
+        return String(item.category.dropFirst("ChatFolder:".count))
     }
 
     private var cleanDraft: String {
@@ -268,20 +296,21 @@ struct CompassChatView: View {
     private func saveLocalMessage() {
         let value = approvedMessage
         guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        context.insert(CompassEntry(moduleID: "chat", title: "You", details: value, category: "Local message"))
+        context.insert(CompassEntry(moduleID: "chat", title: "You", details: value, category: "ChatFolder:\(messageFolder)"))
         draft = ""
+        recoveredDraft = ""
         attachmentName = ""
         attachmentText = ""
     }
 
     @MainActor
     private func sendApproved(_ prompt: String) async {
-        context.insert(CompassEntry(moduleID: "chat", title: "You", details: prompt, category: "Sent to approved provider"))
+        context.insert(CompassEntry(moduleID: "chat", title: "You", details: prompt, category: "ChatFolder:\(messageFolder)"))
         await client.send(prompt: prompt, endpoint: endpoint, model: model)
         attachmentName = ""
         attachmentText = ""
         if client.status.hasPrefix("Response received"), !client.answer.isEmpty {
-            context.insert(CompassEntry(moduleID: "chat", title: "Compass AI", details: client.answer, category: "Provider response"))
+            context.insert(CompassEntry(moduleID: "chat", title: "Compass AI", details: client.answer, category: "ChatFolder:\(messageFolder)"))
         }
     }
 }
