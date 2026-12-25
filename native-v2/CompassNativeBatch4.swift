@@ -56,7 +56,7 @@ struct CompassPlanningFocusView: View {
                 let completed = entries.filter { $0.moduleID == "planning" && $0.isComplete }.count
                 let total = entries.filter { $0.moduleID == "planning" && $0.category.hasPrefix("Task|") }.count
                 LabeledContent("Completed tasks", value: completed.formatted())
-                LabeledContent("Completion rate", value: total == 0 ? "0%" : "\\(Int(Double(completed) / Double(total) * 100))%")
+                LabeledContent("Completion rate", value: total == 0 ? "0%" : "\(Int(Double(completed) / Double(total) * 100))%")
                 LabeledContent("Goals", value: entries.filter { $0.moduleID == "planning" && $0.category == "Goal" }.count.formatted())
             }
         }
