@@ -256,7 +256,7 @@ struct CompassNativeNotesView: View {
             var nearestDistance: Double?
             for candidate in noteTerms where candidate != term {
                 guard embedding.vector(for: candidate) != nil else { continue }
-                guard let distance = embedding.distance(between: term, and: candidate) else { continue }
+                let distance = embedding.distance(between: term, and: candidate)
                 if let currentNearest = nearestDistance {
                     if distance < currentNearest {
                         nearestDistance = distance
