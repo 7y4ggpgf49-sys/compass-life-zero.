@@ -283,7 +283,7 @@ document.addEventListener("change",e=>{
  observer?.observe(document.getElementById("app")||document.body,{childList:true,subtree:true});
  addToggle();
  const events=["pointerdown","keydown","touchstart","wheel","click"];
- events.forEach(name=>document.addEventListener(name,activity,{passive:true,capture:true}));
+ events.forEach(name=>document.addEventListener(name,e=>{if(e.target?.closest?.("#v92-tour-toggle,.v92-tour-banner"))return;activity()},{passive:true,capture:true}));
  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop(true);else schedule()});
  window.addEventListener("pagehide",()=>stop(false));
  style=document.createElement("style");
