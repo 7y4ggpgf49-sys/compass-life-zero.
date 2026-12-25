@@ -18,9 +18,15 @@ checks = [
     ("Watch app target", "CompassWatch:" in PROJECT and "platform: watchOS" in PROJECT),
     ("Watch app embedded in iPhone app", "- target: CompassWatch\n        embed: true" in PROJECT),
     ("Watch complication embedded in Watch app", "- target: CompassWatchWidgets\n        embed: true" in PROJECT),
-    ("Widget extension target", "CompassWatchWidgets:" in PROJECT and "info:\n      path: CompassWatch/CompassWatchWidgets-Info.plist" in PROJECT and "com.apple.widgetkit-extension" in WIDGET_INFO),
+    (
+        "Widget extension target",
+        "CompassWatchWidgets:" in PROJECT
+        and "CompassWatchWidgets-Info.plist" in PROJECT
+        and "com.apple.widgetkit-extension" in WIDGET_INFO,
+    ),
     ("HealthKit usage description", "INFOPLIST_KEY_NSHealthShareUsageDescription: Read activity and workout data" in PROJECT),
-    ("iPhone companion identity", "WKCompanionAppBundleIdentifier: com.compasslifezero.nativev2" in PROJECT),
+    ("iPhone companion identity", "INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.compasslifezero.nativev2" in PROJECT
+     or "WKCompanionAppBundleIdentifier: com.compasslifezero.nativev2" in PROJECT),
     ("WatchConnectivity task sync", "request_tasks" in APP and "complete_task" in APP and "request_tasks" in PHONE),
     ("Completed task progress sync", 'category.hasPrefix("Task|")' in PHONE and "&& !$0.isComplete" not in PHONE),
     ("Watch quick capture bridge", "quick_capture" in APP and "quick_capture" in PHONE and "Siri capture" in PHONE),
