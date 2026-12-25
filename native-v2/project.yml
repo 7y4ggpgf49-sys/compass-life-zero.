@@ -27,6 +27,7 @@ targets:
       - NativeShell.swift
       - CompassNativeRoot.swift
       - CompassLocalStore.swift
+      - CompassWatchConnectivity.swift
       - CompassDataTransfer.swift
       - CompassContactsView.swift
       - CompassPermissionManagementView.swift
