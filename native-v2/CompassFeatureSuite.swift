@@ -218,6 +218,7 @@ struct CompassPlanningView: View {
         context.insert(CompassEntry(moduleID: "planning", title: clean,
                                     details: ISO8601DateFormatter().string(from: milestoneDate),
                                     category: "Milestone"))
+        CompassNativeHaptics.success()
         milestoneTitle = ""
         milestoneDate = .now
     }
@@ -266,6 +267,7 @@ struct CompassPlanningView: View {
         guard !isBlocked(entry) else { return }
         entry.isComplete.toggle()
         entry.updatedAt = .now
+        CompassNativeHaptics.selection()
         if entry.isComplete {
             let recurrence = taskRecurrence(entry)
             if recurrence != "Never",
@@ -282,6 +284,7 @@ struct CompassPlanningView: View {
         let category = goalMode ? "Goal" : "Task|\(ISO8601DateFormatter().string(from: due))|\(recurrence)|\(priority)|\(dependencyID)"
         context.insert(CompassEntry(moduleID: "planning", title: clean, details: detail, category: category,
                                     amount: goalMode ? parsedGoalTarget : nil))
+        CompassNativeHaptics.success()
         title = ""; detail = ""; goalTarget = "100"; goalMode = false; recurrence = "Never"; priority = "Normal"; dependencyID = ""; due = .now
     }
 }
@@ -608,11 +611,13 @@ struct CompassMoneyView: View {
         let cat = isIncome ? "Income" : "Expense"
         let detail = isIncome ? "Source: \(category)" : "Category: \(category)"
         context.insert(CompassEntry(moduleID: "money", title: title, details: detail, category: cat, amount: value))
+        CompassNativeHaptics.success()
         title = ""; amount = ""
     }
     private func addBudget() {
         guard let value = parsedBudget, value.isFinite, value > 0, value < 1_000_000_000 else { return }
         context.insert(CompassEntry(moduleID: "money", title: budgetCategory, details: "Budget target", category: "Budget", amount: value))
+        CompassNativeHaptics.success()
         budgetCategory = ""; budgetAmount = ""
     }
 }
