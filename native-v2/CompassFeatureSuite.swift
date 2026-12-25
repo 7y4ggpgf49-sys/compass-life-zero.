@@ -559,6 +559,13 @@ struct CompassMoneyView: View {
                 LabeledContent("Average expense", value: averageExpense.formatted(.currency(code: currency)))
                 LabeledContent("Largest expense", value: largestExpense.formatted(.currency(code: currency)))
             }
+            Section("Bank connections") {
+                NavigationLink { CompassBankConnectionSetupView() } label: {
+                    Label("Connect Chime or another bank", systemImage: "building.columns")
+                }
+                Text("Bank authorization uses Plaid Link. Backend access credentials are stored in the iPhone Keychain.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Section("Reports and reconciliation") {
                 NavigationLink {
                     CompassMoneyReportView()
