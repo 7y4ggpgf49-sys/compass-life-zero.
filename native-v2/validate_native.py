@@ -742,6 +742,13 @@ check("Chat audio attachments",
       and "requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition" in CHAT,
       "Audio attachments are transcribed through Apple's speech framework with on-device recognition when supported")
 
+# 94. Xcode project includes executable security unit tests.
+check("Native security unit test target",
+      "CompassNativeV2Tests" in PROJECT
+      and "CompassNativeSecurityTests" in (ROOT / "tests" / "CompassNativeSecurityTests.swift").read_text()
+      and "xcodebuild test" in (REPO / ".github" / "workflows" / "compass-native-v2.yml").read_text(),
+      "CI executes encrypted-backup and network-policy unit tests on an iOS Simulator")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
