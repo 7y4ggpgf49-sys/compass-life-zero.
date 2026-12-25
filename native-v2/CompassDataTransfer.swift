@@ -123,44 +123,45 @@ enum CompassArchiveService {
         var updated = 0
         var skipped = 0
 
-        for record in archive.records {
-            let createdTime = record.createdAt.timeIntervalSince1970
-            let updatedTime = record.updatedAt.timeIntervalSince1970
-            guard seen.insert(record.id).inserted,
-                  !record.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  record.title.count <= 200,
-                  record.details.count <= 10_000,
-                  record.category.count <= 120,
-                  CompassModuleCatalog.all.contains(where: { $0.id == record.moduleID }),
-                  record.amount == nil || record.amount?.isFinite == true,
-                  createdTime.isFinite, updatedTime.isFinite,
-                  abs(createdTime) <= 8_000_000_000_000,
-                  abs(updatedTime) <= 8_000_000_000_000,
-                  record.updatedAt >= record.createdAt else {
-                skipped += 1
-                continue
-            }
-
-            if let current = byID[record.id] {
-                guard record.updatedAt > current.updatedAt else {
+        try context.transaction {
+            for record in archive.records {
+                let createdTime = record.createdAt.timeIntervalSince1970
+                let updatedTime = record.updatedAt.timeIntervalSince1970
+                guard seen.insert(record.id).inserted,
+                      !record.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      record.title.count <= 200,
+                      record.details.count <= 10_000,
+                      record.category.count <= 120,
+                      CompassModuleCatalog.all.contains(where: { $0.id == record.moduleID }),
+                      record.amount == nil || record.amount?.isFinite == true,
+                      createdTime.isFinite, updatedTime.isFinite,
+                      abs(createdTime) <= 8_000_000_000_000,
+                      abs(updatedTime) <= 8_000_000_000_000,
+                      record.updatedAt >= record.createdAt else {
                     skipped += 1
                     continue
                 }
-                current.moduleID = record.moduleID
-                current.title = record.title
-                current.details = record.details
-                current.category = record.category
-                current.amount = record.amount
-                current.createdAt = record.createdAt
-                current.updatedAt = record.updatedAt
-                current.isComplete = record.isComplete
-                updated += 1
-            } else {
-                context.insert(record.makeEntry())
-                inserted += 1
+    
+                if let current = byID[record.id] {
+                    guard record.updatedAt > current.updatedAt else {
+                        skipped += 1
+                        continue
+                    }
+                    current.moduleID = record.moduleID
+                    current.title = record.title
+                    current.details = record.details
+                    current.category = record.category
+                    current.amount = record.amount
+                    current.createdAt = record.createdAt
+                    current.updatedAt = record.updatedAt
+                    current.isComplete = record.isComplete
+                    updated += 1
+                } else {
+                    context.insert(record.makeEntry())
+                    inserted += 1
+                }
             }
-        }
-        try context.save()
+            }
         return (inserted, updated, skipped)
     }
 
