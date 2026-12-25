@@ -7,6 +7,15 @@ struct CompassResearchPage {
     let excerpt: String
 }
 
+private final class CompassResearchRedirectGuard: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 enum CompassResearchFetcher {
     enum FetchError: Error {
         case invalidAddress
@@ -18,18 +27,32 @@ enum CompassResearchFetcher {
     }
 
     static func fetch(_ rawAddress: String) async throws -> CompassResearchPage {
-        guard let url = validatedURL(rawAddress) else { throw FetchError.invalidAddress }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        guard rawAddress.count <= 2048,
+              let url = validatedURL(rawAddress) else { throw FetchError.invalidAddress }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        request.timeoutInterval = 15
         request.httpMethod = "GET"
         request.setValue("text/html, text/plain;q=0.9, application/xhtml+xml;q=0.8", forHTTPHeaderField: "Accept")
         request.setValue("CompassNativeResearch/1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.httpMaximumConnectionsPerHost = 2
+        let session = URLSession(configuration: configuration, delegate: CompassResearchRedirectGuard(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse,
               (200..<300).contains(http.statusCode),
               let finalURL = response.url,
               validatedURL(finalURL.absoluteString) != nil else {
             throw FetchError.invalidResponse
+        }
+        if let length = http.value(forHTTPHeaderField: "Content-Length").flatMap(Int.init),
+           length > 1_500_000 {
+            throw FetchError.responseTooLarge
         }
         guard data.count <= 1_500_000 else { throw FetchError.responseTooLarge }
         let mime = (http.mimeType ?? "").lowercased()
@@ -52,11 +75,10 @@ enum CompassResearchFetcher {
         guard !excerpt.isEmpty else { throw FetchError.unreadablePage }
 
         let fallback = finalURL.host ?? "Saved web page"
+        let decodedTitle = decodeEntities(pageTitle).trimmingCharacters(in: .whitespacesAndNewlines)
         return CompassResearchPage(
             url: finalURL,
-            title: decodeEntities(pageTitle).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? fallback
-                : String(decodeEntities(pageTitle).prefix(180)),
+            title: decodedTitle.isEmpty ? fallback : String(decodedTitle.prefix(180)),
             description: String(decodeEntities(metaDescription).prefix(500)),
             excerpt: String(decodeEntities(excerpt).prefix(8000))
         )
@@ -69,14 +91,24 @@ enum CompassResearchFetcher {
               (parts.query?.count ?? 0) <= 2048,
               parts.port == nil || parts.port == 443,
               let host = parts.host?.lowercased(),
+              host.count <= 253,
               host.contains("."),
+              !host.hasSuffix("."),
               !host.hasSuffix(".local"),
               !host.hasSuffix(".internal"),
               host != "localhost",
               !host.contains(":"),
+              !host.contains("%"),
+              !isNumericAddress(host),
               !isPrivateIPv4(host),
               let url = parts.url else { return nil }
         return url
+    }
+
+    private static func isNumericAddress(_ host: String) -> Bool {
+        host.split(separator: ".").allSatisfy { piece in
+            !piece.isEmpty && piece.allSatisfy(\.isNumber)
+        }
     }
 
     private static func isPrivateIPv4(_ host: String) -> Bool {
