@@ -759,6 +759,16 @@ check("Native memory semantic retrieval and expiry cleanup",
       and "showExpired || note.expiresAt == nil" in VAULT,
       "Memory ranks related terms locally, hides expired notes by default and requires confirmation before permanent cleanup")
 
+# 96. Foreground speech restores after audio interruptions and device route changes.
+check("Voice interruption and route recovery",
+      "AVAudioSession.interruptionNotification" in VOICE
+      and "AVAudioSession.routeChangeNotification" in VOICE
+      and "shouldResumeAfterInterruption" in VOICE
+      and "recoverAudioSession(message:" in VOICE
+      and "oldDeviceUnavailable" in VOICE
+      and "newDeviceAvailable" in VOICE,
+      "Speech sessions detect interruptions and Bluetooth/device route changes, then attempt a bounded foreground restart")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
