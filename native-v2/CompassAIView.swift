@@ -196,6 +196,8 @@ final class CompassAIClient: ObservableObject {
             }
             let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
             let rows = object?["data"] as? [[String: Any]] ?? []
+            let discovered = Array(Set(rows.compactMap { $0["id"] as? String }.filter { Self.validModel($0) })).sorted()
+            availableModels = Array(discovered.prefix(250))
             if let match = rows.first(where: { ($0["id"] as? String) == model }) {
                 var details = ["Model is listed by the provider."]
                 if let context = match["context_length"] as? Int, context > 0 {
