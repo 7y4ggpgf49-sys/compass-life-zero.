@@ -153,6 +153,17 @@ check("Eight-point data quality scan",
       and "ShareLink(item: report)" in QUALITY,
       "Eight local integrity checks and privacy-safe report export are present")
 
+# 19. Startup and appearance preferences are applied by the app root.
+ROOT_VIEW = (ROOT / "CompassNativeRoot.swift").read_text()
+check("Startup and appearance preferences",
+      "CompassNativeRoot.swift" in PROJECT
+      and "CompassNativeRootView()" in SHELL
+      and 'AppStorage("compass.native.defaultWorkspace")' in ROOT_VIEW
+      and 'AppStorage("compass.native.launchDashboard")' in ROOT_VIEW
+      and 'AppStorage("compass.native.appearance")' in ROOT_VIEW
+      and ".preferredColorScheme(selectedColorScheme)" in ROOT_VIEW,
+      "Dashboard/workspace startup and system/light/dark appearance preferences are wired into app launch")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
