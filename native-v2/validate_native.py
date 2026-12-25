@@ -749,6 +749,16 @@ check("Native security unit test target",
       and "xcodebuild test" in (REPO / ".github" / "workflows" / "compass-native-v2.yml").read_text(),
       "CI executes encrypted-backup and network-policy unit tests on an iOS Simulator")
 
+# 95. Native memory retrieval uses on-device semantic vectors and explicit expiry cleanup.
+check("Native memory semantic retrieval and expiry cleanup",
+      "import NaturalLanguage" in VAULT
+      and "NLEmbedding.wordEmbedding(for: .english)" in VAULT
+      and "embedding.distance(between: term, and: candidate)" in VAULT
+      and "func removeExpired(asOf date: Date = .now)" in VAULT
+      and "Permanently remove" in VAULT
+      and "showExpired || note.expiresAt == nil" in VAULT,
+      "Memory ranks related terms locally, hides expired notes by default and requires confirmation before permanent cleanup")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
