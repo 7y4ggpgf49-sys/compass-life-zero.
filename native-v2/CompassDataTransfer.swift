@@ -145,25 +145,49 @@ enum CompassArchiveService {
     }
 }
 
+struct CompassPendingReminder: Identifiable {
+    let id: String
+    let title: String
+    let nextDate: Date?
+    let repeats: Bool
+}
+
 @MainActor
 final class CompassReminderService: ObservableObject {
     @Published private(set) var status = "No reminder scheduled."
     @Published private(set) var pendingCount = 0
+    @Published private(set) var reminders: [CompassPendingReminder] = []
 
     func refresh() async {
         let requests = await UNUserNotificationCenter.current().pendingNotificationRequests()
-        pendingCount = requests.filter { $0.identifier.hasPrefix("compass.local.") }.count
+            .filter { $0.identifier.hasPrefix("compass.local.") }
+        reminders = requests.map { request in
+            let trigger = request.trigger as? UNCalendarNotificationTrigger
+            return CompassPendingReminder(
+                id: request.identifier,
+                title: String(request.content.body.prefix(180)),
+                nextDate: trigger?.nextTriggerDate(),
+                repeats: trigger?.repeats ?? false
+            )
+        }.sorted {
+            ($0.nextDate ?? .distantFuture) < ($1.nextDate ?? .distantFuture)
+        }
+        pendingCount = reminders.count
     }
 
     func schedule(title: String, at date: Date, repeatMode: String) async {
-        guard date > .now else { status = "Choose a future time."; return }
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard date > .now, !cleanTitle.isEmpty, cleanTitle.count <= 180 else {
+            status = "Enter a title under 180 characters and choose a future time."
+            return
+        }
         do {
             let center = UNUserNotificationCenter.current()
             let allowed = try await center.requestAuthorization(options: [.alert, .sound, .badge])
             guard allowed else { status = "Notifications are disabled in iOS Settings."; return }
             let content = UNMutableNotificationContent()
             content.title = "Compass reminder"
-            content.body = String(title.prefix(180))
+            content.body = cleanTitle
             content.sound = .default
             var components: DateComponents
             let repeats = repeatMode != "Never"
@@ -187,12 +211,16 @@ final class CompassReminderService: ObservableObject {
         }
     }
 
+    func cancel(_ identifier: String) async {
+        guard identifier.hasPrefix("compass.local.") else { return }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
+        status = "Reminder cancelled."
+        await refresh()
+    }
+
     func cancelAll() async {
-        let center = UNUserNotificationCenter.current()
-        let ids = await center.pendingNotificationRequests()
-            .filter { $0.identifier.hasPrefix("compass.local.") }
-            .map(\.identifier)
-        center.removePendingNotificationRequests(withIdentifiers: ids)
+        let ids = reminders.map(\\.id)
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
         status = "Compass reminders cleared."
         await refresh()
     }
@@ -210,20 +238,44 @@ struct CompassReminderView: View {
                 TextField("Reminder title", text: $title)
                 DatePicker("Date and time", selection: $date, in: Date()...)
                 Picker("Repeat", selection: $repeatMode) {
-                    ForEach(["Never", "Daily", "Weekly", "Monthly"], id: \.self) { Text($0) }
+                    ForEach(["Never", "Daily", "Weekly", "Monthly"], id: \\.self) { Text($0) }
                 }
                 Button("Schedule reminder") {
-                    Task { await service.schedule(title: title.trimmingCharacters(in: .whitespacesAndNewlines), at: date, repeatMode: repeatMode) }
+                    Task {
+                        await service.schedule(title: title, at: date, repeatMode: repeatMode)
+                        if service.status.hasPrefix("Reminder scheduled") { title = "" }
+                    }
                 }
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            Section("Pending reminders") {
+                Text("\(service.pendingCount) pending Compass reminders")
+                    .font(.caption).foregroundStyle(.secondary)
+                if service.reminders.isEmpty {
+                    ContentUnavailableView("No pending reminders", systemImage: "bell.slash",
+                        description: Text("Schedule a reminder above to see it here."))
+                } else {
+                    ForEach(service.reminders) { reminder in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(reminder.title).font(.headline)
+                            Text(reminder.nextDate?.formatted(date: .abbreviated, time: .shortened) ?? "Next delivery unavailable")
+                                .font(.caption).foregroundStyle(.secondary)
+                            Text(reminder.repeats ? "Repeats" : "One time")
+                                .font(.caption2).foregroundStyle(.tertiary)
+                            Button("Cancel this reminder", role: .destructive) {
+                                Task { await service.cancel(reminder.id) }
+                            }
+                            .font(.caption)
+                        }
+                    }
+                }
+            }
             Section("Status") {
                 Text(service.status)
-                Text("\(service.pendingCount) pending Compass reminders")
-                    .foregroundStyle(.secondary)
-                Button("Clear Compass reminders", role: .destructive) {
+                Button("Clear all Compass reminders", role: .destructive) {
                     Task { await service.cancelAll() }
                 }
+                .disabled(service.reminders.isEmpty)
             }
             Section {
                 Text("One-time and repeating reminders are scheduled by iOS on this device. Daily, weekly and monthly repeats use the selected local time. Delivery depends on notification permission and iOS settings. They do not run remote agents or synchronize to the web app.")
