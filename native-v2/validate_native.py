@@ -608,6 +608,15 @@ check("Approved email composition",
       and "Save draft on this iPhone" in EMAIL,
       "Email drafts are local and sending is handed to the system composer for final user approval")
 
+# 81. Text messages are reviewed in the system composer before sending.
+SMS = (ROOT / "CompassTextMessageComposerView.swift").read_text()
+check("Approved SMS composition",
+      "MFMessageComposeViewController.canSendText()" in SMS
+      and "Review in Messages" in SMS
+      and "MFMessageComposeResult" in SMS
+      and "Save message draft" in SMS,
+      "SMS drafts are local and outbound messages require final confirmation in the system composer")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
