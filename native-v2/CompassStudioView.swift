@@ -84,14 +84,15 @@ struct CompassStudioView: View {
                     Text("\(findCount) matches").font(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Button("Replace all") {
-                        guard !findText.isEmpty else { return }
+                        let matches = findCount
+                        guard !findText.isEmpty, matches > 0 else { return }
                         let next = bodyText.replacingOccurrences(of: findText, with: replaceText)
                         guard next.utf8.count <= 1_000_000 else {
                             status = "Replacement would exceed the 1 MB document limit."
                             return
                         }
                         bodyText = next
-                        status = "Replaced \(findCount) matching text occurrences."
+                        status = "Replaced \(matches) matching text occurrences."
                     }
                     .disabled(findText.isEmpty || findCount == 0)
                 }
