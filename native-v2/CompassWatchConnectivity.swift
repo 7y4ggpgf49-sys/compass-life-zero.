@@ -81,7 +81,7 @@ final class CompassWatchConnectivity: NSObject, ObservableObject, WCSessionDeleg
         }
     }
 
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         Task { @MainActor in
             status = error == nil ? "Apple Watch connected" : "Apple Watch connection needs attention"
             publishTasks()
