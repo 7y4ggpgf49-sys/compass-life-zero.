@@ -3,6 +3,8 @@ import SwiftData
 import UIKit
 import PDFKit
 import UniformTypeIdentifiers
+import Vision
+import ImageIO
 
 struct CompassChatView: View {
     @Environment(\.modelContext) private var context
@@ -148,7 +150,7 @@ struct CompassChatView: View {
                     Button { saveLocalMessage() } label: {
                         Label("Save locally", systemImage: "tray.and.arrow.down")
                     }
-                    .disabled(cleanDraft.isEmpty)
+                    .disabled(cleanDraft.isEmpty && attachmentText.isEmpty)
                     Spacer()
                     if client.busy {
                         Button("Cancel request", role: .destructive) { client.cancel() }
@@ -166,7 +168,7 @@ struct CompassChatView: View {
         }
         .navigationTitle("Chat")
         .fileImporter(isPresented: $importingAttachment,
-                      allowedContentTypes: [.plainText, .pdf],
+                      allowedContentTypes: [.plainText, .pdf, .image],
                       allowsMultipleSelection: false) { result in
             loadAttachment(result)
         }
@@ -232,6 +234,18 @@ struct CompassChatView: View {
                 extracted = (0..<min(pdf.pageCount, 40)).compactMap {
                     pdf.page(at: $0)?.string
                 }.joined(separator: "\n")
+            } else if UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true {
+                guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                      let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+                    client.status = "Compass could not read this image."
+                    return
+                }
+                let request = VNRecognizeTextRequest()
+                request.recognitionLevel = .accurate
+                request.usesLanguageCorrection = true
+                try VNImageRequestHandler(cgImage: image).perform([request])
+                extracted = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+                    .joined(separator: "\n")
             } else {
                 guard let value = String(data: data, encoding: .utf8) else {
                     client.status = "Text attachment must use UTF-8 encoding."
