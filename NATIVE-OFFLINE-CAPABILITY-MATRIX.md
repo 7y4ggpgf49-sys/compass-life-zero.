@@ -4,7 +4,7 @@ This matrix describes the current native-v2 branch. A native screen or local rec
 
 | Workspace | Works without web in current native v2 | Still requires migration or a connection |
 |---|---|---|
-| Planning | Native task and goal planner, due-date labels, priorities, completion tracking | Recurrence, calendar views, reminder linkage, progress analytics and existing-data import |
+| Planning | Native task and goal planner, due dates, priorities, completion tracking, daily/weekly/monthly recurring task generation and completion totals | Calendar views, reminder linkage, richer progress analytics and full existing-data parity |
 | Money | Local income/expense ledger, category budget targets and totals, expense-by-category chart, six-month income/expense chart | Automatic budget periods, account imports, reconciliation and connected financial providers |
 | Health | Read-only seven-day HealthKit steps, active energy and exercise metrics after permission | Trends, device validation, historical import and full wellness workflows |
 | Studio | Local PDF text extraction and TXT export, plus local project notes | Scanned-PDF OCR, DOCX/XLSX workflows, image tools, rich editing and sharing |
@@ -30,7 +30,7 @@ This matrix describes the current native-v2 branch. A native screen or local rec
 - Money records accept an optional numeric amount.
 - Clear offline state for AI, Voice and Cloud & Sync. The app does not silently attempt network calls.
 - Native HealthKit, EventKit, PDFKit, CryptoKit, Keychain and LocalAuthentication feature screens.
-- Native task/goal planning, money ledger/budgets/bills, spending-by-category and six-month cash-flow charts, local chat notes, saved research sources, agent mission drafts, offline calculators, preferences and device-authentication checks.
+- Native task/goal planning with recurring task generation, money ledger/budgets/bills, spending-by-category and six-month cash-flow charts, local chat notes, saved research sources, agent mission drafts, offline calculators, preferences and device-authentication checks.
 - Local importer for the old encrypted browser-vault backup format. Supported legacy collections: tasks, goals, bills, logs, chat and settings. Unsupported web-only module data and credentials remain outside the migration.
 - Optional OpenAI-compatible HTTPS provider for AI, with Keychain-held credentials and a separate confirmation for each prompt. No conversation history or memory is sent automatically.
 - No WKWebView is included in the native-v2 target.
