@@ -44,6 +44,7 @@ targets:
       - CompassOfficeDocumentService.swift
       - CompassNativeEnhancements.swift
       - CompassAdvancedServices.swift
+      - CompassIntegrationFoundations.swift
       - CompassNativeBatch2.swift
       - CompassNativeBatch3.swift
       - CompassNativeBatch4.swift
