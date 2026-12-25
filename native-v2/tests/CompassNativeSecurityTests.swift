@@ -204,4 +204,18 @@ final class CompassNativeSecurityTests: XCTestCase {
         XCTAssertEqual(imported.first?.createdAt, ISO8601DateFormatter().date(from: "2026-12-25T10:00:00Z"))
     }
 
+    func testDOCXRoundTripPreservesHeadingAndParagraphText() throws {
+        let source = "# Main heading\\n## Subheading\\nBody text\\n- Action item"
+        let archive = try CompassOfficeDocumentService.exportDOCX(source)
+        let restored = try CompassOfficeDocumentService.importDOCX(archive)
+        XCTAssertEqual(restored.trimmingCharacters(in: .newlines), source)
+    }
+
+    func testXLSXRoundTripPreservesRowsAndColumns() throws {
+        let source = "Name\\tAmount\\nCoffee\\t4.50\\nTea\\t2.00"
+        let archive = try CompassOfficeDocumentService.exportXLSX(source)
+        let restored = try CompassOfficeDocumentService.importXLSX(archive)
+        XCTAssertEqual(restored, source)
+    }
+
 }
