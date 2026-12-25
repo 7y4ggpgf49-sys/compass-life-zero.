@@ -364,3 +364,38 @@ final class CompassNativeSecurityTests: XCTestCase {
     }
 
 }
+
+    func testTransactionalDeletionDeduplicatesAndPersistsRemoval() throws {
+        let container = try ModelContainer(
+            for: CompassEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = ModelContext(container)
+        let first = CompassEntry(moduleID: "money", title: "First")
+        let second = CompassEntry(moduleID: "planning", title: "Second")
+        context.insert(first)
+        context.insert(second)
+        try context.save()
+
+        try CompassDeletionService.delete([first, first, second], from: context)
+
+        let remaining = try context.fetch(FetchDescriptor<CompassEntry>())
+        XCTAssertTrue(remaining.isEmpty)
+    }
+
+    func testTransactionalDeletionTreatsEmptySelectionAsNoOp() throws {
+        let container = try ModelContainer(
+            for: CompassEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = ModelContext(container)
+        let entry = CompassEntry(moduleID: "money", title: "Keep")
+        context.insert(entry)
+        try context.save()
+
+        try CompassDeletionService.delete([], from: context)
+
+        let remaining = try context.fetch(FetchDescriptor<CompassEntry>())
+        XCTAssertEqual(remaining.map(\.id), [entry.id])
+    }
+
