@@ -454,6 +454,26 @@ check("Contacts data bounds",
       and "value.count > 160" in CONTACTS,
       "Contacts, per-contact fields and search input have explicit limits")
 
+# 59. Native archive imports commit as one SwiftData transaction.
+check("Archive import transaction",
+      "try context.transaction {" in TRANSFER
+      and "try context.save()" not in TRANSFER.split("static func importArchive", 1)[1].split("enum ArchiveError", 1)[0],
+      "Archive inserts and updates are committed atomically")
+
+# 60. Legacy migration commits as one SwiftData transaction.
+check("Legacy migration transaction",
+      "try context.transaction {" in MIGRATION
+      and "try context.save()" not in MIGRATION,
+      "Legacy vault records are committed atomically")
+
+# 61. Legacy migration counts only successfully inserted records.
+check("Legacy migration result counts",
+      "-> Bool {" in MIGRATION
+      and "return false" in MIGRATION
+      and "return true" in MIGRATION
+      and 'counts["task", default: 0] += 1' not in MIGRATION,
+      "Duplicate and invalid legacy records do not inflate per-module import counts")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
