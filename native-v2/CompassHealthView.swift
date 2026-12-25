@@ -152,11 +152,33 @@ struct CompassHealthView: View {
                     }
                 }
             }
+            if !reader.days.isEmpty {
+                Section("Export") {
+                    ShareLink(item: healthCSV) {
+                        Label("Share Health history as CSV", systemImage: "square.and.arrow.up")
+                    }
+                    Text("The export contains dates and locally readable step, active-energy and exercise totals. Review the destination before sharing.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             Section {
                 Text("Read-only access. Compass does not write to Apple Health or upload health records. Health permission is requested only when you tap the button. Averages use days with readable values.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Health")
+    }
+
+    private var healthCSV: String {
+        let header = "Date,Steps,Active Energy kcal,Exercise Minutes"
+        let rows = reader.days.map { day in
+            [
+                day.date.ISO8601Format(),
+                day.steps.map { String(Int($0)) } ?? "",
+                day.activeEnergy.map { String(Int($0)) } ?? "",
+                day.exerciseMinutes.map { String(Int($0)) } ?? ""
+            ].joined(separator: ",")
+        }
+        return ([header] + rows).joined(separator: "\n")
     }
 }
