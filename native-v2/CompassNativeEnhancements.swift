@@ -3,7 +3,8 @@ import SwiftData
 
 // Native command center: all calculations run against the local SwiftData store.
 struct CompassCommandCenterView: View {
-    @Query(sort: \\CompassEntry.updatedAt, order: .reverse) private var entries: [CompassEntry]
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \CompassEntry.updatedAt, order: .reverse) private var entries: [CompassEntry]
     @AppStorage("compass.native.favoriteModules") private var favoriteRaw = "planning,money,chat,studio"
     @AppStorage("compass.native.compactDashboard") private var compactDashboard = false
     @State private var search = ""
@@ -28,8 +29,8 @@ struct CompassCommandCenterView: View {
         let start = Calendar.current.dateInterval(of: .month, for: .now)?.start ?? .distantPast
         return entries.filter { $0.moduleID == "money" && ($0.category == "Income" || $0.category == "Expense") && $0.createdAt >= start }
     }
-    private var monthIncome: Double { monthTransactions.filter { $0.category == "Income" }.compactMap(\\.amount).reduce(0, +) }
-    private var monthExpenses: Double { monthTransactions.filter { $0.category == "Expense" }.compactMap(\\.amount).reduce(0, +) }
+    private var monthIncome: Double { monthTransactions.filter { $0.category == "Income" }.compactMap(\.amount).reduce(0, +) }
+    private var monthExpenses: Double { monthTransactions.filter { $0.category == "Expense" }.compactMap(\.amount).reduce(0, +) }
     private var modules: [CompassModule] { CompassModuleCatalog.all }
     private var visibleEntries: [CompassEntry] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -146,7 +147,7 @@ struct CompassCommandCenterView: View {
 
             Section("Local data health") {
                 LabeledContent("Records", value: entries.count.formatted())
-                LabeledContent("Workspaces with records", value: Set(entries.map(\\.moduleID)).count.formatted())
+                LabeledContent("Workspaces with records", value: Set(entries.map(\.moduleID)).count.formatted())
                 LabeledContent("Records missing a title", value: entries.filter { $0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.count.formatted())
                 LabeledContent("Records over 10,000 characters", value: entries.filter { $0.details.count > 10_000 }.count.formatted())
                 Text("This is a local consistency check. It does not upload records or certify a complete backup.")
