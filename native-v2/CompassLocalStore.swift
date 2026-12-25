@@ -34,9 +34,9 @@ final class CompassEntry {
 
 enum CompassLocalCapabilities {
     static let offlineModules: Set<String> = [
-        "planning", "money", "health", "studio", "system",
-        "chat", "agents", "tools", "memory", "research",
-        "automation", "communications", "security"
+        "ai", "planning", "money", "health", "studio", "system",
+        "chat", "agents", "tools", "memory", "research", "voice",
+        "automation", "communications", "cloud", "security"
     ]
 
     static let networkModules: Set<String> = ["ai", "voice", "cloud"]
