@@ -5,9 +5,8 @@ import SwiftData
 struct CompassNativeV2App: App {
     var body: some Scene {
         WindowGroup {
-            CompassHomeView()
+            CompassNativeRootView()
                 .modelContainer(for: CompassEntry.self)
-                .preferredColorScheme(.dark)
         }
     }
 }
