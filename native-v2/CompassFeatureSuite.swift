@@ -145,7 +145,7 @@ struct CompassPlanningView: View {
                         }
                     }
                     .swipeActions {
-                        Button("Delete", role: .destructive) { context.delete(item) }
+                        Button("Delete", role: .destructive) { try? CompassDeletionService.delete([item], from: context) }
                     }
                 }
             }
@@ -164,7 +164,7 @@ struct CompassPlanningView: View {
                         Button("Update progress") { editingGoal = entry }
                             .font(.caption)
                     }
-                    .swipeActions { Button("Delete", role: .destructive) { context.delete(entry) } }
+                    .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([entry], from: context) } }
                 }
             }
             Section("Task list") {
@@ -210,7 +210,7 @@ struct CompassPlanningView: View {
                         }.buttonStyle(.plain).accessibilityLabel("Edit task")
                     }
                     .swipeActions {
-                        Button("Delete", role: .destructive) { context.delete(entry) }
+                        Button("Delete", role: .destructive) { try? CompassDeletionService.delete([entry], from: context) }
                     }
                 }
             }
@@ -667,7 +667,7 @@ struct CompassMoneyView: View {
                         Text(remaining >= 0 ? "\(remaining.formatted(.currency(code: currency))) remaining" : "\((-remaining).formatted(.currency(code: currency))) over budget")
                             .font(.caption).foregroundStyle(remaining >= 0 ? .secondary : .red)
                     }
-                    .swipeActions { Button("Delete", role: .destructive) { context.delete(budget) } }
+                    .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([budget], from: context) } }
                 }
             }
             Section("Bills") {
@@ -687,7 +687,7 @@ struct CompassMoneyView: View {
                         Spacer()
                         Text((bill.amount ?? 0).formatted(.currency(code: currency)))
                     }
-                    .swipeActions { Button("Delete", role: .destructive) { context.delete(bill) } }
+                    .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([bill], from: context) } }
                 }
             }
             Section("Transactions") {
@@ -710,7 +710,7 @@ struct CompassMoneyView: View {
                         Text((row.amount ?? 0).formatted(.currency(code: currency)))
                             .foregroundStyle(row.category == "Income" ? .green : .primary)
                     }
-                    .swipeActions { Button("Delete", role: .destructive) { context.delete(row) } }
+                    .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([row], from: context) } }
                 }
             }
             Section {
@@ -758,7 +758,7 @@ struct CompassLocalChatView: View {
                         Text(item.createdAt.formatted(date: .abbreviated, time: .shortened))
                             .font(.caption2).foregroundStyle(.tertiary)
                     }
-                    .swipeActions { Button("Delete", role: .destructive) { context.delete(item) } }
+                    .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([item], from: context) } }
                 }
             }
             HStack(alignment: .bottom) {
@@ -839,7 +839,7 @@ struct CompassResearchView: View {
                         }
                         Text(source.category).font(.caption).foregroundStyle(.tertiary)
                     }
-                    .swipeActions { Button("Delete", role: .destructive) { context.delete(source) } }
+                    .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([source], from: context) } }
                 }
             }
             Section("Compare evidence") {
@@ -1023,7 +1023,7 @@ struct CompassAgentsView: View {
                     MissionExecutionCard(entry: item)
                 }
                 .onDelete { offsets in
-                    for index in offsets { context.delete(missions[index]) }
+                    for index in offsets { try? CompassDeletionService.delete([missions[index]], from: context) }
                 }
             }
             Section("Execution history") {
