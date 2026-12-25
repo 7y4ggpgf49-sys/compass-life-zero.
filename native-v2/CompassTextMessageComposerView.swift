@@ -67,10 +67,6 @@ struct CompassTextMessageComposerView: View {
                                                 details: "Recipient: \(cleanPhone)", category: "External action"))
                 case .cancelled: status = "Message composition cancelled. No message was sent."
                 case .failed: status = "The system composer could not send the message."
-                case .saved:
-                    status = "Message saved by the system composer."
-                    context.insert(CompassEntry(moduleID: "communications", title: "Text draft saved in Messages",
-                                                details: "Recipient: \(cleanPhone)", category: "External action"))
                 @unknown default: status = "Message composer closed."
                 }
             }
