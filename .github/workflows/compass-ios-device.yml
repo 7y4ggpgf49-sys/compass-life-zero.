@@ -1,0 +1,53 @@
+name: Compass iPhone install build
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - '.github/workflows/compass-ios-device.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: compass-ios-device-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unsigned-iphone:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: |
+          cd ios
+          xcodegen generate
+      - name: Build unsigned iPhone app
+        run: |
+          cd ios
+          xcodebuild \
+            -project CompassCompanion.xcodeproj \
+            -scheme CompassCompanion \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package unsigned IPA for Sideloadly
+        run: |
+          mkdir -p package/Payload
+          ditto ios/build/Build/Products/Release-iphoneos/CompassCompanion.app package/Payload/CompassCompanion.app
+          cd package
+          ditto -c -k --sequesterRsrc --keepParent Payload ../Compass-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Compass-iPhone-unsigned-IPA
+          path: Compass-unsigned.ipa
+          retention-days: 7
+          if-no-files-found: error
