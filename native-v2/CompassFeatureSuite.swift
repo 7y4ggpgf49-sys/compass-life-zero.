@@ -133,9 +133,9 @@ struct CompassPlanningView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.title).strikethrough(item.isComplete)
                             Text(dateForMilestone(item).formatted(date: .abbreviated, time: .omitted))
+                                .font(.caption).foregroundStyle(.secondary)
                             Text(milestoneRequirement(item))
                                 .font(.caption).foregroundStyle(item.isComplete ? .green : .secondary)
-                                .font(.caption).foregroundStyle(.secondary)
                             Text(CompassPlanningEngine.milestoneState(
                                 target: dateForMilestone(item), completed: item.isComplete
                             ))
