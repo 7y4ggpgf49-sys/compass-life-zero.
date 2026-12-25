@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import Speech
 import AVFoundation
 
@@ -28,6 +29,11 @@ final class CompassSpeechController: ObservableObject {
         ) { [weak self] notification in
             Task { @MainActor in self?.handleRouteChange(notification) }
         }
+    }
+
+    deinit {
+        if let interruptionObserver { NotificationCenter.default.removeObserver(interruptionObserver) }
+        if let routeObserver { NotificationCenter.default.removeObserver(routeObserver) }
     }
 
     func start() async {
@@ -188,7 +194,67 @@ final class CompassSpeechController: ObservableObject {
     }
 }
 
-  private func prepareCommand() {
+struct CompassVoiceView: View {
+    @Environment(\.modelContext) private var context
+    @StateObject private var speech = CompassSpeechController()
+    @State private var pendingCommandType = ""
+    @State private var pendingCommandText = ""
+    @State private var showingCommandApproval = false
+
+    var body: some View {
+        List {
+            Section("Voice capture") {
+                Text(speech.status).font(.footnote).foregroundStyle(.secondary)
+                Text(speech.isListening ? "Listening" : "Not listening")
+                    .font(.headline)
+                    .foregroundStyle(speech.isListening ? .green : .secondary)
+                Button {
+                    Task { await speech.start() }
+                } label: {
+                    Label("Start listening", systemImage: "mic")
+                }.disabled(speech.isListening)
+                Button("Stop listening", systemImage: "stop.fill") { speech.stop() }
+                    .disabled(!speech.isListening)
+                TextEditor(text: $speech.transcript)
+                    .frame(minHeight: 110)
+                    .accessibilityLabel("Speech transcript")
+                HStack {
+                    Button("Read transcript aloud") { speech.speak() }
+                        .disabled(speech.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Clear") { speech.clear() }
+                        .disabled(speech.transcript.isEmpty)
+                }
+            }
+            Section("Approved voice commands") {
+                Text("Say “save task” followed by a task, or “save note” followed by a note. Review the interpreted text before saving.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Button("Interpret voice command") {
+                    prepareCommand()
+                    showingCommandApproval = !pendingCommandText.isEmpty
+                }
+                    .disabled(speech.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if !pendingCommandText.isEmpty {
+                    LabeledContent("Command", value: pendingCommandType)
+                    Text(pendingCommandText).font(.body)
+                    Button("Review and approve") { showingCommandApproval = true }
+                }
+            }
+            Section("Privacy") {
+                Text("Microphone and speech permissions are requested by iOS when you start. Voice commands stay local and require your approval before creating a task or note.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Voice")
+        .confirmationDialog("Save this voice command?", isPresented: $showingCommandApproval, titleVisibility: .visible) {
+            Button("Approve and save") { saveCommand() }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("\(pendingCommandType): \(pendingCommandText)")
+        }
+        .onDisappear { speech.stop() }
+    }
+
+    private func prepareCommand() {
         let clean = speech.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = clean.lowercased()
         let prefixes = [("save task ", "Task"), ("save note ", "Note")]
@@ -221,4 +287,3 @@ final class CompassSpeechController: ObservableObject {
         pendingCommandText = ""
     }
 }
-
