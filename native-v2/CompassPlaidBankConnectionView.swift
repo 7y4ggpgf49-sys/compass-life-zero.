@@ -356,9 +356,7 @@ struct CompassPlaidBankConnectionView: View {
             try modelContext.save()
             status = "Imported \(importedEntries.count) new transactions into Money."
         } catch {
-            for entry in importedEntries {
-                modelContext.delete(entry)
-            }
+            try? CompassDeletionService.delete(importedEntries, from: modelContext)
             try? modelContext.save()
             status = "Transactions were not imported because Compass could not save the Money ledger. Try again."
             errorMessage = "The local ledger save failed. No new imported entries were retained."
