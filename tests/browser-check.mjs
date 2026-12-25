@@ -695,7 +695,7 @@ const memoryResults=new Function(stub+combined+String.raw`
   {id:"b",title:"Training",text:"I prefer running and strength training",day:date()}
  ],"preferred training style");
  return [a,b];
-\`)();
+`)();
 assert.equal(memoryResults[0][0]?.r.id,"recent","memory search ranks current context and related word forms");
 assert.equal(memoryResults[1][0]?.r.id,"a","memory search prioritizes exact phrase matches");
 console.log("PASS long-term memory ranking and contextual retrieval");
