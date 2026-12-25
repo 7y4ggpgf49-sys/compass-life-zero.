@@ -92,6 +92,7 @@ struct CompassHealthView: View {
     @State private var mealName = ""
     @State private var mealProtein = "25"
     @State private var mealCalories = ""
+    @State private var logStatus = "Workout and nutrition entries are manual logs."
 
     private func average(_ values: [Double?]) -> String {
         let present = values.compactMap { $0 }
@@ -142,6 +143,15 @@ struct CompassHealthView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 LabeledContent("Today's logged protein", value: "\(Int(todayProtein)) / \(proteinTarget) g")
                 ProgressView(value: min(1, todayProtein / Double(max(1, proteinTarget))))
+            }
+            Section("Daily log verification") {
+                LabeledContent("Workout minutes logged", value: "\(Int(todayWorkoutMinutes)) / \(exerciseTarget) min")
+                ProgressView(value: min(1, todayWorkoutMinutes / Double(max(1, exerciseTarget))))
+                LabeledContent("Protein logged", value: "\(Int(todayProtein)) / \(proteinTarget) g")
+                ProgressView(value: min(1, todayProtein / Double(max(1, proteinTarget))))
+                Text(logStatus).font(.caption).foregroundStyle(.secondary)
+                Text("These totals verify entries saved in Compass. They do not independently verify food intake or exercise performance.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Log workout") {
                 TextField("Workout name", text: $workoutName)
@@ -242,6 +252,10 @@ struct CompassHealthView: View {
         let start = Calendar.current.startOfDay(for: .now)
         return meals.filter { $0.createdAt >= start }.compactMap(\.amount).reduce(0, +)
     }
+    private var todayWorkoutMinutes: Double {
+        let start = Calendar.current.startOfDay(for: .now)
+        return workouts.filter { $0.createdAt >= start }.compactMap(\.amount).reduce(0, +)
+    }
     private var parsedWorkoutMinutes: Double? {
         guard let value = Double(workoutMinutes), value.isFinite, value > 0, value <= 1440 else { return nil }
         return value
@@ -257,6 +271,7 @@ struct CompassHealthView: View {
         context.insert(CompassEntry(moduleID: "health", title: name, details: "Manual workout log",
                                     category: "Workout", amount: minutes))
         CompassNativeHaptics.success()
+        logStatus = "Workout saved. Today's total now includes this entry."
         workoutName = ""
         workoutMinutes = "30"
     }
@@ -269,6 +284,7 @@ struct CompassHealthView: View {
         context.insert(CompassEntry(moduleID: "health", title: name, details: details,
                                     category: "Meal", amount: protein))
         CompassNativeHaptics.success()
+        logStatus = "Meal saved. Today's protein total now includes this entry."
         mealName = ""
         mealProtein = "25"
         mealCalories = ""
