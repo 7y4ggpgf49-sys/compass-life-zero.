@@ -229,7 +229,7 @@ document.addEventListener("change",e=>{
 (function(){
  if(typeof document.createElement!=="function"||!document.head)return;
  const IDLE=180000, PAGE_TIME=4200;
- let idle=null,cycle=null,active=false,origin=null,pages=[],position=0,banner=null,style=null;
+ let idle=null,cycle=null,active=false,navigating=false,origin=null,pages=[],position=0,banner=null,style=null;
  const app=()=>document.getElementById("app"),main=()=>document.getElementById("main");
  function current(){return document.querySelector("#nav [data-page].active")?.dataset.page||document.querySelector("#nav [data-page][aria-current='page']")?.dataset.page||page||"home"}
  function getPages(){
@@ -239,6 +239,7 @@ document.addEventListener("change",e=>{
   return [...new Set(all)].filter(p=>p!=="assistant");
  }
  function go(p){
+  navigating=true;setTimeout(()=>{navigating=false},120);
   const nav=document.getElementById("nav");
   const b=[...(nav?.querySelectorAll("[data-page]")||[])].find(x=>x.dataset.page===p);
   if(b)b.click();
@@ -268,7 +269,7 @@ document.addEventListener("change",e=>{
   },PAGE_TIME);
  }
  function schedule(){clearTimeout(idle);if(!active)idle=setTimeout(start,IDLE)}
- function activity(){if(active)stop(true);else schedule()}
+ function activity(){if(navigating)return;if(active)stop(true);else schedule()}
  const events=["pointerdown","keydown","touchstart","wheel","click"];
  events.forEach(name=>document.addEventListener(name,activity,{passive:true,capture:true}));
  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop(true);else schedule()});
