@@ -169,6 +169,11 @@ struct CompassModuleView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if module.id == "voice" {
+                NavigationLink { CompassVoiceView() } label: { Label("Open foreground voice tools", systemImage: "waveform") }
+                Text("Speech capture and spoken playback. Microphone and speech permissions are requested on use.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             if module.id == "planning" {
                 NavigationLink { CompassPlanningView() } label: { Label("Open task and goal planner", systemImage: "checklist") }
                 Text("Manage dated tasks, priorities, goals and completion locally.")
