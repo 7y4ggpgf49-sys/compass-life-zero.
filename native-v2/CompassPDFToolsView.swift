@@ -1,6 +1,7 @@
 import SwiftUI
 import PDFKit
 import UniformTypeIdentifiers
+import Vision
 
 struct CompassTextDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.plainText] }
@@ -19,8 +20,9 @@ struct CompassPDFToolsView: View {
     @State private var exporting = false
     @State private var busy = false
     @State private var extracted = ""
-    @State private var status = "Choose a text-based PDF. Processing stays on this iPhone."
+    @State private var status = "Choose a PDF. Text extraction and OCR run locally on this iPhone."
     @State private var output = CompassTextDocument(text: "")
+
     var body: some View {
         List {
             Section("Private PDF reader") {
@@ -44,40 +46,17 @@ struct CompassPDFToolsView: View {
             }
             if !extracted.isEmpty {
                 Section("Extracted text preview") {
-                    Text(String(extracted.prefix(12000)))
-                        .textSelection(.enabled)
+                    Text(String(extracted.prefix(12000))).textSelection(.enabled)
                 }
             }
-            Section("Limits") {
-                Text("Local text extraction only. Maximum file size: 15 MB. Maximum pages: 100. Scanned image PDFs need OCR and are not recognized by this tool. Exported text is unencrypted.")
+            Section("Processing limits") {
+                Text("Maximum file size: 15 MB. Maximum pages: 100 for selectable text and 20 for OCR. OCR uses Apple's on-device Vision framework. Exported text is unencrypted.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("PDF tools")
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf]) { result in
-            do {
-                let url = try result.get()
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
-                guard values.isRegularFile == true, let size = values.fileSize,
-                      size <= 15 * 1024 * 1024,
-                      let document = PDFDocument(url: url), !document.isLocked else {
-                    status = "The PDF is locked, oversized or unsupported."
-                    return
-                }
-                var text = ""
-                for index in 0..<min(document.pageCount, 100) {
-                    guard let page = document.page(at: index), let pageText = page.string else { continue }
-                    let remaining = 120000 - text.count
-                    guard remaining > 0 else { break }
-                    text += "Page \(index + 1)\n" + String(pageText.prefix(remaining)) + "\n\n"
-                }
-                extracted = String(text.prefix(120000))
-                status = extracted.isEmpty ? "No selectable text found. Scanned PDFs need OCR." : "Text extracted locally. Review before exporting."
-            } catch {
-                status = "PDF selection or reading failed."
-            }
+            Task { await processPDF(result) }
         }
         .fileExporter(isPresented: $exporting, document: output, contentType: .plainText,
                       defaultFilename: "Compass-PDF-text") { result in
@@ -86,5 +65,71 @@ struct CompassPDFToolsView: View {
             case .failure: status = "Text export cancelled or failed."
             }
         }
+    }
+
+    @MainActor
+    private func processPDF(_ result: Result<[URL], Error>) async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            guard let url = try result.get().first else { return }
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+            guard values.isRegularFile == true, let size = values.fileSize,
+                  size <= 15 * 1024 * 1024,
+                  let document = PDFDocument(url: url), !document.isLocked,
+                  document.pageCount > 0 else {
+                status = "The PDF is locked, oversized or unsupported."
+                return
+            }
+
+            var text = ""
+            let pageLimit = min(document.pageCount, 100)
+            for index in 0..<pageLimit {
+                guard let page = document.page(at: index) else { continue }
+                let pageText = page.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if !pageText.isEmpty {
+                    text += "Page \(index + 1)\n" + pageText + "\n\n"
+                }
+                if text.count >= 120000 { break }
+            }
+
+            if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                status = "No selectable text found. Running on-device OCR on up to 20 pages."
+                let ocr = try await recognizeScannedPages(document, pageCount: min(document.pageCount, 20))
+                text = ocr
+            }
+            extracted = String(text.prefix(120000))
+            status = extracted.isEmpty
+                ? "No readable text found. The scan may be blank, low quality or unsupported."
+                : "Extraction complete. Review OCR output for recognition errors before use."
+        } catch {
+            status = "PDF selection or processing failed."
+        }
+    }
+
+    private func recognizeScannedPages(_ document: PDFDocument, pageCount: Int) async throws -> String {
+        var output = ""
+        for index in 0..<pageCount {
+            try Task.checkCancellation()
+            guard let page = document.page(at: index) else { continue }
+            let bounds = page.bounds(for: .mediaBox)
+            let scale = min(1800 / max(bounds.width, 1), 1800 / max(bounds.height, 1), 2.5)
+            let size = CGSize(width: max(1, bounds.width * scale), height: max(1, bounds.height * scale))
+            guard let image = page.thumbnail(of: size, for: .mediaBox).cgImage else { continue }
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = true
+            request.minimumTextHeight = 0.006
+            try VNImageRequestHandler(cgImage: image).perform([request])
+            let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+            if !lines.isEmpty {
+                output += "Page \(index + 1)\n" + lines.joined(separator: "\n") + "\n\n"
+            }
+            if output.count >= 120000 { break }
+        }
+        return output
     }
 }
