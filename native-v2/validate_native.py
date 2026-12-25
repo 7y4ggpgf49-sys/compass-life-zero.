@@ -376,7 +376,7 @@ check("Planning milestone records",
 
 # 50. Milestones support target dates and completion.
 check("Planning milestone completion",
-      "private func milestoneDate(_ entry: CompassEntry)" in FEATURES
+      "private func dateForMilestone(_ entry: CompassEntry)" in FEATURES
       and 'Button("Add milestone")' in FEATURES
       and "item.isComplete.toggle()" in FEATURES,
       "Milestones have target dates and explicit completion controls")
