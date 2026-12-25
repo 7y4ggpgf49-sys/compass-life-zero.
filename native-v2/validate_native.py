@@ -942,3 +942,19 @@ for name, passed, detail in checks:
     failed += not passed
 print(f"\n{len(checks) - failed}/{len(checks)} native release-gate checks passed.")
 sys.exit(1 if failed else 0)
+
+
+# Native Money reconciliation UI and provider model discovery.
+check("Money manual duplicate reconciliation UI",
+      "CompassMoneyReconciliationView" in MONEY_IMPORT
+      and "Review possible duplicate transactions" in FEATURES
+      and "Remove this duplicate" in MONEY_IMPORT
+      and "Nothing is removed automatically" in MONEY_IMPORT,
+      "Exact duplicate groups are reviewable and deletion requires an explicit user action")
+
+check("AI provider model discovery and selection",
+      "availableModels" in AI
+      and "Array(discovered.prefix(250))" in AI
+      and "Provider-listed model" in AI
+      and "ForEach(client.availableModels" in AI,
+      "Provider model IDs are bounded, refreshed and selectable before the next approved request")
