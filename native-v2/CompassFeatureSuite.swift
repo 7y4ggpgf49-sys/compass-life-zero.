@@ -15,12 +15,14 @@ struct CompassPlanningView: View {
     @State private var goalTarget = "100"
     @State private var goalMode = false
     @State private var editingGoal: CompassEntry?
+    @State private var milestoneTitle = ""
+    @State private var milestoneDate = Date.now
     @State private var searchText = ""
     @State private var statusFilter = "Open"
     @State private var editingTask: CompassEntry?
 
     private var tasks: [CompassEntry] {
-        all.filter { $0.moduleID == "planning" && $0.category != "Goal" }
+        all.filter { $0.moduleID == "planning" && $0.category != "Goal" && $0.category != "Milestone" }
             .sorted { taskDate($0) < taskDate($1) }
     }
     private var visibleTasks: [CompassEntry] {
@@ -36,6 +38,10 @@ struct CompassPlanningView: View {
     }
     private var goals: [CompassEntry] {
         all.filter { $0.moduleID == "planning" && $0.category == "Goal" }.sorted { $0.updatedAt > $1.updatedAt }
+    }
+    private var milestones: [CompassEntry] {
+        all.filter { $0.moduleID == "planning" && $0.category == "Milestone" }
+            .sorted { milestoneDate($0) < milestoneDate($1) }
     }
     private var done: Int { tasks.filter(\.isComplete).count }
     private var overdue: Int {
@@ -93,6 +99,36 @@ struct CompassPlanningView: View {
                 Button("Save \(goalMode ? "goal" : "task")") { add() }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
                               (goalMode && (parsedGoalTarget == nil || (parsedGoalTarget ?? 0) <= 0)))
+            }
+            Section("Milestones") {
+                TextField("Milestone name", text: $milestoneTitle)
+                DatePicker("Target date", selection: $milestoneDate, displayedComponents: .date)
+                Button("Add milestone") { addMilestone() }
+                    .disabled(milestoneTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if milestones.isEmpty {
+                    Text("No milestones yet. Add important dates and track completion.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(milestones) { item in
+                    HStack {
+                        Button {
+                            item.isComplete.toggle()
+                            item.updatedAt = .now
+                        } label: {
+                            Image(systemName: item.isComplete ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(item.isComplete ? .green : .secondary)
+                        }
+                        .buttonStyle(.plain)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.title).strikethrough(item.isComplete)
+                            Text(milestoneDate(item).formatted(date: .abbreviated, time: .omitted))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .swipeActions {
+                        Button("Delete", role: .destructive) { context.delete(item) }
+                    }
+                }
             }
             Section("Goals") {
                 if goals.isEmpty { Text("No goals yet. Add one above.").foregroundStyle(.secondary) }
@@ -173,6 +209,18 @@ struct CompassPlanningView: View {
         }
     }
 
+    private func milestoneDate(_ entry: CompassEntry) -> Date {
+        ISO8601DateFormatter().date(from: entry.details) ?? entry.createdAt
+    }
+    private func addMilestone() {
+        let clean = milestoneTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, clean.count <= 160 else { return }
+        context.insert(CompassEntry(moduleID: "planning", title: clean,
+                                    details: ISO8601DateFormatter().string(from: milestoneDate),
+                                    category: "Milestone"))
+        milestoneTitle = ""
+        milestoneDate = .now
+    }
     private var parsedGoalTarget: Double? {
         Double(goalTarget.replacingOccurrences(of: ",", with: ""))
     }
