@@ -15,15 +15,19 @@ WIDGET_ENTITLEMENTS = (WATCH / "CompassWatchWidget.entitlements").read_text()
 
 checks = [
     ("Watch app target", "CompassWatch:" in PROJECT and "platform: watchOS" in PROJECT),
-    ("Watch app embedded in iPhone target", "- target: CompassWatch\n        embed: true" in PROJECT),
+    ("Watch app embedded in iPhone app", "- target: CompassWatch\n        embed: true" in PROJECT),
+    ("Watch complication embedded in Watch app", "- target: CompassWatchWidgets\n        embed: true" in PROJECT),
     ("Widget extension target", "CompassWatchWidgets:" in PROJECT and "com.apple.widgetkit-extension" in PROJECT),
+    ("HealthKit usage description", "INFOPLIST_KEY_NSHealthShareUsageDescription: Read activity and workout data" in PROJECT),
     ("iPhone companion identity", "WKCompanionAppBundleIdentifier: com.compasslifezero.nativev2" in PROJECT),
     ("WatchConnectivity task sync", "request_tasks" in APP and "complete_task" in APP and "request_tasks" in PHONE),
-    ("Watch quick capture bridge", "quick_capture" in APP and "WatchCapture" in PHONE),
+    ("Completed task progress sync", 'category.hasPrefix("Task|")' in PHONE and "&& !$0.isComplete" not in PHONE),
+    ("Watch quick capture bridge", "quick_capture" in APP and "Siri capture" in APP and "quick_capture" in PHONE),
     ("HealthKit daily activity", "stepCount" in APP and "activeEnergyBurned" in APP),
     ("HealthKit workout recording", "HKWorkoutSession" in APP and "finishWorkout()" in APP),
-    ("Heart-rate display", "heartRate" in APP and "mostRecentQuantity()" in APP),
+    ("Heart-rate display and live updates", "heartRate" in APP and "mostRecentQuantity()" in APP and "self?.updateHeartRate()" in APP),
     ("Workout and rest controls", "traditionalStrengthTraining" in APP and ".boxing" in APP and "Start 60 sec rest" in APP),
+    ("Live rest timer", "TimelineView(.periodic(from: .now, by: 1))" in APP),
     ("Permission-gated reminders", "requestReminderPermission() async -> Bool" in APP and "if await bridge.requestReminderPermission()" in APP),
     ("Siri quick capture shortcut", "AppIntent" in INTENT and "AppShortcutsProvider" in INTENT and ".applicationName" in INTENT),
     ("Watch face complication", "Widget" in WIDGET and ".accessoryCircular" in WIDGET and "CompassWatchProgress" in WIDGET),
@@ -33,5 +37,5 @@ checks = [
 failed = [name for name, passed in checks if not passed]
 for name, passed in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name}")
-print(f"\\n{len(checks) - len(failed)}/{len(checks)} Apple Watch checks passed.")
+print(f"\n{len(checks) - len(failed)}/{len(checks)} Apple Watch checks passed.")
 sys.exit(1 if failed else 0)
