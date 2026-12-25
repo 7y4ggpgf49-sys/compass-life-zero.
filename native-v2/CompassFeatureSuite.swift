@@ -10,6 +10,7 @@ struct CompassPlanningView: View {
     @State private var detail = ""
     @State private var due = Date.now
     @State private var priority = "Normal"
+    @State private var recurrence = "Never"
     @State private var goalMode = false
 
     private var tasks: [CompassEntry] {
@@ -39,8 +40,11 @@ struct CompassPlanningView: View {
                     DatePicker("Due date", selection: $due, displayedComponents: .date)
                     Picker("Priority", selection: $priority) {
                         Text("Low").tag("Low")
-                        Text("Normal").tag("Normal")
+                        Text("Normal").tag("Normal)
                         Text("High").tag("High")
+                    }
+                    Picker("Repeat", selection: $recurrence) {
+                        ForEach(["Never", "Daily", "Weekly", "Monthly"], id: \.self) { Text($0) }
                     }
                 }
                 Button("Save \(goalMode ? "goal" : "task")") { add() }
@@ -81,9 +85,9 @@ struct CompassPlanningView: View {
     private func add() {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
-        let category = goalMode ? "Goal" : "\(priority) • \(due.formatted(date: .abbreviated, time: .omitted))"
+        let category = goalMode ? "Goal" : "Task|\(ISO8601DateFormatter().string(from: due))|\(recurrence)"
         context.insert(CompassEntry(moduleID: "planning", title: clean, details: detail, category: category))
-        title = ""; detail = ""; goalMode = false
+        title = ""; detail = ""; goalMode = false; recurrence = "Never"
     }
 }
 
