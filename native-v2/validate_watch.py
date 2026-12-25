@@ -22,7 +22,7 @@ checks = [
     ("iPhone companion identity", "WKCompanionAppBundleIdentifier: com.compasslifezero.nativev2" in PROJECT),
     ("WatchConnectivity task sync", "request_tasks" in APP and "complete_task" in APP and "request_tasks" in PHONE),
     ("Completed task progress sync", 'category.hasPrefix("Task|")' in PHONE and "&& !$0.isComplete" not in PHONE),
-    ("Watch quick capture bridge", "quick_capture" in APP and "Siri capture" in APP and "quick_capture" in PHONE),
+    ("Watch quick capture bridge", "quick_capture" in APP and "quick_capture" in PHONE and "Siri capture" in PHONE),
     ("HealthKit daily activity", "stepCount" in APP and "activeEnergyBurned" in APP),
     ("HealthKit workout recording", "HKWorkoutSession" in APP and "finishWorkout()" in APP),
     ("Heart-rate display and live updates", "heartRate" in APP and "mostRecentQuantity()" in APP and "self?.updateHeartRate()" in APP),
