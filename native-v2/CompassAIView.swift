@@ -76,6 +76,7 @@ final class CompassAIClient: ObservableObject {
     @Published var status = "No AI provider configured."
     @Published var usage = "Usage not provided by provider."
     @Published var busy = false
+@Published var availableModels: [String] = []
     private var activeSession: URLSession?
     private var requestCancelled = false
 
