@@ -4,6 +4,7 @@ import UIKit
 import PDFKit
 import UniformTypeIdentifiers
 import Vision
+import Speech
 import ImageIO
 
 struct CompassChatView: View {
@@ -195,9 +196,9 @@ struct CompassChatView: View {
             if value.count > 160 { searchText = String(value.prefix(160)) }
         }
         .fileImporter(isPresented: $importingAttachment,
-                      allowedContentTypes: [.plainText, .pdf, .image],
+                      allowedContentTypes: [.plainText, .pdf, .image, .audio],
                       allowsMultipleSelection: false) { result in
-            loadAttachment(result)
+            Task { await loadAttachment(result) }
         }
         .confirmationDialog("Delete all saved messages?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
             Button("Delete all messages", role: .destructive) {
@@ -262,7 +263,8 @@ struct CompassChatView: View {
             .joined(separator: "\n\n---\n\n")
     }
 
-    private func loadAttachment(_ result: Result<[URL], Error>) {
+    @MainActor
+    private func loadAttachment(_ result: Result<[URL], Error>) async {
         do {
             guard let url = try result.get().first else { return }
             let access = url.startAccessingSecurityScopedResource()
@@ -293,6 +295,8 @@ struct CompassChatView: View {
                 try VNImageRequestHandler(cgImage: image).perform([request])
                 extracted = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
                     .joined(separator: "\n")
+            } else if UTType(filenameExtension: url.pathExtension)?.conforms(to: .audio) == true {
+                extracted = try await transcribeAudio(at: url)
             } else {
                 guard let value = String(data: data, encoding: .utf8) else {
                     client.status = "Text attachment must use UTF-8 encoding."
@@ -309,6 +313,36 @@ struct CompassChatView: View {
             client.status = "Attachment loaded locally. Nothing has been sent."
         } catch {
             client.status = "Attachment import failed or was cancelled."
+        }
+    }
+
+    private func transcribeAudio(at url: URL) async throws -> String {
+        let authorization = await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+        }
+        guard authorization == .authorized,
+              let recognizer = SFSpeechRecognizer(locale: Locale.current),
+              recognizer.isAvailable else {
+            throw NSError(domain: "CompassSpeechAttachment", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "Speech recognition permission or service is unavailable."])
+        }
+        let request = SFSpeechURLRecognitionRequest(url: url)
+        request.shouldReportPartialResults = false
+        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        return try await withCheckedThrowingContinuation { continuation in
+            let task = recognizer.recognitionTask(with: request) { result, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else if let result, result.isFinal {
+                    let text = result.bestTranscription.formattedString
+                    if text.count <= 100_000 {
+                        continuation.resume(returning: text)
+                    } else {
+                        continuation.resume(throwing: NSError(domain: "CompassSpeechAttachment", code: 2))
+                    }
+                }
+            }
+            _ = task
         }
     }
 
