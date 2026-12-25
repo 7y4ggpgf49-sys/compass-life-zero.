@@ -545,6 +545,29 @@ check("Device permission management",
       and "UIApplication.openSettingsURLString" in PERMISSIONS,
       "Contacts, calendar, microphone and speech permission states are surfaced with a direct Settings route")
 
+# 73. Native backups support authenticated AES-GCM encryption.
+check("Encrypted native backup",
+      "AES.GCM.seal(clear" in TRANSFER
+      and "AES.GCM.open(box" in TRANSFER
+      and "CCKeyDerivationPBKDF" in TRANSFER
+      and "600_000" in TRANSFER,
+      "Encrypted backups use PBKDF2-HMAC-SHA256 and authenticated AES-256-GCM")
+
+# 74. Encrypted backup import/export is user initiated and passphrase bounded.
+check("Encrypted backup workflow",
+      "Export encrypted backup" in TRANSFER
+      and "Restore encrypted backup" in TRANSFER
+      and "encryptedBackupPassphrase.count < 10" in TRANSFER
+      and "encryptedBackupPassphrase = \\"\\"" in TRANSFER,
+      "Encrypted backup export and restore require a passphrase that is not stored by Compass")
+
+# 75. Encrypted archive input and output are bounded.
+check("Encrypted backup size bounds",
+      "encrypted.count <= 6_000_000" in TRANSFER
+      and "clear.count <= 5_000_000" in TRANSFER
+      and "combined.count <= 5_000_100" in TRANSFER,
+      "Encrypted archive payloads have strict byte limits before decryption and restore")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
