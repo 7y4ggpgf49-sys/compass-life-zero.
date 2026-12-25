@@ -753,6 +753,17 @@ struct CompassToolsView: View {
     @State private var operation = "Add"
     @State private var fromUnit = "km"
     @State private var toUnit = "mi"
+    @State private var tipBill = ""
+    @State private var tipRate = 18.0
+    @State private var partySize = 2
+    @State private var percentagePart = ""
+    @State private var percentageWhole = ""
+    @State private var discountPrice = ""
+    @State private var discountRate = 10.0
+    @State private var fuelDistance = ""
+    @State private var fuelEfficiency = ""
+    @State private var fuelPrice = ""
+
     private var a: Double? { Double(first) }
     private var b: Double? { Double(second) }
     private var result: Double? {
@@ -766,11 +777,36 @@ struct CompassToolsView: View {
         }
     }
     private var distance: Double? {
-        guard let a, a.isFinite else { return nil }
+        guard let a, a.isFinite, abs(a) < 1_000_000_000 else { return nil }
         let meters: Double
         switch fromUnit { case "km": meters = a*1000; case "mi": meters = a*1609.344; case "m": meters = a; default: meters = a*0.3048 }
         switch toUnit { case "km": return meters/1000; case "mi": return meters/1609.344; case "m": return meters; default: return meters/0.3048 }
     }
+    private var billValue: Double? { tipBill.flatMap(Double.init).flatMap { $0.isFinite && $0 >= 0 && $0 < 1_000_000_000 ? $0 : nil } }
+    private var tipAmount: Double? { billValue.map { $0 * tipRate / 100 } }
+    private var tipTotal: Double? { billValue.map { $0 * (1 + tipRate / 100) } }
+    private var perPerson: Double? { tipTotal.map { $0 / Double(max(1, partySize)) } }
+    private var percentage: Double? {
+        guard let part = Double(percentagePart), let whole = Double(percentageWhole),
+              part.isFinite, whole.isFinite, whole != 0 else { return nil }
+        return part / whole * 100
+    }
+    private var discountValue: Double? {
+        guard let price = Double(discountPrice), price.isFinite, price >= 0, price < 1_000_000_000 else { return nil }
+        return price
+    }
+    private var savings: Double? { discountValue.map { $0 * discountRate / 100 } }
+    private var discountedTotal: Double? { discountValue.map { $0 * (1 - discountRate / 100) } }
+    private var gallonsNeeded: Double? {
+        guard let miles = Double(fuelDistance), let mpg = Double(fuelEfficiency),
+              miles.isFinite, mpg.isFinite, miles >= 0, mpg > 0, miles < 1_000_000_000, mpg < 1_000_000 else { return nil }
+        return miles / mpg
+    }
+    private var estimatedFuelCost: Double? {
+        guard let gallonsNeeded, let price = Double(fuelPrice), price.isFinite, price >= 0 else { return nil }
+        return gallonsNeeded * price
+    }
+
     var body: some View {
         Form {
             Section("Calculator") {
@@ -791,15 +827,42 @@ struct CompassToolsView: View {
                 }
                 LabeledContent("Converted", value: distance.map { "\($0.formatted(.number.precision(.fractionLength(0...6)))) \(toUnit)" } ?? "Enter a valid distance")
             }
-            Section("Built-in tools") {
-                LabeledContent("Tip calculator", value: "Enter bill × tip rate in calculator")
-                LabeledContent("Percentage", value: "Divide part by whole, then multiply by 100")
+            Section("Tip and bill split") {
+                TextField("Bill amount", text: $tipBill).keyboardType(.decimalPad)
+                LabeledContent("Tip rate", value: "\(Int(tipRate))%")
+                Slider(value: $tipRate, in: 0...30, step: 1)
+                Stepper("Split between \(partySize) people", value: $partySize, in: 1...30)
+                LabeledContent("Tip amount", value: tipAmount.map { $0.formatted(.currency(code: Locale.current.currency?.identifier ?? "USD")) } ?? "Enter bill")
+                LabeledContent("Total with tip", value: tipTotal.map { $0.formatted(.currency(code: Locale.current.currency?.identifier ?? "USD")) } ?? "Enter bill")
+                LabeledContent("Per person", value: perPerson.map { $0.formatted(.currency(code: Locale.current.currency?.identifier ?? "USD")) } ?? "Enter bill")
+            }
+            Section("Percentage calculator") {
+                TextField("Part", text: $percentagePart).keyboardType(.decimalPad)
+                TextField("Whole", text: $percentageWhole).keyboardType(.decimalPad)
+                LabeledContent("Percentage", value: percentage.map { "\($0.formatted(.number.precision(.fractionLength(0...4))))%" } ?? "Enter valid values")
+            }
+            Section("Discount calculator") {
+                TextField("Original price", text: $discountPrice).keyboardType(.decimalPad)
+                LabeledContent("Discount", value: "\(Int(discountRate))%")
+                Slider(value: $discountRate, in: 0...100, step: 1)
+                LabeledContent("You save", value: savings.map { $0.formatted(.currency(code: Locale.current.currency?.identifier ?? "USD")) } ?? "Enter price")
+                LabeledContent("Price after discount", value: discountedTotal.map { $0.formatted(.currency(code: Locale.current.currency?.identifier ?? "USD")) } ?? "Enter price")
+            }
+            Section("Fuel cost estimator") {
+                TextField("Trip distance in miles", text: $fuelDistance).keyboardType(.decimalPad)
+                TextField("Vehicle MPG", text: $fuelEfficiency).keyboardType(.decimalPad)
+                TextField("Fuel price per gallon", text: $fuelPrice).keyboardType(.decimalPad)
+                LabeledContent("Estimated gallons", value: gallonsNeeded.map { $0.formatted(.number.precision(.fractionLength(0...2))) } ?? "Enter trip and MPG")
+                LabeledContent("Estimated fuel cost", value: estimatedFuelCost.map { $0.formatted(.currency(code: Locale.current.currency?.identifier ?? "USD")) } ?? "Enter fuel price")
+            }
+            Section("Calculator limits") {
+                Text("Results are estimates based on the values entered. Fuel estimates do not account for traffic, route changes, load, or driving conditions.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Tools")
     }
 }
-
 struct CompassSystemView: View {
     @AppStorage("compass.native.haptics") private var haptics = true
     @AppStorage("compass.native.confirmDelete") private var confirmDelete = true
