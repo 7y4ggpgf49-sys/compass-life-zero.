@@ -712,6 +712,14 @@ check("Agent mission execution history",
       and 'recordAction("Completed")' in FEATURES,
       "Mission creation, approval and completion transitions are recorded locally")
 
+# 90. Voice commands are parsed into a reviewable local action.
+check("Voice command routing",
+      '("save task ", "Task")' in VOICE
+      and '("save note ", "Note")' in VOICE
+      and "prepareCommand()" in VOICE
+      and "showingCommandApproval" in VOICE,
+      "Foreground speech can route supported task and note commands only after explicit approval")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
