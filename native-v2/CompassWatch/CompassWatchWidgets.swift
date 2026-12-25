@@ -32,7 +32,11 @@ struct CompassWatchComplication: Widget {
         }
         .configurationDisplayName("Compass Progress")
         .description("Open Compass tasks and daily progress.")
+        #if os(watchOS)
         .supportedFamilies([.accessoryCircular, .accessoryInline, .accessoryCorner])
+        #else
+        .supportedFamilies([.systemSmall, .systemMedium])
+        #endif
     }
 }
 
