@@ -120,6 +120,13 @@ final class CompassNativeSecurityTests: XCTestCase {
         XCTAssertEqual(CompassPlanningEngine.milestoneState(target: .distantPast, completed: true), "Complete")
     }
 
+    func testMilestoneVerificationRequiresLinkedTaskCompletion() {
+        XCTAssertFalse(CompassPlanningEngine.canVerifyMilestone(isComplete: false, requiredTaskComplete: false))
+        XCTAssertTrue(CompassPlanningEngine.canVerifyMilestone(isComplete: false, requiredTaskComplete: true))
+        XCTAssertTrue(CompassPlanningEngine.canVerifyMilestone(isComplete: false, requiredTaskComplete: nil))
+        XCTAssertTrue(CompassPlanningEngine.canVerifyMilestone(isComplete: true, requiredTaskComplete: false))
+    }
+
     func testFinancialReconciliationAndForecast() {
         let date = ISO8601DateFormatter().date(from: "2026-12-01T12:00:00Z")!
         let first = CompassFinancialTransaction(date: date, title: "Coffee Shop", amount: 4.50,
