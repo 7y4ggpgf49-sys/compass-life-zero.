@@ -76,6 +76,16 @@ final class CompassAIClient: ObservableObject {
     @Published var answer = ""
     @Published var status = "No AI provider configured."
     @Published var busy = false
+    private var activeSession: URLSession?
+    private var requestCancelled = false
+
+    func cancel() {
+        guard busy else { return }
+        requestCancelled = true
+        activeSession?.invalidateAndCancel()
+        status = "Request cancelled. No further response will be processed."
+        busy = false
+    }
 
     func send(prompt: String, endpoint: String, model: String) async {
         guard !busy else { return }
@@ -117,13 +127,17 @@ final class CompassAIClient: ObservableObject {
             configuration.timeoutIntervalForRequest = 45
             configuration.timeoutIntervalForResource = 60
             let session = URLSession(configuration: configuration, delegate: CompassAIRequestRedirectGuard(), delegateQueue: nil)
+            activeSession = session
+            requestCancelled = false
             busy = true
             status = "Sending approved prompt…"
             defer {
                 busy = false
+                activeSession = nil
                 session.invalidateAndCancel()
             }
             let (data, response) = try await session.data(for: request)
+            guard !requestCancelled else { return }
             guard let http = response as? HTTPURLResponse else {
                 status = "Provider returned an invalid response."
                 return
@@ -146,7 +160,11 @@ final class CompassAIClient: ObservableObject {
             answer = String(content.prefix(20000))
             status = "Response received. Only the approved prompt was sent."
         } catch {
-            status = "AI request failed. Check the connection and provider configuration."
+            if requestCancelled {
+                status = "Request cancelled."
+            } else {
+                status = "AI request failed. Check the connection and provider configuration."
+            }
         }
     }
 
