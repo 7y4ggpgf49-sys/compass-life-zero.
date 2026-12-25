@@ -121,7 +121,7 @@ struct CompassContactsView: View {
                     id: contact.identifier,
                     name: name.isEmpty ? "Unnamed contact" : String(name.prefix(180)),
                     organization: String(contact.organizationName.prefix(180)),
-                    emails: contact.emailAddresses.prefix(8).map { String($0.value.prefix(254)) },
+                    emails: contact.emailAddresses.prefix(8).map { String(String($0.value).prefix(254)) },
                     phones: contact.phoneNumbers.prefix(8).map { String($0.value.stringValue.prefix(64)) }
                 ))
             }
