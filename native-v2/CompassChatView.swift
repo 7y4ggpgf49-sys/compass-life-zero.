@@ -301,6 +301,7 @@ struct CompassChatView: View {
         let value = approvedMessage
         guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         context.insert(CompassEntry(moduleID: "chat", title: "You", details: value, category: "ChatFolder:\(messageFolder)"))
+        CompassNativeHaptics.success()
         draft = ""
         recoveredDraft = ""
         attachmentName = ""
@@ -315,6 +316,7 @@ struct CompassChatView: View {
         attachmentText = ""
         if client.status.hasPrefix("Response received"), !client.answer.isEmpty {
             context.insert(CompassEntry(moduleID: "chat", title: "Compass AI", details: client.answer, category: "ChatFolder:\(messageFolder)"))
+            CompassNativeHaptics.success()
         }
     }
 }
