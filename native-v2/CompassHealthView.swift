@@ -195,7 +195,7 @@ struct CompassHealthView: View {
                         }
                     }
                     .swipeActions {
-                        Button("Delete", role: .destructive) { context.delete(goal) }
+                        Button("Delete", role: .destructive) { try? CompassDeletionService.delete([goal], from: context) }
                     }
                 }
             }
