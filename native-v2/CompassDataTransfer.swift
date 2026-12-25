@@ -79,7 +79,7 @@ enum CompassEncryptedArchiveService {
     }
 
     static func encrypt(_ clear: Data, passphrase: String) throws -> Data {
-        guard passphrase.count >= 10, passphrase.count <= 1024 else {
+        guard passphrase.count >= 12, passphrase.count <= 1024 else {
             throw BackupError.invalidPassphrase
         }
         guard clear.count <= 5_000_000 else { throw BackupError.archiveTooLarge }
@@ -101,7 +101,7 @@ enum CompassEncryptedArchiveService {
     }
 
     static func decrypt(_ encrypted: Data, passphrase: String) throws -> Data {
-        guard passphrase.count >= 10, passphrase.count <= 1024 else {
+        guard passphrase.count >= 12, passphrase.count <= 1024 else {
             throw BackupError.invalidPassphrase
         }
         guard encrypted.count <= 6_000_000,
@@ -435,7 +435,7 @@ struct CompassDataToolsView: View {
                     Label("Import and merge native archive", systemImage: "square.and.arrow.down")
                 }
                 SecureField("Old Compass vault passphrase", text: $legacyPassword)
-                SecureField("Encrypted backup passphrase, 10+ characters", text: $encryptedBackupPassphrase)
+                SecureField("Encrypted backup passphrase, 12+ characters", text: $encryptedBackupPassphrase)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button {
@@ -449,7 +449,7 @@ struct CompassDataToolsView: View {
                 } label: {
                     Label("Export encrypted backup", systemImage: "lock.doc")
                 }
-                .disabled(encryptedBackupPassphrase.count < 10)
+                .disabled(encryptedBackupPassphrase.count < 12)
                 Button { encryptedImporting = true } label: {
                     Label("Restore encrypted backup", systemImage: "lock.open")
                 }
@@ -507,6 +507,8 @@ struct CompassDataToolsView: View {
                 guard let url = try result.get().first else { return }
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
+                let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max
+                guard fileSize <= 6_000_000 else { throw CompassEncryptedArchiveService.BackupError.archiveTooLarge }
                 let encrypted = try Data(contentsOf: url, options: [.mappedIfSafe])
                 let clear = try CompassEncryptedArchiveService.decrypt(encrypted, passphrase: encryptedBackupPassphrase)
                 let outcome = try CompassArchiveService.importArchive(clear, into: modelContext)
@@ -525,7 +527,9 @@ struct CompassDataToolsView: View {
                 guard let url = try result.get().first else { return }
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
-                let data = try Data(contentsOf: url)
+                let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max
+                guard fileSize <= 20 * 1024 * 1024 else { throw CocoaError(.fileReadTooLarge) }
+                let data = try Data(contentsOf: url, options: [.mappedIfSafe])
                 let outcome = try CompassLegacyVaultImporter.importBackup(data, passphrase: legacyPassword, into: modelContext)
                 legacyPassword = ""
                 status = "Legacy migration complete. Added \(outcome.inserted), skipped \(outcome.skipped). Tasks: \(outcome.tasks), goals: \(outcome.goals), bills: \(outcome.bills), logs: \(outcome.logs), chat messages: \(outcome.chat). Unsupported sections not imported: \(outcome.unsupportedSections.isEmpty ? "none" : outcome.unsupportedSections.joined(separator: ", "))."
@@ -542,7 +546,9 @@ struct CompassDataToolsView: View {
                 guard let url = try result.get().first else { return }
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
-                let data = try Data(contentsOf: url)
+                let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? Int.max
+                guard fileSize <= 5_000_000 else { throw CocoaError(.fileReadTooLarge) }
+                let data = try Data(contentsOf: url, options: [.mappedIfSafe])
                 let outcome = try CompassArchiveService.importArchive(data, into: modelContext)
                 status = "Import complete. Added \(outcome.inserted), updated \(outcome.updated), skipped \(outcome.skipped)."
             } catch {
