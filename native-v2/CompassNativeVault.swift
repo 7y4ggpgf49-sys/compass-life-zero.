@@ -2,6 +2,7 @@ import SwiftUI
 import CryptoKit
 import Security
 import LocalAuthentication
+import NaturalLanguage
 
 // Separate device-only native notes. This does not decrypt the web vault.
 struct CompassPrivateNote: Codable, Identifiable {
@@ -197,6 +198,29 @@ final class CompassNativeVault: ObservableObject {
             status = "Note removed."
         } catch { status = "Unable to remove note." }
     }
+
+    @discardableResult
+    func removeExpired(asOf date: Date = .now) -> Int {
+        let expired = notes.filter { note in
+            guard let expiresAt = note.expiresAt else { return false }
+            return expiresAt <= date
+        }
+        guard !expired.isEmpty else {
+            status = "No expired notes to remove."
+            return 0
+        }
+        do {
+            try save(notes.filter { note in
+                guard let expiresAt = note.expiresAt else { return true }
+                return expiresAt > date
+            })
+            status = "Permanently removed \(expired.count) expired note(s)."
+            return expired.count
+        } catch {
+            status = "Expired notes were not removed. Existing notes unchanged."
+            return 0
+        }
+    }
 }
 
 struct CompassNativeNotesView: View {
@@ -209,25 +233,49 @@ struct CompassNativeNotesView: View {
     @State private var category = "General"
     @State private var expiry = "Never"
     @State private var historyNote: CompassPrivateNote?
+    @State private var showExpired = false
+    @State private var confirmExpiredCleanup = false
+
     private var filteredNotes: [CompassPrivateNote] {
+        let now = Date.now
+        let visible = vault.notes.filter { note in
+            showExpired || note.expiresAt == nil || note.expiresAt! > now
+        }
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return vault.notes.sorted { $0.created > $1.created } }
+        guard !query.isEmpty else { return visible.sorted { $0.updated > $1.updated } }
         let terms = query.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
-        return vault.notes.map { note -> (CompassPrivateNote, Int) in
-            let haystack = note.text.lowercased()
-            let score = terms.reduce(into: 0) { total, term in
-                if haystack == term { total += 8 }
-                else if haystack.contains(term) { total += 3 }
+        guard !terms.isEmpty else { return visible.sorted { $0.updated > $1.updated } }
+        let embedding = NLEmbedding.wordEmbedding(for: .english)
+        return visible.map { note -> (CompassPrivateNote, Double) in
+            let haystack = (note.text + " " + note.category + " " + note.revisionHistory.joined(separator: " ")).lowercased()
+            let noteTerms = Array(Set(haystack.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))).prefix(100)
+            var score = 0.0
+            for term in terms {
                 let occurrences = haystack.components(separatedBy: term).count - 1
-                total += min(max(occurrences - 1, 0), 4)
+                if haystack == term { score += 12 }
+                else if haystack.contains(term) { score += 4 }
+                score += Double(min(max(occurrences - 1, 0), 4))
+                if let embedding, embedding.vector(for: term) != nil {
+                    let nearest = noteTerms.compactMap { candidate -> Double? in
+                        guard candidate != term, embedding.vector(for: candidate) != nil else { return nil }
+                        return embedding.distance(between: term, and: candidate)
+                    }.min()
+                    if let nearest, nearest < 1.0 {
+                        score += max(0, 2.0 - nearest)
+                    }
+                }
             }
             return (note, score)
         }
         .filter { $0.1 > 0 }
         .sorted { lhs, rhs in
-            lhs.1 == rhs.1 ? lhs.0.created > rhs.0.created : lhs.1 > rhs.1
+            lhs.1 == rhs.1 ? lhs.0.updated > rhs.0.updated : lhs.1 > rhs.1
         }
         .map { $0.0 }
+    }
+
+    private var expiredCount: Int {
+        vault.notes.filter { ($0.expiresAt ?? .distantFuture) <= .now }.count
     }
     var body: some View {
         Section("Native encrypted notes") {
@@ -237,6 +285,12 @@ struct CompassNativeNotesView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Text("Showing \(filteredNotes.count) of \(vault.notes.count) notes").font(.caption).foregroundStyle(.secondary)
+                Toggle("Show expired notes", isOn: $showExpired)
+                if expiredCount > 0 {
+                    Button("Permanently remove \(expiredCount) expired notes", role: .destructive) {
+                        confirmExpiredCleanup = true
+                    }
+                }
                 TextField("Private note", text: $draft, axis: .vertical).lineLimit(3...6)
                 Picker("Category", selection: $category) {
                     ForEach(["General", "Personal", "Work", "Health", "Ideas", "Reference"], id: \.self) { Text($0) }
@@ -336,6 +390,12 @@ struct CompassNativeNotesView: View {
         .confirmationDialog("Remove this encrypted note?", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } })) {
             Button("Remove note", role: .destructive) { if let id = removal { vault.remove(id) }; removal = nil }
             Button("Cancel", role: .cancel) { removal = nil }
+        }
+        .confirmationDialog("Permanently remove expired notes?", isPresented: $confirmExpiredCleanup) {
+            Button("Delete expired notes", role: .destructive) { _ = vault.removeExpired(); showExpired = false }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Only notes whose expiration date has passed will be deleted. Active notes remain unchanged.")
         }
         .onChange(of: vault.unlocked) { _, value in
             if !value {
