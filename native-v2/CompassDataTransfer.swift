@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
+import UserNotifications
 
 struct CompassArchiveRecord: Codable, Identifiable {
     var id: UUID
