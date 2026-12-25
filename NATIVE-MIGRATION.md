@@ -31,7 +31,9 @@ Replace the current WKWebView-first iPhone experience with a real SwiftUI app wh
 - Added a native task and goal planner with due dates, priority labels and completion tracking.
 - Added a legacy encrypted web-vault importer for the existing AES-GCM/PBKDF2 export envelope. It decrypts locally with the old passphrase and migrates supported tasks, goals, bills, logs, chat messages and settings. Provider credentials and unsupported module-specific state are not imported.
 - Added an income/expense ledger with category budgets and local totals, expense-by-category visualization and a six-month income/expense chart grouped by local transaction dates. No bank connection or financial transaction is performed.
-- Added local conversation-note history, a saved-source research library, agent mission drafts, offline arithmetic and distance calculators, app preferences and a device-authentication check.
+- Added native Chat with persistent local conversation history and optional OpenAI-compatible responses. Each outbound message requires explicit approval and sends only that message, without attaching saved history or other Compass data.
+- Added a step-based native mission runner with explicit start, per-step completion, persistent progress, completion state and reset. This is a local checklist runner, not autonomous agent execution.
+- Added a saved-source research library, offline arithmetic and distance calculators, app preferences and a device-authentication check.
 - Added a read-only Apple Calendar view for the next 30 days using EventKit. Calendar permission is requested from the view.
 - Added native JSON archive export/import and local notification reminders in Data & Device Tools, including one-time, daily, weekly and monthly repeating schedules.
 - Added NATIVE-OFFLINE-CAPABILITY-MATRIX.md to separate working local behavior from remaining feature parity.
