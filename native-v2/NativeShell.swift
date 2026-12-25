@@ -237,12 +237,21 @@ struct CompassModuleView: View {
                         Label("Manage recurring bills", systemImage: "repeat")
                     }
                 }
-            }
-
-
                 NavigationLink { CompassMoneyView() } label: { Label("Open budget and ledger", systemImage: "chart.pie") }
                 Text("Track income, expenses and category targets locally. No bank connection.")
                     .font(.footnote).foregroundStyle(.secondary)
+                Section("Money data tools") {
+                    NavigationLink {
+                        CompassMoneyImportView()
+                    } label: {
+                        Label("Import transactions from CSV", systemImage: "square.and.arrow.down")
+                    }
+                    NavigationLink {
+                        CompassMoneyReportView()
+                    } label: {
+                        Label("Financial reports and CSV export", systemImage: "chart.bar.doc.horizontal")
+                    }
+                }
             }
             if module.id == "chat" {
                 NavigationLink { CompassChatView() } label: { Label("Open native chat", systemImage: "bubble.left.and.bubble.right") }
