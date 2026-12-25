@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import SwiftData
 import LinkKit
 
 /// Server contract for Plaid. Plaid secrets and permanent access tokens stay on the server.
