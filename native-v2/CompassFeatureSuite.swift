@@ -290,7 +290,7 @@ struct CompassPlanningView: View {
     private func milestoneRequirement(_ milestone: CompassEntry) -> String {
         guard milestone.category.contains("|") else { return "Manual verification" }
         guard let requiredTask = verificationTask(milestone) else { return "Verification task unavailable" }
-        return requiredTask.isComplete ? "Verified by completed task: \(requiredTask.title)" : "Awaiting task: \(requiredTask.title)"
+        return requiredTask.isComplete ? "Required task complete: \(requiredTask.title)" : "Awaiting task: \(requiredTask.title)"
     }
     private func addMilestone() {
         let clean = milestoneTitle.trimmingCharacters(in: .whitespacesAndNewlines)
