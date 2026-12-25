@@ -438,6 +438,22 @@ check("Research verification language",
       and "does not verify authorship, accuracy" in FEATURES,
       "HTTPS syntax is distinguished from independent source verification")
 
+# 57. Contacts integration is permission-gated and read-only.
+CONTACTS = (ROOT / "CompassContactsView.swift").read_text()
+check("Contacts permission and local read",
+      "store.requestAccess(for: .contacts)" in CONTACTS
+      and "store.enumerateContacts(with: request)" in CONTACTS
+      and "does not edit, delete, upload" in CONTACTS
+      and "NSContactsUsageDescription" in PROJECT,
+      "Contacts are read only after explicit permission and the app declares its privacy purpose")
+
+# 58. Contacts query and result handling are bounded.
+check("Contacts data bounds",
+      "loaded.count < 2_000" in CONTACTS
+      and "prefix(8)" in CONTACTS
+      and "value.count > 160" in CONTACTS,
+      "Contacts, per-contact fields and search input have explicit limits")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
