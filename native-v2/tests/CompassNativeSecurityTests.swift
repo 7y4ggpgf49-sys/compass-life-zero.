@@ -363,7 +363,6 @@ final class CompassNativeSecurityTests: XCTestCase {
         ))
     }
 
-}
 
     func testTransactionalDeletionDeduplicatesAndPersistsRemoval() throws {
         let container = try ModelContainer(
@@ -415,4 +414,4 @@ final class CompassNativeSecurityTests: XCTestCase {
             XCTAssertFalse(CompassNetworkPolicy.isAllowedPublicHTTPSHost(host), "Unexpectedly allowed \(host)")
         }
     }
-
+}
