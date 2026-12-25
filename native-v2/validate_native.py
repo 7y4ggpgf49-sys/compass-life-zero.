@@ -857,6 +857,32 @@ check("AI model availability and error recovery",
       and "Retry last approved request" in AI,
       "AI can check a provider's published model list and reports actionable request failures with an approved retry path")
 
+check("Health named custom goals",
+      'category == "HealthGoal"' in HEALTH
+      and 'Section("Custom Health goals")' in HEALTH
+      and "saveCustomGoal()" in HEALTH
+      and "parsedCustomGoalTarget" in HEALTH,
+      "Health stores named, typed targets locally with positive bounded numeric validation")
+
+check("Planning milestone status verification",
+      "CompassPlanningEngine.milestoneState(" in FEATURES
+      and '"Overdue"' in ADVANCED
+      and '"Upcoming"' in ADVANCED
+      and '"Complete"' in ADVANCED,
+      "Milestones visibly distinguish completed, upcoming and overdue states")
+
+check("Studio RTF import and export",
+      "UTType.rtf" in STUDIO
+      and "NSAttributedString.DocumentType.rtf" in STUDIO
+      and "exportingRTF" in STUDIO
+      and "Export as rich text (RTF)" in STUDIO,
+      "Studio imports and exports RTF through the native attributed-string document APIs")
+
+check("Studio RTF round-trip regression test",
+      "testStudioRTFExportPreservesTextOnImport" in MEMORY_TESTS
+      and "XCTAssertEqual(imported.string, original)" in MEMORY_TESTS,
+      "A native unit test checks text preservation through RTF export and import")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
