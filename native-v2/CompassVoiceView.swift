@@ -19,12 +19,16 @@ final class CompassSpeechController: ObservableObject {
             status = "Speech recognition is unavailable for the current language."
             return
         }
-        let speechStatus = await SFSpeechRecognizer.requestAuthorization()
+        let speechStatus: SFSpeechRecognizerAuthorizationStatus = await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+        }
         guard speechStatus == .authorized else {
             status = "Speech recognition permission was declined."
             return
         }
-        let mic = await AVAudioApplication.requestRecordPermission()
+        let mic: Bool = await withCheckedContinuation { continuation in
+            AVAudioSession.sharedInstance().requestRecordPermission { continuation.resume(returning: $0) }
+        }
         guard mic else {
             status = "Microphone permission was declined."
             return
