@@ -177,7 +177,7 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         saveWidgetProgress()
     }
 
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         Task { @MainActor in
             status = error == nil ? "Watch connected" : "Watch connection needs attention"
             if activationState == .activated { syncTaskList() }
