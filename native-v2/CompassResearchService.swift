@@ -100,7 +100,7 @@ enum CompassResearchFetcher {
               !host.contains(":"),
               !host.contains("%"),
               !isNumericAddress(host),
-              !isPrivateIPv4(host),
+              !isNonPublicIPv4(host),
               let url = parts.url else { return nil }
         return url
     }
@@ -111,14 +111,18 @@ enum CompassResearchFetcher {
         }
     }
 
-    private static func isPrivateIPv4(_ host: String) -> Bool {
+    private static func isNonPublicIPv4(_ host: String) -> Bool {
         let pieces = host.split(separator: ".")
         guard pieces.count == 4, let first = Int(pieces[0]), let second = Int(pieces[1]),
               pieces.allSatisfy({ Int($0).map { (0...255).contains($0) } ?? false }) else { return false }
-        return first == 10 || first == 127 || first == 0 ||
-            (first == 172 && (16...31).contains(second)) ||
-            (first == 192 && second == 168) ||
-            (first == 169 && second == 254)
+        if first == 0 || first == 10 || first == 127 || first >= 224 { return true }
+        if first == 172 && (16...31).contains(second) { return true }
+        if first == 169 && second == 254 { return true }
+        if first == 192 && (second == 0 || second == 168 || second == 0 || second == 2) { return true }
+        if first == 198 && (second == 18 || second == 19 || second == 51) { return true }
+        if first == 203 && second == 0 { return true }
+        if first == 100 && (64...127).contains(second) { return true }
+        return false
     }
 
     private static func capture(_ pattern: String, in value: String) -> String {
