@@ -413,7 +413,9 @@ check("Research non-public IPv4 range filtering",
       "isNonPublicIPv4" in RESEARCH
       and "first >= 224" in RESEARCH
       and "(64...127).contains(second)" in RESEARCH
-      and "(18...19).contains(second)" in RESEARCH,
+      and "(18...19).contains(second)" in RESEARCH
+      and "third == 100" in RESEARCH
+      and "third == 113" in RESEARCH,
       "Research URL validation blocks multicast/reserved, carrier-grade NAT, benchmarking and documentation ranges")
 
 # 54. Research captures a locally generated citation from source metadata.
