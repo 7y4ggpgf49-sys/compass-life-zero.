@@ -37,9 +37,10 @@ final class CompassCalendarReader: ObservableObject {
         guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else {
             authorized = false
             events = []
-            status = "Grant full calendar access to read upcoming events."
+            status = "Grant full calendar access to read and create events."
             return
         }
+        authorized = true
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: .now)
         guard let end = calendar.date(byAdding: .day, value: 30, to: start) else { return }
@@ -55,12 +56,43 @@ final class CompassCalendarReader: ObservableObject {
                 calendarName: String(event.calendar.title.prefix(100))
             )
         }
-        status = "Read-only calendar view. Next 30 days. \(events.count) events."
+        status = "Calendar access active. Next 30 days. \(events.count) events."
+    }
+
+    func createEvent(title: String, start: Date, end: Date, notes: String) -> Bool {
+        guard authorized,
+              EKEventStore.authorizationStatus(for: .event) == .fullAccess,
+              end > start,
+              let calendar = store.defaultCalendarForNewEvents else {
+            status = "Unable to create event. Check calendar permission and default calendar."
+            return false
+        }
+        let event = EKEvent(eventStore: store)
+        event.title = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+        event.startDate = start
+        event.endDate = end
+        event.notes = String(notes.prefix(2000))
+        event.calendar = calendar
+        do {
+            try store.save(event, span: .thisEvent, commit: true)
+            status = "Event saved to \(calendar.title)."
+            refresh()
+            return true
+        } catch {
+            status = "Calendar could not save the event."
+            return false
+        }
     }
 }
 
 struct CompassCalendarView: View {
     @StateObject private var reader = CompassCalendarReader()
+    @State private var eventTitle = ""
+    @State private var eventNotes = ""
+    @State private var eventStart = Calendar.current.date(byAdding: .hour, value: 1, to: .now) ?? .now
+    @State private var eventEnd = Calendar.current.date(byAdding: .hour, value: 2, to: .now) ?? .now
+    @State private var showSaved = false
+
     var body: some View {
         List {
             Section {
@@ -70,8 +102,28 @@ struct CompassCalendarView: View {
                 } label: {
                     Label("Allow and load calendar", systemImage: "calendar.badge.clock")
                 }
-                Button("Refresh events") { reader.refresh() }
-                    .disabled(!reader.authorized)
+                Button("Refresh events") { reader.refresh() }.disabled(!reader.authorized)
+            }
+            if reader.authorized {
+                Section("Create calendar event") {
+                    TextField("Event title", text: $eventTitle)
+                    DatePicker("Starts", selection: $eventStart)
+                    DatePicker("Ends", selection: $eventEnd, in: eventStart...)
+                    TextField("Notes (optional)", text: $eventNotes, axis: .vertical).lineLimit(2...4)
+                    Button("Save event to default calendar") {
+                        showSaved = reader.createEvent(
+                            title: eventTitle,
+                            start: eventStart,
+                            end: eventEnd,
+                            notes: eventNotes
+                        )
+                        if showSaved {
+                            eventTitle = ""
+                            eventNotes = ""
+                        }
+                    }
+                    .disabled(eventTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || eventEnd <= eventStart)
+                }
             }
             Section("Upcoming events") {
                 if reader.events.isEmpty {
@@ -92,10 +144,15 @@ struct CompassCalendarView: View {
                 }
             }
             Section {
-                Text("Compass reads events only after you grant permission. This screen does not create, edit, delete or upload calendar events.")
+                Text("Compass reads your upcoming events and creates new events only when you tap Save. Event creation uses your default calendar. Existing events are not edited or deleted.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Calendar")
+        .alert("Calendar event", isPresented: $showSaved) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(reader.status)
+        }
     }
 }
