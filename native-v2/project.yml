@@ -16,6 +16,7 @@ targets:
       - CompassLocalStore.swift
       - CompassDataTransfer.swift
       - CompassContactsView.swift
+      - CompassPermissionManagementView.swift
       - CompassNativeVault.swift
       - CompassHealthView.swift
       - CompassPDFToolsView.swift
