@@ -135,7 +135,7 @@ struct CompassPlanningView: View {
                             Text(dateForMilestone(item).formatted(date: .abbreviated, time: .omitted))
                                 .font(.caption).foregroundStyle(.secondary)
                             Text(milestoneRequirement(item))
-                                .font(.caption).foregroundStyle(item.isComplete ? .green : .secondary)
+                                .font(.caption).foregroundColor(item.isComplete ? Color.green : Color.secondary)
                             Text(CompassPlanningEngine.milestoneState(
                                 target: dateForMilestone(item), completed: item.isComplete
                             ))
@@ -778,7 +778,7 @@ struct CompassMoneyView: View {
         }
         Spacer()
         Text((row.amount ?? 0).formatted(.currency(code: currency)))
-        .foregroundStyle(row.category == "Income" ? .green : .primary)
+        .foregroundColor(row.category == "Income" ? Color.green : Color.primary)
         }
         .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([row], from: context) } }
         }
@@ -1185,7 +1185,7 @@ private struct MissionExecutionCard: View {
                         } label: {
                             HStack(alignment: .top, spacing: 9) {
                                 Image(systemName: step.hasPrefix("[x] ") ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(step.hasPrefix("[x] ") ? .green : .secondary)
+                                    .foregroundColor(step.hasPrefix("[x] ") ? Color.green : Color.secondary)
                                 Text(step.replacingOccurrences(of: "[ ] ", with: "").replacingOccurrences(of: "[x] ", with: ""))
                                     .strikethrough(step.hasPrefix("[x] "))
                                     .foregroundStyle(.primary)
