@@ -49,3 +49,17 @@ enum CompassLocalCapabilities {
         networkModules.contains(moduleID)
     }
 }
+
+
+enum CompassDeletionService {
+    static func delete(_ entries: [CompassEntry], from context: ModelContext) throws {
+        var seen = Set<UUID>()
+        let unique = entries.filter { seen.insert($0.id).inserted }
+        guard !unique.isEmpty else { return }
+        try context.transaction {
+            for entry in unique {
+                context.delete(entry)
+            }
+        }
+    }
+}
