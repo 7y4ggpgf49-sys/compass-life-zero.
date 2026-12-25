@@ -227,6 +227,11 @@ struct CompassModuleView: View {
             }
 
             if module.id == "studio" {
+                Section("Native Studio") {
+                    NavigationLink { CompassStudioView() } label: { Label("Open text and Markdown editor", systemImage: "doc.richtext") }
+                    Text("Edit text documents, import UTF-8 text, save local projects and export TXT files.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 Section("Document tools") {
                     NavigationLink {
                         CompassPDFToolsView()
