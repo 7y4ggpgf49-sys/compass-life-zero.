@@ -266,7 +266,7 @@ check("Legacy UUID preservation",
 
 # 33. Legacy migration preserves available creation and update timestamps.
 check("Legacy timestamp preservation",
-      "legacyDate(item[\\\"created\\\"] ?? item[\\\"createdAt\\\"])" in MIGRATION
+      'legacyDate(item["created"] ?? item["createdAt"])' in MIGRATION
       and "entry.createdAt = created" in MIGRATION
       and "entry.updatedAt = max(created, updatedAt ?? created)" in MIGRATION,
       "Legacy timestamps are parsed from ISO-8601/date/numeric values and normalized")
