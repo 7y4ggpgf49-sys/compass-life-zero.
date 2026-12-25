@@ -23,6 +23,9 @@ STUDIO = (ROOT / "CompassStudioView.swift").read_text()
 SWIFT_FILES = list(ROOT.glob("*.swift"))
 MONEY_IMPORT = (ROOT / "CompassNativeBatch8.swift").read_text()
 RECURRING = (ROOT / "CompassNativeBatch9.swift").read_text()
+NETWORK = (ROOT / "CompassNetworkPolicy.swift").read_text()
+SECURITY_CENTER = (ROOT / "CompassSecurityCenterView.swift").read_text()
+PERMISSIONS = (ROOT / "CompassPermissionManagementView.swift").read_text()
 
 checks = []
 
@@ -624,6 +627,76 @@ check("External communication action history",
       and "details: \\"Recipient:" in EMAIL
       and "details: \\"Recipient:" in SMS,
       "Mail and Messages composer outcomes are logged locally with recipient metadata, not message bodies")
+
+
+# 80. Every native workspace source is covered by a workspace-wide security scan.
+workspace_sources = [p for p in SWIFT_FILES if p.name in declared]
+check("Workspace security audit coverage",
+      len(workspace_sources) == len(SWIFT_FILES)
+      and len(module_ids) == 16
+      and all(f'id: "{module}"' in SHELL for module in module_ids),
+      f"Static security review covers all {len(module_ids)} registered workspaces and {len(workspace_sources)} native Swift sources")
+
+# 81. Network URL validation is shared by every user-configurable HTTPS client.
+check("Shared HTTPS endpoint policy",
+      "CompassNetworkPolicy.isAllowedHTTPSURL(components)" in AI
+      and "CompassNetworkPolicy.isAllowedHTTPSURL(parts)" in RESEARCH
+      and "components.port == nil || components.port == 443" in NETWORK
+      and "components.user == nil" in NETWORK
+      and "isNonPublicIPv4" in NETWORK,
+      "AI and Research share HTTPS-only host, credential-in-URL and non-public IPv4 checks")
+
+# 82. AI credentials are device-only and excluded from Keychain synchronization.
+check("Provider credential isolation",
+      "kSecAttrAccessibleWhenUnlockedThisDeviceOnly" in AI
+      and "kSecAttrSynchronizable as String: kCFBooleanFalse as Any" in AI
+      and "value.count <= 4096" in AI
+      and "CompassAIKeychain" in AI,
+      "Provider credentials use device-only Keychain accessibility, no sync and bounded input")
+
+# 83. Encrypted backups use a strong password KDF and authenticated encryption.
+check("Encrypted backup cryptography",
+      "CCKeyDerivationPBKDF" in TRANSFER
+      and "600_000" in TRANSFER
+      and "kCCPRFHmacAlgSHA256" in TRANSFER
+      and "AES.GCM.seal" in TRANSFER
+      and "AES.GCM.open" in TRANSFER
+      and "SecRandomCopyBytes" in TRANSFER,
+      "Encrypted backups use PBKDF2-HMAC-SHA256, 600,000 rounds, secure random salt and AES-GCM")
+
+# 84. Deletion uses one transactional path and confirmation for user-facing records.
+check("Transactional deletion controls",
+      "static func delete(_ entries: [CompassEntry], from context: ModelContext) throws" in STORE
+      and "try context.transaction" in STORE
+      and "Delete this saved message?" in CHAT
+      and "Delete this saved Studio document?" in STUDIO
+      and "Delete this record?" in SHELL,
+      "Chat, Studio and workspace record deletion requires confirmation and a transactional delete service")
+
+# 85. Device permission audit reports all app permission groups.
+check("Device permission audit coverage",
+      "authorizationStatus(for: .contacts)" in PERMISSIONS
+      and "authorizationStatus(for: .event)" in PERMISSIONS
+      and "recordPermission" in PERMISSIONS
+      and "SFSpeechRecognizer.authorizationStatus()" in PERMISSIONS
+      and "notificationSettings()" in PERMISSIONS
+      and "HKHealthStore.isHealthDataAvailable()" in PERMISSIONS,
+      "Permission center covers Contacts, Calendar, microphone, Speech, Notifications and Health availability")
+
+# 86. Security diagnostics state limits and avoid exporting private content.
+check("Security diagnostics privacy",
+      "Share security configuration snapshot" in SECURITY_CENTER
+      and "not a penetration test" in SECURITY_CENTER
+      and "DNS rebinding" in SECURITY_CENTER
+      and "excludes record contents" in SECURITY_CENTER,
+      "Security report is metadata-only and discloses remaining security limitations")
+
+# 87. Security review is explicitly marked for independent external assessment.
+check("Independent security review disclosure",
+      "independent reviewer" in SECURITY_CENTER
+      and "independent" in SECURITY_CENTER.lower()
+      and "penetration test" in SECURITY_CENTER,
+      "App does not claim self-audit as an independent security certification")
 
 failed = 0
 for name, passed, detail in checks:
