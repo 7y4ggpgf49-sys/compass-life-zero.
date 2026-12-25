@@ -83,7 +83,33 @@ final class CompassCalendarReader: ObservableObject {
             status = "A matching event already exists at nearly the same time."
             return false
         }
+        let conflicts = CompassCalendarConflictDetector.overlaps(
+            start: start, end: end,
+            existing: existing.compactMap { item in
+                guard let id = item.eventIdentifier, let from = item.startDate, let to = item.endDate else { return nil }
+                return CompassCalendarConflict(eventID: id, start: from, end: to)
+            }
+        )
+        if !conflicts.isEmpty {
+            status = "Time conflict: overlaps with \(conflicts.count) existing event(s). Choose another time."
+            return false
+        }
         let event = EKEvent(eventStore: store)
+        let dayStart = Calendar.current.startOfDay(for: start)
+        let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: dayStart) ?? start.addingTimeInterval(86400)
+        let sameDayEvents = store.events(matching: store.predicateForEvents(withStart: dayStart, end: dayEnd, calendars: [event.calendar]))
+        let conflicts = CompassCalendarConflictDetector.overlaps(
+            start: start, end: end,
+            existing: sameDayEvents.compactMap { item in
+                guard let id = item.eventIdentifier, let from = item.startDate, let to = item.endDate else { return nil }
+                return CompassCalendarConflict(eventID: id, start: from, end: to)
+            },
+            excluding: identifier
+        )
+        if !conflicts.isEmpty {
+            status = "Time conflict: overlaps with \(conflicts.count) existing event(s). Choose another time."
+            return false
+        }
         event.title = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
         event.startDate = start
         event.endDate = end
