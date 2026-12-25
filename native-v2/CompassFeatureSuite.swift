@@ -572,13 +572,27 @@ struct CompassAgentsView: View {
         all.filter { $0.moduleID == "agents" }.sorted { $0.updatedAt > $1.updatedAt }
     }
 
+    private var cleanMission: String {
+        mission.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var cleanSteps: [String] {
+        var seen = Set<String>()
+        return objective.split(whereSeparator: \.isNewline)
+            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && $0.count <= 240 && seen.insert($0.lowercased()).inserted }
+            .prefix(30).map { $0 }
+    }
+
     var body: some View {
         List {
             Section("New mission") {
-                TextField("Mission name", text: $mission)
-                TextField("One action per line", text: $objective, axis: .vertical).lineLimit(4...9)
+                TextField("Mission name (100 characters max)", text: $mission)
+                TextField("One action per line, 30 steps max", text: $objective, axis: .vertical).lineLimit(4...9)
+                Text("\(cleanSteps.count) unique valid steps. Each step is limited to 240 characters.")
+                    .font(.caption).foregroundStyle(.secondary)
                 Button("Create mission checklist") { createMission() }
-                    .disabled(cleanMission.isEmpty || cleanSteps.isEmpty)
+                    .disabled(cleanMission.isEmpty || cleanMission.count > 100 || cleanSteps.isEmpty)
             }
             Section("Mission board") {
                 if missions.isEmpty {
@@ -589,9 +603,7 @@ struct CompassAgentsView: View {
                     MissionExecutionCard(entry: item)
                 }
                 .onDelete { offsets in
-                    for index in offsets {
-                        context.delete(missions[index])
-                    }
+                    for index in offsets { context.delete(missions[index]) }
                 }
             }
             Section("Execution boundaries") {
@@ -602,18 +614,8 @@ struct CompassAgentsView: View {
         .navigationTitle("Agents")
     }
 
-    private var cleanMission: String {
-        mission.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private var cleanSteps: [String] {
-        objective.split(whereSeparator: \.isNewline)
-            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-    }
-
     private func createMission() {
-        guard !cleanMission.isEmpty, !cleanSteps.isEmpty else { return }
+        guard !cleanMission.isEmpty, cleanMission.count <= 100, !cleanSteps.isEmpty else { return }
         let checklist = cleanSteps.map { "[ ] " + $0 }.joined(separator: "\n")
         context.insert(CompassEntry(moduleID: "agents", title: cleanMission, details: checklist, category: "Draft"))
         mission = ""
@@ -623,6 +625,7 @@ struct CompassAgentsView: View {
 
 private struct MissionExecutionCard: View {
     @Bindable var entry: CompassEntry
+    @State private var newStep = ""
 
     private var steps: [String] {
         entry.details.components(separatedBy: .newlines).filter { !$0.isEmpty }
@@ -632,14 +635,24 @@ private struct MissionExecutionCard: View {
         steps.filter { $0.hasPrefix("[x] ") }.count
     }
 
+    private var progressPercent: Int {
+        steps.isEmpty ? 0 : Int((Double(completedCount) / Double(steps.count) * 100).rounded())
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            TextField("Mission name", text: $entry.title)
+                .font(.headline)
+                .onChange(of: entry.title) { _, value in
+                    if value.count > 100 { entry.title = String(value.prefix(100)) }
+                    entry.updatedAt = .now
+                }
             HStack {
-                Text(entry.title).font(.headline)
-                Spacer()
                 Text(entry.category).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Spacer()
+                Text("\(progressPercent)%").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
-            ProgressView(value: steps.isEmpty ? 0 : Double(completedCount) / Double(steps.count))
+            ProgressView(value: Double(progressPercent), total: 100)
             Text("\(completedCount) of \(steps.count) steps complete")
                 .font(.caption).foregroundStyle(.secondary)
             if entry.category == "Draft" {
@@ -650,34 +663,72 @@ private struct MissionExecutionCard: View {
                 .buttonStyle(.borderedProminent)
             } else {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                    Button {
-                        toggleStep(at: index)
-                    } label: {
-                        HStack(alignment: .top, spacing: 9) {
-                            Image(systemName: step.hasPrefix("[x] ") ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(step.hasPrefix("[x] ") ? .green : .secondary)
-                            Text(step.replacingOccurrences(of: "[ ] ", with: "").replacingOccurrences(of: "[x] ", with: ""))
-                                .strikethrough(step.hasPrefix("[x] "))
-                                .foregroundStyle(.primary)
-                            Spacer()
+                    HStack(alignment: .top, spacing: 9) {
+                        Button {
+                            toggleStep(at: index)
+                        } label: {
+                            HStack(alignment: .top, spacing: 9) {
+                                Image(systemName: step.hasPrefix("[x] ") ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(step.hasPrefix("[x] ") ? .green : .secondary)
+                                Text(step.replacingOccurrences(of: "[ ] ", with: "").replacingOccurrences(of: "[x] ", with: ""))
+                                    .strikethrough(step.hasPrefix("[x] "))
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        if entry.category == "In progress" {
+                            Button(role: .destructive) { removeStep(at: index) } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .buttonStyle(.borderless)
                         }
                     }
-                    .buttonStyle(.plain)
                 }
-                if entry.category == "Complete" {
-                    Label("Mission checklist complete", systemImage: "checkmark.seal.fill")
-                        .font(.caption).foregroundStyle(.green)
-                } else {
+                if entry.category == "In progress" {
+                    HStack {
+                        TextField("Add a mission step", text: $newStep)
+                        Button("Add") { addStep() }
+                            .disabled(newStep.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                                      newStep.count > 240 || steps.count >= 30)
+                    }
                     Button("Reset checklist", role: .destructive) {
-                        entry.details = steps.map { "[ ] " + $0.replacingOccurrences(of: "[x] ", with: "").replacingOccurrences(of: "[ ] ", with: "") }.joined(separator: "\n")
+                        entry.details = steps.map {
+                            "[ ] " + $0.replacingOccurrences(of: "[x] ", with: "").replacingOccurrences(of: "[ ] ", with: "")
+                        }.joined(separator: "\n")
                         entry.category = "In progress"
                         entry.updatedAt = .now
                     }
                     .font(.caption)
                 }
+                if entry.category == "Complete" {
+                    Label("Mission checklist complete", systemImage: "checkmark.seal.fill")
+                        .font(.caption).foregroundStyle(.green)
+                }
             }
         }
         .padding(.vertical, 5)
+    }
+
+    private func addStep() {
+        let clean = newStep.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, clean.count <= 240, steps.count < 30,
+              !steps.contains(where: {
+                  $0.replacingOccurrences(of: "[ ] ", with: "").replacingOccurrences(of: "[x] ", with: "")
+                    .localizedCaseInsensitiveCompare(clean) == .orderedSame
+              }) else { return }
+        entry.details += (entry.details.isEmpty ? "" : "\n") + "[ ] " + clean
+        entry.updatedAt = .now
+        newStep = ""
+    }
+
+    private func removeStep(at index: Int) {
+        guard entry.category == "In progress", steps.indices.contains(index) else { return }
+        var updated = steps
+        updated.remove(at: index)
+        entry.details = updated.joined(separator: "\n")
+        entry.updatedAt = .now
+        if updated.isEmpty { entry.category = "Draft" }
     }
 
     private func toggleStep(at index: Int) {
@@ -691,7 +742,7 @@ private struct MissionExecutionCard: View {
         }
         entry.details = updated.joined(separator: "\n")
         entry.updatedAt = .now
-        if updated.allSatisfy({ $0.hasPrefix("[x] ") }) {
+        if !updated.isEmpty && updated.allSatisfy({ $0.hasPrefix("[x] ") }) {
             entry.category = "Complete"
         }
     }
