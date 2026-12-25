@@ -50,7 +50,8 @@ enum CompassLegacyVaultImporter {
         var counts = [String: Int]()
 
         func add(_ sourceID: String, _ module: String, _ title: String, _ details: String,
-                 _ category: String, _ amount: Double? = nil, _ complete: Bool = false) {
+                 _ category: String, _ amount: Double? = nil, _ complete: Bool = false,
+                 _ createdAt: Date? = nil, _ updatedAt: Date? = nil) {
             guard CompassModuleCatalog.all.contains(where: { $0.id == module }),
                   !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   title.count <= 500, details.count <= 12000,
@@ -65,6 +66,9 @@ enum CompassLegacyVaultImporter {
                                      category: category, amount: amount)
             entry.id = id
             entry.isComplete = complete
+            let created = createdAt ?? .now
+            entry.createdAt = created
+            entry.updatedAt = max(created, updatedAt ?? created)
             context.insert(entry)
             inserted += 1
             counts[module, default: 0] += 1
@@ -75,7 +79,8 @@ enum CompassLegacyVaultImporter {
             guard let title = item["title"] as? String else { skipped += 1; continue }
             let due = item["date"] as? String ?? ""
             add("task|\(item["id"] as? String ?? String(index))", "planning", title,
-                due.isEmpty ? "" : "Due: \(due)", "Task", nil, item["done"] as? Bool ?? false)
+                due.isEmpty ? "" : "Due: \(due)", "Task", nil, item["done"] as? Bool ?? false,
+                legacyDate(item["created"] ?? item["createdAt"]), legacyDate(item["updated"] ?? item["updatedAt"]))
             counts["task", default: 0] += 1
         }
 
@@ -87,7 +92,8 @@ enum CompassLegacyVaultImporter {
             let due = item["date"] as? String ?? ""
             let detail = ["Progress: \(progress.map(String.init) ?? "0")",
                           due.isEmpty ? nil : "Deadline: \(due)"].compactMap { $0 }.joined(separator: "\n")
-            add("goal|\(item["id"] as? String ?? String(index))", "planning", title, detail, "Goal", target)
+            add("goal|\(item["id"] as? String ?? String(index))", "planning", title, detail, "Goal", target, false,
+                legacyDate(item["created"] ?? item["createdAt"]), legacyDate(item["updated"] ?? item["updatedAt"]))
             counts["goal", default: 0] += 1
         }
 
@@ -100,7 +106,8 @@ enum CompassLegacyVaultImporter {
             let category = item["category"] as? String ?? "Bill"
             let detail = ["Due: \(date)", "Frequency: \(repeatText)", "Category: \(category)"].joined(separator: "\n")
             add("bill|\(item["id"] as? String ?? String(index))", "money", title, detail,
-                "Bill", amount, item["paid"] as? Bool ?? false)
+                "Bill", amount, item["paid"] as? Bool ?? false,
+                legacyDate(item["created"] ?? item["createdAt"]), legacyDate(item["updated"] ?? item["updatedAt"]))
             counts["bill", default: 0] += 1
         }
 
@@ -121,7 +128,8 @@ enum CompassLegacyVaultImporter {
                            extraText.isEmpty ? nil : extraText]
                 .compactMap { $0 }.joined(separator: "\n")
             add("log|\(item["id"] as? String ?? String(index))", module, title, details,
-                category, amount)
+                category, amount, false,
+                legacyDate(item["created"] ?? item["createdAt"]), legacyDate(item["updated"] ?? item["updatedAt"]))
             counts["log", default: 0] += 1
         }
 
@@ -129,7 +137,8 @@ enum CompassLegacyVaultImporter {
         for (index, item) in chat.enumerated() {
             guard let text = item["text"] as? String else { skipped += 1; continue }
             let role = item["role"] as? String ?? "Message"
-            add("chat|\(index)|\(role)|\(text)", "chat", role.capitalized, text, "Imported conversation")
+            add("chat|\(index)|\(role)|\(text)", "chat", role.capitalized, text, "Imported conversation", nil, false,
+                legacyDate(item["created"] ?? item["createdAt"]), legacyDate(item["updated"] ?? item["updatedAt"]))
             counts["chat", default: 0] += 1
         }
 
@@ -162,11 +171,30 @@ enum CompassLegacyVaultImporter {
     }
 
     private static func stableID(_ source: String) -> UUID {
+        let sourceIdentifier = source.components(separatedBy: "|").last ?? source
+        if let originalID = UUID(uuidString: sourceIdentifier) { return originalID }
         let hash = SHA256.hash(data: Data(source.utf8))
         let bytes = Array(hash.prefix(16))
         let hex = bytes.map { String(format: "%02x", $0) }.joined()
         let value = "\(hex.prefix(8))-\(hex.dropFirst(8).prefix(4))-\(hex.dropFirst(12).prefix(4))-\(hex.dropFirst(16).prefix(4))-\(hex.dropFirst(20).prefix(12))"
         return UUID(uuidString: value) ?? UUID()
+    }
+
+    private static func legacyDate(_ value: Any?) -> Date? {
+        if let number = value as? NSNumber {
+            let raw = number.doubleValue
+            guard raw.isFinite else { return nil }
+            let seconds = abs(raw) > 1_000_000_000_000 ? raw / 1000 : raw
+            guard abs(seconds) <= 8_000_000_000 else { return nil }
+            return Date(timeIntervalSince1970: seconds)
+        }
+        guard let text = value as? String, text.count <= 80 else { return nil }
+        if let date = ISO8601DateFormatter().date(from: text) { return date }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: text)
     }
 
     private static func deriveKey(passphrase: String, salt: Data) throws -> Data {
