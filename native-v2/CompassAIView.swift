@@ -4,9 +4,8 @@ import Security
 
 enum CompassAIKeychain {
     private static let service = "com.compasslifezero.nativev2.ai"
-    private static let account = "provider-api-key"
 
-    static func save(_ value: String) throws {
+    static func save(_ value: String, account: String = "provider-api-key") throws {
         guard !value.isEmpty, value.count <= 4096 else { throw KeyError.unavailable }
         let data = Data(value.utf8)
         let query: [String: Any] = [
@@ -15,24 +14,23 @@ enum CompassAIKeychain {
             kSecAttrAccount as String: account,
             kSecAttrSynchronizable as String: kCFBooleanFalse as Any
         ]
-        let updateAttributes: [String: Any] = [
+        let attributes: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         ]
-        let update = SecItemUpdate(query as CFDictionary, updateAttributes as CFDictionary)
+        let update = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
         if update == errSecItemNotFound {
             var add = query
             add[kSecValueData as String] = data
             add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-            add[kSecAttrSynchronizable as String] = kCFBooleanFalse as Any
-            let status = SecItemAdd(add as CFDictionary, nil)
-            guard status == errSecSuccess else { throw KeyError.unavailable }
+            let result = SecItemAdd(add as CFDictionary, nil)
+            guard result == errSecSuccess else { throw KeyError.unavailable }
         } else if update != errSecSuccess {
             throw KeyError.unavailable
         }
     }
 
-    static func load() throws -> String? {
+    static func load(account: String = "provider-api-key") throws -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -49,7 +47,7 @@ enum CompassAIKeychain {
         return value
     }
 
-    static func delete() throws {
+    static func delete(account: String = "provider-api-key") throws {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -61,14 +59,6 @@ enum CompassAIKeychain {
     }
 
     enum KeyError: Error { case unavailable }
-}
-
-struct CompassAIResponse: Decodable {
-    struct Choice: Decodable {
-        struct Message: Decodable { let content: String? }
-        let message: Message
-    }
-    let choices: [Choice]
 }
 
 private final class CompassAIRequestRedirectGuard: NSObject, URLSessionTaskDelegate {
@@ -89,6 +79,13 @@ final class CompassAIClient: ObservableObject {
     private var activeSession: URLSession?
     private var requestCancelled = false
 
+    private enum RequestError: Error {
+        case invalidResponse
+        case httpStatus(Int)
+        case emptyResponse
+        case responseTooLarge
+    }
+
     func cancel() {
         guard busy else { return }
         requestCancelled = true
@@ -96,113 +93,370 @@ final class CompassAIClient: ObservableObject {
         status = "Cancelling request…"
     }
 
-    func send(prompt: String, endpoint: String, model: String) async {
+    func send(prompt: String, endpoint: String, model: String,
+              fallbackEndpoint: String = "", fallbackModel: String = "") async {
         guard !busy else { return }
-        guard prompt.count <= 12000, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        let cleanPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanPrompt.isEmpty, cleanPrompt.count <= 12_000 else {
             status = "Enter a prompt under 12,000 characters."
             return
         }
-        guard endpoint.count <= 512, let url = Self.endpointURL(endpoint) else {
-            status = "Enter a valid HTTPS API base URL under 512 characters."
-            return
-        }
-        let cleanModel = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleanModel.isEmpty, cleanModel.count <= 120,
-              cleanModel.allSatisfy({ $0.isLetter || $0.isNumber || "-_./:".contains($0) }) else {
-            status = "Model name contains unsupported characters or exceeds 120 characters."
+        guard Self.validModel(model), Self.endpointURL(endpoint) != nil else {
+            status = "Check the primary HTTPS endpoint and model name."
             return
         }
         do {
-            guard let key = try CompassAIKeychain.load(), !key.isEmpty, key.count <= 4096 else {
-                status = "Save a valid API key in provider settings first."
+            guard let primaryKey = try CompassAIKeychain.load(), !primaryKey.isEmpty else {
+                status = "Save the primary provider key in iPhone Keychain first."
                 return
             }
-            var request = URLRequest(url: url, timeoutInterval: 45)
-            request.httpMethod = "POST"
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-            request.httpBody = try JSONSerialization.data(withJSONObject: [
-                "model": cleanModel,
-                "messages": [["role": "user", "content": prompt]],
-                "stream": true
-            ])
-            guard let requestBody = request.httpBody, requestBody.count <= 32_000 else {
-                status = "Request is too large. Shorten the prompt."
-                return
-            }
-            let configuration = URLSessionConfiguration.ephemeral
-            configuration.urlCache = nil
-            configuration.httpCookieStorage = nil
-            configuration.httpShouldSetCookies = false
-            configuration.timeoutIntervalForRequest = 45
-            configuration.timeoutIntervalForResource = 60
-            let session = URLSession(configuration: configuration, delegate: CompassAIRequestRedirectGuard(), delegateQueue: nil)
-            activeSession = session
-            requestCancelled = false
+            let fallbackURL = Self.endpointURL(fallbackEndpoint)
+            let fallbackIsConfigured = fallbackURL != nil && Self.validModel(fallbackModel)
+            let fallbackKey = fallbackIsConfigured
+                ? try CompassAIKeychain.load(account: "fallback-provider-api-key")
+                : nil
+
             busy = true
+            requestCancelled = false
+            answer = ""
+            usage = "Waiting for provider usage metadata."
             status = "Sending approved prompt…"
             defer {
                 busy = false
                 activeSession = nil
-                session.invalidateAndCancel()
             }
-            answer = ""
-            usage = "Waiting for provider usage metadata."
-            let (bytes, response) = try await session.bytes(for: request)
-            guard !requestCancelled else { return }
+
+            do {
+                try await performRequest(prompt: cleanPrompt, endpoint: endpoint,
+                                         model: model, key: primaryKey)
+                status = "Primary provider responded successfully."
+            } catch {
+                guard !requestCancelled else {
+                    status = "Request cancelled."
+                    return
+                }
+                guard let fallbackURL, let fallbackKey, !fallbackKey.isEmpty else {
+                    status = Self.failureMessage(error) + " Configure a fallback provider and its separate key to enable automatic failover."
+                    return
+                }
+                status = "Primary provider failed. Trying the configured fallback provider."
+                answer = ""
+                usage = "Waiting for fallback provider usage metadata."
+                do {
+                    try await performRequest(prompt: cleanPrompt, endpoint: fallbackEndpoint,
+                                             model: fallbackModel, key: fallbackKey)
+                    status = "Fallback provider responded successfully."
+                } catch {
+                    status = requestCancelled
+                        ? "Request cancelled."
+                        : "Primary and fallback providers both failed. " + Self.failureMessage(error)
+                }
+            }
+        } catch {
+            status = "Provider credentials could not be read from Keychain."
+        }
+    }
+
+    func checkModelAvailability(endpoint: String, model: String) async {
+        guard !busy else { return }
+        guard Self.validModel(model), let url = Self.modelsURL(endpoint) else {
+            status = "Enter a valid HTTPS provider endpoint and model name."
+            return
+        }
+        do {
+            guard let key = try CompassAIKeychain.load(), !key.isEmpty else {
+                status = "Save the provider key before checking model availability."
+                return
+            }
+            busy = true
+            defer { busy = false; activeSession = nil }
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.urlCache = nil
+            configuration.httpCookieStorage = nil
+            configuration.httpShouldSetCookies = false
+            let session = URLSession(configuration: configuration,
+                                     delegate: CompassAIRequestRedirectGuard(), delegateQueue: nil)
+            activeSession = session
+            var request = URLRequest(url: url, timeoutInterval: 20)
+            request.httpMethod = "GET"
+            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+            let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else {
-                status = "Provider returned an invalid response."
+                status = "Provider returned an invalid model-list response."
                 return
             }
             guard (200..<300).contains(http.statusCode) else {
-                status = "Provider request failed with HTTP \(http.statusCode). Check provider settings."
+                status = "Model-list check returned HTTP \(http.statusCode). Run the approved connection test if this provider does not expose a model list."
                 return
             }
-            var receivedCharacters = 0
-            var receivedBytes = 0
-            for try await line in bytes.lines {
-                guard !requestCancelled else { return }
-                receivedBytes += line.utf8.count
-                guard receivedBytes <= 2_000_000 else {
-                    status = "Provider response exceeded the 2 MB streaming limit."
-                    break
-                }
-                guard line.count <= 2_000_000, line.hasPrefix("data:") else { continue }
-                let payload = line.dropFirst(5).trimmingCharacters(in: .whitespacesAndNewlines)
-                if payload == "[DONE]" { break }
-                guard let data = payload.data(using: .utf8),
-                      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
-                if let metadata = object["usage"] as? [String: Any],
-                   let promptTokens = metadata["prompt_tokens"] as? Int,
-                   let completionTokens = metadata["completion_tokens"] as? Int {
-                    let total = metadata["total_tokens"] as? Int ?? promptTokens + completionTokens
-                    usage = "Provider-reported tokens: \(promptTokens) prompt, \(completionTokens) completion, \(total) total."
-                }
-                guard let choices = object["choices"] as? [[String: Any]],
-                      let delta = choices.first?["delta"] as? [String: Any],
-                      let token = delta["content"] as? String,
-                      !token.isEmpty else { continue }
-                let remaining = 20_000 - receivedCharacters
-                guard remaining > 0 else {
-                    status = "Response reached the 20,000 character display limit."
-                    break
-                }
-                let fragment = String(token.prefix(remaining))
-                answer += fragment
-                receivedCharacters += fragment.count
-            }
-            guard !requestCancelled else { return }
-            guard !answer.isEmpty else {
-                status = "Provider returned no readable streaming content."
-                return
-            }
-            status = "Response received. Only the approved prompt was sent."
-        } catch {
-            if requestCancelled {
-                status = "Request cancelled."
+            let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let rows = object?["data"] as? [[String: Any]] ?? []
+            let modelIDs = rows.compactMap { $0["id"] as? String }
+            if modelIDs.contains(model) {
+                status = "Model is listed by the provider. Streaming and tool capabilities still require a live approved test."
+            } else if modelIDs.isEmpty {
+                status = "Provider returned no compatible model list. Model availability is unverified."
             } else {
-                status = "AI request failed. Check the connection and provider configuration."
+                status = "Model was not found in the provider's model list. Choose a listed model."
             }
+        } catch {
+            status = "Could not check model availability. Verify the endpoint, key and network."
+        }
+    }
+
+    private func performRequest(prompt: String, endpoint: String, model: String, key: String) async throws {
+        guard let url = Self.endpointURL(endpoint) else { throw RequestError.invalidResponse }
+        var request = URLRequest(url: url, timeoutInterval: 45)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "model": model,
+            "messages": [["role": "user", "content": prompt]],
+            "stream": true
+        ])
+        guard let body = request.httpBody, body.count <= 32_000 else {
+            throw RequestError.responseTooLarge
+        }
+
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.timeoutIntervalForRequest = 45
+        configuration.timeoutIntervalForResource = 60
+        let session = URLSession(configuration: configuration,
+                                 delegate: CompassAIRequestRedirectGuard(), delegateQueue: nil)
+        activeSession = session
+        defer {
+            session.invalidateAndCancel()
+            if activeSession === session { activeSession = nil }
+        }
+
+        let (bytes, response) = try await session.bytes(for: request)
+        guard !requestCancelled else { throw CancellationError() }
+        guard let http = response as? HTTPURLResponse else { throw RequestError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else { throw RequestError.httpStatus(http.statusCode) }
+
+        var receivedCharacters = 0
+        var receivedBytes = 0
+        for try await line in bytes.lines {
+            guard !requestCancelled else { throw CancellationError() }
+            receivedBytes += line.utf8.count
+            guard receivedBytes <= 2_000_000 else { throw RequestError.responseTooLarge }
+            guard line.count <= 2_000_000, line.hasPrefix("data:") else { continue }
+            let payload = line.dropFirst(5).trimmingCharacters(in: .whitespacesAndNewlines)
+            if payload == "[DONE]" { break }
+            guard let data = payload.data(using: .utf8),
+                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+            if let metadata = object["usage"] as? [String: Any],
+               let promptTokens = metadata["prompt_tokens"] as? Int,
+               let completionTokens = metadata["completion_tokens"] as? Int {
+                let total = metadata["total_tokens"] as? Int ?? promptTokens + completionTokens
+                usage = "Provider-reported tokens: \(promptTokens) prompt, \(completionTokens) completion, \(total) total."
+            }
+            guard let choices = object["choices"] as? [[String: Any]],
+                  let delta = choices.first?["delta"] as? [String: Any],
+                  let token = delta["content"] as? String, !token.isEmpty else { continue }
+            let remaining = 20_000 - receivedCharacters
+            guard remaining > 0 else { throw RequestError.responseTooLarge }
+            let fragment = String(token.prefix(remaining))
+            answer += fragment
+            receivedCharacters += fragment.count
+        }
+        guard !requestCancelled else { throw CancellationError() }
+        guard !answer.isEmpty else { throw RequestError.emptyResponse }
+    }
+
+    private static func validModel(_ value: String) -> Bool {
+        let clean = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !clean.isEmpty && clean.count <= 120 &&
+            clean.allSatisfy { $0.isLetter || $0.isNumber || "-_./:".contains($0) }
+    }
+
+    private static func endpointURL(_ value: String) -> URL? {
+        guard let components = URLComponents(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
+              CompassNetworkPolicy.isAllowedHTTPSURL(components),
+              components.query == nil, components.fragment == nil,
+              let url = components.url else { return nil }
+        let base = url.absoluteString.hasSuffix("/") ? String(url.absoluteString.dropLast()) : url.absoluteString
+        return URL(string: base.hasSuffix("/v1") ? base + "/chat/completions" : base + "/v1/chat/completions")
+    }
+
+    private static func modelsURL(_ value: String) -> URL? {
+        guard let components = URLComponents(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
+              CompassNetworkPolicy.isAllowedHTTPSURL(components),
+              components.query == nil, components.fragment == nil else { return nil }
+        var clean = components
+        clean.path = clean.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if clean.path.hasSuffix("/v1") {
+            clean.path += "/models"
+        } else {
+            clean.path += "/v1/models"
+        }
+        return clean.url
+    }
+
+    private static func failureMessage(_ error: Error) -> String {
+        if let requestError = error as? RequestError {
+            switch requestError {
+            case .httpStatus(let code):
+                switch code {
+                case 401: return "Provider rejected the API key (HTTP 401)."
+                case 403: return "Provider denied access (HTTP 403)."
+                case 404: return "Endpoint or model was not found (HTTP 404)."
+                case 408, 425, 429: return "Provider is temporarily unavailable or rate-limited (HTTP \(code))."
+                case 500...599: return "Provider server error (HTTP \(code))."
+                default: return "Provider request failed (HTTP \(code))."
+                }
+            case .invalidResponse: return "Provider returned an invalid response."
+            case .emptyResponse: return "Provider returned no readable streaming content."
+            case .responseTooLarge: return "Request or response exceeded the configured safety limit."
+            }
+        }
+        return "AI request failed due to a network or provider error."
+    }
+}
+
+struct CompassAIView: View {
+    @AppStorage("compass.native.ai.endpoint") private var endpoint = "https://api.openai.com"
+    @AppStorage("compass.native.ai.model") private var model = "gpt-4o-mini"
+    @AppStorage("compass.native.ai.fallbackEndpoint") private var fallbackEndpoint = ""
+    @AppStorage("compass.native.ai.fallbackModel") private var fallbackModel = ""
+    @State private var providerPreset = "OpenAI"
+    @StateObject private var client = CompassAIClient()
+    @State private var apiKey = ""
+    @State private var fallbackAPIKey = ""
+    @State private var prompt = ""
+    @State private var showingApproval = false
+    @State private var pendingAction = "prompt"
+    @State private var lastApprovedPrompt = ""
+    @State private var keySaved = false
+
+    var body: some View {
+        List {
+            Section("Primary provider") {
+                Picker("Provider preset", selection: $providerPreset) {
+                    ForEach(["OpenAI", "OpenRouter", "Groq", "Custom"], id: \.self) { Text($0) }
+                }
+                Text("Presets fill a suggested HTTPS endpoint and model. Verify the provider's current requirements before sending.")
+                    .font(.caption).foregroundStyle(.secondary)
+                TextField("HTTPS API base URL", text: $endpoint).textInputAutocapitalization(.never).keyboardType(.URL)
+                TextField("Model name", text: $model).textInputAutocapitalization(.never)
+                SecureField("Primary API key", text: $apiKey)
+                Button("Save primary key to iPhone Keychain") {
+                    do {
+                        try CompassAIKeychain.save(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
+                        apiKey = ""
+                        keySaved = true
+                        client.status = "Primary API key stored in iOS Keychain."
+                    } catch { client.status = "Could not save the primary API key." }
+                }.disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Remove primary API key", role: .destructive) {
+                    do {
+                        try CompassAIKeychain.delete()
+                        keySaved = false
+                        client.status = "Primary API key removed from Keychain."
+                    } catch { client.status = "Could not remove the primary API key." }
+                }
+                Button("Check model availability") {
+                    Task { await client.checkModelAvailability(endpoint: endpoint, model: model) }
+                }
+                .disabled(client.busy)
+                Text(keySaved ? "A primary key was saved during this session." : "Keys are not displayed after saving.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Automatic fallback provider") {
+                TextField("Fallback HTTPS API base URL", text: $fallbackEndpoint)
+                    .textInputAutocapitalization(.never).keyboardType(.URL)
+                TextField("Fallback model name", text: $fallbackModel)
+                    .textInputAutocapitalization(.never)
+                SecureField("Fallback provider API key", text: $fallbackAPIKey)
+                Button("Save fallback key to iPhone Keychain") {
+                    do {
+                        try CompassAIKeychain.save(
+                            fallbackAPIKey.trimmingCharacters(in: .whitespacesAndNewlines),
+                            account: "fallback-provider-api-key"
+                        )
+                        fallbackAPIKey = ""
+                        client.status = "Fallback key stored separately in iOS Keychain."
+                    } catch { client.status = "Could not save the fallback key." }
+                }.disabled(fallbackAPIKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Remove fallback key", role: .destructive) {
+                    do {
+                        try CompassAIKeychain.delete(account: "fallback-provider-api-key")
+                        client.status = "Fallback key removed from Keychain."
+                    } catch { client.status = "Could not remove the fallback key." }
+                }
+                Text("After a primary request failure, Compass tries this separately configured endpoint and key once. No key is copied between providers.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Prompt approval") {
+                TextField("Write a prompt", text: $prompt, axis: .vertical).lineLimit(4...10)
+                Button("Review prompt before sending") {
+                    pendingAction = "prompt"
+                    showingApproval = true
+                }
+                .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || client.busy)
+                Button("Test provider connection") {
+                    pendingAction = "test"
+                    showingApproval = true
+                }.disabled(client.busy)
+                Button("Retry last approved request") {
+                    pendingAction = "retry"
+                    showingApproval = true
+                }.disabled(client.busy || lastApprovedPrompt.isEmpty)
+                if client.busy {
+                    Button("Cancel request", role: .destructive) { client.cancel() }
+                }
+            }
+            Section("Response") {
+                Text(client.status).font(.footnote).foregroundStyle(.secondary)
+                Text(client.usage).font(.caption).foregroundStyle(.tertiary)
+                if !client.answer.isEmpty { Text(client.answer).textSelection(.enabled) }
+            }
+            Section("Data handling") {
+                Text("Each request sends only the approved prompt to the selected HTTPS endpoint and model. No saved memory, chat history, files, Health data or Money records are attached. Primary and fallback keys remain separate in device-only Keychain storage.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("AI provider")
+        .onChange(of: providerPreset) { _, selected in applyProviderPreset(selected) }
+        .confirmationDialog("Approve this provider request?", isPresented: $showingApproval, titleVisibility: .visible) {
+            if pendingAction == "test" {
+                Button("Send minimal test request") {
+                    let testPrompt = "Reply with exactly OK."
+                    lastApprovedPrompt = testPrompt
+                    sendApproved(testPrompt)
+                    pendingAction = "prompt"
+                }
+            } else if pendingAction == "retry" {
+                Button("Retry last approved request") {
+                    sendApproved(lastApprovedPrompt)
+                    pendingAction = "prompt"
+                }
+            } else {
+                Button("Send approved prompt") {
+                    let approvedPrompt = prompt
+                    lastApprovedPrompt = approvedPrompt
+                    sendApproved(approvedPrompt)
+                    pendingAction = "prompt"
+                }
+            }
+            Button("Cancel", role: .cancel) { pendingAction = "prompt" }
+        } message: {
+            Text(pendingAction == "test"
+                ? "Send a minimal test prompt to the primary provider. The fallback is attempted only if the primary request fails."
+                : (pendingAction == "retry"
+                    ? "Resend the last approved prompt to the configured primary and, if needed, fallback provider."
+                    : "Only the prompt text will be sent. Provider privacy and retention rules apply."))
+        }
+    }
+
+    private func sendApproved(_ approvedPrompt: String) {
+        Task {
+            await client.send(prompt: approvedPrompt, endpoint: endpoint, model: model,
+                              fallbackEndpoint: fallbackEndpoint, fallbackModel: fallbackModel)
         }
     }
 
@@ -223,121 +477,5 @@ final class CompassAIClient: ObservableObject {
         client.status = selected == "Custom"
             ? "Custom provider selected. Enter an HTTPS-compatible endpoint and model."
             : "\(selected) preset loaded. Verify current provider model availability and save its key."
-    }
-    private static func endpointURL(_ value: String) -> URL? {
-        guard let components = URLComponents(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
-              CompassNetworkPolicy.isAllowedHTTPSURL(components),
-              components.query == nil, components.fragment == nil,
-              let url = components.url else { return nil }
-        let base = url.absoluteString.hasSuffix("/") ? String(url.absoluteString.dropLast()) : url.absoluteString
-        return URL(string: base.hasSuffix("/v1") ? base + "/chat/completions" : base + "/v1/chat/completions")
-    }
-}
-
-struct CompassAIView: View {
-    @AppStorage("compass.native.ai.endpoint") private var endpoint = "https://api.openai.com"
-    @AppStorage("compass.native.ai.model") private var model = "gpt-4o-mini"
-    @State private var providerPreset = "OpenAI"
-    @StateObject private var client = CompassAIClient()
-    @State private var apiKey = ""
-    @State private var prompt = ""
-    @State private var showingApproval = false
-    @State private var pendingAction = "prompt"
-    @State private var lastApprovedPrompt = ""
-    @State private var keySaved = false
-
-    var body: some View {
-        List {
-            Section("Provider") {
-                Picker("Provider preset", selection: $providerPreset) {
-                    ForEach(["OpenAI", "OpenRouter", "Groq", "Custom"], id: \.self) { Text($0) }
-                }
-                Text("A preset fills the HTTPS endpoint and suggested model. Confirm the provider's current model and key requirements before sending.")
-                    .font(.caption).foregroundStyle(.secondary)
-                TextField("HTTPS API base URL", text: $endpoint).textInputAutocapitalization(.never).keyboardType(.URL)
-                TextField("Model name", text: $model).textInputAutocapitalization(.never)
-                SecureField("API key", text: $apiKey)
-                Button("Save API key to iPhone Keychain") {
-                    do {
-                        try CompassAIKeychain.save(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
-                        apiKey = ""
-                        keySaved = true
-                        client.status = "API key stored in iOS Keychain."
-                    } catch {
-                        client.status = "Could not save API key to Keychain."
-                    }
-                }.disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Button("Remove saved API key", role: .destructive) {
-                    do {
-                        try CompassAIKeychain.delete()
-                        keySaved = false
-                        client.status = "Saved API key removed from Keychain."
-                    } catch { client.status = "Could not remove saved API key." }
-                }
-                Text(keySaved ? "A key was saved during this session." : "The key is never displayed after saving.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Prompt approval") {
-                TextField("Write a prompt", text: $prompt, axis: .vertical).lineLimit(4...10)
-                Button("Review prompt before sending") {
-                    pendingAction = "prompt"
-                    showingApproval = true
-                }
-                .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || client.busy)
-                Button("Test provider connection") {
-                    pendingAction = "test"
-                    showingApproval = true
-                }
-                .disabled(client.busy)
-                Button("Retry last approved request") {
-                    pendingAction = "retry"
-                    showingApproval = true
-                }
-                .disabled(client.busy || lastApprovedPrompt.isEmpty)
-            }
-            Section("Response") {
-                Text(client.status).font(.footnote).foregroundStyle(.secondary)
-                Text(client.usage).font(.caption).foregroundStyle(.tertiary)
-                if !client.answer.isEmpty { Text(client.answer).textSelection(.enabled) }
-            }
-            Section("Data handling") {
-                Text("Each request sends only the prompt shown above to the HTTPS endpoint and model you selected. No saved memory, chat history, files, Health data or Money records are attached. Provider privacy and retention rules apply. Review the endpoint before saving a key.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-        }
-        .navigationTitle("AI provider")
-        .onChange(of: providerPreset) { _, selected in
-            applyProviderPreset(selected)
-        }
-        .confirmationDialog("Approve this provider request?", isPresented: $showingApproval, titleVisibility: .visible) {
-            if pendingAction == "test" {
-                Button("Send minimal test request") {
-                    let testPrompt = "Reply with exactly OK."
-                    lastApprovedPrompt = testPrompt
-                    Task { await client.send(prompt: testPrompt, endpoint: endpoint, model: model) }
-                    pendingAction = "prompt"
-                }
-            } else if pendingAction == "retry" {
-                Button("Retry last approved request") {
-                    let retryPrompt = lastApprovedPrompt
-                    Task { await client.send(prompt: retryPrompt, endpoint: endpoint, model: model) }
-                    pendingAction = "prompt"
-                }
-            } else {
-                Button("Send approved prompt") {
-                    let approvedPrompt = prompt
-                    lastApprovedPrompt = approvedPrompt
-                    Task { await client.send(prompt: approvedPrompt, endpoint: endpoint, model: model) }
-                    pendingAction = "prompt"
-                }
-            }
-            Button("Cancel", role: .cancel) { pendingAction = "prompt" }
-        } message: {
-            Text(pendingAction == "test"
-                ? "Send a minimal test prompt to the selected HTTPS provider. The provider may charge for usage."
-                : (pendingAction == "retry"
-                    ? "Resend the last approved prompt to the currently selected provider and model."
-                    : "Only the prompt text will be sent over HTTPS. Your other Compass data stays local."))
-        }
     }
 }
