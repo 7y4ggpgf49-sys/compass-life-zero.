@@ -277,11 +277,71 @@ final class CompanionModel: ObservableObject {
 // The full Compass web workspace runs inside the installed iPhone app.
 // The web vault remains a separate vault and still requires its own unlock.
 struct CompassWebAppView: UIViewRepresentable {
-    private let address = URL(string: "https://7y4ggpgf49-sys.github.io/compass-life-zero./")!
+    private let address = compassURL
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+        let address: URL
+        init(address: URL) { self.address = address }
+
+        private func isInternal(_ url: URL) -> Bool {
+            url.scheme == "https" && url.host == address.host
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let url = navigationAction.request.url else {
+                decisionHandler(.cancel)
+                return
+            }
+            if url.isFileURL || url.scheme == "about" || isInternal(url) {
+                decisionHandler(.allow)
+                return
+            }
+            if ["https", "http", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "") {
+                UIApplication.shared.open(url)
+            }
+            decisionHandler(.cancel)
+        }
+
+        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                     for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            guard let url = navigationAction.request.url else { return nil }
+            if isInternal(url) {
+                webView.load(navigationAction.request)
+            } else if ["https", "http", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "") {
+                UIApplication.shared.open(url)
+            }
+            return nil
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            showOfflinePage(in: webView)
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            showOfflinePage(in: webView)
+        }
+
+        private func showOfflinePage(in webView: WKWebView) {
+            let page = """
+            <!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <meta name="color-scheme" content="dark"><title>Compass offline</title>
+            <style>body{margin:0;padding:12vh 8vw;background:#0b0b0b;color:#f5f3ee;font:17px -apple-system,system-ui;line-height:1.5}
+            main{max-width:34rem;margin:auto}h1{font-size:2rem}p{color:#aaa}a{display:inline-block;margin-top:1rem;padding:13px 18px;border-radius:12px;background:#d5b36c;color:#15120c;text-decoration:none;font-weight:700}</style>
+            <main><h1>Compass is offline</h1><p>The workspace could not connect. Check your internet connection, then retry.</p>
+            <a href="\(address.absoluteString)">Retry Compass</a></main></html>
+            """
+            webView.loadHTMLString(page, baseURL: address)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(address: address) }
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         let view = WKWebView(frame: .zero, configuration: configuration)
+        view.navigationDelegate = context.coordinator
+        view.uiDelegate = context.coordinator
         view.allowsBackForwardNavigationGestures = true
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.load(URLRequest(url: address, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 30))
