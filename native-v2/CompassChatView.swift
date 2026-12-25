@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UIKit
 
 struct CompassChatView: View {
     @Environment(\.modelContext) private var context
@@ -11,6 +12,9 @@ struct CompassChatView: View {
     @State private var searchText = ""
     @State private var sendOnline = false
     @State private var showApproval = false
+    @State private var roleFilter = "All"
+    @State private var newestFirst = false
+    @State private var confirmDeleteAll = false
 
     private var messages: [CompassEntry] {
         all.filter { $0.moduleID == "chat" }.sorted { $0.createdAt < $1.createdAt }
@@ -18,12 +22,16 @@ struct CompassChatView: View {
 
     private var filteredMessages: [CompassEntry] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return messages }
-        return messages.filter {
-            $0.title.localizedCaseInsensitiveContains(query) ||
-            $0.details.localizedCaseInsensitiveContains(query) ||
-            $0.category.localizedCaseInsensitiveContains(query)
+        let matched = messages.filter { item in
+            let textMatches = query.isEmpty ||
+                item.title.localizedCaseInsensitiveContains(query) ||
+                item.details.localizedCaseInsensitiveContains(query) ||
+                item.category.localizedCaseInsensitiveContains(query)
+            let roleMatches = roleFilter == "All" || item.title == roleFilter
+            return textMatches && roleMatches
         }
+        return newestFirst ? matched.sorted { $0.createdAt > $1.createdAt } :
+            matched.sorted { $0.createdAt < $1.createdAt }
     }
 
     var body: some View {
@@ -39,13 +47,30 @@ struct CompassChatView: View {
                     TextField("Search saved conversations", text: $searchText)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    if !searchText.isEmpty {
+                    Picker("Role", selection: $roleFilter) {
+                        Text("All").tag("All")
+                        Text("You").tag("You")
+                        Text("Compass AI").tag("Compass AI")
+                    }.pickerStyle(.segmented)
+                    Toggle("Newest first", isOn: $newestFirst)
+                    HStack {
                         Text("\(filteredMessages.count) matching messages")
                             .font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        if !searchText.isEmpty || roleFilter != "All" {
+                            Button("Clear filters") { searchText = ""; roleFilter = "All" }
+                                .font(.caption)
+                        }
                     }
                     if !client.answer.isEmpty {
                         Text(client.answer).textSelection(.enabled)
                     }
+                }
+                Section {
+                    Button("Delete all saved messages", role: .destructive) {
+                        confirmDeleteAll = true
+                    }
+                    .disabled(messages.isEmpty)
                 }
                 Section("Conversation history") {
                     if filteredMessages.isEmpty {
@@ -65,7 +90,22 @@ struct CompassChatView: View {
                                 Text(item.createdAt, style: .date).font(.caption2).foregroundStyle(.tertiary)
                             }
                             Text(item.details).textSelection(.enabled)
-                            Text(item.category).font(.caption2).foregroundStyle(.tertiary)
+                            HStack {
+                                Text(item.createdAt.formatted(date: .abbreviated, time: .shortened))
+                                Text("·")
+                                Text(item.category)
+                                Spacer()
+                                Button {
+                                    UIPasteboard.general.string = item.details
+                                } label: {
+                                    Image(systemName: "doc.on.doc")
+                                }
+                                .buttonStyle(.borderless)
+                                ShareLink(item: item.details) {
+                                    Image(systemName: "square.and.arrow.up")
+                                }
+                            }
+                            .font(.caption2).foregroundStyle(.tertiary)
                         }
                         .swipeActions {
                             Button("Delete", role: .destructive) { context.delete(item) }
@@ -96,6 +136,16 @@ struct CompassChatView: View {
             .background(.bar)
         }
         .navigationTitle("Chat")
+        .confirmationDialog("Delete all saved messages?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
+            Button("Delete all messages", role: .destructive) {
+                for item in messages { context.delete(item) }
+                searchText = ""
+                roleFilter = "All"
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("This removes every locally saved chat message from this iPhone.")
+        }
         .confirmationDialog("Approve this online AI request?", isPresented: $showApproval, titleVisibility: .visible) {
             if sendOnline {
                 Button("Send only this message") {
