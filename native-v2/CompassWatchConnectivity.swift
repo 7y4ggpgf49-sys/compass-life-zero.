@@ -22,6 +22,10 @@ final class CompassWatchConnectivity: NSObject, ObservableObject, WCSessionDeleg
         publishTasks()
     }
 
+    func refresh() {
+        publishTasks()
+    }
+
     private func publishTasks() {
         guard let modelContext, WCSession.default.activationState == .activated else { return }
         do {
