@@ -576,6 +576,15 @@ check("AI token usage tracking",
       and "Text(client.usage)" in AI,
       "The native AI workspace shows prompt, completion and total tokens reported by compatible providers")
 
+# 77. Siri/App Shortcuts can save a bounded record directly to local SwiftData.
+SHORTCUTS = (ROOT / "CompassQuickCaptureIntent.swift").read_text()
+check("App Shortcuts quick capture",
+      "struct CompassQuickCaptureIntent: AppIntent" in SHORTCUTS
+      and "struct CompassAppShortcuts: AppShortcutsProvider" in SHORTCUTS
+      and "ModelContext(container)" in SHORTCUTS
+      and "clean.count <= 2_000" in SHORTCUTS,
+      "A Siri shortcut saves a bounded note to an explicitly selected local workspace")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
