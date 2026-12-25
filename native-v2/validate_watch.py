@@ -6,6 +6,7 @@ import sys
 ROOT = Path(__file__).resolve().parent
 WATCH = ROOT / "CompassWatch"
 PROJECT = (ROOT / "project.yml").read_text()
+WIDGET_INFO = (WATCH / "CompassWatchWidgets-Info.plist").read_text()
 APP = (WATCH / "CompassWatchApp.swift").read_text()
 INTENT = (WATCH / "CompassWatchQuickCaptureIntent.swift").read_text()
 WIDGET = (WATCH / "CompassWatchWidgets.swift").read_text()
@@ -17,7 +18,7 @@ checks = [
     ("Watch app target", "CompassWatch:" in PROJECT and "platform: watchOS" in PROJECT),
     ("Watch app embedded in iPhone app", "- target: CompassWatch\n        embed: true" in PROJECT),
     ("Watch complication embedded in Watch app", "- target: CompassWatchWidgets\n        embed: true" in PROJECT),
-    ("Widget extension target", "CompassWatchWidgets:" in PROJECT and "com.apple.widgetkit-extension" in PROJECT),
+    ("Widget extension target", "CompassWatchWidgets:" in PROJECT and "info:\n      path: CompassWatch/CompassWatchWidgets-Info.plist" in PROJECT and "com.apple.widgetkit-extension" in WIDGET_INFO),
     ("HealthKit usage description", "INFOPLIST_KEY_NSHealthShareUsageDescription: Read activity and workout data" in PROJECT),
     ("iPhone companion identity", "WKCompanionAppBundleIdentifier: com.compasslifezero.nativev2" in PROJECT),
     ("WatchConnectivity task sync", "request_tasks" in APP and "complete_task" in APP and "request_tasks" in PHONE),
