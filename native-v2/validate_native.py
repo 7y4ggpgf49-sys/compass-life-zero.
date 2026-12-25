@@ -141,7 +141,7 @@ check("Studio document bounds",
 format_hits = []
 for path in SWIFT_FILES:
     source = path.read_text()
-    if re.search(r"\\\\n\\s{4,}(?:NavigationLink|Section|Text|Button)", source):
+    if re.search(r"\\n\s{4,}(?:NavigationLink|Section|Text|Button)", source):
         format_hits.append(path.name)
 check("Swift source line formatting", not format_hits,
       "No escaped newlines before SwiftUI declarations" if not format_hits else ", ".join(format_hits))
@@ -150,5 +150,5 @@ failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
     failed += not passed
-print(f"\\n{len(checks) - failed}/{len(checks)} native release-gate checks passed.")
+print(f"\n{len(checks) - failed}/{len(checks)} native release-gate checks passed.")
 sys.exit(1 if failed else 0)
