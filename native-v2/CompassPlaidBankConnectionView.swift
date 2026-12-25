@@ -118,6 +118,8 @@ struct CompassPlaidAPIClient: CompassPlaidBackend {
 @MainActor
 struct CompassPlaidBankConnectionView: View {
     let backend: any CompassPlaidBackend
+    @Environment(\.modelContext) private var modelContext
+    @Query private var existingMoneyEntries: [CompassEntry]
 
     @State private var linkSession: PlaidLinkSession?
     @State private var isPresentingLink = false
@@ -186,6 +188,12 @@ struct CompassPlaidBankConnectionView: View {
                 Section("Imported transactions") {
                     Text("\(records.transactions.count) recent transactions across \(records.items.count) linked items")
                         .font(.caption).foregroundStyle(.secondary)
+                    Button {
+                        importTransactionsIntoLedger()
+                    } label: {
+                        Label("Import new transactions into Money", systemImage: "square.and.arrow.down")
+                    }
+                    .disabled(records.transactions.isEmpty)
                     ForEach(records.transactions.prefix(100)) { transaction in
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
@@ -258,6 +266,30 @@ struct CompassPlaidBankConnectionView: View {
             status = "Bank authorization completed, but Compass could not finish saving the connection."
             errorMessage = "Try again. The secure backend must complete the token exchange."
         }
+    }
+
+    private func importTransactionsIntoLedger() {
+        guard let records else { return }
+        let knownIDs = Set(existingMoneyEntries.compactMap { entry -> String? in
+            guard entry.moduleID == "money", entry.details.hasPrefix("Plaid transaction ID: ") else { return nil }
+            return entry.details.components(separatedBy: "\n").first?.replacingOccurrences(of: "Plaid transaction ID: ", with: "")
+        })
+        var imported = 0
+        for transaction in records.transactions where !transaction.pending && !knownIDs.contains(transaction.id) {
+            let isIncome = transaction.amount < 0
+            let amount = abs(transaction.amount)
+            guard amount.isFinite, amount > 0, amount < 1_000_000_000 else { continue }
+            let details = "Plaid transaction ID: \(transaction.id)\nImported from Plaid. Date: \(transaction.date)"
+            modelContext.insert(CompassEntry(
+                moduleID: "money",
+                title: transaction.name,
+                details: details,
+                category: isIncome ? "Income" : "Expense",
+                amount: amount
+            ))
+            imported += 1
+        }
+        status = imported == 0 ? "No new posted transactions to import." : "Imported \(imported) new transactions into Money."
     }
 
     private func refreshBankData(sync: Bool) async {
