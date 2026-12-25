@@ -39,7 +39,7 @@ const updateRecovery=read("update-recovery.js"),serviceWorker=read("sw.js");
 assert.match(updateRecovery,/location\.reload\(\)/);
 assert.doesNotMatch(updateRecovery,/await\s+queue\b/);
 assert.match(serviceWorker,/self\.skipWaiting\(\)/);
-const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js","brain.js","operations-plus.js","agent-platform.js","command-center.js","mission-studio.js","creative-studio.js","intelligence-center.js","next-intelligence.js"];
+const html=read("index.html"),body=read("core.js"),scripts=["integrations.js","connectivity.js","cloud-sync.js","intelligence.js","world.js","compact.js","agent.js","independence.js","executive.js","brain.js","operations-plus.js","agent-platform.js","command-center.js","mission-studio.js","creative-studio.js","intelligence-center.js","next-intelligence.js","release-readiness.js"];
 for(const p of scripts)assert.ok(html.includes('src="'+p+'"'),p);
 assert.ok(html.includes('src="core.js"')&&html.includes("Content-Security-Policy")&&!/<script>/.test(html));
 const combined=[body,...scripts.map(read)].join("\n");
@@ -709,3 +709,16 @@ const memoryResults=new Function(stub+combined+String.raw`
 assert.equal(memoryResults[0][0]?.r.id,"recent","memory search ranks current context and related word forms");
 assert.equal(memoryResults[1][0]?.r.id,"a","memory search prioritizes exact phrase matches");
 console.log("PASS long-term memory ranking and contextual retrieval");
+
+const readinessSource=read("release-readiness.js");
+assert.match(readinessSource,/15 workstreams/);
+assert.match(readinessSource,/never sends vault contents/);
+const readiness=new Function(stub+combined+readinessSource+String.raw`
+ S=init();key={};c8Flags=null;c8Conn=null;
+ return window.c40Assess({ai:false,voice:false,memory:true,background:false,productivity:true,finance:false,wellness:false,coaching:true,communication:false,creative:true,coding:false,cloud:false,ios:false,ui:true,security:false});
+`)();
+assert.equal(readiness.length,15,"readiness report covers all 15 workstreams");
+assert.equal(readiness[2].status,"Encrypted local memory available");
+assert.ok(readiness.every(row=>typeof row.name==="string"&&typeof row.status==="string"));
+console.log("PASS 15-workstream privacy-preserving readiness diagnostics");
+
