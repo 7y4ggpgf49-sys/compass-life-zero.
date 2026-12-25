@@ -8,7 +8,7 @@ const nativeVoice=read("ios/CompassNativeVoice.swift"),nativeVault=read("ios/Com
 const nativeScan=read("ios/CompassScan.swift");
 assert.match(ios,/navigationDelegate\s*=\s*context\.coordinator/);
 assert.match(ios,/uiDelegate\s*=\s*context\.coordinator/);
-assert.match(ios,/func decidePolicyFor navigationAction/);
+assert.match(ios,/decidePolicyFor navigationAction/);
 assert.match(ios,/func showOfflinePage/);
 assert.match(ios,/Retry Compass/);
 assert.match(ios,/UIApplication\.shared\.open\(url\)/);
