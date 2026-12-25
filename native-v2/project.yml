@@ -15,6 +15,7 @@ targets:
       - CompassNativeRoot.swift
       - CompassLocalStore.swift
       - CompassDataTransfer.swift
+      - CompassContactsView.swift
       - CompassNativeVault.swift
       - CompassHealthView.swift
       - CompassPDFToolsView.swift
@@ -43,6 +44,7 @@ targets:
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Read your upcoming events locally in Compass.
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Convert your speech into text in the Compass voice workspace.
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Capture speech when you explicitly start the Compass voice workspace.
+        INFOPLIST_KEY_NSContactsUsageDescription: Read your contacts locally when you explicitly open the Contacts workspace and request access.
         CODE_SIGN_ENTITLEMENTS: CompassNativeV2.entitlements
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
