@@ -61,10 +61,16 @@ struct CompassTextMessageComposerView: View {
         .sheet(isPresented: $showingComposer) {
             CompassSMSComposer(isPresented: $showingComposer, recipient: cleanPhone, message: cleanMessage) { result in
                 switch result {
-                case .sent: status = "The system composer reported the message as sent."
+                case .sent:
+                    status = "The system composer reported the message as sent."
+                    context.insert(CompassEntry(moduleID: "communications", title: "Text send reported",
+                                                details: "Recipient: \(cleanPhone)", category: "External action"))
                 case .cancelled: status = "Message composition cancelled. No message was sent."
                 case .failed: status = "The system composer could not send the message."
-                case .saved: status = "Message saved by the system composer."
+                case .saved:
+                    status = "Message saved by the system composer."
+                    context.insert(CompassEntry(moduleID: "communications", title: "Text draft saved in Messages",
+                                                details: "Recipient: \(cleanPhone)", category: "External action"))
                 @unknown default: status = "Message composer closed."
                 }
             }
