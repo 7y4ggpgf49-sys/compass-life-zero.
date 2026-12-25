@@ -30,8 +30,8 @@ struct CompassWatchShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: CompassWatchQuickCaptureIntent(),
             phrases: [
-                "Capture a note in \\(.applicationName)",
-                "Send a note to \\(.applicationName)"
+                "Capture a note in \(.applicationName)",
+                "Send a note to \(.applicationName)"
             ],
             shortTitle: "Quick Capture",
             systemImageName: "mic"
