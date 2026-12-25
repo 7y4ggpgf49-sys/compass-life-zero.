@@ -189,7 +189,7 @@ enum CompassAgentExecutionEngine {
     static func validate(_ steps: [CompassAgentStep]) throws {
         let ids = Set(steps.map(\.id))
         guard ids.count == steps.count,
-              steps.allSatisfy({ $0.dependencyIDs.allSatisfy { ids.contains($0) && $0 != $1 } }) else {
+              steps.allSatisfy({ step in step.dependencyIDs.allSatisfy { dependency in ids.contains(dependency) && dependency != step.id } }) else {
             throw CompassIntegrationError.invalidConfiguration
         }
         var visiting = Set<UUID>(), visited = Set<UUID>()
@@ -254,7 +254,7 @@ enum CompassScholarlySearchService {
         }
         components.queryItems = [
             URLQueryItem(name: "query", value: clean),
-            URLQueryItem(name: "rows", value: String(max(1, limit))
+            URLQueryItem(name: "rows", value: String(max(1, min(maximumResults, 50)))
             )
         ]
         guard let url = components.url else { throw CompassIntegrationError.invalidConfiguration }
@@ -272,7 +272,7 @@ enum CompassScholarlySearchService {
             let link = doi.flatMap { URL(string: "https://doi.org/\($0)") }
             let year = item.published?.dateParts?.first?.first
             return CompassScholarlyWork(id: doi ?? UUID().uuidString, title: title,
-                                        authors: (item.author ?? []).compactMap { $0.name ?? [$0.given, $0.family].compactMap { $0 }.joined(separator: " ") }.filter { !$0.isEmpty },
+                                        authors: (item.author ?? []).compactMap { author in\n                                            if let name = author.name, !name.isEmpty { return name }\n                                            let name = [author.given, author.family].compactMap { $0 }.joined(separator: " ")\n                                            return name.isEmpty ? nil : name\n                                        },
                                         publishedYear: year, doi: doi, landingPage: link,
                                         abstract: item.abstract.map { String($0.prefix(12000)) })
         }
