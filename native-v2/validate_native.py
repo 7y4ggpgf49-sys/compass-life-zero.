@@ -140,7 +140,7 @@ check("Calendar edit conflict protection",
 
 # 14. Research capture rejects local/private address patterns and oversized responses.
 check("Research fetch boundaries",
-      "isPrivateIPv4" in RESEARCH and "isNumericAddress" in RESEARCH
+      "isNonPublicIPv4" in RESEARCH and "isNumericAddress" in RESEARCH
       and "responseTooLarge" in RESEARCH and "data.count <= 1_500_000" in RESEARCH,
       "Private IPv4/numeric hosts and oversized response bodies are rejected")
 
@@ -266,14 +266,15 @@ check("Health history export",
 VOICE = (ROOT / "CompassVoiceView.swift").read_text()
 check("Voice interruption recovery",
       "AVAudioSession.interruptionNotification" in VOICE
-      and "type == .began" in VOICE
-      and "speech.stop()" in VOICE,
+      and "case .began:" in VOICE
+      and "tearDownAudioSession()" in VOICE,
       "Active voice capture stops safely when iOS reports an audio interruption")
 
 # 31. Voice sessions handle audio route removal.
 check("Voice route-change recovery",
       "AVAudioSession.routeChangeNotification" in VOICE
-      and "reason == .oldDeviceUnavailable" in VOICE,
+      and "case .oldDeviceUnavailable:" in VOICE
+      and "Audio input was disconnected" in VOICE,
       "Voice capture stops when the active audio route is removed")
 
 # 32. Legacy migration preserves valid source UUIDs.
@@ -552,9 +553,9 @@ check("AI streaming response",
 
 # 70. AI streaming preserves cancellation and response-size limits.
 check("AI streaming safety bounds",
-      "guard !requestCancelled else { return }" in AI
+      "guard !requestCancelled else { throw CancellationError() }" in AI
       and "line.count <= 2_000_000" in AI
-      and "20_000 - receivedCharacters" in AI,
+      and "let remaining = 20_000 - receivedCharacters" in AI,
       "Streaming stops on cancellation and caps individual event and displayed response sizes")
 
 # 71. The haptics preference controls shared native feedback helpers.
