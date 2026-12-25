@@ -6,7 +6,7 @@ struct CompassNativeRootView: View {
     @AppStorage("compass.native.appearance") private var appearance = "System"
     @AppStorage("compass.native.defaultWorkspace") private var defaultWorkspace = "planning"
     @AppStorage("compass.native.launchDashboard") private var launchDashboard = true
-    @Environment(\\.modelContext) private var modelContext
+    @Environment(\.modelContext) private var modelContext
     @StateObject private var watchConnectivity = CompassWatchConnectivity()
 
     private var initialModule: CompassModule {
