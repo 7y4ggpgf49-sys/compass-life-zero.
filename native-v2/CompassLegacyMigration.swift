@@ -220,7 +220,8 @@ enum CompassLegacyVaultImporter {
     }
 
     private static func deriveKey(passphrase: String, salt: Data) throws -> Data {
-        var output = Data(count: kCCKeySizeAES256)
+        let outputSize = kCCKeySizeAES256
+        var output = Data(count: outputSize)
         let status = output.withUnsafeMutableBytes { outputBytes in
             passphrase.withCString { passwordBytes in
                 salt.withUnsafeBytes { saltBytes in
@@ -233,7 +234,7 @@ enum CompassLegacyVaultImporter {
                         CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
                         600_000,
                         outputBytes.bindMemory(to: UInt8.self).baseAddress!,
-                        output.count
+                        outputSize
                     )
                 }
             }
