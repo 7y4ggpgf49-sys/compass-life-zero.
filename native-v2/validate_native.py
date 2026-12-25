@@ -560,7 +560,7 @@ check("Encrypted native backup",
 check("Encrypted backup workflow",
       "Export encrypted backup" in TRANSFER
       and "Restore encrypted backup" in TRANSFER
-      and "encryptedBackupPassphrase.count < 10" in TRANSFER
+      and "encryptedBackupPassphrase.count < 12" in TRANSFER
       and 'encryptedBackupPassphrase = ""' in TRANSFER,
       "Encrypted backup export and restore require a passphrase that is not stored by Compass")
 
