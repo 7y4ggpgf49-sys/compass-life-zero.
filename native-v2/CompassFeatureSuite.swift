@@ -315,8 +315,16 @@ struct CompassPlanningView: View {
             if recurrence != "Never",
                let next = Calendar.current.date(byAdding: recurrence == "Daily" ? .day : (recurrence == "Weekly" ? .weekOfYear : .month),
                                                 value: 1, to: taskDate(entry)) {
-                let category = "Task|\(ISO8601DateFormatter().string(from: next))|\(recurrence)|\(taskPriority(entry))|\(dependencyIdentifier(for: entry) ?? "")"
-                context.insert(CompassEntry(moduleID: "planning", title: entry.title, details: entry.details, category: category))
+                let nextDay = Calendar.current.startOfDay(for: next)
+                let alreadyExists = tasks.contains {
+                    $0.title == entry.title &&
+                    Calendar.current.isDate(taskDate($0), inSameDayAs: nextDay) &&
+                    taskRecurrence($0) == recurrence
+                }
+                if !alreadyExists {
+                    let category = "Task|\(ISO8601DateFormatter().string(from: next))|\(recurrence)|\(taskPriority(entry))|\(dependencyIdentifier(for: entry) ?? "")"
+                    context.insert(CompassEntry(moduleID: "planning", title: entry.title, details: entry.details, category: category))
+                }
             }
         }
     }
