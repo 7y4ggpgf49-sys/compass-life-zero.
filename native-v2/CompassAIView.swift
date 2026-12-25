@@ -76,7 +76,7 @@ final class CompassAIClient: ObservableObject {
     @Published var status = "No AI provider configured."
     @Published var usage = "Usage not provided by provider."
     @Published var busy = false
-@Published var availableModels: [String] = []
+    @Published var availableModels: [String] = []
     private var activeSession: URLSession?
     private var requestCancelled = false
 
@@ -381,6 +381,15 @@ struct CompassAIView: View {
                     Task { await client.checkModelAvailability(endpoint: endpoint, model: model) }
                 }
                 .disabled(client.busy)
+                if !client.availableModels.isEmpty {
+                    Picker("Provider-listed model", selection: $model) {
+                        ForEach(client.availableModels, id: \.self) { item in
+                            Text(item).tag(item)
+                        }
+                    }
+                    Text("\(client.availableModels.count) models loaded from the provider. Choose one before approving your next request.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Text(keySaved ? "A primary key was saved during this session." : "Keys are not displayed after saving.")
                     .font(.caption).foregroundStyle(.secondary)
             }
