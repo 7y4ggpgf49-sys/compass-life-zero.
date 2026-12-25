@@ -252,7 +252,9 @@ struct CompassPlanningView: View {
                     let key = recurringSignature(title: task.title, date: candidate, recurrence: recurrence,
                                                  priority: taskPriority(task), dependency: dependency)
                     guard known.insert(key).inserted else { continue }
-                    let category = "Task|\\(ISO8601DateFormatter().string(from: candidate))|\\(recurrence)|\\(taskPriority(task))|\\(dependency ?? "")"
+                    let candidateDate = ISO8601DateFormatter().string(from: candidate)
+                    let candidatePriority = taskPriority(task)
+                    let category = "Task|\(candidateDate)|\(recurrence)|\(candidatePriority)|\(dependency ?? "")"
                     context.insert(CompassEntry(moduleID: "planning", title: task.title,
                                                  details: task.details, category: category))
                     generated += 1
