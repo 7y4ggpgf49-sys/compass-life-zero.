@@ -111,20 +111,6 @@ struct CompassPlaidAPIClient: CompassPlaidBackend {
         let connected: Bool
     }
 
-    private func refreshBankData(sync: Bool) async {
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            if sync { records = try await backend.syncTransactions() }
-            else { records = try await backend.fetchRecords() }
-            balances = try await backend.fetchBalances()
-            status = "Bank data refreshed. \(records?.transactions.count ?? 0) transactions are available."
-            errorMessage = nil
-        } catch {
-            status = "Bank is linked, but the latest data could not be refreshed."
-            errorMessage = "Check the connection and try refreshing again."
-        }
-    }
 }
 
 /// Native Plaid Link screen. The backend owns token creation, token exchange, account
@@ -271,6 +257,21 @@ struct CompassPlaidBankConnectionView: View {
         } catch {
             status = "Bank authorization completed, but Compass could not finish saving the connection."
             errorMessage = "Try again. The secure backend must complete the token exchange."
+        }
+    }
+
+    private func refreshBankData(sync: Bool) async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            if sync { records = try await backend.syncTransactions() }
+            else { records = try await backend.fetchRecords() }
+            balances = try await backend.fetchBalances()
+            status = "Bank data refreshed. \(records?.transactions.count ?? 0) transactions are available."
+            errorMessage = nil
+        } catch {
+            status = "Bank is linked, but the latest data could not be refreshed."
+            errorMessage = "Check the connection and try refreshing again."
         }
     }
 }
