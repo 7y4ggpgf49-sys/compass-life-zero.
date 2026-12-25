@@ -171,6 +171,17 @@ final class CompassNativeSecurityTests: XCTestCase {
                                                             localHasUnsyncedChanges: true), .needsUserReview)
     }
 
+    func testStudioRTFExportPreservesTextOnImport() throws {
+        let original = "Compass Studio rich text round trip"
+        let document = try CompassRTFDocument(text: original)
+        let imported = try NSAttributedString(
+            data: document.data,
+            options: [.documentType: NSAttributedString.DocumentType.rtf],
+            documentAttributes: nil
+        )
+        XCTAssertEqual(imported.string, original)
+    }
+
     func testMoneyCSVImportSkipsDuplicatesAndRejectsInvalidRows() throws {
         let container = try ModelContainer(
             for: CompassEntry.self,
