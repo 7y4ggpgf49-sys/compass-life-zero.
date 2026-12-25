@@ -21,6 +21,9 @@ test("real HTTP server: owner auth, CORS, disabled providers, SQLite revisions",
  assert.equal((await req("/status",{}, {"Content-Type":"text/plain"})).status,415);
  const status=await (await req("/status")).json();assert.equal(status.cloud,true);for(const k of ["chat","voice","research","bank","credit","push","calendar"])assert.equal(status[k],false,k);
  assert.equal((await req("/chat",{question:"test"})).status,503);
+ for(const path of ["/bank/link","/bank/exchange","/bank/sync","/bank/records","/bank/balances","/bank/remove"]) {
+   assert.equal((await req(path,{})).status,503,path+" must stay disabled without provider credentials");
+ }
  const first=await (await req("/vault/read")).json();assert.equal(first.revision,0);
  const envelope={v:1,iv:randomBytes(12).toString("base64"),data:randomBytes(32).toString("base64")};
  const written=await req("/vault/write",{expected:0,envelope});assert.equal(written.status,200);assert.equal((await written.json()).revision,1);
