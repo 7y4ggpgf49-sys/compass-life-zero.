@@ -5,6 +5,11 @@ on:
     paths:
       - 'native-v2/**'
       - '.github/workflows/compass-native-v2.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'native-v2/**'
+      - '.github/workflows/compass-native-v2.yml'
   workflow_dispatch:
 permissions:
   contents: read
