@@ -73,8 +73,10 @@ final class CompassCalendarReader: ObservableObject {
             status = "Unable to create event. Check calendar permission and default calendar."
             return false
         }
+        // Check every visible calendar, not only the destination calendar.
+        // A busy time in a secondary calendar is still a real scheduling conflict.
         let existing = store.events(matching: store.predicateForEvents(
-            withStart: start, end: end, calendars: [calendar]
+            withStart: start, end: end, calendars: nil
         ))
         if existing.contains(where: {
             ($0.title ?? "").localizedCaseInsensitiveCompare(title.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame &&
@@ -119,10 +121,11 @@ final class CompassCalendarReader: ObservableObject {
             status = "Unable to edit this event. It may be read-only or unavailable."
             return false
         }
-        let sameCalendarEvents = store.events(matching: store.predicateForEvents(
-            withStart: start, end: end, calendars: [event.calendar]
+        // Resolve conflicts across all calendars while excluding the event being edited.
+        let matchingEvents = store.events(matching: store.predicateForEvents(
+            withStart: start, end: end, calendars: nil
         ))
-        let candidates = sameCalendarEvents.compactMap { item -> CompassCalendarConflict? in
+        let candidates = matchingEvents.compactMap { item -> CompassCalendarConflict? in
             guard let id = item.eventIdentifier,
                   let from = item.startDate as Date?,
                   let to = item.endDate as Date? else { return nil }
@@ -136,7 +139,7 @@ final class CompassCalendarReader: ObservableObject {
             return false
         }
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        if sameCalendarEvents.contains(where: {
+        if matchingEvents.contains(where: {
             $0.eventIdentifier != identifier &&
             ($0.title ?? "").localizedCaseInsensitiveCompare(cleanTitle) == .orderedSame &&
             abs($0.startDate.timeIntervalSince(start)) < 60
