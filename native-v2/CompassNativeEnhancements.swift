@@ -93,7 +93,14 @@ struct CompassCommandCenterView: View {
                 }
             }
 
-            Section("More native tools") {\n                NavigationLink { CompassDataAuditView() } label: { Label("Data audit and cleanup", systemImage: "checkmark.shield") }\n                NavigationLink { CompassNativePreferencesView() } label: { Label("App preferences", systemImage: "slider.horizontal.3") }\n                NavigationLink { CompassPlanningFocusView() } label: { Label("Planning focus and agenda", systemImage: "calendar.day.timeline.left") }\n                NavigationLink { CompassMoneyReportView() } label: { Label("Money reports and CSV export", systemImage: "chart.bar.doc.horizontal") }\n            }\n\n            Section("Quick capture") {
+            Section("More native tools") {
+                NavigationLink { CompassDataAuditView() } label: { Label("Data audit and cleanup", systemImage: "checkmark.shield") }
+                NavigationLink { CompassNativePreferencesView() } label: { Label("App preferences", systemImage: "slider.horizontal.3") }
+                NavigationLink { CompassPlanningFocusView() } label: { Label("Planning focus and agenda", systemImage: "calendar.day.timeline.left") }
+                NavigationLink { CompassMoneyReportView() } label: { Label("Money reports and CSV export", systemImage: "chart.bar.doc.horizontal") }
+            }
+
+            Section("Quick capture") {
                 Button { showingQuickAdd = true } label: {
                     Label("Create a local record", systemImage: "plus.circle.fill")
                 }
