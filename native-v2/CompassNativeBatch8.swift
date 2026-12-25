@@ -172,3 +172,92 @@ struct CompassMoneyImportView: View {
         }
     }
 }
+
+
+struct CompassMoneyReconciliationView: View {
+    @Environment(\.modelContext) private var context
+    @Query(sort: \CompassEntry.createdAt, order: .reverse) private var entries: [CompassEntry]
+    @State private var pendingDelete: CompassEntry?
+    @State private var status = "Exact matches are grouped for manual review. Nothing is removed automatically."
+
+    private var duplicateGroups: [[CompassEntry]] {
+        let transactions = entries.filter {
+            $0.moduleID == "money" && ($0.category == "Income" || $0.category == "Expense")
+        }
+        let groups = Dictionary(grouping: transactions, by: signature)
+        return groups.values.filter { $0.count > 1 }.map { $0.sorted { $0.createdAt < $1.createdAt } }
+            .sorted { ($0.first?.createdAt ?? .distantPast) > ($1.first?.createdAt ?? .distantPast) }
+    }
+
+    private func signature(_ entry: CompassEntry) -> String {
+        let item = CompassFinancialTransaction(
+            date: entry.createdAt,
+            title: entry.title,
+            amount: Decimal(entry.amount ?? 0),
+            account: entry.details,
+            externalID: nil
+        )
+        return entry.category + "|" + CompassFinancialReconciliation.fingerprint(item)
+    }
+
+    var body: some View {
+        List {
+            Section("Review possible duplicates") {
+                Text("Only exact matches on transaction type, timestamp, description, amount and details are grouped. Review each group before removing a duplicate.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if duplicateGroups.isEmpty {
+                    ContentUnavailableView("No exact duplicates found", systemImage: "checkmark.circle",
+                                           description: Text("Imported and manually entered transactions are currently unique by the matching rule."))
+                }
+            }
+            ForEach(Array(duplicateGroups.enumerated()), id: \.offset) { index, group in
+                Section("Match group \(index + 1)") {
+                    ForEach(group) { entry in
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack {
+                                Text(entry.title).font(.headline)
+                                Spacer()
+                                Text((entry.amount ?? 0).formatted(.currency(code: Locale.current.currency?.identifier ?? "USD")))
+                                    .monospacedDigit()
+                            }
+                            Text("\(entry.category) • \(entry.createdAt.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.caption).foregroundStyle(.secondary)
+                            if !entry.details.isEmpty {
+                                Text(entry.details).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                            Button("Remove this duplicate", role: .destructive) {
+                                pendingDelete = entry
+                            }
+                            .font(.caption)
+                        }
+                    }
+                }
+            }
+            Section("Review status") {
+                Text(status).font(.footnote).foregroundStyle(.secondary)
+                Text("Compass never deletes a transaction during import or automatic matching. Choose a specific row above to remove it from this iPhone.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Reconciliation")
+        .confirmationDialog("Remove selected transaction?", isPresented: Binding(
+            get: { pendingDelete != nil },
+            set: { if !$0 { pendingDelete = nil } }
+        ), titleVisibility: .visible) {
+            Button("Remove transaction", role: .destructive) {
+                guard let entry = pendingDelete else { return }
+                context.delete(entry)
+                do {
+                    try context.save()
+                    status = "Selected transaction removed from this iPhone."
+                } catch {
+                    status = "Could not save the transaction removal."
+                }
+                pendingDelete = nil
+            }
+            Button("Cancel", role: .cancel) { pendingDelete = nil }
+        } message: {
+            Text("This action removes only the selected local record. It does not change any bank account.")
+        }
+    }
+}
