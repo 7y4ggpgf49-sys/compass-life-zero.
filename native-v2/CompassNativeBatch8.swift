@@ -29,6 +29,7 @@ enum CompassMoneyCSVImporter {
         let formatter = ISO8601DateFormatter()
 
         for row in rows.dropFirst() {
+            if row.allSatisfy({ $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) { continue }
             guard row.count == 5 else { invalid += 1; continue }
             let dateText = row[0].trimmingCharacters(in: .whitespacesAndNewlines)
             let type = row[1].trimmingCharacters(in: .whitespacesAndNewlines)
@@ -104,6 +105,7 @@ enum CompassMoneyCSVImporter {
             }
             index += 1
         }
+        guard !quoted else { return [] }
         if !field.isEmpty || !row.isEmpty {
             row.append(field)
             rows.append(row)
