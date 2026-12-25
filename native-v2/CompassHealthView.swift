@@ -155,7 +155,7 @@ struct CompassHealthView: View {
             Section("Custom Health goals") {
                 TextField("Goal name", text: $customGoalTitle)
                 Picker("Metric", selection: $customGoalMetric) {
-                    ForEach(["Steps", "Exercise minutes", "Protein grams", "Water ml", "Sleep hours"], id: \.self) { Text($0) }
+                    ForEach(["Steps", "Exercise minutes", "Protein grams"], id: \.self) { Text($0) }
                 }
                 TextField("Target", text: $customGoalTarget).keyboardType(.decimalPad)
                 Button("Save custom goal") { saveCustomGoal() }
@@ -168,8 +168,14 @@ struct CompassHealthView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(goal.title).font(.headline)
                         Text(goal.details).font(.caption).foregroundStyle(.secondary)
-                        Text("Target: \((goal.amount ?? 0).formatted())")
-                            .font(.caption).foregroundStyle(.secondary)
+                        if let current = customGoalCurrentValue(goal), let target = goal.amount, target > 0 {
+                            ProgressView(value: min(1, max(0, current / target)))
+                            Text("Today: \(current.formatted()) / \(target.formatted())")
+                                .font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Text("Target: \((goal.amount ?? 0).formatted()) · Refresh Health data or log nutrition to track progress.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                     .swipeActions {
                         Button("Delete", role: .destructive) { context.delete(goal) }
@@ -296,6 +302,19 @@ struct CompassHealthView: View {
         guard let value = Double(mealProtein), value.isFinite, value >= 0, value <= 500 else { return nil }
         return value
     }
+    private func customGoalCurrentValue(_ goal: CompassEntry) -> Double? {
+        switch goal.details {
+        case "Steps":
+            return reader.days.first(where: { Calendar.current.isDateInToday($0.date) })?.steps
+        case "Exercise minutes":
+            return reader.days.first(where: { Calendar.current.isDateInToday($0.date) })?.exerciseMinutes
+        case "Protein grams":
+            return todayProtein
+        default:
+            return nil
+        }
+    }
+
     private var parsedCustomGoalTarget: Double? {
         guard let value = Double(customGoalTarget.trimmingCharacters(in: .whitespacesAndNewlines)),
               value.isFinite, value > 0, value <= 1_000_000_000 else { return nil }
