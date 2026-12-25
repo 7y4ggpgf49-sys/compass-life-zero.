@@ -126,7 +126,7 @@ struct CompassPlaidAPIClient: CompassPlaidBackend {
 @MainActor
 struct CompassPlaidBankConnectionView: View {
     let backend: any CompassPlaidBackend
-    @Environment(\.modelContext) private var modelContext
+    @SwiftUI.Environment(\.modelContext) private var modelContext
     @Query private var existingMoneyEntries: [CompassEntry]
 
     @State private var linkSession: PlaidLinkSession?
