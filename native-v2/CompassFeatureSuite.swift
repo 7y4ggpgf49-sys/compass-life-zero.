@@ -231,7 +231,7 @@ struct CompassPlanningView: View {
                     let dependency = dependencyIdentifier(for: task)
                     let key = recurringSignature(title: task.title, date: candidate, recurrence: recurrence, priority: taskPriority(task), dependency: dependency)
                     if known.insert(key).inserted {
-                        let category = "Task|\\(ISO8601DateFormatter().string(from: candidate))|\\(recurrence)|\\(taskPriority(task))|\\(dependency ?? "")"
+                        let category = "Task|\(ISO8601DateFormatter().string(from: candidate))|\(recurrence)|\(taskPriority(task))|\(dependency ?? "")"
                         context.insert(CompassEntry(moduleID: "planning", title: task.title, details: task.details, category: category))
                         generated += 1
                     }
