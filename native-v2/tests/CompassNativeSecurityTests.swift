@@ -136,6 +136,11 @@ final class CompassNativeSecurityTests: XCTestCase {
         XCTAssertEqual(CompassFinancialReconciliation.classify([first, duplicate], existing: [first]),
                        [.matched, .duplicate])
         XCTAssertEqual(CompassFinancialReconciliation.projectedMonthEnd(spent: 100, elapsedDays: 10, totalDays: 30), 300)
+        let separatePurchase = CompassFinancialTransaction(
+            date: date.addingTimeInterval(3600), title: "Coffee Shop", amount: 4.50,
+            account: "Checking", externalID: "txn-3"
+        )
+        XCTAssertEqual(CompassFinancialReconciliation.classify([separatePurchase], existing: [first]), [.unmatched])
     }
 
     func testHealthAnalyticsIgnoresMissingAndInvalidValues() {

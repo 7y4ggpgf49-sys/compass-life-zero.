@@ -84,12 +84,12 @@ enum CompassReconciliationStatus: Equatable { case matched, duplicate, unmatched
 
 enum CompassFinancialReconciliation {
     static func fingerprint(_ item: CompassFinancialTransaction) -> String {
-        let day = Calendar(identifier: .gregorian).startOfDay(for: item.date).timeIntervalSince1970
+        let instant = Int(item.date.timeIntervalSince1970.rounded())
         let title = item.title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
             .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         let amount = NSDecimalNumber(decimal: item.amount).stringValue
         let account = item.account.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return [String(Int(day)), title, amount, account].joined(separator: "|")
+        return [String(instant), title, amount, account].joined(separator: "|")
     }
 
     static func classify(_ imported: [CompassFinancialTransaction],
