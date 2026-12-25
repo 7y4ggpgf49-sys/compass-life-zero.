@@ -54,3 +54,25 @@ targets:
         CODE_SIGN_ENTITLEMENTS: CompassNativeV2.entitlements
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+
+  CompassNativeV2Tests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: tests
+    dependencies:
+      - target: CompassNativeV2
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  CompassNativeV2:
+    build:
+      targets:
+        CompassNativeV2: all
+        CompassNativeV2Tests: [test]
+    test:
+      config: Debug
+      targets:
+        - CompassNativeV2Tests
