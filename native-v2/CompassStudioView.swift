@@ -22,7 +22,7 @@ struct CompassStudioView: View {
                     TextField("Document name", text: $documentTitle)
                     TextEditor(text: $bodyText)
                         .frame(minHeight: 240)
-                        .font(.body.monospaced())
+                        .font(.system(.body, design: .monospaced))
                     HStack {
                         Text("\(bodyText.count.formatted()) characters")
                         Spacer()
@@ -98,7 +98,7 @@ struct CompassStudioView: View {
             contentType: .plainText,
             defaultFilename: exportName
         ) { result in
-            status = result.isSuccess ? "TXT exported. The file is not encrypted." : "Export failed or was cancelled."
+            switch result { case .success: status = "TXT exported. The file is not encrypted."; case .failure: status = "Export failed or was cancelled." }
         }
     }
 
