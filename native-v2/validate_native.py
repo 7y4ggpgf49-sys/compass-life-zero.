@@ -137,6 +137,15 @@ check("Studio document bounds",
       and "bodyText.utf8.count <= 1_000_000" in STUDIO,
       "Imported and saved text is capped at one megabyte")
 
+# 17. Swift sources must not contain escaped line breaks that hide entire code blocks.
+format_hits = []
+for path in SWIFT_FILES:
+    source = path.read_text()
+    if re.search(r"\\\\n\\s{4,}(?:NavigationLink|Section|Text|Button)", source):
+        format_hits.append(path.name)
+check("Swift source line formatting", not format_hits,
+      "No escaped newlines before SwiftUI declarations" if not format_hits else ", ".join(format_hits))
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
