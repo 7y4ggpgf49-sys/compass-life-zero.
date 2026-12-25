@@ -114,6 +114,7 @@ struct CompassPDFToolsView: View {
                     } label: {
                         Label("Export annotated PDF", systemImage: "square.and.arrow.up")
                     }
+                    .disabled(sourcePDF.dataRepresentation() == nil)
                     Text("Annotations are added as PDF note text on the selected page. The original file is kept unchanged until you export a new copy.")
                         .font(.caption).foregroundStyle(.secondary)
                 }

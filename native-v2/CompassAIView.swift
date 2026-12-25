@@ -189,12 +189,27 @@ final class CompassAIClient: ObservableObject {
                 status = "Model-list check returned HTTP \(http.statusCode). Run the approved connection test if this provider does not expose a model list."
                 return
             }
+            guard data.count <= 1_000_000 else {
+                status = "Provider model list exceeded the 1 MB response limit."
+                return
+            }
             let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
             let rows = object?["data"] as? [[String: Any]] ?? []
-            let modelIDs = rows.compactMap { $0["id"] as? String }
-            if modelIDs.contains(model) {
-                status = "Model is listed by the provider. Streaming and tool capabilities still require a live approved test."
-            } else if modelIDs.isEmpty {
+            if let match = rows.first(where: { ($0["id"] as? String) == model }) {
+                var details = ["Model is listed by the provider."]
+                if let context = match["context_length"] as? Int, context > 0 {
+                    details.append("Reported context window: \(context) tokens.")
+                }
+                let parameters = match["supported_parameters"] as? [String]
+                    ?? match["capabilities"] as? [String] ?? []
+                let known = parameters.filter { ["tools", "streaming", "vision", "json_mode"].contains($0.lowercased()) }
+                if !known.isEmpty {
+                    details.append("Provider-reported capabilities: \(known.joined(separator: ", ")).")
+                } else {
+                    details.append("Provider did not publish capability metadata. Run an approved live test.")
+                }
+                status = details.joined(separator: " ")
+            } else if rows.isEmpty {
                 status = "Provider returned no compatible model list. Model availability is unverified."
             } else {
                 status = "Model was not found in the provider's model list. Choose a listed model."

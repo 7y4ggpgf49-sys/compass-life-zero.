@@ -36,7 +36,7 @@ enum CompassOfficeDocumentService {
         guard text.utf8.count <= 1_000_000 else { throw OfficeError.fileTooLarge }
         let workspace = try makeWorkspace()
         defer { try? FileManager.default.removeItem(at: workspace) }
-        try makeDirectory(workspace, path: "word")
+        try makeDirectory(workspace, path: "word/_rels")
         try makeDirectory(workspace, path: "_rels")
         let paragraphs = text.components(separatedBy: .newlines).map { line -> String in
             let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -70,6 +70,10 @@ enum CompassOfficeDocumentService {
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>
         """
+        let documentRelationships = """
+        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>
+        """
         let styles = """
         <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
         <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:rPr><w:b/><w:sz w:val="32"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:rPr><w:b/><w:sz w:val="26"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/></w:style></w:styles>
@@ -77,6 +81,7 @@ enum CompassOfficeDocumentService {
         try write(workspace, path: "[Content_Types].xml", content: types)
         try write(workspace, path: "_rels/.rels", content: relationships)
         try write(workspace, path: "word/document.xml", content: document)
+        try write(workspace, path: "word/_rels/document.xml.rels", content: documentRelationships)
         try write(workspace, path: "word/styles.xml", content: styles)
         return try zipWorkspace(workspace, filename: "export.docx")
     }
@@ -178,7 +183,7 @@ enum CompassOfficeDocumentService {
         let archiveURL = root.appendingPathComponent(filename)
         guard let archive = Archive(url: archiveURL, accessMode: .create) else { throw OfficeError.invalidArchive }
         let files = [
-            "[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/styles.xml",
+            "[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/_rels/document.xml.rels", "word/styles.xml",
             "xl/workbook.xml", "xl/_rels/workbook.xml.rels", "xl/worksheets/sheet1.xml"
         ]
         for file in files {
