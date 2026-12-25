@@ -169,6 +169,18 @@ struct CompassModuleView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if module.id == "studio" {
+                Section("Document tools") {
+                    NavigationLink {
+                        CompassPDFToolsView()
+                    } label: {
+                        Label("Open private PDF reader", systemImage: "doc.text.magnifyingglass")
+                    }
+                    Text("Extract selectable PDF text and export a TXT file locally. No upload or web view.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+
             if module.id == "health" {
                 Section("Apple Health") {
                     NavigationLink {
