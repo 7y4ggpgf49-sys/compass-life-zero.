@@ -116,7 +116,7 @@ struct CompassPDFToolsView: View {
             try Task.checkCancellation()
             guard let page = document.page(at: index) else { continue }
             let bounds = page.bounds(for: .mediaBox)
-            let scale = min(1800 / max(bounds.width, 1), 1800 / max(bounds.height, 1), 2.5)
+            let scale = min(1800 / max(bounds.width, 1), min(1800 / max(bounds.height, 1), 2.5))
             let size = CGSize(width: max(1, bounds.width * scale), height: max(1, bounds.height * scale))
             guard let image = page.thumbnail(of: size, for: .mediaBox).cgImage else { continue }
             let request = VNRecognizeTextRequest()
