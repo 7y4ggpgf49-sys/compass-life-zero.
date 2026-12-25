@@ -9,6 +9,7 @@ struct CompassStudioView: View {
     @State private var bodyText = ""
     @State private var importing = false
     @State private var exporting = false
+    @State private var showingPreview = false
     @State private var status = "Create a text or Markdown draft. Files stay on this iPhone until you export them."
 
     private var projects: [CompassEntry] {
@@ -16,62 +17,87 @@ struct CompassStudioView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Form {
-                Section("Document") {
-                    TextField("Document name", text: $documentTitle)
+        Form {
+            Section("Document") {
+                TextField("Document name", text: $documentTitle)
+                Picker("Editor mode", selection: $showingPreview) {
+                    Text("Edit").tag(false)
+                    Text("Preview").tag(true)
+                }
+                .pickerStyle(.segmented)
+                if showingPreview {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            if bodyText.isEmpty {
+                                Text("Your Markdown preview will appear here.")
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                Text(.init(bodyText))
+                                    .textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                        .padding(.vertical, 8)
+                    }
+                    .frame(minHeight: 240, maxHeight: 420)
+                } else {
                     TextEditor(text: $bodyText)
                         .frame(minHeight: 240)
                         .font(.system(.body, design: .monospaced))
-                    HStack {
-                        Text("\(bodyText.count.formatted()) characters")
-                        Spacer()
-                        Text("\(bodyText.utf8.count.formatted()) bytes")
-                    }
-                    .font(.caption).foregroundStyle(.secondary)
-                    Button {
-                        importing = true
-                    } label: {
-                        Label("Import text file", systemImage: "doc.text")
-                    }
-                    Button {
-                        saveProject()
-                    } label: {
-                        Label("Save to Studio library", systemImage: "tray.and.arrow.down")
-                    }
-                    .disabled(cleanTitle.isEmpty || bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || bodyText.utf8.count > 1_000_000)
-                    Button {
-                        exporting = true
-                    } label: {
-                        Label("Export as TXT", systemImage: "square.and.arrow.up")
-                    }
-                    .disabled(bodyText.isEmpty || bodyText.utf8.count > 1_000_000)
-                }
-                Section("Saved projects") {
-                    if projects.isEmpty {
-                        Text("No saved Studio documents yet.").foregroundStyle(.secondary)
-                    }
-                    ForEach(projects) { project in
-                        Button {
-                            documentTitle = project.title
-                            bodyText = project.details
-                            status = "Loaded \(project.title)."
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(project.title).font(.headline)
-                                Text("\(project.details.count.formatted()) characters · \(project.updatedAt.formatted(date: .abbreviated, time: .shortened))")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .swipeActions {
-                            Button("Delete", role: .destructive) { context.delete(project) }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            formatButton("Heading", insertion: "# ", placeholder: "Heading")
+                            formatButton("Bold", insertion: "**", closing: "**", placeholder: "text")
+                            formatButton("Italic", insertion: "*", closing: "*", placeholder: "text")
+                            formatButton("List", insertion: "- ", placeholder: "List item")
+                            formatButton("Quote", insertion: "> ", placeholder: "Quote")
+                            formatButton("Code", insertion: "`", closing: "`", placeholder: "code")
                         }
                     }
                 }
-                Section("Status") {
-                    Text(status).font(.footnote).foregroundStyle(.secondary)
+                HStack {
+                    Text("\(bodyText.count.formatted()) characters")
+                    Spacer()
+                    Text("\(bodyText.utf8.count.formatted()) bytes")
                 }
+                .font(.caption).foregroundStyle(.secondary)
+                Button { importing = true } label: {
+                    Label("Import text file", systemImage: "doc.text")
+                }
+                Button { saveProject() } label: {
+                    Label("Save to Studio library", systemImage: "tray.and.arrow.down")
+                }
+                .disabled(cleanTitle.isEmpty || bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || bodyText.utf8.count > 1_000_000)
+                Button { exporting = true } label: {
+                    Label("Export as TXT", systemImage: "square.and.arrow.up")
+                }
+                .disabled(bodyText.isEmpty || bodyText.utf8.count > 1_000_000)
+            }
+            Section("Saved projects") {
+                if projects.isEmpty {
+                    Text("No saved Studio documents yet.").foregroundStyle(.secondary)
+                }
+                ForEach(projects) { project in
+                    Button {
+                        documentTitle = project.title
+                        bodyText = project.details
+                        showingPreview = false
+                        status = "Loaded \(project.title)."
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(project.title).font(.headline)
+                            Text("\(project.details.count.formatted()) characters · \(project.updatedAt.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .swipeActions {
+                        Button("Delete", role: .destructive) { context.delete(project) }
+                    }
+                }
+            }
+            Section("Status") {
+                Text(status).font(.footnote).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Studio")
@@ -87,19 +113,27 @@ struct CompassStudioView: View {
                 }
                 bodyText = text
                 if documentTitle.isEmpty { documentTitle = url.deletingPathExtension().lastPathComponent }
+                showingPreview = false
                 status = "Text imported locally. Save it to the Studio library when ready."
             } catch {
                 status = "Import failed or was cancelled."
             }
         }
-        .fileExporter(
-            isPresented: $exporting,
-            document: CompassTextDocument(text: bodyText),
-            contentType: .plainText,
-            defaultFilename: exportName
-        ) { result in
-            switch result { case .success: status = "TXT exported. The file is not encrypted."; case .failure: status = "Export failed or was cancelled." }
+        .fileExporter(isPresented: $exporting, document: CompassTextDocument(text: bodyText),
+                      contentType: .plainText, defaultFilename: exportName) { result in
+            switch result {
+            case .success: status = "TXT exported. The file is not encrypted."
+            case .failure: status = "Export failed or was cancelled."
+            }
         }
+    }
+
+    private func formatButton(_ title: String, insertion: String, closing: String = "", placeholder: String) -> some View {
+        Button(title) {
+            bodyText += (bodyText.isEmpty || bodyText.hasSuffix("\n") ? "" : "\n") + insertion + placeholder + closing
+        }
+        .buttonStyle(.bordered)
+        .font(.caption)
     }
 
     private var cleanTitle: String {
@@ -108,7 +142,8 @@ struct CompassStudioView: View {
 
     private var exportName: String {
         let safe = cleanTitle.isEmpty ? "Compass-document" : cleanTitle
-        return String(safe.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }.prefix(64))
+        let result = String(safe.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }.prefix(64))
+        return result.isEmpty ? "Compass-document" : result
     }
 
     private func saveProject() {
@@ -117,5 +152,6 @@ struct CompassStudioView: View {
         status = "Saved a new local Studio document."
         documentTitle = ""
         bodyText = ""
+        showingPreview = false
     }
 }
