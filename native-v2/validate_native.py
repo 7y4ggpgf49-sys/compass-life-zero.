@@ -22,6 +22,7 @@ FEATURES = (ROOT / "CompassFeatureSuite.swift").read_text()
 STUDIO = (ROOT / "CompassStudioView.swift").read_text()
 SWIFT_FILES = list(ROOT.glob("*.swift"))
 MONEY_IMPORT = (ROOT / "CompassNativeBatch8.swift").read_text()
+RECURRING = (ROOT / "CompassNativeBatch9.swift").read_text()
 
 checks = []
 
@@ -221,6 +222,21 @@ check("Money CSV quoted-field parsing",
       and "let quote = Character(UnicodeScalar(34)!)" in MONEY_IMPORT
       and "characters[index + 1] == quote" in MONEY_IMPORT,
       "Quoted commas, embedded newlines and doubled quotes are handled")
+
+# 27. Recurring bill rules generate bounded local bill records with duplicate protection.
+check("Recurring bill generation",
+      'category == "RecurringBillRule"' in RECURRING
+      and "generatedForRule < 24" in RECURRING
+      and 'category == "Bill"' in RECURRING
+      and 'details.contains(marker)' in RECURRING
+      and "CompassRecurringBillView()" in SHELL,
+      "Weekly/monthly/yearly rules generate due local bills with occurrence markers and a bounded catch-up window")
+
+# 28. Recurring bill generation never initiates payment or promises background execution.
+check("Recurring bill action boundaries",
+      "Review generated bills before paying them" in RECURRING
+      and "background execution is not promised" in RECURRING,
+      "Recurring rules create reviewable records only and do not perform payments")
 
 failed = 0
 for name, passed, detail in checks:
