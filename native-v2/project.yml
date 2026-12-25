@@ -5,6 +5,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
+    OTHER_SWIFT_FLAGS: "-D COMPASS_NATIVE_V2"
     TARGETED_DEVICE_FAMILY: "1,2"
 targets:
   CompassNativeV2:
@@ -18,6 +19,7 @@ targets:
       - CompassHealthView.swift
       - CompassPDFToolsView.swift
       - CompassCalendarView.swift
+      - CompassFeatureSuite.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2
