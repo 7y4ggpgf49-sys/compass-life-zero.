@@ -229,6 +229,306 @@ struct CompassModuleView: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if module.id == "money" {
+                Section("Recurring bills") {
+                    NavigationLink {
+                        CompassRecurringBillView()
+                    } label: {
+                        Label("Manage recurring bills", systemImage: "repeat")
+                    }
+                }
+            }
+
+
+                NavigationLink { CompassMoneyView() } label: { Label("Open budget and ledger", systemImage: "chart.pie") }
+                Text("Track income, expenses and category targets locally. No bank connection.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if module.id == "chat" {
+                NavigationLink { CompassChatView() } label: { Label("Open native chat", systemImage: "bubble.left.and.bubble.right") }
+                Text("Local chat history with optional provider replies. Each outbound prompt requires explicit approval.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if module.id == "research" {
+                NavigationLink { CompassResearchView() } label: { Label("Open saved research library", systemImage: "books.vertical") }
+                Text("Save citations and notes locally or capture bounded text from a public HTTPS page. Automated source verification is not included.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if module.id == "agents" {
+                NavigationLink { CompassAgentsView() } label: { Label("Open mission board", systemImage: "list.bullet.clipboard") }
+                Text("Create and review mission drafts. No background agent execution is claimed.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if module.id == "money" {
+                Section("Money data tools") {
+                    NavigationLink {
+                        CompassMoneyImportView()
+                    } label: {
+                        Label("Import transactions from CSV", systemImage: "square.and.arrow.down")
+                    }
+                    NavigationLink {
+                        CompassMoneyReportView()
+                    } label: {
+                        Label("Financial reports and CSV export", systemImage: "chart.bar.doc.horizontal")
+                    }
+                }
+            }
+
+            if module.id == "tools" {
+                NavigationLink { CompassToolsView() } label: { Label("Open offline calculators", systemImage: "function") }
+            }
+            if module.id == "system" {
+                NavigationLink { CompassSystemView() } label: { Label("Open system controls", systemImage: "gearshape.2") }
+                NavigationLink { CompassNativePreferencesView() } label: { Label("Appearance, startup and privacy", systemImage: "slider.horizontal.3") }
+            }
+            if module.id == "security" {
+                NavigationLink { CompassSecurityView() } label: { Label("Open device security checks", systemImage: "lock.shield") }
+            }
+
+            if module.id == "communications" {
+                Section("Apple Calendar") {
+                    NavigationLink {
+                        CompassCalendarView()
+                    } label: {
+                        Label("Open local calendar", systemImage: "calendar")
+                    }
+                    Text("Read upcoming events and create events in your default Apple Calendar after you tap Save.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+
+            if module.id == "studio" {
+                Section("Native Studio") {
+                    NavigationLink { CompassStudioView() } label: { Label("Open text and Markdown editor", systemImage: "doc.richtext") }
+                    Text("Edit text documents, import UTF-8 text, save local projects and export TXT files.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Section("Document tools") {
+                    NavigationLink {
+                        CompassPDFToolsView()
+                    } label: {
+                        Label("Open private PDF reader", systemImage: "doc.text.magnifyingglass")
+                    }
+                    Text("Extract selectable text or run on-device OCR on scanned PDFs, then export TXT locally. No upload or web view.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+
+            if module.id == "health" {
+                Section("Apple Health") {
+                    NavigationLink {
+                        CompassHealthView()
+                    } label: {
+                        Label("Open activity dashboard", systemImage: "heart.text.square")
+                    }
+                    Text("Read-only steps, active energy and exercise totals. iOS asks for permission when you open the dashboard and request data.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if module.id == "memory" {
+                Section("Encrypted private memory") {
+                    NavigationLink {
+                        CompassNativeVaultScreen()
+                    } label: {
+                        Label("Open encrypted notes vault", systemImage: "lock.shield")
+                    }
+                    Text("AES-GCM encrypted notes with device authentication and in-vault search while unlocked. The old browser vault is not yet connected.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if isLocalWorkspace {
+                Section {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("LOCAL RECORDS")
+                                .font(.caption.weight(.bold))
+                                .tracking(1.5)
+                                .foregroundStyle(.secondary)
+                            Text("\(entries.count) saved")
+                                .font(.title2.weight(.semibold))
+                        }
+                        Spacer()
+                        Button {
+                            showingComposer = true
+                        } label: {
+                            Label("Add", systemImage: "plus")
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section("Saved in this workspace") {
+                    if entries.isEmpty {
+                        ContentUnavailableView(
+                            "Nothing saved yet",
+                            systemImage: module.symbol,
+                            description: Text("Add a record. It will be stored locally and remain available without web access.")
+                        )
+                    } else {
+                        ForEach(entries) { entry in
+                            VStack(alignment: .leading, spacing: 7) {
+                                HStack(alignment: .top) {
+                                    if module.id == "planning" || module.id == "automation" {
+                                        Button {
+                                            entry.isComplete.toggle()
+                                            entry.updatedAt = .now
+                                        } label: {
+                                            Image(systemName: entry.isComplete ? "checkmark.circle.fill" : "circle")
+                                                .font(.title3)
+                                                .foregroundStyle(entry.isComplete ? .green : .secondary)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(entry.title)
+                                            .font(.headline)
+                                            .strikethrough(entry.isComplete)
+                                        if !entry.details.isEmpty {
+                                            if showSensitivePreviews {
+                                                Text(entry.details)
+                                                    .font(.subheadline)
+                                                    .foregroundStyle(.secondary)
+                                            } else {
+                                                Label("Details hidden", systemImage: "eye.slash")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                        }
+                                        HStack(spacing: 8) {
+                                            Text(entry.category)
+                                            if let amount = entry.amount {
+                                                Text(amount, format: .currency(code: Locale.current.currency?.identifier ?? "USD"))
+                                            }
+                                            Text(entry.updatedAt, style: .date)
+                                        }
+                                        .font(.caption)
+                                        .foregroundStyle(.tertiary)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                            }
+                            .padding(.vertical, 3)
+                            .swipeActions {
+                                Button(role: .destructive) {
+                                    if confirmDestructive {
+                                        pendingDelete = entry
+                                    } else {
+                                        modelContext.delete(entry)
+                                    }
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Section("Offline availability") {
+                    Label("Local workspace shell available", systemImage: "checkmark.circle")
+                    Label("Online service unavailable without internet", systemImage: "wifi.slash")
+                    Text(offlineMessage)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section("Migration status") {
+                Text(module.status)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Text("This native workspace is being migrated from the existing Compass web implementation. Local records work independently. Connected providers, live AI, sync and remote actions are not represented as offline features.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle(module.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { lastModule = module.id }
+        .sheet(isPresented: $showingComposer) {
+            CompassEntryEditor(module: module)
+        }
+        .confirmationDialog("Delete this record?", isPresented: Binding(
+            get: { pendingDelete != nil },
+            set: { if !$0 { pendingDelete = nil } }
+        ), titleVisibility: .visible) {
+            Button("Delete record", role: .destructive) {
+                if let pendingDelete { modelContext.delete(pendingDelete) }
+                pendingDelete = nil
+            }
+            Button("Cancel", role: .cancel) { pendingDelete = nil }
+        } message: {
+            Text("This removes the selected record from this iPhone.")
+        }
+    }
+}
+
+struct CompassEntryEditor: View {
+    let module: CompassModule
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @State private var title = ""
+    @State private var details = ""
+    @State private var category = "General"
+    @State private var amountText = ""
+
+    private var parsedAmount: Double? {
+        guard module.id == "money" else { return nil }
+        return Double(amountText.replacingOccurrences(of: ",", with: ""))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Record") {
+                    TextField("Title", text: $title)
+                    TextField("Category", text: $category)
+                    if module.id == "money" {
+                        TextField("Amount", text: $amountText)
+                            .keyboardType(.decimalPad)
+                    }
+                    VStack(alignment: .leading) {
+                        Text("Details")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        TextEditor(text: $details)
+                            .frame(minHeight: 110)
+                    }
+                }
+                Section {
+                    Text("Saved on this iPhone. No web connection is needed.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("New \(module.name) record")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        let entry = CompassEntry(
+                            moduleID: module.id,
+                            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+                            details: details,
+                            category: category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "General" : category,
+                            amount: parsedAmount
+                        )
+                        modelContext.insert(entry)
+                        dismiss()
+                    }
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+    }
+}
+
                 NavigationLink { CompassMoneyView() } label: { Label("Open budget and ledger", systemImage: "chart.pie") }
                 Text("Track income, expenses and category targets locally. No bank connection.")
                     .font(.footnote).foregroundStyle(.secondary)
