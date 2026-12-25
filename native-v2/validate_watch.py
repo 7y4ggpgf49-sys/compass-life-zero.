@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static release gates for the Compass Apple Watch companion."""
 from pathlib import Path
+import plistlib
 import sys
 
 ROOT = Path(__file__).resolve().parent
@@ -20,9 +21,11 @@ checks = [
     ("Watch complication embedded in Watch app", "- target: CompassWatchWidgets\n        embed: true" in PROJECT),
     (
         "Widget extension target",
-        "CompassWatchWidgets:" in PROJECT
+        "- target: CompassWatchWidgets" in PROJECT
         and "CompassWatchWidgets-Info.plist" in PROJECT
-        and "com.apple.widgetkit-extension" in WIDGET_INFO,
+        and plistlib.loads(WIDGET_INFO.encode("utf-8")).get("NSExtension", {}).get(
+            "NSExtensionPointIdentifier"
+        ) == "com.apple.widgetkit-extension",
     ),
     ("HealthKit usage description", "INFOPLIST_KEY_NSHealthShareUsageDescription: Read activity and workout data" in PROJECT),
     ("iPhone companion identity", "INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.compasslifezero.nativev2" in PROJECT
