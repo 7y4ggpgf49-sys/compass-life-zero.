@@ -693,30 +693,44 @@ struct CompassMoneyView: View {
 
     private var budgetSection: some View {
         Section("Monthly budget targets") {
-        TextField("Budget category", text: $budgetCategory)
-        TextField("Target amount", text: $budgetAmount).keyboardType(.decimalPad)
-        Button("Save budget target") { addBudget() }
-        .disabled(budgetCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedBudget == nil || (parsedBudget ?? 0) <= 0)
-        ForEach(budgets) { budget in
-        let spent = currentMonthTransactions.filter { $0.category == "Expense" && $0.details == "Category: \(budget.title)" }.compactMap(\.amount).reduce(0,+)
+            TextField("Budget category", text: $budgetCategory)
+            TextField("Target amount", text: $budgetAmount).keyboardType(.decimalPad)
+            Button("Save budget target") { addBudget() }
+                .disabled(budgetCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedBudget == nil || (parsedBudget ?? 0) <= 0)
+            ForEach(budgets) { budget in
+                budgetRow(budget)
+            }
+        }
+    }
+
+    private func budgetRow(_ budget: CompassEntry) -> some View {
+        let spent = currentMonthTransactions
+            .filter { $0.category == "Expense" && $0.details == "Category: " + budget.title }
+            .compactMap(\.amount)
+            .reduce(0, +)
         let target = budget.amount ?? 0
         let remaining = target - spent
-        VStack(alignment: .leading, spacing: 5) {
-        HStack {
-        Text(budget.title).font(.headline)
-        Spacer()
-        Text((budget.amount ?? 0).formatted(.currency(code: currency)))
-        }
-        ProgressView(value: target <= 0 ? 0 : min(1, spent / target))
-        Text("Spent this month: \(spent.formatted(.currency(code: currency)))").font(.caption).foregroundStyle(.secondary)
         let forecast = spent / currentMonthElapsedDays * currentMonthTotalDays
-        Text("Month-end pace: \(forecast.formatted(.currency(code: currency)))")
-        .font(.caption).foregroundStyle(forecast > target ? .orange : .secondary)
-        Text(remaining >= 0 ? "\(remaining.formatted(.currency(code: currency))) remaining" : "\((-remaining).formatted(.currency(code: currency))) over budget")
-        .font(.caption).foregroundStyle(remaining >= 0 ? .secondary : .red)
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(budget.title).font(.headline)
+                Spacer()
+                Text(target.formatted(.currency(code: currency)))
+            }
+            ProgressView(value: target <= 0 ? 0 : min(1, spent / target))
+            Text("Spent this month: \(spent.formatted(.currency(code: currency)))")
+                .font(.caption).foregroundStyle(.secondary)
+            Text("Month-end pace: \(forecast.formatted(.currency(code: currency)))")
+                .font(.caption).foregroundStyle(forecast > target ? .orange : .secondary)
+            Text(remaining >= 0
+                 ? "\(remaining.formatted(.currency(code: currency))) remaining"
+                 : "\((-remaining).formatted(.currency(code: currency))) over budget")
+                .font(.caption).foregroundStyle(remaining >= 0 ? .secondary : .red)
         }
-        .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([budget], from: context) } }
-        }
+        .swipeActions {
+            Button("Delete", role: .destructive) {
+                try? CompassDeletionService.delete([budget], from: context)
+            }
         }
     }
 
