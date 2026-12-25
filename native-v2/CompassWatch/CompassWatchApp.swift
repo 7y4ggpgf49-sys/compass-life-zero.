@@ -224,7 +224,6 @@ struct CompassWatchHome: View {
     @State private var captureText = ""
     @State private var reminderTitle = "Check your next task"
     @State private var restEndsAt: Date?
-    @State private var workoutActive = false
 
     var body: some View {
         TabView {
