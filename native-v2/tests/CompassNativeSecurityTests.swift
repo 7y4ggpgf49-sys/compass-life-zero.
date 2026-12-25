@@ -289,7 +289,7 @@ final class CompassNativeSecurityTests: XCTestCase {
             page: page, checkpoint: CompassBankSyncCheckpoint(accountID: "checking", cursor: "cursor-1"),
             existingIDs: ["provider-1"]
         )
-        XCTAssertEqual(result.inserted.map(\\.id), ["provider-2"])
+        XCTAssertEqual(result.inserted.map(\.id), ["provider-2"])
         XCTAssertEqual(result.duplicateCount, 1)
         XCTAssertEqual(result.nextCheckpoint.cursor, "cursor-2")
         XCTAssertTrue(result.hasMore)
