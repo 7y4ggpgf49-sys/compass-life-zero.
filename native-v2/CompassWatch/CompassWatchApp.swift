@@ -250,6 +250,7 @@ struct CompassWatchHome: View {
             Label("Workout", systemImage: "figure.strengthtraining.traditional").font(.headline)
             if bridge.workoutRunning {
                 Text("Session running").font(.caption)
+                if let heartRate = bridge.heartRate { Text("\(Int(heartRate)) bpm").font(.title3.monospacedDigit()) }
                 Button("End and save workout") {
                     Task { await bridge.endWorkout() }
                 }.tint(.red)
