@@ -632,9 +632,9 @@ console.log("PASS cent rounding, negative net worth, reserve bounds, savings for
 
 const iosWorkflow=read(".github/workflows/compass-ios-device.yml");
 assert.match(iosWorkflow,/CODE_SIGNING_ALLOWED=NO/);
-assert.match(iosWorkflow,/Compass-unsigned\\.ipa/);
+assert.match(iosWorkflow,/Compass-unsigned\.ipa/);
 assert.match(iosWorkflow,/Validate unsigned iPhone IPA/);
-assert.match(iosWorkflow,/PlugIns\\/CompassWidget\\.appex/);
+assert.match(iosWorkflow,/PlugIns\/CompassWidget\.appex/);
 assert.match(iosWorkflow,/retention-days: 7/);
 assert.doesNotMatch(iosWorkflow,/APPLE_ID_PASSWORD|APP_STORE_CONNECT_API_KEY|PROVISIONING_PROFILE/);
 const cachedAssets=read("sw.js");
