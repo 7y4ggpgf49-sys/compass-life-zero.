@@ -15,6 +15,7 @@ final class CompassSpeechController: ObservableObject {
     private var interruptionObserver: NSObjectProtocol?
     private var routeObserver: NSObjectProtocol?
     private var shouldResumeAfterInterruption = false
+    private var isRecoveringAudio = false
 
     init() {
         interruptionObserver = NotificationCenter.default.addObserver(
@@ -81,6 +82,7 @@ final class CompassSpeechController: ObservableObject {
             Task { @MainActor in
                 if let result { self?.transcript = result.bestTranscription.formattedString }
                 if error != nil || result?.isFinal == true {
+                    guard self?.isRecoveringAudio != true else { return }
                     self?.stop()
                     self?.status = "Speech session ended."
                 }
@@ -90,6 +92,7 @@ final class CompassSpeechController: ObservableObject {
 
     func stop() {
         shouldResumeAfterInterruption = false
+        isRecoveringAudio = false
         tearDownAudioSession()
         status = "Listening stopped."
     }
@@ -112,6 +115,7 @@ final class CompassSpeechController: ObservableObject {
         case .began:
             shouldResumeAfterInterruption = isListening
             if shouldResumeAfterInterruption {
+                isRecoveringAudio = true
                 tearDownAudioSession()
                 status = "Audio interrupted. Waiting to resume."
             }
@@ -135,7 +139,8 @@ final class CompassSpeechController: ObservableObject {
               let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
               let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
         switch reason {
-        case .newDeviceAvailable, .oldDeviceUnavailable, .override, .categoryChange:
+        case .newDeviceAvailable, .oldDeviceUnavailable, .override:
+            isRecoveringAudio = true
             tearDownAudioSession()
             recoverAudioSession(message: "Audio route changed. Listening resumed on the active route.")
         default:
@@ -150,6 +155,7 @@ final class CompassSpeechController: ObservableObject {
         }
         do {
             try startEngine(using: recognizer)
+            isRecoveringAudio = false
             status = message
         } catch {
             tearDownAudioSession()
