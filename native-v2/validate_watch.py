@@ -21,7 +21,7 @@ checks = [
     ("Watch complication embedded in Watch app", "- target: CompassWatchWidgets\n        embed: true" in PROJECT),
     (
         "Widget extension target",
-        "- target: CompassWatchWidgets" in PROJECT
+        "  CompassWatchWidgets:\n    type: app-extension\n    platform: watchOS" in PROJECT
         and "CompassWatchWidgets-Info.plist" in PROJECT
         and plistlib.loads(WIDGET_INFO.encode("utf-8")).get("NSExtension", {}).get(
             "NSExtensionPointIdentifier"
