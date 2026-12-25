@@ -173,6 +173,9 @@ struct CompassHomeView: View {
 struct CompassModuleView: View {
     let module: CompassModule
     @AppStorage("compass.native.lastModule") private var lastModule = "ai"
+    @AppStorage("compass.native.showSensitivePreviews") private var showSensitivePreviews = false
+    @AppStorage("compass.native.confirmDestructive") private var confirmDestructive = true
+    @State private var pendingDelete: CompassEntry?
     @Environment(\.modelContext) private var modelContext
     @Query private var allEntries: [CompassEntry]
     @State private var showingComposer = false
@@ -249,7 +252,8 @@ struct CompassModuleView: View {
                 NavigationLink { CompassToolsView() } label: { Label("Open offline calculators", systemImage: "function") }
             }
             if module.id == "system" {
-                NavigationLink { CompassSystemView() } label: { Label("Open app preferences", systemImage: "slider.horizontal.3") }
+                NavigationLink { CompassSystemView() } label: { Label("Open system controls", systemImage: "gearshape.2") }
+                NavigationLink { CompassNativePreferencesView() } label: { Label("Appearance, startup and privacy", systemImage: "slider.horizontal.3") }
             }
             if module.id == "security" {
                 NavigationLink { CompassSecurityView() } label: { Label("Open device security checks", systemImage: "lock.shield") }
@@ -359,9 +363,15 @@ struct CompassModuleView: View {
                                             .font(.headline)
                                             .strikethrough(entry.isComplete)
                                         if !entry.details.isEmpty {
-                                            Text(entry.details)
-                                                .font(.subheadline)
-                                                .foregroundStyle(.secondary)
+                                            if showSensitivePreviews {
+                                                Text(entry.details)
+                                                    .font(.subheadline)
+                                                    .foregroundStyle(.secondary)
+                                            } else {
+                                                Label("Details hidden", systemImage: "eye.slash")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
                                         }
                                         HStack(spacing: 8) {
                                             Text(entry.category)
@@ -379,7 +389,11 @@ struct CompassModuleView: View {
                             .padding(.vertical, 3)
                             .swipeActions {
                                 Button(role: .destructive) {
-                                    modelContext.delete(entry)
+                                    if confirmDestructive {
+                                        pendingDelete = entry
+                                    } else {
+                                        modelContext.delete(entry)
+                                    }
                                 } label: {
                                     Label("Delete", systemImage: "trash")
                                 }
@@ -411,6 +425,18 @@ struct CompassModuleView: View {
         .onAppear { lastModule = module.id }
         .sheet(isPresented: $showingComposer) {
             CompassEntryEditor(module: module)
+        }
+        .confirmationDialog("Delete this record?", isPresented: Binding(
+            get: { pendingDelete != nil },
+            set: { if !$0 { pendingDelete = nil } }
+        ), titleVisibility: .visible) {
+            Button("Delete record", role: .destructive) {
+                if let pendingDelete { modelContext.delete(pendingDelete) }
+                pendingDelete = nil
+            }
+            Button("Cancel", role: .cancel) { pendingDelete = nil }
+        } message: {
+            Text("This removes the selected record from this iPhone.")
         }
     }
 }
