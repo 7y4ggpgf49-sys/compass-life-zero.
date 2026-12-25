@@ -255,6 +255,7 @@ struct CompassStudioView: View {
             context.insert(CompassEntry(moduleID: "studio", title: cleanTitle, details: bodyText, category: "Studio:\(folder)"))
             status = "Saved a new local Studio document."
         }
+        CompassNativeHaptics.success()
         documentTitle = ""
         bodyText = ""
         findText = ""
