@@ -230,4 +230,25 @@ final class CompassNativeSecurityTests: XCTestCase {
         XCTAssertEqual(restored, source)
     }
 
+
+    func testRecurringTaskRecoveryProducesBoundedSequentialDates() {
+        let formatter = ISO8601DateFormatter()
+        let due = formatter.date(from: "2026-12-01T09:00:00Z")!
+        let cutoff = formatter.date(from: "2026-12-04T09:00:00Z")!
+        let recovered = CompassPlanningEngine.recoverOccurrences(
+            due: due, frequency: "Daily", through: cutoff
+        )
+        XCTAssertEqual(recovered, [
+            formatter.date(from: "2026-12-02T09:00:00Z")!,
+            formatter.date(from: "2026-12-03T09:00:00Z")!,
+            formatter.date(from: "2026-12-04T09:00:00Z")!
+        ])
+        XCTAssertEqual(CompassPlanningEngine.recoverOccurrences(
+            due: due, frequency: "Daily", through: cutoff, maximum: 2
+        ).count, 2)
+        XCTAssertTrue(CompassPlanningEngine.recoverOccurrences(
+            due: due, frequency: "Unsupported", through: cutoff
+        ).isEmpty)
+    }
+
 }
