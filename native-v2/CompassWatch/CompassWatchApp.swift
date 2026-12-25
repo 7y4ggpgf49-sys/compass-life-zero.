@@ -1,5 +1,4 @@
 import SwiftUI
-import WatchKit
 import WatchConnectivity
 import HealthKit
 import UserNotifications
