@@ -78,8 +78,8 @@ protocol CompassBankProvider {
 struct CompassBankSyncCheckpoint: Codable, Equatable {
     let accountID: String
     var cursor: String?
-    var lastSuccessfulSync: Date?
-    var lastError: String?
+    var lastSuccessfulSync: Date? = nil
+    var lastError: String? = nil
 }
 
 struct CompassBankSyncResult: Equatable {
