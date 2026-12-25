@@ -64,6 +64,12 @@ enum CompassPlanningEngine {
         return Calendar.current.startOfDay(for: target) < Calendar.current.startOfDay(for: now)
             ? "Overdue" : "Upcoming"
     }
+    
+    static func canVerifyMilestone(isComplete: Bool, requiredTaskComplete: Bool?) -> Bool {
+        if isComplete { return true }
+        guard let requiredTaskComplete else { return true }
+        return requiredTaskComplete
+    }
 }
 
 struct CompassFinancialTransaction: Equatable {
