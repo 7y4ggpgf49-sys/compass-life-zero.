@@ -251,4 +251,18 @@ final class CompassNativeSecurityTests: XCTestCase {
         ).isEmpty)
     }
 
+
+    func testCalendarConflictDetectionIncludesCrossMidnightEvents() {
+        let start = ISO8601DateFormatter().date(from: "2026-12-25T23:30:00Z")!
+        let end = ISO8601DateFormatter().date(from: "2026-12-26T00:30:00Z")!
+        let existing = [CompassCalendarConflict(
+            eventID: "overnight",
+            start: ISO8601DateFormatter().date(from: "2026-12-25T23:00:00Z")!,
+            end: ISO8601DateFormatter().date(from: "2026-12-26T01:00:00Z")!
+        )]
+        XCTAssertEqual(CompassCalendarConflictDetector.overlaps(
+            start: start, end: end, existing: existing
+        ).map(\.eventID), ["overnight"])
+    }
+
 }
