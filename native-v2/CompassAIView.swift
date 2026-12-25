@@ -242,6 +242,8 @@ struct CompassAIView: View {
     @State private var apiKey = ""
     @State private var prompt = ""
     @State private var showingApproval = false
+    @State private var pendingAction = "prompt"
+    @State private var lastApprovedPrompt = ""
     @State private var keySaved = false
 
     var body: some View {
@@ -277,8 +279,21 @@ struct CompassAIView: View {
             }
             Section("Prompt approval") {
                 TextField("Write a prompt", text: $prompt, axis: .vertical).lineLimit(4...10)
-                Button("Review prompt before sending") { showingApproval = true }
-                    .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || client.busy)
+                Button("Review prompt before sending") {
+                    pendingAction = "prompt"
+                    showingApproval = true
+                }
+                .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || client.busy)
+                Button("Test provider connection") {
+                    pendingAction = "test"
+                    showingApproval = true
+                }
+                .disabled(client.busy)
+                Button("Retry last approved request") {
+                    pendingAction = "retry"
+                    showingApproval = true
+                }
+                .disabled(client.busy || lastApprovedPrompt.isEmpty)
             }
             Section("Response") {
                 Text(client.status).font(.footnote).foregroundStyle(.secondary)
@@ -294,14 +309,35 @@ struct CompassAIView: View {
         .onChange(of: providerPreset) { _, selected in
             applyProviderPreset(selected)
         }
-        .confirmationDialog("Send this prompt to the configured provider?", isPresented: $showingApproval, titleVisibility: .visible) {
-            Button("Send approved prompt") {
-                let approvedPrompt = prompt
-                Task { await client.send(prompt: approvedPrompt, endpoint: endpoint, model: model) }
+        .confirmationDialog("Approve this provider request?", isPresented: $showingApproval, titleVisibility: .visible) {
+            if pendingAction == "test" {
+                Button("Send minimal test request") {
+                    let testPrompt = "Reply with exactly OK."
+                    lastApprovedPrompt = testPrompt
+                    Task { await client.send(prompt: testPrompt, endpoint: endpoint, model: model) }
+                    pendingAction = "prompt"
+                }
+            } else if pendingAction == "retry" {
+                Button("Retry last approved request") {
+                    let retryPrompt = lastApprovedPrompt
+                    Task { await client.send(prompt: retryPrompt, endpoint: endpoint, model: model) }
+                    pendingAction = "prompt"
+                }
+            } else {
+                Button("Send approved prompt") {
+                    let approvedPrompt = prompt
+                    lastApprovedPrompt = approvedPrompt
+                    Task { await client.send(prompt: approvedPrompt, endpoint: endpoint, model: model) }
+                    pendingAction = "prompt"
+                }
             }
-            Button("Cancel", role: .cancel) {}
+            Button("Cancel", role: .cancel) { pendingAction = "prompt" }
         } message: {
-            Text("Only the prompt text will be sent over HTTPS. Your other Compass data stays local.")
+            Text(pendingAction == "test"
+                ? "Send a minimal test prompt to the selected HTTPS provider. The provider may charge for usage."
+                : (pendingAction == "retry"
+                    ? "Resend the last approved prompt to the currently selected provider and model."
+                    : "Only the prompt text will be sent over HTTPS. Your other Compass data stays local."))
         }
     }
 }
