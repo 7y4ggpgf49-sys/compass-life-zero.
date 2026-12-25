@@ -16,6 +16,7 @@ struct CompassStudioView: View {
     @State private var findText = ""
     @State private var replaceText = ""
     @State private var confirmClear = false
+    @State private var pendingProjectDelete: CompassEntry?
     @State private var exportExtension = "txt"
     @State private var status = "Create a text or Markdown draft. Files stay on this iPhone until you export them."
 
@@ -155,7 +156,7 @@ struct CompassStudioView: View {
                     }
                     .buttonStyle(.plain)
                     .swipeActions {
-                        Button("Delete", role: .destructive) { context.delete(project) }
+                        Button("Delete", role: .destructive) { pendingProjectDelete = project }
                     }
                 }
             }
@@ -164,6 +165,25 @@ struct CompassStudioView: View {
             }
         }
         .navigationTitle("Studio")
+        .confirmationDialog("Delete this saved Studio document?", isPresented: Binding(
+            get: { pendingProjectDelete != nil },
+            set: { if !$0 { pendingProjectDelete = nil } }
+        ), titleVisibility: .visible) {
+            Button("Delete document", role: .destructive) {
+                if let project = pendingProjectDelete {
+                    do {
+                        try CompassDeletionService.delete([project], from: context)
+                        status = "Saved document deleted."
+                    } catch {
+                        status = "Document could not be deleted. The saved copy was retained."
+                    }
+                }
+                pendingProjectDelete = nil
+            }
+            Button("Cancel", role: .cancel) { pendingProjectDelete = nil }
+        } message: {
+            Text("This permanently removes the selected saved document from this iPhone.")
+        }
         .confirmationDialog("Clear the current document?", isPresented: $confirmClear) {
             Button("Clear editor", role: .destructive) {
                 bodyText = ""
