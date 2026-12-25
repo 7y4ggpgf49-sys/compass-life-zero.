@@ -92,8 +92,9 @@ enum CompassLegacyVaultImporter {
             let target = finiteNumber(item["target"])
             let progress = finiteNumber(item["progress"])
             let due = item["date"] as? String ?? ""
-            let detail = ["Progress: \(progress.map(String.init) ?? "0")",
-                          due.isEmpty ? nil : "Deadline: \(due)"].compactMap { $0 }.joined(separator: "\n")
+            let detailParts: [String?] = ["Progress: \(progress.map(String.init) ?? \"0\")",
+                                           due.isEmpty ? nil : "Deadline: \(due)"]
+            let detail = detailParts.compactMap { $0 }.joined(separator: "\n")
             _ = add("goal|\(item["id"] as? String ?? String(index))", "planning", title, detail, "Goal", target, false,
                 legacyDate(item["created"] ?? item["createdAt"]), legacyDate(item["updated"] ?? item["updatedAt"]))
         }
