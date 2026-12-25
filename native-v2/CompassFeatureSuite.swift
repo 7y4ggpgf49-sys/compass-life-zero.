@@ -782,7 +782,10 @@ struct CompassToolsView: View {
         switch fromUnit { case "km": meters = a*1000; case "mi": meters = a*1609.344; case "m": meters = a; default: meters = a*0.3048 }
         switch toUnit { case "km": return meters/1000; case "mi": return meters/1609.344; case "m": return meters; default: return meters/0.3048 }
     }
-    private var billValue: Double? { tipBill.flatMap(Double.init).flatMap { $0.isFinite && $0 >= 0 && $0 < 1_000_000_000 ? $0 : nil } }
+    private var billValue: Double? {
+        guard let value = Double(tipBill), value.isFinite, value >= 0, value < 1_000_000_000 else { return nil }
+        return value
+    }
     private var tipAmount: Double? { billValue.map { $0 * tipRate / 100 } }
     private var tipTotal: Double? { billValue.map { $0 * (1 + tipRate / 100) } }
     private var perPerson: Double? { tipTotal.map { $0 / Double(max(1, partySize)) } }
