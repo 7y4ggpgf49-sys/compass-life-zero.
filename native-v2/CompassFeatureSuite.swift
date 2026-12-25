@@ -568,7 +568,12 @@ struct CompassMoneyView: View {
                 } label: {
                     Label("Import transactions from CSV", systemImage: "doc.badge.arrow.up")
                 }
-                Text("Import a Compass CSV export. Existing matching rows are skipped. Bank connections and automatic account sync require a supported financial-data provider and separate credentials.")
+                NavigationLink {
+                    CompassMoneyReconciliationView()
+                } label: {
+                    Label("Review possible duplicate transactions", systemImage: "arrow.left.arrow.right")
+                }
+                Text("Import a Compass CSV export. Exact duplicate candidates are grouped for manual review. Bank connections and automatic account sync require a supported financial-data provider and separate credentials.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Add transaction") {
