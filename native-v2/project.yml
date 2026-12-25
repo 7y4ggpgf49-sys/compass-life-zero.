@@ -4,18 +4,23 @@ options:
     iOS: "17.0"
 settings:
   base:
-    SWIFT_VERSION: "5.0"
+    SWIFT_VERSION: "5.10"
     TARGETED_DEVICE_FAMILY: "1,2"
 packages:
   ZIPFoundation:
     url: https://github.com/weichsel/ZIPFoundation.git
     from: 0.9.19
+  LinkKit:
+    url: https://github.com/plaid/plaid-link-ios-spm.git
+    from: 7.2.2
 targets:
   CompassNativeV2:
     type: application
     dependencies:
       - package: ZIPFoundation
         product: ZIPFoundation
+      - package: LinkKit
+        product: LinkKit
     platform: iOS
     sources:
       - NativeShell.swift
@@ -34,6 +39,8 @@ targets:
       - CompassPDFToolsView.swift
       - CompassCalendarView.swift
       - CompassFeatureSuite.swift
+      - CompassPlaidBankConnectionView.swift
+      - CompassBankConnectionSetupView.swift
       - CompassVoiceView.swift
       - CompassLegacyMigration.swift
       - CompassAIView.swift
