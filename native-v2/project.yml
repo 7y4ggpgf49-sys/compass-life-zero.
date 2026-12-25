@@ -6,9 +6,16 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1,2"
+packages:
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation.git
+    from: 0.9.19
 targets:
   CompassNativeV2:
     type: application
+    dependencies:
+      - package: ZIPFoundation
+        product: ZIPFoundation
     platform: iOS
     sources:
       - NativeShell.swift
@@ -34,6 +41,7 @@ targets:
       - CompassResearchService.swift
       - CompassStudioView.swift
       - CompassImageEditorView.swift
+      - CompassOfficeDocumentService.swift
       - CompassNativeEnhancements.swift
       - CompassAdvancedServices.swift
       - CompassNativeBatch2.swift
