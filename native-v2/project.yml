@@ -22,6 +22,7 @@ targets:
       - CompassVoiceView.swift
       - CompassLegacyMigration.swift
       - CompassAIView.swift
+      - CompassChatView.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2
