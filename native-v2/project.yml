@@ -33,6 +33,7 @@ targets:
       - CompassChatView.swift
       - CompassResearchService.swift
       - CompassStudioView.swift
+      - CompassImageEditorView.swift
       - CompassNativeEnhancements.swift
       - CompassAdvancedServices.swift
       - CompassNativeBatch2.swift
