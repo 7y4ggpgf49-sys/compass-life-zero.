@@ -279,10 +279,13 @@ struct CompassPlanningView: View {
         return tasks.first { $0.id == id }
     }
     private func canVerifyMilestone(_ milestone: CompassEntry) -> Bool {
-        guard let requiredTask = verificationTask(milestone) else {
-            return !milestone.category.contains("|")
+        guard milestone.category.contains("|") else {
+            return CompassPlanningEngine.canVerifyMilestone(isComplete: milestone.isComplete, requiredTaskComplete: nil)
         }
-        return requiredTask.isComplete
+        return CompassPlanningEngine.canVerifyMilestone(
+            isComplete: milestone.isComplete,
+            requiredTaskComplete: verificationTask(milestone)?.isComplete ?? false
+        )
     }
     private func milestoneRequirement(_ milestone: CompassEntry) -> String {
         guard milestone.category.contains("|") else { return "Manual verification" }
