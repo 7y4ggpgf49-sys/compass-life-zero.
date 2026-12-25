@@ -15,7 +15,7 @@ struct CompassCSVDocument: FileDocument {
 }
 
 struct CompassMoneyReportView: View {
-    @Query(sort: \\CompassEntry.createdAt, order: .reverse) private var entries: [CompassEntry]
+    @Query(sort: \CompassEntry.createdAt, order: .reverse) private var entries: [CompassEntry]
     @State private var period = "This month"
     @State private var exporting = false
     @State private var document = CompassCSVDocument(text: "")
@@ -30,11 +30,11 @@ struct CompassMoneyReportView: View {
         }
         return all.filter { $0.createdAt >= start }
     }
-    private var income: Double { rows.filter { $0.category == "Income" }.compactMap(\\.amount).reduce(0, +) }
-    private var expenses: Double { rows.filter { $0.category == "Expense" }.compactMap(\\.amount).reduce(0, +) }
+    private var income: Double { rows.filter { $0.category == "Income" }.compactMap(\.amount).reduce(0, +) }
+    private var expenses: Double { rows.filter { $0.category == "Expense" }.compactMap(\.amount).reduce(0, +) }
     private var categories: [(String, Double)] {
         Dictionary(grouping: rows.filter { $0.category == "Expense" }, by: { $0.details.replacingOccurrences(of: "Category: ", with: "") })
-            .map { ($0.key, $0.value.compactMap(\\.amount).reduce(0, +)) }.sorted { $0.1 > $1.1 }
+            .map { ($0.key, $0.value.compactMap(\.amount).reduce(0, +)) }.sorted { $0.1 > $1.1 }
     }
     var body: some View {
         List {
@@ -51,12 +51,12 @@ struct CompassMoneyReportView: View {
             }
             Section("Expense categories") {
                 if categories.isEmpty { Text("No expenses in this period.").foregroundStyle(.secondary) }
-                ForEach(Array(categories.enumerated()), id: \\.offset) { index, item in
+                ForEach(Array(categories.enumerated()), id: \.offset) { index, item in
                     HStack {
                         Text(item.0.isEmpty ? "Uncategorized" : item.0)
                         Spacer()
                         Text(item.1.formatted(.currency(code: currency)))
-                        Text("#\\(index + 1)").font(.caption).foregroundStyle(.secondary)
+                        Text("#\(index + 1)").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -81,10 +81,10 @@ struct CompassMoneyReportView: View {
         let header = "Date,Type,Description,Amount,Details"
         let lines = rows.map { row in
             [row.createdAt.ISO8601Format(), row.category, row.title, String(row.amount ?? 0), row.details]
-                .map { "\\"\\($0.replacingOccurrences(of: "\\"", with: "\\"\\""))\\"" }
+                .map { "\"\($0.replacingOccurrences(of: "\"", with: "\"\""))\"" }
                 .joined(separator: ",")
         }
-        return ([header] + lines).joined(separator: "\\n")
+        return ([header] + lines).joined(separator: "\n")
     }
 }
 
