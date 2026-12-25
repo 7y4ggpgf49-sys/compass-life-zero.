@@ -25,6 +25,11 @@ Replace the current WKWebView-first iPhone experience with a real SwiftUI app wh
 - Added completion toggles for Planning and Automation entries.
 - Added optional numeric amounts for Money entries.
 - Added explicit offline states for AI, Voice and Cloud & Sync. No provider call or cloud sync is attempted by the offline shell.
+- Migrated a device-only encrypted Memory notes vault using AES-GCM, a Keychain-held key and LocalAuthentication. This vault is separate from the old web vault and does not claim compatibility with its encrypted data.
+- Added a read-only Apple Health dashboard for seven days of steps, active energy and exercise minutes. Permission is requested only when the user opens the dashboard and taps the access action.
+- Added a local PDF text extractor using PDFKit, with file-size, page-count and output-size limits. Scanned-image OCR is not included.
+- Added a read-only Apple Calendar view for the next 30 days using EventKit. Calendar permission is requested from the view.
+- Added native JSON archive export/import and local notification reminders in Data & Device Tools.
 - Added NATIVE-OFFLINE-CAPABILITY-MATRIX.md to separate working local behavior from remaining feature parity.
 
 These are real native functions, but they are not replacements for the web app's full feature set. Existing web-vault data is not imported automatically. The local SwiftData store is a separate store until a versioned, tested migration format exists.
@@ -53,4 +58,4 @@ These are real native functions, but they are not replacements for the web app's
 - Never mark a module complete because a navigation tile exists. Completion requires working implementation, parity tests and device verification.
 
 ## Current status
-Native v2 now has a SwiftUI app shell and an offline SwiftData record layer. Users can create and manage local records in supported workspaces without loading the Compass website. Planning/Automation completion toggles and Money amounts are included. AI providers, voice services, cloud sync, connected accounts, full native module workflows, existing web-vault import, parity tests and physical-device verification are not complete. The simulator workflow is queued/running and has not yet established a successful compile. Do not replace the installed app or merge this branch until the native feature and data-migration gates pass.
+Native v2 now has a SwiftUI app shell and offline SwiftData record layer. It includes a device-only encrypted notes vault, read-only HealthKit and EventKit screens, local PDF text extraction, JSON archive transfer and local reminders. These features run without loading the Compass website. They are partial migrations, not full feature parity. Existing web-vault decryption/import, full planning and money workflows, AI provider adapters, native voice, agent execution, research services, cloud sync, connected account flows, parity tests and physical-device verification are not complete. The simulator workflow has been repeatedly cancelled by newer pushes and has not yet established a successful compile. Do not replace the installed app or merge this branch until the native feature and data-migration gates pass.
