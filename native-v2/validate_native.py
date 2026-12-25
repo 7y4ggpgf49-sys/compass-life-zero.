@@ -959,3 +959,17 @@ check("AI provider model discovery and selection",
       and "Provider-listed model" in AI
       and "ForEach(client.availableModels" in AI,
       "Provider model IDs are bounded, refreshed and selectable before the next approved request")
+
+
+check("Calendar external-change refresh",
+      ".EKEventStoreChanged" in CALENDAR
+      and "reader.refresh(days: rangeDays)" in CALENDAR
+      and "func updateEvent(" in CALENDAR
+      and "CompassCalendarConflictDetector.overlaps(" in CALENDAR,
+      "Calendar view refreshes after EventKit changes and blocks overlapping create or update operations")
+
+check("Recurring task recovery regression coverage",
+      "recoverMissedRecurringTasks()" in FEATURES
+      and "CompassPlanningEngine.recoverOccurrences" in ADVANCED
+      and "testRecurringTaskRecoveryProducesBoundedSequentialDates" in MEMORY_TESTS,
+      "Missed recurring tasks recover on Planning entry and deterministic recovery bounds are unit tested")
