@@ -408,6 +408,34 @@ check("Health nutrition logging",
       and "todayProtein" in HEALTH,
       "Meal protein is stored locally and summarized against a daily target")
 
+# 53. Research rejects additional non-public IPv4 ranges.
+check("Research non-public IPv4 range filtering",
+      "isNonPublicIPv4" in RESEARCH
+      and "first >= 224" in RESEARCH
+      and "(64...127).contains(second)" in RESEARCH
+      and "(18...19).contains(second)" in RESEARCH,
+      "Research URL validation blocks multicast/reserved, carrier-grade NAT, benchmarking and documentation ranges")
+
+# 54. Research captures a locally generated citation from source metadata.
+check("Research citation generation",
+      "private func citation(for source: CompassEntry)" in FEATURES
+      and "source.createdAt.formatted" in FEATURES
+      and "ShareLink(item: researchReport)" in FEATURES,
+      "Research report exports source titles, recorded HTTPS URLs and local capture dates")
+
+# 55. Research supports explicit side-by-side evidence comparison.
+check("Research evidence comparison",
+      "private func comparisonText(_ left: CompassEntry, _ right: CompassEntry)" in FEATURES
+      and "Share evidence comparison" in FEATURES
+      and "does not determine factual accuracy" in FEATURES,
+      "Users can compare saved source excerpts without claiming automated fact verification")
+
+# 56. Research report labels URL metadata without implying source trust.
+check("Research verification language",
+      "HTTPS URL recorded" in FEATURES
+      and "does not verify authorship, accuracy" in FEATURES,
+      "HTTPS syntax is distinguished from independent source verification")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
