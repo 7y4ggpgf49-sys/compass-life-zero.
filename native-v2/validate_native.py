@@ -973,3 +973,11 @@ check("Recurring task recovery regression coverage",
       and "CompassPlanningEngine.recoverOccurrences" in ADVANCED
       and "testRecurringTaskRecoveryProducesBoundedSequentialDates" in MEMORY_TESTS,
       "Missed recurring tasks recover on Planning entry and deterministic recovery bounds are unit tested")
+
+
+check("Health custom goal edit workflow",
+      "@State private var editingCustomGoal: CompassEntry?" in HEALTH
+      and "existing.title = name" in HEALTH
+      and "existing.amount = target" in HEALTH
+      and "Button(\"Cancel editing\"" in HEALTH,
+      "Existing named Health goals support editing their name, metric and target, with a cancel path")
