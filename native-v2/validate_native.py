@@ -305,7 +305,7 @@ check("Planning dependency editor",
 
 # 39. Planning prevents dependency cycles during task editing.
 check("Planning dependency cycle prevention",
-      "createsDependencyCycle(using:)" in FEATURES
+      "createsDependencyCycle(using candidate:" in FEATURES
       and "!createsDependencyCycle(using: $0)" in FEATURES,
       "Task editor excludes prerequisites that would create a dependency cycle")
 
