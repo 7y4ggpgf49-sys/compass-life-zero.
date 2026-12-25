@@ -13,6 +13,8 @@ assert.match(ios,/func showOfflinePage/);
 assert.match(ios,/Retry Compass/);
 assert.match(ios,/UIApplication\.shared\.open\(url\)/);
 assert.match(ios,/The web vault remains a separate vault/);
+assert.doesNotMatch(ios,/defer \{ busy = false \}/);
+assert.equal((ios.match(/defer \{ if ticket == generation \{ busy = false \} \}/g)||[]).length,5);
 assert.match(iosProject,/COMPASS_FREE_SIGNING/);
 assert.doesNotMatch(iosProject,/com\.apple\.HealthKit/);
 assert.match(nativeVoice,/requiresOnDeviceRecognition\s*=\s*true/);
