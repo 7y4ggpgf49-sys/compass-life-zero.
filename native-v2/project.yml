@@ -106,7 +106,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2.watchkitapp.widgets
         TARGETED_DEVICE_FAMILY: "4"
-        CODE_SIGN_ENTITLEMENTS: CompassWatch/CompassWatch.entitlements
+        CODE_SIGN_ENTITLEMENTS: CompassWatch/CompassWatchWidget.entitlements
         INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
         INFOPLIST_KEY_WKAppBundleIdentifier: com.compasslifezero.nativev2.watchkitapp
         APPLICATION_EXTENSION_API_ONLY: YES
