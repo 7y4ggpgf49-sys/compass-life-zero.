@@ -5,6 +5,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
+    SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) COMPASS_FREE_SIGNING"
 targets:
   CompassCompanion:
     type: application
@@ -39,10 +40,6 @@ targets:
         NSSpeechRecognitionUsageDescription: Recognize a local check-in command using on-device speech recognition.
         NSFaceIDUsageDescription: Unlock the local Compass companion.
         NSHealthShareUsageDescription: Export selected daily activity totals for manual import into your private Compass vault.
-    entitlements:
-      path: Compass.entitlements
-      properties:
-        com.apple.developer.healthkit: true
   CompassWidget:
     type: app-extension
     platform: iOS
