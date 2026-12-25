@@ -30,6 +30,7 @@ RECURRING = (ROOT / "CompassNativeBatch9.swift").read_text()
 NETWORK = (ROOT / "CompassNetworkPolicy.swift").read_text()
 SECURITY_CENTER = (ROOT / "CompassSecurityCenterView.swift").read_text()
 PERMISSIONS = (ROOT / "CompassPermissionManagementView.swift").read_text()
+MEMORY_TESTS = (ROOT / "tests" / "CompassNativeSecurityTests.swift").read_text()
 
 checks = []
 
