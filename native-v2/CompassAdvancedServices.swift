@@ -90,9 +90,9 @@ enum CompassFinancialReconciliation {
                          existing: [CompassFinancialTransaction]) -> [CompassReconciliationStatus] {
         var known = Set(existing.map(fingerprint))
         return imported.map { item in
+            if let id = item.externalID, existing.contains(where: { $0.externalID == id }) { return .matched }
             let key = fingerprint(item)
             if !known.insert(key).inserted { return .duplicate }
-            if let id = item.externalID, existing.contains(where: { $0.externalID == id }) { return .matched }
             return .unmatched
         }
     }
@@ -183,5 +183,22 @@ enum CompassSyncConflictResolver {
     static func resolve(localUpdated: Date, remoteUpdated: Date, localHasUnsyncedChanges: Bool) -> Resolution {
         if localHasUnsyncedChanges && remoteUpdated != localUpdated { return .needsUserReview }
         return remoteUpdated > localUpdated ? .useRemote : .keepLocal
+    }
+}
+
+struct CompassCalendarConflict: Equatable {
+    let eventID: String
+    let start: Date
+    let end: Date
+}
+
+enum CompassCalendarConflictDetector {
+    static func overlaps(start: Date, end: Date, existing: [CompassCalendarConflict],
+                         excluding eventID: String? = nil) -> [CompassCalendarConflict] {
+        guard end > start else { return [] }
+        return existing.filter { event in
+            event.eventID != eventID && event.end > event.start &&
+            start < event.end && end > event.start
+        }.sorted { $0.start < $1.start }
     }
 }
