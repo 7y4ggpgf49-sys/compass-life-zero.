@@ -58,8 +58,14 @@ enum CompassMoneyCSVImporter {
     }
 
     private static func signature(_ entry: CompassEntry) -> String {
-        [entry.createdAt.ISO8601Format(), entry.category, entry.title,
-         String(entry.amount ?? 0), entry.details].joined(separator: String(UnicodeScalar(31)!))
+        let transaction = CompassFinancialTransaction(
+            date: entry.createdAt,
+            title: entry.title,
+            amount: Decimal(entry.amount ?? 0),
+            account: entry.details,
+            externalID: nil
+        )
+        return entry.category + "|" + CompassFinancialReconciliation.fingerprint(transaction)
     }
 
     // RFC 4180-style quoted fields, including commas and line breaks inside quotes.
