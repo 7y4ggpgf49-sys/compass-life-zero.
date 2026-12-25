@@ -106,6 +106,10 @@ struct CompassChatView: View {
                     .disabled(messages.isEmpty)
                 }
                 Section("Conversation history") {
+                    if !deletionStatus.isEmpty {
+                        Text(deletionStatus).font(.footnote)
+                            .foregroundStyle(deletionStatus.contains("could not") ? .red : .secondary)
+                    }
                     if filteredMessages.isEmpty {
                         ContentUnavailableView(
                             searchText.isEmpty && folderFilter == "All" && roleFilter == "All" ? "No messages yet" : "No matching messages",
