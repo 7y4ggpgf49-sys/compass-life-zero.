@@ -818,6 +818,31 @@ check("Health historical goal analytics UI",
       and "Exercise goal success rate" in HEALTH,
       "Health history compares recorded days against the user's saved step and exercise targets")
 
+check("Money CSV import is reachable from the main workspace",
+      "CompassMoneyImportView()" in FEATURES
+      and "Import transactions from CSV" in FEATURES
+      and "CompassMoneyCSVImporter" in (ROOT / "CompassNativeBatch8.swift").read_text(),
+      "Money exposes its bounded local CSV import and duplicate-skipping reconciliation flow")
+
+check("Money CSV reconciliation regression test",
+      "testMoneyCSVImportSkipsDuplicatesAndRejectsInvalidRows" in MEMORY_TESTS
+      and "XCTAssertEqual(outcome.skipped, 1)" in MEMORY_TESTS,
+      "The native test suite verifies duplicate detection, invalid-row handling and imported transaction dates")
+
+check("Health daily workout and nutrition log verification",
+      "todayWorkoutMinutes" in HEALTH
+      and "Workout minutes logged" in HEALTH
+      and "Protein logged" in HEALTH
+      and "do not independently verify food intake or exercise performance" in HEALTH,
+      "Daily targets compare manual logs honestly without claiming independent verification")
+
+check("PDF page annotations and export",
+      "struct CompassPDFDocument: FileDocument" in PDF
+      and "PDFAnnotation(" in PDF
+      and "page.addAnnotation(annotation)" in PDF
+      and "exportingAnnotatedPDF" in PDF,
+      "Users can add a bounded free-text note to a selected PDF page and export a separate annotated PDF")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
