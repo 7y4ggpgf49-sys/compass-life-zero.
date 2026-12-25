@@ -238,6 +238,27 @@ check("Recurring bill action boundaries",
       and "background execution is not promised" in RECURRING,
       "Recurring rules create reviewable records only and do not perform payments")
 
+# 29. Health history can be exported explicitly as a local CSV share item.
+check("Health history export",
+      "Share Health history as CSV" in HEALTH
+      and "private var healthCSV: String" in HEALTH
+      and "day.activeEnergy" in HEALTH,
+      "User-initiated CSV export includes date and available read-only Health totals")
+
+# 30. Voice sessions stop on audio interruptions.
+VOICE = (ROOT / "CompassVoiceView.swift").read_text()
+check("Voice interruption recovery",
+      "AVAudioSession.interruptionNotification" in VOICE
+      and "type == .began" in VOICE
+      and "speech.stop()" in VOICE,
+      "Active voice capture stops safely when iOS reports an audio interruption")
+
+# 31. Voice sessions handle audio route removal.
+check("Voice route-change recovery",
+      "AVAudioSession.routeChangeNotification" in VOICE
+      and "reason == .oldDeviceUnavailable" in VOICE,
+      "Voice capture stops when the active audio route is removed")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
