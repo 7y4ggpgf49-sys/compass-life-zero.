@@ -568,6 +568,14 @@ check("Encrypted backup size bounds",
       and "combined.count <= 5_000_100" in TRANSFER,
       "Encrypted archive payloads have strict byte limits before decryption and restore")
 
+# 76. AI displays provider-reported token usage when supplied.
+check("AI token usage tracking",
+      'metadata["prompt_tokens"]' in AI
+      and 'metadata["completion_tokens"]' in AI
+      and "Provider-reported tokens:" in AI
+      and "Text(client.usage)" in AI,
+      "The native AI workspace shows prompt, completion and total tokens reported by compatible providers")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
