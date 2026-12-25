@@ -44,12 +44,18 @@ enum CompassModuleCatalog {
 struct CompassHomeView: View {
     @AppStorage("compass.native.lastModule") private var lastModule = "ai"
     @State private var search = ""
+    @Query private var entries: [CompassEntry]
+
+    private var lastModuleInfo: CompassModule? {
+        CompassModuleCatalog.all.first(where: { $0.id == lastModule })
+    }
 
     private var filtered: [CompassModule] {
         guard !search.isEmpty else { return CompassModuleCatalog.all }
         return CompassModuleCatalog.all.filter {
             $0.name.localizedCaseInsensitiveContains(search) ||
-            $0.subtitle.localizedCaseInsensitiveContains(search)
+            $0.subtitle.localizedCaseInsensitiveContains(search) ||
+            $0.scope.contains(where: { $0.localizedCaseInsensitiveContains(search) })
         }
     }
 
@@ -79,9 +85,40 @@ struct CompassHomeView: View {
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
-                    TextField("Search Compass", text: $search)
-                        .textFieldStyle(.roundedBorder)
+                    HStack(spacing: 8) {
+                        TextField("Search Compass", text: $search)
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityLabel("Search workspaces and capabilities")
+                        if !search.isEmpty {
+                            Button { search = "" } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .accessibilityLabel("Clear workspace search")
+                        }
+                    }
+                    if let recent = lastModuleInfo {
+                        NavigationLink(value: recent) {
+                            Label {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Continue in \(recent.name)").font(.headline)
+                                    Text(recent.subtitle).font(.caption).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: recent.symbol)
+                                    .foregroundStyle(Color(red: 0.84, green: 0.70, blue: 0.42))
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14)
+                            .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
+                        }
+                        .buttonStyle(.plain)
+                    }
                     Text("WORKSPACES").font(.caption.weight(.bold)).tracking(2).foregroundStyle(.secondary)
+                    if filtered.isEmpty {
+                        ContentUnavailableView("No matching workspaces", systemImage: "magnifyingglass",
+                            description: Text("Search by workspace name or capability."))
+                    }
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(filtered) { module in
                             NavigationLink(value: module) {
@@ -91,8 +128,12 @@ struct CompassHomeView: View {
                                         .foregroundStyle(Color(red: 0.84, green: 0.70, blue: 0.42))
                                     Text(module.name).font(.headline)
                                     Text(module.subtitle).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                                    Text("\(entries.filter { $0.moduleID == module.id }.count) saved records")
+                                        .font(.caption2).foregroundStyle(.tertiary)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel("\(module.name), \(module.subtitle), \(entries.filter { $0.moduleID == module.id }.count) saved records")
                                 .padding(14)
                                 .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
                             }
@@ -131,6 +172,7 @@ struct CompassHomeView: View {
 
 struct CompassModuleView: View {
     let module: CompassModule
+    @AppStorage("compass.native.lastModule") private var lastModule = "ai"
     @Environment(\.modelContext) private var modelContext
     @Query private var allEntries: [CompassEntry]
     @State private var showingComposer = false
