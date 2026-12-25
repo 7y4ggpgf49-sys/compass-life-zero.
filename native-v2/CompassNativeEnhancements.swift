@@ -99,6 +99,7 @@ struct CompassCommandCenterView: View {
                 NavigationLink { CompassPlanningFocusView() } label: { Label("Planning focus and agenda", systemImage: "calendar.day.timeline.left") }
                 NavigationLink { CompassMoneyReportView() } label: { Label("Money reports and CSV export", systemImage: "chart.bar.doc.horizontal") }
                 NavigationLink { CompassDiagnosticsView() } label: { Label("App and data diagnostics", systemImage: "stethoscope") }
+                NavigationLink { CompassDataQualityView() } label: { Label("Eight-point data quality scan", systemImage: "checkmark.seal") }
             }
 
             Section("Quick capture") {
