@@ -988,4 +988,11 @@ check("Planning recurrence engine integration",
       and "addingTimeInterval(-1)" in FEATURES,
       "Task completion and missed-occurrence recovery share the bounded recurrence engine and include today")
 
+
+check("Calendar full-duration conflict checks",
+      "withStart: start, end: end, calendars: [calendar]" in CALENDAR
+      and "withStart: start, end: end, calendars: [event.calendar]" in CALENDAR
+      and "testCalendarConflictDetectionIncludesCrossMidnightEvents" in MEMORY_TESTS,
+      "Event creation and edits query the entire requested duration, including overnight overlaps")
+
 sys.exit(1 if failed else 0)
