@@ -17,12 +17,13 @@ struct CompassPlanningView: View {
     @State private var editingGoal: CompassEntry?
     @State private var milestoneTitle = ""
     @State private var milestoneDate = Date.now
+    @State private var milestoneTaskID = ""
     @State private var searchText = ""
     @State private var statusFilter = "Open"
     @State private var editingTask: CompassEntry?
 
     private var tasks: [CompassEntry] {
-        all.filter { $0.moduleID == "planning" && $0.category != "Goal" && $0.category != "Milestone" }
+        all.filter { $0.moduleID == "planning" && $0.category != "Goal" && !$0.category.hasPrefix("Milestone") }
             .sorted { taskDate($0) < taskDate($1) }
     }
     private var visibleTasks: [CompassEntry] {
@@ -40,8 +41,8 @@ struct CompassPlanningView: View {
         all.filter { $0.moduleID == "planning" && $0.category == "Goal" }.sorted { $0.updatedAt > $1.updatedAt }
     }
     private var milestones: [CompassEntry] {
-        all.filter { $0.moduleID == "planning" && $0.category == "Milestone" }
-            .sorted { dateForMilestone($0) < milestoneDate($1) }
+        all.filter { $0.moduleID == "planning" && $0.category.hasPrefix("Milestone") }
+            .sorted { dateForMilestone($0) < dateForMilestone($1) }
     }
     private var done: Int { tasks.filter(\.isComplete).count }
     private var overdue: Int {
@@ -103,6 +104,12 @@ struct CompassPlanningView: View {
             Section("Milestones") {
                 TextField("Milestone name", text: $milestoneTitle)
                 DatePicker("Target date", selection: $milestoneDate, displayedComponents: .date)
+                Picker("Verification task", selection: $milestoneTaskID) {
+                    Text("Manual verification").tag("")
+                    ForEach(tasks) { task in Text(task.title).tag(task.id.uuidString) }
+                }
+                Text("When a task is selected, the milestone stays unverified until that task is complete.")
+                    .font(.caption).foregroundStyle(.secondary)
                 Button("Add milestone") { addMilestone() }
                     .disabled(milestoneTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if milestones.isEmpty {
@@ -112,16 +119,22 @@ struct CompassPlanningView: View {
                 ForEach(milestones) { item in
                     HStack {
                         Button {
+                            guard canVerifyMilestone(item) else { return }
                             item.isComplete.toggle()
                             item.updatedAt = .now
+                            CompassNativeHaptics.selection()
                         } label: {
                             Image(systemName: item.isComplete ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(item.isComplete ? .green : .secondary)
+                                .foregroundStyle(item.isComplete ? .green : (canVerifyMilestone(item) ? .secondary : .orange))
                         }
                         .buttonStyle(.plain)
+                        .disabled(!item.isComplete && !canVerifyMilestone(item))
+                        .accessibilityHint(milestoneRequirement(item))
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.title).strikethrough(item.isComplete)
                             Text(dateForMilestone(item).formatted(date: .abbreviated, time: .omitted))
+                            Text(milestoneRequirement(item))
+                                .font(.caption).foregroundStyle(item.isComplete ? .green : .secondary)
                                 .font(.caption).foregroundStyle(.secondary)
                             Text(CompassPlanningEngine.milestoneState(
                                 target: dateForMilestone(item), completed: item.isComplete
@@ -260,15 +273,32 @@ struct CompassPlanningView: View {
     private func dateForMilestone(_ entry: CompassEntry) -> Date {
         ISO8601DateFormatter().date(from: entry.details) ?? entry.createdAt
     }
+    private func verificationTask(_ milestone: CompassEntry) -> CompassEntry? {
+        let parts = milestone.category.components(separatedBy: "|")
+        guard parts.count > 1, let id = UUID(uuidString: parts[1]) else { return nil }
+        return tasks.first { $0.id == id }
+    }
+    private func canVerifyMilestone(_ milestone: CompassEntry) -> Bool {
+        guard let requiredTask = verificationTask(milestone) else {
+            return !milestone.category.contains("|")
+        }
+        return requiredTask.isComplete
+    }
+    private func milestoneRequirement(_ milestone: CompassEntry) -> String {
+        guard milestone.category.contains("|") else { return "Manual verification" }
+        guard let requiredTask = verificationTask(milestone) else { return "Verification task unavailable" }
+        return requiredTask.isComplete ? "Verified by completed task: \(requiredTask.title)" : "Awaiting task: \(requiredTask.title)"
+    }
     private func addMilestone() {
         let clean = milestoneTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, clean.count <= 160 else { return }
         context.insert(CompassEntry(moduleID: "planning", title: clean,
                                     details: ISO8601DateFormatter().string(from: milestoneDate),
-                                    category: "Milestone"))
+                                    category: milestoneTaskID.isEmpty ? "Milestone" : "Milestone|\(milestoneTaskID)"))
         CompassNativeHaptics.success()
         milestoneTitle = ""
         milestoneDate = .now
+        milestoneTaskID = ""
     }
     private var parsedGoalTarget: Double? {
         Double(goalTarget.replacingOccurrences(of: ",", with: ""))
@@ -524,7 +554,12 @@ struct CompassMoneyView: View {
                 LabeledContent("Average expense", value: averageExpense.formatted(.currency(code: currency)))
                 LabeledContent("Largest expense", value: largestExpense.formatted(.currency(code: currency)))
             }
-            Section("Import and reconcile") {
+            Section("Reports and reconciliation") {
+                NavigationLink {
+                    CompassMoneyReportView()
+                } label: {
+                    Label("Open financial report", systemImage: "chart.bar.doc.horizontal")
+                }
                 NavigationLink {
                     CompassMoneyImportView()
                 } label: {
