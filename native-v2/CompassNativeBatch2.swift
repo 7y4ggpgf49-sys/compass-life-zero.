@@ -79,8 +79,12 @@ struct CompassDataAuditView: View {
         .navigationTitle("Data audit")
         .confirmationDialog("Delete all \(invalid.count) flagged records?", isPresented: $showDeleteConfirmation) {
             Button("Delete flagged records", role: .destructive) {
-                invalid.forEach { context.delete($0) }
-                do { try context.save(); status = "Deleted flagged records." } catch { status = "Delete failed. Review storage and retry." }
+                do {
+                    try CompassDeletionService.delete(invalid, from: context)
+                    status = "Deleted flagged records."
+                } catch {
+                    status = "Delete failed. Review storage and retry."
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: { Text("This action is permanent on this device. Export a backup first.") }
