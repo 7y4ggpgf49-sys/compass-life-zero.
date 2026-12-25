@@ -47,7 +47,7 @@ struct CompassRecurringBillView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     .swipeActions {
-                        Button("Delete rule", role: .destructive) { context.delete(rule) }
+                        Button("Delete rule", role: .destructive) { try? CompassDeletionService.delete([rule], from: context) }
                     }
                 }
             }
