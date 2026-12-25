@@ -74,8 +74,14 @@ struct CompassEmailComposerView: View {
                 message: cleanMessage
             ) { result in
                 switch result {
-                case .sent: status = "Apple Mail reported the message as sent."
-                case .saved: status = "Apple Mail saved the message as a draft."
+                case .sent:
+                    status = "Apple Mail reported the message as sent."
+                    context.insert(CompassEntry(moduleID: "communications", title: "Email send reported",
+                                                details: "Recipient: \(cleanRecipient)\nSubject: \(cleanSubject)", category: "External action"))
+                case .saved:
+                    status = "Apple Mail saved the message as a draft."
+                    context.insert(CompassEntry(moduleID: "communications", title: "Email draft saved in Mail",
+                                                details: "Recipient: \(cleanRecipient)\nSubject: \(cleanSubject)", category: "External action"))
                 case .cancelled: status = "Email composition cancelled. No message was sent."
                 case .failed: status = "Apple Mail could not send the message."
                 }
