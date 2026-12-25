@@ -1,5 +1,19 @@
 import SwiftUI
 import SwiftData
+import UIKit
+
+@MainActor
+enum CompassNativeHaptics {
+    static func success() {
+        guard UserDefaults.standard.object(forKey: "compass.native.haptics") as? Bool ?? true else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+
+    static func selection() {
+        guard UserDefaults.standard.object(forKey: "compass.native.haptics") as? Bool ?? true else { return }
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+}
 
 // Native command center: all calculations run against the local SwiftData store.
 struct CompassCommandCenterView: View {
