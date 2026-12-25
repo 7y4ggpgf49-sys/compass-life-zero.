@@ -19,6 +19,7 @@ targets:
       - CompassPermissionManagementView.swift
       - CompassQuickCaptureIntent.swift
       - CompassEmailComposerView.swift
+      - CompassTextMessageComposerView.swift
       - CompassNetworkPolicy.swift
       - CompassSecurityCenterView.swift
       - CompassNativeVault.swift
