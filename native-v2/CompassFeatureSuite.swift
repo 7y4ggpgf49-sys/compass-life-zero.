@@ -197,6 +197,7 @@ struct CompassPlanningView: View {
             }
         }
         .navigationTitle("Planning")
+        .onAppear { recoverMissedRecurringTasks() }
         .sheet(item: $editingTask) { task in
             NavigationStack {
                 CompassTaskEditor(entry: task, availableTasks: tasks)
@@ -207,6 +208,47 @@ struct CompassPlanningView: View {
                 CompassGoalProgressEditor(entry: goal)
             }
         }
+    }
+
+    private func recoverMissedRecurringTasks() {
+        do {
+            let records = try context.fetch(FetchDescriptor<CompassEntry>())
+                .filter { $0.moduleID == "planning" && $0.category.hasPrefix("Task|") }
+            let existing = Set(records.map { recurringSignature(title: $0.title, date: taskDate($0), recurrence: taskRecurrence($0), priority: taskPriority($0), dependency: dependencyIdentifier(for: $0)) })
+            var known = existing
+            var generated = 0
+            let today = Calendar.current.startOfDay(for: .now)
+            for task in records where taskRecurrence(task) != "Never" {
+                var nextDate = taskDate(task)
+                let recurrence = taskRecurrence(task)
+                let component: Calendar.Component = recurrence == "Daily" ? .day : (recurrence == "Weekly" ? .weekOfYear : .month)
+                var examined = 0
+                while let candidate = Calendar.current.date(byAdding: component, value: 1, to: nextDate),
+                      Calendar.current.startOfDay(for: candidate) <= today,
+                      examined < 100, generated < 500 {
+                    nextDate = candidate
+                    examined += 1
+                    let dependency = dependencyIdentifier(for: task)
+                    let key = recurringSignature(title: task.title, date: candidate, recurrence: recurrence, priority: taskPriority(task), dependency: dependency)
+                    if known.insert(key).inserted {
+                        let category = "Task|\\(ISO8601DateFormatter().string(from: candidate))|\\(recurrence)|\\(taskPriority(task))|\\(dependency ?? "")"
+                        context.insert(CompassEntry(moduleID: "planning", title: task.title, details: task.details, category: category))
+                        generated += 1
+                    }
+                }
+            }
+            if generated > 0 {
+                try context.save()
+                CompassNativeHaptics.success()
+            }
+        } catch {
+            // Keep the existing tasks intact if recovery cannot be saved.
+        }
+    }
+
+    private func recurringSignature(title: String, date: Date, recurrence: String, priority: String, dependency: String?) -> String {
+        let day = Calendar.current.startOfDay(for: date).timeIntervalSince1970
+        return [title, String(Int(day)), recurrence, priority, dependency ?? ""].joined(separator: "|")
     }
 
     private func dateForMilestone(_ entry: CompassEntry) -> Date {
