@@ -52,7 +52,7 @@ enum CompassLegacyVaultImporter {
 
         func add(_ sourceID: String, _ module: String, _ title: String, _ details: String,
                  _ category: String, _ amount: Double? = nil, _ complete: Bool = false,
-                 _ createdAt: Date? = nil, _ updatedAt: Date? = nil) {
+                 _ createdAt: Date? = nil, _ updatedAt: Date? = nil) -> Bool {
             guard CompassModuleCatalog.all.contains(where: { $0.id == module }),
                   !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   title.count <= 500, details.count <= 12000,
