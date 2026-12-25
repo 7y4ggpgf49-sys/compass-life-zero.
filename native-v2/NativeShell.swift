@@ -429,7 +429,7 @@ struct CompassModuleView: View {
                                     if confirmDestructive {
                                         pendingDelete = entry
                                     } else {
-                                        modelContext.delete(entry)
+                                        try? CompassDeletionService.delete([entry], from: modelContext)
                                     }
                                 } label: {
                                     Label("Delete", systemImage: "trash")
@@ -468,7 +468,7 @@ struct CompassModuleView: View {
             set: { if !$0 { pendingDelete = nil } }
         ), titleVisibility: .visible) {
             Button("Delete record", role: .destructive) {
-                if let pendingDelete { modelContext.delete(pendingDelete) }
+                if let pendingDelete { try? CompassDeletionService.delete([pendingDelete], from: modelContext) }
                 pendingDelete = nil
             }
             Button("Cancel", role: .cancel) { pendingDelete = nil }
