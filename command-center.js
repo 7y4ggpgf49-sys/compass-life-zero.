@@ -224,6 +224,60 @@ document.addEventListener("change",e=>{
  if(section)section.hidden=hidden.has(name);
 });
 
+
+/* v92 idle guided tour: cycles through real navigation pages after three quiet minutes. */
+(function(){
+ if(typeof document.createElement!=="function"||!document.head)return;
+ const IDLE=180000, PAGE_TIME=4200;
+ let idle=null,cycle=null,active=false,origin=null,pages=[],position=0,banner=null,style=null;
+ const app=()=>document.getElementById("app"),main=()=>document.getElementById("main");
+ function current(){return document.querySelector("#nav [data-page].active")?.dataset.page||document.querySelector("#nav [data-page][aria-current='page']")?.dataset.page||page||"home"}
+ function getPages(){
+  const nav=document.getElementById("nav");
+  if(!nav)return [];
+  const all=[...nav.querySelectorAll("[data-page]")].map(b=>b.dataset.page).filter(Boolean);
+  return [...new Set(all)].filter(p=>p!=="assistant");
+ }
+ function go(p){
+  const nav=document.getElementById("nav");
+  const b=[...(nav?.querySelectorAll("[data-page]")||[])].find(x=>x.dataset.page===p);
+  if(b)b.click();
+  else document.querySelector('#main [data-page="'+CSS.escape(p)+'"]')?.click();
+ }
+ function showBanner(){
+  if(!banner){banner=document.createElement("div");banner.className="v92-tour-banner";banner.setAttribute("role","status");banner.innerHTML='<span>✧ COMPASS TOUR</span><small>Previewing your pages. Touch anywhere to exit.</small><button type="button" aria-label="Exit preview">Exit preview</button>';document.body.append(banner);banner.querySelector("button").addEventListener("click",()=>stop(true))}
+  banner.hidden=false;
+ }
+ function hideBanner(){if(banner)banner.hidden=true}
+ function stop(restore){
+  if(!active)return;
+  active=false;clearInterval(cycle);cycle=null;hideBanner();
+  if(restore&&origin)go(origin);
+  origin=null;position=0;schedule();
+ }
+ function start(){
+  if(active||!app()||app().hidden||document.hidden||document.querySelector("dialog[open]"))return;
+  pages=getPages();if(pages.length<2)return;
+  origin=current();position=0;active=true;showBanner();
+  go(pages[position]);
+  cycle=setInterval(()=>{
+   if(!active)return;
+   position++;
+   if(position>=pages.length){stop(true);return}
+   go(pages[position]);
+  },PAGE_TIME);
+ }
+ function schedule(){clearTimeout(idle);if(!active)idle=setTimeout(start,IDLE)}
+ function activity(){if(active)stop(true);else schedule()}
+ const events=["pointerdown","keydown","touchstart","wheel","click"];
+ events.forEach(name=>document.addEventListener(name,activity,{passive:true,capture:true}));
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)stop(true);else schedule()});
+ window.addEventListener("pagehide",()=>stop(false));
+ style=document.createElement("style");
+ style.textContent=".v92-tour-banner{position:fixed;z-index:2147483600;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);width:min(92vw,430px);display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #d5b36c;border-radius:16px;background:#15110bF2;color:#f0d59d;box-shadow:0 8px 35px #0009;font:600 12px system-ui}.v92-tour-banner small{font-weight:400;flex:1}.v92-tour-banner button{min-height:36px;border:1px solid #a78645;border-radius:10px;background:#302414;color:#fff0c5;padding:5px 10px}.v92-tour-banner[hidden]{display:none}";
+ document.head.append(style);schedule();
+})();
+
 /* v80 visual workspace enhancements. Read-only summaries of existing state. */
 (function(){
  if(typeof document.createElement!=="function"||!document.head)return;
