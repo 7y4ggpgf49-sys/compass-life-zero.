@@ -231,21 +231,53 @@ struct CompassMoneyView: View {
     @State private var isIncome = false
     @State private var budgetCategory = ""
     @State private var budgetAmount = ""
+    @State private var transactionSearch = ""
+    @State private var transactionFilter = "All"
+    @State private var periodMode = "All time"
 
     private var records: [CompassEntry] { all.filter { $0.moduleID == "money" }.sorted { $0.updatedAt > $1.updatedAt } }
     private var transactions: [CompassEntry] { records.filter { $0.category == "Income" || $0.category == "Expense" } }
     private var bills: [CompassEntry] { records.filter { $0.category == "Bill" } }
     private var budgets: [CompassEntry] { records.filter { $0.category == "Budget" } }
-    private var income: Double { transactions.filter { $0.category == "Income" }.compactMap(\.amount).reduce(0,+) }
-    private var expenses: Double { transactions.filter { $0.category == "Expense" }.compactMap(\.amount).reduce(0,+) }
+    private var periodTransactions: [CompassEntry] {
+        guard periodMode == "This month",
+              let start = Calendar.current.dateInterval(of: .month, for: .now)?.start else { return transactions }
+        return transactions.filter { $0.createdAt >= start }
+    }
+    private var income: Double { periodTransactions.filter { $0.category == "Income" }.compactMap(\.amount).reduce(0,+) }
+    private var expenses: Double { periodTransactions.filter { $0.category == "Expense" }.compactMap(\.amount).reduce(0,+) }
+    private var visibleTransactions: [CompassEntry] {
+        let query = transactionSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+        return periodTransactions.filter { row in
+            let typeMatches = transactionFilter == "All" || row.category == transactionFilter
+            let textMatches = query.isEmpty || row.title.localizedCaseInsensitiveContains(query) ||
+                row.details.localizedCaseInsensitiveContains(query)
+            return typeMatches && textMatches
+        }
+    }
+    private var averageExpense: Double {
+        let rows = periodTransactions.filter { $0.category == "Expense" }
+        guard !rows.isEmpty else { return 0 }
+        return rows.compactMap(\.amount).reduce(0,+) / Double(rows.count)
+    }
+    private var largestExpense: Double {
+        periodTransactions.filter { $0.category == "Expense" }.compactMap(\.amount).max() ?? 0
+    }
     private var currency: String { Locale.current.currency?.identifier ?? "USD" }
 
     var body: some View {
         List {
             Section("Overview") {
+                Picker("Period", selection: $periodMode) {
+                    Text("All time").tag("All time")
+                    Text("This month").tag("This month")
+                }.pickerStyle(.segmented)
                 LabeledContent("Income", value: income.formatted(.currency(code: currency)))
                 LabeledContent("Expenses", value: expenses.formatted(.currency(code: currency)))
                 LabeledContent("Net", value: (income-expenses).formatted(.currency(code: currency)))
+                LabeledContent("Transactions", value: String(periodTransactions.count))
+                LabeledContent("Average expense", value: averageExpense.formatted(.currency(code: currency)))
+                LabeledContent("Largest expense", value: largestExpense.formatted(.currency(code: currency)))
             }
             Section("Add transaction") {
                 TextField("Description", text: $title)
@@ -312,15 +344,19 @@ struct CompassMoneyView: View {
                 Button("Save budget target") { addBudget() }
                     .disabled(budgetCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedBudget == nil || (parsedBudget ?? 0) <= 0)
                 ForEach(budgets) { budget in
-                    let spent = transactions.filter { $0.category == "Expense" && $0.details == "Category: \(budget.title)" }.compactMap(\.amount).reduce(0,+)
+                    let spent = periodTransactions.filter { $0.category == "Expense" && $0.details == "Category: \(budget.title)" }.compactMap(\.amount).reduce(0,+)
+                    let target = budget.amount ?? 0
+                    let remaining = target - spent
                     VStack(alignment: .leading, spacing: 5) {
                         HStack {
                             Text(budget.title).font(.headline)
                             Spacer()
                             Text((budget.amount ?? 0).formatted(.currency(code: currency)))
                         }
-                        ProgressView(value: budget.amount == 0 ? 0 : min(1, spent / (budget.amount ?? 1)))
+                        ProgressView(value: target <= 0 ? 0 : min(1, spent / target))
                         Text("Spent \(spent.formatted(.currency(code: currency)))").font(.caption).foregroundStyle(.secondary)
+                        Text(remaining >= 0 ? "\(remaining.formatted(.currency(code: currency))) remaining" : "\((-remaining).formatted(.currency(code: currency))) over budget")
+                            .font(.caption).foregroundStyle(remaining >= 0 ? .secondary : .red)
                     }
                     .swipeActions { Button("Delete", role: .destructive) { context.delete(budget) } }
                 }
@@ -346,7 +382,16 @@ struct CompassMoneyView: View {
                 }
             }
             Section("Transactions") {
-                ForEach(transactions) { row in
+                TextField("Search transactions", text: $transactionSearch)
+                    .textInputAutocapitalization(.never)
+                Picker("Type", selection: $transactionFilter) {
+                    Text("All").tag("All")
+                    Text("Income").tag("Income")
+                    Text("Expenses").tag("Expense")
+                }.pickerStyle(.segmented)
+                Text("\(visibleTransactions.count) matching transactions")
+                    .font(.caption).foregroundStyle(.secondary)
+                ForEach(visibleTransactions) { row in
                     HStack {
                         VStack(alignment: .leading) {
                             Text(row.title)
