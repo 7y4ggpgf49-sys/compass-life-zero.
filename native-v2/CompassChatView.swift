@@ -19,6 +19,7 @@ struct CompassChatView: View {
     @State private var roleFilter = "All"
     @State private var newestFirst = false
     @State private var confirmDeleteAll = false
+    @State private var pendingMessageDelete: CompassEntry?
     @State private var importingAttachment = false
     @State private var attachmentText = ""
     @State private var attachmentName = ""
@@ -138,7 +139,7 @@ struct CompassChatView: View {
                             .font(.caption2).foregroundStyle(.tertiary)
                         }
                         .swipeActions {
-                            Button("Delete", role: .destructive) { context.delete(item) }
+                            Button("Delete", role: .destructive) { pendingMessageDelete = item }
                         }
                     }
                 }
@@ -200,7 +201,7 @@ struct CompassChatView: View {
         }
         .confirmationDialog("Delete all saved messages?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
             Button("Delete all messages", role: .destructive) {
-                for item in messages { context.delete(item) }
+                try? CompassDeletionService.delete(messages, from: context)
                 searchText = ""
                 roleFilter = "All"
                 folderFilter = "All"
@@ -208,6 +209,20 @@ struct CompassChatView: View {
             Button("Cancel", role: .cancel) { }
         } message: {
             Text("This removes every locally saved chat message from this iPhone.")
+        }
+        .confirmationDialog("Delete this saved message?", isPresented: Binding(
+            get: { pendingMessageDelete != nil },
+            set: { if !$0 { pendingMessageDelete = nil } }
+        ), titleVisibility: .visible) {
+            Button("Delete message", role: .destructive) {
+                if let item = pendingMessageDelete {
+                    try? CompassDeletionService.delete([item], from: context)
+                }
+                pendingMessageDelete = nil
+            }
+            Button("Cancel", role: .cancel) { pendingMessageDelete = nil }
+        } message: {
+            Text("This permanently removes the selected message from this iPhone.")
         }
         .confirmationDialog("Approve this online AI request?", isPresented: $showApproval, titleVisibility: .visible) {
             if sendOnline {
