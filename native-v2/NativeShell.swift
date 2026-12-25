@@ -169,6 +169,41 @@ struct CompassModuleView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if module.id == "planning" {
+                NavigationLink { CompassPlanningView() } label: { Label("Open task and goal planner", systemImage: "checklist") }
+                Text("Manage dated tasks, priorities, goals and completion locally.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if module.id == "money" {
+                NavigationLink { CompassMoneyView() } label: { Label("Open budget and ledger", systemImage: "chart.pie") }
+                Text("Track income, expenses and category targets locally. No bank connection.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if module.id == "chat" {
+                NavigationLink { CompassLocalChatView() } label: { Label("Open local conversation history", systemImage: "bubble.left.and.bubble.right") }
+                Text("Save and search-free browse local conversation notes. AI responses require a separate provider.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if module.id == "research" {
+                NavigationLink { CompassResearchView() } label: { Label("Open saved research library", systemImage: "books.vertical") }
+                Text("Save citations and notes locally. Live web retrieval is not included.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if module.id == "agents" {
+                NavigationLink { CompassAgentsView() } label: { Label("Open mission board", systemImage: "list.bullet.clipboard") }
+                Text("Create and review mission drafts. No background agent execution is claimed.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if module.id == "tools" {
+                NavigationLink { CompassToolsView() } label: { Label("Open offline calculators", systemImage: "function") }
+            }
+            if module.id == "system" {
+                NavigationLink { CompassSystemView() } label: { Label("Open app preferences", systemImage: "slider.horizontal.3") }
+            }
+            if module.id == "security" {
+                NavigationLink { CompassSecurityView() } label: { Label("Open device security checks", systemImage: "lock.shield") }
+            }
+
             if module.id == "communications" {
                 Section("Apple Calendar") {
                     NavigationLink {
