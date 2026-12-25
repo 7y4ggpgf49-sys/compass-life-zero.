@@ -80,6 +80,7 @@ targets:
     platform: watchOS
     sources:
       - CompassWatch/CompassWatchApp.swift
+      - CompassWatch/CompassWatchQuickCaptureIntent.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2.watchkitapp
