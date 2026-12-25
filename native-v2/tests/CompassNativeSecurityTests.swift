@@ -88,4 +88,72 @@ final class CompassNativeSecurityTests: XCTestCase {
         XCTAssertEqual(note.revisionHistory.last, "revision-14")
     }
 
+    func testPlanningEngineRejectsDependencyCycles() {
+        let a = UUID(), b = UUID()
+        XCTAssertThrowsError(try CompassPlanningEngine.validate(nodes: [
+            CompassPlanningNode(id: a, prerequisiteID: b, isComplete: false),
+            CompassPlanningNode(id: b, prerequisiteID: a, isComplete: false)
+        ])) { error in
+            XCTAssertEqual(error as? CompassPlanningEngine.ValidationError, .dependencyCycle)
+        }
+    }
+
+    func testPlanningEngineRecoversBoundedRecurringOccurrences() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let start = ISO8601DateFormatter().date(from: "2026-01-01T00:00:00Z")!
+        let cutoff = ISO8601DateFormatter().date(from: "2026-01-05T00:00:00Z")!
+        let dates = CompassPlanningEngine.recoverOccurrences(due: start, frequency: "Daily",
+                                                               through: cutoff, calendar: calendar)
+        XCTAssertEqual(dates.count, 4)
+    }
+
+    func testMilestoneStateAndDependencyBlock() {
+        let prerequisite = UUID(), task = UUID()
+        let nodes = [
+            CompassPlanningNode(id: prerequisite, prerequisiteID: nil, isComplete: false),
+            CompassPlanningNode(id: task, prerequisiteID: prerequisite, isComplete: false)
+        ]
+        XCTAssertTrue(CompassPlanningEngine.isBlocked(nodes[1], nodes: nodes))
+        XCTAssertEqual(CompassPlanningEngine.milestoneState(target: .distantPast, completed: false), "Overdue")
+        XCTAssertEqual(CompassPlanningEngine.milestoneState(target: .distantPast, completed: true), "Complete")
+    }
+
+    func testFinancialReconciliationAndForecast() {
+        let date = ISO8601DateFormatter().date(from: "2026-12-01T12:00:00Z")!
+        let first = CompassFinancialTransaction(date: date, title: "Coffee Shop", amount: 4.50,
+                                                account: "Checking", externalID: "txn-1")
+        let duplicate = CompassFinancialTransaction(date: date, title: " coffee   shop ", amount: 4.50,
+                                                    account: "Checking", externalID: "txn-2")
+        XCTAssertEqual(CompassFinancialReconciliation.classify([first, duplicate], existing: [first]),
+                       [.duplicate, .duplicate])
+        XCTAssertEqual(CompassFinancialReconciliation.projectedMonthEnd(spent: 100, elapsedDays: 10, totalDays: 30), 300)
+    }
+
+    func testHealthAnalyticsIgnoresMissingAndInvalidValues() {
+        let points = [
+            CompassHealthMetricPoint(date: .now, value: 100),
+            CompassHealthMetricPoint(date: .now, value: nil),
+            CompassHealthMetricPoint(date: .now, value: .nan),
+            CompassHealthMetricPoint(date: .now, value: 200)
+        ]
+        let result = CompassHealthAnalytics.summarize(points, target: 150)
+        XCTAssertEqual(result.average, 150)
+        XCTAssertEqual(result.best, 200)
+        XCTAssertEqual(result.daysMeetingTarget, 1)
+        XCTAssertEqual(result.recordedDays, 2)
+        XCTAssertEqual(result.completionRate, 0.5)
+    }
+
+    func testOfflineQueueBackoffAndSyncConflictPolicy() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let operation = CompassQueuedOperation(resourceKey: "calendar:event:1", payload: Data([1]))
+        let retry = CompassOfflineQueuePolicy.scheduleRetry(operation, error: "temporary", at: now)
+        XCTAssertEqual(retry.attempts, 1)
+        XCTAssertEqual(retry.nextAttemptAt, now.addingTimeInterval(5))
+        XCTAssertEqual(CompassOfflineQueuePolicy.due([retry], at: now).count, 0)
+        XCTAssertEqual(CompassSyncConflictResolver.resolve(localUpdated: now, remoteUpdated: now.addingTimeInterval(1),
+                                                            localHasUnsyncedChanges: true), .needsUserReview)
+    }
+
 }
