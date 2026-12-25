@@ -198,9 +198,18 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
 }
 
 extension CompassWatchBridge: HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate {
-    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState, from fromState: HKWorkoutSessionState, date: Date) {}
-    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {}
-    nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {}
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState, from fromState: HKWorkoutSessionState, date: Date) {
+        Task { @MainActor [weak self] in self?.workoutRunning = toState == .running }
+    }
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
+        Task { @MainActor [weak self] in
+            self?.status = "Workout session failed. Check Health permissions."
+            self?.workoutRunning = false
+        }
+    }
+    nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
+        Task { @MainActor [weak self] in self?.updateHeartRate() }
+    }
     nonisolated func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
 }
 
@@ -263,8 +272,10 @@ struct CompassWatchHome: View {
                 }
             }
             if let restEndsAt {
-                Text("Rest: \(max(0, Int(restEndsAt.timeIntervalSinceNow))) sec")
-                    .font(.title3.monospacedDigit())
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text("Rest: \(max(0, Int(restEndsAt.timeIntervalSince(context.date)))) sec")
+                        .font(.title3.monospacedDigit())
+                }
             }
             Button("Start 60 sec rest") { restEndsAt = Date().addingTimeInterval(60) }
                 .font(.caption)
@@ -299,8 +310,9 @@ struct CompassWatchHome: View {
     private var progressPage: some View {
         VStack(spacing: 8) {
             Label("Daily Progress", systemImage: "chart.bar").font(.headline)
-            Text("Activity summaries will appear here after HealthKit authorization.")
-                .font(.caption).multilineTextAlignment(.center)
+            Text("\(bridge.steps.formatted()) steps").font(.title3.bold())
+            Text("\(bridge.activeCalories.formatted()) active kcal").font(.caption)
+            Button("Refresh Health data") { Task { await bridge.refreshActivity() } }
             Text(bridge.status).font(.caption2).foregroundStyle(.secondary)
         }.padding()
     }
