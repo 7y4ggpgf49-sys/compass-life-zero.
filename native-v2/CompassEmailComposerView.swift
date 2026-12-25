@@ -55,7 +55,7 @@ struct CompassEmailComposerView: View {
                         Text(draft.updatedAt, style: .date).font(.caption2).foregroundStyle(.tertiary)
                     }
                     .swipeActions {
-                        Button("Delete", role: .destructive) { context.delete(draft) }
+                        Button("Delete", role: .destructive) { try? CompassDeletionService.delete([draft], from: context) }
                     }
                 }
             }
