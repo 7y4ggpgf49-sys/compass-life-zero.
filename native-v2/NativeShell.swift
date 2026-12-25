@@ -295,6 +295,13 @@ struct CompassModuleView: View {
                         Label("Create and review email drafts", systemImage: "envelope")
                     }
                 }
+                Section("Text messages") {
+                    NavigationLink {
+                        CompassTextMessageComposerView()
+                    } label: {
+                        Label("Create and review text drafts", systemImage: "message")
+                    }
+                }
                 Section("Contacts") {
                     NavigationLink {
                         CompassContactsView()
