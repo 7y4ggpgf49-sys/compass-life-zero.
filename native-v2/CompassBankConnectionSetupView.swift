@@ -6,7 +6,7 @@ private enum CompassBankCredentialStore {
     private static let service = "com.compasslifezero.nativev2.bank"
     private static let account = "backend-owner-token"
     static func read() throws -> String {
-        let query: [String: Any] = [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:service,kSecAttrAccount as String:account,kSecReturnData as String:true,kSecMatchLimit as String:kSecMatchLimitOne]
+        let query: [String: Any] = [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:service,kSecAttrAccount as String:account,kSecAttrSynchronizable as String:kCFBooleanFalse as Any,kSecReturnData as String:true,kSecMatchLimit as String:kSecMatchLimitOne]
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         guard status == errSecSuccess, let data = result as? Data, let value = String(data:data,encoding:.utf8), !value.isEmpty else { throw CompassIntegrationError.invalidConfiguration }
@@ -32,7 +32,7 @@ private enum CompassBankCredentialStore {
         } else if status != errSecSuccess { throw CompassIntegrationError.invalidConfiguration }
     }
     static func clear() {
-        SecItemDelete([kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:service,kSecAttrAccount as String:account] as CFDictionary)
+        SecItemDelete([kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:service,kSecAttrAccount as String:account,kSecAttrSynchronizable as String:kCFBooleanFalse as Any] as CFDictionary)
     }
     static var isConfigured:Bool { (try? read()) != nil }
 }
