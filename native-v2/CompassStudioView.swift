@@ -6,6 +6,8 @@ struct CompassRTFDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.rtf] }
     let data: Data
 
+    init(data: Data) { self.data = data }
+
     init(text: String) throws {
         let attributed = NSAttributedString(string: text)
         data = try attributed.data(
@@ -38,7 +40,7 @@ struct CompassStudioView: View {
     @State private var importing = false
     @State private var exporting = false
     @State private var exportingRTF = false
-    @State private var exportRTFDocument = try! CompassRTFDocument(text: "")
+    @State private var exportRTFDocument = CompassRTFDocument(data: Data())
     @State private var showingPreview = false
     @State private var findText = ""
     @State private var replaceText = ""
