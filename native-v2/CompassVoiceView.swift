@@ -12,6 +12,22 @@ final class CompassSpeechController: ObservableObject {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private let recognizer = SFSpeechRecognizer(locale: Locale.current)
+    private var interruptionObserver: NSObjectProtocol?
+    private var routeObserver: NSObjectProtocol?
+    private var shouldResumeAfterInterruption = false
+
+    init() {
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(), queue: .main
+        ) { [weak self] notification in
+            Task { @MainActor in self?.handleInterruption(notification) }
+        }
+        routeObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification, object: AVAudioSession.sharedInstance(), queue: .main
+        ) { [weak self] notification in
+            Task { @MainActor in self?.handleRouteChange(notification) }
+        }
+    }
 
     func start() async {
         guard !isListening else { return }
@@ -45,7 +61,7 @@ final class CompassSpeechController: ObservableObject {
     }
 
     private func startEngine(using recognizer: SFSpeechRecognizer) throws {
-        stop()
+        tearDownAudioSession()
         let audioSession = AVAudioSession.sharedInstance()
         try audioSession.setCategory(.record, mode: .measurement, options: [.duckOthers])
         try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
@@ -73,6 +89,12 @@ final class CompassSpeechController: ObservableObject {
     }
 
     func stop() {
+        shouldResumeAfterInterruption = false
+        tearDownAudioSession()
+        status = "Listening stopped."
+    }
+
+    private func tearDownAudioSession() {
         if engine.isRunning { engine.stop() }
         engine.inputNode.removeTap(onBus: 0)
         request?.endAudio()
@@ -81,6 +103,58 @@ final class CompassSpeechController: ObservableObject {
         request = nil
         isListening = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    private func handleInterruption(_ notification: Notification) {
+        guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+        switch type {
+        case .began:
+            shouldResumeAfterInterruption = isListening
+            if shouldResumeAfterInterruption {
+                tearDownAudioSession()
+                status = "Audio interrupted. Waiting to resume."
+            }
+        case .ended:
+            let rawOptions = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            let options = AVAudioSession.InterruptionOptions(rawValue: rawOptions)
+            guard shouldResumeAfterInterruption, options.contains(.shouldResume) else {
+                shouldResumeAfterInterruption = false
+                status = "Audio interruption ended. Tap Start to listen again."
+                return
+            }
+            shouldResumeAfterInterruption = false
+            recoverAudioSession(message: "Listening resumed after interruption.")
+        @unknown default:
+            shouldResumeAfterInterruption = false
+        }
+    }
+
+    private func handleRouteChange(_ notification: Notification) {
+        guard isListening,
+              let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+              let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
+        switch reason {
+        case .newDeviceAvailable, .oldDeviceUnavailable, .override, .categoryChange:
+            tearDownAudioSession()
+            recoverAudioSession(message: "Audio route changed. Listening resumed on the active route.")
+        default:
+            break
+        }
+    }
+
+    private func recoverAudioSession(message: String) {
+        guard let recognizer, recognizer.isAvailable else {
+            status = "Audio route changed, but speech recognition is unavailable. Tap Start to retry."
+            return
+        }
+        do {
+            try startEngine(using: recognizer)
+            status = message
+        } catch {
+            tearDownAudioSession()
+            status = "Could not restore the audio session. Tap Start to retry."
+        }
     }
 
     func speak() {
