@@ -132,7 +132,7 @@ final class CompassReminderService: ObservableObject {
         pendingCount = requests.filter { $0.identifier.hasPrefix("compass.local.") }.count
     }
 
-    func schedule(title: String, at date: Date) async {
+    func schedule(title: String, at date: Date, repeatMode: String) async {
         guard date > .now else { status = "Choose a future time."; return }
         do {
             let center = UNUserNotificationCenter.current()
@@ -142,8 +142,19 @@ final class CompassReminderService: ObservableObject {
             content.title = "Compass reminder"
             content.body = String(title.prefix(180))
             content.sound = .default
-            let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
-            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+            var components: DateComponents
+            let repeats = repeatMode != "Never"
+            switch repeatMode {
+            case "Daily":
+                components = Calendar.current.dateComponents([.hour, .minute], from: date)
+            case "Weekly":
+                components = Calendar.current.dateComponents([.weekday, .hour, .minute], from: date)
+            case "Monthly":
+                components = Calendar.current.dateComponents([.day, .hour, .minute], from: date)
+            default:
+                components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+            }
+            let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: repeats)
             let request = UNNotificationRequest(identifier: "compass.local." + UUID().uuidString, content: content, trigger: trigger)
             try await center.add(request)
             status = "Reminder scheduled for \(date.formatted(date: .abbreviated, time: .shortened))."
@@ -168,14 +179,18 @@ struct CompassReminderView: View {
     @StateObject private var service = CompassReminderService()
     @State private var title = ""
     @State private var date = Date().addingTimeInterval(3600)
+    @State private var repeatMode = "Never"
 
     var body: some View {
         Form {
             Section("New reminder") {
                 TextField("Reminder title", text: $title)
                 DatePicker("Date and time", selection: $date, in: Date()...)
+                Picker("Repeat", selection: $repeatMode) {
+                    ForEach(["Never", "Daily", "Weekly", "Monthly"], id: \.self) { Text($0) }
+                }
                 Button("Schedule reminder") {
-                    Task { await service.schedule(title: title.trimmingCharacters(in: .whitespacesAndNewlines), at: date) }
+                    Task { await service.schedule(title: title.trimmingCharacters(in: .whitespacesAndNewlines), at: date, repeatMode: repeatMode) }
                 }
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -188,7 +203,7 @@ struct CompassReminderView: View {
                 }
             }
             Section {
-                Text("Reminders are stored by iOS on this device. Delivery depends on notification permission and iOS settings. They do not run remote agents or synchronize to the web app.")
+                Text("One-time and repeating reminders are scheduled by iOS on this device. Daily, weekly and monthly repeats use the selected local time. Delivery depends on notification permission and iOS settings. They do not run remote agents or synchronize to the web app.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
