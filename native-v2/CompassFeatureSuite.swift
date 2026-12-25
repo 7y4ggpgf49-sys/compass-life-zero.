@@ -310,40 +310,96 @@ struct CompassResearchView: View {
     @State private var title = ""
     @State private var url = ""
     @State private var notes = ""
-    private var sources: [CompassEntry] { all.filter { $0.moduleID == "research" }.sorted { $0.updatedAt > $1.updatedAt } }
+    @State private var status = "Sources stay local unless you explicitly fetch a public HTTPS page."
+    @State private var fetching = false
+
+    private var sources: [CompassEntry] {
+        all.filter { $0.moduleID == "research" }.sorted { $0.updatedAt > $1.updatedAt }
+    }
+
     var body: some View {
         List {
-            Section("Save a source") {
+            Section("Capture a source") {
                 TextField("Source title", text: $title)
-                TextField("HTTPS URL or citation", text: $url).textInputAutocapitalization(.never).keyboardType(.URL)
-                TextField("Evidence notes", text: $notes, axis: .vertical).lineLimit(2...5)
-                Button("Save source locally") { save() }.disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                TextField("Public HTTPS URL", text: $url)
+                    .textInputAutocapitalization(.never)
+                    .keyboardType(.URL)
+                    .autocorrectionDisabled()
+                TextField("Your evidence notes", text: $notes, axis: .vertical).lineLimit(2...5)
+                Button {
+                    Task { await fetchSource() }
+                } label: {
+                    if fetching {
+                        Label("Fetching page…", systemImage: "hourglass")
+                    } else {
+                        Label("Fetch public page details", systemImage: "arrow.down.doc")
+                    }
+                }
+                .disabled(fetching || url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Save notes without fetching") { saveManual() }
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Text(status).font(.footnote).foregroundStyle(.secondary)
             }
             Section("Research library") {
+                if sources.isEmpty {
+                    ContentUnavailableView("No saved sources", systemImage: "books.vertical",
+                                           description: Text("Save a citation or fetch a public page to begin your research library."))
+                }
                 ForEach(sources) { source in
-                    VStack(alignment: .leading, spacing: 5) {
+                    VStack(alignment: .leading, spacing: 6) {
                         Text(source.title).font(.headline)
-                        if !source.details.isEmpty { Text(source.details).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled) }
+                        if !source.details.isEmpty {
+                            Text(source.details).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
+                        }
                         Text(source.category).font(.caption).foregroundStyle(.tertiary)
                     }
                     .swipeActions { Button("Delete", role: .destructive) { context.delete(source) } }
                 }
             }
-            Section {
-                Text("Saved-source library only. This screen does not browse the internet or claim to verify a source.")
+            Section("Research limits") {
+                Text("Fetch accepts public HTTPS web pages only. It saves a local text snapshot and does not certify accuracy, authorship or source trustworthiness. Some sites block automated requests or render content with JavaScript.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Research")
     }
-    private func save() {
-        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty else { return }
-        context.insert(CompassEntry(moduleID: "research", title: t, details: [url,notes].filter { !$0.isEmpty }.joined(separator: "\n\n"), category: "Saved source"))
-        title = ""; url = ""; notes = ""
+
+    @MainActor
+    private func fetchSource() async {
+        guard !fetching else { return }
+        fetching = true
+        defer { fetching = false }
+        do {
+            let page = try await CompassResearchFetcher.fetch(url)
+            let sourceTitle = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? page.title : title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let details = [
+                "URL: \(page.url.absoluteString)",
+                page.description.isEmpty ? "" : "Description: \(page.description)",
+                page.excerpt.isEmpty ? "" : "Page text: \(page.excerpt)",
+                notes.isEmpty ? "" : "Research notes: \(notes)"
+            ].filter { !$0.isEmpty }.joined(separator: "\n\n")
+            context.insert(CompassEntry(moduleID: "research", title: sourceTitle, details: details, category: "Fetched snapshot"))
+            title = ""
+            url = ""
+            notes = ""
+            status = "Page details saved locally. Verify claims against the original source."
+        } catch {
+            status = "Fetch failed. Check the public HTTPS address, connection and site access rules."
+        }
+    }
+
+    private func saveManual() {
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanTitle.isEmpty else { return }
+        let details = [url, notes].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }.joined(separator: "\n\n")
+        context.insert(CompassEntry(moduleID: "research", title: cleanTitle, details: details, category: "Saved citation"))
+        title = ""
+        url = ""
+        notes = ""
+        status = "Citation saved locally."
     }
 }
-
 struct CompassAgentsView: View {
     @Environment(\.modelContext) private var context
     @Query private var all: [CompassEntry]
