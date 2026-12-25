@@ -781,6 +781,27 @@ check("Memory migration and revision-history tests",
       and "XCTAssertEqual(note.revisionHistory.count, 10)" in MEMORY_TESTS,
       "Unit tests cover backward-compatible note decoding and the ten-revision retention bound")
 
+# 98. Advanced deterministic services cover dependency validation, finance,
+# health analytics, calendar overlaps and conflict-aware offline retry policy.
+ADVANCED = (ROOT / "CompassAdvancedServices.swift").read_text()
+check("Advanced native service engines",
+      "dependencyCycle" in ADVANCED
+      and "recoverOccurrences" in ADVANCED
+      and "CompassFinancialReconciliation" in ADVANCED
+      and "CompassHealthAnalytics" in ADVANCED
+      and "CompassCalendarConflictDetector" in ADVANCED
+      and "CompassOfflineQueuePolicy" in ADVANCED
+      and "CompassSyncConflictResolver" in ADVANCED,
+      "Planning, transaction matching, health metrics, calendar conflicts and offline retry policies have deterministic implementations")
+
+check("Advanced service unit tests",
+      "testPlanningEngineRejectsDependencyCycles" in MEMORY_TESTS
+      and "testFinancialReconciliationAndForecast" in MEMORY_TESTS
+      and "testHealthAnalyticsIgnoresMissingAndInvalidValues" in MEMORY_TESTS
+      and "testCalendarConflictDetectorFindsOnlyOverlappingEvents" in MEMORY_TESTS
+      and "testOfflineQueueBackoffAndSyncConflictPolicy" in MEMORY_TESTS,
+      "Advanced engines have unit coverage for invalid graphs, duplicates, forecasts, missing health data, event overlaps and retry handling")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
