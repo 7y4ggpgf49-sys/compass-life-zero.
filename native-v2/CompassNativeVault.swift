@@ -171,7 +171,7 @@ struct CompassNativeNotesView: View {
         .sorted { lhs, rhs in
             lhs.1 == rhs.1 ? lhs.0.created > rhs.0.created : lhs.1 > rhs.1
         }
-        .map(\\.0)
+        .map { $0.0 }
     }
     var body: some View {
         Section("Native encrypted notes") {
