@@ -205,9 +205,14 @@ struct CompassCommandCenterView: View {
             status = "Use a title between 1 and 200 characters."
             return
         }
-        // SwiftData context is supplied by the environment in the dedicated form below.
+        modelContext.insert(CompassEntry(moduleID: quickModule, title: title, details: details, category: "Quick capture"))
+        do {
+            try modelContext.save()
+            status = "Quick capture saved locally."
+        } catch {
+            status = "Could not save the record. Try again."
+        }
         showingQuickAdd = false
-        status = "Quick capture saved."
         quickTitle = ""
         quickDetails = ""
     }
