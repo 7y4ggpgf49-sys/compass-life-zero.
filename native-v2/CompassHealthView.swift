@@ -1,6 +1,7 @@
 import SwiftUI
 import HealthKit
 import Charts
+import SwiftData
 
 struct CompassHealthDay: Identifiable {
     let date: Date
@@ -79,8 +80,18 @@ final class CompassHealthReader: ObservableObject {
 }
 
 struct CompassHealthView: View {
+    @Environment(\.modelContext) private var context
+    @Query private var all: [CompassEntry]
+    @AppStorage("compass.health.stepTarget") private var stepTarget = 8000
+    @AppStorage("compass.health.exerciseTarget") private var exerciseTarget = 30
+    @AppStorage("compass.health.proteinTarget") private var proteinTarget = 160
     @StateObject private var reader = CompassHealthReader()
     @State private var rangeDays = 7
+    @State private var workoutName = ""
+    @State private var workoutMinutes = "30"
+    @State private var mealName = ""
+    @State private var mealProtein = "25"
+    @State private var mealCalories = ""
 
     private func average(_ values: [Double?]) -> String {
         let present = values.compactMap { $0 }
@@ -108,6 +119,34 @@ struct CompassHealthView: View {
                     Label(reader.loading ? "Reading Apple Health…" : "Allow and refresh Health data", systemImage: "heart.text.square")
                 }
                 .disabled(reader.loading)
+            }
+            Section("Daily targets") {
+                Stepper("Steps: \(stepTarget.formatted())", value: $stepTarget, in: 1000...30000, step: 500)
+                Stepper("Exercise minutes: \(exerciseTarget)", value: $exerciseTarget, in: 5...180, step: 5)
+                Stepper("Protein grams: \(proteinTarget)", value: $proteinTarget, in: 20...300, step: 5)
+                Text("Targets are saved on this iPhone. Protein is based on meals you manually log below.")
+                    .font(.caption).foregroundStyle(.secondary)
+                LabeledContent("Today's logged protein", value: "\(Int(todayProtein)) / \(proteinTarget) g")
+                ProgressView(value: min(1, todayProtein / Double(max(1, proteinTarget))))
+            }
+            Section("Log workout") {
+                TextField("Workout name", text: $workoutName)
+                TextField("Minutes", text: $workoutMinutes).keyboardType(.numberPad)
+                Button("Save workout") { saveWorkout() }
+                    .disabled(workoutName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedWorkoutMinutes == nil)
+                ForEach(workouts.prefix(5)) { item in
+                    LabeledContent(item.title, value: "\(Int(item.amount ?? 0)) min")
+                }
+            }
+            Section("Nutrition log") {
+                TextField("Meal or food", text: $mealName)
+                TextField("Protein grams", text: $mealProtein).keyboardType(.decimalPad)
+                TextField("Calories (optional)", text: $mealCalories).keyboardType(.numberPad)
+                Button("Save meal") { saveMeal() }
+                    .disabled(mealName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedMealProtein == nil)
+                ForEach(meals.prefix(5)) { item in
+                    LabeledContent(item.title, value: "\(Int(item.amount ?? 0)) g protein")
+                }
             }
             if !reader.days.isEmpty {
                 Section("Period averages") {
@@ -167,6 +206,48 @@ struct CompassHealthView: View {
             }
         }
         .navigationTitle("Health")
+    }
+
+    private var workouts: [CompassEntry] {
+        all.filter { $0.moduleID == "health" && $0.category == "Workout" }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+    private var meals: [CompassEntry] {
+        all.filter { $0.moduleID == "health" && $0.category == "Meal" }
+            .sorted { $0.createdAt > $1.createdAt }
+    }
+    private var todayProtein: Double {
+        let start = Calendar.current.startOfDay(for: .now)
+        return meals.filter { $0.createdAt >= start }.compactMap(\.amount).reduce(0, +)
+    }
+    private var parsedWorkoutMinutes: Double? {
+        guard let value = Double(workoutMinutes), value.isFinite, value > 0, value <= 1440 else { return nil }
+        return value
+    }
+    private var parsedMealProtein: Double? {
+        guard let value = Double(mealProtein), value.isFinite, value >= 0, value <= 500 else { return nil }
+        return value
+    }
+    private func saveWorkout() {
+        guard let minutes = parsedWorkoutMinutes else { return }
+        let name = workoutName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.count <= 120 else { return }
+        context.insert(CompassEntry(moduleID: "health", title: name, details: "Manual workout log",
+                                    category: "Workout", amount: minutes))
+        workoutName = ""
+        workoutMinutes = "30"
+    }
+    private func saveMeal() {
+        guard let protein = parsedMealProtein else { return }
+        let name = mealName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.count <= 160 else { return }
+        let calories = Int(mealCalories).flatMap { (0...10000).contains($0) ? $0 : nil }
+        let details = calories.map { "Calories: \($0)" } ?? "Calories not recorded"
+        context.insert(CompassEntry(moduleID: "health", title: name, details: details,
+                                    category: "Meal", amount: protein))
+        mealName = ""
+        mealProtein = "25"
+        mealCalories = ""
     }
 
     private var healthCSV: String {
