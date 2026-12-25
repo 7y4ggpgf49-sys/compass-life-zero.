@@ -111,9 +111,9 @@ struct CompassHealthView: View {
             }
             if !reader.days.isEmpty {
                 Section("Period averages") {
-                    LabeledContent("Average steps", value: average(reader.days.map(\\.steps)))
-                    LabeledContent("Average active energy", value: average(reader.days.map(\\.activeEnergy)) + " kcal")
-                    LabeledContent("Average exercise", value: average(reader.days.map(\\.exerciseMinutes)) + " min")
+                    LabeledContent("Average steps", value: average(reader.days.map(\.steps)))
+                    LabeledContent("Average active energy", value: average(reader.days.map(\.activeEnergy)) + " kcal")
+                    LabeledContent("Average exercise", value: average(reader.days.map(\.exerciseMinutes)) + " min")
                     if let bestStepsDay {
                         LabeledContent("Highest step day", value: bestStepsDay.date.formatted(date: .abbreviated, time: .omitted))
                         LabeledContent("Best step count", value: Int(bestStepsDay.steps ?? 0).formatted())
