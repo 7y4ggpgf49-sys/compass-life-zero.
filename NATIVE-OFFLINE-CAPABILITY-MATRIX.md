@@ -9,8 +9,8 @@ This matrix describes the current native-v2 branch. A native screen or local rec
 | Health | Read-only seven-day HealthKit steps, active energy and exercise metrics after permission | Trends, device validation, historical import and full wellness workflows |
 | Studio | Local PDF text extraction and TXT export, plus local project notes | Scanned-PDF OCR, DOCX/XLSX workflows, image tools, rich editing and sharing |
 | System | Workspace shell | Full settings, diagnostics, release checks and native permission controls |
-| Chat | Local conversation-note history | Full conversation engine, history migration, approved actions, voice and attachments |
-| Agents | Local mission draft and review board | Specialist execution, dependency graph, retries, worker handoffs and job history |
+| Chat | Native conversation UI, local message history, optional OpenAI-compatible replies with per-message approval and no automatic history/context attachment | Full legacy history migration, tool/action routing, attachments and robust streaming/cancellation |
+| Agents | Local step-based mission checklists, explicit start, persisted progress, completion and reset | Specialist agent execution, dependency graph, retries, worker handoffs and job history |
 | Tools | Offline arithmetic and distance calculators | Additional calculators, scanners and approved workflow actions |
 | Memory | Separate device-only AES-GCM encrypted notes vault gated by Face ID or device passcode | Existing web-vault compatibility, full memory search/retrieval, correction history and secure migration |
 | Research | Local saved-source library with citation and evidence notes | Live web retrieval, automated evidence checking and report generation |
@@ -30,7 +30,7 @@ This matrix describes the current native-v2 branch. A native screen or local rec
 - Money records accept an optional numeric amount.
 - Clear offline state for AI, Voice and Cloud & Sync. The app does not silently attempt network calls.
 - Native HealthKit, EventKit, PDFKit, CryptoKit, Keychain and LocalAuthentication feature screens.
-- Native task/goal planning with recurring task generation, money ledger/budgets/bills, spending-by-category and six-month cash-flow charts, local chat notes, saved research sources, agent mission drafts, offline calculators, preferences and device-authentication checks.
+- Native task/goal planning with recurring task generation, money ledger/budgets/bills, spending-by-category and six-month cash-flow charts, native Chat with explicit online prompt approval, saved research sources, step-based agent mission checklists, offline calculators, preferences and device-authentication checks.
 - Local importer for the old encrypted browser-vault backup format. Supported legacy collections: tasks, goals, bills, logs, chat and settings. Unsupported web-only module data and credentials remain outside the migration.
 - Optional OpenAI-compatible HTTPS provider for AI, with Keychain-held credentials and a separate confirmation for each prompt. No conversation history or memory is sent automatically.
 - No WKWebView is included in the native-v2 target.
