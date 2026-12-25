@@ -12,12 +12,36 @@ struct CompassPlanningView: View {
     @State private var priority = "Normal"
     @State private var recurrence = "Never"
     @State private var goalMode = false
+    @State private var searchText = ""
+    @State private var statusFilter = "Open"
+    @State private var editingTask: CompassEntry?
 
     private var tasks: [CompassEntry] {
-        all.filter { $0.moduleID == "planning" && $0.category != "Goal" }.sorted { $0.updatedAt > $1.updatedAt }
+        all.filter { $0.moduleID == "planning" && $0.category != "Goal" }
+            .sorted { taskDate($0) < taskDate($1) }
     }
-    private var goals: [CompassEntry] { all.filter { $0.moduleID == "planning" && $0.category == "Goal" } }
+    private var visibleTasks: [CompassEntry] {
+        tasks.filter { entry in
+            let matchesStatus = statusFilter == "All" ||
+                (statusFilter == "Open" && !entry.isComplete) ||
+                (statusFilter == "Done" && entry.isComplete)
+            let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let matchesSearch = query.isEmpty || entry.title.localizedCaseInsensitiveContains(query) ||
+                entry.details.localizedCaseInsensitiveContains(query)
+            return matchesStatus && matchesSearch
+        }
+    }
+    private var goals: [CompassEntry] {
+        all.filter { $0.moduleID == "planning" && $0.category == "Goal" }.sorted { $0.updatedAt > $1.updatedAt }
+    }
     private var done: Int { tasks.filter(\.isComplete).count }
+    private var overdue: Int {
+        tasks.filter { !$0.isComplete && Calendar.current.startOfDay(for: taskDate($0)) < Calendar.current.startOfDay(for: .now) }.count
+    }
+    private var completedThisWeek: Int {
+        let weekAgo = Calendar.current.date(byAdding: .day, value: -7, to: .now) ?? .distantPast
+        return tasks.filter { $0.isComplete && $0.updatedAt >= weekAgo }.count
+    }
 
     var body: some View {
         List {
@@ -28,6 +52,13 @@ struct CompassPlanningView: View {
                     Text("\(done) of \(tasks.count) complete").foregroundStyle(.secondary)
                 }
                 ProgressView(value: tasks.isEmpty ? 0 : Double(done) / Double(tasks.count))
+                HStack {
+                    Label("\(overdue) overdue", systemImage: "exclamationmark.circle")
+                        .foregroundStyle(overdue > 0 ? .red : .secondary)
+                    Spacer()
+                    Label("\(completedThisWeek) completed in 7 days", systemImage: "checkmark.circle")
+                        .foregroundStyle(.secondary)
+                }.font(.caption)
             }
             Section("Create") {
                 Picker("Type", selection: $goalMode) {
@@ -51,7 +82,7 @@ struct CompassPlanningView: View {
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             Section("Goals") {
-                if goals.isEmpty { Text("No goals yet. Add one above.") .foregroundStyle(.secondary) }
+                if goals.isEmpty { Text("No goals yet. Add one above.").foregroundStyle(.secondary) }
                 ForEach(goals) { entry in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(entry.title).font(.headline)
@@ -60,48 +91,134 @@ struct CompassPlanningView: View {
                     .swipeActions { Button("Delete", role: .destructive) { context.delete(entry) } }
                 }
             }
-            Section("Tasks") {
-                if tasks.isEmpty { Text("Your task list is empty.") .foregroundStyle(.secondary) }
-                ForEach(tasks) { entry in
-                    HStack(alignment: .top) {
-                        Button {
-                            entry.isComplete.toggle()
-                            entry.updatedAt = .now
-                            if entry.isComplete {
-                                let parts = entry.category.components(separatedBy: "|")
-                                if parts.count == 3, parts[2] != "Never",
-                                   let date = ISO8601DateFormatter().date(from: parts[1]) {
-                                    let unit: Calendar.Component = parts[2] == "Daily" ? .day : (parts[2] == "Weekly" ? .weekOfYear : .month)
-                                    if let next = Calendar.current.date(byAdding: unit, value: 1, to: date) {
-                                        let nextCategory = "Task|\(ISO8601DateFormatter().string(from: next))|\(parts[2])"
-                                        context.insert(CompassEntry(moduleID: "planning", title: entry.title, details: entry.details, category: nextCategory))
-                                    }
-                                }
-                            }
-                        } label: {
+            Section("Task list") {
+                TextField("Search tasks", text: $searchText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Picker("Show", selection: $statusFilter) {
+                    ForEach(["Open", "Done", "All"], id: \.self) { Text($0) }
+                }.pickerStyle(.segmented)
+                if visibleTasks.isEmpty {
+                    ContentUnavailableView("No matching tasks", systemImage: "checklist",
+                        description: Text("Change the filter or add a task above."))
+                }
+                ForEach(visibleTasks) { entry in
+                    HStack(alignment: .top, spacing: 10) {
+                        Button { toggle(entry) } label: {
                             Image(systemName: entry.isComplete ? "checkmark.circle.fill" : "circle")
                                 .foregroundStyle(entry.isComplete ? .green : .secondary)
                                 .font(.title2)
                         }.buttonStyle(.plain)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(entry.title).strikethrough(entry.isComplete)
-                            Text(entry.category).font(.caption).foregroundStyle(.secondary)
+                            HStack(spacing: 8) {
+                                Text(taskDate(entry).formatted(date: .abbreviated, time: .omitted))
+                                Text(taskPriority(entry))
+                                if taskRecurrence(entry) != "Never" { Text("Repeats \(taskRecurrence(entry).lowercased())") }
+                            }.font(.caption).foregroundStyle(.secondary)
                             if !entry.details.isEmpty { Text(entry.details).font(.caption).foregroundStyle(.secondary) }
+                            if !entry.isComplete && Calendar.current.startOfDay(for: taskDate(entry)) < Calendar.current.startOfDay(for: .now) {
+                                Text("Overdue").font(.caption.weight(.semibold)).foregroundStyle(.red)
+                            }
                         }
+                        Spacer(minLength: 0)
+                        Button { editingTask = entry } label: {
+                            Image(systemName: "pencil").foregroundStyle(.secondary)
+                        }.buttonStyle(.plain).accessibilityLabel("Edit task")
                     }
-                    .swipeActions { Button("Delete", role: .destructive) { context.delete(entry) } }
+                    .swipeActions {
+                        Button("Delete", role: .destructive) { context.delete(entry) }
+                    }
                 }
             }
         }
         .navigationTitle("Planning")
+        .sheet(item: $editingTask) { task in
+            NavigationStack {
+                CompassTaskEditor(entry: task)
+            }
+        }
     }
 
+    private func taskDate(_ entry: CompassEntry) -> Date {
+        let parts = entry.category.components(separatedBy: "|")
+        guard parts.count >= 2, let date = ISO8601DateFormatter().date(from: parts[1]) else { return entry.createdAt }
+        return date
+    }
+    private func taskRecurrence(_ entry: CompassEntry) -> String {
+        let parts = entry.category.components(separatedBy: "|")
+        return parts.count >= 3 ? parts[2] : "Never"
+    }
+    private func taskPriority(_ entry: CompassEntry) -> String {
+        let parts = entry.category.components(separatedBy: "|")
+        return parts.count >= 4 ? parts[3] : "Normal"
+    }
+    private func toggle(_ entry: CompassEntry) {
+        entry.isComplete.toggle()
+        entry.updatedAt = .now
+        if entry.isComplete {
+            let recurrence = taskRecurrence(entry)
+            if recurrence != "Never",
+               let next = Calendar.current.date(byAdding: recurrence == "Daily" ? .day : (recurrence == "Weekly" ? .weekOfYear : .month),
+                                                value: 1, to: taskDate(entry)) {
+                let category = "Task|\(ISO8601DateFormatter().string(from: next))|\(recurrence)|\(taskPriority(entry))"
+                context.insert(CompassEntry(moduleID: "planning", title: entry.title, details: entry.details, category: category))
+            }
+        }
+    }
     private func add() {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
-        let category = goalMode ? "Goal" : "Task|\(ISO8601DateFormatter().string(from: due))|\(recurrence)"
+        let category = goalMode ? "Goal" : "Task|\(ISO8601DateFormatter().string(from: due))|\(recurrence)|\(priority)"
         context.insert(CompassEntry(moduleID: "planning", title: clean, details: detail, category: category))
-        title = ""; detail = ""; goalMode = false; recurrence = "Never"
+        title = ""; detail = ""; goalMode = false; recurrence = "Never"; priority = "Normal"; due = .now
+    }
+}
+
+private struct CompassTaskEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var entry: CompassEntry
+    @State private var title = ""
+    @State private var details = ""
+    @State private var due = Date.now
+    @State private var priority = "Normal"
+    @State private var recurrence = "Never"
+
+    var body: some View {
+        Form {
+            Section("Task") {
+                TextField("Title", text: $title)
+                TextField("Notes", text: $details, axis: .vertical).lineLimit(3...6)
+                DatePicker("Due date", selection: $due, displayedComponents: .date)
+                Picker("Priority", selection: $priority) {
+                    ForEach(["Low", "Normal", "High"], id: \.self) { Text($0) }
+                }
+                Picker("Repeat", selection: $recurrence) {
+                    ForEach(["Never", "Daily", "Weekly", "Monthly"], id: \.self) { Text($0) }
+                }
+            }
+        }
+        .navigationTitle("Edit task")
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    entry.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+                    entry.details = details
+                    entry.category = "Task|\(ISO8601DateFormatter().string(from: due))|\(recurrence)|\(priority)"
+                    entry.updatedAt = .now
+                    dismiss()
+                }.disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .onAppear {
+            title = entry.title
+            details = entry.details
+            let parts = entry.category.components(separatedBy: "|")
+            if parts.count >= 2, let date = ISO8601DateFormatter().date(from: parts[1]) { due = date }
+            if parts.count >= 3, ["Never", "Daily", "Weekly", "Monthly"].contains(parts[2]) { recurrence = parts[2] }
+            if parts.count >= 4, ["Low", "Normal", "High"].contains(parts[3]) { priority = parts[3] }
+        }
     }
 }
 
