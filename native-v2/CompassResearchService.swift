@@ -113,15 +113,21 @@ enum CompassResearchFetcher {
 
     private static func isNonPublicIPv4(_ host: String) -> Bool {
         let pieces = host.split(separator: ".")
-        guard pieces.count == 4, let first = Int(pieces[0]), let second = Int(pieces[1]),
+        guard pieces.count == 4,
+              let first = Int(pieces[0]), let second = Int(pieces[1]),
+              let third = Int(pieces[2]), let fourth = Int(pieces[3]),
               pieces.allSatisfy({ Int($0).map { (0...255).contains($0) } ?? false }) else { return false }
+
         if first == 0 || first == 10 || first == 127 || first >= 224 { return true }
         if first == 172 && (16...31).contains(second) { return true }
         if first == 169 && second == 254 { return true }
-        if first == 192 && (second == 0 || second == 168 || second == 0 || second == 2) { return true }
-        if first == 198 && (second == 18 || second == 19 || second == 51) { return true }
-        if first == 203 && second == 0 { return true }
         if first == 100 && (64...127).contains(second) { return true }
+        if first == 192 && second == 168 { return true }
+        if first == 192 && second == 0 && (third == 0 || third == 2) { return true }
+        if first == 198 && (second == 18 || second == 19) { return true }
+        if first == 198 && second == 51 && third == 100 { return true }
+        if first == 203 && second == 0 && third == 113 { return true }
+        if first == 255 && second == 255 && third == 255 && fourth == 255 { return true }
         return false
     }
 
