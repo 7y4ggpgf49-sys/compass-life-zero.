@@ -1,0 +1,413 @@
+import SwiftUI
+import SwiftData
+
+struct CompassPlanningView: View {
+    @Environment(\.modelContext) private var context
+    @Query private var all: [CompassEntry]
+    @State private var title = ""
+    @State private var detail = ""
+    @State private var due = Date.now
+    @State private var priority = "Normal"
+    @State private var goalMode = false
+
+    private var tasks: [CompassEntry] {
+        all.filter { $0.moduleID == "planning" && $0.category != "Goal" }.sorted { $0.updatedAt > $1.updatedAt }
+    }
+    private var goals: [CompassEntry] { all.filter { $0.moduleID == "planning" && $0.category == "Goal" } }
+    private var done: Int { tasks.filter(\.isComplete).count }
+
+    var body: some View {
+        List {
+            Section {
+                HStack {
+                    Label("Tasks", systemImage: "checklist")
+                    Spacer()
+                    Text("\(done) of \(tasks.count) complete").foregroundStyle(.secondary)
+                }
+                ProgressView(value: tasks.isEmpty ? 0 : Double(done) / Double(tasks.count))
+            }
+            Section("Create") {
+                Picker("Type", selection: $goalMode) {
+                    Text("Task").tag(false)
+                    Text("Goal").tag(true)
+                }.pickerStyle(.segmented)
+                TextField(goalMode ? "Goal title" : "Task title", text: $title)
+                TextField("Notes or next action", text: $detail, axis: .vertical)
+                if !goalMode {
+                    DatePicker("Due date", selection: $due, displayedComponents: .date)
+                    Picker("Priority", selection: $priority) {
+                        Text("Low").tag("Low")
+                        Text("Normal").tag("Normal")
+                        Text("High").tag("High")
+                    }
+                }
+                Button("Save \(goalMode ? "goal" : "task")") { add() }
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            Section("Goals") {
+                if goals.isEmpty { Text("No goals yet. Add one above.") .foregroundStyle(.secondary) }
+                ForEach(goals) { entry in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(entry.title).font(.headline)
+                        if !entry.details.isEmpty { Text(entry.details).font(.caption).foregroundStyle(.secondary) }
+                    }
+                    .swipeActions { Button("Delete", role: .destructive) { context.delete(entry) } }
+                }
+            }
+            Section("Tasks") {
+                if tasks.isEmpty { Text("Your task list is empty.") .foregroundStyle(.secondary) }
+                ForEach(tasks) { entry in
+                    HStack(alignment: .top) {
+                        Button { entry.isComplete.toggle(); entry.updatedAt = .now } label: {
+                            Image(systemName: entry.isComplete ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(entry.isComplete ? .green : .secondary)
+                                .font(.title2)
+                        }.buttonStyle(.plain)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(entry.title).strikethrough(entry.isComplete)
+                            Text(entry.category).font(.caption).foregroundStyle(.secondary)
+                            if !entry.details.isEmpty { Text(entry.details).font(.caption).foregroundStyle(.secondary) }
+                        }
+                    }
+                    .swipeActions { Button("Delete", role: .destructive) { context.delete(entry) } }
+                }
+            }
+        }
+        .navigationTitle("Planning")
+    }
+
+    private func add() {
+        let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        let category = goalMode ? "Goal" : "\(priority) • \(due.formatted(date: .abbreviated, time: .omitted))"
+        context.insert(CompassEntry(moduleID: "planning", title: clean, details: detail, category: category))
+        title = ""; detail = ""; goalMode = false
+    }
+}
+
+struct CompassMoneyView: View {
+    @Environment(\.modelContext) private var context
+    @Query private var all: [CompassEntry]
+    @State private var title = ""
+    @State private var amount = ""
+    @State private var category = "General"
+    @State private var isIncome = false
+    @State private var budgetCategory = ""
+    @State private var budgetAmount = ""
+
+    private var records: [CompassEntry] { all.filter { $0.moduleID == "money" }.sorted { $0.updatedAt > $1.updatedAt } }
+    private var transactions: [CompassEntry] { records.filter { $0.category != "Budget" } }
+    private var budgets: [CompassEntry] { records.filter { $0.category == "Budget" } }
+    private var income: Double { transactions.filter { $0.category == "Income" }.compactMap(\.amount).reduce(0,+) }
+    private var expenses: Double { transactions.filter { $0.category == "Expense" }.compactMap(\.amount).reduce(0,+) }
+    private var currency: String { Locale.current.currency?.identifier ?? "USD" }
+
+    var body: some View {
+        List {
+            Section("Overview") {
+                LabeledContent("Income", value: income.formatted(.currency(code: currency)))
+                LabeledContent("Expenses", value: expenses.formatted(.currency(code: currency)))
+                LabeledContent("Net", value: (income-expenses).formatted(.currency(code: currency)))
+            }
+            Section("Add transaction") {
+                TextField("Description", text: $title)
+                TextField("Amount", text: $amount).keyboardType(.decimalPad)
+                TextField("Category", text: $category)
+                Picker("Type", selection: $isIncome) {
+                    Text("Expense").tag(false)
+                    Text("Income").tag(true)
+                }.pickerStyle(.segmented)
+                Button("Save transaction") { addTransaction() }
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedAmount == nil || (parsedAmount ?? 0) <= 0)
+            }
+            Section("Monthly budget targets") {
+                TextField("Budget category", text: $budgetCategory)
+                TextField("Target amount", text: $budgetAmount).keyboardType(.decimalPad)
+                Button("Save budget target") { addBudget() }
+                    .disabled(budgetCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedBudget == nil || (parsedBudget ?? 0) <= 0)
+                ForEach(budgets) { budget in
+                    let spent = transactions.filter { $0.category == "Expense" && $0.details == "Category: \(budget.title)" }.compactMap(\.amount).reduce(0,+)
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text(budget.title).font(.headline)
+                            Spacer()
+                            Text((budget.amount ?? 0).formatted(.currency(code: currency)))
+                        }
+                        ProgressView(value: budget.amount == 0 ? 0 : min(1, spent / (budget.amount ?? 1)))
+                        Text("Spent \(spent.formatted(.currency(code: currency)))").font(.caption).foregroundStyle(.secondary)
+                    }
+                    .swipeActions { Button("Delete", role: .destructive) { context.delete(budget) } }
+                }
+            }
+            Section("Transactions") {
+                ForEach(transactions) { row in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(row.title)
+                            Text(row.details).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text((row.amount ?? 0).formatted(.currency(code: currency)))
+                            .foregroundStyle(row.category == "Income" ? .green : .primary)
+                    }
+                    .swipeActions { Button("Delete", role: .destructive) { context.delete(row) } }
+                }
+            }
+            Section {
+                Text("Local ledger only. No bank connection, account access, payment or transaction is performed. Budget periods are not yet automatically reset.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Money")
+    }
+
+    private var parsedAmount: Double? { Double(amount.replacingOccurrences(of: ",", with: "")) }
+    private var parsedBudget: Double? { Double(budgetAmount.replacingOccurrences(of: ",", with: "")) }
+    private func addTransaction() {
+        guard let value = parsedAmount, value.isFinite, value > 0, value < 1_000_000_000 else { return }
+        let cat = isIncome ? "Income" : "Expense"
+        let detail = isIncome ? "Source: \(category)" : "Category: \(category)"
+        context.insert(CompassEntry(moduleID: "money", title: title, details: detail, category: cat, amount: value))
+        title = ""; amount = ""
+    }
+    private func addBudget() {
+        guard let value = parsedBudget, value.isFinite, value > 0, value < 1_000_000_000 else { return }
+        context.insert(CompassEntry(moduleID: "money", title: budgetCategory, details: "Budget target", category: "Budget", amount: value))
+        budgetCategory = ""; budgetAmount = ""
+    }
+}
+
+struct CompassLocalChatView: View {
+    @Environment(\.modelContext) private var context
+    @Query private var all: [CompassEntry]
+    @State private var message = ""
+    private var messages: [CompassEntry] { all.filter { $0.moduleID == "chat" }.sorted { $0.createdAt < $1.createdAt } }
+    var body: some View {
+        VStack(spacing: 0) {
+            List {
+                if messages.isEmpty {
+                    ContentUnavailableView("No local conversation yet", systemImage: "bubble.left.and.bubble.right",
+                                           description: Text("Save notes and conversation snippets here. AI responses are not simulated."))
+                }
+                ForEach(messages) { item in
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(item.title).font(.headline)
+                        Text(item.details).textSelection(.enabled)
+                        Text(item.createdAt.formatted(date: .abbreviated, time: .shortened))
+                            .font(.caption2).foregroundStyle(.tertiary)
+                    }
+                    .swipeActions { Button("Delete", role: .destructive) { context.delete(item) } }
+                }
+            }
+            HStack(alignment: .bottom) {
+                TextField("Save a message or note…", text: $message, axis: .vertical).lineLimit(1...5)
+                    .textFieldStyle(.roundedBorder)
+                Button("Save") { save() }.disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }.padding()
+        }
+        .navigationTitle("Local Chat")
+    }
+    private func save() {
+        let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        context.insert(CompassEntry(moduleID: "chat", title: "You", details: text, category: "Local note"))
+        message = ""
+    }
+}
+
+struct CompassResearchView: View {
+    @Environment(\.modelContext) private var context
+    @Query private var all: [CompassEntry]
+    @State private var title = ""
+    @State private var url = ""
+    @State private var notes = ""
+    private var sources: [CompassEntry] { all.filter { $0.moduleID == "research" }.sorted { $0.updatedAt > $1.updatedAt } }
+    var body: some View {
+        List {
+            Section("Save a source") {
+                TextField("Source title", text: $title)
+                TextField("HTTPS URL or citation", text: $url).textInputAutocapitalization(.never).keyboardType(.URL)
+                TextField("Evidence notes", text: $notes, axis: .vertical).lineLimit(2...5)
+                Button("Save source locally") { save() }.disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            Section("Research library") {
+                ForEach(sources) { source in
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(source.title).font(.headline)
+                        if !source.details.isEmpty { Text(source.details).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled) }
+                        Text(source.category).font(.caption).foregroundStyle(.tertiary)
+                    }
+                    .swipeActions { Button("Delete", role: .destructive) { context.delete(source) } }
+                }
+            }
+            Section {
+                Text("Saved-source library only. This screen does not browse the internet or claim to verify a source.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Research")
+    }
+    private func save() {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        context.insert(CompassEntry(moduleID: "research", title: t, details: [url,notes].filter { !$0.isEmpty }.joined(separator: "\n\n"), category: "Saved source"))
+        title = ""; url = ""; notes = ""
+    }
+}
+
+struct CompassAgentsView: View {
+    @Environment(\.modelContext) private var context
+    @Query private var all: [CompassEntry]
+    @State private var mission = ""
+    @State private var objective = ""
+    private var missions: [CompassEntry] { all.filter { $0.moduleID == "agents" }.sorted { $0.updatedAt > $1.updatedAt } }
+    var body: some View {
+        List {
+            Section("New mission") {
+                TextField("Mission name", text: $mission)
+                TextField("Objective and steps", text: $objective, axis: .vertical).lineLimit(3...7)
+                Button("Save mission draft") {
+                    let name = mission.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !name.isEmpty else { return }
+                    context.insert(CompassEntry(moduleID: "agents", title: name, details: objective, category: "Draft"))
+                    mission = ""; objective = ""
+                }.disabled(mission.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            Section("Mission board") {
+                ForEach(missions) { item in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(item.title).font(.headline)
+                            Spacer()
+                            Text(item.category).font(.caption).foregroundStyle(.secondary)
+                        }
+                        if !item.details.isEmpty { Text(item.details).font(.subheadline).foregroundStyle(.secondary) }
+                        Button(item.isComplete ? "Reopen draft" : "Mark locally reviewed") {
+                            item.isComplete.toggle()
+                            item.category = item.isComplete ? "Reviewed" : "Draft"
+                            item.updatedAt = .now
+                        }.font(.caption)
+                    }
+                    .swipeActions { Button("Delete", role: .destructive) { context.delete(item) } }
+                }
+            }
+            Section {
+                Text("Mission drafts are stored locally. No agent runs, external actions or background workers are simulated.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Agents")
+    }
+}
+
+struct CompassToolsView: View {
+    @State private var first = ""
+    @State private var second = ""
+    @State private var operation = "Add"
+    @State private var fromUnit = "km"
+    @State private var toUnit = "mi"
+    private var a: Double? { Double(first) }
+    private var b: Double? { Double(second) }
+    private var result: Double? {
+        guard let a, a.isFinite else { return nil }
+        switch operation {
+        case "Add": guard let b, b.isFinite else { return nil }; return a+b
+        case "Subtract": guard let b, b.isFinite else { return nil }; return a-b
+        case "Multiply": guard let b, b.isFinite else { return nil }; return a*b
+        case "Divide": guard let b, b.isFinite, b != 0 else { return nil }; return a/b
+        default: return nil
+        }
+    }
+    private var distance: Double? {
+        guard let a, a.isFinite else { return nil }
+        let meters: Double
+        switch fromUnit { case "km": meters = a*1000; case "mi": meters = a*1609.344; case "m": meters = a; default: meters = a*0.3048 }
+        switch toUnit { case "km": return meters/1000; case "mi": return meters/1609.344; case "m": return meters; default: return meters/0.3048 }
+    }
+    var body: some View {
+        Form {
+            Section("Calculator") {
+                TextField("First number", text: $first).keyboardType(.decimalPad)
+                Picker("Operation", selection: $operation) {
+                    ForEach(["Add","Subtract","Multiply","Divide"], id: \.self) { Text($0) }
+                }
+                TextField("Second number", text: $second).keyboardType(.decimalPad)
+                LabeledContent("Result", value: result.map { $0.formatted(.number.precision(.fractionLength(0...6))) } ?? "Enter valid numbers")
+            }
+            Section("Distance converter") {
+                TextField("Distance", text: $first).keyboardType(.decimalPad)
+                Picker("From", selection: $fromUnit) {
+                    ForEach(["km","mi","m","ft"], id: \.self) { Text($0) }
+                }
+                Picker("To", selection: $toUnit) {
+                    ForEach(["km","mi","m","ft"], id: \.self) { Text($0) }
+                }
+                LabeledContent("Converted", value: distance.map { "\($0.formatted(.number.precision(.fractionLength(0...6)))) \(toUnit)" } ?? "Enter a valid distance")
+            }
+            Section("Built-in tools") {
+                LabeledContent("Tip calculator", value: "Enter bill × tip rate in calculator")
+                LabeledContent("Percentage", value: "Divide part by whole, then multiply by 100")
+            }
+        }
+        .navigationTitle("Tools")
+    }
+}
+
+struct CompassSystemView: View {
+    @AppStorage("compass.native.haptics") private var haptics = true
+    @AppStorage("compass.native.confirmDelete") private var confirmDelete = true
+    @AppStorage("compass.native.lockOnBackground") private var lockOnBackground = true
+    var body: some View {
+        Form {
+            Section("App preferences") {
+                Toggle("Haptic feedback preference", isOn: $haptics)
+                Toggle("Confirm destructive actions", isOn: $confirmDelete)
+                Toggle("Lock private memory when leaving", isOn: $lockOnBackground)
+            }
+            Section("Device") {
+                LabeledContent("App", value: "Compass Native")
+                LabeledContent("Storage", value: "On-device SwiftData")
+                LabeledContent("Network", value: "No web runtime in this target")
+            }
+            Section {
+                Text("These preferences are local. The haptic preference is saved but not yet applied to every control.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("System")
+    }
+}
+
+struct CompassSecurityView: View {
+    @State private var status = "Device authentication has not been tested."
+    var body: some View {
+        Form {
+            Section("Device protection") {
+                Text(status).font(.footnote).foregroundStyle(.secondary)
+                Button("Test Face ID or device passcode") {
+                    let context = LAContext()
+                    var error: NSError?
+                    guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
+                        status = error?.localizedDescription ?? "Device authentication is unavailable."
+                        return
+                    }
+                    context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Verify your identity to test Compass device protection.") { success, authError in
+                        DispatchQueue.main.async {
+                            status = success ? "Device authentication succeeded." : (authError?.localizedDescription ?? "Authentication was not completed.")
+                        }
+                    }
+                }
+            }
+            Section("Privacy") {
+                Label("Local workspace records remain on this device", systemImage: "iphone")
+                Label("No credentials are stored by this screen", systemImage: "key.horizontal")
+                Label("Online integrations require separate setup and consent", systemImage: "hand.raised")
+            }
+            Section {
+                Text("This is a device-authentication check, not a full security audit or account-protection system.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Security")
+    }
+}
