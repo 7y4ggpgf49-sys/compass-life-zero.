@@ -10,6 +10,7 @@ protocol CompassPlaidBackend: Sendable {
     func syncTransactions() async throws -> CompassPlaidRecords
     func fetchRecords() async throws -> CompassPlaidRecords
     func fetchBalances() async throws -> CompassPlaidBalances
+    func removeConnection(itemID: String) async throws
 }
 
 struct CompassPlaidRecords: Decodable, Sendable {
@@ -79,6 +80,10 @@ struct CompassPlaidAPIClient: CompassPlaidBackend {
         try await request(path: "/bank/balances", method: "POST", body: EmptyBody())
     }
 
+    func removeConnection(itemID: String) async throws {
+        let _: RemoveResponse = try await request(path: "/bank/remove", method: "POST", body: RemoveBody(id: itemID))
+    }
+
     private func request<Body: Encodable, Response: Decodable>(
         path: String, method: String, body: Body
     ) async throws -> Response {
@@ -111,6 +116,8 @@ struct CompassPlaidAPIClient: CompassPlaidBackend {
     private struct ExchangeResponse: Decodable {
         let connected: Bool
     }
+    private struct RemoveBody: Encodable { let id: String }
+    private struct RemoveResponse: Decodable { let removed: Bool }
 
 }
 
@@ -130,6 +137,7 @@ struct CompassPlaidBankConnectionView: View {
     @State private var errorMessage: String?
     @State private var records: CompassPlaidRecords?
     @State private var balances: CompassPlaidBalances?
+    @State private var pendingDisconnectID: String?
 
     var body: some View {
         List {
@@ -163,6 +171,24 @@ struct CompassPlaidBankConnectionView: View {
                     Label("Refresh balances and transactions", systemImage: "arrow.clockwise")
                 }
                 .disabled(isLoading)
+            }
+            if let records, !records.items.isEmpty {
+                Section("Linked institutions") {
+                    ForEach(records.items) { item in
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text("Connected institution")
+                                Text("\(item.count) transactions stored")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Disconnect", role: .destructive) {
+                                pendingDisconnectID = item.id
+                            }
+                            .font(.caption)
+                        }
+                    }
+                }
             }
             if let balances {
                 Section("Linked accounts") {
@@ -215,6 +241,20 @@ struct CompassPlaidBankConnectionView: View {
             }
         }
         .navigationTitle("Bank Connections")
+        .task { await refreshBankData(sync: false) }
+        .confirmationDialog("Disconnect this bank?", isPresented: Binding(
+            get: { pendingDisconnectID != nil },
+            set: { if !$0 { pendingDisconnectID = nil } }
+        ), titleVisibility: .visible) {
+            Button("Disconnect bank", role: .destructive) {
+                guard let id = pendingDisconnectID else { return }
+                Task { await disconnect(itemID: id) }
+                pendingDisconnectID = nil
+            }
+            Button("Cancel", role: .cancel) { pendingDisconnectID = nil }
+        } message: {
+            Text("Compass will remove the saved bank connection and stop syncing this institution.")
+        }
     }
 
     private func prepareLink() async {
@@ -266,6 +306,19 @@ struct CompassPlaidBankConnectionView: View {
         } catch {
             status = "Bank authorization completed, but Compass could not finish saving the connection."
             errorMessage = "Try again. The secure backend must complete the token exchange."
+        }
+    }
+
+    private func disconnect(itemID: String) async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            try await backend.removeConnection(itemID: itemID)
+            status = "Bank connection removed."
+            await refreshBankData(sync: false)
+        } catch {
+            status = "Bank connection could not be removed."
+            errorMessage = "Try again after checking the network connection."
         }
     }
 
