@@ -75,6 +75,7 @@ private final class CompassAIRequestRedirectGuard: NSObject, URLSessionTaskDeleg
 final class CompassAIClient: ObservableObject {
     @Published var answer = ""
     @Published var status = "No AI provider configured."
+    @Published var usage = "Usage not provided by provider."
     @Published var busy = false
     private var activeSession: URLSession?
     private var requestCancelled = false
@@ -137,6 +138,7 @@ final class CompassAIClient: ObservableObject {
                 session.invalidateAndCancel()
             }
             answer = ""
+            usage = "Waiting for provider usage metadata."
             let (bytes, response) = try await session.bytes(for: request)
             guard !requestCancelled else { return }
             guard let http = response as? HTTPURLResponse else {
@@ -160,8 +162,14 @@ final class CompassAIClient: ObservableObject {
                 let payload = line.dropFirst(5).trimmingCharacters(in: .whitespacesAndNewlines)
                 if payload == "[DONE]" { break }
                 guard let data = payload.data(using: .utf8),
-                      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let choices = object["choices"] as? [[String: Any]],
+                      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
+                if let metadata = object["usage"] as? [String: Any],
+                   let promptTokens = metadata["prompt_tokens"] as? Int,
+                   let completionTokens = metadata["completion_tokens"] as? Int {
+                    let total = metadata["total_tokens"] as? Int ?? promptTokens + completionTokens
+                    usage = "Provider-reported tokens: \(promptTokens) prompt, \(completionTokens) completion, \(total) total."
+                }
+                guard let choices = object["choices"] as? [[String: Any]],
                       let delta = choices.first?["delta"] as? [String: Any],
                       let token = delta["content"] as? String,
                       !token.isEmpty else { continue }
@@ -267,6 +275,7 @@ struct CompassAIView: View {
             }
             Section("Response") {
                 Text(client.status).font(.footnote).foregroundStyle(.secondary)
+                Text(client.usage).font(.caption).foregroundStyle(.tertiary)
                 if !client.answer.isEmpty { Text(client.answer).textSelection(.enabled) }
             }
             Section("Data handling") {
