@@ -22,6 +22,8 @@ targets:
         product: ZIPFoundation
       - package: LinkKit
         product: LinkKit
+      - target: CompassWatch
+        embed: true
     platform: iOS
     sources:
       - NativeShell.swift
@@ -78,6 +80,8 @@ targets:
   CompassWatch:
     type: application
     platform: watchOS
+    dependencies:
+      - target: CompassWatchWidgets
     sources:
       - CompassWatch/CompassWatchApp.swift
       - CompassWatch/CompassWatchQuickCaptureIntent.swift
