@@ -270,12 +270,24 @@ document.addEventListener("change",e=>{
  }
  function schedule(){clearTimeout(idle);if(!active)idle=setTimeout(start,IDLE)}
  function activity(){if(navigating)return;if(active)stop(true);else schedule()}
+ function addToggle(){
+  const nav=document.getElementById("nav");
+  if(!nav||nav.querySelector("#v92-tour-toggle"))return;
+  const b=document.createElement("button");
+  b.id="v92-tour-toggle";b.type="button";b.textContent="✧ Preview all pages";
+  b.setAttribute("aria-label","Start Compass page preview");
+  b.addEventListener("click",e=>{e.stopPropagation();if(active)stop(true);else start()});
+  nav.append(b);
+ }
+ const observer=typeof MutationObserver==="function"?new MutationObserver(addToggle):null;
+ observer?.observe(document.getElementById("app")||document.body,{childList:true,subtree:true});
+ addToggle();
  const events=["pointerdown","keydown","touchstart","wheel","click"];
  events.forEach(name=>document.addEventListener(name,activity,{passive:true,capture:true}));
  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop(true);else schedule()});
  window.addEventListener("pagehide",()=>stop(false));
  style=document.createElement("style");
- style.textContent=".v92-tour-banner{position:fixed;z-index:2147483600;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);width:min(92vw,430px);display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #d5b36c;border-radius:16px;background:#15110bF2;color:#f0d59d;box-shadow:0 8px 35px #0009;font:600 12px system-ui}.v92-tour-banner small{font-weight:400;flex:1}.v92-tour-banner button{min-height:36px;border:1px solid #a78645;border-radius:10px;background:#302414;color:#fff0c5;padding:5px 10px}.v92-tour-banner[hidden]{display:none}";
+ style.textContent="#v92-tour-toggle{display:block;width:calc(100% - 12px);margin:6px auto;padding:10px;border:1px solid #a78645;border-radius:12px;background:linear-gradient(135deg,#302414,#17120b);color:#f0d59d;font-weight:700;min-height:42px}.v92-tour-banner{position:fixed;z-index:2147483600;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);width:min(92vw,430px);display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #d5b36c;border-radius:16px;background:#15110bF2;color:#f0d59d;box-shadow:0 8px 35px #0009;font:600 12px system-ui}.v92-tour-banner small{font-weight:400;flex:1}.v92-tour-banner button{min-height:36px;border:1px solid #a78645;border-radius:10px;background:#302414;color:#fff0c5;padding:5px 10px}.v92-tour-banner[hidden]{display:none}";
  document.head.append(style);schedule();
 })();
 
