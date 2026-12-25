@@ -624,7 +624,7 @@ SMS = (ROOT / "CompassTextMessageComposerView.swift").read_text()
 check("Approved SMS composition",
       "MFMessageComposeViewController.canSendText()" in SMS
       and "Review in Messages" in SMS
-      and "MFMessageComposeResult" in SMS
+      and "MessageComposeResult" in SMS
       and "Save message draft" in SMS,
       "SMS drafts are local and outbound messages require final confirmation in the system composer")
 
@@ -747,7 +747,8 @@ check("Chat audio attachments",
       "import Speech" in CHAT
       and "conforms(to: .audio)" in CHAT
       and "SFSpeechURLRecognitionRequest(url: url)" in CHAT
-      and "requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition" in CHAT,
+      and "request.requiresOnDeviceRecognition = true" in CHAT
+      and "recognizer.supportsOnDeviceRecognition" in CHAT,
       "Audio attachments are transcribed through Apple's speech framework with on-device recognition when supported")
 
 # 94. Xcode project includes executable security unit tests.
