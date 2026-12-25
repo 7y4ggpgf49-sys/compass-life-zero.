@@ -15,7 +15,8 @@ struct CompassWatchComplicationProvider: TimelineProvider {
         completion(CompassWatchComplicationEntry(date: .now, completed: 0, total: 0))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<CompassWatchComplicationEntry>) -> Void) {
-        let shared = UserDefaults(suiteName: "group.com.compasslifezero.watch")\n        let entry = CompassWatchComplicationEntry(date: .now, completed: shared?.integer(forKey: "completed") ?? 0, total: shared?.integer(forKey: "total") ?? 0)
+        let shared = UserDefaults(suiteName: "group.com.compasslifezero.watch")
+        let entry = CompassWatchComplicationEntry(date: .now, completed: shared?.integer(forKey: "completed") ?? 0, total: shared?.integer(forKey: "total") ?? 0)
         completion(Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(900))))
     }
 }
