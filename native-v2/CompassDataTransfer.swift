@@ -1,6 +1,5 @@
 import Foundation
 import CryptoKit
-import CommonCrypto
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -84,7 +83,11 @@ enum CompassEncryptedArchiveService {
             throw BackupError.invalidPassphrase
         }
         guard clear.count <= 5_000_000 else { throw BackupError.archiveTooLarge }
-        let salt = Data((0..<16).map { _ in UInt8.random(in: 0...255) })
+        var salt = Data(count: 16)
+        let randomStatus = salt.withUnsafeMutableBytes { buffer in
+            SecRandomCopyBytes(kSecRandomDefault, 16, buffer.baseAddress!)
+        }
+        guard randomStatus == errSecSuccess else { throw BackupError.keyDerivationFailed }
         let key = try deriveKey(passphrase: passphrase, salt: salt)
         let sealed = try AES.GCM.seal(clear, using: SymmetricKey(data: key))
         guard let combined = sealed.combined else { throw BackupError.invalidEnvelope }
@@ -139,82 +142,6 @@ enum CompassEncryptedArchiveService {
         guard status == kCCSuccess else { throw BackupError.keyDerivationFailed }
         return output
     }
-}
-
-enum CompassEncryptedBackup {
-    private struct Envelope: Codable {
-        let format: String
-        let version: Int
-        let salt: String
-        let nonce: String
-        let ciphertext: String
-    }
-    private static let rounds: UInt32 = 310_000
-    private static let maximumPlaintext = 5_000_000
-    private static let maximumEnvelope = 7_000_000
-
-    static func seal(_ plaintext: Data, passphrase: String) throws -> Data {
-        guard plaintext.count <= maximumPlaintext,
-              passphrase.count >= 12, passphrase.count <= 1024 else {
-            throw BackupError.invalidInput
-        }
-        var salt = Data(count: 16)
-        var nonceBytes = Data(count: 12)
-        guard salt.withUnsafeMutableBytes({ SecRandomCopyBytes(kSecRandomDefault, 16, $0.baseAddress!) }) == errSecSuccess,
-              nonceBytes.withUnsafeMutableBytes({ SecRandomCopyBytes(kSecRandomDefault, 12, $0.baseAddress!) }) == errSecSuccess else {
-            throw BackupError.cryptoFailure
-        }
-        let keyData = try deriveKey(passphrase: passphrase, salt: salt)
-        let nonce = try AES.GCM.Nonce(data: nonceBytes)
-        let box = try AES.GCM.seal(plaintext, using: SymmetricKey(data: keyData), nonce: nonce)
-        let envelope = Envelope(format: "CompassEncryptedBackup", version: 1,
-                                salt: salt.base64EncodedString(),
-                                nonce: nonceBytes.base64EncodedString(),
-                                ciphertext: box.combined!.base64EncodedString())
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        let data = try encoder.encode(envelope)
-        guard data.count <= maximumEnvelope else { throw BackupError.invalidInput }
-        return data
-    }
-
-    static func open(_ data: Data, passphrase: String) throws -> Data {
-        guard data.count <= maximumEnvelope, passphrase.count >= 12, passphrase.count <= 1024 else {
-            throw BackupError.invalidInput
-        }
-        let envelope = try JSONDecoder().decode(Envelope.self, from: data)
-        guard envelope.format == "CompassEncryptedBackup", envelope.version == 1,
-              let salt = Data(base64Encoded: envelope.salt), salt.count == 16,
-              let nonceBytes = Data(base64Encoded: envelope.nonce), nonceBytes.count == 12,
-              let combined = Data(base64Encoded: envelope.ciphertext),
-              combined.count >= 16, combined.count <= maximumPlaintext + 16 else {
-            throw BackupError.invalidInput
-        }
-        let keyData = try deriveKey(passphrase: passphrase, salt: salt)
-        let nonce = try AES.GCM.Nonce(data: nonceBytes)
-        let box = try AES.GCM.SealedBox(combined: combined)
-        let clear = try AES.GCM.open(box, using: SymmetricKey(data: keyData))
-        guard clear.count <= maximumPlaintext else { throw BackupError.invalidInput }
-        return clear
-    }
-
-    private static func deriveKey(passphrase: String, salt: Data) throws -> Data {
-        let password = Array(passphrase.utf8)
-        var derived = Data(count: 32)
-        let status = derived.withUnsafeMutableBytes { output in
-            salt.withUnsafeBytes { saltBuffer in
-                CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2),
-                    String(kCCPRFHmacAlgSHA256), password, password.count,
-                    saltBuffer.bindMemory(to: UInt8.self).baseAddress!, salt.count,
-                    CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), rounds,
-                    output.bindMemory(to: UInt8.self).baseAddress!, 32)
-            }
-        }
-        guard status == kCCSuccess else { throw BackupError.cryptoFailure }
-        return derived
-    }
-
-    enum BackupError: Error { case invalidInput, cryptoFailure }
 }
 
 enum CompassArchiveService {
@@ -478,9 +405,7 @@ struct CompassDataToolsView: View {
     @State private var exporting = false
     @State private var importing = false
     @State private var legacyImporting = false
-    @State private var encryptedImporting = false
     @State private var legacyPassword = ""
-    @State private var backupPassphrase = ""
     @State private var encryptedBackupPassphrase = ""
     @State private var encryptedExporting = false
     @State private var encryptedImporting = false
@@ -509,26 +434,6 @@ struct CompassDataToolsView: View {
                 } label: {
                     Label("Import and merge native archive", systemImage: "square.and.arrow.down")
                 }
-                SecureField("Backup passphrase, 12+ characters", text: $backupPassphrase)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                Button {
-                    do {
-                        let plain = try CompassArchiveService.export(entries)
-                        document = CompassArchiveDocument(data: try CompassEncryptedBackup.seal(plain, passphrase: backupPassphrase))
-                        exporting = true
-                        status = "Encrypted backup prepared. Keep the passphrase separate. Compass cannot recover it."
-                    } catch {
-                        status = "Encrypted backup could not be prepared. Use a passphrase of at least 12 characters."
-                    }
-                } label: {
-                    Label("Export encrypted backup", systemImage: "lock.doc")
-                }
-                .disabled(backupPassphrase.count < 12)
-                Button { encryptedImporting = true } label: {
-                    Label("Import encrypted backup", systemImage: "lock.open")
-                }
-                .disabled(backupPassphrase.count < 12)
                 SecureField("Old Compass vault passphrase", text: $legacyPassword)
                 SecureField("Encrypted backup passphrase, 10+ characters", text: $encryptedBackupPassphrase)
                     .textInputAutocapitalization(.never)
@@ -589,9 +494,7 @@ struct CompassDataToolsView: View {
             defaultFilename: "Compass-archive"
         ) { result in
             switch result {
-            case .success:
-                status = "Archive exported. If encrypted, keep its passphrase separate from the file."
-                backupPassphrase = ""
+            case .success: status = "Archive exported with its SHA-256 integrity check. Use encrypted export for confidentiality."
             case .failure: status = "Export was cancelled or failed."
             }
         }
@@ -611,24 +514,6 @@ struct CompassDataToolsView: View {
                 status = "Encrypted restore complete. Added \(outcome.inserted), updated \(outcome.updated), skipped \(outcome.skipped)."
             } catch {
                 status = "Encrypted restore failed. Check the backup and passphrase. Existing records were not intentionally overwritten by an invalid archive."
-            }
-        }
-        .fileImporter(
-            isPresented: $encryptedImporting,
-            allowedContentTypes: [.json],
-            allowsMultipleSelection: false
-        ) { result in
-            do {
-                guard let url = try result.get().first else { return }
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                let encrypted = try Data(contentsOf: url)
-                let clear = try CompassEncryptedBackup.open(encrypted, passphrase: backupPassphrase)
-                let outcome = try CompassArchiveService.importArchive(clear, into: modelContext)
-                backupPassphrase = ""
-                status = "Encrypted backup restored. Added \(outcome.inserted), updated \(outcome.updated), skipped \(outcome.skipped)."
-            } catch {
-                status = "Encrypted backup could not be opened. Check the file and passphrase. No records were imported."
             }
         }
         .fileImporter(
