@@ -99,57 +99,37 @@ final class CompassSpeechController: ObservableObject {
     }
 }
 
-struct CompassVoiceView: View {
-    @StateObject private var speech = CompassSpeechController()
-    var body: some View {
-        List {
-            Section("Foreground voice") {
-                Text(speech.status).font(.footnote).foregroundStyle(.secondary)
-                Button {
-                    Task { await speech.start() }
-                } label: {
-                    Label(speech.isListening ? "Listening…" : "Start voice capture", systemImage: "mic")
-                }
-                .disabled(speech.isListening)
-                Button {
-                    speech.stop()
-                } label: {
-                    Label("Stop listening", systemImage: "stop.circle")
-                }
-                .disabled(!speech.isListening)
-                Button {
-                    speech.speak()
-                } label: {
-                    Label("Read transcript aloud", systemImage: "speaker.wave.2")
-                }
-                .disabled(speech.transcript.isEmpty)
-            }
-            Section("Transcript") {
-                Text(speech.transcript.isEmpty ? "Your recognized words appear here." : speech.transcript)
-                    .textSelection(.enabled)
-                Button("Clear transcript", role: .destructive) { speech.clear() }
-                    .disabled(speech.transcript.isEmpty)
-            }
-            Section("Privacy and limits") {
-                Text("Microphone and speech permissions are requested only when you start. On-device recognition is requested when the selected language supports it. Otherwise Apple's speech service may process audio. This is a foreground voice tool, not an always-listening assistant.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
+  private func prepareCommand() {
+        let clean = speech.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = clean.lowercased()
+        let prefixes = [("save task ", "Task"), ("save note ", "Note")]
+        guard let match = prefixes.first(where: { lower.hasPrefix($0.0) }) else {
+            pendingCommandType = ""
+            pendingCommandText = ""
+            speech.status = "Command not recognized. Say save task or save note, followed by the text."
+            return
         }
-        .navigationTitle("Voice")
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { note in
-            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                  let type = AVAudioSession.InterruptionType(rawValue: raw),
-                  type == .began else { return }
-            speech.stop()
-            speech.status = "Audio was interrupted by iOS or another app. Start a new session when ready."
+        let value = String(clean.dropFirst(match.0.count)).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, value.count <= 500 else {
+            speech.status = "Voice command text must contain 1 to 500 characters."
+            return
         }
-        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { note in
-            guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-                  let reason = AVAudioSession.RouteChangeReason(rawValue: raw),
-                  reason == .oldDeviceUnavailable, speech.isListening else { return }
-            speech.stop()
-            speech.status = "The audio route changed. Listening stopped safely."
-        }
-        .onDisappear { speech.stop() }
+        pendingCommandType = match.1
+        pendingCommandText = value
+        speech.status = "Command interpreted. Review the text and approve before saving."
+    }
+
+    private func saveCommand() {
+        guard !pendingCommandText.isEmpty, pendingCommandText.count <= 500 else { return }
+        let module = pendingCommandType == "Task" ? "planning" : "chat"
+        let category = pendingCommandType == "Task" ? "Task" : "Voice note"
+        context.insert(CompassEntry(moduleID: module, title: pendingCommandText,
+                                    details: "Created from an approved foreground voice command.",
+                                    category: category))
+        CompassNativeHaptics.success()
+        speech.status = "\(pendingCommandType) saved locally."
+        pendingCommandType = ""
+        pendingCommandText = ""
     }
 }
+
