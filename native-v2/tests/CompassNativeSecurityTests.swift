@@ -156,7 +156,7 @@ final class CompassNativeSecurityTests: XCTestCase {
         ]
         XCTAssertEqual(CompassCalendarConflictDetector.overlaps(
             start: base, end: base.addingTimeInterval(600), existing: events, excluding: "self"
-        ).map(\\.eventID), ["overlap"])
+        ).map(\.eventID), ["overlap"])
     }
 
     func testOfflineQueueBackoffAndSyncConflictPolicy() {
