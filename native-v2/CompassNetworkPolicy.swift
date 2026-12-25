@@ -27,7 +27,13 @@ enum CompassNetworkPolicy {
     }
 
     private static func isNumericAddress(_ host: String) -> Bool {
-        host.allSatisfy { $0.isNumber || $0 == "." } && host.contains(".")
+        let labels = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard !labels.isEmpty else { return false }
+        return labels.allSatisfy { label in
+            if Int(label) != nil { return true }
+            let value = label.lowercased()
+            return value.hasPrefix("0x") && Int(value.dropFirst(2), radix: 16) != nil
+        }
     }
 
     private static func isNonPublicIPv4(_ host: String) -> Bool {
