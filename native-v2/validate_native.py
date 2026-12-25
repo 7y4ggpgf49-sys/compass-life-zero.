@@ -20,6 +20,8 @@ CALENDAR = (ROOT / "CompassCalendarView.swift").read_text()
 RESEARCH = (ROOT / "CompassResearchService.swift").read_text()
 FEATURES = (ROOT / "CompassFeatureSuite.swift").read_text()
 STUDIO = (ROOT / "CompassStudioView.swift").read_text()
+OFFICE = (ROOT / "CompassOfficeDocumentService.swift").read_text()
+IMAGE_EDITOR = (ROOT / "CompassImageEditorView.swift").read_text()
 SWIFT_FILES = list(ROOT.glob("*.swift"))
 MONEY_IMPORT = (ROOT / "CompassNativeBatch8.swift").read_text()
 RECURRING = (ROOT / "CompassNativeBatch9.swift").read_text()
@@ -885,6 +887,32 @@ check("Studio RTF round-trip regression test",
       "testStudioRTFExportPreservesTextOnImport" in MEMORY_TESTS
       and "XCTAssertEqual(imported.string, original)" in MEMORY_TESTS,
       "A native unit test checks text preservation through RTF export and import")
+
+check("DOCX and XLSX import-export implementation",
+      "CompassOfficeDocumentService.swift" in PROJECT
+      and "package: ZIPFoundation" in PROJECT
+      and "func importDOCX" in OFFICE and "func exportDOCX" in OFFICE
+      and "func importXLSX" in OFFICE and "func exportXLSX" in OFFICE
+      and "XMLParser" in OFFICE and "Archive(url:" in OFFICE,
+      "Studio uses bounded Office Open XML package parsing and generation for DOCX and XLSX")
+
+check("Studio Office editing and round-trip tests",
+      "CompassOfficeDocumentService.importDOCX(data)" in STUDIO
+      and "CompassOfficeDocumentService.importXLSX(data)" in STUDIO
+      and 'prepareOfficeExport("docx")' in STUDIO
+      and 'prepareOfficeExport("xlsx")' in STUDIO
+      and "testDOCXRoundTripPreservesHeadingAndParagraphText" in MEMORY_TESTS
+      and "testXLSXRoundTripPreservesRowsAndColumns" in MEMORY_TESTS,
+      "Studio imports Office documents into the native editor and tests DOCX/XLSX export-import round trips")
+
+check("Native image editor stays local and exports bounded PNG",
+      "PhotosPicker" in IMAGE_EDITOR
+      and "CIPhotoEffectNoir" in IMAGE_EDITOR
+      and "CIColorControls" in IMAGE_EDITOR
+      and "rotationAngle" in IMAGE_EDITOR
+      and "20 * 1024 * 1024" in IMAGE_EDITOR
+      and "CompassImageEditorView()" in STUDIO,
+      "Image editing uses on-device Core Image adjustments and a bounded PNG export path")
 
 failed = 0
 for name, passed, detail in checks:
