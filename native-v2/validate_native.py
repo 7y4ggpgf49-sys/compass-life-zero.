@@ -286,7 +286,7 @@ check("Money CSV malformed-row handling",
 
 # 36. Planning tasks support persisted prerequisite dependencies.
 check("Planning task dependencies",
-      "private func dependencyID(_ entry: CompassEntry)" in FEATURES
+      "private func dependencyIdentifier(for entry: CompassEntry)" in FEATURES
       and "dependencyTask(entry)" in FEATURES
       and "parts[4]" in FEATURES,
       "Task prerequisites are stored in the task category metadata and resolved locally")
@@ -302,6 +302,17 @@ check("Planning dependency editor",
       "availableTasks: tasks" in FEATURES
       and 'Picker("Blocked by", selection: $dependencyID)' in FEATURES,
       "Task creation and editing expose a prerequisite selector")
+
+# 39. Planning prevents dependency cycles during task editing.
+check("Planning dependency cycle prevention",
+      "createsDependencyCycle(using:)" in FEATURES
+      and "!createsDependencyCycle(using: $0)" in FEATURES,
+      "Task editor excludes prerequisites that would create a dependency cycle")
+
+# 40. Recurring tasks retain their prerequisite link.
+check("Planning recurrence dependency retention",
+      "dependencyIdentifier(for: entry) ??" in FEATURES,
+      "A recurring task retains its prerequisite relationship")
 
 failed = 0
 for name, passed, detail in checks:
