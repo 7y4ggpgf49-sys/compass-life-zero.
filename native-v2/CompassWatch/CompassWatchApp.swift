@@ -22,6 +22,8 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     @Published var status = "Waiting for iPhone sync"
     @Published var steps = 0
     @Published var activeCalories = 0
+    @Published var heartRate: Double?
+    @Published var workoutRunning = false
     private let healthStore = HKHealthStore()
     private var workoutSession: HKWorkoutSession?
     private var workoutBuilder: HKLiveWorkoutBuilder?
@@ -100,6 +102,7 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
             let start = Date()
             session.startActivity(with: start)
             try await builder.beginCollection(at: start)
+            workoutRunning = true
             status = "Workout active. End it from this screen when finished."
         } catch {
             status = "Workout could not start. Check Health permissions."
@@ -118,6 +121,7 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         }
         workoutSession = nil
         workoutBuilder = nil
+        workoutRunning = false
     }
 
     func refreshActivity() async {
@@ -132,6 +136,13 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
             steps = Int(stepCount)
             activeCalories = Int(calories)
         } catch { status = "Activity data is unavailable. Check Health permissions." }
+    }
+
+    private func updateHeartRate() {
+        guard let type = HKObjectType.quantityType(forIdentifier: .heartRate),
+              let quantity = workoutBuilder?.statistics(for: type)?.mostRecentQuantity() else { return }
+        let value = quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
+        if value.isFinite && value > 0 { heartRate = value }
     }
 
     private func todayTotal(for type: HKQuantityType, unit: HKUnit) async throws -> Double {
@@ -234,17 +245,17 @@ struct CompassWatchHome: View {
     private var workoutPage: some View {
         VStack(spacing: 8) {
             Label("Workout", systemImage: "figure.strengthtraining.traditional").font(.headline)
-            if workoutActive {
+            if bridge.workoutRunning {
                 Text("Session running").font(.caption)
                 Button("End and save workout") {
-                    Task { await bridge.endWorkout(); workoutActive = false }
+                    Task { await bridge.endWorkout() }
                 }.tint(.red)
             } else {
                 Button("Start strength workout") {
-                    Task { await bridge.startWorkout(); workoutActive = true }
+                    Task { await bridge.startWorkout() }
                 }
                 Button("Start boxing rounds") {
-                    Task { await bridge.startWorkout(activity: .boxing); workoutActive = true }
+                    Task { await bridge.startWorkout(activity: .boxing) }
                 }
             }
             if let restEndsAt {
