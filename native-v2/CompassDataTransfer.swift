@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
@@ -67,13 +68,22 @@ enum CompassArchiveService {
 
     static func export(_ entries: [CompassEntry]) throws -> Data {
         guard entries.count <= maximumRecords else { throw ArchiveError.tooManyRecords }
-        let archive = CompassArchive(
+        let payload = CompassArchivePayload(
             formatVersion: 1,
             exportedAt: .now,
             records: entries.map(CompassArchiveRecord.init)
         )
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys]
+        let payloadData = try encoder.encode(payload)
+        let digest = SHA256.hash(data: payloadData).map { String(format: "%02x", $0) }.joined()
+        let archive = CompassArchive(
+            formatVersion: payload.formatVersion,
+            exportedAt: payload.exportedAt,
+            records: payload.records,
+            integritySHA256: digest
+        )
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(archive)
         guard data.count <= maximumArchiveBytes else { throw ArchiveError.archiveTooLarge }
@@ -87,6 +97,22 @@ enum CompassArchiveService {
         let archive = try decoder.decode(CompassArchive.self, from: data)
         guard archive.formatVersion == 1 else { throw ArchiveError.unsupportedVersion }
         guard archive.records.count <= maximumRecords else { throw ArchiveError.tooManyRecords }
+        if let expectedDigest = archive.integritySHA256 {
+            let payload = CompassArchivePayload(
+                formatVersion: archive.formatVersion,
+                exportedAt: archive.exportedAt,
+                records: archive.records
+            )
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            encoder.outputFormatting = [.sortedKeys]
+            let payloadData = try encoder.encode(payload)
+            let actualDigest = SHA256.hash(data: payloadData).map { String(format: "%02x", $0) }.joined()
+            guard expectedDigest.count == 64,
+                  expectedDigest == actualDigest else {
+                throw ArchiveError.integrityCheckFailed
+            }
+        }
 
         let existing = try context.fetch(FetchDescriptor<CompassEntry>())
         let byID = existing.reduce(into: [UUID: CompassEntry]()) { result, entry in
@@ -142,6 +168,7 @@ enum CompassArchiveService {
         case unsupportedVersion
         case archiveTooLarge
         case tooManyRecords
+        case integrityCheckFailed
     }
 }
 
@@ -334,7 +361,7 @@ struct CompassDataToolsView: View {
                 }
             }
             Section("Import behavior") {
-                Text("Import validates each record. New IDs are added. Matching IDs update only when the imported record is newer. Older or invalid records are skipped.")
+                Text("New exports include a SHA-256 integrity digest. Import verifies the digest before changing records, then validates each record. New IDs are added. Matching IDs update only when the imported record is newer. Older or invalid records are skipped. Older archives without a digest remain importable.")
                 Text("The legacy importer accepts the encrypted JSON backup exported by the old Compass web app. It decrypts locally with your old passphrase and imports supported tasks, goals, bills, logs, chat and settings. It does not import provider credentials or claim full compatibility with every web module.")
                     .foregroundStyle(.secondary)
             }
@@ -351,7 +378,7 @@ struct CompassDataToolsView: View {
             defaultFilename: "Compass-archive"
         ) { result in
             switch result {
-            case .success: status = "Archive exported. Store it somewhere private."
+            case .success: status = "Archive exported with a SHA-256 integrity check. Store it somewhere private."
             case .failure: status = "Export was cancelled or failed."
             }
         }
