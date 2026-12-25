@@ -669,3 +669,15 @@ for(const asset of ["./manifest.webmanifest","./command-center.css","./studio.cs
  assert.ok(cachedAssets.includes("'"+asset+"'"),"service worker caches "+asset);
 }
 console.log("PASS iPhone package validation workflow and complete offline shell asset coverage");
+
+
+// AI reliability: backup is opt-in, free-only, question-only and never used for research or stale sessions.
+const executiveSource=read("executive.js");
+assert.match(executiveSource,/const c20PrimaryAsk=c8Ask/);
+assert.match(executiveSource,/c8Ask=async function\(question,web=false\)/);
+assert.match(executiveSource,/web\|\|!state\|\|S!==state\|\|!connection\|\|connection!==c8Conn\|\|document\.hidden/);
+assert.match(executiveSource,/primaryError\?\.name==="AbortError"/);
+assert.match(executiveSource,/!c8Flags\?\.freeBackup/);
+assert.match(executiveSource,/const backup=await c20AskBackup\(String\(question\)\)/);
+assert.match(executiveSource,/confirm:"SEND QUESTION TO FREE BACKUP"/);
+console.log("PASS primary AI failure recovery requires approval and sends only the current question to free backup");
