@@ -12,6 +12,7 @@ enum CompassLegacyVaultImporter {
         let bills: Int
         let logs: Int
         let chat: Int
+        let unsupportedSections: [String]
     }
 
     static func importBackup(_ data: Data, passphrase: String, into context: ModelContext) throws -> Result {
@@ -140,21 +141,42 @@ enum CompassLegacyVaultImporter {
                 legacyDate(item["created"] ?? item["createdAt"]), legacyDate(item["updated"] ?? item["updatedAt"]))
         }
 
-        if let settings = state["settings"] as? [String: Any] {
-            let clean = settings.filter { value in
-                !(value.value is NSNull)
-            }
-            if let data = try? JSONSerialization.data(withJSONObject: clean, options: [.sortedKeys]),
-               let text = String(data: data, encoding: .utf8) {
-                add("settings|legacy-v1", "system", "Imported Compass settings", text, "Legacy settings")
-            }
+        if let settings = state["settings"] as? [String: Any],
+           let clean = sanitizeSettings(settings),
+           let data = try? JSONSerialization.data(withJSONObject: clean, options: [.sortedKeys]),
+           let text = String(data: data, encoding: .utf8) {
+            _ = add("settings|legacy-v1", "system", "Imported Compass settings", text, "Legacy settings")
         }
 
         }
+        let supportedSections: Set<String> = ["v", "tasks", "goals", "bills", "logs", "chat", "settings"]
+        let unsupportedSections = state.keys.filter { !supportedSections.contains($0) }.sorted().prefix(50).map { $0 }
         return Result(inserted: inserted, skipped: skipped,
                       tasks: counts["task", default: 0], goals: counts["goal", default: 0],
                       bills: counts["bill", default: 0], logs: counts["log", default: 0],
-                      chat: counts["chat", default: 0])
+                      chat: counts["chat", default: 0], unsupportedSections: unsupportedSections)
+    }
+
+    private static func sanitizeSettings(_ settings: [String: Any]) -> [String: Any]? {
+        let sensitiveFragments = ["apikey", "token", "secret", "password", "credential",
+                                  "authorization", "cookie", "session", "privatekey", "refresh"]
+        var clean: [String: Any] = [:]
+        for (key, value) in settings {
+            let normalized = key.lowercased().filter { $0.isLetter || $0.isNumber }
+            guard !sensitiveFragments.contains(where: { normalized.contains($0) }) else { continue }
+            if let dictionary = value as? [String: Any] {
+                if let safe = sanitizeSettings(dictionary) { clean[key] = safe }
+            } else if let array = value as? [Any] {
+                clean[key] = array.compactMap { item -> Any? in
+                    if let nested = item as? [String: Any] { return sanitizeSettings(nested) }
+                    if item is NSNull { return nil }
+                    return item
+                }
+            } else if !(value is NSNull) {
+                clean[key] = value
+            }
+        }
+        return clean.isEmpty ? nil : clean
     }
 
     private static func boundedObjects(_ value: Any?) -> [[String: Any]] {
