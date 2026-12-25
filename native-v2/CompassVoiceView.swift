@@ -145,7 +145,12 @@ final class CompassSpeechController: ObservableObject {
               let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
               let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
         switch reason {
-        case .newDeviceAvailable, .oldDeviceUnavailable, .override:
+        case .oldDeviceUnavailable:
+            shouldResumeAfterInterruption = false
+            isRecoveringAudio = false
+            tearDownAudioSession()
+            status = "Audio input was disconnected. Tap Start to resume listening."
+        case .newDeviceAvailable, .override:
             isRecoveringAudio = true
             tearDownAudioSession()
             recoverAudioSession(message: "Audio route changed. Listening resumed on the active route.")
