@@ -165,12 +165,12 @@ struct CompassPDFToolsView: View {
     }
 
     @MainActor
-    private func processPDF(_ result: Result<[URL], Error>) async {
+    private func processPDF(_ result: Result<URL, Error>) async {
         guard !busy else { return }
         busy = true
         defer { busy = false }
         do {
-            guard let url = try result.get().first else { return }
+            let url = try result.get()
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
             let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
