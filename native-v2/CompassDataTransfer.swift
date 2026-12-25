@@ -200,8 +200,8 @@ struct CompassReminderView: View {
 
 
 struct CompassDataToolsView: View {
-    @Query(sort: \\CompassEntry.updatedAt, order: .reverse) private var entries: [CompassEntry]
-    @Environment(\\.modelContext) private var modelContext
+    @Query(sort: \CompassEntry.updatedAt, order: .reverse) private var entries: [CompassEntry]
+    @Environment(\.modelContext) private var modelContext
     @State private var exporting = false
     @State private var importing = false
     @State private var document = CompassArchiveDocument()
@@ -267,7 +267,7 @@ struct CompassDataToolsView: View {
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 let data = try Data(contentsOf: url)
                 let outcome = try CompassArchiveService.importArchive(data, into: modelContext)
-                status = "Import complete. Added \\(outcome.inserted), updated \\(outcome.updated), skipped \\(outcome.skipped)."
+                status = "Import complete. Added \(outcome.inserted), updated \(outcome.updated), skipped \(outcome.skipped)."
             } catch {
                 status = "Import failed. The archive was not accepted."
             }
