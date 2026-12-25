@@ -20,6 +20,7 @@ CALENDAR = (ROOT / "CompassCalendarView.swift").read_text()
 RESEARCH = (ROOT / "CompassResearchService.swift").read_text()
 FEATURES = (ROOT / "CompassFeatureSuite.swift").read_text()
 ADVANCED = (ROOT / "CompassAdvancedServices.swift").read_text()
+INTEGRATIONS = (ROOT / "CompassIntegrationFoundations.swift").read_text()
 MONEY_REPORT = (ROOT / "CompassNativeBatch5.swift").read_text()
 STUDIO = (ROOT / "CompassStudioView.swift").read_text()
 OFFICE = (ROOT / "CompassOfficeDocumentService.swift").read_text()
@@ -994,5 +995,53 @@ check("Calendar full-duration conflict checks",
       and "withStart: start, end: end, calendars: [event.calendar]" in CALENDAR
       and "testCalendarConflictDetectionIncludesCrossMidnightEvents" in MEMORY_TESTS,
       "Event creation and edits query the entire requested duration, including overnight overlaps")
+
+
+check("Secure OAuth PKCE foundation",
+      "SecRandomCopyBytes" in INTEGRATIONS
+      and "SHA256.hash(data: Data(verifier.utf8))" in INTEGRATIONS
+      and "base64URLEncodedString" in INTEGRATIONS
+      and "testOAuthPKCEChallengeUsesURLSafeDistinctValues" in MEMORY_TESTS,
+      "Authorization-code flows have cryptographically random state and S256 PKCE challenges")
+
+check("Bank provider sync foundation",
+      "protocol CompassBankProvider" in INTEGRATIONS
+      and "exchangeAuthorizationCode" in INTEGRATIONS
+      and "fetchTransactions(accountID:" in INTEGRATIONS
+      and "CompassBankSyncEngine.reconcile" in INTEGRATIONS
+      and "testBankSyncDeduplicatesStableProviderTransactionIDs" in MEMORY_TESTS
+      and "testBankSyncRejectsNonAdvancingPaginationCursor" in MEMORY_TESTS,
+      "Provider adapter contract, cursor validation and stable-ID transaction deduplication are implemented")
+
+check("Budget forecast reporting foundation",
+      "struct CompassBudgetForecast" in INTEGRATIONS
+      and "projectedMonthEndSpend" in INTEGRATIONS
+      and "testBudgetForecastRejectsInvalidInputsAndCalculatesVariance" in MEMORY_TESTS,
+      "Forecast output includes month-end projection, remaining budget and variance with input bounds")
+
+check("Approved AI tool and specialist agent foundations",
+      "struct CompassApprovedAITool" in INTEGRATIONS
+      and "struct CompassAIToolApproval" in INTEGRATIONS
+      and "approvedPayloadDigest" in INTEGRATIONS
+      and "enum CompassAgentExecutionEngine" in INTEGRATIONS
+      and "readySteps" in INTEGRATIONS
+      and "testAgentEngineValidatesDependenciesAndFindsRunnableSteps" in MEMORY_TESTS
+      and "testAgentEngineRejectsCyclesAndRetriesWithinLimit" in MEMORY_TESTS,
+      "AI tools require payload-bound approval records and agent steps validate dependencies and bounded retries")
+
+check("Memory expiry and retention foundation",
+      "enum CompassMemoryRetentionPolicy" in INTEGRATIONS
+      and "shouldExpire(createdAt:" in INTEGRATIONS
+      and "boundedRecords" in INTEGRATIONS
+      and "testMemoryRetentionHonorsExplicitExpiryAndBoundsRecords" in MEMORY_TESTS,
+      "Memory expiry is explicit and record retention has a hard upper bound")
+
+check("Scholarly search and citation evidence foundation",
+      "https://api.crossref.org/works" in INTEGRATIONS
+      and "struct CompassScholarlyWork" in INTEGRATIONS
+      and "enum CompassResearchEvidenceVerifier" in INTEGRATIONS
+      and "localizedCaseInsensitiveContains(citation.excerpt)" in INTEGRATIONS
+      and "testResearchCitationRequiresHTTPSAndVerifiableExcerpt" in MEMORY_TESTS,
+      "Crossref metadata search and excerpt-to-source evidence checks have bounded unit coverage")
 
 sys.exit(1 if failed else 0)
