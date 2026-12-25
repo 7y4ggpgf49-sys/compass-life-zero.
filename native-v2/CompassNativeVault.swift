@@ -7,7 +7,37 @@ import LocalAuthentication
 struct CompassPrivateNote: Codable, Identifiable {
     let id: UUID
     let created: Date
+    var updated: Date
     var text: String
+    var category: String
+    var expiresAt: Date?
+    var revisionHistory: [String]
+
+    init(id: UUID, created: Date, text: String, category: String = "General",
+         expiresAt: Date? = nil, updated: Date? = nil, revisionHistory: [String] = []) {
+        self.id = id
+        self.created = created
+        self.updated = updated ?? created
+        self.text = text
+        self.category = category
+        self.expiresAt = expiresAt
+        self.revisionHistory = Array(revisionHistory.suffix(10))
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, created, updated, text, category, expiresAt, revisionHistory
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        created = try values.decode(Date.self, forKey: .created)
+        text = try values.decode(String.self, forKey: .text)
+        updated = try values.decodeIfPresent(Date.self, forKey: .updated) ?? created
+        category = try values.decodeIfPresent(String.self, forKey: .category) ?? "General"
+        expiresAt = try values.decodeIfPresent(Date.self, forKey: .expiresAt)
+        revisionHistory = Array((try values.decodeIfPresent([String].self, forKey: .revisionHistory) ?? []).suffix(10))
+    }
 }
 
 @MainActor
@@ -131,7 +161,7 @@ final class CompassNativeVault: ObservableObject {
         notes = next
     }
 
-    func add(_ text: String) {
+    func add(_ text: String, category: String = "General", expiresAt: Date? = nil) {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty && clean.count <= 4000 else { status = "Enter 1 to 4000 characters."; return }
         guard !notes.contains(where: { $0.text.localizedCaseInsensitiveCompare(clean) == .orderedSame }) else {
@@ -139,7 +169,7 @@ final class CompassNativeVault: ObservableObject {
             return
         }
         do {
-            try save(notes + [CompassPrivateNote(id: UUID(), created: Date(), text: clean)])
+            try save(notes + [CompassPrivateNote(id: UUID(), created: Date(), text: clean, category: category, expiresAt: expiresAt)])
             status = "Encrypted note saved."
         } catch { status = "Note not saved. Existing notes unchanged." }
     }
@@ -152,7 +182,9 @@ final class CompassNativeVault: ObservableObject {
             return
         }
         var next = notes
+        next[index].revisionHistory = Array((next[index].revisionHistory + [next[index].text]).suffix(10))
         next[index].text = clean
+        next[index].updated = .now
         do {
             try save(next)
             status = "Encrypted note updated."
@@ -174,6 +206,8 @@ struct CompassNativeNotesView: View {
     @State private var editingNote: CompassPrivateNote?
     @State private var editDraft = ""
     @State private var searchText = ""
+    @State private var category = "General"
+    @State private var expiry = "Never"
     private var filteredNotes: [CompassPrivateNote] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return vault.notes.sorted { $0.created > $1.created } }
@@ -203,15 +237,32 @@ struct CompassNativeNotesView: View {
                     .autocorrectionDisabled()
                 Text("Showing \(filteredNotes.count) of \(vault.notes.count) notes").font(.caption).foregroundStyle(.secondary)
                 TextField("Private note", text: $draft, axis: .vertical).lineLimit(3...6)
+                Picker("Category", selection: $category) {
+                    ForEach(["General", "Personal", "Work", "Health", "Ideas", "Reference"], id: \.self) { Text($0) }
+                }
+                Picker("Expiration", selection: $expiry) {
+                    ForEach(["Never", "30 days", "90 days", "1 year"], id: \.self) { Text($0) }
+                }
                 Button("Save encrypted note") {
                     let previous = vault.notes.count
-                    vault.add(draft)
+                    let days = expiry == "30 days" ? 30 : (expiry == "90 days" ? 90 : (expiry == "1 year" ? 365 : 0))
+                    let expiration = days > 0 ? Calendar.current.date(byAdding: .day, value: days, to: .now) : nil
+                    vault.add(draft, category: category, expiresAt: expiration)
                     if vault.notes.count > previous { draft = "" }
                 }
                 ForEach(filteredNotes) { note in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(note.text).textSelection(.enabled)
-                        Text(note.created, style: .date).font(.caption)
+                        HStack {
+                            Text(note.category)
+                            if let expiresAt = note.expiresAt {
+                                Text(expiresAt <= .now ? "Expired" : "Expires " + expiresAt.formatted(date: .abbreviated, time: .omitted))
+                                    .foregroundStyle(expiresAt <= .now ? .red : .secondary)
+                            }
+                            Text("Revisions: \(note.revisionHistory.count)")
+                        }.font(.caption).foregroundStyle(.secondary)
+                        Text("Created " + note.created.formatted(date: .abbreviated, time: .omitted) + " · Updated " + note.updated.formatted(date: .abbreviated, time: .omitted))
+                            .font(.caption2).foregroundStyle(.tertiary)
                         HStack {
                             Button("Edit") {
                                 editingNote = note
