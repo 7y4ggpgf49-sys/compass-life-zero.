@@ -234,6 +234,7 @@ struct CompassHealthView: View {
         guard !name.isEmpty, name.count <= 120 else { return }
         context.insert(CompassEntry(moduleID: "health", title: name, details: "Manual workout log",
                                     category: "Workout", amount: minutes))
+        CompassNativeHaptics.success()
         workoutName = ""
         workoutMinutes = "30"
     }
@@ -245,6 +246,7 @@ struct CompassHealthView: View {
         let details = calories.map { "Calories: \($0)" } ?? "Calories not recorded"
         context.insert(CompassEntry(moduleID: "health", title: name, details: details,
                                     category: "Meal", amount: protein))
+        CompassNativeHaptics.success()
         mealName = ""
         mealProtein = "25"
         mealCalories = ""
