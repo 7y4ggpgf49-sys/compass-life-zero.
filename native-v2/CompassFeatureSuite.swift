@@ -97,7 +97,8 @@ struct CompassMoneyView: View {
     @State private var budgetAmount = ""
 
     private var records: [CompassEntry] { all.filter { $0.moduleID == "money" }.sorted { $0.updatedAt > $1.updatedAt } }
-    private var transactions: [CompassEntry] { records.filter { $0.category != "Budget" } }
+    private var transactions: [CompassEntry] { records.filter { $0.category == "Income" || $0.category == "Expense" } }
+    private var bills: [CompassEntry] { records.filter { $0.category == "Bill" } }
     private var budgets: [CompassEntry] { records.filter { $0.category == "Budget" } }
     private var income: Double { transactions.filter { $0.category == "Income" }.compactMap(\.amount).reduce(0,+) }
     private var expenses: Double { transactions.filter { $0.category == "Expense" }.compactMap(\.amount).reduce(0,+) }
@@ -138,6 +139,26 @@ struct CompassMoneyView: View {
                         Text("Spent \(spent.formatted(.currency(code: currency)))").font(.caption).foregroundStyle(.secondary)
                     }
                     .swipeActions { Button("Delete", role: .destructive) { context.delete(budget) } }
+                }
+            }
+            Section("Bills") {
+                ForEach(bills) { bill in
+                    HStack {
+                        Button {
+                            bill.isComplete.toggle()
+                            bill.updatedAt = .now
+                        } label: {
+                            Image(systemName: bill.isComplete ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(bill.isComplete ? .green : .secondary)
+                        }.buttonStyle(.plain)
+                        VStack(alignment: .leading) {
+                            Text(bill.title)
+                            Text(bill.details).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text((bill.amount ?? 0).formatted(.currency(code: currency)))
+                    }
+                    .swipeActions { Button("Delete", role: .destructive) { context.delete(bill) } }
                 }
             }
             Section("Transactions") {
