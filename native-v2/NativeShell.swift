@@ -221,7 +221,7 @@ struct CompassModuleView: View {
                     } label: {
                         Label("Open local calendar", systemImage: "calendar")
                     }
-                    Text("Read upcoming events from Apple Calendar. No event changes or network sync.")
+                    Text("Read upcoming events and create events in your default Apple Calendar after you tap Save.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
