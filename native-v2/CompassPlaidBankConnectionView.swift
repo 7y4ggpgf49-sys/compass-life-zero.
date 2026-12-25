@@ -324,7 +324,7 @@ struct CompassPlaidBankConnectionView: View {
 
     private func importTransactionsIntoLedger() {
         guard let records else { return }
-        let knownIDs = Set(existingMoneyEntries.compactMap { entry -> String? in
+        var knownIDs = Set(existingMoneyEntries.compactMap { entry -> String? in
             guard entry.moduleID == "money", entry.details.hasPrefix("Plaid transaction ID: ") else { return nil }
             return entry.details.components(separatedBy: "\n").first?.replacingOccurrences(of: "Plaid transaction ID: ", with: "")
         })
@@ -332,18 +332,32 @@ struct CompassPlaidBankConnectionView: View {
         for transaction in records.transactions where !transaction.pending && !knownIDs.contains(transaction.id) {
             let isIncome = transaction.amount < 0
             let amount = abs(transaction.amount)
-            guard amount.isFinite, amount > 0, amount < 1_000_000_000 else { continue }
+            guard amount.isFinite, amount > 0, amount < 1_000_000_000,
+                  let transactionDate = Self.transactionDate(transaction.date) else { continue }
             let details = "Plaid transaction ID: \(transaction.id)\nImported from Plaid. Date: \(transaction.date)"
-            modelContext.insert(CompassEntry(
+            let entry = CompassEntry(
                 moduleID: "money",
                 title: transaction.name,
                 details: details,
                 category: isIncome ? "Income" : "Expense",
                 amount: amount
-            ))
+            )
+            entry.createdAt = transactionDate
+            entry.updatedAt = transactionDate
+            modelContext.insert(entry)
+            knownIDs.insert(transaction.id)
             imported += 1
         }
         status = imported == 0 ? "No new posted transactions to import." : "Imported \(imported) new transactions into Money."
+    }
+
+    private static func transactionDate(_ value: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: value)
     }
 
     private func refreshBankData(sync: Bool) async {
