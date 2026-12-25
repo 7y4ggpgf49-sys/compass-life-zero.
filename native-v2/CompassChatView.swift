@@ -21,6 +21,7 @@ struct CompassChatView: View {
     @State private var newestFirst = false
     @State private var confirmDeleteAll = false
     @State private var pendingMessageDelete: CompassEntry?
+    @State private var deletionStatus = ""
     @State private var importingAttachment = false
     @State private var attachmentText = ""
     @State private var attachmentName = ""
@@ -202,7 +203,12 @@ struct CompassChatView: View {
         }
         .confirmationDialog("Delete all saved messages?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
             Button("Delete all messages", role: .destructive) {
-                try? CompassDeletionService.delete(messages, from: context)
+                do {
+                    try CompassDeletionService.delete(messages, from: context)
+                    deletionStatus = "Saved messages deleted."
+                } catch {
+                    deletionStatus = "Messages could not be deleted. Saved copies were retained."
+                }
                 searchText = ""
                 roleFilter = "All"
                 folderFilter = "All"
@@ -217,7 +223,12 @@ struct CompassChatView: View {
         ), titleVisibility: .visible) {
             Button("Delete message", role: .destructive) {
                 if let item = pendingMessageDelete {
-                    try? CompassDeletionService.delete([item], from: context)
+                    do {
+                        try CompassDeletionService.delete([item], from: context)
+                        deletionStatus = "Message deleted."
+                    } catch {
+                        deletionStatus = "Message could not be deleted. The saved copy was retained."
+                    }
                 }
                 pendingMessageDelete = nil
             }
