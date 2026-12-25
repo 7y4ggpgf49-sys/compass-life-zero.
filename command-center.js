@@ -236,7 +236,7 @@ document.addEventListener("change",e=>{
   const nav=document.getElementById("nav");
   if(!nav)return [];
   const all=[...nav.querySelectorAll("[data-page]")].map(b=>b.dataset.page).filter(Boolean);
-  return [...new Set(all)].filter(p=>p!=="assistant");
+  return [...new Set(all)];
  }
  function go(p){
   navigating=true;setTimeout(()=>{navigating=false},120);
