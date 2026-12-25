@@ -22,8 +22,8 @@ all_source = "\n".join(p.read_text(errors="replace") for p in sources)
 check("all Swift files declared", source_names <= declared,
       f"{len(source_names)} source files, {len(source_names - declared)} undeclared")
 check("no duplicate top-level Swift types",
-      len(re.findall(r"^(?:private\\s+)?(?:final\\s+)?(?:struct|class|enum|actor)\\s+([A-Za-z_][A-Za-z0-9_]*)", all_source, re.M)) ==
-      len(set(re.findall(r"^(?:private\\s+)?(?:final\\s+)?(?:struct|class|enum|actor)\\s+([A-Za-z_][A-Za-z0-9_]*)", all_source, re.M))),
+      len(re.findall(r"^(?:private\s+)?(?:final\s+)?(?:struct|class|enum|actor)\s+([A-Za-z_][A-Za-z0-9_]*)", all_source, re.M)) ==
+      len(set(re.findall(r"^(?:private\s+)?(?:final\s+)?(?:struct|class|enum|actor)\s+([A-Za-z_][A-Za-z0-9_]*)", all_source, re.M))),
       "each top-level Swift type has one declaration")
 check("no embedded browser", not re.search(r"\b(?:WKWebView|UIWebView)\b", all_source),
       "native app has no embedded web view")
