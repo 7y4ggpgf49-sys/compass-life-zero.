@@ -284,6 +284,25 @@ check("Money CSV malformed-row handling",
       and "guard !quoted else { return [] }" in MONEY_IMPORT,
       "Blank lines are ignored and unterminated quoted fields invalidate the file")
 
+# 36. Planning tasks support persisted prerequisite dependencies.
+check("Planning task dependencies",
+      "private func dependencyID(_ entry: CompassEntry)" in FEATURES
+      and "dependencyTask(entry)" in FEATURES
+      and "parts[4]" in FEATURES,
+      "Task prerequisites are stored in the task category metadata and resolved locally")
+
+# 37. Blocked tasks cannot be marked complete before their prerequisite.
+check("Planning dependency completion gate",
+      ".disabled(isBlocked(entry))" in FEATURES
+      and "guard !isBlocked(entry) else { return }" in FEATURES,
+      "A task with an incomplete prerequisite cannot be marked complete")
+
+# 38. Task editor supports changing prerequisite links.
+check("Planning dependency editor",
+      "availableTasks: tasks" in FEATURES
+      and 'Picker("Blocked by", selection: $dependencyID)' in FEATURES,
+      "Task creation and editing expose a prerequisite selector")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
