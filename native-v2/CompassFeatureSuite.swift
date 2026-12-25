@@ -349,46 +349,135 @@ struct CompassAgentsView: View {
     @Query private var all: [CompassEntry]
     @State private var mission = ""
     @State private var objective = ""
-    private var missions: [CompassEntry] { all.filter { $0.moduleID == "agents" }.sorted { $0.updatedAt > $1.updatedAt } }
+
+    private var missions: [CompassEntry] {
+        all.filter { $0.moduleID == "agents" }.sorted { $0.updatedAt > $1.updatedAt }
+    }
+
     var body: some View {
         List {
             Section("New mission") {
                 TextField("Mission name", text: $mission)
-                TextField("Objective and steps", text: $objective, axis: .vertical).lineLimit(3...7)
-                Button("Save mission draft") {
-                    let name = mission.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !name.isEmpty else { return }
-                    context.insert(CompassEntry(moduleID: "agents", title: name, details: objective, category: "Draft"))
-                    mission = ""; objective = ""
-                }.disabled(mission.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                TextField("One action per line", text: $objective, axis: .vertical).lineLimit(4...9)
+                Button("Create mission checklist") { createMission() }
+                    .disabled(cleanMission.isEmpty || cleanSteps.isEmpty)
             }
             Section("Mission board") {
+                if missions.isEmpty {
+                    ContentUnavailableView("No missions", systemImage: "list.bullet.clipboard",
+                                           description: Text("Create a mission and split the work into individual steps."))
+                }
                 ForEach(missions) { item in
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(item.title).font(.headline)
-                            Spacer()
-                            Text(item.category).font(.caption).foregroundStyle(.secondary)
-                        }
-                        if !item.details.isEmpty { Text(item.details).font(.subheadline).foregroundStyle(.secondary) }
-                        Button(item.isComplete ? "Reopen draft" : "Mark locally reviewed") {
-                            item.isComplete.toggle()
-                            item.category = item.isComplete ? "Reviewed" : "Draft"
-                            item.updatedAt = .now
-                        }.font(.caption)
+                    MissionExecutionCard(entry: item)
+                }
+                .onDelete { offsets in
+                    for index in offsets {
+                        context.delete(missions[index])
                     }
-                    .swipeActions { Button("Delete", role: .destructive) { context.delete(item) } }
                 }
             }
-            Section {
-                Text("Mission drafts are stored locally. No agent runs, external actions or background workers are simulated.")
+            Section("Execution boundaries") {
+                Text("The native mission runner tracks steps and progress on this iPhone. It does not claim to run autonomous agents, call external services, or execute actions without approval.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Agents")
     }
+
+    private var cleanMission: String {
+        mission.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var cleanSteps: [String] {
+        objective.split(whereSeparator: \.isNewline)
+            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
+    private func createMission() {
+        guard !cleanMission.isEmpty, !cleanSteps.isEmpty else { return }
+        let checklist = cleanSteps.map { "[ ] " + $0 }.joined(separator: "\n")
+        context.insert(CompassEntry(moduleID: "agents", title: cleanMission, details: checklist, category: "Draft"))
+        mission = ""
+        objective = ""
+    }
 }
 
+private struct MissionExecutionCard: View {
+    @Bindable var entry: CompassEntry
+
+    private var steps: [String] {
+        entry.details.components(separatedBy: .newlines).filter { !$0.isEmpty }
+    }
+
+    private var completedCount: Int {
+        steps.filter { $0.hasPrefix("[x] ") }.count
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(entry.title).font(.headline)
+                Spacer()
+                Text(entry.category).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            ProgressView(value: steps.isEmpty ? 0 : Double(completedCount) / Double(steps.count))
+            Text("\(completedCount) of \(steps.count) steps complete")
+                .font(.caption).foregroundStyle(.secondary)
+            if entry.category == "Draft" {
+                Button("Start mission") {
+                    entry.category = "In progress"
+                    entry.updatedAt = .now
+                }
+                .buttonStyle(.borderedProminent)
+            } else {
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                    Button {
+                        toggleStep(at: index)
+                    } label: {
+                        HStack(alignment: .top, spacing: 9) {
+                            Image(systemName: step.hasPrefix("[x] ") ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(step.hasPrefix("[x] ") ? .green : .secondary)
+                            Text(step.replacingOccurrences(of: "[ ] ", with: "").replacingOccurrences(of: "[x] ", with: ""))
+                                .strikethrough(step.hasPrefix("[x] "))
+                                .foregroundStyle(.primary)
+                            Spacer()
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+                if entry.category == "Complete" {
+                    Label("Mission checklist complete", systemImage: "checkmark.seal.fill")
+                        .font(.caption).foregroundStyle(.green)
+                } else {
+                    Button("Reset checklist", role: .destructive) {
+                        entry.details = steps.map { "[ ] " + $0.replacingOccurrences(of: "[x] ", with: "").replacingOccurrences(of: "[ ] ", with: "") }.joined(separator: "\n")
+                        entry.category = "In progress"
+                        entry.updatedAt = .now
+                    }
+                    .font(.caption)
+                }
+            }
+        }
+        .padding(.vertical, 5)
+    }
+
+    private func toggleStep(at index: Int) {
+        guard entry.category == "In progress", steps.indices.contains(index) else { return }
+        var updated = steps
+        let current = updated[index]
+        if current.hasPrefix("[x] ") {
+            updated[index] = "[ ] " + current.dropFirst(4)
+        } else {
+            updated[index] = "[x] " + current.replacingOccurrences(of: "[ ] ", with: "")
+        }
+        entry.details = updated.joined(separator: "\n")
+        entry.updatedAt = .now
+        if updated.allSatisfy({ $0.hasPrefix("[x] ") }) {
+            entry.category = "Complete"
+        }
+    }
+}
 struct CompassToolsView: View {
     @State private var first = ""
     @State private var second = ""
