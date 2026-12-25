@@ -352,6 +352,21 @@ check("Studio folder filtering",
       and "ForEach(visibleProjects)" in STUDIO,
       "Saved documents can be filtered by folder")
 
+# 47. AI workspace offers explicit OpenAI-compatible provider presets.
+check("AI provider presets",
+      'ForEach(["OpenAI", "OpenRouter", "Groq", "Custom"]' in AI
+      and "applyProviderPreset" in AI
+      and 'case "OpenRouter":' in AI
+      and 'case "Groq":' in AI,
+      "Provider presets populate endpoints and suggested models while retaining editable custom configuration")
+
+# 48. AI provider changes do not silently send prompts.
+check("AI provider selection consent",
+      "Review prompt before sending" in AI
+      and "Send approved prompt" in AI
+      and "onChange(of: providerPreset)" in AI,
+      "Provider selection only changes local configuration and every request still requires approval")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
