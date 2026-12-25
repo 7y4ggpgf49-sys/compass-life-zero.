@@ -408,6 +408,7 @@ struct CompassModuleView: View {
         }
         .navigationTitle(module.name)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { lastModule = module.id }
         .sheet(isPresented: $showingComposer) {
             CompassEntryEditor(module: module)
         }
