@@ -32,6 +32,8 @@ jobs:
           xcodegen generate
       - name: Run native release-gate checks
         run: python3 native-v2/validate_native.py
+      - name: Run Apple Watch release-gate checks
+        run: python3 native-v2/validate_watch.py
       - name: Run cross-workspace security audit
         run: python3 native-v2/security_audit.py
       - name: Build Apple Watch app and complications
