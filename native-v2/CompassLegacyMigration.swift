@@ -1,0 +1,191 @@
+import Foundation
+import SwiftData
+import CryptoKit
+import CommonCrypto
+
+enum CompassLegacyVaultImporter {
+    struct Result {
+        let inserted: Int
+        let skipped: Int
+        let tasks: Int
+        let goals: Int
+        let bills: Int
+        let logs: Int
+        let chat: Int
+    }
+
+    static func importBackup(_ data: Data, passphrase: String, into context: ModelContext) throws -> Result {
+        guard data.count <= 20 * 1024 * 1024,
+              !passphrase.isEmpty, passphrase.count <= 1024 else {
+            throw ImportError.invalidBackup
+        }
+        guard let envelope = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              (envelope["v"] as? Int) == 1,
+              let saltText = envelope["salt"] as? String,
+              let ivText = envelope["iv"] as? String,
+              let cipherText = envelope["data"] as? String,
+              let salt = Data(base64Encoded: saltText),
+              let iv = Data(base64Encoded: ivText),
+              let encrypted = Data(base64Encoded: cipherText),
+              salt.count == 16, iv.count == 12,
+              encrypted.count >= 16, encrypted.count <= 16 * 1024 * 1024 else {
+            throw ImportError.invalidBackup
+        }
+
+        let key = try deriveKey(passphrase: passphrase, salt: salt)
+        let tag = Data(encrypted.suffix(16))
+        let ciphertext = Data(encrypted.dropLast(16))
+        let nonce = try AES.GCM.Nonce(data: iv)
+        let box = try AES.GCM.SealedBox(nonce: nonce, ciphertext: ciphertext, tag: tag)
+        let plaintext = try AES.GCM.open(box, using: SymmetricKey(data: key))
+        guard let state = try JSONSerialization.jsonObject(with: plaintext) as? [String: Any],
+              (state["v"] as? Int) == 1 else {
+            throw ImportError.invalidState
+        }
+
+        let existing = try context.fetch(FetchDescriptor<CompassEntry>())
+        let existingIDs = Set(existing.map(\.id))
+        var inserted = 0
+        var skipped = 0
+        var counts = [String: Int]()
+
+        func add(_ sourceID: String, _ module: String, _ title: String, _ details: String,
+                 _ category: String, _ amount: Double? = nil, _ complete: Bool = false) {
+            guard CompassModuleCatalog.all.contains(where: { $0.id == module }),
+                  !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  title.count <= 500, details.count <= 12000,
+                  amount == nil || (amount?.isFinite == true && abs(amount ?? 0) < 1_000_000_000) else {
+                skipped += 1
+                return
+            }
+            let id = stableID(sourceID)
+            guard !existingIDs.contains(id) else { skipped += 1; return }
+            let entry = CompassEntry(moduleID: module, title: title, details: details,
+                                     category: category, amount: amount)
+            entry.id = id
+            entry.isComplete = complete
+            context.insert(entry)
+            inserted += 1
+            counts[module, default: 0] += 1
+        }
+
+        let tasks = boundedObjects(state["tasks"])
+        for (index, item) in tasks.enumerated() {
+            guard let title = item["title"] as? String else { skipped += 1; continue }
+            let due = item["date"] as? String ?? ""
+            add("task|\(item["id"] as? String ?? String(index))", "planning", title,
+                due.isEmpty ? "" : "Due: \(due)", "Task", nil, item["done"] as? Bool ?? false)
+        }
+
+        let goals = boundedObjects(state["goals"])
+        for (index, item) in goals.enumerated() {
+            guard let title = item["title"] as? String else { skipped += 1; continue }
+            let target = finiteNumber(item["target"])
+            let progress = finiteNumber(item["progress"])
+            let due = item["date"] as? String ?? ""
+            let detail = ["Progress: \(progress.map(String.init) ?? "0")",
+                          due.isEmpty ? nil : "Deadline: \(due)"].compactMap { $0 }.joined(separator: "\n")
+            add("goal|\(item["id"] as? String ?? String(index))", "planning", title, detail, "Goal", target)
+        }
+
+        let bills = boundedObjects(state["bills"])
+        for (index, item) in bills.enumerated() {
+            guard let title = item["title"] as? String else { skipped += 1; continue }
+            let amount = finiteNumber(item["amount"])
+            let date = item["date"] as? String ?? ""
+            let repeatText = item["repeat"] as? String ?? "once"
+            let category = item["category"] as? String ?? "Bill"
+            let detail = ["Due: \(date)", "Frequency: \(repeatText)", "Category: \(category)"].joined(separator: "\n")
+            add("bill|\(item["id"] as? String ?? String(index))", "money", title, detail,
+                "Bill", amount, item["paid"] as? Bool ?? false)
+        }
+
+        let logs = boundedObjects(state["logs"])
+        for (index, item) in logs.enumerated() {
+            guard let type = item["type"] as? String else { skipped += 1; continue }
+            let title = item["note"] as? String ?? type.capitalized
+            let amount = finiteNumber(item["amount"])
+            let date = item["date"] as? String ?? ""
+            let module = (type == "expense" || type == "income") ? "money" : "health"
+            let category = item["category"] as? String ?? "Legacy log • \(type)"
+            let extra = item.filter { !["id","type","amount","note","date","created","category"].contains($0.key) }
+            let extraText = (try? JSONSerialization.data(withJSONObject: extra, options: [.sortedKeys]))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            let details = [date.isEmpty ? nil : "Date: \(date)", extraText.isEmpty ? nil : extraText]
+                .compactMap { $0 }.joined(separator: "\n")
+            add("log|\(item["id"] as? String ?? String(index))", module, title, details,
+                category, amount)
+        }
+
+        let chat = boundedObjects(state["chat"])
+        for (index, item) in chat.enumerated() {
+            guard let text = item["text"] as? String else { skipped += 1; continue }
+            let role = item["role"] as? String ?? "Message"
+            add("chat|\(index)|\(role)|\(text)", "chat", role.capitalized, text, "Imported conversation")
+        }
+
+        if let settings = state["settings"] as? [String: Any] {
+            let clean = settings.filter { value in
+                !(value.value is NSNull)
+            }
+            if let data = try? JSONSerialization.data(withJSONObject: clean, options: [.sortedKeys]),
+               let text = String(data: data, encoding: .utf8) {
+                add("settings|legacy-v1", "system", "Imported Compass settings", text, "Legacy settings")
+            }
+        }
+
+        try context.save()
+        return Result(inserted: inserted, skipped: skipped,
+                      tasks: counts["planning", default: 0], goals: 0,
+                      bills: counts["money", default: 0], logs: counts["health", default: 0],
+                      chat: counts["chat", default: 0])
+    }
+
+    private static func boundedObjects(_ value: Any?) -> [[String: Any]] {
+        guard let values = value as? [[String: Any]], values.count <= 50000 else { return [] }
+        return values
+    }
+
+    private static func finiteNumber(_ value: Any?) -> Double? {
+        guard let number = value as? NSNumber else { return nil }
+        let result = number.doubleValue
+        return result.isFinite ? result : nil
+    }
+
+    private static func stableID(_ source: String) -> UUID {
+        let hash = SHA256.hash(data: Data(source.utf8))
+        let bytes = Array(hash.prefix(16))
+        let hex = bytes.map { String(format: "%02x", $0) }.joined()
+        let value = "\(hex.prefix(8))-\(hex.dropFirst(8).prefix(4))-\(hex.dropFirst(12).prefix(4))-\(hex.dropFirst(16).prefix(4))-\(hex.dropFirst(20).prefix(12))"
+        return UUID(uuidString: value) ?? UUID()
+    }
+
+    private static func deriveKey(passphrase: String, salt: Data) throws -> Data {
+        var output = Data(count: kCCKeySizeAES256)
+        let status = output.withUnsafeMutableBytes { outputBytes in
+            passphrase.withCString { passwordBytes in
+                salt.withUnsafeBytes { saltBytes in
+                    CCKeyDerivationPBKDF(
+                        CCPBKDFAlgorithm(kCCPBKDF2),
+                        passwordBytes,
+                        passphrase.utf8.count,
+                        saltBytes.bindMemory(to: UInt8.self).baseAddress!,
+                        salt.count,
+                        CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
+                        600_000,
+                        outputBytes.bindMemory(to: UInt8.self).baseAddress!,
+                        output.count
+                    )
+                }
+            }
+        }
+        guard status == kCCSuccess else { throw ImportError.keyDerivationFailed }
+        return output
+    }
+
+    enum ImportError: Error {
+        case invalidBackup
+        case invalidState
+        case keyDerivationFailed
+    }
+}
