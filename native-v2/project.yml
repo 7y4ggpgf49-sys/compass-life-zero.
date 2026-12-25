@@ -12,6 +12,7 @@ targets:
     platform: iOS
     sources:
       - NativeShell.swift
+      - CompassNativeRoot.swift
       - CompassLocalStore.swift
       - CompassDataTransfer.swift
       - CompassNativeVault.swift
