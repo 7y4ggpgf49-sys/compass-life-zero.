@@ -6,6 +6,42 @@ import LinkKit
 protocol CompassPlaidBackend: Sendable {
     func createLinkToken() async throws -> String
     func exchangePublicToken(_ publicToken: String, institutionName: String?) async throws
+    func syncTransactions() async throws -> CompassPlaidRecords
+    func fetchRecords() async throws -> CompassPlaidRecords
+    func fetchBalances() async throws -> CompassPlaidBalances
+}
+
+struct CompassPlaidRecords: Decodable, Sendable {
+    struct Item: Decodable, Sendable, Identifiable {
+        let id: String
+        let count: Int
+    }
+    struct Transaction: Decodable, Sendable, Identifiable {
+        let id: String
+        let date: String
+        let amount: Double
+        let name: String
+        let currency: String?
+        let pending: Bool
+    }
+    let last: String?
+    let items: [Item]
+    let transactions: [Transaction]
+}
+
+struct CompassPlaidBalances: Decodable, Sendable {
+    struct Account: Decodable, Sendable, Identifiable {
+        var id: String { name + (mask ?? "") }
+        let name: String
+        let mask: String?
+        let currency: String?
+        let current: Double?
+        let available: Double?
+        let type: String
+    }
+    let accounts: [Account]
+    let cached: Bool
+    let readAt: String
 }
 
 /// A small URLSession client for the Compass backend. The backend must authenticate the
@@ -28,6 +64,18 @@ struct CompassPlaidAPIClient: CompassPlaidBackend {
             method: "POST",
             body: ExchangeBody(publicToken: publicToken, institutionName: institutionName)
         )
+    }
+
+    func syncTransactions() async throws -> CompassPlaidRecords {
+        try await request(path: "/bank/sync", method: "POST", body: EmptyBody())
+    }
+
+    func fetchRecords() async throws -> CompassPlaidRecords {
+        try await request(path: "/bank/records", method: "POST", body: EmptyBody())
+    }
+
+    func fetchBalances() async throws -> CompassPlaidBalances {
+        try await request(path: "/bank/balances", method: "POST", body: EmptyBody())
     }
 
     private func request<Body: Encodable, Response: Decodable>(
@@ -62,6 +110,21 @@ struct CompassPlaidAPIClient: CompassPlaidBackend {
     private struct ExchangeResponse: Decodable {
         let connected: Bool
     }
+
+    private func refreshBankData(sync: Bool) async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            if sync { records = try await backend.syncTransactions() }
+            else { records = try await backend.fetchRecords() }
+            balances = try await backend.fetchBalances()
+            status = "Bank data refreshed. \(records?.transactions.count ?? 0) transactions are available."
+            errorMessage = nil
+        } catch {
+            status = "Bank is linked, but the latest data could not be refreshed."
+            errorMessage = "Check the connection and try refreshing again."
+        }
+    }
 }
 
 /// Native Plaid Link screen. The backend owns token creation, token exchange, account
@@ -76,6 +139,8 @@ struct CompassPlaidBankConnectionView: View {
     @State private var isLoading = false
     @State private var status = "Connect Chime or another supported bank."
     @State private var errorMessage: String?
+    @State private var records: CompassPlaidRecords?
+    @State private var balances: CompassPlaidBalances?
 
     var body: some View {
         List {
@@ -102,6 +167,50 @@ struct CompassPlaidBankConnectionView: View {
                 Text(status)
                 if let errorMessage {
                     Text(errorMessage).foregroundStyle(.red)
+                }
+                Button {
+                    Task { await refreshBankData(sync: true) }
+                } label: {
+                    Label("Refresh balances and transactions", systemImage: "arrow.clockwise")
+                }
+                .disabled(isLoading)
+            }
+            if let balances {
+                Section("Linked accounts") {
+                    if balances.accounts.isEmpty {
+                        Text("No linked accounts were returned.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(balances.accounts) { account in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(account.name).font(.headline)
+                            Text([account.type, account.mask.map { "•••• \($0)" }].compactMap { $0 }.joined(separator: " · "))
+                                .font(.caption).foregroundStyle(.secondary)
+                            if let current = account.current {
+                                LabeledContent("Current", value: current.formatted(.currency(code: account.currency ?? "USD")))
+                            }
+                            if let available = account.available {
+                                LabeledContent("Available", value: available.formatted(.currency(code: account.currency ?? "USD")))
+                            }
+                        }
+                    }
+                }
+            }
+            if let records {
+                Section("Imported transactions") {
+                    Text("\(records.transactions.count) recent transactions across \(records.items.count) linked items")
+                        .font(.caption).foregroundStyle(.secondary)
+                    ForEach(records.transactions.prefix(100)) { transaction in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(transaction.name)
+                                Text(transaction.date + (transaction.pending ? " · Pending" : ""))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(transaction.amount.formatted(.currency(code: transaction.currency ?? "USD")))
+                        }
+                    }
                 }
             }
             Section {
@@ -156,8 +265,9 @@ struct CompassPlaidBankConnectionView: View {
         defer { isLoading = false }
         do {
             try await backend.exchangePublicToken(publicToken, institutionName: institutionName)
-            status = "Bank linked. Compass will sync available balances and transactions."
+            status = "Bank linked. Loading account balances and transactions."
             errorMessage = nil
+            await refreshBankData(sync: true)
         } catch {
             status = "Bank authorization completed, but Compass could not finish saving the connection."
             errorMessage = "Try again. The secure backend must complete the token exchange."
