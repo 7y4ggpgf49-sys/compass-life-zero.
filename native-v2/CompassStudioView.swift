@@ -7,6 +7,9 @@ struct CompassStudioView: View {
     @Query private var all: [CompassEntry]
     @State private var documentTitle = ""
     @State private var bodyText = ""
+    @State private var template = "Blank"
+    @State private var folder = "Personal"
+    @State private var folderFilter = "All"
     @State private var importing = false
     @State private var exporting = false
     @State private var showingPreview = false
@@ -18,6 +21,9 @@ struct CompassStudioView: View {
 
     private var projects: [CompassEntry] {
         all.filter { $0.moduleID == "studio" }.sorted { $0.updatedAt > $1.updatedAt }
+    }
+    private var visibleProjects: [CompassEntry] {
+        projects.filter { folderFilter == "All" || projectFolder($0) == folderFilter }
     }
     private var wordCount: Int { bodyText.split(whereSeparator: \.isWhitespace).count }
     private var lineCount: Int { bodyText.isEmpty ? 0 : bodyText.components(separatedBy: .newlines).count }
@@ -31,6 +37,13 @@ struct CompassStudioView: View {
         Form {
             Section("Document") {
                 TextField("Document name", text: $documentTitle)
+                Picker("Template", selection: $template) {
+                    ForEach(["Blank", "Daily note", "Meeting notes", "Project brief", "Workout log", "Research summary"], id: \.self) { Text($0) }
+                }
+                Button("Load template") { loadTemplate() }
+                Picker("Save in folder", selection: $folder) {
+                    ForEach(["Personal", "Work", "Projects", "Research", "Finance"], id: \.self) { Text($0) }
+                }
                 Picker("Editor mode", selection: $showingPreview) {
                     Text("Edit").tag(false)
                     Text("Preview").tag(true)
@@ -120,10 +133,14 @@ struct CompassStudioView: View {
                 Button("Clear editor", role: .destructive) { confirmClear = true }
             }
             Section("Saved projects") {
-                if projects.isEmpty {
+                Picker("Folder", selection: $folderFilter) {
+                    Text("All folders").tag("All")
+                    ForEach(["Personal", "Work", "Projects", "Research", "Finance"], id: \.self) { Text($0) }
+                }
+                if visibleProjects.isEmpty {
                     Text("No saved Studio documents yet.").foregroundStyle(.secondary)
                 }
-                ForEach(projects) { project in
+                ForEach(visibleProjects) { project in
                     Button {
                         documentTitle = project.title
                         bodyText = project.details
@@ -132,7 +149,7 @@ struct CompassStudioView: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(project.title).font(.headline)
-                            Text("\(project.details.count.formatted()) characters · \(project.updatedAt.formatted(date: .abbreviated, time: .shortened))")
+                            Text("\(projectFolder(project)) · \(project.details.count.formatted()) characters · \(project.updatedAt.formatted(date: .abbreviated, time: .shortened))")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -186,6 +203,29 @@ struct CompassStudioView: View {
         }
     }
 
+    private func projectFolder(_ project: CompassEntry) -> String {
+        guard project.category.hasPrefix("Studio:") else { return "Personal" }
+        return String(project.category.dropFirst("Studio:".count))
+    }
+
+    private func loadTemplate() {
+        let templates: [String: (String, String)] = [
+            "Daily note": ("Daily note", "# Daily note\n\n## Priorities\n- \n\n## Notes\n\n## Next action\n"),
+            "Meeting notes": ("Meeting notes", "# Meeting notes\n\nDate:\nAttendees:\n\n## Agenda\n\n## Decisions\n\n## Action items\n- [ ] "),
+            "Project brief": ("Project brief", "# Project brief\n\n## Objective\n\n## Scope\n\n## Milestones\n\n## Risks\n\n## Next steps\n"),
+            "Workout log": ("Workout log", "# Workout log\n\nDate:\n\n## Warm-up\n\n## Main work\n\n## Sets and reps\n\n## Notes\n"),
+            "Research summary": ("Research summary", "# Research summary\n\n## Question\n\n## Key findings\n\n## Sources to verify\n\n## Open questions\n")
+        ]
+        guard let value = templates[template] else {
+            status = "Blank template selected."
+            return
+        }
+        documentTitle = value.0
+        bodyText = value.1
+        showingPreview = false
+        status = "\(template) template loaded. Edit before saving."
+    }
+
     private func formatButton(_ title: String, insertion: String, closing: String = "", placeholder: String) -> some View {
         Button(title) {
             bodyText += (bodyText.isEmpty || bodyText.hasSuffix("\n") ? "" : "\n") + insertion + placeholder + closing
@@ -209,10 +249,10 @@ struct CompassStudioView: View {
         if let existing = projects.first(where: { $0.title.localizedCaseInsensitiveCompare(cleanTitle) == .orderedSame }) {
             existing.details = bodyText
             existing.updatedAt = .now
-            existing.category = "Text document"
+            existing.category = "Studio:\(folder)"
             status = "Updated the existing local Studio document."
         } else {
-            context.insert(CompassEntry(moduleID: "studio", title: cleanTitle, details: bodyText, category: "Text document"))
+            context.insert(CompassEntry(moduleID: "studio", title: cleanTitle, details: bodyText, category: "Studio:\(folder)"))
             status = "Saved a new local Studio document."
         }
         documentTitle = ""
