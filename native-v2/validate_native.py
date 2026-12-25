@@ -617,6 +617,14 @@ check("Approved SMS composition",
       and "Save message draft" in SMS,
       "SMS drafts are local and outbound messages require final confirmation in the system composer")
 
+# 82. Approved external communication actions are recorded without message bodies.
+check("External communication action history",
+      'category: "External action"' in EMAIL
+      and 'category: "External action"' in SMS
+      and "details: \\"Recipient:" in EMAIL
+      and "details: \\"Recipient:" in SMS,
+      "Mail and Messages composer outcomes are logged locally with recipient metadata, not message bodies")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
