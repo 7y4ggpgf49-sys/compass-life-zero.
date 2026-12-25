@@ -169,6 +169,18 @@ struct CompassModuleView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if module.id == "communications" {
+                Section("Apple Calendar") {
+                    NavigationLink {
+                        CompassCalendarView()
+                    } label: {
+                        Label("Open local calendar", systemImage: "calendar")
+                    }
+                    Text("Read upcoming events from Apple Calendar. No event changes or network sync.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+
             if module.id == "studio" {
                 Section("Document tools") {
                     NavigationLink {
