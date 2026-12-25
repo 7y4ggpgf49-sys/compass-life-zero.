@@ -734,6 +734,14 @@ check("AI manual request recovery",
       and "Resend the last approved prompt" in AI,
       "The user can explicitly retry the previous prompt after checking the selected provider and model")
 
+# 93. Chat can import and transcribe audio attachments locally.
+check("Chat audio attachments",
+      "import Speech" in CHAT
+      and "conforms(to: .audio)" in CHAT
+      and "SFSpeechURLRecognitionRequest(url: url)" in CHAT
+      and "requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition" in CHAT,
+      "Audio attachments are transcribed through Apple's speech framework with on-device recognition when supported")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
