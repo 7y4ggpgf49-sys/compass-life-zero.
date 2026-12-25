@@ -518,6 +518,15 @@ struct CompassMoneyView: View {
                 LabeledContent("Average expense", value: averageExpense.formatted(.currency(code: currency)))
                 LabeledContent("Largest expense", value: largestExpense.formatted(.currency(code: currency)))
             }
+            Section("Import and reconcile") {
+                NavigationLink {
+                    CompassMoneyImportView()
+                } label: {
+                    Label("Import transactions from CSV", systemImage: "doc.badge.arrow.up")
+                }
+                Text("Import a Compass CSV export. Existing matching rows are skipped. Bank connections and automatic account sync require a supported financial-data provider and separate credentials.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Section("Add transaction") {
                 TextField("Description", text: $title)
                 TextField("Amount", text: $amount).keyboardType(.decimalPad)
