@@ -30,7 +30,7 @@ jobs:
         run: |
           cd native-v2
           xcodegen generate
-      - name: Compile SwiftUI app for iOS Simulator
+      - name: Run native release-gate checks\n        run: python3 native-v2/validate_native.py\n      - name: Compile SwiftUI app for iOS Simulator
         run: |
           cd native-v2
           xcodebuild -project CompassNativeV2.xcodeproj \
