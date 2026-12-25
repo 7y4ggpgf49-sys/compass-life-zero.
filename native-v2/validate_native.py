@@ -535,6 +535,16 @@ check("Haptics preference integration",
       and "CompassNativeHaptics.success()" in STUDIO,
       "Shared haptics honor the device preference across core save and completion actions")
 
+# 72. Device permission management reports iOS authorization states.
+PERMISSIONS = (ROOT / "CompassPermissionManagementView.swift").read_text()
+check("Device permission management",
+      "CNContactStore.authorizationStatus" in PERMISSIONS
+      and "EKEventStore.authorizationStatus" in PERMISSIONS
+      and "recordPermission" in PERMISSIONS
+      and "SFSpeechRecognizer.authorizationStatus" in PERMISSIONS
+      and "UIApplication.openSettingsURLString" in PERMISSIONS,
+      "Contacts, calendar, microphone and speech permission states are surfaced with a direct Settings route")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
