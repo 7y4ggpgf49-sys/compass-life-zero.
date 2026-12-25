@@ -279,6 +279,7 @@ struct CompassModuleView: View {
             if module.id == "system" {
                 NavigationLink { CompassSystemView() } label: { Label("Open system controls", systemImage: "gearshape.2") }
                 NavigationLink { CompassNativePreferencesView() } label: { Label("Appearance, startup and privacy", systemImage: "slider.horizontal.3") }
+                NavigationLink { CompassPermissionManagementView() } label: { Label("Device permissions", systemImage: "hand.raised") }
             }
             if module.id == "security" {
                 NavigationLink { CompassSecurityView() } label: { Label("Open device security checks", systemImage: "lock.shield") }
