@@ -599,6 +599,15 @@ check("Legacy migration coverage report",
       and "Unsupported sections not imported:" in TRANSFER,
       "Migration reports sections it did not import instead of implying full parity")
 
+# 80. Email workflows require user review in the system Mail composer.
+EMAIL = (ROOT / "CompassEmailComposerView.swift").read_text()
+check("Approved email composition",
+      "MFMailComposeViewController.canSendMail()" in EMAIL
+      and "Review in Apple Mail" in EMAIL
+      and "MFMailComposeResult" in EMAIL
+      and "Save draft on this iPhone" in EMAIL,
+      "Email drafts are local and sending is handed to the system composer for final user approval")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
