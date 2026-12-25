@@ -847,7 +847,11 @@ struct CompassAgentsView: View {
     @State private var objective = ""
 
     private var missions: [CompassEntry] {
-        all.filter { $0.moduleID == "agents" }.sorted { $0.updatedAt > $1.updatedAt }
+        all.filter { $0.moduleID == "agents" && $0.category != "History" }.sorted { $0.updatedAt > $1.updatedAt }
+    }
+    private var approvalQueue: [CompassEntry] { missions.filter { $0.category == "Awaiting approval" } }
+    private var missionHistory: [CompassEntry] {
+        all.filter { $0.moduleID == "agents" && $0.category == "History" }.sorted { $0.createdAt > $1.createdAt }
     }
 
     private var cleanMission: String {
@@ -872,6 +876,27 @@ struct CompassAgentsView: View {
                 Button("Create mission checklist") { createMission() }
                     .disabled(cleanMission.isEmpty || cleanMission.count > 100 || cleanSteps.isEmpty)
             }
+            Section("Approval queue") {
+                if approvalQueue.isEmpty {
+                    Text("No missions awaiting approval.").foregroundStyle(.secondary)
+                }
+                ForEach(approvalQueue) { item in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(item.title).font(.headline)
+                            Text("\(item.details.components(separatedBy: .newlines).count) planned steps")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Approve and start") {
+                            item.category = "In progress"
+                            item.updatedAt = .now
+                            recordMissionAction(item, action: "Approved and started")
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+            }
             Section("Mission board") {
                 if missions.isEmpty {
                     ContentUnavailableView("No missions", systemImage: "list.bullet.clipboard",
@@ -882,6 +907,18 @@ struct CompassAgentsView: View {
                 }
                 .onDelete { offsets in
                     for index in offsets { context.delete(missions[index]) }
+                }
+            }
+            Section("Execution history") {
+                if missionHistory.isEmpty {
+                    Text("Mission creation, approval and completion history appears here.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(missionHistory.prefix(30)) { item in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.title).font(.subheadline.weight(.semibold))
+                        Text(item.details).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             Section("Execution boundaries") {
@@ -895,13 +932,22 @@ struct CompassAgentsView: View {
     private func createMission() {
         guard !cleanMission.isEmpty, cleanMission.count <= 100, !cleanSteps.isEmpty else { return }
         let checklist = cleanSteps.map { "[ ] " + $0 }.joined(separator: "\n")
-        context.insert(CompassEntry(moduleID: "agents", title: cleanMission, details: checklist, category: "Draft"))
+        let entry = CompassEntry(moduleID: "agents", title: cleanMission, details: checklist, category: "Draft")
+        context.insert(entry)
+        recordMissionAction(entry, action: "Created")
         mission = ""
         objective = ""
+    }
+
+    private func recordMissionAction(_ entry: CompassEntry, action: String) {
+        context.insert(CompassEntry(moduleID: "agents", title: entry.title,
+                                    details: "\(action) at \(Date.now.formatted(date: .abbreviated, time: .shortened))",
+                                    category: "History"))
     }
 }
 
 private struct MissionExecutionCard: View {
+    @Environment(\.modelContext) private var context
     @Bindable var entry: CompassEntry
     @State private var newStep = ""
 
@@ -934,11 +980,15 @@ private struct MissionExecutionCard: View {
             Text("\(completedCount) of \(steps.count) steps complete")
                 .font(.caption).foregroundStyle(.secondary)
             if entry.category == "Draft" {
-                Button("Start mission") {
-                    entry.category = "In progress"
+                Button("Request approval") {
+                    entry.category = "Awaiting approval"
                     entry.updatedAt = .now
+                    recordAction("Submitted for approval")
                 }
                 .buttonStyle(.borderedProminent)
+            } else if entry.category == "Awaiting approval" {
+                Label("Awaiting your approval", systemImage: "hourglass")
+                    .font(.caption).foregroundStyle(.orange)
             } else {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                     HStack(alignment: .top, spacing: 9) {
@@ -988,6 +1038,12 @@ private struct MissionExecutionCard: View {
         .padding(.vertical, 5)
     }
 
+    private func recordAction(_ action: String) {
+        context.insert(CompassEntry(moduleID: "agents", title: entry.title,
+                                    details: "\(action) at \(Date.now.formatted(date: .abbreviated, time: .shortened))",
+                                    category: "History"))
+    }
+
     private func addStep() {
         let clean = newStep.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, clean.count <= 240, steps.count < 30,
@@ -1022,6 +1078,7 @@ private struct MissionExecutionCard: View {
         entry.updatedAt = .now
         if !updated.isEmpty && updated.allSatisfy({ $0.hasPrefix("[x] ") }) {
             entry.category = "Complete"
+            recordAction("Completed")
         }
     }
 }
