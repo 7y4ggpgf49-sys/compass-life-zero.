@@ -87,8 +87,8 @@ struct CompassChatView: View {
                         Text("\(filteredMessages.count) matching messages")
                             .font(.caption).foregroundStyle(.secondary)
                         Spacer()
-                        if !searchText.isEmpty || roleFilter != "All" {
-                            Button("Clear filters") { searchText = ""; roleFilter = "All" }
+                        if !searchText.isEmpty || roleFilter != "All" || folderFilter != "All" {
+                            Button("Clear filters") { searchText = ""; roleFilter = "All"; folderFilter = "All" }
                                 .font(.caption)
                         }
                     }
@@ -105,7 +105,7 @@ struct CompassChatView: View {
                 Section("Conversation history") {
                     if filteredMessages.isEmpty {
                         ContentUnavailableView(
-                            searchText.isEmpty ? "No messages yet" : "No matching messages",
+                            searchText.isEmpty && folderFilter == "All" && roleFilter == "All" ? "No messages yet" : "No matching messages",
                             systemImage: "bubble.left.and.bubble.right",
                             description: Text(searchText.isEmpty
                                 ? "Messages imported from a supported legacy backup and new local messages appear here."
@@ -188,6 +188,10 @@ struct CompassChatView: View {
         }
         .onChange(of: draft) { _, value in
             recoveredDraft = String(value.prefix(12000))
+            if value.count > 12000 { draft = String(value.prefix(12000)) }
+        }
+        .onChange(of: searchText) { _, value in
+            if value.count > 160 { searchText = String(value.prefix(160)) }
         }
         .fileImporter(isPresented: $importingAttachment,
                       allowedContentTypes: [.plainText, .pdf, .image],
