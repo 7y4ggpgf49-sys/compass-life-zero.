@@ -233,27 +233,30 @@ struct CompassPlanningView: View {
         do {
             let records = try context.fetch(FetchDescriptor<CompassEntry>())
                 .filter { $0.moduleID == "planning" && $0.category.hasPrefix("Task|") }
-            let existing = Set(records.map { recurringSignature(title: $0.title, date: taskDate($0), recurrence: taskRecurrence($0), priority: taskPriority($0), dependency: dependencyIdentifier(for: $0)) })
-            var known = existing
+            var known = Set(records.map {
+                recurringSignature(title: $0.title, date: taskDate($0), recurrence: taskRecurrence($0),
+                                   priority: taskPriority($0), dependency: dependencyIdentifier(for: $0))
+            })
+            let calendar = Calendar.current
+            let startOfToday = calendar.startOfDay(for: .now)
+            let cutoff = calendar.date(byAdding: .day, value: 1, to: startOfToday)?.addingTimeInterval(-1) ?? .now
             var generated = 0
-            let today = Calendar.current.startOfDay(for: .now)
-            for task in records where taskRecurrence(task) != "Never" {
-                var nextDate = taskDate(task)
+            for task in records where taskRecurrence(task) != "Never" && generated < 500 {
                 let recurrence = taskRecurrence(task)
-                let component: Calendar.Component = recurrence == "Daily" ? .day : (recurrence == "Weekly" ? .weekOfYear : .month)
-                var examined = 0
-                while let candidate = Calendar.current.date(byAdding: component, value: 1, to: nextDate),
-                      Calendar.current.startOfDay(for: candidate) <= today,
-                      examined < 100, generated < 500 {
-                    nextDate = candidate
-                    examined += 1
-                    let dependency = dependencyIdentifier(for: task)
-                    let key = recurringSignature(title: task.title, date: candidate, recurrence: recurrence, priority: taskPriority(task), dependency: dependency)
-                    if known.insert(key).inserted {
-                        let category = "Task|\(ISO8601DateFormatter().string(from: candidate))|\(recurrence)|\(taskPriority(task))|\(dependency ?? "")"
-                        context.insert(CompassEntry(moduleID: "planning", title: task.title, details: task.details, category: category))
-                        generated += 1
-                    }
+                let dependency = dependencyIdentifier(for: task)
+                let dates = CompassPlanningEngine.recoverOccurrences(
+                    due: taskDate(task), frequency: recurrence, through: cutoff,
+                    maximum: min(100, 500 - generated), calendar: calendar
+                )
+                for candidate in dates {
+                    let key = recurringSignature(title: task.title, date: candidate, recurrence: recurrence,
+                                                 priority: taskPriority(task), dependency: dependency)
+                    guard known.insert(key).inserted else { continue }
+                    let category = "Task|\\(ISO8601DateFormatter().string(from: candidate))|\\(recurrence)|\\(taskPriority(task))|\\(dependency ?? "")"
+                    context.insert(CompassEntry(moduleID: "planning", title: task.title,
+                                                 details: task.details, category: category))
+                    generated += 1
+                    if generated >= 500 { break }
                 }
             }
             if generated > 0 {
@@ -261,7 +264,7 @@ struct CompassPlanningView: View {
                 CompassNativeHaptics.success()
             }
         } catch {
-            // Keep the existing tasks intact if recovery cannot be saved.
+            // Preserve existing tasks if recovery cannot be saved.
         }
     }
 
@@ -352,8 +355,7 @@ struct CompassPlanningView: View {
         if entry.isComplete {
             let recurrence = taskRecurrence(entry)
             if recurrence != "Never",
-               let next = Calendar.current.date(byAdding: recurrence == "Daily" ? .day : (recurrence == "Weekly" ? .weekOfYear : .month),
-                                                value: 1, to: taskDate(entry)) {
+               let next = CompassPlanningEngine.nextOccurrence(after: taskDate(entry), frequency: recurrence) {
                 let nextDay = Calendar.current.startOfDay(for: next)
                 let alreadyExists = tasks.contains {
                     $0.title == entry.title &&
