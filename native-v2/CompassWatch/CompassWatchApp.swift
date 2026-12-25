@@ -161,6 +161,7 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
             return CompassWatchTask(id: id, title: String(title.prefix(120)), isComplete: row["isComplete"] as? Bool ?? false)
         }.prefix(30).map { $0 }
         status = "Synced \(tasks.count) tasks"
+        saveWidgetProgress()
     }
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
