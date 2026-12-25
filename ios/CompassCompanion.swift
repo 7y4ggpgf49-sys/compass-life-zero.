@@ -310,6 +310,7 @@ struct CompanionView: View {
     @State private var voiceMinutes = 0
 
     var body: some View {
+        TabView {
         NavigationStack {
             Form {
                 Section("Private companion") {
