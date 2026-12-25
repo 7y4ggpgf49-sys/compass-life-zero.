@@ -63,6 +63,7 @@ final class CompassCalendarReader: ObservableObject {
         guard authorized,
               EKEventStore.authorizationStatus(for: .event) == .fullAccess,
               end > start,
+              !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let calendar = store.defaultCalendarForNewEvents else {
             status = "Unable to create event. Check calendar permission and default calendar."
             return false
@@ -75,8 +76,8 @@ final class CompassCalendarReader: ObservableObject {
         event.calendar = calendar
         do {
             try store.save(event, span: .thisEvent, commit: true)
-            status = "Event saved to \(calendar.title)."
             refresh()
+            status = "Event saved to \(calendar.title)."
             return true
         } catch {
             status = "Calendar could not save the event."
