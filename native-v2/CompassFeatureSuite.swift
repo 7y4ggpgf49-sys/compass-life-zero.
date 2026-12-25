@@ -64,7 +64,7 @@ struct CompassPlanningView: View {
                 ProgressView(value: tasks.isEmpty ? 0 : Double(done) / Double(tasks.count))
                 HStack {
                     Label("\(overdue) overdue", systemImage: "exclamationmark.circle")
-                        .foregroundStyle(overdue > 0 ? .red : .secondary)
+                        .foregroundColor(overdue > 0 ? Color.red : Color.secondary)
                     Spacer()
                     Label("\(completedThisWeek) completed in 7 days", systemImage: "checkmark.circle")
                         .foregroundStyle(.secondary)
@@ -125,7 +125,7 @@ struct CompassPlanningView: View {
                             CompassNativeHaptics.selection()
                         } label: {
                             Image(systemName: item.isComplete ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(item.isComplete ? .green : (canVerifyMilestone(item) ? .secondary : .orange))
+                                .foregroundColor(item.isComplete ? Color.green : (canVerifyMilestone(item) ? Color.secondary : Color.orange))
                         }
                         .buttonStyle(.plain)
                         .disabled(!item.isComplete && !canVerifyMilestone(item))
@@ -140,8 +140,8 @@ struct CompassPlanningView: View {
                                 target: dateForMilestone(item), completed: item.isComplete
                             ))
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(item.isComplete ? .green :
-                                (CompassPlanningEngine.milestoneState(target: dateForMilestone(item), completed: false) == "Overdue" ? .red : .secondary))
+                            .foregroundColor(item.isComplete ? Color.green :
+                                (CompassPlanningEngine.milestoneState(target: dateForMilestone(item), completed: false) == "Overdue" ? Color.red : Color.secondary))
                         }
                     }
                     .swipeActions {
@@ -182,7 +182,7 @@ struct CompassPlanningView: View {
                     HStack(alignment: .top, spacing: 10) {
                         Button { toggle(entry) } label: {
                             Image(systemName: entry.isComplete ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(entry.isComplete ? .green : .secondary)
+                                .foregroundColor(entry.isComplete ? Color.green : Color.secondary)
                                 .font(.title2)
                         }
                         .buttonStyle(.plain)
@@ -721,11 +721,11 @@ struct CompassMoneyView: View {
             Text("Spent this month: \(spent.formatted(.currency(code: currency)))")
                 .font(.caption).foregroundStyle(.secondary)
             Text("Month-end pace: \(forecast.formatted(.currency(code: currency)))")
-                .font(.caption).foregroundStyle(forecast > target ? .orange : .secondary)
+                .font(.caption).foregroundColor(forecast > target ? Color.orange : Color.secondary)
             Text(remaining >= 0
                  ? "\(remaining.formatted(.currency(code: currency))) remaining"
                  : "\((-remaining).formatted(.currency(code: currency))) over budget")
-                .font(.caption).foregroundStyle(remaining >= 0 ? .secondary : .red)
+                .font(.caption).foregroundColor(remaining >= 0 ? Color.secondary : Color.red)
         }
         .swipeActions {
             Button("Delete", role: .destructive) {
@@ -744,7 +744,7 @@ struct CompassMoneyView: View {
         bill.updatedAt = .now
         } label: {
         Image(systemName: bill.isComplete ? "checkmark.circle.fill" : "circle")
-        .foregroundStyle(bill.isComplete ? .green : .secondary)
+        .foregroundColor(bill.isComplete ? Color.green : Color.secondary)
         }.buttonStyle(.plain)
         VStack(alignment: .leading) {
         Text(bill.title)
