@@ -175,6 +175,36 @@ check("Workspace discovery and resume",
       and '.onAppear { lastModule = module.id }' in SHELL,
       "Recent workspace resume, capability search, local counts, accessible tiles and empty-search state are present")
 
+# 21. Native preferences are reachable from System workspace.
+PREFERENCES = (ROOT / "CompassNativeBatch3.swift").read_text()
+check("Preferences workspace routing",
+      'if module.id == "system"' in SHELL
+      and "CompassNativePreferencesView()" in SHELL
+      and "CompassSystemView()" in SHELL,
+      "System workspace links to both system controls and full preferences")
+
+# 22. Sensitive previews are opt-in in the general record list.
+check("Sensitive preview privacy",
+      'AppStorage("compass.native.showSensitivePreviews")' in SHELL
+      and "Details hidden" in SHELL
+      and "existing record previews" not in PREFERENCES.lower(),
+      "General workspace record details stay hidden unless the user opts in")
+
+# 23. Destructive confirmation preference controls workspace deletion.
+check("Destructive action confirmation",
+      'AppStorage("compass.native.confirmDestructive")' in SHELL
+      and "pendingDelete = entry" in SHELL
+      and "Delete this record?" in SHELL
+      and 'AppStorage("compass.native.confirmDestructive")' in FEATURES,
+      "Record deletion follows the shared confirmation preference")
+
+# 24. Confirmed deletion offers a cancel path.
+check("Deletion confirmation safety",
+      'Button("Delete record", role: .destructive)' in SHELL
+      and 'Button("Cancel", role: .cancel)' in SHELL
+      and "This removes the selected record from this iPhone." in SHELL,
+      "Deletion requires a second explicit destructive tap when confirmation is enabled")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
