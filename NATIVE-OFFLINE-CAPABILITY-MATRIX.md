@@ -30,7 +30,8 @@ This matrix describes the current native-v2 branch. A native screen or local rec
 - Money records accept an optional numeric amount.
 - Clear offline state for AI, Voice and Cloud & Sync. The app does not silently attempt network calls.
 - Native HealthKit, EventKit, PDFKit, CryptoKit, Keychain and LocalAuthentication feature screens.
-- Native task/goal planning, money ledger/budgets, local chat notes, saved research sources, agent mission drafts, offline calculators, preferences and device-authentication checks.
+- Native task/goal planning, money ledger/budgets/bills, local chat notes, saved research sources, agent mission drafts, offline calculators, preferences and device-authentication checks.
+- Local importer for the old encrypted browser-vault backup format. Supported legacy collections: tasks, goals, bills, logs, chat and settings. Unsupported web-only module data and credentials remain outside the migration.
 - No WKWebView is included in the native-v2 target.
 - Existing web app and existing iPhone companion remain unchanged while parity work continues.
 
