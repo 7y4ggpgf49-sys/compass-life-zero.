@@ -15,9 +15,11 @@ targets:
       - CompassLocalStore.swift
       - CompassDataTransfer.swift
       - CompassNativeVault.swift
+      - CompassHealthView.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2
         INFOPLIST_KEY_CFBundleDisplayName: Compass
+        INFOPLIST_KEY_NSHealthShareUsageDescription: Read selected activity totals locally for your Compass Health dashboard.
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
