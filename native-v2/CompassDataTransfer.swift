@@ -204,6 +204,8 @@ struct CompassDataToolsView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var exporting = false
     @State private var importing = false
+    @State private var legacyImporting = false
+    @State private var legacyPassword = ""
     @State private var document = CompassArchiveDocument()
     @State private var status = "Your records stay on this iPhone unless you export them."
     @State private var showingReminder = false
@@ -226,8 +228,15 @@ struct CompassDataToolsView: View {
                 Button {
                     importing = true
                 } label: {
-                    Label("Import and merge archive", systemImage: "square.and.arrow.down")
+                    Label("Import and merge native archive", systemImage: "square.and.arrow.down")
                 }
+                SecureField("Old Compass vault passphrase", text: $legacyPassword)
+                Button {
+                    legacyImporting = true
+                } label: {
+                    Label("Import old encrypted web backup", systemImage: "lock.doc")
+                }
+                .disabled(legacyPassword.isEmpty)
                 NavigationLink {
                     CompassReminderView()
                 } label: {
@@ -236,7 +245,7 @@ struct CompassDataToolsView: View {
             }
             Section("Import behavior") {
                 Text("Import validates each record. New IDs are added. Matching IDs update only when the imported record is newer. Older or invalid records are skipped.")
-                Text("The archive contains the records currently stored in this native app. It does not automatically read browser storage or transfer passwords, provider keys, or web vault secrets.")
+                Text("The legacy importer accepts the encrypted JSON backup exported by the old Compass web app. It decrypts locally with your old passphrase and imports supported tasks, goals, bills, logs, chat and settings. It does not import provider credentials or claim full compatibility with every web module.")
                     .foregroundStyle(.secondary)
             }
             Section("Status") {
@@ -254,6 +263,23 @@ struct CompassDataToolsView: View {
             switch result {
             case .success: status = "Archive exported. Store it somewhere private."
             case .failure: status = "Export was cancelled or failed."
+            }
+        }
+        .fileImporter(
+            isPresented: $legacyImporting,
+            allowedContentTypes: [.json],
+            allowsMultipleSelection: false
+        ) { result in
+            do {
+                guard let url = try result.get().first else { return }
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                let data = try Data(contentsOf: url)
+                let outcome = try CompassLegacyVaultImporter.importBackup(data, passphrase: legacyPassword, into: modelContext)
+                legacyPassword = ""
+                status = "Legacy migration complete. Added \(outcome.inserted), skipped \(outcome.skipped). Tasks: \(outcome.tasks), goals: \(outcome.goals), bills: \(outcome.bills), logs: \(outcome.logs), chat messages: \(outcome.chat)."
+            } catch {
+                status = "Legacy import failed. Check the old passphrase and encrypted backup. No web app connection was used."
             }
         }
         .fileImporter(
