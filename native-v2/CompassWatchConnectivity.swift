@@ -49,7 +49,7 @@ final class CompassWatchConnectivity: NSObject, ObservableObject, WCSessionDeleg
             do {
                 let all = try modelContext.fetch(FetchDescriptor<CompassEntry>())
                 let rows = all.filter {
-                    $0.moduleID == "planning" && $0.category.hasPrefix("Task|") && !$0.isComplete
+                    $0.moduleID == "planning" && $0.category.hasPrefix("Task|")
                 }.sorted { $0.updatedAt > $1.updatedAt }.prefix(30).map {
                     ["id": $0.id.uuidString, "title": String($0.title.prefix(120)), "isComplete": $0.isComplete] as [String: Any]
                 }
@@ -71,8 +71,8 @@ final class CompassWatchConnectivity: NSObject, ObservableObject, WCSessionDeleg
         case "quick_capture":
             let text = (payload["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty, text.count <= 500 else { return }
-            modelContext.insert(CompassEntry(moduleID: "planning", title: String(text.prefix(160)),
-                                             details: "Captured from Apple Watch", category: "WatchCapture"))
+            modelContext.insert(CompassEntry(moduleID: "planning", title: "Quick capture",
+                                             details: String(text.prefix(500)), category: "Siri capture"))
             do { try modelContext.save(); status = "Watch note saved on iPhone" }
             catch { status = "Watch note could not be saved" }
         default:
