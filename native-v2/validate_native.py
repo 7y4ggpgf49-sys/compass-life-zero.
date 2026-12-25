@@ -893,7 +893,10 @@ check("DOCX and XLSX import-export implementation",
       and "package: ZIPFoundation" in PROJECT
       and "func importDOCX" in OFFICE and "func exportDOCX" in OFFICE
       and "func importXLSX" in OFFICE and "func exportXLSX" in OFFICE
-      and "XMLParser" in OFFICE and "Archive(url:" in OFFICE,
+      and "XMLParser" in OFFICE and "Archive(url:" in OFFICE
+      and "entry.uncompressedSize <= 20 * 1024 * 1024" in OFFICE
+      and "sheet.uncompressedSize <= 20 * 1024 * 1024" in OFFICE
+      and "sharedEntry.uncompressedSize <= 20 * 1024 * 1024" in OFFICE,
       "Studio uses bounded Office Open XML package parsing and generation for DOCX and XLSX")
 
 check("Studio Office editing and round-trip tests",
