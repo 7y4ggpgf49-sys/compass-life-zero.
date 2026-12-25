@@ -10,10 +10,21 @@ struct CompassStudioView: View {
     @State private var importing = false
     @State private var exporting = false
     @State private var showingPreview = false
+    @State private var findText = ""
+    @State private var replaceText = ""
+    @State private var confirmClear = false
+    @State private var exportExtension = "txt"
     @State private var status = "Create a text or Markdown draft. Files stay on this iPhone until you export them."
 
     private var projects: [CompassEntry] {
         all.filter { $0.moduleID == "studio" }.sorted { $0.updatedAt > $1.updatedAt }
+    }
+    private var wordCount: Int { bodyText.split(whereSeparator: \\.isWhitespace).count }
+    private var lineCount: Int { bodyText.isEmpty ? 0 : bodyText.components(separatedBy: .newlines).count }
+    private var readingMinutes: Int { max(1, Int(ceil(Double(wordCount) / 200.0))) }
+    private var findCount: Int {
+        guard !findText.isEmpty else { return 0 }
+        return bodyText.components(separatedBy: findText).count - 1
     }
 
     var body: some View {
@@ -61,6 +72,29 @@ struct CompassStudioView: View {
                     Text("\(bodyText.utf8.count.formatted()) bytes")
                 }
                 .font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Label("\(wordCount) words", systemImage: "text.word.spacing")
+                    Spacer()
+                    Text("\(lineCount) lines · ~\(readingMinutes) min read")
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                TextField("Find text", text: $findText)
+                TextField("Replace with", text: $replaceText)
+                HStack {
+                    Text("\(findCount) matches").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Replace all") {
+                        guard !findText.isEmpty else { return }
+                        let next = bodyText.replacingOccurrences(of: findText, with: replaceText)
+                        guard next.utf8.count <= 1_000_000 else {
+                            status = "Replacement would exceed the 1 MB document limit."
+                            return
+                        }
+                        bodyText = next
+                        status = "Replaced \(findCount) matching text occurrences."
+                    }
+                    .disabled(findText.isEmpty || findCount == 0)
+                }
                 Button { importing = true } label: {
                     Label("Import text file", systemImage: "doc.text")
                 }
@@ -68,10 +102,21 @@ struct CompassStudioView: View {
                     Label("Save to Studio library", systemImage: "tray.and.arrow.down")
                 }
                 .disabled(cleanTitle.isEmpty || bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || bodyText.utf8.count > 1_000_000)
-                Button { exporting = true } label: {
+                Button {
+                    exportExtension = "txt"
+                    exporting = true
+                } label: {
                     Label("Export as TXT", systemImage: "square.and.arrow.up")
                 }
                 .disabled(bodyText.isEmpty || bodyText.utf8.count > 1_000_000)
+                Button {
+                    exportExtension = "md"
+                    exporting = true
+                } label: {
+                    Label("Export as Markdown", systemImage: "doc.text")
+                }
+                .disabled(bodyText.isEmpty || bodyText.utf8.count > 1_000_000)
+                Button("Clear editor", role: .destructive) { confirmClear = true }
             }
             Section("Saved projects") {
                 if projects.isEmpty {
@@ -101,6 +146,18 @@ struct CompassStudioView: View {
             }
         }
         .navigationTitle("Studio")
+        .confirmationDialog("Clear the current document?", isPresented: $confirmClear) {
+            Button("Clear editor", role: .destructive) {
+                bodyText = ""
+                documentTitle = ""
+                findText = ""
+                replaceText = ""
+                status = "Editor cleared. Saved library documents were not changed."
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("This clears only the unsaved editor contents.")
+        }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText], allowsMultipleSelection: false) { result in
             do {
                 guard let url = try result.get().first else { return }
@@ -120,7 +177,7 @@ struct CompassStudioView: View {
             }
         }
         .fileExporter(isPresented: $exporting, document: CompassTextDocument(text: bodyText),
-                      contentType: .plainText, defaultFilename: exportName) { result in
+                      contentType: .plainText, defaultFilename: exportName + "." + exportExtension) { result in
             switch result {
             case .success: status = "TXT exported. The file is not encrypted."
             case .failure: status = "Export failed or was cancelled."
@@ -148,10 +205,19 @@ struct CompassStudioView: View {
 
     private func saveProject() {
         guard !cleanTitle.isEmpty, !bodyText.isEmpty, bodyText.utf8.count <= 1_000_000 else { return }
-        context.insert(CompassEntry(moduleID: "studio", title: cleanTitle, details: bodyText, category: "Text document"))
-        status = "Saved a new local Studio document."
+        if let existing = projects.first(where: { $0.title.localizedCaseInsensitiveCompare(cleanTitle) == .orderedSame }) {
+            existing.details = bodyText
+            existing.updatedAt = .now
+            existing.category = "Text document"
+            status = "Updated the existing local Studio document."
+        } else {
+            context.insert(CompassEntry(moduleID: "studio", title: cleanTitle, details: bodyText, category: "Text document"))
+            status = "Saved a new local Studio document."
+        }
         documentTitle = ""
         bodyText = ""
+        findText = ""
+        replaceText = ""
         showingPreview = false
     }
 }
