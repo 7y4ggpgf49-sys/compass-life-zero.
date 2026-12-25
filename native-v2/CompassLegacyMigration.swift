@@ -44,7 +44,7 @@ enum CompassLegacyVaultImporter {
         }
 
         let existing = try context.fetch(FetchDescriptor<CompassEntry>())
-        let existingIDs = Set(existing.map(\.id))
+        var importedIDs = Set(existing.map(\.id))
         var inserted = 0
         var skipped = 0
         var counts = [String: Int]()
@@ -59,7 +59,8 @@ enum CompassLegacyVaultImporter {
                 return
             }
             let id = stableID(sourceID)
-            guard !existingIDs.contains(id) else { skipped += 1; return }
+            guard !importedIDs.contains(id) else { skipped += 1; return }
+            importedIDs.insert(id)
             let entry = CompassEntry(moduleID: module, title: title, details: details,
                                      category: category, amount: amount)
             entry.id = id
@@ -75,6 +76,7 @@ enum CompassLegacyVaultImporter {
             let due = item["date"] as? String ?? ""
             add("task|\(item["id"] as? String ?? String(index))", "planning", title,
                 due.isEmpty ? "" : "Due: \(due)", "Task", nil, item["done"] as? Bool ?? false)
+            counts["task", default: 0] += 1
         }
 
         let goals = boundedObjects(state["goals"])
@@ -86,6 +88,7 @@ enum CompassLegacyVaultImporter {
             let detail = ["Progress: \(progress.map(String.init) ?? "0")",
                           due.isEmpty ? nil : "Deadline: \(due)"].compactMap { $0 }.joined(separator: "\n")
             add("goal|\(item["id"] as? String ?? String(index))", "planning", title, detail, "Goal", target)
+            counts["goal", default: 0] += 1
         }
 
         let bills = boundedObjects(state["bills"])
@@ -98,6 +101,7 @@ enum CompassLegacyVaultImporter {
             let detail = ["Due: \(date)", "Frequency: \(repeatText)", "Category: \(category)"].joined(separator: "\n")
             add("bill|\(item["id"] as? String ?? String(index))", "money", title, detail,
                 "Bill", amount, item["paid"] as? Bool ?? false)
+            counts["bill", default: 0] += 1
         }
 
         let logs = boundedObjects(state["logs"])
@@ -115,6 +119,7 @@ enum CompassLegacyVaultImporter {
                 .compactMap { $0 }.joined(separator: "\n")
             add("log|\(item["id"] as? String ?? String(index))", module, title, details,
                 category, amount)
+            counts["log", default: 0] += 1
         }
 
         let chat = boundedObjects(state["chat"])
@@ -122,6 +127,7 @@ enum CompassLegacyVaultImporter {
             guard let text = item["text"] as? String else { skipped += 1; continue }
             let role = item["role"] as? String ?? "Message"
             add("chat|\(index)|\(role)|\(text)", "chat", role.capitalized, text, "Imported conversation")
+            counts["chat", default: 0] += 1
         }
 
         if let settings = state["settings"] as? [String: Any] {
@@ -136,8 +142,8 @@ enum CompassLegacyVaultImporter {
 
         try context.save()
         return Result(inserted: inserted, skipped: skipped,
-                      tasks: counts["planning", default: 0], goals: 0,
-                      bills: counts["money", default: 0], logs: counts["health", default: 0],
+                      tasks: counts["task", default: 0], goals: counts["goal", default: 0],
+                      bills: counts["bill", default: 0], logs: counts["log", default: 0],
                       chat: counts["chat", default: 0])
     }
 
