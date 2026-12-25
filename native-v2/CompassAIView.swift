@@ -1,0 +1,195 @@
+import SwiftUI
+import Foundation
+import Security
+
+enum CompassAIKeychain {
+    private static let service = "com.compasslifezero.nativev2.ai"
+    private static let account = "provider-api-key"
+
+    static func save(_ value: String) throws {
+        let data = Data(value.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        let update = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if update == errSecItemNotFound {
+            var add = query
+            add[kSecValueData as String] = data
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            let status = SecItemAdd(add as CFDictionary, nil)
+            guard status == errSecSuccess else { throw KeyError.unavailable }
+        } else if update != errSecSuccess {
+            throw KeyError.unavailable
+        }
+    }
+
+    static func load() throws -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = result as? Data,
+              let value = String(data: data, encoding: .utf8) else { throw KeyError.unavailable }
+        return value
+    }
+
+    static func delete() throws {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw KeyError.unavailable }
+    }
+
+    enum KeyError: Error { case unavailable }
+}
+
+struct CompassAIResponse: Decodable {
+    struct Choice: Decodable {
+        struct Message: Decodable { let content: String? }
+        let message: Message
+    }
+    let choices: [Choice]
+}
+
+@MainActor
+final class CompassAIClient: ObservableObject {
+    @Published var answer = ""
+    @Published var status = "No AI provider configured."
+    @Published var busy = false
+
+    func send(prompt: String, endpoint: String, model: String) async {
+        guard !busy else { return }
+        guard prompt.count <= 12000, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            status = "Enter a prompt under 12,000 characters."
+            return
+        }
+        guard let url = Self.endpointURL(endpoint) else {
+            status = "Enter a valid HTTPS OpenAI-compatible API base URL."
+            return
+        }
+        guard !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, model.count <= 120 else {
+            status = "Enter a model name."
+            return
+        }
+        do {
+            guard let key = try CompassAIKeychain.load(), !key.isEmpty else {
+                status = "Save an API key in provider settings first."
+                return
+            }
+            var request = URLRequest(url: url, timeoutInterval: 60)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+            request.httpBody = try JSONSerialization.data(withJSONObject: [
+                "model": model,
+                "messages": [["role": "user", "content": prompt]]
+            ])
+            busy = true
+            status = "Sending approved prompt…"
+            defer { busy = false }
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                status = "Provider returned an invalid response."
+                return
+            }
+            guard (200..<300).contains(http.statusCode) else {
+                status = "Provider request failed with HTTP \(http.statusCode). Check provider settings."
+                return
+            }
+            guard data.count <= 2_000_000,
+                  let decoded = try? JSONDecoder().decode(CompassAIResponse.self, from: data),
+                  let content = decoded.choices.first?.message.content, !content.isEmpty else {
+                status = "Provider response was empty or unsupported."
+                return
+            }
+            answer = String(content.prefix(20000))
+            status = "Response received. Only the approved prompt was sent."
+        } catch {
+            status = "AI request failed. Check the connection and provider configuration."
+        }
+    }
+
+    private static func endpointURL(_ value: String) -> URL? {
+        guard let components = URLComponents(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
+              components.scheme?.lowercased() == "https",
+              components.host != nil,
+              components.user == nil, components.password == nil,
+              components.query == nil, components.fragment == nil,
+              let url = components.url else { return nil }
+        let base = url.absoluteString.hasSuffix("/") ? String(url.absoluteString.dropLast()) : url.absoluteString
+        return URL(string: base.hasSuffix("/v1") ? base + "/chat/completions" : base + "/v1/chat/completions")
+    }
+}
+
+struct CompassAIView: View {
+    @AppStorage("compass.native.ai.endpoint") private var endpoint = "https://api.openai.com"
+    @AppStorage("compass.native.ai.model") private var model = "gpt-4o-mini"
+    @StateObject private var client = CompassAIClient()
+    @State private var apiKey = ""
+    @State private var prompt = ""
+    @State private var showingApproval = false
+    @State private var keySaved = false
+
+    var body: some View {
+        List {
+            Section("Provider") {
+                TextField("HTTPS API base URL", text: $endpoint).textInputAutocapitalization(.never).keyboardType(.URL)
+                TextField("Model name", text: $model).textInputAutocapitalization(.never)
+                SecureField("API key", text: $apiKey)
+                Button("Save API key to iPhone Keychain") {
+                    do {
+                        try CompassAIKeychain.save(apiKey.trimmingCharacters(in: .whitespacesAndNewlines))
+                        apiKey = ""
+                        keySaved = true
+                        client.status = "API key stored in iOS Keychain."
+                    } catch {
+                        client.status = "Could not save API key to Keychain."
+                    }
+                }.disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Remove saved API key", role: .destructive) {
+                    do {
+                        try CompassAIKeychain.delete()
+                        keySaved = false
+                        client.status = "Saved API key removed from Keychain."
+                    } catch { client.status = "Could not remove saved API key." }
+                }
+                Text(keySaved ? "A key was saved during this session." : "The key is never displayed after saving.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Prompt approval") {
+                TextField("Write a prompt", text: $prompt, axis: .vertical).lineLimit(4...10)
+                Button("Review prompt before sending") { showingApproval = true }
+                    .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || client.busy)
+            }
+            Section("Response") {
+                Text(client.status).font(.footnote).foregroundStyle(.secondary)
+                if !client.answer.isEmpty { Text(client.answer).textSelection(.enabled) }
+            }
+            Section("Data handling") {
+                Text("Each request sends only the prompt shown above to the HTTPS endpoint and model you selected. No saved memory, chat history, files, Health data or Money records are attached. Provider privacy and retention rules apply. Review the endpoint before saving a key.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("AI provider")
+        .confirmationDialog("Send this prompt to the configured provider?", isPresented: $showingApproval, titleVisibility: .visible) {
+            Button("Send approved prompt") {
+                let approvedPrompt = prompt
+                Task { await client.send(prompt: approvedPrompt, endpoint: endpoint, model: model) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Only the prompt text will be sent over HTTPS. Your other Compass data stays local.")
+        }
+    }
+}
