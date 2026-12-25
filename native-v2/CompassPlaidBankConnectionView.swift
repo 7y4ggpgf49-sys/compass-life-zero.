@@ -328,7 +328,7 @@ struct CompassPlaidBankConnectionView: View {
             guard entry.moduleID == "money", entry.details.hasPrefix("Plaid transaction ID: ") else { return nil }
             return entry.details.components(separatedBy: "\n").first?.replacingOccurrences(of: "Plaid transaction ID: ", with: "")
         })
-        var imported = 0
+        var importedEntries: [CompassEntry] = []
         for transaction in records.transactions where !transaction.pending && !knownIDs.contains(transaction.id) {
             let isIncome = transaction.amount < 0
             let amount = abs(transaction.amount)
@@ -345,10 +345,24 @@ struct CompassPlaidBankConnectionView: View {
             entry.createdAt = transactionDate
             entry.updatedAt = transactionDate
             modelContext.insert(entry)
+            importedEntries.append(entry)
             knownIDs.insert(transaction.id)
-            imported += 1
         }
-        status = imported == 0 ? "No new posted transactions to import." : "Imported \(imported) new transactions into Money."
+        guard !importedEntries.isEmpty else {
+            status = "No new posted transactions to import."
+            return
+        }
+        do {
+            try modelContext.save()
+            status = "Imported \(importedEntries.count) new transactions into Money."
+        } catch {
+            for entry in importedEntries {
+                modelContext.delete(entry)
+            }
+            try? modelContext.save()
+            status = "Transactions were not imported because Compass could not save the Money ledger. Try again."
+            errorMessage = "The local ledger save failed. No new imported entries were retained."
+        }
     }
 
     private static func transactionDate(_ value: String) -> Date? {
