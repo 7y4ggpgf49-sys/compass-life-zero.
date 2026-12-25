@@ -15,7 +15,7 @@ This matrix describes the current native-v2 branch. A native screen or local rec
 | Memory | Separate device-only AES-GCM encrypted notes vault gated by Face ID or device passcode | Existing web-vault compatibility, full memory search/retrieval, correction history and secure migration |
 | Research | Local saved-source library with citation and evidence notes | Live web retrieval, automated evidence checking and report generation |
 | Voice | Workspace shell | Native speech recognition/synthesis, audio routing and supported foreground session behavior |
-| Automation | Local notification reminders with pending-list and cancel controls, plus workflow notes | Recurrence, Shortcuts, scheduled execution and iOS background limits |
+| Automation | One-time, daily, weekly and monthly local notification reminders, pending-list and cancel controls, plus workflow notes | Shortcuts, broader scheduled workflows and iOS background limits |
 | Communications | Read-only next-30-day Apple Calendar view after permission | Calendar write actions, mail, OAuth and approved external actions |
 | Cloud & Sync | Local records remain on device | Encrypted backup, restore, revision checks and cross-device sync. These require a network. |
 | Security | Local workspace shell | Face ID/Keychain vault integration, credential isolation, recovery and independent security review |
