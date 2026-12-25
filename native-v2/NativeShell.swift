@@ -169,6 +169,19 @@ struct CompassModuleView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if module.id == "memory" {
+                Section("Encrypted private memory") {
+                    NavigationLink {
+                        CompassNativeVaultScreen()
+                    } label: {
+                        Label("Open encrypted notes vault", systemImage: "lock.shield")
+                    }
+                    Text("Notes use AES-GCM encryption with a device-only Keychain key. Face ID or your device passcode is required to unlock.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             if isLocalWorkspace {
                 Section {
                     HStack {
