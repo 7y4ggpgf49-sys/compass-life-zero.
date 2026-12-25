@@ -802,6 +802,13 @@ check("Advanced service unit tests",
       and "testOfflineQueueBackoffAndSyncConflictPolicy" in MEMORY_TESTS,
       "Advanced engines have unit coverage for invalid graphs, duplicates, forecasts, missing health data, event overlaps and retry handling")
 
+check("Health historical goal analytics UI",
+      "stepGoalSummary" in HEALTH
+      and "exerciseGoalSummary" in HEALTH
+      and "Step goal success rate" in HEALTH
+      and "Exercise goal success rate" in HEALTH,
+      "Health history compares recorded days against the user's saved step and exercise targets")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
