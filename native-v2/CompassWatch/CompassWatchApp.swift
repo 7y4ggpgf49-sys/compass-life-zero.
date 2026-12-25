@@ -51,6 +51,7 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         tasks[index].isComplete = true
         WCSession.default.transferUserInfo(["action": "complete_task", "id": task.id])
         status = "Completion queued for iPhone sync"
+        saveWidgetProgress()
     }
 
     func capture(_ text: String) {
@@ -119,6 +120,40 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         workoutBuilder = nil
     }
 
+    func refreshActivity() async {
+        guard HKHealthStore.isHealthDataAvailable(),
+              let stepsType = HKObjectType.quantityType(forIdentifier: .stepCount),
+              let energyType = HKObjectType.quantityType(forIdentifier: .activeEnergyBurned) else { return }
+        do {
+            try await healthStore.requestAuthorization(toShare: [], read: [stepsType, energyType])
+            async let stepValue = todayTotal(for: stepsType, unit: .count())
+            async let energyValue = todayTotal(for: energyType, unit: .kilocalorie())
+            let (stepCount, calories) = try await (stepValue, energyValue)
+            steps = Int(stepCount)
+            activeCalories = Int(calories)
+        } catch { status = "Activity data is unavailable. Check Health permissions." }
+    }
+
+    private func todayTotal(for type: HKQuantityType, unit: HKUnit) async throws -> Double {
+        try await withCheckedThrowingContinuation { continuation in
+            let predicate = HKQuery.predicateForSamples(withStart: Calendar.current.startOfDay(for: .now), end: .now, options: [])
+            let query = HKStatisticsQuery(quantityType: type, quantitySamplePredicate: predicate, options: .cumulativeSum) { _, result, error in
+                if let error { continuation.resume(throwing: error); return }
+                continuation.resume(returning: result?.sumQuantity()?.doubleValue(for: unit) ?? 0)
+            }
+            healthStore.execute(query)
+        }
+    }
+
+    private func saveWidgetProgress() {
+        let openCount = tasks.filter { !$0.isComplete }.count
+        let doneCount = tasks.count - openCount
+        let shared = UserDefaults(suiteName: "group.com.compasslifezero.watch")
+        shared?.set(doneCount, forKey: "completed")
+        shared?.set(tasks.count, forKey: "total")
+        WidgetCenter.shared.reloadTimelines(ofKind: "CompassWatchProgress")
+    }
+
     private func apply(_ payload: [String: Any]) {
         guard let rows = payload["tasks"] as? [[String: Any]] else { return }
         tasks = rows.compactMap { row in
@@ -176,7 +211,7 @@ struct CompassWatchHome: View {
             progressPage
         }
         .tabViewStyle(.verticalPage)
-        .task { bridge.syncTaskList() }
+        .task { bridge.syncTaskList(); await bridge.refreshActivity() }
     }
 
     private var taskPage: some View {
