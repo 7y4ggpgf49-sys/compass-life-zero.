@@ -134,7 +134,7 @@ final class CompassCalendarReader: ObservableObject {
             start: start, end: end, existing: candidates, excluding: identifier
         )
         if !conflicts.isEmpty {
-            status = "Cannot update event. The new time overlaps with \\(conflicts.count) event(s) in the same calendar."
+            status = "Cannot update event. The new time overlaps with \(conflicts.count) event(s) in the same calendar."
             return false
         }
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -308,6 +308,9 @@ struct CompassCalendarView: View {
             }
         }
         .navigationTitle("Calendar")
+        .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in
+            if reader.authorized { reader.refresh(days: rangeDays) }
+        }
         .onChange(of: rangeDays) { _, newValue in
             if reader.authorized { reader.refresh(days: newValue) }
         }
