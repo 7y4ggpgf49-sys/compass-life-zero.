@@ -73,9 +73,9 @@ final class CompassCalendarReader: ObservableObject {
             status = "Unable to create event. Check calendar permission and default calendar."
             return false
         }
-        let dayStart = Calendar.current.startOfDay(for: start)
-        let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: dayStart) ?? start.addingTimeInterval(86400)
-        let existing = store.events(matching: store.predicateForEvents(withStart: dayStart, end: dayEnd, calendars: [calendar]))
+        let existing = store.events(matching: store.predicateForEvents(
+            withStart: start, end: end, calendars: [calendar]
+        ))
         if existing.contains(where: {
             ($0.title ?? "").localizedCaseInsensitiveCompare(title.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame &&
             abs($0.startDate.timeIntervalSince(start)) < 60
@@ -118,11 +118,8 @@ final class CompassCalendarReader: ObservableObject {
             status = "Unable to edit this event. It may be read-only or unavailable."
             return false
         }
-        let dayStart = Calendar.current.startOfDay(for: start)
-        let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: dayStart)
-            ?? start.addingTimeInterval(86_400)
         let sameCalendarEvents = store.events(matching: store.predicateForEvents(
-            withStart: dayStart, end: dayEnd, calendars: [event.calendar]
+            withStart: start, end: end, calendars: [event.calendar]
         ))
         let candidates = sameCalendarEvents.compactMap { item -> CompassCalendarConflict? in
             guard let id = item.eventIdentifier,
