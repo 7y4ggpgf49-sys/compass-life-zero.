@@ -19,7 +19,7 @@ This matrix describes the current native-v2 branch. A native screen or local rec
 | Communications | Read-only next-30-day Apple Calendar view after permission | Calendar write actions, mail, OAuth and approved external actions |
 | Cloud & Sync | Local records remain on device | Encrypted backup, restore, revision checks and cross-device sync. These require a network. |
 | Security | Local workspace shell | Face ID/Keychain vault integration, credential isolation, recovery and independent security review |
-| AI | No provider call is made offline | Model inference requires a configured local model or an internet connection to an approved provider. |
+| AI | No provider call is made offline. Native provider settings use Keychain for the API key and explicit per-prompt approval. | Model inference requires internet and a configured compatible provider. Provider retention policies apply. |
 
 ## Current implementation
 
@@ -32,6 +32,7 @@ This matrix describes the current native-v2 branch. A native screen or local rec
 - Native HealthKit, EventKit, PDFKit, CryptoKit, Keychain and LocalAuthentication feature screens.
 - Native task/goal planning, money ledger/budgets/bills, local chat notes, saved research sources, agent mission drafts, offline calculators, preferences and device-authentication checks.
 - Local importer for the old encrypted browser-vault backup format. Supported legacy collections: tasks, goals, bills, logs, chat and settings. Unsupported web-only module data and credentials remain outside the migration.
+- Optional OpenAI-compatible HTTPS provider for AI, with Keychain-held credentials and a separate confirmation for each prompt. No conversation history or memory is sent automatically.
 - No WKWebView is included in the native-v2 target.
 - Existing web app and existing iPhone companion remain unchanged while parity work continues.
 
