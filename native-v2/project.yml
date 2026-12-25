@@ -12,6 +12,7 @@ targets:
     platform: iOS
     sources:
       - NativeShell.swift
+      - CompassLocalStore.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2
