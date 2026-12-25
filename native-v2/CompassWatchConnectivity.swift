@@ -31,7 +31,7 @@ final class CompassWatchConnectivity: NSObject, ObservableObject, WCSessionDeleg
         do {
             let all = try modelContext.fetch(FetchDescriptor<CompassEntry>())
             let rows = all.filter {
-                $0.moduleID == "planning" && $0.category.hasPrefix("Task|") && !$0.isComplete
+                $0.moduleID == "planning" && $0.category.hasPrefix("Task|")
             }.sorted { $0.updatedAt > $1.updatedAt }.prefix(30).map {
                 ["id": $0.id.uuidString, "title": String($0.title.prefix(120)), "isComplete": $0.isComplete] as [String: Any]
             }
