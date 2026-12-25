@@ -111,7 +111,7 @@ enum CompassResearchFetcher {
         if first == 100 && (64...127).contains(second) { return true }
         if first == 192 && second == 168 { return true }
         if first == 192 && second == 0 && (third == 0 || third == 2) { return true }
-        if first == 198 && (second == 18 || second == 19) { return true }
+        if first == 198 && (18...19).contains(second) { return true }
         if first == 198 && second == 51 && third == 100 { return true }
         if first == 203 && second == 0 && third == 113 { return true }
         if first == 255 && second == 255 && third == 255 && fourth == 255 { return true }
