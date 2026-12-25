@@ -861,7 +861,10 @@ check("Health named custom goals",
       'category == "HealthGoal"' in HEALTH
       and 'Section("Custom Health goals")' in HEALTH
       and "saveCustomGoal()" in HEALTH
-      and "parsedCustomGoalTarget" in HEALTH,
+      and "parsedCustomGoalTarget" in HEALTH
+      and "customGoalCurrentValue(_ goal:" in HEALTH
+      and '"Steps"' in HEALTH and '"Exercise minutes"' in HEALTH
+      and '"Protein grams"' in HEALTH,
       "Health stores named, typed targets locally with positive bounded numeric validation")
 
 check("Planning milestone status verification",
