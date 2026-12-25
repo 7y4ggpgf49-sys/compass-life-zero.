@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import LocalAuthentication
 
 struct CompassPlanningView: View {
     @Environment(\.modelContext) private var context
