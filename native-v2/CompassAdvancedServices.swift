@@ -80,7 +80,7 @@ enum CompassFinancialReconciliation {
     static func fingerprint(_ item: CompassFinancialTransaction) -> String {
         let day = Calendar(identifier: .gregorian).startOfDay(for: item.date).timeIntervalSince1970
         let title = item.title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-            .split(whereSeparator: \\.isWhitespace).joined(separator: " ")
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
         let amount = NSDecimalNumber(decimal: item.amount).stringValue
         let account = item.account.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return [String(Int(day)), title, amount, account].joined(separator: "|")
@@ -123,7 +123,7 @@ struct CompassHealthGoalSummary: Equatable {
 
 enum CompassHealthAnalytics {
     static func summarize(_ points: [CompassHealthMetricPoint], target: Double) -> CompassHealthGoalSummary {
-        let values = points.compactMap(\\.value).filter { $0.isFinite && $0 >= 0 }
+        let values = points.compactMap(\.value).filter { $0.isFinite && $0 >= 0 }
         guard !values.isEmpty, target.isFinite, target > 0 else {
             return CompassHealthGoalSummary(average: nil, best: nil, daysMeetingTarget: 0,
                                             recordedDays: values.count, completionRate: nil)
