@@ -30,6 +30,7 @@ targets:
       - CompassNativeBatch3.swift
       - CompassNativeBatch4.swift
       - CompassNativeBatch5.swift
+      - CompassNativeBatch6.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2
