@@ -288,6 +288,13 @@ struct CompassModuleView: View {
             }
 
             if module.id == "communications" {
+                Section("Email") {
+                    NavigationLink {
+                        CompassEmailComposerView()
+                    } label: {
+                        Label("Create and review email drafts", systemImage: "envelope")
+                    }
+                }
                 Section("Contacts") {
                     NavigationLink {
                         CompassContactsView()
