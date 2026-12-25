@@ -647,9 +647,22 @@ struct CompassResearchView: View {
     @State private var notes = ""
     @State private var status = "Sources stay local unless you explicitly fetch a public HTTPS page."
     @State private var fetching = false
+    @State private var comparisonLeft = ""
+    @State private var comparisonRight = ""
 
     private var sources: [CompassEntry] {
         all.filter { $0.moduleID == "research" }.sorted { $0.updatedAt > $1.updatedAt }
+    }
+    private var selectedLeft: CompassEntry? { sources.first { $0.id.uuidString == comparisonLeft } }
+    private var selectedRight: CompassEntry? { sources.first { $0.id.uuidString == comparisonRight } }
+    private var researchReport: String {
+        let citations = sources.map { citation(for: $0) }
+        let evidence = sources.map { source in
+            "## \(source.title)\n\(source.details)"
+        }
+        return (["COMPASS RESEARCH REPORT", "Generated: \(Date.now.formatted(date: .long, time: .shortened))",
+                 "Sources: \(sources.count)", "", "CITATIONS"] + citations + ["", "SOURCE NOTES"] + evidence)
+            .joined(separator: "\n\n")
     }
 
     var body: some View {
@@ -691,12 +704,83 @@ struct CompassResearchView: View {
                     .swipeActions { Button("Delete", role: .destructive) { context.delete(source) } }
                 }
             }
+            Section("Compare evidence") {
+                Picker("First source", selection: $comparisonLeft) {
+                    Text("Choose source").tag("")
+                    ForEach(sources) { source in Text(source.title).tag(source.id.uuidString) }
+                }
+                Picker("Second source", selection: $comparisonRight) {
+                    Text("Choose source").tag("")
+                    ForEach(sources) { source in Text(source.title).tag(source.id.uuidString) }
+                }
+                if let left = selectedLeft, let right = selectedRight {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(left.title).font(.headline)
+                        Text(evidenceExcerpt(left)).font(.subheadline)
+                        Divider()
+                        Text(right.title).font(.headline)
+                        Text(evidenceExcerpt(right)).font(.subheadline)
+                        Text("Compare the claims and source dates yourself. Compass does not determine whether either source is true.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    ShareLink(item: comparisonText(left, right)) {
+                        Label("Share evidence comparison", systemImage: "square.and.arrow.up")
+                    }
+                }
+            }
+            Section("Citation and report") {
+                if sources.isEmpty {
+                    Text("Save sources to build citations and a research report.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ShareLink(item: researchReport) {
+                        Label("Export research report", systemImage: "doc.text")
+                    }
+                    ForEach(sources) { source in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(citation(for: source)).font(.footnote)
+                            Label(sourceHasPublicHTTPSURL(source) ? "HTTPS URL recorded" : "Manual source details",
+                                  systemImage: sourceHasPublicHTTPSURL(source) ? "checkmark.seal" : "info.circle")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
             Section("Research limits") {
-                Text("Fetch accepts public HTTPS web pages only. It saves a local text snapshot and does not certify accuracy, authorship or source trustworthiness. Some sites block automated requests or render content with JavaScript.")
+                Text("Fetch accepts public HTTPS web pages only. Citation formatting uses locally saved title, URL and capture date. A valid HTTPS address does not verify authorship, accuracy or source trustworthiness. Compare evidence against original publications. Some sites block automated requests or render content with JavaScript.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .navigationTitle("Research")
+    }
+
+    private func sourceURL(_ source: CompassEntry) -> URL? {
+        guard let line = source.details.components(separatedBy: .newlines).first(where: { $0.hasPrefix("URL: ") }),
+              let url = URL(string: String(line.dropFirst(5))),
+              url.scheme?.lowercased() == "https", url.host != nil else { return nil }
+        return url
+    }
+
+    private func sourceHasPublicHTTPSURL(_ source: CompassEntry) -> Bool {
+        sourceURL(source) != nil
+    }
+
+    private func citation(for source: CompassEntry) -> String {
+        let date = source.createdAt.formatted(date: .long, time: .omitted)
+        let url = sourceURL(source)?.absoluteString ?? "URL not recorded"
+        return "\(source.title). (Retrieved \(date)). \(url)"
+    }
+
+    private func evidenceExcerpt(_ source: CompassEntry) -> String {
+        let marker = "Page text: "
+        guard let range = source.details.range(of: marker) else {
+            return String(source.details.prefix(700))
+        }
+        return String(source.details[range.upperBound...].prefix(700))
+    }
+
+    private func comparisonText(_ left: CompassEntry, _ right: CompassEntry) -> String {
+        "COMPASS EVIDENCE COMPARISON\n\nSOURCE A\n\(citation(for: left))\n\(evidenceExcerpt(left))\n\nSOURCE B\n\(citation(for: right))\n\(evidenceExcerpt(right))\n\nThis comparison organizes saved evidence. It does not determine factual accuracy."
     }
 
     @MainActor
