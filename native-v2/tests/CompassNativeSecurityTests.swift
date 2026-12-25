@@ -59,4 +59,33 @@ final class CompassNativeSecurityTests: XCTestCase {
         components.scheme = "http"
         XCTAssertFalse(CompassNetworkPolicy.isAllowedHTTPSURL(components))
     }
+    func testPrivateNoteDecodesLegacyEncryptedVaultRecordShape() throws {
+        let id = UUID()
+        let created = Date(timeIntervalSince1970: 1_700_000_000)
+        let payload: [String: Any] = [
+            "id": id.uuidString,
+            "created": created.timeIntervalSinceReferenceDate,
+            "text": "Legacy private note"
+        ]
+        let data = try JSONSerialization.data(withJSONObject: payload)
+        let note = try JSONDecoder().decode(CompassPrivateNote.self, from: data)
+        XCTAssertEqual(note.id, id)
+        XCTAssertEqual(note.text, "Legacy private note")
+        XCTAssertEqual(note.category, "General")
+        XCTAssertEqual(note.updated, note.created)
+        XCTAssertNil(note.expiresAt)
+        XCTAssertTrue(note.revisionHistory.isEmpty)
+    }
+
+    func testPrivateNoteRevisionHistoryIsBoundedToTenEntries() {
+        let history = (0..<15).map { "revision-\\($0)" }
+        let note = CompassPrivateNote(
+            id: UUID(), created: .now, text: "Current",
+            revisionHistory: history
+        )
+        XCTAssertEqual(note.revisionHistory.count, 10)
+        XCTAssertEqual(note.revisionHistory.first, "revision-5")
+        XCTAssertEqual(note.revisionHistory.last, "revision-14")
+    }
+
 }
