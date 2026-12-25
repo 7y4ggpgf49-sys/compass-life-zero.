@@ -159,8 +159,15 @@ struct CompassHealthView: View {
                     ForEach(["Steps", "Exercise minutes", "Protein grams"], id: \.self) { Text($0) }
                 }
                 TextField("Target", text: $customGoalTarget).keyboardType(.decimalPad)
-                Button("Save custom goal") { saveCustomGoal() }
+                Button(editingCustomGoal == nil ? "Save custom goal" : "Update custom goal") { saveCustomGoal() }
                     .disabled(customGoalTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedCustomGoalTarget == nil)
+                if editingCustomGoal != nil {
+                    Button("Cancel editing", role: .cancel) {
+                        editingCustomGoal = nil
+                        customGoalTitle = ""
+                        customGoalTarget = "8000"
+                    }
+                }
                 if customGoals.isEmpty {
                     Text("No custom goals yet. Add a named target above.")
                         .font(.caption).foregroundStyle(.secondary)
