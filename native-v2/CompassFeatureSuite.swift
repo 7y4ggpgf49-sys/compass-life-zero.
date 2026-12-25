@@ -868,7 +868,7 @@ struct CompassToolsView: View {
 }
 struct CompassSystemView: View {
     @AppStorage("compass.native.haptics") private var haptics = true
-    @AppStorage("compass.native.confirmDelete") private var confirmDelete = true
+    @AppStorage("compass.native.confirmDestructive") private var confirmDelete = true
     @AppStorage("compass.native.lockOnBackground") private var lockOnBackground = true
     var body: some View {
         Form {
@@ -883,7 +883,7 @@ struct CompassSystemView: View {
                 LabeledContent("Network", value: "No web runtime in this target")
             }
             Section {
-                Text("These preferences are local. The haptic preference is saved but not yet applied to every control.")
+                Text("These preferences are stored on this iPhone. Destructive-action confirmation is shared with workspace record deletion. Haptic feedback is a saved preference and is not yet applied to every control.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
