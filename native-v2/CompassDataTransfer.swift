@@ -197,3 +197,80 @@ struct CompassReminderView: View {
         .task { await service.refresh() }
     }
 }
+
+
+struct CompassDataToolsView: View {
+    @Query(sort: \\CompassEntry.updatedAt, order: .reverse) private var entries: [CompassEntry]
+    @Environment(\\.modelContext) private var modelContext
+    @State private var exporting = false
+    @State private var importing = false
+    @State private var document = CompassArchiveDocument()
+    @State private var status = "Your records stay on this iPhone unless you export them."
+    @State private var showingReminder = false
+
+    var body: some View {
+        List {
+            Section("Local data") {
+                LabeledContent("Saved records", value: String(entries.count))
+                LabeledContent("Storage", value: "On this iPhone")
+                Button {
+                    do {
+                        document = CompassArchiveDocument(data: try CompassArchiveService.export(entries))
+                        exporting = true
+                    } catch {
+                        status = "Compass could not prepare the archive."
+                    }
+                } label: {
+                    Label("Export Compass records", systemImage: "square.and.arrow.up")
+                }
+                Button {
+                    importing = true
+                } label: {
+                    Label("Import and merge archive", systemImage: "square.and.arrow.down")
+                }
+                NavigationLink {
+                    CompassReminderView()
+                } label: {
+                    Label("Local reminders", systemImage: "bell.badge")
+                }
+            }
+            Section("Import behavior") {
+                Text("Import validates each record. New IDs are added. Matching IDs update only when the imported record is newer. Older or invalid records are skipped.")
+                Text("The archive contains the records currently stored in this native app. It does not automatically read browser storage or transfer passwords, provider keys, or web vault secrets.")
+                    .foregroundStyle(.secondary)
+            }
+            Section("Status") {
+                Text(status)
+                    .font(.footnote)
+            }
+        }
+        .navigationTitle("Data & device tools")
+        .fileExporter(
+            isPresented: $exporting,
+            document: document,
+            contentType: .json,
+            defaultFilename: "Compass-archive"
+        ) { result in
+            switch result {
+            case .success: status = "Archive exported. Store it somewhere private."
+            case .failure: status = "Export was cancelled or failed."
+            }
+        }
+        .fileImporter(
+            isPresented: $importing,
+            allowedContentTypes: [.json],
+            allowsMultipleSelection: false
+        ) { result in
+            do {
+                guard let url = try result.get().first else { return }
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                let data = try Data(contentsOf: url)
+                let outcome = try CompassArchiveService.importArchive(data, into: modelContext)
+                status = "Import complete. Added \\(outcome.inserted), updated \\(outcome.updated), skipped \\(outcome.skipped)."
+            } catch {
+                status = "Import failed. The archive was not accepted."
+            }
+        }
+    }
+}
