@@ -33,7 +33,6 @@
    if(worker.controller!==initial||installing){
     status.textContent="Update ready. Reopen Compass to use the new release.";
     if(confirm("Reload Compass now? Unsaved form entries will close.")){
-     await queue;
      location.reload();
     }
    }else status.textContent="No newer release found.";
