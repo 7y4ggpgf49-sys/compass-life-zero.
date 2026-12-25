@@ -720,6 +720,20 @@ check("Voice command routing",
       and "showingCommandApproval" in VOICE,
       "Foreground speech can route supported task and note commands only after explicit approval")
 
+# 91. AI providers can be tested with a minimal, explicitly approved request.
+check("AI provider connection test",
+      'Button("Test provider connection")' in AI
+      and 'Reply with exactly OK.' in AI
+      and "Send minimal test request" in AI,
+      "Provider test sends a minimal prompt only after a separate confirmation")
+
+# 92. AI requests can be manually retried after a connection failure.
+check("AI manual request recovery",
+      'Button("Retry last approved request")' in AI
+      and "lastApprovedPrompt" in AI
+      and "Resend the last approved prompt" in AI,
+      "The user can explicitly retry the previous prompt after checking the selected provider and model")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
