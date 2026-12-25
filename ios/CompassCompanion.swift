@@ -50,6 +50,7 @@ final class CompanionModel: ObservableObject {
     func lock() {
         generation += 1
         unlocked = false
+        busy = false
         document = nil
         showingExporter = false
         status = "Companion locked."
@@ -57,9 +58,9 @@ final class CompanionModel: ObservableObject {
 
     func authenticate() async {
         guard !busy else { return }
-        busy = true
-        defer { busy = false }
         let ticket = generation
+        busy = true
+        defer { if ticket == generation { busy = false } }
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
@@ -114,9 +115,9 @@ final class CompanionModel: ObservableObject {
             status = "HealthKit is unavailable on this device."
             return
         }
-        busy = true
-        defer { busy = false }
         let ticket = generation
+        busy = true
+        defer { if ticket == generation { busy = false } }
         do {
             try await store.requestAuthorization(toShare: [], read: Set<HKObjectType>([steps, energy, exercise]))
             guard unlocked && ticket == generation else { return }
@@ -163,9 +164,9 @@ final class CompanionModel: ObservableObject {
 
     func exportCalendar(includeTitles: Bool) async {
         guard unlocked && !busy else { return }
-        busy = true
-        defer { busy = false }
         let ticket = generation
+        busy = true
+        defer { if ticket == generation { busy = false } }
         do {
             let calendarStore = EKEventStore()
             let granted = try await calendarStore.requestFullAccessToEvents()
@@ -209,9 +210,9 @@ final class CompanionModel: ObservableObject {
             status = "Enter valid decimal coordinates on a device with region monitoring."
             return
         }
-        busy = true
-        defer { busy = false }
         let ticket = generation
+        busy = true
+        defer { if ticket == generation { busy = false } }
         let center = UNUserNotificationCenter.current()
         do {
             let allowed = try await center.requestAuthorization(options: [.alert, .sound])
@@ -239,9 +240,9 @@ final class CompanionModel: ObservableObject {
             status = "Choose a time from one minute to 31 days in the future."
             return
         }
-        busy = true
-        defer { busy = false }
         let ticket = generation
+        busy = true
+        defer { if ticket == generation { busy = false } }
         do {
             let center = UNUserNotificationCenter.current()
             let granted = try await center.requestAuthorization(options: [.alert, .sound])
