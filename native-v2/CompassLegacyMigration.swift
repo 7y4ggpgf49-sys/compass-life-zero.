@@ -57,10 +57,10 @@ enum CompassLegacyVaultImporter {
                   title.count <= 500, details.count <= 12000,
                   amount == nil || (amount?.isFinite == true && abs(amount ?? 0) < 1_000_000_000) else {
                 skipped += 1
-                return
+                return false
             }
             let id = stableID(sourceID)
-            guard !importedIDs.contains(id) else { skipped += 1; return }
+            guard !importedIDs.contains(id) else { skipped += 1; return false }
             importedIDs.insert(id)
             let entry = CompassEntry(moduleID: module, title: title, details: details,
                                      category: category, amount: amount)
@@ -72,16 +72,17 @@ enum CompassLegacyVaultImporter {
             context.insert(entry)
             inserted += 1
             counts[module, default: 0] += 1
+            return true
         }
 
+        try context.transaction {
         let tasks = boundedObjects(state["tasks"])
         for (index, item) in tasks.enumerated() {
             guard let title = item["title"] as? String else { skipped += 1; continue }
             let due = item["date"] as? String ?? ""
-            add("task|\(item["id"] as? String ?? String(index))", "planning", title,
+            _ = add("task|\(item["id"] as? String ?? String(index))", "planning", title,
                 due.isEmpty ? "" : "Due: \(due)", "Task", nil, item["done"] as? Bool ?? false,
                 legacyDate(item["created"] ?? item["createdAt"]), legacyDate(item["updated"] ?? item["updatedAt"]))
-            counts["task", default: 0] += 1
         }
 
         let goals = boundedObjects(state["goals"])
@@ -92,9 +93,8 @@ enum CompassLegacyVaultImporter {
             let due = item["date"] as? String ?? ""
             let detail = ["Progress: \(progress.map(String.init) ?? "0")",
                           due.isEmpty ? nil : "Deadline: \(due)"].compactMap { $0 }.joined(separator: "\n")
-            add("goal|\(item["id"] as? String ?? String(index))", "planning", title, detail, "Goal", target, false,
+            _ = add("goal|\(item["id"] as? String ?? String(index))", "planning", title, detail, "Goal", target, false,
                 legacyDate(item["created"] ?? item["createdAt"]), legacyDate(item["updated"] ?? item["updatedAt"]))
-            counts["goal", default: 0] += 1
         }
 
         let bills = boundedObjects(state["bills"])
@@ -127,19 +127,17 @@ enum CompassLegacyVaultImporter {
                            (module == "money" ? "Category: \(sourceCategory)" : nil),
                            extraText.isEmpty ? nil : extraText]
                 .compactMap { $0 }.joined(separator: "\n")
-            add("log|\(item["id"] as? String ?? String(index))", module, title, details,
+            _ = add("log|\(item["id"] as? String ?? String(index))", module, title, details,
                 category, amount, false,
                 legacyDate(item["created"] ?? item["createdAt"]), legacyDate(item["updated"] ?? item["updatedAt"]))
-            counts["log", default: 0] += 1
         }
 
         let chat = boundedObjects(state["chat"])
         for (index, item) in chat.enumerated() {
             guard let text = item["text"] as? String else { skipped += 1; continue }
             let role = item["role"] as? String ?? "Message"
-            add("chat|\(index)|\(role)|\(text)", "chat", role.capitalized, text, "Imported conversation", nil, false,
+            _ = add("chat|\(index)|\(role)|\(text)", "chat", role.capitalized, text, "Imported conversation", nil, false,
                 legacyDate(item["created"] ?? item["createdAt"]), legacyDate(item["updated"] ?? item["updatedAt"]))
-            counts["chat", default: 0] += 1
         }
 
         if let settings = state["settings"] as? [String: Any] {
@@ -152,7 +150,7 @@ enum CompassLegacyVaultImporter {
             }
         }
 
-        try context.save()
+        }
         return Result(inserted: inserted, skipped: skipped,
                       tasks: counts["task", default: 0], goals: counts["goal", default: 0],
                       bills: counts["bill", default: 0], logs: counts["log", default: 0],
