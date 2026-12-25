@@ -16,6 +16,7 @@ targets:
       - CompassDataTransfer.swift
       - CompassNativeVault.swift
       - CompassHealthView.swift
+      - CompassPDFToolsView.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2
