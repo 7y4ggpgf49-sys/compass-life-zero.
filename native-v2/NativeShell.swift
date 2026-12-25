@@ -169,6 +169,19 @@ struct CompassModuleView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if module.id == "health" {
+                Section("Apple Health") {
+                    NavigationLink {
+                        CompassHealthView()
+                    } label: {
+                        Label("Open activity dashboard", systemImage: "heart.text.square")
+                    }
+                    Text("Read-only steps, active energy and exercise totals. iOS asks for permission when you open the dashboard and request data.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             if module.id == "memory" {
                 Section("Encrypted private memory") {
                     NavigationLink {
