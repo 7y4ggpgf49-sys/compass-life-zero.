@@ -314,6 +314,25 @@ check("Planning recurrence dependency retention",
       "dependencyIdentifier(for: entry) ??" in FEATURES,
       "A recurring task retains its prerequisite relationship")
 
+# 41. Planning goals support numeric targets and saved progress.
+check("Planning goal targets and progress",
+      "parsedGoalTarget" in FEATURES
+      and "amount: goalMode ? parsedGoalTarget : nil" in FEATURES
+      and "private func goalProgress(_ entry: CompassEntry)" in FEATURES,
+      "Goals store a bounded numeric target and parse saved progress")
+
+# 42. Goal progress is editable and persists locally.
+check("Planning goal progress editor",
+      "CompassGoalProgressEditor(entry: goal)" in FEATURES
+      and 'entry.details = (["Progress: \\(value)"] + notes)' in FEATURES,
+      "Goal progress edits update the local record while preserving notes")
+
+# 43. Goal progress is displayed against the target.
+check("Planning goal progress display",
+      "ProgressView(value: min(1, max(0, progress / target)))" in FEATURES
+      and '"Update progress"' in FEATURES,
+      "Goal rows show bounded progress against the saved target")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
