@@ -285,6 +285,15 @@ struct CompassModuleView: View {
             }
 
             if module.id == "communications" {
+                Section("Contacts") {
+                    NavigationLink {
+                        CompassContactsView()
+                    } label: {
+                        Label("Open local contacts", systemImage: "person.crop.circle")
+                    }
+                    Text("Read names and contact details on this iPhone after you grant permission. Compass does not upload or edit your address book.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 Section("Apple Calendar") {
                     NavigationLink {
                         CompassCalendarView()
