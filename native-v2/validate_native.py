@@ -698,6 +698,20 @@ check("Independent security review disclosure",
       and "penetration test" in SECURITY_CENTER,
       "App does not claim self-audit as an independent security certification")
 
+# 88. Agent missions pass through a local approval queue.
+check("Agent mission approval queue",
+      'category = "Awaiting approval"' in FEATURES
+      and 'Button("Approve and start")' in FEATURES
+      and "private var approvalQueue" in FEATURES,
+      "Mission drafts must be explicitly submitted and approved before checklist execution")
+
+# 89. Agent mission lifecycle events are stored in local history.
+check("Agent mission execution history",
+      "private var missionHistory" in FEATURES
+      and 'category: "History"' in FEATURES
+      and 'recordAction("Completed")' in FEATURES,
+      "Mission creation, approval and completion transitions are recorded locally")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
