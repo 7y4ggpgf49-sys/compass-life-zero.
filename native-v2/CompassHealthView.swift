@@ -93,6 +93,14 @@ struct CompassHealthView: View {
     @State private var mealProtein = "25"
     @State private var mealCalories = ""
     @State private var logStatus = "Workout and nutrition entries are manual logs."
+    @State private var customGoalTitle = ""
+    @State private var customGoalMetric = "Steps"
+    @State private var customGoalTarget = "8000"
+
+    private var customGoals: [CompassEntry] {
+        all.filter { $0.moduleID == "health" && $0.category == "HealthGoal" }
+            .sorted { $0.updatedAt > $1.updatedAt }
+    }
 
     private func average(_ values: [Double?]) -> String {
         let present = values.compactMap { $0 }
@@ -143,6 +151,30 @@ struct CompassHealthView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 LabeledContent("Today's logged protein", value: "\(Int(todayProtein)) / \(proteinTarget) g")
                 ProgressView(value: min(1, todayProtein / Double(max(1, proteinTarget))))
+            }
+            Section("Custom Health goals") {
+                TextField("Goal name", text: $customGoalTitle)
+                Picker("Metric", selection: $customGoalMetric) {
+                    ForEach(["Steps", "Exercise minutes", "Protein grams", "Water ml", "Sleep hours"], id: \.self) { Text($0) }
+                }
+                TextField("Target", text: $customGoalTarget).keyboardType(.decimalPad)
+                Button("Save custom goal") { saveCustomGoal() }
+                    .disabled(customGoalTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedCustomGoalTarget == nil)
+                if customGoals.isEmpty {
+                    Text("No custom goals yet. Add a named target above.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(customGoals) { goal in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(goal.title).font(.headline)
+                        Text(goal.details).font(.caption).foregroundStyle(.secondary)
+                        Text("Target: \((goal.amount ?? 0).formatted())")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .swipeActions {
+                        Button("Delete", role: .destructive) { context.delete(goal) }
+                    }
+                }
             }
             Section("Daily log verification") {
                 LabeledContent("Workout minutes logged", value: "\(Int(todayWorkoutMinutes)) / \(exerciseTarget) min")
@@ -264,6 +296,33 @@ struct CompassHealthView: View {
         guard let value = Double(mealProtein), value.isFinite, value >= 0, value <= 500 else { return nil }
         return value
     }
+    private var parsedCustomGoalTarget: Double? {
+        guard let value = Double(customGoalTarget.trimmingCharacters(in: .whitespacesAndNewlines)),
+              value.isFinite, value > 0, value <= 1_000_000_000 else { return nil }
+        return value
+    }
+
+    private func saveCustomGoal() {
+        guard let target = parsedCustomGoalTarget else { return }
+        let name = customGoalTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.count <= 120 else { return }
+        context.insert(CompassEntry(
+            moduleID: "health",
+            title: name,
+            details: customGoalMetric,
+            category: "HealthGoal",
+            amount: target
+        ))
+        do {
+            try context.save()
+            customGoalTitle = ""
+            customGoalTarget = "8000"
+            logStatus = "Custom Health goal saved locally."
+        } catch {
+            logStatus = "Could not save the custom Health goal."
+        }
+    }
+
     private func saveWorkout() {
         guard let minutes = parsedWorkoutMinutes else { return }
         let name = workoutName.trimmingCharacters(in: .whitespacesAndNewlines)
