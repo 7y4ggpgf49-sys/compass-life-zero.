@@ -48,7 +48,7 @@ enum CompassOfficeDocumentService {
                 value = String(trimmed.dropFirst(2))
             } else if trimmed.hasPrefix("- ") {
                 style = "ListParagraph"
-                value = "• " + String(trimmed.dropFirst(2))
+                value = String(trimmed.dropFirst(2))
             } else {
                 style = nil
                 value = line
@@ -323,7 +323,8 @@ private final class CompassSheetXMLReader: NSObject, XMLParserDelegate {
     }
 
     func parserDidEndDocument(_ parser: XMLParser) {
-        rows = rowsByIndex.sorted { $0.0 < $1.0 }.map { _, cells in
+        rows = rowsByIndex.sorted { $0.0 < $1.0 }.map { pair in
+            let cells = pair.1
             guard let maxColumn = cells.keys.max() else { return [] }
             return (1...maxColumn).map { cells[$0] ?? "" }
         }
@@ -332,7 +333,7 @@ private final class CompassSheetXMLReader: NSObject, XMLParserDelegate {
     private static func columnIndex(_ reference: String) -> Int {
         let letters = reference.prefix { $0.isLetter }
         return letters.reduce(0) { partial, character in
-            partial * 26 + (character.uppercased().unicodeScalars.first?.value ?? 64) - 64
+            partial * 26 + Int(character.uppercased().unicodeScalars.first?.value ?? 64) - 64
         }
     }
 }
