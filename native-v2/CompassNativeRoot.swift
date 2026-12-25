@@ -1,10 +1,13 @@
 import SwiftUI
+import SwiftData
 
 /// Applies the startup and appearance preferences before the main workspace is shown.
 struct CompassNativeRootView: View {
     @AppStorage("compass.native.appearance") private var appearance = "System"
     @AppStorage("compass.native.defaultWorkspace") private var defaultWorkspace = "planning"
     @AppStorage("compass.native.launchDashboard") private var launchDashboard = true
+    @Environment(\\.modelContext) private var modelContext
+    @StateObject private var watchConnectivity = CompassWatchConnectivity()
 
     private var initialModule: CompassModule {
         CompassModuleCatalog.all.first(where: { $0.id == defaultWorkspace })
@@ -24,6 +27,7 @@ struct CompassNativeRootView: View {
             }
         }
         .preferredColorScheme(selectedColorScheme)
+        .onAppear { watchConnectivity.configure(context: modelContext) }
     }
 
     private var selectedColorScheme: ColorScheme? {
