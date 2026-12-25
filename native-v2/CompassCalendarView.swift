@@ -91,6 +91,7 @@ final class CompassCalendarReader: ObservableObject {
         event.calendar = calendar
         do {
             try store.save(event, span: .thisEvent, commit: true)
+            CompassNativeHaptics.success()
             refresh(days: days)
             status = "Event saved to \(calendar.title)."
             return true
