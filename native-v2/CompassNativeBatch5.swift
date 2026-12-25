@@ -32,6 +32,19 @@ struct CompassMoneyReportView: View {
     }
     private var income: Double { rows.filter { $0.category == "Income" }.compactMap(\.amount).reduce(0, +) }
     private var expenses: Double { rows.filter { $0.category == "Expense" }.compactMap(\.amount).reduce(0, +) }
+    private var monthForecast: (income: Double, expenses: Double)? {
+        guard period == "This month",
+              let interval = Calendar.current.dateInterval(of: .month, for: .now) else { return nil }
+        let elapsed = Calendar.current.dateComponents([.day], from: interval.start, to: .now).day ?? 0
+        let total = Calendar.current.dateComponents([.day], from: interval.start, to: interval.end).day ?? 0
+        guard total > 0 else { return nil }
+        let elapsedDays = Double(min(total, max(1, elapsed + 1)))
+        let totalDays = Double(total)
+        return (
+            income: income / elapsedDays * totalDays,
+            expenses: expenses / elapsedDays * totalDays
+        )
+    }
     private var categories: [(String, Double)] {
         Dictionary(grouping: rows.filter { $0.category == "Expense" }, by: { $0.details.replacingOccurrences(of: "Category: ", with: "") })
             .map { ($0.key, $0.value.compactMap(\.amount).reduce(0, +)) }.sorted { $0.1 > $1.1 }
@@ -48,6 +61,15 @@ struct CompassMoneyReportView: View {
                 LabeledContent("Expenses", value: expenses.formatted(.currency(code: currency)))
                 LabeledContent("Net", value: (income - expenses).formatted(.currency(code: currency)))
                 LabeledContent("Transactions", value: rows.count.formatted())
+            }
+            if let forecast = monthForecast {
+                Section("Month-end forecast") {
+                    LabeledContent("Projected income", value: forecast.income.formatted(.currency(code: currency)))
+                    LabeledContent("Projected expenses", value: forecast.expenses.formatted(.currency(code: currency)))
+                    LabeledContent("Projected net", value: (forecast.income - forecast.expenses).formatted(.currency(code: currency)))
+                    Text("Estimate uses the average daily income and spending recorded so far this calendar month. It is a projection, not a bank balance or guaranteed outcome.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Section("Expense categories") {
                 if categories.isEmpty { Text("No expenses in this period.").foregroundStyle(.secondary) }
