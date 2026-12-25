@@ -136,6 +136,20 @@ struct CompassVoiceView: View {
             }
         }
         .navigationTitle("Voice")
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { note in
+            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  let type = AVAudioSession.InterruptionType(rawValue: raw),
+                  type == .began else { return }
+            speech.stop()
+            speech.status = "Audio was interrupted by iOS or another app. Start a new session when ready."
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { note in
+            guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+                  let reason = AVAudioSession.RouteChangeReason(rawValue: raw),
+                  reason == .oldDeviceUnavailable, speech.isListening else { return }
+            speech.stop()
+            speech.status = "The audio route changed. Listening stopped safely."
+        }
         .onDisappear { speech.stop() }
     }
 }
