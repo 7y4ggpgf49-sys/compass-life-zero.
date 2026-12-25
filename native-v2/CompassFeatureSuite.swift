@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import LocalAuthentication
+import Charts
 
 struct CompassPlanningView: View {
     @Environment(\.modelContext) private var context
@@ -121,6 +122,54 @@ struct CompassMoneyView: View {
                 }.pickerStyle(.segmented)
                 Button("Save transaction") { addTransaction() }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedAmount == nil || (parsedAmount ?? 0) <= 0)
+            }
+
+            Section("Spending by category") {
+                let categoryTotals = Dictionary(grouping: transactions.filter { $0.category == "Expense" }, by: { row in
+                    row.details.replacingOccurrences(of: "Category: ", with: "")
+                }).map { (category: $0.key, total: $0.value.compactMap(\.amount).reduce(0, +)) }
+                    .sorted { $0.total > $1.total }
+                if categoryTotals.isEmpty {
+                    Text("Add expenses to see category totals.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Chart(categoryTotals, id: \.category) { item in
+                        BarMark(
+                            x: .value("Spent", item.total),
+                            y: .value("Category", item.category)
+                        )
+                    }
+                    .frame(height: CGFloat(max(130, categoryTotals.count * 34)))
+                    ForEach(categoryTotals, id: \.category) { item in
+                        LabeledContent(item.category, value: item.total.formatted(.currency(code: currency)))
+                    }
+                }
+            }
+            Section("Six-month cash flow") {
+                let months = (0..<6).compactMap { offset -> Date? in
+                    Calendar.current.date(byAdding: .month, value: -offset, to: Calendar.current.startOfMonth(for: .now))
+                }.reversed()
+                let monthTotals = months.map { month in
+                    let next = Calendar.current.date(byAdding: .month, value: 1, to: month) ?? month
+                    let rows = transactions.filter { $0.createdAt >= month && $0.createdAt < next }
+                    return (month: month,
+                            income: rows.filter { $0.category == "Income" }.compactMap(\.amount).reduce(0, +),
+                            expenses: rows.filter { $0.category == "Expense" }.compactMap(\.amount).reduce(0, +))
+                }
+                Chart {
+                    ForEach(monthTotals, id: \.month) { item in
+                        BarMark(x: .value("Month", item.month, unit: .month), y: .value("Income", item.income))
+                            .foregroundStyle(.green.gradient)
+                            .position(by: .value("Type", "Income"))
+                        BarMark(x: .value("Month", item.month, unit: .month), y: .value("Expenses", item.expenses))
+                            .foregroundStyle(.orange.gradient)
+                            .position(by: .value("Type", "Expenses"))
+                    }
+                }
+                .frame(height: 190)
+                .chartLegend(position: .bottom)
+                Text("Based on transaction dates saved on this iPhone. Imported entries retain their original dates.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Monthly budget targets") {
                 TextField("Budget category", text: $budgetCategory)
@@ -431,5 +480,12 @@ struct CompassSecurityView: View {
             }
         }
         .navigationTitle("Security")
+    }
+}
+
+private extension Calendar {
+    func startOfMonth(for date: Date) -> Date {
+        let components = dateComponents([.year, .month], from: date)
+        return self.date(from: components) ?? date
     }
 }
