@@ -561,7 +561,7 @@ check("Encrypted backup workflow",
       "Export encrypted backup" in TRANSFER
       and "Restore encrypted backup" in TRANSFER
       and "encryptedBackupPassphrase.count < 10" in TRANSFER
-      and "encryptedBackupPassphrase = \\"\\"" in TRANSFER,
+      and 'encryptedBackupPassphrase = ""' in TRANSFER,
       "Encrypted backup export and restore require a passphrase that is not stored by Compass")
 
 # 75. Encrypted archive input and output are bounded.
@@ -624,8 +624,8 @@ check("Approved SMS composition",
 check("External communication action history",
       'category: "External action"' in EMAIL
       and 'category: "External action"' in SMS
-      and "details: \\"Recipient:" in EMAIL
-      and "details: \\"Recipient:" in SMS,
+      and 'details: "Recipient:' in EMAIL
+      and 'details: "Recipient:' in SMS,
       "Mail and Messages composer outcomes are logged locally with recipient metadata, not message bodies")
 
 
