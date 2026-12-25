@@ -83,6 +83,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2.watchkitapp
+        TARGETED_DEVICE_FAMILY: "4"
+        CODE_SIGN_ENTITLEMENTS: CompassWatch/CompassWatch.entitlements
         INFOPLIST_KEY_CFBundleDisplayName: Compass
         INFOPLIST_KEY_NSHHealthShareUsageDescription: Read activity and workout data for your Compass Watch dashboard.
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: Save workouts you explicitly start from Compass on Apple Watch.
@@ -99,6 +101,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2.watchkitapp.widgets
+        TARGETED_DEVICE_FAMILY: "4"
+        CODE_SIGN_ENTITLEMENTS: CompassWatch/CompassWatch.entitlements
         INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
         INFOPLIST_KEY_WKAppBundleIdentifier: com.compasslifezero.nativev2.watchkitapp
         APPLICATION_EXTENSION_API_ONLY: YES
@@ -117,6 +121,11 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2.tests
         GENERATE_INFOPLIST_FILE: YES
 schemes:
+  CompassWatch:
+    build:
+      targets:
+        CompassWatch: all
+        CompassWatchWidgets: all
   CompassNativeV2:
     build:
       targets:
