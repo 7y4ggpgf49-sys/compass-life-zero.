@@ -29,6 +29,22 @@ struct CompassRTFDocument: FileDocument {
     }
 }
 
+private struct CompassStudioOfficeFileDocument: FileDocument {
+    static var readableContentTypes: [UTType] {
+        [UTType(filenameExtension: "docx") ?? .data, UTType(filenameExtension: "xlsx") ?? .data]
+    }
+    let data: Data
+    init(data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws {
+        guard let contents = configuration.file.regularFileContents,
+              contents.count <= 20 * 1024 * 1024 else { throw CocoaError(.fileReadCorruptFile) }
+        data = contents
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
 struct CompassStudioView: View {
     @Environment(\.modelContext) private var context
     @Query private var all: [CompassEntry]
@@ -41,6 +57,10 @@ struct CompassStudioView: View {
     @State private var exporting = false
     @State private var exportingRTF = false
     @State private var exportRTFDocument = CompassRTFDocument(data: Data())
+    @State private var exportingOffice = false
+    @State private var officeExportDocument = CompassStudioOfficeFileDocument(data: Data())
+    @State private var officeExportType: UTType = UTType(filenameExtension: "docx") ?? .data
+    @State private var officeExportExtension = "docx"
     @State private var showingPreview = false
     @State private var findText = ""
     @State private var replaceText = ""
@@ -171,6 +191,14 @@ struct CompassStudioView: View {
                     Label("Export as rich text (RTF)", systemImage: "doc.richtext")
                 }
                 .disabled(bodyText.isEmpty || bodyText.utf8.count > 1_000_000)
+                Button { prepareOfficeExport("docx") } label: {
+                    Label("Export as DOCX", systemImage: "doc.richtext")
+                }
+                .disabled(bodyText.isEmpty || bodyText.utf8.count > 1_000_000)
+                Button { prepareOfficeExport("xlsx") } label: {
+                    Label("Export as XLSX", systemImage: "tablecells")
+                }
+                .disabled(bodyText.isEmpty || bodyText.utf8.count > 1_000_000)
                 Button("Clear editor", role: .destructive) { confirmClear = true }
             }
             Section("Image tools") {
@@ -245,18 +273,24 @@ struct CompassStudioView: View {
         } message: {
             Text("This clears only the unsaved editor contents.")
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText, .rtf], allowsMultipleSelection: false) { result in
+        .fileImporter(isPresented: $importing,
+                      allowedContentTypes: [.plainText, .rtf,
+                                            UTType(filenameExtension: "docx") ?? .data,
+                                            UTType(filenameExtension: "xlsx") ?? .data],
+                      allowsMultipleSelection: false) { result in
             do {
                 guard let url = try result.get().first else { return }
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
-                let data = try Data(contentsOf: url)
-                guard data.count <= 1_000_000 else {
-                    status = "File exceeds the 1 MB document limit."
-                    return
-                }
+                let data = try Data(contentsOf: url, options: [.mappedIfSafe])
+                let ext = url.pathExtension.lowercased()
                 let text: String
-                if url.pathExtension.lowercased() == "rtf" {
+                if ext == "docx" {
+                    text = try CompassOfficeDocumentService.importDOCX(data)
+                } else if ext == "xlsx" {
+                    text = try CompassOfficeDocumentService.importXLSX(data)
+                } else if ext == "rtf" {
+                    guard data.count <= 1_000_000 else { status = "RTF file exceeds the 1 MB limit."; return }
                     let attributed = try NSAttributedString(
                         data: data,
                         options: [.documentType: NSAttributedString.DocumentType.rtf],
@@ -264,8 +298,8 @@ struct CompassStudioView: View {
                     )
                     text = attributed.string
                 } else {
-                    guard let decoded = String(data: data, encoding: .utf8) else {
-                        status = "Text file is not UTF-8 encoded."
+                    guard data.count <= 1_000_000, let decoded = String(data: data, encoding: .utf8) else {
+                        status = "Text files must be UTF-8 and no larger than 1 MB."
                         return
                     }
                     text = decoded
@@ -273,9 +307,9 @@ struct CompassStudioView: View {
                 bodyText = text
                 if documentTitle.isEmpty { documentTitle = url.deletingPathExtension().lastPathComponent }
                 showingPreview = false
-                status = "Text imported locally. Save it to the Studio library when ready."
+                status = "\(ext.uppercased()) imported locally. Review the converted text before saving."
             } catch {
-                status = "Import failed or was cancelled."
+                status = "Import failed. The file may be unsupported, damaged or encrypted."
             }
         }
         .fileExporter(isPresented: $exporting, document: CompassTextDocument(text: bodyText),
@@ -291,6 +325,32 @@ struct CompassStudioView: View {
             case .success: status = "Rich text exported as RTF. Formatting uses the native document renderer."
             case .failure: status = "RTF export failed or was cancelled."
             }
+        }
+        .fileExporter(isPresented: $exportingOffice, document: officeExportDocument,
+                      contentType: officeExportType,
+                      defaultFilename: exportName + "." + officeExportExtension) { result in
+            switch result {
+            case .success: status = "\(officeExportExtension.uppercased()) exported. Office formatting is limited to supported text and cell structure."
+            case .failure: status = "Office document export failed or was cancelled."
+            }
+        }
+    }
+
+    private func prepareOfficeExport(_ ext: String) {
+        do {
+            let data: Data
+            if ext == "docx" {
+                data = try CompassOfficeDocumentService.exportDOCX(bodyText)
+                officeExportType = UTType(filenameExtension: "docx") ?? .data
+            } else {
+                data = try CompassOfficeDocumentService.exportXLSX(bodyText)
+                officeExportType = UTType(filenameExtension: "xlsx") ?? .data
+            }
+            officeExportDocument = CompassStudioOfficeFileDocument(data: data)
+            officeExportExtension = ext
+            exportingOffice = true
+        } catch {
+            status = "Could not create the Office document. Check the content size and try again."
         }
     }
 
