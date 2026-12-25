@@ -399,3 +399,20 @@ final class CompassNativeSecurityTests: XCTestCase {
         XCTAssertEqual(remaining.map(\.id), [entry.id])
     }
 
+    func testNetworkPolicyRejectsCredentialsNonstandardPortsAndLocalDomains() {
+        var components = URLComponents(string: "https://example.com")!
+        components.user = "user"
+        components.password = "password"
+        XCTAssertFalse(CompassNetworkPolicy.isAllowedHTTPSURL(components))
+
+        components.user = nil
+        components.password = nil
+        components.port = 8443
+        XCTAssertFalse(CompassNetworkPolicy.isAllowedHTTPSURL(components))
+
+        for host in ["printer.local", "router.home", "service.internal",
+                     "-invalid.example", "invalid-.example", "two..labels.example"] {
+            XCTAssertFalse(CompassNetworkPolicy.isAllowedPublicHTTPSHost(host), "Unexpectedly allowed \(host)")
+        }
+    }
+
