@@ -208,6 +208,7 @@ struct CompassNativeNotesView: View {
     @State private var searchText = ""
     @State private var category = "General"
     @State private var expiry = "Never"
+    @State private var historyNote: CompassPrivateNote?
     private var filteredNotes: [CompassPrivateNote] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return vault.notes.sorted { $0.created > $1.created } }
@@ -269,6 +270,10 @@ struct CompassNativeNotesView: View {
                                 editDraft = note.text
                             }
                             .buttonStyle(.bordered)
+                            if !note.revisionHistory.isEmpty {
+                                Button("History") { historyNote = note }
+                                    .buttonStyle(.bordered)
+                            }
                             Button("Remove", role: .destructive) { removal = note.id }
                                 .buttonStyle(.bordered)
                         }
@@ -301,6 +306,29 @@ struct CompassNativeNotesView: View {
                             editDraft = ""
                         }
                         .disabled(editDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || editDraft.count > 4000)
+                    }
+                }
+            }
+        }
+        .sheet(item: $historyNote) { note in
+            NavigationStack {
+                List {
+                    Section("Previous versions") {
+                        ForEach(Array(note.revisionHistory.enumerated()), id: \.offset) { index, version in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Version \(index + 1)").font(.caption.weight(.semibold))
+                                Text(version).textSelection(.enabled)
+                            }
+                        }
+                    }
+                    Section("Current version") {
+                        Text(note.text).textSelection(.enabled)
+                    }
+                }
+                .navigationTitle("Note history")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { historyNote = nil }
                     }
                 }
             }
