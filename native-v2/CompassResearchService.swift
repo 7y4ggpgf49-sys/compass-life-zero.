@@ -86,21 +86,8 @@ enum CompassResearchFetcher {
 
     private static func validatedURL(_ raw: String) -> URL? {
         guard let parts = URLComponents(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
-              parts.scheme?.lowercased() == "https",
-              parts.user == nil, parts.password == nil,
+              CompassNetworkPolicy.isAllowedHTTPSURL(parts),
               (parts.query?.count ?? 0) <= 2048,
-              parts.port == nil || parts.port == 443,
-              let host = parts.host?.lowercased(),
-              host.count <= 253,
-              host.contains("."),
-              !host.hasSuffix("."),
-              !host.hasSuffix(".local"),
-              !host.hasSuffix(".internal"),
-              host != "localhost",
-              !host.contains(":"),
-              !host.contains("%"),
-              !isNumericAddress(host),
-              !isNonPublicIPv4(host),
               let url = parts.url else { return nil }
         return url
     }
