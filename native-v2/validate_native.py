@@ -386,6 +386,28 @@ check("Planning milestone separation",
       '$0.category != "Milestone"' in FEATURES,
       "Milestone records are excluded from the standard task list")
 
+# 52. Health workspace stores editable daily targets locally.
+check("Health daily targets",
+      'AppStorage("compass.health.stepTarget")' in HEALTH
+      and 'AppStorage("compass.health.exerciseTarget")' in HEALTH
+      and 'AppStorage("compass.health.proteinTarget")' in HEALTH,
+      "Step, exercise and protein targets persist in local app preferences")
+
+# 53. Health workspace supports bounded manual workout logging.
+check("Health workout logging",
+      'category: "Workout"' in HEALTH
+      and "value <= 1440" in HEALTH
+      and 'Section("Log workout")' in HEALTH,
+      "Manual workouts are saved locally with a bounded duration")
+
+# 54. Health workspace supports bounded manual nutrition logging.
+check("Health nutrition logging",
+      'category: "Meal"' in HEALTH
+      and "value <= 500" in HEALTH
+      and 'Section("Nutrition log")' in HEALTH
+      and "todayProtein" in HEALTH,
+      "Meal protein is stored locally and summarized against a daily target")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
