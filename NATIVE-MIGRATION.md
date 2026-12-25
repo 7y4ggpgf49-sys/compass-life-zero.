@@ -28,6 +28,9 @@ Replace the current WKWebView-first iPhone experience with a real SwiftUI app wh
 - Migrated a device-only encrypted Memory notes vault using AES-GCM, a Keychain-held key and LocalAuthentication. This vault is separate from the old web vault and does not claim compatibility with its encrypted data.
 - Added a read-only Apple Health dashboard for seven days of steps, active energy and exercise minutes. Permission is requested only when the user opens the dashboard and taps the access action.
 - Added a local PDF text extractor using PDFKit, with file-size, page-count and output-size limits. Scanned-image OCR is not included.
+- Added a native task and goal planner with due dates, priority labels and completion tracking.
+- Added an income/expense ledger with category budgets and local totals. No bank connection or financial transaction is performed.
+- Added local conversation-note history, a saved-source research library, agent mission drafts, offline arithmetic and distance calculators, app preferences and a device-authentication check.
 - Added a read-only Apple Calendar view for the next 30 days using EventKit. Calendar permission is requested from the view.
 - Added native JSON archive export/import and local notification reminders in Data & Device Tools.
 - Added NATIVE-OFFLINE-CAPABILITY-MATRIX.md to separate working local behavior from remaining feature parity.
