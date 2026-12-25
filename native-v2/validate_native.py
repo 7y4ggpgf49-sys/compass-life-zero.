@@ -843,6 +843,20 @@ check("PDF page annotations and export",
       and "exportingAnnotatedPDF" in PDF,
       "Users can add a bounded free-text note to a selected PDF page and export a separate annotated PDF")
 
+check("AI separate-key provider failover",
+      'fallback-provider-api-key' in AI
+      and 'fallbackEndpoint' in AI
+      and 'Trying the configured fallback provider' in AI
+      and "Primary and fallback providers both failed" in AI,
+      "AI retries through a separately configured HTTPS provider using its own device-only Keychain key")
+
+check("AI model availability and error recovery",
+      "checkModelAvailability" in AI
+      and "modelsURL" in AI
+      and "httpStatus" in AI
+      and "Retry last approved request" in AI,
+      "AI can check a provider's published model list and reports actionable request failures with an approved retry path")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
