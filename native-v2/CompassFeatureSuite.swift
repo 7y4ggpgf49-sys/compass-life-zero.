@@ -41,7 +41,7 @@ struct CompassPlanningView: View {
     }
     private var milestones: [CompassEntry] {
         all.filter { $0.moduleID == "planning" && $0.category == "Milestone" }
-            .sorted { milestoneDate($0) < milestoneDate($1) }
+            .sorted { dateForMilestone($0) < milestoneDate($1) }
     }
     private var done: Int { tasks.filter(\.isComplete).count }
     private var overdue: Int {
@@ -121,7 +121,7 @@ struct CompassPlanningView: View {
                         .buttonStyle(.plain)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(item.title).strikethrough(item.isComplete)
-                            Text(milestoneDate(item).formatted(date: .abbreviated, time: .omitted))
+                            Text(dateForMilestone(item).formatted(date: .abbreviated, time: .omitted))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -209,7 +209,7 @@ struct CompassPlanningView: View {
         }
     }
 
-    private func milestoneDate(_ entry: CompassEntry) -> Date {
+    private func dateForMilestone(_ entry: CompassEntry) -> Date {
         ISO8601DateFormatter().date(from: entry.details) ?? entry.createdAt
     }
     private func addMilestone() {
