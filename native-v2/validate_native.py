@@ -981,4 +981,11 @@ check("Health custom goal edit workflow",
       and "Button(\"Cancel editing\"" in HEALTH,
       "Existing named Health goals support editing their name, metric and target, with a cancel path")
 
+
+check("Planning recurrence engine integration",
+      "CompassPlanningEngine.recoverOccurrences(" in FEATURES
+      and "CompassPlanningEngine.nextOccurrence(after: taskDate(entry), frequency: recurrence)" in FEATURES
+      and "addingTimeInterval(-1)" in FEATURES,
+      "Task completion and missed-occurrence recovery share the bounded recurrence engine and include today")
+
 sys.exit(1 if failed else 0)
