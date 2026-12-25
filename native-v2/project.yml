@@ -79,7 +79,7 @@ targets:
     type: application
     platform: watchOS
     sources:
-      - CompassWatch/**
+      - CompassWatch/CompassWatchApp.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2.watchkitapp
