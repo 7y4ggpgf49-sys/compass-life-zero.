@@ -111,11 +111,14 @@ enum CompassLegacyVaultImporter {
             let amount = finiteNumber(item["amount"])
             let date = item["date"] as? String ?? ""
             let module = (type == "expense" || type == "income") ? "money" : "health"
-            let category = item["category"] as? String ?? "Legacy log • \(type)"
+            let sourceCategory = item["category"] as? String ?? "Other"
+            let category = type == "income" ? "Income" : (type == "expense" ? "Expense" : "Legacy log • \(type)")
             let extra = item.filter { !["id","type","amount","note","date","created","category"].contains($0.key) }
             let extraText = (try? JSONSerialization.data(withJSONObject: extra, options: [.sortedKeys]))
                 .flatMap { String(data: $0, encoding: .utf8) } ?? ""
-            let details = [date.isEmpty ? nil : "Date: \(date)", extraText.isEmpty ? nil : extraText]
+            let details = [date.isEmpty ? nil : "Date: \(date)",
+                           (module == "money" ? "Category: \(sourceCategory)" : nil),
+                           extraText.isEmpty ? nil : extraText]
                 .compactMap { $0 }.joined(separator: "\n")
             add("log|\(item["id"] as? String ?? String(index))", module, title, details,
                 category, amount)
