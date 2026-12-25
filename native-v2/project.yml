@@ -19,12 +19,15 @@ targets:
       - CompassPDFToolsView.swift
       - CompassCalendarView.swift
       - CompassFeatureSuite.swift
+      - CompassVoiceView.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2
         INFOPLIST_KEY_CFBundleDisplayName: Compass
         INFOPLIST_KEY_NSHealthShareUsageDescription: Read selected activity totals locally for your Compass Health dashboard.
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Read your upcoming events locally in Compass.
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Convert your speech into text in the Compass voice workspace.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Capture speech when you explicitly start the Compass voice workspace.
         CODE_SIGN_ENTITLEMENTS: CompassNativeV2.entitlements
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
