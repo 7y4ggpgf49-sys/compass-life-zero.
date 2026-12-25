@@ -164,6 +164,7 @@ final class CompassAIClient: ObservableObject {
             status = "Enter a valid HTTPS provider endpoint and model name."
             return
         }
+        availableModels = []
         do {
             guard let key = try CompassAIKeychain.load(), !key.isEmpty else {
                 status = "Save the provider key before checking model availability."
