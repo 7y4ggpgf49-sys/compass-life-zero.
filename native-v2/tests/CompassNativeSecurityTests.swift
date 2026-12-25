@@ -191,7 +191,7 @@ final class CompassNativeSecurityTests: XCTestCase {
         let csv = """
         Date,Type,Description,Amount,Details
         2026-12-25T10:00:00Z,Expense,"Coffee, cafe",4.50,Category: Food
-        2026-12-25T10:00:00Z,Expense,"Coffee, cafe",4.50,Category: Food
+        2026-12-25T10:00:00Z,Expense,"COFFEE, CAFE",4.50,Category: Food
         invalid-date,Expense,Bad row,not-a-number,Category: Food
         """
         let outcome = try CompassMoneyCSVImporter.importFile(Data(csv.utf8), into: context)
