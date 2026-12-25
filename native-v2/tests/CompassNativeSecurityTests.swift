@@ -1,4 +1,5 @@
 import XCTest
+import SwiftData
 @testable import CompassNativeV2
 
 final class CompassNativeSecurityTests: XCTestCase {
@@ -168,6 +169,28 @@ final class CompassNativeSecurityTests: XCTestCase {
         XCTAssertEqual(CompassOfflineQueuePolicy.due([retry], at: now).count, 0)
         XCTAssertEqual(CompassSyncConflictResolver.resolve(localUpdated: now, remoteUpdated: now.addingTimeInterval(1),
                                                             localHasUnsyncedChanges: true), .needsUserReview)
+    }
+
+    func testMoneyCSVImportSkipsDuplicatesAndRejectsInvalidRows() throws {
+        let container = try ModelContainer(
+            for: CompassEntry.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = ModelContext(container)
+        let csv = """
+        Date,Type,Description,Amount,Details
+        2026-12-25T10:00:00Z,Expense,"Coffee, cafe",4.50,Category: Food
+        2026-12-25T10:00:00Z,Expense,"Coffee, cafe",4.50,Category: Food
+        invalid-date,Expense,Bad row,not-a-number,Category: Food
+        """
+        let outcome = try CompassMoneyCSVImporter.importFile(Data(csv.utf8), into: context)
+        XCTAssertEqual(outcome.inserted, 1)
+        XCTAssertEqual(outcome.skipped, 1)
+        XCTAssertEqual(outcome.invalid, 1)
+        let imported = try context.fetch(FetchDescriptor<CompassEntry>())
+        XCTAssertEqual(imported.count, 1)
+        XCTAssertEqual(imported.first?.title, "Coffee, cafe")
+        XCTAssertEqual(imported.first?.createdAt, ISO8601DateFormatter().date(from: "2026-12-25T10:00:00Z"))
     }
 
 }
