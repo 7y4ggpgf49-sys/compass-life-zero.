@@ -322,13 +322,13 @@ struct CompassChatView: View {
         }
         guard authorization == .authorized,
               let recognizer = SFSpeechRecognizer(locale: Locale.current),
-              recognizer.isAvailable else {
+              recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
             throw NSError(domain: "CompassSpeechAttachment", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "Speech recognition permission or service is unavailable."])
+                          userInfo: [NSLocalizedDescriptionKey: "On-device speech recognition is unavailable. Audio was not sent to an online speech service."])
         }
         let request = SFSpeechURLRecognitionRequest(url: url)
         request.shouldReportPartialResults = false
-        request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        request.requiresOnDeviceRecognition = true
         return try await withCheckedThrowingContinuation { continuation in
             var completed = false
             let task = recognizer.recognitionTask(with: request) { result, error in
