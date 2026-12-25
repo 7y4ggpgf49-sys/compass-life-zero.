@@ -20,9 +20,11 @@ enum CompassOfficeDocumentService {
               let entry = archive["word/document.xml"] else {
             throw OfficeError.missingDocument
         }
+        guard entry.uncompressedSize <= 20 * 1024 * 1024 else { throw OfficeError.fileTooLarge }
         let xmlURL = workspace.appendingPathComponent("document.xml")
         try archive.extract(entry, to: xmlURL)
         let xml = try Data(contentsOf: xmlURL)
+        guard xml.count <= 20 * 1024 * 1024 else { throw OfficeError.fileTooLarge }
         let reader = CompassWordXMLReader()
         let parser = XMLParser(data: xml)
         parser.delegate = reader
@@ -89,12 +91,16 @@ enum CompassOfficeDocumentService {
               let sheet = archive["xl/worksheets/sheet1.xml"] else {
             throw OfficeError.missingDocument
         }
+        guard sheet.uncompressedSize <= 20 * 1024 * 1024 else { throw OfficeError.fileTooLarge }
         let sheetURL = workspace.appendingPathComponent("sheet1.xml")
         try archive.extract(sheet, to: sheetURL)
+        guard (try Data(contentsOf: sheetURL)).count <= 20 * 1024 * 1024 else { throw OfficeError.fileTooLarge }
         var shared: [String] = []
         if let sharedEntry = archive["xl/sharedStrings.xml"] {
+            guard sharedEntry.uncompressedSize <= 20 * 1024 * 1024 else { throw OfficeError.fileTooLarge }
             let sharedURL = workspace.appendingPathComponent("sharedStrings.xml")
             try archive.extract(sharedEntry, to: sharedURL)
+            guard (try Data(contentsOf: sharedURL)).count <= 20 * 1024 * 1024 else { throw OfficeError.fileTooLarge }
             let reader = CompassSharedStringsXMLReader()
             let parser = XMLParser(data: try Data(contentsOf: sharedURL))
             parser.delegate = reader
