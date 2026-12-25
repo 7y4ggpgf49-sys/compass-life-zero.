@@ -367,6 +367,25 @@ check("AI provider selection consent",
       and "onChange(of: providerPreset)" in AI,
       "Provider selection only changes local configuration and every request still requires approval")
 
+# 49. Planning includes a separate milestone timeline.
+check("Planning milestone records",
+      'category == "Milestone"' in FEATURES
+      and "private var milestones: [CompassEntry]" in FEATURES
+      and 'Section("Milestones")' in FEATURES,
+      "Milestones are stored separately from tasks and goals and sorted by target date")
+
+# 50. Milestones support target dates and completion.
+check("Planning milestone completion",
+      "private func milestoneDate(_ entry: CompassEntry)" in FEATURES
+      and 'Button("Add milestone")' in FEATURES
+      and "item.isComplete.toggle()" in FEATURES,
+      "Milestones have target dates and explicit completion controls")
+
+# 51. Milestones do not appear as ordinary tasks.
+check("Planning milestone separation",
+      '$0.category != "Milestone"' in FEATURES,
+      "Milestone records are excluded from the standard task list")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
