@@ -103,6 +103,20 @@ struct CompassHealthView: View {
         reader.days.filter { $0.steps != nil }.max { ($0.steps ?? 0) < ($1.steps ?? 0) }
     }
 
+    private var stepGoalSummary: CompassHealthGoalSummary {
+        CompassHealthAnalytics.summarize(
+            reader.days.map { CompassHealthMetricPoint(date: $0.date, value: $0.steps) },
+            target: Double(stepTarget)
+        )
+    }
+
+    private var exerciseGoalSummary: CompassHealthGoalSummary {
+        CompassHealthAnalytics.summarize(
+            reader.days.map { CompassHealthMetricPoint(date: $0.date, value: $0.exerciseMinutes) },
+            target: Double(exerciseTarget)
+        )
+    }
+
     var body: some View {
         List {
             Section {
@@ -153,6 +167,14 @@ struct CompassHealthView: View {
                     LabeledContent("Average steps", value: average(reader.days.map(\.steps)))
                     LabeledContent("Average active energy", value: average(reader.days.map(\.activeEnergy)) + " kcal")
                     LabeledContent("Average exercise", value: average(reader.days.map(\.exerciseMinutes)) + " min")
+                    LabeledContent("Step goal", value: "\(stepGoalSummary.daysMeetingTarget) / \(stepGoalSummary.recordedDays) days met")
+                    LabeledContent("Exercise goal", value: "\(exerciseGoalSummary.daysMeetingTarget) / \(exerciseGoalSummary.recordedDays) days met")
+                    if let rate = stepGoalSummary.completionRate {
+                        LabeledContent("Step goal success rate", value: rate.formatted(.percent.precision(.fractionLength(0))))
+                    }
+                    if let rate = exerciseGoalSummary.completionRate {
+                        LabeledContent("Exercise goal success rate", value: rate.formatted(.percent.precision(.fractionLength(0))))
+                    }
                     if let bestStepsDay {
                         LabeledContent("Highest step day", value: bestStepsDay.date.formatted(date: .abbreviated, time: .omitted))
                         LabeledContent("Best step count", value: Int(bestStepsDay.steps ?? 0).formatted())
