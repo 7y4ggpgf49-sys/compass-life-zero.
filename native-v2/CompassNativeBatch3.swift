@@ -27,7 +27,7 @@ struct CompassNativePreferencesView: View {
             }
             Section("Privacy") {
                 Toggle("Show sensitive record previews", isOn: $showSensitivePreviews)
-                Text("Off by default. This preference is available to native screens as a privacy setting. Existing record previews are not automatically hidden until each screen adopts the setting.")
+                Text("Off by default. When disabled, details are hidden in the general workspace record list. Dedicated feature screens may display their own content.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Startup") {
