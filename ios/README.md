@@ -35,8 +35,24 @@ The authenticated companion opens the browser intelligence workspace through the
 
 ## 1.5 companion
 
-The iOS workflow builds the ios target. The separate native directory contains an older alternative. The simulator archive expires after seven days. Download CompassSimulator from the workflow, expand both zip layers, then drag CompassCompanion.app into a running compatible iOS Simulator on a Mac. Re-run the build to regenerate the archive.
+The simulator workflow remains a compile check only. The separate `native/` directory contains an older alternative and is not used by the current app target.
 
 For a phone, generate the Xcode project as above, configure signing for the app and widget with distinct identifiers under your team, select the phone and run in Developer Mode. Check provisioning for HealthKit. Personal Team testing has capability restrictions. TestFlight, App Store distribution and production remote push require Apple Developer Program access. No APNs credentials, provisioning profiles or distribution certificates are included.
 
 Use Apple Calendar to export the next 30 days. Titles default to Busy. Import through Planner → Apple Calendar companion. Place alerts use one replaceable 200 m arrival or departure notification. Verify location authorization, notification permissions and delivery on hardware. App and widget builds do not establish real device behavior.
+
+
+## Private iPhone install from Windows (free signing)
+
+The `.github/workflows/compass-ios-device.yml` workflow builds an unsigned device IPA on a GitHub-hosted macOS runner. It does not need a Mac on the user's desk and does not use Apple signing credentials in GitHub.
+
+1. Open the repository's Actions tab.
+2. Select **Compass iPhone install build** and wait for the run to finish successfully.
+3. Download the **Compass-iPhone-unsigned-IPA** artifact. GitHub retains it for seven days.
+4. Extract the artifact ZIP to obtain `Compass-unsigned.ipa`.
+5. Use Sideloadly on Windows to sign and install the IPA with the user's own Apple Account. Never place the Apple Account password, device pairing data, certificates, or provisioning profiles in this repository or GitHub Actions.
+6. Trust the developer profile on the iPhone if iOS requests it. A free Personal Team signature expires after seven days and must be refreshed.
+
+The installed app opens the full Compass web workspace in an embedded WKWebView after the companion's device-authentication gate. The browser vault remains separate and still needs its own passphrase unless trusted-device startup unlock is enabled in that WebKit data store. The Companion tab provides native calendar export, local notifications, local voice check-ins, and other implemented companion tools. Background AI execution is not provided by iOS.
+
+This free-signing configuration intentionally omits the HealthKit entitlement. The Apple Health export button is therefore not available in this build. HealthKit requires an eligible provisioning capability and must not be claimed as working in the free build. Native features still require physical-device testing. The unsigned IPA workflow only proves that Xcode compiled and packaged the app, not that Sideloadly signing, installation, permissions, widgets, microphone, location or notification delivery succeeded.
