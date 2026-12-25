@@ -63,11 +63,11 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         status = "Quick capture queued for iPhone"
     }
 
-    func requestReminderPermission() async {
+    func requestReminderPermission() async -> Bool {
         do {
             let granted = try await UNUserNotificationCenter.current()
                 .requestAuthorization(options: [.alert, .sound])
-            status = granted ? "Watch reminders enabled" : "Reminder permission was declined"
+            status = granted ? "Watch reminders enabled" : "Reminder permission was declined"\n            return granted
         } catch {
             status = "Reminder permission could not be requested"
         }
@@ -86,9 +86,9 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
 
     func startWorkout(activity: HKWorkoutActivityType = .traditionalStrengthTraining) async {
         guard HKHealthStore.isHealthDataAvailable() else { status = "HealthKit is unavailable"; return }
-        let types: Set<HKSampleType> = [HKObjectType.workoutType(), HKObjectType.quantityType(forIdentifier: .heartRate)!]
+        var readTypes: Set<HKObjectType> = [HKObjectType.workoutType()]\n        if let heartRateType = HKObjectType.quantityType(forIdentifier: .heartRate) { readTypes.insert(heartRateType) }
         do {
-            try await healthStore.requestAuthorization(toShare: [HKObjectType.workoutType()], read: types)
+            try await healthStore.requestAuthorization(toShare: [HKObjectType.workoutType()], read: readTypes)
             let configuration = HKWorkoutConfiguration()
             configuration.activityType = activity
             configuration.locationType = .indoor
