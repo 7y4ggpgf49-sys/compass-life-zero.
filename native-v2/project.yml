@@ -34,6 +34,7 @@ targets:
       - CompassResearchService.swift
       - CompassStudioView.swift
       - CompassNativeEnhancements.swift
+      - CompassAdvancedServices.swift
       - CompassNativeBatch2.swift
       - CompassNativeBatch3.swift
       - CompassNativeBatch4.swift
