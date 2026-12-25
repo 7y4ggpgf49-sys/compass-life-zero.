@@ -71,6 +71,7 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
             return granted
         } catch {
             status = "Reminder permission could not be requested"
+            return false
         }
     }
 
@@ -286,12 +287,10 @@ struct CompassWatchHome: View {
             Label("Reminders", systemImage: "bell").font(.headline)
             TextField("Reminder title", text: $reminderTitle)
             Button("Remind me in 1 hour") {
-                Task { await bridge.requestReminderPermission() }
-                bridge.scheduleReminder(title: reminderTitle, after: 3600)
+                Task { if await bridge.requestReminderPermission() { bridge.scheduleReminder(title: reminderTitle, after: 3600) } }
             }
             Button("Remind me tomorrow") {
-                Task { await bridge.requestReminderPermission() }
-                bridge.scheduleReminder(title: reminderTitle, after: 86400)
+                Task { if await bridge.requestReminderPermission() { bridge.scheduleReminder(title: reminderTitle, after: 86400) } }
             }
         }.padding()
     }
