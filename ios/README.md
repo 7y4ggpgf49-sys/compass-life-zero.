@@ -1,6 +1,6 @@
 # Compass iOS companion
 
-This source builds a native SwiftUI companion, not a replacement for the browser's encrypted vault. It supports device authentication (Face ID/passcode where configured), manual read-only HealthKit export, and local iPhone check-in notifications. It does not upload any health data, automatically grant permissions, synchronize notifications, unlock the web vault, or provide a native background AI service.
+This source builds the Compass iPhone app. It embeds the existing Compass web workspace in WKWebView and adds a separate native companion area. The app requires device authentication before showing either tab. The encrypted web vault remains separately protected. The free Personal Team build omits the HealthKit entitlement. Native calendar export, local notifications, local voice check-ins and location alerts remain permission-gated and require physical-device testing. No native background AI service is provided.
 
 ## Build
 
@@ -37,7 +37,7 @@ The authenticated companion opens the browser intelligence workspace through the
 
 The simulator workflow remains a compile check only. The separate `native/` directory contains an older alternative and is not used by the current app target.
 
-For a phone, generate the Xcode project as above, configure signing for the app and widget with distinct identifiers under your team, select the phone and run in Developer Mode. Check provisioning for HealthKit. Personal Team testing has capability restrictions. TestFlight, App Store distribution and production remote push require Apple Developer Program access. No APNs credentials, provisioning profiles or distribution certificates are included.
+For a phone, use the unsigned IPA workflow below and sign it locally with Sideloadly. The project has no embedded Apple signing credentials or provisioning profiles. TestFlight, App Store distribution and production remote push require Apple Developer Program access.
 
 Use Apple Calendar to export the next 30 days. Titles default to Busy. Import through Planner → Apple Calendar companion. Place alerts use one replaceable 200 m arrival or departure notification. Verify location authorization, notification permissions and delivery on hardware. App and widget builds do not establish real device behavior.
 
