@@ -125,3 +125,26 @@ document.addEventListener("click",async e=>{
  if(b.dataset.c20==="ask")form("Ask free backup",'<label>Non-sensitive question<textarea name="q" required maxlength="2000"></textarea></label>',async d=>{if(S!==st||conn!==c8Conn)return;const a=await c20AskBackup(String(d.get("q")));if(a&&S===st){c20Result=a;render()}});
  }catch(err){if(S===st)toast(String(err.message||"Backup unavailable").slice(0,180))}
 });
+
+
+// Primary AI failure recovery: ask before sending only the current question to the free backup.
+// No history, saved memory, files or paid-provider fallback is included.
+const c20PrimaryAsk=c8Ask;
+c8Ask=async function(question,web=false){
+ const state=S,connection=c8Conn;
+ try{return await c20PrimaryAsk(question,web)}
+ catch(primaryError){
+  if(web||!state||S!==state||!connection||connection!==c8Conn||document.hidden||
+     primaryError?.name==="AbortError"||!c8Flags?.freeBackup||
+     !c18Allowed("ai")||cmSensitive(question))throw primaryError;
+  try{
+   const backup=await c20AskBackup(String(question));
+   if(S!==state||connection!==c8Conn||document.hidden)return null;
+   if(backup)return backup;
+  }catch(backupError){
+   throw Error("Primary AI failed: "+String(primaryError?.message||"unavailable").slice(0,120)+
+     ". Free backup failed: "+String(backupError?.message||"unavailable").slice(0,120));
+  }
+  throw primaryError;
+ }
+};
