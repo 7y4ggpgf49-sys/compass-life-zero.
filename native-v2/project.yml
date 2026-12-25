@@ -24,7 +24,7 @@ targets:
       - CompassAIView.swift
       - CompassChatView.swift
       - CompassResearchService.swift
-      - CompassStudioView.swift
+      - CompassStudioView.swift\n      - CompassNativeEnhancements.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2
