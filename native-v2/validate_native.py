@@ -146,6 +146,13 @@ for path in SWIFT_FILES:
 check("Swift source line formatting", not format_hits,
       "No escaped newlines before SwiftUI declarations" if not format_hits else ", ".join(format_hits))
 
+# 18. Native data quality scan covers eight bounded integrity categories.
+QUALITY = (ROOT / "CompassNativeBatch7.swift").read_text()
+check("Eight-point data quality scan",
+      all(token in QUALITY for token in ["duplicateIDs", "emptyTitles", "longTitles", "longDetails", "badCategories", "unknownModules", "invalidAmounts", "futureDates"])
+      and "ShareLink(item: report)" in QUALITY,
+      "Eight local integrity checks and privacy-safe report export are present")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
