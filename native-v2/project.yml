@@ -104,10 +104,7 @@ targets:
     sources:
       - path: CompassWatch/CompassWatchWidgets.swift
     info:
-      properties:
-        NSExtension:
-          NSExtensionPointIdentifier: com.apple.widgetkit-extension
-        WKAppBundleIdentifier: com.compasslifezero.nativev2.watchkitapp
+      path: CompassWatch/CompassWatchWidgets-Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2.watchkitapp.widgets
