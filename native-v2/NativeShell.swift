@@ -268,21 +268,6 @@ struct CompassModuleView: View {
                 Text("Create and review mission drafts. No background agent execution is claimed.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            if module.id == "money" {
-                Section("Money data tools") {
-                    NavigationLink {
-                        CompassMoneyImportView()
-                    } label: {
-                        Label("Import transactions from CSV", systemImage: "square.and.arrow.down")
-                    }
-                    NavigationLink {
-                        CompassMoneyReportView()
-                    } label: {
-                        Label("Financial reports and CSV export", systemImage: "chart.bar.doc.horizontal")
-                    }
-                }
-            }
-
             if module.id == "tools" {
                 NavigationLink { CompassToolsView() } label: { Label("Open offline calculators", systemImage: "function") }
             }
