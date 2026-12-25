@@ -412,6 +412,19 @@ struct CompassMoneyView: View {
     private var transactions: [CompassEntry] { records.filter { $0.category == "Income" || $0.category == "Expense" } }
     private var bills: [CompassEntry] { records.filter { $0.category == "Bill" } }
     private var budgets: [CompassEntry] { records.filter { $0.category == "Budget" } }
+    private var currentMonthTransactions: [CompassEntry] {
+        guard let interval = Calendar.current.dateInterval(of: .month, for: .now) else { return [] }
+        return transactions.filter { $0.createdAt >= interval.start && $0.createdAt < interval.end }
+    }
+    private var currentMonthElapsedDays: Double {
+        guard let interval = Calendar.current.dateInterval(of: .month, for: .now) else { return 1 }
+        let elapsed = Calendar.current.dateComponents([.day], from: interval.start, to: .now).day ?? 0
+        return Double(max(1, elapsed + 1))
+    }
+    private var currentMonthTotalDays: Double {
+        guard let interval = Calendar.current.dateInterval(of: .month, for: .now) else { return 30 }
+        return Double(Calendar.current.dateComponents([.day], from: interval.start, to: interval.end).day ?? 30)
+    }
     private var periodTransactions: [CompassEntry] {
         guard periodMode == "This month",
               let start = Calendar.current.dateInterval(of: .month, for: .now)?.start else { return transactions }
@@ -517,7 +530,7 @@ struct CompassMoneyView: View {
                 Button("Save budget target") { addBudget() }
                     .disabled(budgetCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedBudget == nil || (parsedBudget ?? 0) <= 0)
                 ForEach(budgets) { budget in
-                    let spent = periodTransactions.filter { $0.category == "Expense" && $0.details == "Category: \(budget.title)" }.compactMap(\.amount).reduce(0,+)
+                    let spent = currentMonthTransactions.filter { $0.category == "Expense" && $0.details == "Category: \(budget.title)" }.compactMap(\.amount).reduce(0,+)
                     let target = budget.amount ?? 0
                     let remaining = target - spent
                     VStack(alignment: .leading, spacing: 5) {
@@ -527,7 +540,10 @@ struct CompassMoneyView: View {
                             Text((budget.amount ?? 0).formatted(.currency(code: currency)))
                         }
                         ProgressView(value: target <= 0 ? 0 : min(1, spent / target))
-                        Text("Spent \(spent.formatted(.currency(code: currency)))").font(.caption).foregroundStyle(.secondary)
+                        Text("Spent this month: \(spent.formatted(.currency(code: currency)))").font(.caption).foregroundStyle(.secondary)
+                        let forecast = spent / currentMonthElapsedDays * currentMonthTotalDays
+                        Text("Month-end pace: \(forecast.formatted(.currency(code: currency)))")
+                            .font(.caption).foregroundStyle(forecast > target ? .orange : .secondary)
                         Text(remaining >= 0 ? "\(remaining.formatted(.currency(code: currency))) remaining" : "\((-remaining).formatted(.currency(code: currency))) over budget")
                             .font(.caption).foregroundStyle(remaining >= 0 ? .secondary : .red)
                     }
@@ -578,7 +594,7 @@ struct CompassMoneyView: View {
                 }
             }
             Section {
-                Text("Local ledger only. No bank connection, account access, payment or transaction is performed. Budget periods are not yet automatically reset.")
+                Text("Local ledger only. No bank connection, account access, payment or transaction is performed. Budget targets carry forward each calendar month. Spending and the month-end pace estimate use transactions dated in the current month.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
