@@ -1,0 +1,119 @@
+import Foundation
+
+struct CompassResearchPage {
+    let url: URL
+    let title: String
+    let description: String
+    let excerpt: String
+}
+
+enum CompassResearchFetcher {
+    enum FetchError: Error {
+        case invalidAddress
+        case blockedAddress
+        case invalidResponse
+        case unsupportedContent
+        case responseTooLarge
+        case unreadablePage
+    }
+
+    static func fetch(_ rawAddress: String) async throws -> CompassResearchPage {
+        guard let url = validatedURL(rawAddress) else { throw FetchError.invalidAddress }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        request.httpMethod = "GET"
+        request.setValue("text/html, text/plain;q=0.9, application/xhtml+xml;q=0.8", forHTTPHeaderField: "Accept")
+        request.setValue("CompassNativeResearch/1.0", forHTTPHeaderField: "User-Agent")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse,
+              (200..<300).contains(http.statusCode),
+              let finalURL = response.url,
+              validatedURL(finalURL.absoluteString) != nil else {
+            throw FetchError.invalidResponse
+        }
+        guard data.count <= 1_500_000 else { throw FetchError.responseTooLarge }
+        let mime = (http.mimeType ?? "").lowercased()
+        guard ["text/html", "text/plain", "application/xhtml+xml"].contains(mime) else {
+            throw FetchError.unsupportedContent
+        }
+        guard let raw = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
+            throw FetchError.unreadablePage
+        }
+
+        let isHTML = mime != "text/plain"
+        let pageTitle = isHTML ? capture(#"<title[^>]*>(.*?)</title>"#, in: raw) : ""
+        let metaDescription = isHTML
+            ? capture(#"<meta[^>]+name\s*=\s*["']description["'][^>]+content\s*=\s*["'](.*?)["'][^>]*>"#, in: raw)
+            : ""
+        let cleaned = isHTML ? plainText(from: raw) : raw
+        let excerpt = cleaned
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !excerpt.isEmpty else { throw FetchError.unreadablePage }
+
+        let fallback = finalURL.host ?? "Saved web page"
+        return CompassResearchPage(
+            url: finalURL,
+            title: decodeEntities(pageTitle).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? fallback
+                : String(decodeEntities(pageTitle).prefix(180)),
+            description: String(decodeEntities(metaDescription).prefix(500)),
+            excerpt: String(decodeEntities(excerpt).prefix(8000))
+        )
+    }
+
+    private static func validatedURL(_ raw: String) -> URL? {
+        guard let parts = URLComponents(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
+              parts.scheme?.lowercased() == "https",
+              parts.user == nil, parts.password == nil,
+              parts.query?.count ?? 0 <= 2048,
+              parts.port == nil || parts.port == 443,
+              let host = parts.host?.lowercased(),
+              host.contains("."),
+              !host.hasSuffix(".local"),
+              !host.hasSuffix(".internal"),
+              host != "localhost",
+              !host.contains(":"),
+              !isPrivateIPv4(host),
+              let url = parts.url else { return nil }
+        return url
+    }
+
+    private static func isPrivateIPv4(_ host: String) -> Bool {
+        let pieces = host.split(separator: ".")
+        guard pieces.count == 4, let first = Int(pieces[0]), let second = Int(pieces[1]),
+              pieces.allSatisfy({ Int($0).map { (0...255).contains($0) } ?? false }) else { return false }
+        return first == 10 || first == 127 || first == 0 ||
+            (first == 172 && (16...31).contains(second)) ||
+            (first == 192 && second == 168) ||
+            (first == 169 && second == 254)
+    }
+
+    private static func capture(_ pattern: String, in value: String) -> String {
+        guard let regex = try? NSRegularExpression(pattern: pattern,
+                                                   options: [.caseInsensitive, .dotMatchesLineSeparators]),
+              let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
+              match.numberOfRanges > 1,
+              let range = Range(match.range(at: 1), in: value) else { return "" }
+        return String(value[range])
+    }
+
+    private static func plainText(from html: String) -> String {
+        var value = html
+        for pattern in ["(?is)<script\\b[^>]*>.*?</script>", "(?is)<style\\b[^>]*>.*?</style>",
+                        "(?is)<noscript\\b[^>]*>.*?</noscript>", "(?s)<[^>]+>"] {
+            value = value.replacingOccurrences(of: pattern, with: " ", options: .regularExpression)
+        }
+        return value
+            .replacingOccurrences(of: "&nbsp;", with: " ", options: .caseInsensitive)
+            .replacingOccurrences(of: "&#39;", with: "'", options: .caseInsensitive)
+            .replacingOccurrences(of: "&quot;", with: "\"", options: .caseInsensitive)
+            .replacingOccurrences(of: "&lt;", with: "<", options: .caseInsensitive)
+            .replacingOccurrences(of: "&gt;", with: ">", options: .caseInsensitive)
+            .replacingOccurrences(of: "&amp;", with: "&", options: .caseInsensitive)
+    }
+
+    private static func decodeEntities(_ value: String) -> String {
+        plainText(from: value)
+    }
+}
