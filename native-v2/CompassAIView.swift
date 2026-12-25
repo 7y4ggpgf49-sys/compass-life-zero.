@@ -62,6 +62,15 @@ struct CompassAIResponse: Decodable {
     let choices: [Choice]
 }
 
+private final class CompassAIRequestRedirectGuard: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 @MainActor
 final class CompassAIClient: ObservableObject {
     @Published var answer = ""
@@ -74,37 +83,58 @@ final class CompassAIClient: ObservableObject {
             status = "Enter a prompt under 12,000 characters."
             return
         }
-        guard let url = Self.endpointURL(endpoint) else {
-            status = "Enter a valid HTTPS OpenAI-compatible API base URL."
+        guard endpoint.count <= 512, let url = Self.endpointURL(endpoint) else {
+            status = "Enter a valid HTTPS API base URL under 512 characters."
             return
         }
-        guard !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, model.count <= 120 else {
-            status = "Enter a model name."
+        let cleanModel = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanModel.isEmpty, cleanModel.count <= 120,
+              cleanModel.allSatisfy({ $0.isLetter || $0.isNumber || "-_./:".contains($0) }) else {
+            status = "Model name contains unsupported characters or exceeds 120 characters."
             return
         }
         do {
-            guard let key = try CompassAIKeychain.load(), !key.isEmpty else {
-                status = "Save an API key in provider settings first."
+            guard let key = try CompassAIKeychain.load(), !key.isEmpty, key.count <= 4096 else {
+                status = "Save a valid API key in provider settings first."
                 return
             }
-            var request = URLRequest(url: url, timeoutInterval: 60)
+            var request = URLRequest(url: url, timeoutInterval: 45)
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
             request.httpBody = try JSONSerialization.data(withJSONObject: [
-                "model": model,
+                "model": cleanModel,
                 "messages": [["role": "user", "content": prompt]]
             ])
+            guard let requestBody = request.httpBody, requestBody.count <= 32_000 else {
+                status = "Request is too large. Shorten the prompt."
+                return
+            }
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.urlCache = nil
+            configuration.httpCookieStorage = nil
+            configuration.httpShouldSetCookies = false
+            configuration.timeoutIntervalForRequest = 45
+            configuration.timeoutIntervalForResource = 60
+            let session = URLSession(configuration: configuration, delegate: CompassAIRequestRedirectGuard(), delegateQueue: nil)
             busy = true
             status = "Sending approved prompt…"
-            defer { busy = false }
-            let (data, response) = try await URLSession.shared.data(for: request)
+            defer {
+                busy = false
+                session.invalidateAndCancel()
+            }
+            let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else {
                 status = "Provider returned an invalid response."
                 return
             }
             guard (200..<300).contains(http.statusCode) else {
                 status = "Provider request failed with HTTP \(http.statusCode). Check provider settings."
+                return
+            }
+            if let length = http.value(forHTTPHeaderField: "Content-Length").flatMap(Int.init),
+               length > 2_000_000 {
+                status = "Provider response exceeded the 2 MB limit."
                 return
             }
             guard data.count <= 2_000_000,
