@@ -259,6 +259,25 @@ check("Voice route-change recovery",
       and "reason == .oldDeviceUnavailable" in VOICE,
       "Voice capture stops when the active audio route is removed")
 
+# 32. Legacy migration preserves valid source UUIDs.
+check("Legacy UUID preservation",
+      "UUID(uuidString: sourceIdentifier)" in MIGRATION,
+      "Original UUIDs are retained when the legacy source ID is a UUID")
+
+# 33. Legacy migration preserves available creation and update timestamps.
+check("Legacy timestamp preservation",
+      "legacyDate(item[\\\"created\\\"] ?? item[\\\"createdAt\\\"])" in MIGRATION
+      and "entry.createdAt = created" in MIGRATION
+      and "entry.updatedAt = max(created, updatedAt ?? created)" in MIGRATION,
+      "Legacy timestamps are parsed from ISO-8601/date/numeric values and normalized")
+
+# 34. Legacy timestamp parsing rejects non-finite and unreasonable values.
+check("Legacy timestamp bounds",
+      "raw.isFinite" in MIGRATION
+      and "abs(seconds) <= 8_000_000_000" in MIGRATION
+      and "text.count <= 80" in MIGRATION,
+      "Numeric timestamps are bounded and malformed timestamps fall back safely")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
