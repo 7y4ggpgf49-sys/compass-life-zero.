@@ -335,7 +335,12 @@ struct CompanionView: View {
                         }.disabled(model.busy)
                     }
                     Section("One-time place alert") {
-                        Text("One alert at a time, within 200 meters. Use decimal coordinates.")
+                        Text("One alert at a time, within 200 meters. Use decimal coordinates. Enable Location Services and allow Compass location access in iPhone Settings. Region alerts may not fire if location access is denied or restricted.")
+                        Button("Open Compass settings") {
+                            if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                                UIApplication.shared.open(settingsURL)
+                            }
+                        }
                         TextField("Latitude", text: $latitude)
                         TextField("Longitude", text: $longitude)
                         Toggle("On arrival instead of departure", isOn: $arrival)
