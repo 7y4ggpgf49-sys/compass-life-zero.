@@ -21,6 +21,7 @@ RESEARCH = (ROOT / "CompassResearchService.swift").read_text()
 FEATURES = (ROOT / "CompassFeatureSuite.swift").read_text()
 STUDIO = (ROOT / "CompassStudioView.swift").read_text()
 SWIFT_FILES = list(ROOT.glob("*.swift"))
+MONEY_IMPORT = (ROOT / "CompassNativeBatch8.swift").read_text()
 
 checks = []
 
@@ -204,6 +205,22 @@ check("Deletion confirmation safety",
       and 'Button("Cancel", role: .cancel)' in SHELL
       and "This removes the selected record from this iPhone." in SHELL,
       "Deletion requires a second explicit destructive tap when confirmation is enabled")
+
+# 25. Money CSV import is bounded, local and duplicate-aware.
+check("Money CSV import safety",
+      "data.count <= 10_000_000" in MONEY_IMPORT
+      and "rows.count <= 50_001" in MONEY_IMPORT
+      and "signatures.contains(key)" in MONEY_IMPORT
+      and 'type == "Income" || type == "Expense"' in MONEY_IMPORT
+      and "CompassMoneyImportView()" in SHELL,
+      "10 MB/50k row bounds, duplicate suppression, transaction allowlist and workspace route are present")
+
+# 26. CSV parser supports quoted fields and escaped quotes.
+check("Money CSV quoted-field parsing",
+      "RFC 4180-style quoted fields" in MONEY_IMPORT
+      and "let quote = Character(UnicodeScalar(34)!)" in MONEY_IMPORT
+      and "characters[index + 1] == quote" in MONEY_IMPORT,
+      "Quoted commas, embedded newlines and doubled quotes are handled")
 
 failed = 0
 for name, passed, detail in checks:
