@@ -88,6 +88,22 @@ targets:
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.compasslifezero.nativev2
         GENERATE_INFOPLIST_FILE: YES
 
+  CompassWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - path: CompassWatch/CompassWatchWidgets.swift
+    dependencies:
+      - target: CompassWatch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2.watchkitapp.widgets
+        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        INFOPLIST_KEY_WKAppBundleIdentifier: com.compasslifezero.nativev2.watchkitapp
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: YES
+
   CompassNativeV2Tests:
     type: bundle.unit-test
     platform: iOS
