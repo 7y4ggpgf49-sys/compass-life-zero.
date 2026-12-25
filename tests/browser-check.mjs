@@ -629,3 +629,21 @@ return [balanceSummary(r),validBalance({...r,reserve:160000}),periods,balanceSum
 `)();
 assert.deepEqual(balanceTests,[{net:-20000,gap:130000,months:5,coverage:1.5},false,[{spent:30,income:0,count:2},{spent:0,income:5500,count:1}],null]);
 console.log("PASS cent rounding, negative net worth, reserve bounds, savings forecasts and date boundaries");
+
+const iosWorkflow=read(".github/workflows/compass-ios-device.yml");
+assert.match(iosWorkflow,/CODE_SIGNING_ALLOWED=NO/);
+assert.match(iosWorkflow,/Compass-unsigned\\.ipa/);
+assert.match(iosWorkflow,/Validate unsigned iPhone IPA/);
+assert.match(iosWorkflow,/PlugIns\\/CompassWidget\\.appex/);
+assert.match(iosWorkflow,/retention-days: 7/);
+assert.doesNotMatch(iosWorkflow,/APPLE_ID_PASSWORD|APP_STORE_CONNECT_API_KEY|PROVISIONING_PROFILE/);
+const cachedAssets=read("sw.js");
+for(const match of html.matchAll(/<script[^>]+src=["']([^"']+)/g)){
+ const asset=match[1];
+ if(/^https?:/.test(asset))continue;
+ assert.ok(cachedAssets.includes("'./"+asset+"'"),"service worker caches "+asset);
+}
+for(const asset of ["./manifest.webmanifest","./command-center.css","./studio.css","./icon-192.png","./icon-512.png"]){
+ assert.ok(cachedAssets.includes("'"+asset+"'"),"service worker caches "+asset);
+}
+console.log("PASS iPhone package validation workflow and complete offline shell asset coverage");
