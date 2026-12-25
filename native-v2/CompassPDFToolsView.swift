@@ -15,10 +15,33 @@ struct CompassTextDocument: FileDocument {
     }
 }
 
+struct CompassPDFDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.pdf] }
+    let data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let contents = configuration.file.regularFileContents,
+              contents.count <= 15 * 1024 * 1024 else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        data = contents
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
 struct CompassPDFToolsView: View {
     @State private var importing = false
     @State private var exporting = false
+    @State private var exportingAnnotatedPDF = false
     @State private var busy = false
+    @State private var sourcePDF: PDFDocument?
+    @State private var annotationText = ""
+    @State private var selectedPage = 1
     @State private var extracted = ""
     @State private var searchText = ""
     @State private var ocrLanguage = "en-US"
@@ -78,6 +101,23 @@ struct CompassPDFToolsView: View {
                     }
                 }
             }
+            if let sourcePDF {
+                Section("PDF annotations") {
+                    Stepper("Page \(selectedPage) of \(max(1, sourcePDF.pageCount))",
+                            value: $selectedPage, in: 1...max(1, sourcePDF.pageCount))
+                    TextField("Note to add to this page", text: $annotationText, axis: .vertical)
+                        .lineLimit(2...5)
+                    Button("Add note annotation") { addAnnotation() }
+                        .disabled(annotationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button {
+                        exportingAnnotatedPDF = true
+                    } label: {
+                        Label("Export annotated PDF", systemImage: "square.and.arrow.up")
+                    }
+                    Text("Annotations are added as PDF note text on the selected page. The original file is kept unchanged until you export a new copy.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
             if !extracted.isEmpty {
                 Section("Extracted text preview") {
                     Text(String(extracted.prefix(12000))).textSelection(.enabled)
@@ -112,6 +152,14 @@ struct CompassPDFToolsView: View {
             case .failure: status = "Text export cancelled or failed."
             }
         }
+        .fileExporter(isPresented: $exportingAnnotatedPDF,
+                      document: CompassPDFDocument(data: sourcePDF?.dataRepresentation() ?? Data()),
+                      contentType: .pdf, defaultFilename: "Compass-annotated") { result in
+            switch result {
+            case .success: status = "Annotated PDF exported as a separate copy."
+            case .failure: status = "Annotated PDF export failed or was cancelled."
+            }
+        }
     }
 
     @MainActor
@@ -125,13 +173,20 @@ struct CompassPDFToolsView: View {
             defer { if access { url.stopAccessingSecurityScopedResource() } }
             let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
             guard values.isRegularFile == true, let size = values.fileSize,
-                  size <= 15 * 1024 * 1024,
-                  let document = PDFDocument(url: url), !document.isLocked,
+                  size <= 15 * 1024 * 1024 else {
+                status = "The PDF is locked, oversized or unsupported."
+                return
+            }
+            let sourceData = try Data(contentsOf: url, options: [.mappedIfSafe])
+            guard let document = PDFDocument(data: sourceData), !document.isLocked,
                   document.pageCount > 0 else {
                 status = "The PDF is locked, oversized or unsupported."
                 return
             }
 
+            sourcePDF = document
+            selectedPage = 1
+            annotationText = ""
             var text = ""
             let pageLimit = min(document.pageCount, 100)
             for index in 0..<pageLimit {
@@ -161,6 +216,29 @@ struct CompassPDFToolsView: View {
         } catch {
             status = "PDF selection or processing failed."
         }
+    }
+
+    private func addAnnotation() {
+        let clean = annotationText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, clean.count <= 2000,
+              let document = sourcePDF,
+              selectedPage > 0, selectedPage <= document.pageCount,
+              let page = document.page(at: selectedPage - 1) else {
+            status = "Enter a note under 2,000 characters and select a valid page."
+            return
+        }
+        let bounds = page.bounds(for: .mediaBox)
+        let annotation = PDFAnnotation(
+            bounds: CGRect(x: 36, y: 36, width: max(120, bounds.width - 72), height: 72),
+            forType: .freeText, withProperties: nil
+        )
+        annotation.contents = clean
+        annotation.font = UIFont.systemFont(ofSize: 12)
+        annotation.fontColor = .label
+        annotation.color = UIColor.systemYellow.withAlphaComponent(0.22)
+        page.addAnnotation(annotation)
+        annotationText = ""
+        status = "Note annotation added to page \(selectedPage). Export a new PDF copy to keep the change."
     }
 
     private func recognizeScannedPages(
