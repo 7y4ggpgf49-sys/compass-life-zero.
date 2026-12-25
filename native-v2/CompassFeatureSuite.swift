@@ -544,6 +544,27 @@ struct CompassMoneyView: View {
         periodTransactions.filter { $0.category == "Expense" }.compactMap(\.amount).max() ?? 0
     }
     private var currency: String { Locale.current.currency?.identifier ?? "USD" }
+    private var categoryTotals: [(category: String, total: Double)] {
+        let expenseRows = transactions.filter { $0.category == "Expense" }
+        let grouped = Dictionary(grouping: expenseRows) { row in
+            row.details.replacingOccurrences(of: "Category: ", with: "")
+        }
+        return grouped.map { key, rows in
+            (category: key, total: rows.compactMap(\.amount).reduce(0, +))
+        }.sorted { $0.total > $1.total }
+    }
+    private var monthTotals: [(month: Date, income: Double, expenses: Double)] {
+        let months = (0..<6).compactMap { offset in
+            Calendar.current.date(byAdding: .month, value: -offset, to: Calendar.current.startOfMonth(for: .now))
+        }.reversed()
+        return months.map { month in
+            let next = Calendar.current.date(byAdding: .month, value: 1, to: month) ?? month
+            let rows = transactions.filter { $0.createdAt >= month && $0.createdAt < next }
+            let monthIncome = rows.filter { $0.category == "Income" }.compactMap(\.amount).reduce(0, +)
+            let monthExpenses = rows.filter { $0.category == "Expense" }.compactMap(\.amount).reduce(0, +)
+            return (month: month, income: monthIncome, expenses: monthExpenses)
+        }
+    }
 
     var body: some View {
         List {
@@ -598,10 +619,6 @@ struct CompassMoneyView: View {
             }
 
             Section("Spending by category") {
-                let categoryTotals = Dictionary(grouping: transactions.filter { $0.category == "Expense" }, by: { row in
-                    row.details.replacingOccurrences(of: "Category: ", with: "")
-                }).map { (category: $0.key, total: $0.value.compactMap(\.amount).reduce(0, +)) }
-                    .sorted { $0.total > $1.total }
                 if categoryTotals.isEmpty {
                     Text("Add expenses to see category totals.")
                         .foregroundStyle(.secondary)
@@ -619,16 +636,6 @@ struct CompassMoneyView: View {
                 }
             }
             Section("Six-month cash flow") {
-                let months = (0..<6).compactMap { offset -> Date? in
-                    Calendar.current.date(byAdding: .month, value: -offset, to: Calendar.current.startOfMonth(for: .now))
-                }.reversed()
-                let monthTotals = months.map { month in
-                    let next = Calendar.current.date(byAdding: .month, value: 1, to: month) ?? month
-                    let rows = transactions.filter { $0.createdAt >= month && $0.createdAt < next }
-                    return (month: month,
-                            income: rows.filter { $0.category == "Income" }.compactMap(\.amount).reduce(0, +),
-                            expenses: rows.filter { $0.category == "Expense" }.compactMap(\.amount).reduce(0, +))
-                }
                 Chart {
                     ForEach(monthTotals, id: \.month) { item in
                         BarMark(x: .value("Month", item.month, unit: .month), y: .value("Income", item.income))
