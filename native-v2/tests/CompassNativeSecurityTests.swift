@@ -265,4 +265,102 @@ final class CompassNativeSecurityTests: XCTestCase {
         ).map(\.eventID), ["overnight"])
     }
 
+
+    func testOAuthPKCEChallengeUsesURLSafeDistinctValues() throws {
+        let challenge = try CompassOAuthChallenge.make()
+        XCTAssertFalse(challenge.state.isEmpty)
+        XCTAssertFalse(challenge.verifier.isEmpty)
+        XCTAssertFalse(challenge.challenge.isEmpty)
+        XCTAssertFalse(challenge.state.contains("+"))
+        XCTAssertFalse(challenge.challenge.contains("/"))
+        XCTAssertNotEqual(challenge.verifier, challenge.challenge)
+    }
+
+    func testBankSyncDeduplicatesStableProviderTransactionIDs() throws {
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let first = CompassBankTransaction(id: "provider-1", accountID: "checking",
+                                           postedAt: date, title: "Coffee", amount: 4.5,
+                                           currencyCode: "USD", pending: false)
+        let second = CompassBankTransaction(id: "provider-2", accountID: "checking",
+                                            postedAt: date, title: "Tea", amount: 2,
+                                            currencyCode: "USD", pending: false)
+        let page = CompassBankPage(transactions: [first, second], nextCursor: "cursor-2", hasMore: true)
+        let result = try CompassBankSyncEngine.reconcile(
+            page: page, checkpoint: CompassBankSyncCheckpoint(accountID: "checking", cursor: "cursor-1"),
+            existingIDs: ["provider-1"]
+        )
+        XCTAssertEqual(result.inserted.map(\\.id), ["provider-2"])
+        XCTAssertEqual(result.duplicateCount, 1)
+        XCTAssertEqual(result.nextCheckpoint.cursor, "cursor-2")
+        XCTAssertTrue(result.hasMore)
+    }
+
+    func testBankSyncRejectsNonAdvancingPaginationCursor() {
+        let page = CompassBankPage(transactions: [], nextCursor: "same", hasMore: true)
+        XCTAssertThrowsError(try CompassBankSyncEngine.reconcile(
+            page: page, checkpoint: CompassBankSyncCheckpoint(accountID: "checking", cursor: "same"),
+            existingIDs: []
+        ))
+    }
+
+    func testBudgetForecastRejectsInvalidInputsAndCalculatesVariance() {
+        let forecast = CompassBudgetForecast.make(spend: 100, elapsedDays: 10,
+                                                  totalDays: 30, budget: 250)
+        XCTAssertEqual(forecast?.projectedMonthEndSpend, 300)
+        XCTAssertEqual(forecast?.remainingBudget, 150)
+        XCTAssertEqual(forecast?.variance, -50)
+        XCTAssertNil(CompassBudgetForecast.make(spend: -1, elapsedDays: 10,
+                                                totalDays: 30, budget: 250))
+    }
+
+    func testAgentEngineValidatesDependenciesAndFindsRunnableSteps() throws {
+        let first = CompassAgentStep(title: "Research")
+        let second = CompassAgentStep(title: "Summarize", dependencyIDs: [first.id])
+        try CompassAgentExecutionEngine.validate([first, second])
+        XCTAssertEqual(CompassAgentExecutionEngine.readySteps([first, second]), [first.id])
+        var completed = first
+        completed.state = .succeeded
+        XCTAssertEqual(CompassAgentExecutionEngine.readySteps([completed, second]), [second.id])
+    }
+
+    func testAgentEngineRejectsCyclesAndRetriesWithinLimit() throws {
+        let a = UUID(), b = UUID()
+        XCTAssertThrowsError(try CompassAgentExecutionEngine.validate([
+            CompassAgentStep(id: a, title: "A", dependencyIDs: [b]),
+            CompassAgentStep(id: b, title: "B", dependencyIDs: [a])
+        ]))
+        let step = CompassAgentStep(title: "Retry", attempts: 1)
+        let retried = try CompassAgentExecutionEngine.retry(step, error: "temporary")
+        XCTAssertEqual(retried.attempts, 2)
+        XCTAssertEqual(retried.state, .pending)
+        XCTAssertThrowsError(try CompassAgentExecutionEngine.retry(
+            CompassAgentStep(title: "Done", attempts: 5), error: "again"
+        ))
+    }
+
+    func testMemoryRetentionHonorsExplicitExpiryAndBoundsRecords() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        XCTAssertTrue(CompassMemoryRetentionPolicy.shouldExpire(
+            createdAt: now.addingTimeInterval(-100), expiresAt: now, now: now
+        ))
+        XCTAssertFalse(CompassMemoryRetentionPolicy.shouldExpire(
+            createdAt: now.addingTimeInterval(-100), expiresAt: nil, now: now
+        ))
+        XCTAssertEqual(CompassMemoryRetentionPolicy.boundedRecords(Array(0..<300)).count, 200)
+    }
+
+    func testResearchCitationRequiresHTTPSAndVerifiableExcerpt() {
+        let citation = CompassResearchCitation(
+            id: "doi-1", sourceURL: URL(string: "https://doi.org/10.1234/example")!,
+            title: "A source title", excerpt: "verifiable evidence excerpt",
+            retrievedAt: .now
+        )
+        XCTAssertTrue(CompassResearchEvidenceVerifier.verify(
+            citation, against: "This page contains a verifiable evidence excerpt for the claim."
+        ))
+        XCTAssertFalse(CompassResearchEvidenceVerifier.verify(
+            citation, against: "This page contains unrelated text only."
+        ))
+    }
+
 }
