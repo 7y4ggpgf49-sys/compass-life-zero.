@@ -40,10 +40,17 @@ struct CompassArchiveRecord: Codable, Identifiable {
     }
 }
 
+struct CompassArchivePayload: Codable {
+    var formatVersion: Int
+    var exportedAt: Date
+    var records: [CompassArchiveRecord]
+}
+
 struct CompassArchive: Codable {
     var formatVersion: Int
     var exportedAt: Date
     var records: [CompassArchiveRecord]
+    var integritySHA256: String?
 }
 
 struct CompassArchiveDocument: FileDocument {
@@ -483,9 +490,12 @@ struct CompassDataToolsView: View {
             contentType: .json,
             defaultFilename: "Compass-encrypted-backup"
         ) { result in
-            status = result.map { _ in "Encrypted backup exported. Keep the passphrase separate. Compass does not store it." }
-                .mapError { _ in "Encrypted backup export failed or was cancelled." }
-                .fold(success: { $0 }, failure: { $0 })
+            switch result {
+            case .success:
+                status = "Encrypted backup exported. Keep the passphrase separate. Compass does not store it."
+            case .failure:
+                status = "Encrypted backup export failed or was cancelled."
+            }
         }
         .fileExporter(
             isPresented: $exporting,
