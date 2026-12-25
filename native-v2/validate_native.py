@@ -474,6 +474,26 @@ check("Legacy migration result counts",
       and 'counts["task", default: 0] += 1' not in MIGRATION,
       "Duplicate and invalid legacy records do not inflate per-module import counts")
 
+# 62. Chat history supports local folders and folder filtering.
+check("Chat conversation folders",
+      'Picker("Folder", selection: $folderFilter)' in CHAT
+      and 'category: "ChatFolder:\\(messageFolder)"' in CHAT
+      and "private func folderName(for item: CompassEntry)" in CHAT,
+      "New messages are organized into local folders and history can be filtered")
+
+# 63. Chat attachment text has a bounded preview before sending.
+check("Chat attachment preview",
+      "Preview extracted attachment text" in CHAT
+      and "attachmentText.prefix(2500)" in CHAT,
+      "Extracted attachment content is previewable with a bounded display")
+
+# 64. Chat drafts recover after the view is reopened.
+check("Chat draft recovery",
+      'AppStorage("compass.native.chat.draft")' in CHAT
+      and "recoveredDraft = String(value.prefix(12000))" in CHAT
+      and "draft = recoveredDraft" in CHAT,
+      "Local chat drafts are saved and restored on the same device")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
