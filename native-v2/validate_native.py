@@ -494,6 +494,20 @@ check("Chat draft recovery",
       and "draft = recoveredDraft" in CHAT,
       "Local chat drafts are saved and restored on the same device")
 
+# 67. Money budget targets carry forward while spending resets by calendar month.
+check("Money monthly budget periods",
+      "currentMonthTransactions" in FEATURES
+      and "private var budgets: [CompassEntry]" in FEATURES
+      and "Budget targets carry forward each calendar month" in FEATURES,
+      "Budget rules persist and calculate spending against the current calendar month")
+
+# 68. Money provides a current-month spending pace forecast.
+check("Money budget forecast",
+      "currentMonthElapsedDays" in FEATURES
+      and "currentMonthTotalDays" in FEATURES
+      and "Month-end pace:" in FEATURES,
+      "Budget views estimate month-end spending from elapsed calendar days")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
