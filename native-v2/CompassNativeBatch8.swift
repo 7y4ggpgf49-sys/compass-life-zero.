@@ -246,9 +246,8 @@ struct CompassMoneyReconciliationView: View {
         ), titleVisibility: .visible) {
             Button("Remove transaction", role: .destructive) {
                 guard let entry = pendingDelete else { return }
-                context.delete(entry)
                 do {
-                    try context.save()
+                    try CompassDeletionService.delete([entry], from: context)
                     status = "Selected transaction removed from this iPhone."
                 } catch {
                     status = "Could not save the transaction removal."
