@@ -19,7 +19,7 @@ struct CompassStudioView: View {
     private var projects: [CompassEntry] {
         all.filter { $0.moduleID == "studio" }.sorted { $0.updatedAt > $1.updatedAt }
     }
-    private var wordCount: Int { bodyText.split(whereSeparator: \\.isWhitespace).count }
+    private var wordCount: Int { bodyText.split(whereSeparator: \.isWhitespace).count }
     private var lineCount: Int { bodyText.isEmpty ? 0 : bodyText.components(separatedBy: .newlines).count }
     private var readingMinutes: Int { max(1, Int(ceil(Double(wordCount) / 200.0))) }
     private var findCount: Int {
