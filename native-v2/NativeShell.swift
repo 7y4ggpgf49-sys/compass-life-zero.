@@ -442,7 +442,12 @@ struct CompassModuleView: View {
                                     if confirmDestructive {
                                         pendingDelete = entry
                                     } else {
-                                        try? CompassDeletionService.delete([entry], from: modelContext)
+                                        do {
+                                            try CompassDeletionService.delete([entry], from: modelContext)
+                                            deletionStatus = "Record deleted from this iPhone."
+                                        } catch {
+                                            deletionStatus = "Record could not be deleted. The saved copy was retained."
+                                        }
                                     }
                                 } label: {
                                     Label("Delete", systemImage: "trash")
@@ -462,6 +467,10 @@ struct CompassModuleView: View {
             }
 
             Section("Migration status") {
+                if !deletionStatus.isEmpty {
+                    Text(deletionStatus).font(.footnote)
+                        .foregroundStyle(deletionStatus.contains("could not") ? .red : .secondary)
+                }
                 Text(module.status)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -481,7 +490,14 @@ struct CompassModuleView: View {
             set: { if !$0 { pendingDelete = nil } }
         ), titleVisibility: .visible) {
             Button("Delete record", role: .destructive) {
-                if let pendingDelete { try? CompassDeletionService.delete([pendingDelete], from: modelContext) }
+                if let pendingDelete {
+                    do {
+                        try CompassDeletionService.delete([pendingDelete], from: modelContext)
+                        deletionStatus = "Record deleted from this iPhone."
+                    } catch {
+                        deletionStatus = "Record could not be deleted. The saved copy was retained."
+                    }
+                }
                 pendingDelete = nil
             }
             Button("Cancel", role: .cancel) { pendingDelete = nil }
