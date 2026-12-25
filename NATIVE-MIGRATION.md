@@ -33,7 +33,7 @@ Replace the current WKWebView-first iPhone experience with a real SwiftUI app wh
 - Added an income/expense ledger with category budgets and local totals, expense-by-category visualization and a six-month income/expense chart grouped by local transaction dates. No bank connection or financial transaction is performed.
 - Added local conversation-note history, a saved-source research library, agent mission drafts, offline arithmetic and distance calculators, app preferences and a device-authentication check.
 - Added a read-only Apple Calendar view for the next 30 days using EventKit. Calendar permission is requested from the view.
-- Added native JSON archive export/import and local notification reminders in Data & Device Tools.
+- Added native JSON archive export/import and local notification reminders in Data & Device Tools, including one-time, daily, weekly and monthly repeating schedules.
 - Added NATIVE-OFFLINE-CAPABILITY-MATRIX.md to separate working local behavior from remaining feature parity.
 
 These are real native functions, but they are not replacements for the web app's full feature set. Existing web-vault data is not imported automatically. The local SwiftData store is a separate store until a versioned, tested migration format exists.
