@@ -113,7 +113,8 @@ final class CompassAIClient: ObservableObject {
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
             request.httpBody = try JSONSerialization.data(withJSONObject: [
                 "model": cleanModel,
-                "messages": [["role": "user", "content": prompt]]
+                "messages": [["role": "user", "content": prompt]],
+                "stream": true
             ])
             guard let requestBody = request.httpBody, requestBody.count <= 32_000 else {
                 status = "Request is too large. Shorten the prompt."
@@ -135,7 +136,8 @@ final class CompassAIClient: ObservableObject {
                 activeSession = nil
                 session.invalidateAndCancel()
             }
-            let (data, response) = try await session.data(for: request)
+            answer = ""
+            let (bytes, response) = try await session.bytes(for: request)
             guard !requestCancelled else { return }
             guard let http = response as? HTTPURLResponse else {
                 status = "Provider returned an invalid response."
@@ -145,18 +147,32 @@ final class CompassAIClient: ObservableObject {
                 status = "Provider request failed with HTTP \(http.statusCode). Check provider settings."
                 return
             }
-            if let length = http.value(forHTTPHeaderField: "Content-Length").flatMap(Int.init),
-               length > 2_000_000 {
-                status = "Provider response exceeded the 2 MB limit."
+            var receivedCharacters = 0
+            for try await line in bytes.lines {
+                guard !requestCancelled else { return }
+                guard line.count <= 2_000_000, line.hasPrefix("data:") else { continue }
+                let payload = line.dropFirst(5).trimmingCharacters(in: .whitespacesAndNewlines)
+                if payload == "[DONE]" { break }
+                guard let data = payload.data(using: .utf8),
+                      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let choices = object["choices"] as? [[String: Any]],
+                      let delta = choices.first?["delta"] as? [String: Any],
+                      let token = delta["content"] as? String,
+                      !token.isEmpty else { continue }
+                let remaining = 20_000 - receivedCharacters
+                guard remaining > 0 else {
+                    status = "Response reached the 20,000 character display limit."
+                    break
+                }
+                let fragment = String(token.prefix(remaining))
+                answer += fragment
+                receivedCharacters += fragment.count
+            }
+            guard !requestCancelled else { return }
+            guard !answer.isEmpty else {
+                status = "Provider returned no readable streaming content."
                 return
             }
-            guard data.count <= 2_000_000,
-                  let decoded = try? JSONDecoder().decode(CompassAIResponse.self, from: data),
-                  let content = decoded.choices.first?.message.content, !content.isEmpty else {
-                status = "Provider response was empty or unsupported."
-                return
-            }
-            answer = String(content.prefix(20000))
             status = "Response received. Only the approved prompt was sent."
         } catch {
             if requestCancelled {
