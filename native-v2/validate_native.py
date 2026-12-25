@@ -766,7 +766,10 @@ check("Voice interruption and route recovery",
       and "shouldResumeAfterInterruption" in VOICE
       and "recoverAudioSession(message:" in VOICE
       and "oldDeviceUnavailable" in VOICE
-      and "newDeviceAvailable" in VOICE,
+      and "newDeviceAvailable" in VOICE
+      and ".allowBluetooth" in VOICE
+      and ".allowBluetoothA2DP" in VOICE
+      and "currentRoute" in VOICE,
       "Speech sessions detect interruptions and Bluetooth/device route changes, then attempt a bounded foreground restart")
 
 failed = 0
