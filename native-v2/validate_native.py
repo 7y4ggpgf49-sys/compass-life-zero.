@@ -164,6 +164,17 @@ check("Startup and appearance preferences",
       and ".preferredColorScheme(selectedColorScheme)" in ROOT_VIEW,
       "Dashboard/workspace startup and system/light/dark appearance preferences are wired into app launch")
 
+# 20. Workspace discovery supports capability search, resume, record counts and accessibility.
+check("Workspace discovery and resume",
+      "lastModuleInfo" in SHELL
+      and "Continue in" in SHELL
+      and "scope.contains(where:" in SHELL
+      and "saved records" in SHELL
+      and "accessibilityLabel" in SHELL
+      and "No matching workspaces" in SHELL
+      and '.onAppear { lastModule = module.id }' in SHELL,
+      "Recent workspace resume, capability search, local counts, accessible tiles and empty-search state are present")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
