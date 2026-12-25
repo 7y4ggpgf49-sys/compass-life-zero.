@@ -333,6 +333,25 @@ check("Planning goal progress display",
       and '"Update progress"' in FEATURES,
       "Goal rows show bounded progress against the saved target")
 
+# 44. Studio provides reusable native document templates.
+check("Studio document templates",
+      'ForEach(["Blank", "Daily note", "Meeting notes", "Project brief", "Workout log", "Research summary"]' in STUDIO
+      and "private func loadTemplate()" in STUDIO,
+      "Built-in daily, meeting, project, workout and research templates are available")
+
+# 45. Studio documents can be assigned to local folders.
+check("Studio folder organization",
+      'Picker("Save in folder", selection: $folder)' in STUDIO
+      and 'category = "Studio:\\(folder)"' in STUDIO,
+      "Studio documents save a local folder category")
+
+# 46. Studio library supports folder filtering.
+check("Studio folder filtering",
+      "private var visibleProjects: [CompassEntry]" in STUDIO
+      and 'Picker("Folder", selection: $folderFilter)' in STUDIO
+      and "ForEach(visibleProjects)" in STUDIO,
+      "Saved documents can be filtered by folder")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
