@@ -134,12 +134,41 @@ final class CompassCalendarReader: ObservableObject {
             status = "Unable to edit this event. It may be read-only or unavailable."
             return false
         }
-        event.title = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+        let dayStart = Calendar.current.startOfDay(for: start)
+        let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: dayStart)
+            ?? start.addingTimeInterval(86_400)
+        let sameCalendarEvents = store.events(matching: store.predicateForEvents(
+            withStart: dayStart, end: dayEnd, calendars: [event.calendar]
+        ))
+        let candidates = sameCalendarEvents.compactMap { item -> CompassCalendarConflict? in
+            guard let id = item.eventIdentifier,
+                  let from = item.startDate as Date?,
+                  let to = item.endDate as Date? else { return nil }
+            return CompassCalendarConflict(eventID: id, start: from, end: to)
+        }
+        let conflicts = CompassCalendarConflictDetector.overlaps(
+            start: start, end: end, existing: candidates, excluding: identifier
+        )
+        if !conflicts.isEmpty {
+            status = "Cannot update event. The new time overlaps with \\(conflicts.count) event(s) in the same calendar."
+            return false
+        }
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if sameCalendarEvents.contains(where: {
+            $0.eventIdentifier != identifier &&
+            ($0.title ?? "").localizedCaseInsensitiveCompare(cleanTitle) == .orderedSame &&
+            abs($0.startDate.timeIntervalSince(start)) < 60
+        }) {
+            status = "A matching event already exists at nearly the same time."
+            return false
+        }
+        event.title = String(cleanTitle.prefix(200))
         event.startDate = start
         event.endDate = end
         event.notes = String(notes.prefix(2000))
         do {
             try store.save(event, span: .thisEvent, commit: true)
+            CompassNativeHaptics.success()
             refresh(days: days)
             status = "Calendar event updated."
             return true
