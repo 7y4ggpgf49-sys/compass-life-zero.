@@ -95,7 +95,12 @@ struct CompassMoneyReportView: View {
         }
         .navigationTitle("Money report")
         .fileExporter(isPresented: $exporting, document: document, contentType: .commaSeparatedText, defaultFilename: "Compass-money-report") { result in
-            status = result.map { _ in "CSV export completed." }.mapError { _ in "CSV export failed or was cancelled." }.fold(success: { $0 }, failure: { $0 })
+            switch result {
+            case .success:
+                status = "CSV export completed."
+            case .failure:
+                status = "CSV export failed or was cancelled."
+            }
         }
     }
     private var currency: String { Locale.current.currency?.identifier ?? "USD" }
