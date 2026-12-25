@@ -5,6 +5,7 @@ struct CompassNativeV2App: App {
     var body: some Scene {
         WindowGroup {
             CompassHomeView()
+                .modelContainer(for: CompassEntry.self)
                 .preferredColorScheme(.dark)
         }
     }
@@ -120,28 +121,206 @@ struct CompassHomeView: View {
 
 struct CompassModuleView: View {
     let module: CompassModule
+    @Environment(\.modelContext) private var modelContext
+    @Query private var allEntries: [CompassEntry]
+    @State private var showingComposer = false
+
+    private var entries: [CompassEntry] {
+        allEntries
+            .filter { $0.moduleID == module.id }
+            .sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    private var isLocalWorkspace: Bool {
+        CompassLocalCapabilities.supportsLocalRecords(module.id)
+    }
+
+    private var offlineMessage: String {
+        switch module.id {
+        case "ai":
+            return "AI providers need an internet connection. Your saved local records remain available offline."
+        case "voice":
+            return "Voice features require device speech services and supported audio permissions. This workspace is not an offline voice engine."
+        case "cloud":
+            return "Cloud backup and cross-device sync require a connection. Local records stay on this iPhone."
+        default:
+            return "Online integrations are paused while offline. Local records remain available on this iPhone."
+        }
+    }
 
     var body: some View {
         List {
             Section {
                 Label(module.subtitle, systemImage: module.symbol)
                     .font(.headline)
-                Text(module.status)
+                Text(isLocalWorkspace ? "Offline workspace. Records save on this iPhone." : offlineMessage)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            Section("Feature migration scope") {
-                ForEach(module.scope, id: \.self) { item in
-                    Label(item, systemImage: "circle.dashed")
+
+            if isLocalWorkspace {
+                Section {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("LOCAL RECORDS")
+                                .font(.caption.weight(.bold))
+                                .tracking(1.5)
+                                .foregroundStyle(.secondary)
+                            Text("\(entries.count) saved")
+                                .font(.title2.weight(.semibold))
+                        }
+                        Spacer()
+                        Button {
+                            showingComposer = true
+                        } label: {
+                            Label("Add", systemImage: "plus")
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section("Saved in this workspace") {
+                    if entries.isEmpty {
+                        ContentUnavailableView(
+                            "Nothing saved yet",
+                            systemImage: module.symbol,
+                            description: Text("Add a record. It will be stored locally and remain available without web access.")
+                        )
+                    } else {
+                        ForEach(entries) { entry in
+                            VStack(alignment: .leading, spacing: 7) {
+                                HStack(alignment: .top) {
+                                    if module.id == "planning" || module.id == "automation" {
+                                        Button {
+                                            entry.isComplete.toggle()
+                                            entry.updatedAt = .now
+                                        } label: {
+                                            Image(systemName: entry.isComplete ? "checkmark.circle.fill" : "circle")
+                                                .font(.title3)
+                                                .foregroundStyle(entry.isComplete ? .green : .secondary)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(entry.title)
+                                            .font(.headline)
+                                            .strikethrough(entry.isComplete)
+                                        if !entry.details.isEmpty {
+                                            Text(entry.details)
+                                                .font(.subheadline)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        HStack(spacing: 8) {
+                                            Text(entry.category)
+                                            if let amount = entry.amount {
+                                                Text(amount, format: .currency(code: Locale.current.currency?.identifier ?? "USD"))
+                                            }
+                                            Text(entry.updatedAt, style: .date)
+                                        }
+                                        .font(.caption)
+                                        .foregroundStyle(.tertiary)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                            }
+                            .padding(.vertical, 3)
+                            .swipeActions {
+                                Button(role: .destructive) {
+                                    modelContext.delete(entry)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Section("Offline availability") {
+                    Label("Local workspace shell available", systemImage: "checkmark.circle")
+                    Label("Online service unavailable without internet", systemImage: "wifi.slash")
+                    Text(offlineMessage)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
-            Section("Migration rule") {
-                Text("The existing web feature remains the reference implementation until its native replacement passes parity, data-safety and device tests. This screen is a native navigation scaffold, not a claim that the listed feature has already migrated.")
+
+            Section("Migration status") {
+                Text(module.status)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Text("This native workspace is being migrated from the existing Compass web implementation. Local records work independently. Connected providers, live AI, sync and remote actions are not represented as offline features.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         }
         .navigationTitle(module.name)
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showingComposer) {
+            CompassEntryEditor(module: module)
+        }
+    }
+}
+
+struct CompassEntryEditor: View {
+    let module: CompassModule
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @State private var title = ""
+    @State private var details = ""
+    @State private var category = "General"
+    @State private var amountText = ""
+
+    private var parsedAmount: Double? {
+        guard module.id == "money" else { return nil }
+        return Double(amountText.replacingOccurrences(of: ",", with: ""))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Record") {
+                    TextField("Title", text: $title)
+                    TextField("Category", text: $category)
+                    if module.id == "money" {
+                        TextField("Amount", text: $amountText)
+                            .keyboardType(.decimalPad)
+                    }
+                    VStack(alignment: .leading) {
+                        Text("Details")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        TextEditor(text: $details)
+                            .frame(minHeight: 110)
+                    }
+                }
+                Section {
+                    Text("Saved on this iPhone. No web connection is needed.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("New \(module.name) record")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        let entry = CompassEntry(
+                            moduleID: module.id,
+                            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+                            details: details,
+                            category: category.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "General" : category,
+                            amount: parsedAmount
+                        )
+                        modelContext.insert(entry)
+                        dismiss()
+                    }
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
     }
 }
