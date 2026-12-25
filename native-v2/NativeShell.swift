@@ -190,8 +190,8 @@ struct CompassModuleView: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if module.id == "chat" {
-                NavigationLink { CompassLocalChatView() } label: { Label("Open local conversation history", systemImage: "bubble.left.and.bubble.right") }
-                Text("Save and search-free browse local conversation notes. AI responses require a separate provider.")
+                NavigationLink { CompassChatView() } label: { Label("Open native chat", systemImage: "bubble.left.and.bubble.right") }
+                Text("Local chat history with optional provider replies. Each outbound prompt requires explicit approval.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if module.id == "research" {
