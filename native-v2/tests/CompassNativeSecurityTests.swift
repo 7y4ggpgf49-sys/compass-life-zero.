@@ -79,7 +79,7 @@ final class CompassNativeSecurityTests: XCTestCase {
     }
 
     func testPrivateNoteRevisionHistoryIsBoundedToTenEntries() {
-        let history = (0..<15).map { "revision-\\($0)" }
+        let history = (0..<15).map { "revision-\($0)" }
         let note = CompassPrivateNote(
             id: UUID(), created: .now, text: "Current",
             revisionHistory: history
