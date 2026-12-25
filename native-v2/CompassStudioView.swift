@@ -2,6 +2,31 @@ import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 
+struct CompassRTFDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.rtf] }
+    let data: Data
+
+    init(text: String) throws {
+        let attributed = NSAttributedString(string: text)
+        data = try attributed.data(
+            from: NSRange(location: 0, length: attributed.length),
+            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]
+        )
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let contents = configuration.file.regularFileContents,
+              contents.count <= 1_000_000 else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        data = contents
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
 struct CompassStudioView: View {
     @Environment(\.modelContext) private var context
     @Query private var all: [CompassEntry]
@@ -12,6 +37,8 @@ struct CompassStudioView: View {
     @State private var folderFilter = "All"
     @State private var importing = false
     @State private var exporting = false
+    @State private var exportingRTF = false
+    @State private var exportRTFDocument = try! CompassRTFDocument(text: "")
     @State private var showingPreview = false
     @State private var findText = ""
     @State private var replaceText = ""
@@ -131,6 +158,17 @@ struct CompassStudioView: View {
                     Label("Export as Markdown", systemImage: "doc.text")
                 }
                 .disabled(bodyText.isEmpty || bodyText.utf8.count > 1_000_000)
+                Button {
+                    do {
+                        exportRTFDocument = try CompassRTFDocument(text: bodyText)
+                        exportingRTF = true
+                    } catch {
+                        status = "RTF export failed."
+                    }
+                } label: {
+                    Label("Export as rich text (RTF)", systemImage: "doc.richtext")
+                }
+                .disabled(bodyText.isEmpty || bodyText.utf8.count > 1_000_000)
                 Button("Clear editor", role: .destructive) { confirmClear = true }
             }
             Section("Image tools") {
@@ -205,15 +243,30 @@ struct CompassStudioView: View {
         } message: {
             Text("This clears only the unsaved editor contents.")
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText], allowsMultipleSelection: false) { result in
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.plainText, .rtf], allowsMultipleSelection: false) { result in
             do {
                 guard let url = try result.get().first else { return }
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 let data = try Data(contentsOf: url)
-                guard data.count <= 1_000_000, let text = String(data: data, encoding: .utf8) else {
-                    status = "File exceeds 1 MB or is not UTF-8 text."
+                guard data.count <= 1_000_000 else {
+                    status = "File exceeds the 1 MB document limit."
                     return
+                }
+                let text: String
+                if url.pathExtension.lowercased() == "rtf" {
+                    let attributed = try NSAttributedString(
+                        data: data,
+                        options: [.documentType: NSAttributedString.DocumentType.rtf],
+                        documentAttributes: nil
+                    )
+                    text = attributed.string
+                } else {
+                    guard let decoded = String(data: data, encoding: .utf8) else {
+                        status = "Text file is not UTF-8 encoded."
+                        return
+                    }
+                    text = decoded
                 }
                 bodyText = text
                 if documentTitle.isEmpty { documentTitle = url.deletingPathExtension().lastPathComponent }
@@ -228,6 +281,13 @@ struct CompassStudioView: View {
             switch result {
             case .success: status = "TXT exported. The file is not encrypted."
             case .failure: status = "Export failed or was cancelled."
+            }
+        }
+        .fileExporter(isPresented: $exportingRTF, document: exportRTFDocument,
+                      contentType: .rtf, defaultFilename: exportName + ".rtf") { result in
+            switch result {
+            case .success: status = "Rich text exported as RTF. Formatting uses the native document renderer."
+            case .failure: status = "RTF export failed or was cancelled."
             }
         }
     }
