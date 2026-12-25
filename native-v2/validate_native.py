@@ -12,6 +12,14 @@ STORE = (ROOT / "CompassLocalStore.swift").read_text()
 TRANSFER = (ROOT / "CompassDataTransfer.swift").read_text()
 AI = (ROOT / "CompassAIView.swift").read_text()
 MIGRATION = (ROOT / "CompassLegacyMigration.swift").read_text()
+CHAT = (ROOT / "CompassChatView.swift").read_text()
+VAULT = (ROOT / "CompassNativeVault.swift").read_text()
+PDF = (ROOT / "CompassPDFToolsView.swift").read_text()
+HEALTH = (ROOT / "CompassHealthView.swift").read_text()
+CALENDAR = (ROOT / "CompassCalendarView.swift").read_text()
+RESEARCH = (ROOT / "CompassResearchService.swift").read_text()
+FEATURES = (ROOT / "CompassFeatureSuite.swift").read_text()
+STUDIO = (ROOT / "CompassStudioView.swift").read_text()
 SWIFT_FILES = list(ROOT.glob("*.swift"))
 
 checks = []
@@ -79,6 +87,55 @@ check("Legacy vault protection",
       and "AES.GCM.open" in MIGRATION
       and "encrypted.count <= 16 * 1024 * 1024" in MIGRATION,
       "Input limits, PBKDF2 key derivation and authenticated AES-GCM decryption are present")
+
+# 9. Chat attachments are bounded and image OCR stays on-device.
+check("Chat attachment limits and OCR",
+      "data.count <= 5_000_000" in CHAT
+      and "VNRecognizeTextRequest()" in CHAT
+      and "100_000" in CHAT,
+      "5 MB input cap, Vision OCR and extracted-text cap are present")
+
+# 10. Private notes use authenticated encryption and bounded storage.
+check("Encrypted memory bounds",
+      "AES.GCM.seal" in VAULT and "AES.GCM.open" in VAULT
+      and "next.count <= 200" in VAULT and "text.count <= 4000" in VAULT,
+      "AES-GCM encryption/decryption and note-count/text limits are present")
+
+# 11. PDF text and OCR processing have page and output limits.
+check("PDF processing limits",
+      "pageCount, 20" in PDF and "120000" in PDF and "15 MB" in PDF,
+      "OCR page cap, extracted-text cap and file-size limit are present")
+
+# 12. Health access is read-only and requests permission at point of use.
+check("HealthKit read-only access",
+      "requestAuthorization(toShare: [], read:" in HEALTH
+      and "does not write to Apple Health" in HEALTH,
+      "No HealthKit write types are requested")
+
+# 13. Calendar operations require full event access and explicit user action.
+check("Calendar permission gates",
+      "EKEventStore.authorizationStatus" in CALENDAR
+      and "requestAccessAndLoad" in CALENDAR
+      and "Button" in CALENDAR,
+      "Calendar access is checked before reading and changing events")
+
+# 14. Research capture rejects local/private address patterns and oversized responses.
+check("Research fetch boundaries",
+      "isPrivateIPv4" in RESEARCH and "isNumericAddress" in RESEARCH
+      and "responseTooLarge" in RESEARCH and "data.count <= 1_500_000" in RESEARCH,
+      "Private IPv4/numeric hosts and oversized response bodies are rejected")
+
+# 15. Agent mission checklists enforce step-count and per-step limits.
+check("Agent mission bounds",
+      "steps.count >= 30" in FEATURES and "newStep.count > 240" in FEATURES
+      and "cleanMission.count <= 100" in FEATURES,
+      "Mission size and individual step lengths are bounded")
+
+# 16. Studio text import and document content have explicit size limits.
+check("Studio document bounds",
+      "data.count <= 1_000_000" in STUDIO
+      and "bodyText.utf8.count <= 1_000_000" in STUDIO,
+      "Imported and saved text is capped at one megabyte")
 
 failed = 0
 for name, passed, detail in checks:
