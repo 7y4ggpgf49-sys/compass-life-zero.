@@ -83,8 +83,7 @@ final class CompassAIClient: ObservableObject {
         guard busy else { return }
         requestCancelled = true
         activeSession?.invalidateAndCancel()
-        status = "Request cancelled. No further response will be processed."
-        busy = false
+        status = "Cancelling request…"
     }
 
     func send(prompt: String, endpoint: String, model: String) async {
