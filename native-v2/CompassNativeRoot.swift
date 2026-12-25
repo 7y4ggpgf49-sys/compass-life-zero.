@@ -7,6 +7,7 @@ struct CompassNativeRootView: View {
     @AppStorage("compass.native.defaultWorkspace") private var defaultWorkspace = "planning"
     @AppStorage("compass.native.launchDashboard") private var launchDashboard = true
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var watchConnectivity = CompassWatchConnectivity()
 
     private var initialModule: CompassModule {
@@ -28,6 +29,15 @@ struct CompassNativeRootView: View {
         }
         .preferredColorScheme(selectedColorScheme)
         .onAppear { watchConnectivity.configure(context: modelContext) }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { watchConnectivity.refresh() }
+        }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                if !Task.isCancelled { watchConnectivity.refresh() }
+            }
+        }
     }
 
     private var selectedColorScheme: ColorScheme? {
