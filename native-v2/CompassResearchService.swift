@@ -66,7 +66,7 @@ enum CompassResearchFetcher {
         guard let parts = URLComponents(string: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
               parts.scheme?.lowercased() == "https",
               parts.user == nil, parts.password == nil,
-              parts.query?.count ?? 0 <= 2048,
+              (parts.query?.count ?? 0) <= 2048,
               parts.port == nil || parts.port == 443,
               let host = parts.host?.lowercased(),
               host.contains("."),
