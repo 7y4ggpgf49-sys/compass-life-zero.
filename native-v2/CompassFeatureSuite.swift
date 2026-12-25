@@ -40,7 +40,7 @@ struct CompassPlanningView: View {
                     DatePicker("Due date", selection: $due, displayedComponents: .date)
                     Picker("Priority", selection: $priority) {
                         Text("Low").tag("Low")
-                        Text("Normal").tag("Normal)
+                        Text("Normal").tag("Normal")
                         Text("High").tag("High")
                     }
                     Picker("Repeat", selection: $recurrence) {
@@ -64,7 +64,21 @@ struct CompassPlanningView: View {
                 if tasks.isEmpty { Text("Your task list is empty.") .foregroundStyle(.secondary) }
                 ForEach(tasks) { entry in
                     HStack(alignment: .top) {
-                        Button { entry.isComplete.toggle(); entry.updatedAt = .now } label: {
+                        Button {
+                            entry.isComplete.toggle()
+                            entry.updatedAt = .now
+                            if entry.isComplete {
+                                let parts = entry.category.components(separatedBy: "|")
+                                if parts.count == 3, parts[2] != "Never",
+                                   let date = ISO8601DateFormatter().date(from: parts[1]) {
+                                    let unit: Calendar.Component = parts[2] == "Daily" ? .day : (parts[2] == "Weekly" ? .weekOfYear : .month)
+                                    if let next = Calendar.current.date(byAdding: unit, value: 1, to: date) {
+                                        let nextCategory = "Task|\(ISO8601DateFormatter().string(from: next))|\(parts[2])"
+                                        context.insert(CompassEntry(moduleID: "planning", title: entry.title, details: entry.details, category: nextCategory))
+                                    }
+                                }
+                            }
+                        } label: {
                             Image(systemName: entry.isComplete ? "checkmark.circle.fill" : "circle")
                                 .foregroundStyle(entry.isComplete ? .green : .secondary)
                                 .font(.title2)
