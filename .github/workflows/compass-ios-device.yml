@@ -45,6 +45,20 @@ jobs:
           ditto ios/build/Build/Products/Release-iphoneos/CompassCompanion.app package/Payload/CompassCompanion.app
           cd package
           ditto -c -k --sequesterRsrc --keepParent Payload ../Compass-unsigned.ipa
+      - name: Validate unsigned iPhone IPA
+        run: |
+          set -euo pipefail
+          test -s Compass-unsigned.ipa
+          unzip -t Compass-unsigned.ipa
+          mkdir -p verify
+          unzip -q Compass-unsigned.ipa -d verify
+          APP="verify/Payload/CompassCompanion.app"
+          test -d "$APP"
+          test -x "$APP/CompassCompanion"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" | grep -Fx 'com.compasslifezero.companion'
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist" | grep -Fx 'CompassCompanion'
+          test -d "$APP/PlugIns/CompassWidget.appex"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/PlugIns/CompassWidget.appex/Info.plist" | grep -Fx 'com.compasslifezero.companion.widget'
       - uses: actions/upload-artifact@v4
         with:
           name: Compass-iPhone-unsigned-IPA
