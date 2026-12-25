@@ -585,6 +585,20 @@ check("App Shortcuts quick capture",
       and "clean.count <= 2_000" in SHORTCUTS,
       "A Siri shortcut saves a bounded note to an explicitly selected local workspace")
 
+# 78. Legacy settings recursively exclude credential-like keys.
+check("Legacy settings credential filtering",
+      "sanitizeSettings(_ settings: [String: Any])" in MIGRATION
+      and '"apikey"' in MIGRATION and '"token"' in MIGRATION
+      and '"password"' in MIGRATION and "sanitizeSettings(dictionary)" in MIGRATION,
+      "Legacy settings are recursively sanitized before ordinary local-record import")
+
+# 79. Legacy migration reports unsupported top-level sections.
+check("Legacy migration coverage report",
+      "unsupportedSections: [String]" in MIGRATION
+      and "let unsupportedSections = state.keys.filter" in MIGRATION
+      and "Unsupported sections not imported:" in TRANSFER,
+      "Migration reports sections it did not import instead of implying full parity")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
