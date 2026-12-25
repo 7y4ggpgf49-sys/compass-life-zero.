@@ -335,15 +335,23 @@ struct CompassHealthView: View {
         guard let target = parsedCustomGoalTarget else { return }
         let name = customGoalTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 120 else { return }
-        context.insert(CompassEntry(
-            moduleID: "health",
-            title: name,
-            details: customGoalMetric,
-            category: "HealthGoal",
-            amount: target
-        ))
+        if let existing = editingCustomGoal {
+            existing.title = name
+            existing.details = customGoalMetric
+            existing.amount = target
+            existing.updatedAt = .now
+        } else {
+            context.insert(CompassEntry(
+                moduleID: "health",
+                title: name,
+                details: customGoalMetric,
+                category: "HealthGoal",
+                amount: target
+            ))
+        }
         do {
             try context.save()
+            editingCustomGoal = nil
             customGoalTitle = ""
             customGoalTarget = "8000"
             logStatus = "Custom Health goal saved locally."
