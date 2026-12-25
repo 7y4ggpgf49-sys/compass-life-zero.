@@ -5,6 +5,7 @@ import LocalAuthentication
 import HealthKit
 import UserNotifications
 import UniformTypeIdentifiers
+import WebKit
 
 // Native companion for the existing Compass web app.
 // No account credentials, web-vault key or health data leave the device automatically.
@@ -272,6 +273,27 @@ final class CompanionModel: ObservableObject {
     }
 }
 
+
+// The full Compass web workspace runs inside the installed iPhone app.
+// The web vault remains a separate vault and still requires its own unlock.
+struct CompassWebAppView: UIViewRepresentable {
+    private let address = URL(string: "https://7y4ggpgf49-sys.github.io/compass-life-zero./")!
+
+    func makeUIView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.allowsBackForwardNavigationGestures = true
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.load(URLRequest(url: address, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 30))
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {
+        guard view.url == nil else { return }
+        view.load(URLRequest(url: address, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 30))
+    }
+}
+
 struct CompanionView: View {
     @StateObject private var model = CompanionModel()
     @StateObject private var voice = CompassNativeVoice()
@@ -324,10 +346,7 @@ struct CompanionView: View {
                         }.disabled(model.busy)
                     }
                     Section("Apple Health") {
-                        Text("Read-only, seven-day export. Import the JSON in Compass → Apple Health import.")
-                        Button("Prepare HealthKit export") {
-                            Task { await model.prepareHealthExport() }
-                        }.disabled(model.busy)
+                        Text("HealthKit access requires an Apple Developer entitlement. The free personal-signing build does not include this capability.")
                     }
                     Section("Compass agent workspace") {
                         Link("Open private intelligence", destination: URL(string: compassURL.absoluteString + "#intelligence")!)
@@ -405,6 +424,18 @@ struct CompanionView: View {
                 if phase == .background { voice.stop(clear: true); nativeVault.lock(); scan.clear(); model.lock() }
             }
         }
+        .tabItem { Label("Companion", systemImage: "lock.shield") }
+        if model.unlocked {
+            NavigationStack {
+                CompassWebAppView()
+                    .ignoresSafeArea(edges: .bottom)
+                    .navigationTitle("Compass")
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+            .tabItem { Label("Workspace", systemImage: "sparkles") }
+        }
+        }
+        .preferredColorScheme(.dark)
     }
 }
 
