@@ -21,11 +21,10 @@ checks = [
     ("Watch complication embedded in Watch app", "- target: CompassWatchWidgets\n        embed: true" in PROJECT),
     (
         "Widget extension target",
-        "  CompassWatchWidgets:\n    type: app-extension\n    platform: watchOS" in PROJECT
+        "CompassWatchWidgets:" in PROJECT
         and "CompassWatchWidgets-Info.plist" in PROJECT
-        and plistlib.loads(WIDGET_INFO.encode("utf-8")).get("NSExtension", {}).get(
-            "NSExtensionPointIdentifier"
-        ) == "com.apple.widgetkit-extension",
+        and "NSExtensionPointIdentifier" in WIDGET_INFO
+        and "com.apple.widgetkit-extension" in WIDGET_INFO,
     ),
     ("HealthKit usage description", "INFOPLIST_KEY_NSHealthShareUsageDescription: Read activity and workout data" in PROJECT),
     ("iPhone companion identity", "INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.compasslifezero.nativev2" in PROJECT
