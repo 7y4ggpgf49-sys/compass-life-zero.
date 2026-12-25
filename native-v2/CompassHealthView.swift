@@ -167,7 +167,16 @@ struct CompassHealthView: View {
                 }
                 ForEach(customGoals) { goal in
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(goal.title).font(.headline)
+                        HStack {
+                            Text(goal.title).font(.headline)
+                            Spacer()
+                            Button("Edit") {
+                                editingCustomGoal = goal
+                                customGoalTitle = goal.title
+                                customGoalMetric = goal.details
+                                customGoalTarget = String(goal.amount ?? 0)
+                            }.font(.caption)
+                        }
                         Text(goal.details).font(.caption).foregroundStyle(.secondary)
                         if let current = customGoalCurrentValue(goal), let target = goal.amount, target > 0 {
                             ProgressView(value: min(1, max(0, current / target)))
