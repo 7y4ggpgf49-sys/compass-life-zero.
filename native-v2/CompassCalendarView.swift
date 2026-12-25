@@ -3,11 +3,13 @@ import EventKit
 
 struct CompassCalendarEvent: Identifiable {
     let id: String
+    let eventIdentifier: String
     let title: String
     let start: Date
     let end: Date
     let allDay: Bool
     let calendarName: String
+    let notes: String
 }
 
 @MainActor
@@ -46,26 +48,39 @@ final class CompassCalendarReader: ObservableObject {
         guard let end = calendar.date(byAdding: .day, value: min(max(days, 1), 365), to: start) else { return }
         let matches = store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
         events = matches.sorted { $0.startDate < $1.startDate }.prefix(1000).compactMap { event in
-            guard let start = event.startDate, let end = event.endDate else { return nil }
+            guard let start = event.startDate, let end = event.endDate,
+                  let identifier = event.eventIdentifier else { return nil }
             return CompassCalendarEvent(
-                id: (event.eventIdentifier ?? UUID().uuidString) + "|" + String(start.timeIntervalSince1970),
+                id: identifier + "|" + String(start.timeIntervalSince1970),
+                eventIdentifier: identifier,
                 title: String((event.title ?? "Untitled event").prefix(200)),
                 start: start,
                 end: end,
                 allDay: event.isAllDay,
-                calendarName: String(event.calendar.title.prefix(100))
+                calendarName: String(event.calendar.title.prefix(100)),
+                notes: String((event.notes ?? "").prefix(2000))
             )
         }
         status = "Calendar access active. Next \(days) days. \(events.count) events."
     }
 
-    func createEvent(title: String, start: Date, end: Date, notes: String) -> Bool {
+    func createEvent(title: String, start: Date, end: Date, notes: String, days: Int = 30) -> Bool {
         guard authorized,
               EKEventStore.authorizationStatus(for: .event) == .fullAccess,
               end > start,
               !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let calendar = store.defaultCalendarForNewEvents else {
             status = "Unable to create event. Check calendar permission and default calendar."
+            return false
+        }
+        let dayStart = Calendar.current.startOfDay(for: start)
+        let dayEnd = Calendar.current.date(byAdding: .day, value: 1, to: dayStart) ?? start.addingTimeInterval(86400)
+        let existing = store.events(matching: store.predicateForEvents(withStart: dayStart, end: dayEnd, calendars: [calendar]))
+        if existing.contains(where: {
+            ($0.title ?? "").localizedCaseInsensitiveCompare(title.trimmingCharacters(in: .whitespacesAndNewlines)) == .orderedSame &&
+            abs($0.startDate.timeIntervalSince(start)) < 60
+        }) {
+            status = "A matching event already exists at nearly the same time."
             return false
         }
         let event = EKEvent(eventStore: store)
@@ -76,11 +91,50 @@ final class CompassCalendarReader: ObservableObject {
         event.calendar = calendar
         do {
             try store.save(event, span: .thisEvent, commit: true)
-            refresh()
+            refresh(days: days)
             status = "Event saved to \(calendar.title)."
             return true
         } catch {
             status = "Calendar could not save the event."
+            return false
+        }
+    }
+
+    func updateEvent(identifier: String, title: String, start: Date, end: Date, notes: String, days: Int) -> Bool {
+        guard authorized, EKEventStore.authorizationStatus(for: .event) == .fullAccess,
+              end > start, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let event = store.event(withIdentifier: identifier), event.calendar.allowsContentModifications else {
+            status = "Unable to edit this event. It may be read-only or unavailable."
+            return false
+        }
+        event.title = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+        event.startDate = start
+        event.endDate = end
+        event.notes = String(notes.prefix(2000))
+        do {
+            try store.save(event, span: .thisEvent, commit: true)
+            refresh(days: days)
+            status = "Calendar event updated."
+            return true
+        } catch {
+            status = "Calendar could not update this event."
+            return false
+        }
+    }
+
+    func deleteEvent(identifier: String, days: Int) -> Bool {
+        guard authorized, EKEventStore.authorizationStatus(for: .event) == .fullAccess,
+              let event = store.event(withIdentifier: identifier), event.calendar.allowsContentModifications else {
+            status = "Unable to delete this event. It may be read-only or unavailable."
+            return false
+        }
+        do {
+            try store.remove(event, span: .thisEvent, commit: true)
+            refresh(days: days)
+            status = "Calendar event deleted."
+            return true
+        } catch {
+            status = "Calendar could not delete this event."
             return false
         }
     }
@@ -99,27 +153,28 @@ struct CompassCalendarView: View {
     @State private var todayOnly = false
     @State private var hideAllDay = false
     @State private var newestFirst = false
+    @State private var editingEvent: CompassCalendarEvent?
+    @State private var deletingEvent: CompassCalendarEvent?
+    @State private var editTitle = ""
+    @State private var editNotes = ""
+    @State private var editStart = Date.now
+    @State private var editEnd = Date.now.addingTimeInterval(3600)
 
     private var calendarNames: [String] {
-        ["All calendars"] + Array(Set(reader.events.map(\\.calendarName))).sorted()
+        ["All calendars"] + Array(Set(reader.events.map(\.calendarName))).sorted()
     }
 
     private var visibleEvents: [CompassCalendarEvent] {
         var result = reader.events
-        if todayOnly {
-            result = result.filter { Calendar.current.isDateInToday($0.start) }
-        }
-        if selectedCalendar != "All calendars" {
-            result = result.filter { $0.calendarName == selectedCalendar }
-        }
-        if hideAllDay {
-            result = result.filter { !$0.allDay }
-        }
+        if todayOnly { result = result.filter { Calendar.current.isDateInToday($0.start) } }
+        if selectedCalendar != "All calendars" { result = result.filter { $0.calendarName == selectedCalendar } }
+        if hideAllDay { result = result.filter { !$0.allDay } }
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !query.isEmpty {
             result = result.filter {
                 $0.title.localizedCaseInsensitiveContains(query) ||
-                $0.calendarName.localizedCaseInsensitiveContains(query)
+                $0.calendarName.localizedCaseInsensitiveContains(query) ||
+                $0.notes.localizedCaseInsensitiveContains(query)
             }
         }
         return newestFirst ? result.sorted { $0.start > $1.start } : result.sorted { $0.start < $1.start }
@@ -140,8 +195,7 @@ struct CompassCalendarView: View {
                         Text("7 days").tag(7)
                         Text("30 days").tag(30)
                         Text("90 days").tag(90)
-                    }
-                    .pickerStyle(.segmented)
+                    }.pickerStyle(.segmented)
                 }
             }
             if reader.authorized {
@@ -151,34 +205,24 @@ struct CompassCalendarView: View {
                     DatePicker("Ends", selection: $eventEnd, in: eventStart...)
                     TextField("Notes (optional)", text: $eventNotes, axis: .vertical).lineLimit(2...4)
                     Button("Save event to default calendar") {
-                        showSaved = reader.createEvent(
-                            title: eventTitle,
-                            start: eventStart,
-                            end: eventEnd,
-                            notes: eventNotes
-                        )
-                        if showSaved {
-                            eventTitle = ""
-                            eventNotes = ""
-                        }
+                        showSaved = reader.createEvent(title: eventTitle, start: eventStart, end: eventEnd,
+                                                        notes: eventNotes, days: rangeDays)
+                        if showSaved { eventTitle = ""; eventNotes = "" }
                     }
                     .disabled(eventTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || eventEnd <= eventStart)
                 }
             }
             Section {
-                TextField("Search events or calendars", text: $searchText)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                TextField("Search events, calendars or notes", text: $searchText)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
                 Picker("Calendar", selection: $selectedCalendar) {
-                    ForEach(calendarNames, id: \\.self) { Text($0).tag($0) }
+                    ForEach(calendarNames, id: \.self) { Text($0).tag($0) }
                 }
                 Toggle("Today only", isOn: $todayOnly)
                 Toggle("Hide all-day events", isOn: $hideAllDay)
                 Toggle("Newest first", isOn: $newestFirst)
                 LabeledContent("Showing", value: "\(visibleEvents.count) of \(reader.events.count)")
-            } header: {
-                Text("Find events")
-            }
+            } header: { Text("Find events") }
             Section("Upcoming events") {
                 if visibleEvents.isEmpty {
                     ContentUnavailableView("No matching events", systemImage: "calendar",
@@ -198,13 +242,28 @@ struct CompassCalendarView: View {
                                         .background(.quaternary, in: Capsule())
                                 }
                             }
+                            if !event.notes.isEmpty {
+                                Text(event.notes).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                            HStack {
+                                Button("Edit") {
+                                    editingEvent = event
+                                    editTitle = event.title
+                                    editNotes = event.notes
+                                    editStart = event.start
+                                    editEnd = event.end
+                                }
+                                .buttonStyle(.bordered)
+                                Button("Delete", role: .destructive) { deletingEvent = event }
+                                    .buttonStyle(.bordered)
+                            }
                         }
                         .padding(.vertical, 3)
                     }
                 }
             }
             Section {
-                Text("Compass reads events in the selected date range and creates new events only when you tap Save. Search and filters stay on this screen. Event creation uses your default calendar. Existing events are not edited or deleted.")
+                Text("Compass reads, creates, edits and deletes events only after calendar permission is granted and you choose the action. Some subscribed or shared calendars are read-only. Creation warns when a matching event already exists.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
@@ -214,6 +273,46 @@ struct CompassCalendarView: View {
         }
         .onChange(of: calendarNames) { _, names in
             if !names.contains(selectedCalendar) { selectedCalendar = "All calendars" }
+        }
+        .sheet(item: $editingEvent) { event in
+            NavigationStack {
+                Form {
+                    Section("Edit event") {
+                        TextField("Title", text: $editTitle)
+                        DatePicker("Starts", selection: $editStart)
+                        DatePicker("Ends", selection: $editEnd, in: editStart...)
+                        TextField("Notes", text: $editNotes, axis: .vertical).lineLimit(2...5)
+                    }
+                }
+                .navigationTitle("Edit event")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { editingEvent = nil }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            showSaved = reader.updateEvent(identifier: event.eventIdentifier, title: editTitle,
+                                start: editStart, end: editEnd, notes: editNotes, days: rangeDays)
+                            editingEvent = nil
+                        }
+                        .disabled(editTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || editEnd <= editStart)
+                    }
+                }
+            }
+        }
+        .confirmationDialog("Delete this calendar event?", isPresented: Binding(
+            get: { deletingEvent != nil },
+            set: { if !$0 { deletingEvent = nil } }
+        )) {
+            Button("Delete event", role: .destructive) {
+                if let event = deletingEvent {
+                    showSaved = reader.deleteEvent(identifier: event.eventIdentifier, days: rangeDays)
+                }
+                deletingEvent = nil
+            }
+            Button("Cancel", role: .cancel) { deletingEvent = nil }
+        } message: {
+            Text(deletingEvent?.title ?? "This event will be removed from its calendar.")
         }
         .alert("Calendar event", isPresented: $showSaved) {
             Button("OK", role: .cancel) { }
