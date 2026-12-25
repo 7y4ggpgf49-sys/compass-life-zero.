@@ -167,6 +167,24 @@ final class CompassAIClient: ObservableObject {
         }
     }
 
+    private func applyProviderPreset(_ selected: String) {
+        switch selected {
+        case "OpenAI":
+            endpoint = "https://api.openai.com"
+            model = "gpt-4o-mini"
+        case "OpenRouter":
+            endpoint = "https://openrouter.ai/api"
+            model = "openai/gpt-4o-mini"
+        case "Groq":
+            endpoint = "https://api.groq.com/openai"
+            model = "llama-3.3-70b-versatile"
+        default:
+            break
+        }
+        client.status = selected == "Custom"
+            ? "Custom provider selected. Enter an HTTPS-compatible endpoint and model."
+            : "\(selected) preset loaded. Verify current provider model availability and save its key."
+    }
     private static func endpointURL(_ value: String) -> URL? {
         guard let components = URLComponents(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
               components.scheme?.lowercased() == "https",
@@ -182,6 +200,7 @@ final class CompassAIClient: ObservableObject {
 struct CompassAIView: View {
     @AppStorage("compass.native.ai.endpoint") private var endpoint = "https://api.openai.com"
     @AppStorage("compass.native.ai.model") private var model = "gpt-4o-mini"
+    @State private var providerPreset = "OpenAI"
     @StateObject private var client = CompassAIClient()
     @State private var apiKey = ""
     @State private var prompt = ""
@@ -191,6 +210,11 @@ struct CompassAIView: View {
     var body: some View {
         List {
             Section("Provider") {
+                Picker("Provider preset", selection: $providerPreset) {
+                    ForEach(["OpenAI", "OpenRouter", "Groq", "Custom"], id: \.self) { Text($0) }
+                }
+                Text("A preset fills the HTTPS endpoint and suggested model. Confirm the provider's current model and key requirements before sending.")
+                    .font(.caption).foregroundStyle(.secondary)
                 TextField("HTTPS API base URL", text: $endpoint).textInputAutocapitalization(.never).keyboardType(.URL)
                 TextField("Model name", text: $model).textInputAutocapitalization(.never)
                 SecureField("API key", text: $apiKey)
@@ -229,6 +253,9 @@ struct CompassAIView: View {
             }
         }
         .navigationTitle("AI provider")
+        .onChange(of: providerPreset) { _, selected in
+            applyProviderPreset(selected)
+        }
         .confirmationDialog("Send this prompt to the configured provider?", isPresented: $showingApproval, titleVisibility: .visible) {
             Button("Send approved prompt") {
                 let approvedPrompt = prompt
