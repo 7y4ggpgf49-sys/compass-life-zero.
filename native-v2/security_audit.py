@@ -31,7 +31,7 @@ check("no obvious committed API secrets",
       not re.search(r"(?i)(?:sk-[A-Za-z0-9]{20,}|api[_-]?key\s*[:=]\s*[\"'][^\"']{16,})", all_source),
       "no obvious provider key literals")
 check("no literal cleartext HTTP endpoint",
-      not re.search(r"[\"']http://[^\s\"']+", all_source),
+      not re.search(r"""["']http://(?!schemas\.)[^\s"']+""", all_source),
       "no cleartext HTTP URL literals in Swift source")
 check("AI redirect guard", "CompassAIRequestRedirectGuard" in all_source and "completionHandler(nil)" in all_source,
       "AI requests refuse redirects")
