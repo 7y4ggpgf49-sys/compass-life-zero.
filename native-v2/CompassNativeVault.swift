@@ -134,10 +134,29 @@ final class CompassNativeVault: ObservableObject {
     func add(_ text: String) {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty && clean.count <= 4000 else { status = "Enter 1 to 4000 characters."; return }
+        guard !notes.contains(where: { $0.text.localizedCaseInsensitiveCompare(clean) == .orderedSame }) else {
+            status = "An identical encrypted note already exists."
+            return
+        }
         do {
             try save(notes + [CompassPrivateNote(id: UUID(), created: Date(), text: clean)])
             status = "Encrypted note saved."
         } catch { status = "Note not saved. Existing notes unchanged." }
+    }
+
+    func update(_ id: UUID, text: String) {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty && clean.count <= 4000,
+              let index = notes.firstIndex(where: { $0.id == id }) else {
+            status = "Enter 1 to 4000 characters."
+            return
+        }
+        var next = notes
+        next[index].text = clean
+        do {
+            try save(next)
+            status = "Encrypted note updated."
+        } catch { status = "Note not updated. Existing notes unchanged." }
     }
 
     func remove(_ id: UUID) {
@@ -152,6 +171,8 @@ struct CompassNativeNotesView: View {
     @ObservedObject var vault: CompassNativeVault
     @State private var draft = ""
     @State private var removal: UUID?
+    @State private var editingNote: CompassPrivateNote?
+    @State private var editDraft = ""
     @State private var searchText = ""
     private var filteredNotes: [CompassPrivateNote] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -187,11 +208,19 @@ struct CompassNativeNotesView: View {
                     vault.add(draft)
                     if vault.notes.count > previous { draft = "" }
                 }
-                ForEach(filteredNotes.reversed()) { note in
-                    VStack(alignment: .leading) {
-                        Text(note.text)
+                ForEach(filteredNotes) { note in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(note.text).textSelection(.enabled)
                         Text(note.created, style: .date).font(.caption)
-                        Button("Remove", role: .destructive) { removal = note.id }
+                        HStack {
+                            Button("Edit") {
+                                editingNote = note
+                                editDraft = note.text
+                            }
+                            .buttonStyle(.bordered)
+                            Button("Remove", role: .destructive) { removal = note.id }
+                                .buttonStyle(.bordered)
+                        }
                     }
                 }
                 Button("Lock native notes") { draft = ""; searchText = ""; vault.lock() }
@@ -200,11 +229,44 @@ struct CompassNativeNotesView: View {
             }
             Text("Device-only encryption. The key requires Face ID or device passcode and is not backed up. Loss of the device or passcode-protected key means loss of these notes. No sync or account recovery for native notes yet.").font(.caption)
         }
+        .sheet(item: $editingNote) { note in
+            NavigationStack {
+                Form {
+                    Section("Edit encrypted note") {
+                        TextEditor(text: $editDraft).frame(minHeight: 180)
+                        Text("\(editDraft.count) of 4000 characters")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .navigationTitle("Edit note")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { editingNote = nil; editDraft = "" }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            vault.update(note.id, text: editDraft)
+                            editingNote = nil
+                            editDraft = ""
+                        }
+                        .disabled(editDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || editDraft.count > 4000)
+                    }
+                }
+            }
+        }
         .confirmationDialog("Remove this encrypted note?", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } })) {
             Button("Remove note", role: .destructive) { if let id = removal { vault.remove(id) }; removal = nil }
             Button("Cancel", role: .cancel) { removal = nil }
         }
-        .onChange(of: vault.unlocked) { _, value in if !value { draft = ""; searchText = ""; removal = nil } }
+        .onChange(of: vault.unlocked) { _, value in
+            if !value {
+                draft = ""
+                editDraft = ""
+                searchText = ""
+                removal = nil
+                editingNote = nil
+            }
+        }
     }
 }
 
