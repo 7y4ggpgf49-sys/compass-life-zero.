@@ -772,6 +772,15 @@ check("Voice interruption and route recovery",
       and "currentRoute" in VOICE,
       "Speech sessions detect interruptions and Bluetooth/device route changes, then attempt a bounded foreground restart")
 
+# 97. Legacy native-memory payloads and bounded revision history have unit coverage.
+MEMORY_TESTS = (ROOT / "tests" / "CompassNativeSecurityTests.swift").read_text()
+check("Memory migration and revision-history tests",
+      "testPrivateNoteDecodesLegacyEncryptedVaultRecordShape" in MEMORY_TESTS
+      and "testPrivateNoteRevisionHistoryIsBoundedToTenEntries" in MEMORY_TESTS
+      and "XCTAssertEqual(note.category, \"General\")" in MEMORY_TESTS
+      and "XCTAssertEqual(note.revisionHistory.count, 10)" in MEMORY_TESTS,
+      "Unit tests cover backward-compatible note decoding and the ten-revision retention bound")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
