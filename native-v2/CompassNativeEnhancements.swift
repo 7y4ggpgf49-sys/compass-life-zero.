@@ -98,6 +98,7 @@ struct CompassCommandCenterView: View {
                 NavigationLink { CompassNativePreferencesView() } label: { Label("App preferences", systemImage: "slider.horizontal.3") }
                 NavigationLink { CompassPlanningFocusView() } label: { Label("Planning focus and agenda", systemImage: "calendar.day.timeline.left") }
                 NavigationLink { CompassMoneyReportView() } label: { Label("Money reports and CSV export", systemImage: "chart.bar.doc.horizontal") }
+                NavigationLink { CompassDiagnosticsView() } label: { Label("App and data diagnostics", systemImage: "stethoscope") }
             }
 
             Section("Quick capture") {
