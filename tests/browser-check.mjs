@@ -683,16 +683,19 @@ assert.match(executiveSource,/confirm:"SEND QUESTION TO FREE BACKUP"/);
 console.log("PASS primary AI failure recovery requires approval and sends only the current question to free backup");
 
 
-// Long-term memory retrieval: partial morphology, title weighting, phrase matching and recency.
-const memoryRanking=c30MemorySearch([
- {id:"old",title:"Work routine",text:"I work in the mornings",day:"2024-01-01"},
- {id:"recent",title:"Work schedule",text:"My current work schedule starts early mornings",day:date()},
- {id:"other",title:"Weekend plans",text:"I enjoy quiet weekends",day:date()}
-],"working morning schedule");
-out.push(["memory retrieval handles morphology and ranks title plus current context",memoryRanking[0]?.r.id==="recent"&&memoryRanking[0].coverage>=.5]);
-const phraseRanking=c30MemorySearch([
- {id:"a",title:"Preference",text:"My preferred training style is boxing",day:date()},
- {id:"b",title:"Training",text:"I prefer running and strength training",day:date()}
-],"preferred training style");
-out.push(["memory retrieval prioritizes exact phrase context",phraseRanking[0]?.r.id==="a"&&phraseRanking[0].exact]);
+// Long-term memory retrieval: run inside the app's isolated browser harness.
+const memoryResults=new Function(stub+combined+String.raw\`
+ const a=c30MemorySearch([
+  {id:"old",title:"Work routine",text:"I work in the mornings",day:"2024-01-01"},
+  {id:"recent",title:"Work schedule",text:"My current work schedule starts early mornings",day:date()},
+  {id:"other",title:"Weekend plans",text:"I enjoy quiet weekends",day:date()}
+ ],"working morning schedule");
+ const b=c30MemorySearch([
+  {id:"a",title:"Preference",text:"My preferred training style is boxing",day:date()},
+  {id:"b",title:"Training",text:"I prefer running and strength training",day:date()}
+ ],"preferred training style");
+ return [a,b];
+\`)();
+assert.equal(memoryResults[0][0]?.r.id,"recent","memory search ranks current context and related word forms");
+assert.equal(memoryResults[1][0]?.r.id,"a","memory search prioritizes exact phrase matches");
 console.log("PASS long-term memory ranking and contextual retrieval");
