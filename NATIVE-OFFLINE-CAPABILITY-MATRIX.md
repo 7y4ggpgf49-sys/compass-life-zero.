@@ -4,16 +4,16 @@ This matrix describes the current native-v2 branch. A native screen or local rec
 
 | Workspace | Works without web in current native v2 | Still requires migration or a connection |
 |---|---|---|
-| Planning | Local records and completion toggles | Full task model, recurrence, calendar views, reminders, goals, progress and existing-data import |
-| Money | Local entries with optional amount | Budgets, account imports, charts, reconciliation and all connected financial providers |
+| Planning | Native task and goal planner, due-date labels, priorities, completion tracking | Recurrence, calendar views, reminder linkage, progress analytics and existing-data import |
+| Money | Local income/expense ledger, category budget targets and totals | Automatic budget periods, account imports, charts, reconciliation and connected financial providers |
 | Health | Read-only seven-day HealthKit steps, active energy and exercise metrics after permission | Trends, device validation, historical import and full wellness workflows |
 | Studio | Local PDF text extraction and TXT export, plus local project notes | Scanned-PDF OCR, DOCX/XLSX workflows, image tools, rich editing and sharing |
 | System | Workspace shell | Full settings, diagnostics, release checks and native permission controls |
-| Chat | Local conversation notes | Full conversation engine, history migration, approved actions, voice and attachments |
-| Agents | Local mission notes | Specialist execution, dependency graph, retries, worker handoffs and job history |
-| Tools | Workspace shell and local notes | Individual calculators, converters, scanners and workflow actions |
+| Chat | Local conversation-note history | Full conversation engine, history migration, approved actions, voice and attachments |
+| Agents | Local mission draft and review board | Specialist execution, dependency graph, retries, worker handoffs and job history |
+| Tools | Offline arithmetic and distance calculators | Additional calculators, scanners and approved workflow actions |
 | Memory | Separate device-only AES-GCM encrypted notes vault gated by Face ID or device passcode | Existing web-vault compatibility, full memory search/retrieval, correction history and secure migration |
-| Research | Local research notes | Source capture, live web retrieval, evidence checking and report generation |
+| Research | Local saved-source library with citation and evidence notes | Live web retrieval, automated evidence checking and report generation |
 | Voice | Workspace shell | Native speech recognition/synthesis, audio routing and supported foreground session behavior |
 | Automation | Local notification reminders with pending-list and cancel controls, plus workflow notes | Recurrence, Shortcuts, scheduled execution and iOS background limits |
 | Communications | Read-only next-30-day Apple Calendar view after permission | Calendar write actions, mail, OAuth and approved external actions |
@@ -29,7 +29,9 @@ This matrix describes the current native-v2 branch. A native screen or local rec
 - Completion toggles for Planning and Automation records.
 - Money records accept an optional numeric amount.
 - Clear offline state for AI, Voice and Cloud & Sync. The app does not silently attempt network calls.
-- Native HealthKit, EventKit, PDFKit, CryptoKit, Keychain and LocalAuthentication feature screens. No WKWebView is included in the native-v2 target.
+- Native HealthKit, EventKit, PDFKit, CryptoKit, Keychain and LocalAuthentication feature screens.
+- Native task/goal planning, money ledger/budgets, local chat notes, saved research sources, agent mission drafts, offline calculators, preferences and device-authentication checks.
+- No WKWebView is included in the native-v2 target.
 - Existing web app and existing iPhone companion remain unchanged while parity work continues.
 
 ## Release gate
