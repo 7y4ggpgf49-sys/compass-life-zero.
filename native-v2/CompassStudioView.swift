@@ -133,6 +133,15 @@ struct CompassStudioView: View {
                 .disabled(bodyText.isEmpty || bodyText.utf8.count > 1_000_000)
                 Button("Clear editor", role: .destructive) { confirmClear = true }
             }
+            Section("Image tools") {
+                NavigationLink {
+                    CompassImageEditorView()
+                } label: {
+                    Label("Open image editor", systemImage: "photo")
+                }
+                Text("Crop and advanced layout tools are still in progress. Current image tools provide local filters, brightness, saturation, rotation and PNG export.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Section("Saved projects") {
                 Picker("Folder", selection: $folderFilter) {
                     Text("All folders").tag("All")
