@@ -942,7 +942,6 @@ for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
     failed += not passed
 print(f"\n{len(checks) - failed}/{len(checks)} native release-gate checks passed.")
-sys.exit(1 if failed else 0)
 
 
 # Native Money reconciliation UI and provider model discovery.
@@ -981,3 +980,5 @@ check("Health custom goal edit workflow",
       and "existing.amount = target" in HEALTH
       and "Button(\"Cancel editing\"" in HEALTH,
       "Existing named Health goals support editing their name, metric and target, with a cancel path")
+
+sys.exit(1 if failed else 0)
