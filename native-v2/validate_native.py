@@ -523,6 +523,18 @@ check("AI streaming safety bounds",
       and "20_000 - receivedCharacters" in AI,
       "Streaming stops on cancellation and caps individual event and displayed response sizes")
 
+# 71. The haptics preference controls shared native feedback helpers.
+ENHANCEMENTS = (ROOT / "CompassNativeEnhancements.swift").read_text()
+check("Haptics preference integration",
+      "compass.native.haptics" in ENHANCEMENTS
+      and "UINotificationFeedbackGenerator" in ENHANCEMENTS
+      and "UISelectionFeedbackGenerator" in ENHANCEMENTS
+      and "CompassNativeHaptics.success()" in FEATURES
+      and "CompassNativeHaptics.success()" in CHAT
+      and "CompassNativeHaptics.success()" in HEALTH
+      and "CompassNativeHaptics.success()" in STUDIO,
+      "Shared haptics honor the device preference across core save and completion actions")
+
 failed = 0
 for name, passed, detail in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name} - {detail}")
