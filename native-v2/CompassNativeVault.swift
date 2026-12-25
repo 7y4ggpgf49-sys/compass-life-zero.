@@ -152,24 +152,34 @@ struct CompassNativeNotesView: View {
     @ObservedObject var vault: CompassNativeVault
     @State private var draft = ""
     @State private var removal: UUID?
+    @State private var searchText = ""
+    private var filteredNotes: [CompassPrivateNote] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return vault.notes }
+        return vault.notes.filter { $0.text.localizedCaseInsensitiveContains(query) }
+    }
     var body: some View {
         Section("Native encrypted notes") {
             Text(vault.status).foregroundStyle(.secondary)
             if vault.unlocked {
+                TextField("Search private notes", text: $searchText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Text("Showing \(filteredNotes.count) of \(vault.notes.count) notes").font(.caption).foregroundStyle(.secondary)
                 TextField("Private note", text: $draft, axis: .vertical).lineLimit(3...6)
                 Button("Save encrypted note") {
                     let previous = vault.notes.count
                     vault.add(draft)
                     if vault.notes.count > previous { draft = "" }
                 }
-                ForEach(vault.notes.reversed()) { note in
+                ForEach(filteredNotes.reversed()) { note in
                     VStack(alignment: .leading) {
                         Text(note.text)
                         Text(note.created, style: .date).font(.caption)
                         Button("Remove", role: .destructive) { removal = note.id }
                     }
                 }
-                Button("Lock native notes") { draft = ""; vault.lock() }
+                Button("Lock native notes") { draft = ""; searchText = ""; vault.lock() }
             } else {
                 Button("Unlock encrypted notes") { Task { await vault.unlock() } }.disabled(vault.busy)
             }
@@ -179,7 +189,7 @@ struct CompassNativeNotesView: View {
             Button("Remove note", role: .destructive) { if let id = removal { vault.remove(id) }; removal = nil }
             Button("Cancel", role: .cancel) { removal = nil }
         }
-        .onChange(of: vault.unlocked) { _, value in if !value { draft = ""; removal = nil } }
+        .onChange(of: vault.unlocked) { _, value in if !value { draft = ""; searchText = ""; removal = nil } }
     }
 }
 
