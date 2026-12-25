@@ -1,6 +1,8 @@
 import SwiftUI
 import SwiftData
 import UIKit
+import PDFKit
+import UniformTypeIdentifiers
 
 struct CompassChatView: View {
     @Environment(\.modelContext) private var context
@@ -15,6 +17,9 @@ struct CompassChatView: View {
     @State private var roleFilter = "All"
     @State private var newestFirst = false
     @State private var confirmDeleteAll = false
+    @State private var importingAttachment = false
+    @State private var attachmentText = ""
+    @State private var attachmentName = ""
 
     private var messages: [CompassEntry] {
         all.filter { $0.moduleID == "chat" }.sorted { $0.createdAt < $1.createdAt }
@@ -42,6 +47,17 @@ struct CompassChatView: View {
                         Label("Local conversation", systemImage: "iphone")
                         Spacer()
                         Text("\(messages.count) saved").foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        ShareLink(item: conversationExport) {
+                            Label("Export conversation", systemImage: "square.and.arrow.up")
+                        }
+                        Spacer()
+                        Button {
+                            importingAttachment = true
+                        } label: {
+                            Label("Attach file", systemImage: "paperclip")
+                        }
                     }
                     Text(client.status).font(.caption).foregroundStyle(.secondary)
                     TextField("Search saved conversations", text: $searchText)
@@ -116,6 +132,15 @@ struct CompassChatView: View {
             VStack(spacing: 10) {
                 Toggle("Send this message to online AI", isOn: $sendOnline)
                     .font(.footnote)
+                if !attachmentName.isEmpty {
+                    HStack {
+                        Label(attachmentName, systemImage: "doc.text")
+                            .font(.caption).lineLimit(1)
+                        Spacer()
+                        Button("Remove") { attachmentName = ""; attachmentText = "" }
+                            .font(.caption).foregroundStyle(.red)
+                    }
+                }
                 TextField("Message Compass…", text: $draft, axis: .vertical)
                     .lineLimit(2...5)
                     .textFieldStyle(.roundedBorder)
@@ -125,17 +150,26 @@ struct CompassChatView: View {
                     }
                     .disabled(cleanDraft.isEmpty)
                     Spacer()
-                    Button { showApproval = true } label: {
-                        Label(sendOnline ? "Review & send" : "Save message", systemImage: "paperplane")
+                    if client.busy {
+                        Button("Cancel request", role: .destructive) { client.cancel() }
+                    } else {
+                        Button { showApproval = true } label: {
+                            Label(sendOnline ? "Review & send" : "Save message", systemImage: "paperplane")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(cleanDraft.isEmpty && attachmentText.isEmpty)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(cleanDraft.isEmpty || client.busy)
                 }
             }
             .padding()
             .background(.bar)
         }
         .navigationTitle("Chat")
+        .fileImporter(isPresented: $importingAttachment,
+                      allowedContentTypes: [.plainText, .pdf],
+                      allowsMultipleSelection: false) { result in
+            loadAttachment(result)
+        }
         .confirmationDialog("Delete all saved messages?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
             Button("Delete all messages", role: .destructive) {
                 for item in messages { context.delete(item) }
@@ -149,7 +183,7 @@ struct CompassChatView: View {
         .confirmationDialog("Approve this online AI request?", isPresented: $showApproval, titleVisibility: .visible) {
             if sendOnline {
                 Button("Send only this message") {
-                    let approved = cleanDraft
+                    let approved = approvedMessage
                     draft = ""
                     Task { await sendApproved(approved) }
                 }
@@ -159,7 +193,7 @@ struct CompassChatView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(sendOnline
-                 ? "The exact message shown in the composer will be sent to \(endpoint) using model \(model). No chat history, saved memory, files, Health or Money data will be attached."
+                 ? "The exact message and the locally extracted text from \(attachmentName.isEmpty ? "no attachment" : attachmentName) will be sent to \(endpoint) using model \(model). No other chat history, saved memory, files, Health or Money data will be attached."
                  : "This message will stay on this iPhone and will not be sent online.")
         }
     }
@@ -168,17 +202,70 @@ struct CompassChatView: View {
         draft.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private var approvedMessage: String {
+        guard !attachmentText.isEmpty else { return cleanDraft }
+        return [cleanDraft, "Attached file: \(attachmentName)", attachmentText]
+            .filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    private var conversationExport: String {
+        messages.map { "[\($0.createdAt.formatted(date: .abbreviated, time: .shortened))] \($0.title)\n\($0.details)" }
+            .joined(separator: "\n\n---\n\n")
+    }
+
+    private func loadAttachment(_ result: Result<[URL], Error>) {
+        do {
+            guard let url = try result.get().first else { return }
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            let data = try Data(contentsOf: url, options: [.mappedIfSafe])
+            guard data.count <= 5_000_000 else {
+                client.status = "Attachment exceeds the 5 MB limit."
+                return
+            }
+            let extracted: String
+            if url.pathExtension.lowercased() == "pdf" {
+                guard let pdf = PDFDocument(data: data) else {
+                    client.status = "Compass could not read this PDF."
+                    return
+                }
+                extracted = (0..<min(pdf.pageCount, 40)).compactMap {
+                    pdf.page(at: $0)?.string
+                }.joined(separator: "\n")
+            } else {
+                guard let value = String(data: data, encoding: .utf8) else {
+                    client.status = "Text attachment must use UTF-8 encoding."
+                    return
+                }
+                extracted = value
+            }
+            guard !extracted.isEmpty, extracted.count <= 100_000 else {
+                client.status = "Attachment has no readable text or exceeds the 100,000 character extraction limit."
+                return
+            }
+            attachmentName = String(url.lastPathComponent.prefix(120))
+            attachmentText = extracted
+            client.status = "Attachment loaded locally. Nothing has been sent."
+        } catch {
+            client.status = "Attachment import failed or was cancelled."
+        }
+    }
+
     private func saveLocalMessage() {
-        let value = cleanDraft
-        guard !value.isEmpty else { return }
+        let value = approvedMessage
+        guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         context.insert(CompassEntry(moduleID: "chat", title: "You", details: value, category: "Local message"))
         draft = ""
+        attachmentName = ""
+        attachmentText = ""
     }
 
     @MainActor
     private func sendApproved(_ prompt: String) async {
         context.insert(CompassEntry(moduleID: "chat", title: "You", details: prompt, category: "Sent to approved provider"))
         await client.send(prompt: prompt, endpoint: endpoint, model: model)
+        attachmentName = ""
+        attachmentText = ""
         if client.status.hasPrefix("Response received"), !client.answer.isEmpty {
             context.insert(CompassEntry(moduleID: "chat", title: "Compass AI", details: client.answer, category: "Provider response"))
         }
