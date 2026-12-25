@@ -1009,9 +1009,19 @@ function c30NextSteps(state,day){
  return notes.length?notes:["No flagged local priorities from these records. Choose your next measurable action."];
 }
 function c30MemorySearch(rows,q){
- const terms=c16Words(q);if(!terms.length)return [];
- return rows.filter(r=>r&&typeof r.text==="string").map((r,i)=>{const all=c16Words(r.title+" "+r.text),hits=terms.filter(t=>all.includes(t));return {r,i,hits:hits.length,coverage:hits.length/terms.length,exact:cmNorm(r.text).includes(cmNorm(q))}})
- .filter(r=>r.hits>0&&r.coverage>=.5).sort((a,b)=>Number(b.exact)-Number(a.exact)||b.coverage-a.coverage||b.hits-a.hits||b.i-a.i).slice(0,8)
+ const query=cmNorm(q),terms=[...new Set(c16Words(q))];if(!terms.length)return [];
+ const stem=t=>t.length>5?t.replace(/(?:ies|ing|ed|es|s)$/,""):t;
+ const match=(word,term)=>word===term||stem(word)===stem(term)||(term.length>=5&&word.startsWith(term))||(word.length>=5&&term.startsWith(word));
+ return rows.filter(r=>r&&typeof r.text==="string").map((r,i)=>{
+  const title=c16Words(r.title||""),body=c16Words(r.text),all=[...title,...body];
+  const found=terms.filter(t=>all.some(w=>match(w,t))),titleHits=terms.filter(t=>title.some(w=>match(w,t))).length;
+  const hits=found.length,coverage=hits/terms.length,exact=!!query&&cmNorm(r.text).includes(query);
+  const phrase=!!query&&cmNorm((r.title||"")+" "+r.text).includes(query);
+  const age=Number.isFinite(Date.parse(r.updatedAt||r.day||""))?Math.max(0,(Date.now()-Date.parse(r.updatedAt||r.day))/86400000):3650;
+  const recency=1/(1+age/180),score=(exact?100:0)+(phrase?35:0)+(coverage*30)+(titleHits*8)+(hits*2)+recency;
+  return {r,i,hits,coverage,exact,score,titleHits};
+ }).filter(r=>r.hits>0&&r.coverage>=.5)
+ .sort((a,b)=>b.score-a.score||b.coverage-a.coverage||b.hits-a.hits||b.i-a.i).slice(0,8)
 }
 function c30ResearchDigest(records,reviews){
  const rows=records.filter(r=>r&&r.status==="Complete").slice(-5).reverse(),lines=["Source digest of saved research. Titles, excerpts and user assessments are evidence pointers, not verified facts."],urls=new Set();
