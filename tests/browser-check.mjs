@@ -684,7 +684,7 @@ console.log("PASS primary AI failure recovery requires approval and sends only t
 
 
 // Long-term memory retrieval: run inside the app's isolated browser harness.
-const memoryResults=new Function(stub+combined+String.raw\`
+const memoryResults=new Function(stub+combined+String.raw`
  const a=c30MemorySearch([
   {id:"old",title:"Work routine",text:"I work in the mornings",day:"2024-01-01"},
   {id:"recent",title:"Work schedule",text:"My current work schedule starts early mornings",day:date()},
