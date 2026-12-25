@@ -18,6 +18,17 @@ Replace the current WKWebView-first iPhone experience with a real SwiftUI app wh
 - iOS Simulator build workflow on the migration branch.
 - No vault contents, provider credentials or personal data are copied into the scaffold.
 
+## Offline-first implementation added
+- Added a SwiftData model for records stored locally by workspace.
+- Connected the native SwiftUI app to a local model container.
+- Added create, list and delete flows for local workspace records.
+- Added completion toggles for Planning and Automation entries.
+- Added optional numeric amounts for Money entries.
+- Added explicit offline states for AI, Voice and Cloud & Sync. No provider call or cloud sync is attempted by the offline shell.
+- Added NATIVE-OFFLINE-CAPABILITY-MATRIX.md to separate working local behavior from remaining feature parity.
+
+These are real native functions, but they are not replacements for the web app's full feature set. Existing web-vault data is not imported automatically. The local SwiftData store is a separate store until a versioned, tested migration format exists.
+
 ## Feature migration sequence
 1. Inventory web screens, actions, data models, storage, APIs, permissions and tests.
 2. Define shared data contracts and versioned migration/export formats.
@@ -42,4 +53,4 @@ Replace the current WKWebView-first iPhone experience with a real SwiftUI app wh
 - Never mark a module complete because a navigation tile exists. Completion requires working implementation, parity tests and device verification.
 
 ## Current status
-The native v2 shell and module map are scaffolding. Feature parity is not yet complete. The iOS Simulator workflow is the first compile gate. A passing compile validates the shell only, not the migrated feature set.
+Native v2 now has a SwiftUI app shell and an offline SwiftData record layer. Users can create and manage local records in supported workspaces without loading the Compass website. Planning/Automation completion toggles and Money amounts are included. AI providers, voice services, cloud sync, connected accounts, full native module workflows, existing web-vault import, parity tests and physical-device verification are not complete. The simulator workflow is queued/running and has not yet established a successful compile. Do not replace the installed app or merge this branch until the native feature and data-migration gates pass.
