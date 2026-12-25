@@ -48,7 +48,7 @@ struct CompassTextMessageComposerView: View {
                         Text(draft.title).font(.headline)
                         Text(String(draft.details.prefix(240))).font(.caption).foregroundStyle(.secondary)
                     }
-                    .swipeActions { Button("Delete", role: .destructive) { context.delete(draft) } }
+                    .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([draft], from: context) } }
                 }
             }
             Section("Consent") {
