@@ -196,7 +196,7 @@ struct CompassModuleView: View {
             }
             if module.id == "research" {
                 NavigationLink { CompassResearchView() } label: { Label("Open saved research library", systemImage: "books.vertical") }
-                Text("Save citations and notes locally. Live web retrieval is not included.")
+                Text("Save citations and notes locally or capture bounded text from a public HTTPS page. Automated source verification is not included.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if module.id == "agents" {
@@ -238,7 +238,7 @@ struct CompassModuleView: View {
                     } label: {
                         Label("Open private PDF reader", systemImage: "doc.text.magnifyingglass")
                     }
-                    Text("Extract selectable PDF text and export a TXT file locally. No upload or web view.")
+                    Text("Extract selectable text or run on-device OCR on scanned PDFs, then export TXT locally. No upload or web view.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -263,7 +263,7 @@ struct CompassModuleView: View {
                     } label: {
                         Label("Open encrypted notes vault", systemImage: "lock.shield")
                     }
-                    Text("Notes use AES-GCM encryption with a device-only Keychain key. Face ID or your device passcode is required to unlock.")
+                    Text("AES-GCM encrypted notes with device authentication and in-vault search while unlocked. The old browser vault is not yet connected.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
