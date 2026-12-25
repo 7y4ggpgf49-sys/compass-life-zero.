@@ -19,6 +19,8 @@ HEALTH = (ROOT / "CompassHealthView.swift").read_text()
 CALENDAR = (ROOT / "CompassCalendarView.swift").read_text()
 RESEARCH = (ROOT / "CompassResearchService.swift").read_text()
 FEATURES = (ROOT / "CompassFeatureSuite.swift").read_text()
+ADVANCED = (ROOT / "CompassAdvancedServices.swift").read_text()
+MONEY_REPORT = (ROOT / "CompassNativeBatch5.swift").read_text()
 STUDIO = (ROOT / "CompassStudioView.swift").read_text()
 OFFICE = (ROOT / "CompassOfficeDocumentService.swift").read_text()
 IMAGE_EDITOR = (ROOT / "CompassImageEditorView.swift").read_text()
@@ -382,22 +384,39 @@ check("AI provider selection consent",
 
 # 49. Planning includes a separate milestone timeline.
 check("Planning milestone records",
-      'category == "Milestone"' in FEATURES
+      'category.hasPrefix("Milestone")' in FEATURES
       and "private var milestones: [CompassEntry]" in FEATURES
-      and 'Section("Milestones")' in FEATURES,
-      "Milestones are stored separately from tasks and goals and sorted by target date")
+      and 'Section("Milestones")' in FEATURES
+      and 'dateForMilestone($0) < dateForMilestone($1)' in FEATURES,
+      "Milestones are stored separately from tasks and goals and sorted by their target dates")
 
 # 50. Milestones support target dates and completion.
 check("Planning milestone completion",
       "private func dateForMilestone(_ entry: CompassEntry)" in FEATURES
       and 'Button("Add milestone")' in FEATURES
-      and "item.isComplete.toggle()" in FEATURES,
-      "Milestones have target dates and explicit completion controls")
+      and "item.isComplete.toggle()" in FEATURES
+      and "milestoneRequirement(item)" in FEATURES,
+      "Milestones have target dates, visible verification status and explicit completion controls")
 
 # 51. Milestones do not appear as ordinary tasks.
 check("Planning milestone separation",
-      '$0.category != "Milestone"' in FEATURES,
-      "Milestone records are excluded from the standard task list")
+      '!$0.category.hasPrefix("Milestone")' in FEATURES,
+      "Milestone records, including those with linked verification metadata, are excluded from the standard task list")
+
+check("Planning milestone task verification",
+      'Picker("Verification task", selection: $milestoneTaskID)' in FEATURES
+      and "CompassPlanningEngine.canVerifyMilestone(" in FEATURES
+      and "static func canVerifyMilestone(isComplete: Bool, requiredTaskComplete: Bool?)" in ADVANCED
+      and "testMilestoneVerificationRequiresLinkedTaskCompletion" in MEMORY_TESTS,
+      "A linked task must be complete before its milestone can be verified, with manual verification retained as an option")
+
+check("Money report navigation and month-end forecast",
+      "CompassMoneyReportView()" in FEATURES
+      and "private var monthForecast:" in MONEY_REPORT
+      and 'Section("Month-end forecast")' in MONEY_REPORT
+      and "Projected expenses" in MONEY_REPORT
+      and "Projected net" in MONEY_REPORT,
+      "The Money workspace opens its report and shows clearly labeled current-month income, expense and net projections")
 
 # 52. Health workspace stores editable daily targets locally.
 check("Health daily targets",
