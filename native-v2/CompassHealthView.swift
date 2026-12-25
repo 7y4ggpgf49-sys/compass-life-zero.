@@ -96,6 +96,7 @@ struct CompassHealthView: View {
     @State private var customGoalTitle = ""
     @State private var customGoalMetric = "Steps"
     @State private var customGoalTarget = "8000"
+    @State private var editingCustomGoal: CompassEntry?
 
     private var customGoals: [CompassEntry] {
         all.filter { $0.moduleID == "health" && $0.category == "HealthGoal" }
