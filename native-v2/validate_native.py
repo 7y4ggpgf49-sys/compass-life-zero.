@@ -130,13 +130,14 @@ check("Calendar permission gates",
       and "Button" in CALENDAR,
       "Calendar access is checked before reading and changing events")
 
-# Calendar edits re-check conflicts against the target calendar before saving.
+# Calendar edits re-check conflicts across all calendars before saving.
 check("Calendar edit conflict protection",
-      "sameCalendarEvents" in CALENDAR
+      "matchingEvents" in CALENDAR
+      and "calendars: nil" in CALENDAR
       and "CompassCalendarConflictDetector.overlaps(" in CALENDAR
       and "excluding: identifier" in CALENDAR
       and "matching event already exists" in CALENDAR,
-      "Event edits reject overlapping times and near-identical duplicate events")
+      "Event edits reject cross-calendar overlaps and near-identical duplicate events")
 
 # 14. Research capture rejects local/private address patterns and oversized responses.
 check("Research fetch boundaries",
