@@ -12,7 +12,9 @@ struct CompassPlanningView: View {
     @State private var priority = "Normal"
     @State private var recurrence = "Never"
     @State private var dependencyID = ""
+    @State private var goalTarget = "100"
     @State private var goalMode = false
+    @State private var editingGoal: CompassEntry?
     @State private var searchText = ""
     @State private var statusFilter = "Open"
     @State private var editingTask: CompassEntry?
@@ -68,6 +70,9 @@ struct CompassPlanningView: View {
                 }.pickerStyle(.segmented)
                 TextField(goalMode ? "Goal title" : "Task title", text: $title)
                 TextField("Notes or next action", text: $detail, axis: .vertical)
+                if goalMode {
+                    TextField("Goal target", text: $goalTarget).keyboardType(.decimalPad)
+                }
                 if !goalMode {
                     DatePicker("Due date", selection: $due, displayedComponents: .date)
                     Picker("Priority", selection: $priority) {
@@ -86,14 +91,23 @@ struct CompassPlanningView: View {
                     }
                 }
                 Button("Save \(goalMode ? "goal" : "task")") { add() }
-                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                              (goalMode && (parsedGoalTarget == nil || (parsedGoalTarget ?? 0) <= 0)))
             }
             Section("Goals") {
                 if goals.isEmpty { Text("No goals yet. Add one above.").foregroundStyle(.secondary) }
                 ForEach(goals) { entry in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(entry.title).font(.headline)
-                        if !entry.details.isEmpty { Text(entry.details).font(.caption).foregroundStyle(.secondary) }
+                        if let target = entry.amount, target > 0 {
+                            let progress = goalProgress(entry)
+                            ProgressView(value: min(1, max(0, progress / target)))
+                            Text("\(progress.formatted()) of \(target.formatted())")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        if !goalNotes(entry).isEmpty { Text(goalNotes(entry)).font(.caption).foregroundStyle(.secondary) }
+                        Button("Update progress") { editingGoal = entry }
+                            .font(.caption)
                     }
                     .swipeActions { Button("Delete", role: .destructive) { context.delete(entry) } }
                 }
@@ -152,8 +166,30 @@ struct CompassPlanningView: View {
                 CompassTaskEditor(entry: task, availableTasks: tasks)
             }
         }
+        .sheet(item: $editingGoal) { goal in
+            NavigationStack {
+                CompassGoalProgressEditor(entry: goal)
+            }
+        }
     }
 
+    private var parsedGoalTarget: Double? {
+        Double(goalTarget.replacingOccurrences(of: ",", with: ""))
+    }
+    private func goalProgress(_ entry: CompassEntry) -> Double {
+        for line in entry.details.components(separatedBy: .newlines) where line.hasPrefix("Progress: ") {
+            if let value = Double(line.replacingOccurrences(of: "Progress: ", with: "")), value.isFinite {
+                return max(0, value)
+            }
+        }
+        return 0
+    }
+    private func goalNotes(_ entry: CompassEntry) -> String {
+        entry.details.components(separatedBy: .newlines)
+            .filter { !$0.hasPrefix("Progress: ") && !$0.hasPrefix("Deadline: ") }
+            .joined(separator: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     private func taskDate(_ entry: CompassEntry) -> Date {
         let parts = entry.category.components(separatedBy: "|")
         guard parts.count >= 2, let date = ISO8601DateFormatter().date(from: parts[1]) else { return entry.createdAt }
@@ -196,8 +232,50 @@ struct CompassPlanningView: View {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
         let category = goalMode ? "Goal" : "Task|\(ISO8601DateFormatter().string(from: due))|\(recurrence)|\(priority)|\(dependencyID)"
-        context.insert(CompassEntry(moduleID: "planning", title: clean, details: detail, category: category))
-        title = ""; detail = ""; goalMode = false; recurrence = "Never"; priority = "Normal"; dependencyID = ""; due = .now
+        context.insert(CompassEntry(moduleID: "planning", title: clean, details: detail, category: category,
+                                    amount: goalMode ? parsedGoalTarget : nil))
+        title = ""; detail = ""; goalTarget = "100"; goalMode = false; recurrence = "Never"; priority = "Normal"; dependencyID = ""; due = .now
+    }
+}
+
+private struct CompassGoalProgressEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var entry: CompassEntry
+    @State private var progress = ""
+
+    var body: some View {
+        Form {
+            Section("Goal progress") {
+                LabeledContent("Target", value: (entry.amount ?? 0).formatted())
+                TextField("Current progress", text: $progress).keyboardType(.decimalPad)
+                if let value = Double(progress), value.isFinite, value >= 0, let target = entry.amount, target > 0 {
+                    ProgressView(value: min(1, value / target))
+                    Text("\(value.formatted()) of \(target.formatted())")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .navigationTitle("Update goal")
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { dismiss() }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    guard let value = Double(progress), value.isFinite, value >= 0, value < 1_000_000_000 else { return }
+                    let notes = entry.details.components(separatedBy: .newlines)
+                        .filter { !$0.hasPrefix("Progress: ") }
+                    entry.details = (["Progress: \(value)"] + notes).joined(separator: "\n")
+                    entry.updatedAt = .now
+                    dismiss()
+                }
+                .disabled(Double(progress) == nil || !(Double(progress)?.isFinite ?? false) || (Double(progress) ?? -1) < 0)
+            }
+        }
+        .onAppear {
+            let line = entry.details.components(separatedBy: .newlines).first { $0.hasPrefix("Progress: ") }
+            progress = line?.replacingOccurrences(of: "Progress: ", with: "") ?? "0"
+        }
     }
 }
 
