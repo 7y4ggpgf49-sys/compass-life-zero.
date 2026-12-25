@@ -169,6 +169,11 @@ struct CompassModuleView: View {
                     .foregroundStyle(.secondary)
             }
 
+            if module.id == "ai" {
+                NavigationLink { CompassAIView() } label: { Label("Open approved AI provider", systemImage: "sparkles") }
+                Text("OpenAI-compatible HTTPS provider. API key stored in Keychain. Every prompt requires separate approval.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             if module.id == "voice" {
                 NavigationLink { CompassVoiceView() } label: { Label("Open foreground voice tools", systemImage: "waveform") }
                 Text("Speech capture and spoken playback. Microphone and speech permissions are requested on use.")
