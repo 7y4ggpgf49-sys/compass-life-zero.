@@ -247,15 +247,14 @@ enum CompassScholarlySearchService {
     static func search(query: String, maximumResults: Int = 20,
                        session: URLSession = .shared) async throws -> [CompassScholarlyWork] {
         let clean = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty, clean.count <= 300,
-              let limit = min(maximumResults, 50) as Int?,
+        let resultLimit = min(maximumResults, 50)
+        guard !clean.isEmpty, clean.count <= 300, resultLimit > 0,
               var components = URLComponents(string: "https://api.crossref.org/works") else {
             throw CompassIntegrationError.invalidConfiguration
         }
         components.queryItems = [
             URLQueryItem(name: "query", value: clean),
-            URLQueryItem(name: "rows", value: String(max(1, min(maximumResults, 50)))
-            )
+            URLQueryItem(name: "rows", value: String(resultLimit))
         ]
         guard let url = components.url else { throw CompassIntegrationError.invalidConfiguration }
         var request = URLRequest(url: url)
@@ -272,7 +271,11 @@ enum CompassScholarlySearchService {
             let link = doi.flatMap { URL(string: "https://doi.org/\($0)") }
             let year = item.published?.dateParts?.first?.first
             return CompassScholarlyWork(id: doi ?? UUID().uuidString, title: title,
-                                        authors: (item.author ?? []).compactMap { author in\n                                            if let name = author.name, !name.isEmpty { return name }\n                                            let name = [author.given, author.family].compactMap { $0 }.joined(separator: " ")\n                                            return name.isEmpty ? nil : name\n                                        },
+                                        authors: (item.author ?? []).compactMap { author in
+                                            if let name = author.name, !name.isEmpty { return name }
+                                            let name = [author.given, author.family].compactMap { $0 }.joined(separator: " ")
+                                            return name.isEmpty ? nil : name
+                                        },
                                         publishedYear: year, doi: doi, landingPage: link,
                                         abstract: item.abstract.map { String($0.prefix(12000)) })
         }
