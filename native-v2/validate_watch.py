@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Static release gates for the Compass Apple Watch companion."""
 from pathlib import Path
-import plistlib
 import sys
 
 ROOT = Path(__file__).resolve().parent
 WATCH = ROOT / "CompassWatch"
 PROJECT = (ROOT / "project.yml").read_text()
+GENERATED_PROJECT_PATH = ROOT / "CompassNativeV2.xcodeproj" / "project.pbxproj"
+GENERATED_PROJECT = GENERATED_PROJECT_PATH.read_text() if GENERATED_PROJECT_PATH.exists() else ""
 WIDGET_INFO = (WATCH / "CompassWatchWidgets-Info.plist").read_text()
 APP = (WATCH / "CompassWatchApp.swift").read_text()
 INTENT = (WATCH / "CompassWatchQuickCaptureIntent.swift").read_text()
@@ -23,6 +24,9 @@ checks = [
         "Widget extension target",
         "CompassWatchWidgets:" in PROJECT
         and "CompassWatchWidgets-Info.plist" in PROJECT
+        and "CompassWatchWidgets" in GENERATED_PROJECT
+        and "com.apple.product-type.app-extension" in GENERATED_PROJECT
+        and "CompassWatchWidgets-Info.plist" in GENERATED_PROJECT
         and "NSExtensionPointIdentifier" in WIDGET_INFO
         and "com.apple.widgetkit-extension" in WIDGET_INFO,
     ),
@@ -46,5 +50,13 @@ checks = [
 failed = [name for name, passed in checks if not passed]
 for name, passed in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name}")
+    if name == "Widget extension target" and not passed:
+        print(f"  project.yml target: {'CompassWatchWidgets:' in PROJECT}")
+        print(f"  source plist path: {'CompassWatchWidgets-Info.plist' in PROJECT}")
+        print(f"  generated Xcode project exists: {GENERATED_PROJECT_PATH.exists()}")
+        print(f"  generated extension target: {'CompassWatchWidgets' in GENERATED_PROJECT}")
+        print(f"  generated app-extension product type: {'com.apple.product-type.app-extension' in GENERATED_PROJECT}")
+        print(f"  generated plist reference: {'CompassWatchWidgets-Info.plist' in GENERATED_PROJECT}")
+        print(f"  WidgetKit extension identifier: {'com.apple.widgetkit-extension' in WIDGET_INFO}")
 print(f"\n{len(checks) - len(failed)}/{len(checks)} Apple Watch checks passed.")
 sys.exit(1 if failed else 0)
