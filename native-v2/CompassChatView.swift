@@ -330,10 +330,14 @@ struct CompassChatView: View {
         request.shouldReportPartialResults = false
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
         return try await withCheckedThrowingContinuation { continuation in
+            var completed = false
             let task = recognizer.recognitionTask(with: request) { result, error in
+                guard !completed else { return }
                 if let error {
+                    completed = true
                     continuation.resume(throwing: error)
                 } else if let result, result.isFinal {
+                    completed = true
                     let text = result.bestTranscription.formattedString
                     if text.count <= 100_000 {
                         continuation.resume(returning: text)
