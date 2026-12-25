@@ -570,166 +570,214 @@ struct CompassMoneyView: View {
 
     var body: some View {
         List {
-            Section("Overview") {
-                Picker("Period", selection: $periodMode) {
-                    Text("All time").tag("All time")
-                    Text("This month").tag("This month")
-                }.pickerStyle(.segmented)
-                LabeledContent("Income", value: income.formatted(.currency(code: currency)))
-                LabeledContent("Expenses", value: expenses.formatted(.currency(code: currency)))
-                LabeledContent("Net", value: (income-expenses).formatted(.currency(code: currency)))
-                LabeledContent("Transactions", value: String(periodTransactions.count))
-                LabeledContent("Average expense", value: averageExpense.formatted(.currency(code: currency)))
-                LabeledContent("Largest expense", value: largestExpense.formatted(.currency(code: currency)))
-            }
-            Section("Bank connections") {
-                NavigationLink { CompassBankConnectionSetupView() } label: {
-                    Label("Connect Chime or another bank", systemImage: "building.columns")
-                }
-                Text("Bank authorization uses Plaid Link. Backend access credentials are stored in the iPhone Keychain.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            Section("Reports and reconciliation") {
-                NavigationLink {
-                    CompassMoneyReportView()
-                } label: {
-                    Label("Open financial report", systemImage: "chart.bar.doc.horizontal")
-                }
-                NavigationLink {
-                    CompassMoneyImportView()
-                } label: {
-                    Label("Import transactions from CSV", systemImage: "doc.badge.arrow.up")
-                }
-                NavigationLink {
-                    CompassMoneyReconciliationView()
-                } label: {
-                    Label("Review possible duplicate transactions", systemImage: "arrow.left.arrow.right")
-                }
-                Text("Import a Compass CSV export. Exact duplicate candidates are grouped for manual review. Bank connections and automatic account sync require a supported financial-data provider and separate credentials.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            Section("Add transaction") {
-                TextField("Description", text: $title)
-                TextField("Amount", text: $amount).keyboardType(.decimalPad)
-                TextField("Category", text: $category)
-                Picker("Type", selection: $isIncome) {
-                    Text("Expense").tag(false)
-                    Text("Income").tag(true)
-                }.pickerStyle(.segmented)
-                Button("Save transaction") { addTransaction() }
-                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedAmount == nil || (parsedAmount ?? 0) <= 0)
-            }
-
-            Section("Spending by category") {
-                if categoryTotals.isEmpty {
-                    Text("Add expenses to see category totals.")
-                        .foregroundStyle(.secondary)
-                } else {
-                    Chart(categoryTotals, id: \.category) { item in
-                        BarMark(
-                            x: .value("Spent", item.total),
-                            y: .value("Category", item.category)
-                        )
-                    }
-                    .frame(height: CGFloat(max(130, categoryTotals.count * 34)))
-                    ForEach(categoryTotals, id: \.category) { item in
-                        LabeledContent(item.category, value: item.total.formatted(.currency(code: currency)))
-                    }
-                }
-            }
-            Section("Six-month cash flow") {
-                Chart {
-                    ForEach(monthTotals, id: \.month) { item in
-                        BarMark(x: .value("Month", item.month, unit: .month), y: .value("Income", item.income))
-                            .foregroundStyle(.green.gradient)
-                            .position(by: .value("Type", "Income"))
-                        BarMark(x: .value("Month", item.month, unit: .month), y: .value("Expenses", item.expenses))
-                            .foregroundStyle(.orange.gradient)
-                            .position(by: .value("Type", "Expenses"))
-                    }
-                }
-                .frame(height: 190)
-                .chartLegend(position: .bottom)
-                Text("Based on transaction dates saved on this iPhone. Imported entries retain their original dates.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Monthly budget targets") {
-                TextField("Budget category", text: $budgetCategory)
-                TextField("Target amount", text: $budgetAmount).keyboardType(.decimalPad)
-                Button("Save budget target") { addBudget() }
-                    .disabled(budgetCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedBudget == nil || (parsedBudget ?? 0) <= 0)
-                ForEach(budgets) { budget in
-                    let spent = currentMonthTransactions.filter { $0.category == "Expense" && $0.details == "Category: \(budget.title)" }.compactMap(\.amount).reduce(0,+)
-                    let target = budget.amount ?? 0
-                    let remaining = target - spent
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack {
-                            Text(budget.title).font(.headline)
-                            Spacer()
-                            Text((budget.amount ?? 0).formatted(.currency(code: currency)))
-                        }
-                        ProgressView(value: target <= 0 ? 0 : min(1, spent / target))
-                        Text("Spent this month: \(spent.formatted(.currency(code: currency)))").font(.caption).foregroundStyle(.secondary)
-                        let forecast = spent / currentMonthElapsedDays * currentMonthTotalDays
-                        Text("Month-end pace: \(forecast.formatted(.currency(code: currency)))")
-                            .font(.caption).foregroundStyle(forecast > target ? .orange : .secondary)
-                        Text(remaining >= 0 ? "\(remaining.formatted(.currency(code: currency))) remaining" : "\((-remaining).formatted(.currency(code: currency))) over budget")
-                            .font(.caption).foregroundStyle(remaining >= 0 ? .secondary : .red)
-                    }
-                    .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([budget], from: context) } }
-                }
-            }
-            Section("Bills") {
-                ForEach(bills) { bill in
-                    HStack {
-                        Button {
-                            bill.isComplete.toggle()
-                            bill.updatedAt = .now
-                        } label: {
-                            Image(systemName: bill.isComplete ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(bill.isComplete ? .green : .secondary)
-                        }.buttonStyle(.plain)
-                        VStack(alignment: .leading) {
-                            Text(bill.title)
-                            Text(bill.details).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text((bill.amount ?? 0).formatted(.currency(code: currency)))
-                    }
-                    .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([bill], from: context) } }
-                }
-            }
-            Section("Transactions") {
-                TextField("Search transactions", text: $transactionSearch)
-                    .textInputAutocapitalization(.never)
-                Picker("Type", selection: $transactionFilter) {
-                    Text("All").tag("All")
-                    Text("Income").tag("Income")
-                    Text("Expenses").tag("Expense")
-                }.pickerStyle(.segmented)
-                Text("\(visibleTransactions.count) matching transactions")
-                    .font(.caption).foregroundStyle(.secondary)
-                ForEach(visibleTransactions) { row in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(row.title)
-                            Text(row.details).font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text((row.amount ?? 0).formatted(.currency(code: currency)))
-                            .foregroundStyle(row.category == "Income" ? .green : .primary)
-                    }
-                    .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([row], from: context) } }
-                }
-            }
-            Section {
-                Text("Local ledger only. No bank connection, account access, payment or transaction is performed. Budget targets carry forward each calendar month. Spending and the month-end pace estimate use transactions dated in the current month.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
+            overviewSection
+            bankConnectionsSection
+            reportsSection
+            addTransactionSection
+            categorySection
+            cashFlowSection
+            budgetSection
+            billsSection
+            transactionsSection
+            ledgerFooterSection
         }
         .navigationTitle("Money")
     }
 
+
+    private var overviewSection: some View {
+        Section("Overview") {
+        Picker("Period", selection: $periodMode) {
+        Text("All time").tag("All time")
+        Text("This month").tag("This month")
+        }.pickerStyle(.segmented)
+        LabeledContent("Income", value: income.formatted(.currency(code: currency)))
+        LabeledContent("Expenses", value: expenses.formatted(.currency(code: currency)))
+        LabeledContent("Net", value: (income-expenses).formatted(.currency(code: currency)))
+        LabeledContent("Transactions", value: String(periodTransactions.count))
+        LabeledContent("Average expense", value: averageExpense.formatted(.currency(code: currency)))
+        LabeledContent("Largest expense", value: largestExpense.formatted(.currency(code: currency)))
+        }
+    }
+
+
+    private var bankConnectionsSection: some View {
+        Section("Bank connections") {
+        NavigationLink { CompassBankConnectionSetupView() } label: {
+        Label("Connect Chime or another bank", systemImage: "building.columns")
+        }
+        Text("Bank authorization uses Plaid Link. Backend access credentials are stored in the iPhone Keychain.")
+        .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+
+    private var reportsSection: some View {
+        Section("Reports and reconciliation") {
+        NavigationLink {
+        CompassMoneyReportView()
+        } label: {
+        Label("Open financial report", systemImage: "chart.bar.doc.horizontal")
+        }
+        NavigationLink {
+        CompassMoneyImportView()
+        } label: {
+        Label("Import transactions from CSV", systemImage: "doc.badge.arrow.up")
+        }
+        NavigationLink {
+        CompassMoneyReconciliationView()
+        } label: {
+        Label("Review possible duplicate transactions", systemImage: "arrow.left.arrow.right")
+        }
+        Text("Import a Compass CSV export. Exact duplicate candidates are grouped for manual review. Bank connections and automatic account sync require a supported financial-data provider and separate credentials.")
+        .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+
+    private var addTransactionSection: some View {
+        Section("Add transaction") {
+        TextField("Description", text: $title)
+        TextField("Amount", text: $amount).keyboardType(.decimalPad)
+        TextField("Category", text: $category)
+        Picker("Type", selection: $isIncome) {
+        Text("Expense").tag(false)
+        Text("Income").tag(true)
+        }.pickerStyle(.segmented)
+        Button("Save transaction") { addTransaction() }
+        .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedAmount == nil || (parsedAmount ?? 0) <= 0)
+        }
+    }
+
+
+    private var categorySection: some View {
+        Section("Spending by category") {
+        if categoryTotals.isEmpty {
+        Text("Add expenses to see category totals.")
+        .foregroundStyle(.secondary)
+        } else {
+        Chart(categoryTotals, id: \.category) { item in
+        BarMark(
+        x: .value("Spent", item.total),
+        y: .value("Category", item.category)
+        )
+        }
+        .frame(height: CGFloat(max(130, categoryTotals.count * 34)))
+        ForEach(categoryTotals, id: \.category) { item in
+        LabeledContent(item.category, value: item.total.formatted(.currency(code: currency)))
+        }
+        }
+        }
+    }
+
+
+    private var cashFlowSection: some View {
+        Section("Six-month cash flow") {
+        Chart {
+        ForEach(monthTotals, id: \.month) { item in
+        BarMark(x: .value("Month", item.month, unit: .month), y: .value("Income", item.income))
+        .foregroundStyle(.green.gradient)
+        .position(by: .value("Type", "Income"))
+        BarMark(x: .value("Month", item.month, unit: .month), y: .value("Expenses", item.expenses))
+        .foregroundStyle(.orange.gradient)
+        .position(by: .value("Type", "Expenses"))
+        }
+        }
+        .frame(height: 190)
+        .chartLegend(position: .bottom)
+        Text("Based on transaction dates saved on this iPhone. Imported entries retain their original dates.")
+        .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+
+    private var budgetSection: some View {
+        Section("Monthly budget targets") {
+        TextField("Budget category", text: $budgetCategory)
+        TextField("Target amount", text: $budgetAmount).keyboardType(.decimalPad)
+        Button("Save budget target") { addBudget() }
+        .disabled(budgetCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parsedBudget == nil || (parsedBudget ?? 0) <= 0)
+        ForEach(budgets) { budget in
+        let spent = currentMonthTransactions.filter { $0.category == "Expense" && $0.details == "Category: \(budget.title)" }.compactMap(\.amount).reduce(0,+)
+        let target = budget.amount ?? 0
+        let remaining = target - spent
+        VStack(alignment: .leading, spacing: 5) {
+        HStack {
+        Text(budget.title).font(.headline)
+        Spacer()
+        Text((budget.amount ?? 0).formatted(.currency(code: currency)))
+        }
+        ProgressView(value: target <= 0 ? 0 : min(1, spent / target))
+        Text("Spent this month: \(spent.formatted(.currency(code: currency)))").font(.caption).foregroundStyle(.secondary)
+        let forecast = spent / currentMonthElapsedDays * currentMonthTotalDays
+        Text("Month-end pace: \(forecast.formatted(.currency(code: currency)))")
+        .font(.caption).foregroundStyle(forecast > target ? .orange : .secondary)
+        Text(remaining >= 0 ? "\(remaining.formatted(.currency(code: currency))) remaining" : "\((-remaining).formatted(.currency(code: currency))) over budget")
+        .font(.caption).foregroundStyle(remaining >= 0 ? .secondary : .red)
+        }
+        .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([budget], from: context) } }
+        }
+        }
+    }
+
+
+    private var billsSection: some View {
+        Section("Bills") {
+        ForEach(bills) { bill in
+        HStack {
+        Button {
+        bill.isComplete.toggle()
+        bill.updatedAt = .now
+        } label: {
+        Image(systemName: bill.isComplete ? "checkmark.circle.fill" : "circle")
+        .foregroundStyle(bill.isComplete ? .green : .secondary)
+        }.buttonStyle(.plain)
+        VStack(alignment: .leading) {
+        Text(bill.title)
+        Text(bill.details).font(.caption).foregroundStyle(.secondary)
+        }
+        Spacer()
+        Text((bill.amount ?? 0).formatted(.currency(code: currency)))
+        }
+        .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([bill], from: context) } }
+        }
+        }
+    }
+
+
+    private var transactionsSection: some View {
+        Section("Transactions") {
+        TextField("Search transactions", text: $transactionSearch)
+        .textInputAutocapitalization(.never)
+        Picker("Type", selection: $transactionFilter) {
+        Text("All").tag("All")
+        Text("Income").tag("Income")
+        Text("Expenses").tag("Expense")
+        }.pickerStyle(.segmented)
+        Text("\(visibleTransactions.count) matching transactions")
+        .font(.caption).foregroundStyle(.secondary)
+        ForEach(visibleTransactions) { row in
+        HStack {
+        VStack(alignment: .leading) {
+        Text(row.title)
+        Text(row.details).font(.caption).foregroundStyle(.secondary)
+        }
+        Spacer()
+        Text((row.amount ?? 0).formatted(.currency(code: currency)))
+        .foregroundStyle(row.category == "Income" ? .green : .primary)
+        }
+        .swipeActions { Button("Delete", role: .destructive) { try? CompassDeletionService.delete([row], from: context) } }
+        }
+        }
+    }
+
+
+    private var ledgerFooterSection: some View {
+        Section {
+        Text("Local ledger only. No bank connection, account access, payment or transaction is performed. Budget targets carry forward each calendar month. Spending and the month-end pace estimate use transactions dated in the current month.")
+        .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
     private var parsedAmount: Double? { Double(amount.replacingOccurrences(of: ",", with: "")) }
     private var parsedBudget: Double? { Double(budgetAmount.replacingOccurrences(of: ",", with: "")) }
     private func addTransaction() {
