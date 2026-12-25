@@ -123,6 +123,12 @@ struct CompassPlanningView: View {
                             Text(item.title).strikethrough(item.isComplete)
                             Text(dateForMilestone(item).formatted(date: .abbreviated, time: .omitted))
                                 .font(.caption).foregroundStyle(.secondary)
+                            Text(CompassPlanningEngine.milestoneState(
+                                target: dateForMilestone(item), completed: item.isComplete
+                            ))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(item.isComplete ? .green :
+                                (CompassPlanningEngine.milestoneState(target: dateForMilestone(item), completed: false) == "Overdue" ? .red : .secondary))
                         }
                     }
                     .swipeActions {
