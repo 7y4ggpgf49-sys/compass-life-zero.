@@ -236,6 +236,38 @@ struct CompassNativeNotesView: View {
     @State private var showExpired = false
     @State private var confirmExpiredCleanup = false
 
+    private func relevanceScore(for note: CompassPrivateNote, terms: [String], embedding: NLEmbedding?) -> Double {
+        let combinedText = note.text + " " + note.category + " " + note.revisionHistory.joined(separator: " ")
+        let haystack = combinedText.lowercased()
+        let tokenizedTerms = haystack.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        let noteTerms = Set(tokenizedTerms.prefix(100))
+        var score = 0.0
+
+        for term in terms {
+            let occurrenceCount = haystack.components(separatedBy: term).count - 1
+            if haystack == term {
+                score += 12
+            } else if haystack.contains(term) {
+                score += 4
+            }
+            score += Double(min(max(occurrenceCount - 1, 0), 4))
+
+            guard let embedding, embedding.vector(for: term) != nil else { continue }
+            var nearestDistance: Double?
+            for candidate in noteTerms where candidate != term {
+                guard embedding.vector(for: candidate) != nil else { continue }
+                let distance = embedding.distance(between: term, and: candidate)
+                if nearestDistance == nil || distance < nearestDistance! {
+                    nearestDistance = distance
+                }
+            }
+            if let nearestDistance, nearestDistance < 1.0 {
+                score += max(0, 2.0 - nearestDistance)
+            }
+        }
+        return score
+    }
+
     private var filteredNotes: [CompassPrivateNote] {
         let now = Date.now
         let visible = vault.notes.filter { note in
@@ -245,33 +277,17 @@ struct CompassNativeNotesView: View {
         guard !query.isEmpty else { return visible.sorted { $0.updated > $1.updated } }
         let terms = query.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
         guard !terms.isEmpty else { return visible.sorted { $0.updated > $1.updated } }
+
         let embedding = NLEmbedding.wordEmbedding(for: .english)
-        return visible.map { note -> (CompassPrivateNote, Double) in
-            let haystack = (note.text + " " + note.category + " " + note.revisionHistory.joined(separator: " ")).lowercased()
-            let noteTerms = Array(Set(haystack.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init))).prefix(100)
-            var score = 0.0
-            for term in terms {
-                let occurrences = haystack.components(separatedBy: term).count - 1
-                if haystack == term { score += 12 }
-                else if haystack.contains(term) { score += 4 }
-                score += Double(min(max(occurrences - 1, 0), 4))
-                if let embedding, embedding.vector(for: term) != nil {
-                    let nearest = noteTerms.compactMap { candidate -> Double? in
-                        guard candidate != term, embedding.vector(for: candidate) != nil else { return nil }
-                        return embedding.distance(between: term, and: candidate)
-                    }.min()
-                    if let nearest, nearest < 1.0 {
-                        score += max(0, 2.0 - nearest)
-                    }
-                }
+        let ranked: [(note: CompassPrivateNote, score: Double)] = visible.map { note in
+            (note: note, score: relevanceScore(for: note, terms: terms, embedding: embedding))
+        }
+        return ranked
+            .filter { $0.score > 0 }
+            .sorted { lhs, rhs in
+                lhs.score == rhs.score ? lhs.note.updated > rhs.note.updated : lhs.score > rhs.score
             }
-            return (note, score)
-        }
-        .filter { $0.1 > 0 }
-        .sorted { lhs, rhs in
-            lhs.1 == rhs.1 ? lhs.0.updated > rhs.0.updated : lhs.1 > rhs.1
-        }
-        .map { $0.0 }
+            .map { $0.note }
     }
 
     private var expiredCount: Int {
