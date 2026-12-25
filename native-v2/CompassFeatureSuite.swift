@@ -467,7 +467,7 @@ private struct MissionExecutionCard: View {
         var updated = steps
         let current = updated[index]
         if current.hasPrefix("[x] ") {
-            updated[index] = "[ ] " + current.dropFirst(4)
+            updated[index] = "[ ] " + String(current.dropFirst(4))
         } else {
             updated[index] = "[x] " + current.replacingOccurrences(of: "[ ] ", with: "")
         }
