@@ -11,13 +11,19 @@ enum CompassAIKeychain {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
-            kSecAttrAccount as String: account
+            kSecAttrAccount as String: account,
+            kSecAttrSynchronizable as String: kCFBooleanFalse as Any
         ]
-        let update = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        let updateAttributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        ]
+        let update = SecItemUpdate(query as CFDictionary, updateAttributes as CFDictionary)
         if update == errSecItemNotFound {
             var add = query
             add[kSecValueData as String] = data
             add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            add[kSecAttrSynchronizable as String] = kCFBooleanFalse as Any
             let status = SecItemAdd(add as CFDictionary, nil)
             guard status == errSecSuccess else { throw KeyError.unavailable }
         } else if update != errSecSuccess {
@@ -217,9 +223,7 @@ final class CompassAIClient: ObservableObject {
     }
     private static func endpointURL(_ value: String) -> URL? {
         guard let components = URLComponents(string: value.trimmingCharacters(in: .whitespacesAndNewlines)),
-              components.scheme?.lowercased() == "https",
-              components.host != nil,
-              components.user == nil, components.password == nil,
+              CompassNetworkPolicy.isAllowedHTTPSURL(components),
               components.query == nil, components.fragment == nil,
               let url = components.url else { return nil }
         let base = url.absoluteString.hasSuffix("/") ? String(url.absoluteString.dropLast()) : url.absoluteString
