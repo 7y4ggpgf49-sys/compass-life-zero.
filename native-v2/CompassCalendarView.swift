@@ -94,6 +94,7 @@ final class CompassCalendarReader: ObservableObject {
             status = "Time conflict: overlaps with \(conflicts.count) existing event(s). Choose another time."
             return false
         }
+        let event = EKEvent(eventStore: store)
         event.title = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
         event.startDate = start
         event.endDate = end
