@@ -274,7 +274,7 @@ struct CompassStudioView: View {
             Text("This clears only the unsaved editor contents.")
         }
         .fileImporter(isPresented: $importing,
-                      allowedContentTypes: [.plainText, .rtf,
+                      allowedContentTypes: [.plainText, UTType.rtf,
                                             UTType(filenameExtension: "docx") ?? .data,
                                             UTType(filenameExtension: "xlsx") ?? .data],
                       allowsMultipleSelection: false) { result in
