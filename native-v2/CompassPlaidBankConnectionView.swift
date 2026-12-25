@@ -268,7 +268,7 @@ struct CompassPlaidBankConnectionView: View {
                 onSuccess: { success in
                     Task { @MainActor in
                         await finishLink(publicToken: success.publicToken,
-                                         institutionName: success.metadata.institution?.name)
+                                         institutionName: success.metadata.institution.name)
                     }
                 },
                 onExit: { exit in
