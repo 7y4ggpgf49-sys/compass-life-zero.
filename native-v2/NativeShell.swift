@@ -176,6 +176,7 @@ struct CompassModuleView: View {
     @AppStorage("compass.native.showSensitivePreviews") private var showSensitivePreviews = false
     @AppStorage("compass.native.confirmDestructive") private var confirmDestructive = true
     @State private var pendingDelete: CompassEntry?
+    @State private var deletionStatus = ""
     @Environment(\.modelContext) private var modelContext
     @Query private var allEntries: [CompassEntry]
     @State private var showingComposer = false
