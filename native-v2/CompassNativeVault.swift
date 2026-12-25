@@ -155,8 +155,23 @@ struct CompassNativeNotesView: View {
     @State private var searchText = ""
     private var filteredNotes: [CompassPrivateNote] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return vault.notes }
-        return vault.notes.filter { $0.text.localizedCaseInsensitiveContains(query) }
+        guard !query.isEmpty else { return vault.notes.sorted { $0.created > $1.created } }
+        let terms = query.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        return vault.notes.map { note -> (CompassPrivateNote, Int) in
+            let haystack = note.text.lowercased()
+            let score = terms.reduce(into: 0) { total, term in
+                if haystack == term { total += 8 }
+                else if haystack.contains(term) { total += 3 }
+                let occurrences = haystack.components(separatedBy: term).count - 1
+                total += min(max(occurrences - 1, 0), 4)
+            }
+            return (note, score)
+        }
+        .filter { $0.1 > 0 }
+        .sorted { lhs, rhs in
+            lhs.1 == rhs.1 ? lhs.0.created > rhs.0.created : lhs.1 > rhs.1
+        }
+        .map(\\.0)
     }
     var body: some View {
         Section("Native encrypted notes") {
