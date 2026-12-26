@@ -1,5 +1,7 @@
 import Foundation
 import Combine
+import CryptoKit
+import SwiftData
 import SwiftUI
 import Security
 import EventKit
@@ -48,6 +50,34 @@ enum CompassKeychain {
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ] as CFDictionary)
+    }
+
+    static func saveRecoveryKey(_ value: String) throws {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: "native-vault-recovery-key"
+        ]
+        SecItemDelete(query as CFDictionary)
+        var insert = query
+        insert[kSecValueData as String] = Data(value.utf8)
+        insert[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        let status = SecItemAdd(insert as CFDictionary, nil)
+        guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+    }
+
+    static func readRecoveryKey() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: "native-vault-recovery-key",
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 }
 
@@ -409,5 +439,202 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
 
     func sessionReachabilityDidChange(_ session: WCSession) {
         Task { @MainActor in isReachable = session.isReachable }
+    }
+}
+
+
+private struct NativeTaskRecord: Codable {
+    var id: UUID
+    var title: String
+    var dueDate: Date
+    var isComplete: Bool
+    var createdAt: Date
+    var updatedAt: Date
+}
+
+private struct NativeGoalRecord: Codable {
+    var id: UUID
+    var title: String
+    var detail: String
+    var isComplete: Bool
+    var createdAt: Date
+    var updatedAt: Date
+}
+
+private struct NativeMemoryRecord: Codable {
+    var id: UUID
+    var title: String
+    var content: String
+    var createdAt: Date
+    var updatedAt: Date
+}
+
+private struct NativeVaultSnapshot: Codable {
+    var version: Int
+    var exportedAt: Date
+    var tasks: [NativeTaskRecord]
+    var goals: [NativeGoalRecord]
+    var memories: [NativeMemoryRecord]
+}
+
+private struct NativeVaultEnvelope: Codable {
+    var version: Int
+    var combined: String
+}
+
+private struct NativeVaultRemote: Decodable {
+    var revision: Int
+    var envelope: NativeVaultEnvelope?
+}
+
+@MainActor
+final class CompassNativeVaultSync: ObservableObject {
+    @Published private(set) var message = "Encrypted sync not configured"
+    @Published private(set) var recoveryKeyForDisplay: String?
+    @Published private(set) var syncing = false
+
+    private let aad = Data("Compass native vault v1".utf8)
+
+    func createRecoveryKey() throws -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+        let key = Data(bytes).base64EncodedString()
+        try CompassKeychain.saveRecoveryKey(key)
+        recoveryKeyForDisplay = key
+        message = "Recovery key created. Save a copy outside this iPhone."
+        return key
+    }
+
+    func importRecoveryKey(_ value: String) throws {
+        guard let data = Data(base64Encoded: value.trimmingCharacters(in: .whitespacesAndNewlines)), data.count == 32 else {
+            throw NSError(domain: "CompassVault", code: 1, userInfo: [NSLocalizedDescriptionKey: "Recovery key must be a valid 32-byte Base64 key."])
+        }
+        try CompassKeychain.saveRecoveryKey(data.base64EncodedString())
+        recoveryKeyForDisplay = nil
+        message = "Recovery key saved securely."
+    }
+
+    func sync(context: ModelContext, backend: CompassBackend) async throws {
+        guard !syncing else { return }
+        guard backend.isConfigured else { throw NSError(domain: "CompassVault", code: 2, userInfo: [NSLocalizedDescriptionKey: "Connect the private backend first."]) }
+        guard let keyString = CompassKeychain.readRecoveryKey(),
+              let keyData = Data(base64Encoded: keyString), keyData.count == 32 else {
+            throw NSError(domain: "CompassVault", code: 3, userInfo: [NSLocalizedDescriptionKey: "Create or import your cloud recovery key first."])
+        }
+        syncing = true
+        defer { syncing = false }
+        let key = SymmetricKey(data: keyData)
+        let tasks = try context.fetch(FetchDescriptor<CompassTask>()).map {
+            NativeTaskRecord(id: $0.id, title: $0.title, dueDate: $0.dueDate, isComplete: $0.isComplete, createdAt: $0.createdAt, updatedAt: $0.updatedAt)
+        }
+        let goals = try context.fetch(FetchDescriptor<CompassGoal>()).map {
+            NativeGoalRecord(id: $0.id, title: $0.title, detail: $0.detail, isComplete: $0.isComplete, createdAt: $0.createdAt, updatedAt: $0.updatedAt)
+        }
+        let memories = try context.fetch(FetchDescriptor<CompassMemory>()).map {
+            NativeMemoryRecord(id: $0.id, title: $0.title, content: $0.content, createdAt: $0.createdAt, updatedAt: $0.updatedAt)
+        }
+        let local = NativeVaultSnapshot(version: 1, exportedAt: .now, tasks: tasks, goals: goals, memories: memories)
+        let remote: NativeVaultRemote = try await backend.post("/native-vault/read")
+        var merged = local
+        if let envelope = remote.envelope {
+            guard envelope.version == 1, let combined = Data(base64Encoded: envelope.combined) else {
+                throw NSError(domain: "CompassVault", code: 4, userInfo: [NSLocalizedDescriptionKey: "Cloud snapshot format is invalid."])
+            }
+            let box = try AES.GCM.SealedBox(combined: combined)
+            let clear = try AES.GCM.open(box, using: key, authenticating: aad)
+            let remoteSnapshot = try JSONDecoder.compassVault.decode(NativeVaultSnapshot.self, from: clear)
+            guard remoteSnapshot.version == 1,
+                  remoteSnapshot.tasks.count <= 50000,
+                  remoteSnapshot.goals.count <= 50000,
+                  remoteSnapshot.memories.count <= 50000 else {
+                throw NSError(domain: "CompassVault", code: 5, userInfo: [NSLocalizedDescriptionKey: "Cloud snapshot failed validation."])
+            }
+            merged = merge(local, remoteSnapshot)
+            try apply(merged, context: context)
+        }
+        let encoder = JSONEncoder.compassVault
+        let clear = try encoder.encode(merged)
+        let sealed = try AES.GCM.seal(clear, using: key, authenticating: aad)
+        guard let combined = sealed.combined else { throw NSError(domain: "CompassVault", code: 6) }
+        let envelopeOut: [String: Any] = ["version": 1, "combined": combined.base64EncodedString()]
+        let result: NativeVaultWriteResult = try await backend.post("/native-vault/write", body: ["expected": remote.revision, "envelope": envelopeOut])
+        message = "Encrypted sync complete. Cloud revision \(result.revision)."
+    }
+
+    private func merge(_ local: NativeVaultSnapshot, _ remote: NativeVaultSnapshot) -> NativeVaultSnapshot {
+        func merged<T>(_ lhs: [T], _ rhs: [T], id: (T) -> UUID, updated: (T) -> Date) -> [T] {
+            var records = Dictionary(uniqueKeysWithValues: lhs.map { (id($0), $0) })
+            for item in rhs {
+                let key = id(item)
+                if let current = records[key] {
+                    if updated(item) > updated(current) { records[key] = item }
+                } else { records[key] = item }
+            }
+            return records.values.sorted { updated($0) < updated($1) }
+        }
+        return NativeVaultSnapshot(
+            version: 1,
+            exportedAt: .now,
+            tasks: merged(local.tasks, remote.tasks, id: { $0.id }, updated: { $0.updatedAt }),
+            goals: merged(local.goals, remote.goals, id: { $0.id }, updated: { $0.updatedAt }),
+            memories: merged(local.memories, remote.memories, id: { $0.id }, updated: { $0.updatedAt })
+        )
+    }
+
+    private func apply(_ snapshot: NativeVaultSnapshot, context: ModelContext) throws {
+        let existingTasks = Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<CompassTask>()).map { ($0.id, $0) })
+        for record in snapshot.tasks {
+            if let current = existingTasks[record.id] {
+                if record.updatedAt > current.updatedAt {
+                    current.title = record.title; current.dueDate = record.dueDate
+                    current.isComplete = record.isComplete; current.updatedAt = record.updatedAt
+                }
+            } else {
+                context.insert(CompassTask(id: record.id, title: record.title, dueDate: record.dueDate, isComplete: record.isComplete, createdAt: record.createdAt, updatedAt: record.updatedAt))
+            }
+        }
+        let existingGoals = Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<CompassGoal>()).map { ($0.id, $0) })
+        for record in snapshot.goals {
+            if let current = existingGoals[record.id] {
+                if record.updatedAt > current.updatedAt {
+                    current.title = record.title; current.detail = record.detail
+                    current.isComplete = record.isComplete; current.updatedAt = record.updatedAt
+                }
+            } else {
+                context.insert(CompassGoal(id: record.id, title: record.title, detail: record.detail, isComplete: record.isComplete, createdAt: record.createdAt, updatedAt: record.updatedAt))
+            }
+        }
+        let existingMemories = Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<CompassMemory>()).map { ($0.id, $0) })
+        for record in snapshot.memories {
+            if let current = existingMemories[record.id] {
+                if record.updatedAt > current.updatedAt {
+                    current.title = record.title; current.content = record.content; current.updatedAt = record.updatedAt
+                }
+            } else {
+                context.insert(CompassMemory(id: record.id, title: record.title, content: record.content, createdAt: record.createdAt, updatedAt: record.updatedAt))
+            }
+        }
+        try context.save()
+    }
+}
+
+private struct NativeVaultWriteResult: Decodable {
+    var revision: Int
+}
+
+private extension JSONEncoder {
+    static var compassVault: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }
+}
+
+private extension JSONDecoder {
+    static var compassVault: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
     }
 }
