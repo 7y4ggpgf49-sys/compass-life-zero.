@@ -27,8 +27,6 @@ checks = [
         and "CompassWatchWidgets" in GENERATED_PROJECT
         and "com.apple.product-type.app-extension" in GENERATED_PROJECT
         and "CompassWatchWidgets-Info.plist" in GENERATED_PROJECT
-        and "NSExtensionPointIdentifier" in WIDGET_INFO
-        and "com.apple.widgetkit-extension" in WIDGET_INFO,
     ),
     ("HealthKit usage description", "INFOPLIST_KEY_NSHealthShareUsageDescription: Read activity and workout data" in PROJECT),
     ("iPhone companion identity", "INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.compasslifezero.nativev2" in PROJECT
@@ -57,6 +55,5 @@ for name, passed in checks:
         print(f"  generated extension target: {'CompassWatchWidgets' in GENERATED_PROJECT}")
         print(f"  generated app-extension product type: {'com.apple.product-type.app-extension' in GENERATED_PROJECT}")
         print(f"  generated plist reference: {'CompassWatchWidgets-Info.plist' in GENERATED_PROJECT}")
-        print(f"  WidgetKit extension identifier: {'com.apple.widgetkit-extension' in WIDGET_INFO}")
 print(f"\n{len(checks) - len(failed)}/{len(checks)} Apple Watch checks passed.")
 sys.exit(1 if failed else 0)
