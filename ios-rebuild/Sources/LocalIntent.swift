@@ -13,12 +13,16 @@ enum AgendaPeriod: String {
 
 enum LocalIntent: Equatable {
     case tasks([String],Bool), goal(String), memory(String), today, help, online
+    case recall(String)
     case agenda(AgendaPeriod), reminders(AgendaPeriod)
 
     static func parse(_ input: String) -> LocalIntent {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = text.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".?!"))
         if ["my day","today","morning briefing","show my tasks"].contains(lower) { return .today }
+        for prefix in ["what do you remember about", "search memory", "recall", "what do you know about"] where lower == prefix || lower.hasPrefix(prefix + " ") {
+            return .recall(String(lower.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces))
+        }
         let prefixes = ["create tasks for tomorrow","add task for tomorrow","create task for tomorrow","add task","create task","create tasks","new task","add goal","create goal","remember"]
         for prefix in prefixes where lower == prefix || lower.hasPrefix(prefix + " ") || lower.hasPrefix(prefix + ":") {
             let body = String(text.dropFirst(prefix.count)).trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ":")))

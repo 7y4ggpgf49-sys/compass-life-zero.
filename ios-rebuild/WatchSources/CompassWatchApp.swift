@@ -15,8 +15,8 @@ struct CompassWatchApp: App {
 
 @MainActor
 final class WatchDataBridge: NSObject, ObservableObject, WCSessionDelegate {
-    @Published var openTasks = 0
-    @Published var goals = 0
+    @Published var openTasks: Int?
+    @Published var goals: Int?
     @Published var status = "Waiting for iPhone"
 
     override init() {
@@ -29,17 +29,44 @@ final class WatchDataBridge: NSObject, ObservableObject, WCSessionDelegate {
         WCSession.default.activate()
     }
 
+    private var updatedAt: Double?
+
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        receive(applicationContext)
+    }
+
+    // Accept the original iPhone transport until a timestamped snapshot arrives.
     nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        receive(message)
+    }
+
+    private nonisolated func receive(_ message: [String: Any]) {
+        guard let tasks = message["openTasks"] as? Int, let goals = message["goals"] as? Int,
+              tasks >= 0, goals >= 0 else { return }
+        let stamp = message["updatedAt"] as? Double
         Task { @MainActor [weak self] in
-            self?.openTasks = message["openTasks"] as? Int ?? self?.openTasks ?? 0
-            self?.goals = message["goals"] as? Int ?? self?.goals ?? 0
-            self?.status = "Updated from Compass"
+            guard let self else { return }
+            if let previous = self.updatedAt, (stamp ?? 0) < previous { return }
+            self.openTasks = tasks
+            self.goals = goals
+            self.updatedAt = stamp
+            if let stamp {
+                self.status = "As of " + Date(timeIntervalSince1970: stamp).formatted()
+                do { try WCSession.default.updateApplicationContext(["receivedAt": stamp]) }
+                catch { self.status += " · Receipt pending" }
+            } else {
+                self.status = "Updated from Compass"
+            }
         }
     }
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        Task { @MainActor [weak self] in
-            self?.status = error?.localizedDescription ?? "Connected to Compass"
+        if activationState == .activated {
+            // WatchConnectivity retains this context between app launches.
+            receive(session.receivedApplicationContext)
+        } else {
+            let reason = error?.localizedDescription ?? "Waiting for iPhone"
+            Task { @MainActor [weak self] in self?.status = reason }
         }
     }
 }
@@ -65,11 +92,11 @@ struct WatchHomeView: View {
         .padding(.horizontal, 5)
     }
 
-    private func metric(_ title: String, value: Int, symbol: String) -> some View {
+    private func metric(_ title: String, value: Int?, symbol: String) -> some View {
         VStack(spacing: 3) {
             Image(systemName: symbol)
                 .foregroundStyle(Color(red: 0.82, green: 0.68, blue: 0.39))
-            Text("\(value)").font(.title2.weight(.semibold))
+            Text(value.map { $0.formatted() } ?? "—").font(.title2.weight(.semibold))
             Text(title).font(.system(size: 8, weight: .medium))
         }
         .frame(maxWidth: .infinity)

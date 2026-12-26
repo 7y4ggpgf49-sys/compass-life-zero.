@@ -469,44 +469,100 @@ final class CompassNotifications: ObservableObject {
 
 @MainActor
 final class CompassHealth: ObservableObject {
-    @Published private(set) var steps: Double?
-    @Published private(set) var activeCalories: Double?
-    @Published private(set) var exerciseMinutes: Double?
+    struct Reading: Identifiable {
+        let id: String
+        let value: String
+    }
+
+    @Published private(set) var readings: [Reading] = []
+    @Published private(set) var loading = false
     @Published private(set) var message = "Health access not requested"
     private let store = HKHealthStore()
 
-    var available: Bool { HKHealthStore.isHealthDataAvailable() }
-
     func requestAndLoad() async {
-        guard available else { message = "Apple Health is unavailable on this device"; return }
-        let types: Set<HKObjectType> = [
-            HKObjectType.quantityType(forIdentifier: .stepCount)!,
-            HKObjectType.quantityType(forIdentifier: .activeEnergyBurned)!,
-            HKObjectType.quantityType(forIdentifier: .appleExerciseTime)!
+        guard !loading else { return }
+        readings = []
+        guard HKHealthStore.isHealthDataAvailable() else { message = "Apple Health is unavailable on this device"; return }
+        loading = true
+        defer { loading = false }
+        let measures: [(HKQuantityTypeIdentifier, String, HKUnit, String)] = [
+            (.stepCount, "Steps", .count(), ""),
+            (.activeEnergyBurned, "Active energy", .kilocalorie(), " kcal"),
+            (.appleExerciseTime, "Exercise", .minute(), " min"),
+            (.distanceWalkingRunning, "Walking and running", .meter(), " m"),
+            (.dietaryWater, "Water", .literUnit(with: .milli), " mL"),
+            (.dietaryEnergyConsumed, "Food energy", .kilocalorie(), " kcal"),
+            (.dietaryProtein, "Protein", .gram(), " g"),
+            (.heartRate, "Latest heart rate", HKUnit.count().unitDivided(by: .minute()), " bpm"),
+            (.bodyMass, "Latest weight", .gramUnit(with: .kilo), " kg")
         ]
+        var types: Set<HKObjectType> = [HKObjectType.workoutType()]
+        for (identifier, _, _, _) in measures {
+            if let type = HKObjectType.quantityType(forIdentifier: identifier) { types.insert(type) }
+        }
+        if let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { types.insert(sleep) }
         do {
             try await store.requestAuthorization(toShare: [], read: types)
-            async let s = sum(.stepCount, unit: .count())
-            async let c = sum(.activeEnergyBurned, unit: .kilocalorie())
-            async let e = sum(.appleExerciseTime, unit: .minute())
-            let (stepValue, calorieValue, exerciseValue) = try await (s, c, e)
-            steps = stepValue
-            activeCalories = calorieValue
-            exerciseMinutes = exerciseValue
-            message = "Read-only Apple Health summary"
-        } catch {
-            message = error.localizedDescription
+        } catch { message = error.localizedDescription; return }
+        let now = Date()
+        let start = Calendar.current.startOfDay(for: now)
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: now)
+        var failures: [String] = []
+        for (identifier, label, unit, suffix) in measures {
+            guard let type = HKObjectType.quantityType(forIdentifier: identifier) else { continue }
+            do {
+                var text = "Unavailable"
+                if identifier == .heartRate || identifier == .bodyMass {
+                    let filter = HKQuery.predicateForSamples(withStart: nil, end: now, options: .strictEndDate)
+                    if let sample = try await samples(type, filter, limit: 1).first as? HKQuantitySample {
+                        let number = sample.quantity.doubleValue(for: unit).formatted(.number.precision(.fractionLength(0...1)))
+                        text = number + suffix + " · " + sample.endDate.formatted()
+                    }
+                } else if let value = try await sum(type, predicate, unit) {
+                    text = value.formatted(.number.precision(.fractionLength(0...1))) + suffix
+                }
+                readings.append(Reading(id: label, value: text))
+            } catch { failures.append(label) }
+        }
+        do {
+            let workouts = try await samples(HKObjectType.workoutType(), predicate)
+            readings.append(Reading(id: "Workouts overlapping today", value: workouts.isEmpty ? "Unavailable" : workouts.count.formatted()))
+        } catch { failures.append("Workouts") }
+        if let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) {
+            do {
+                let values = try await samples(sleep, predicate).compactMap { $0 as? HKCategorySample }
+                let stages: [HKCategoryValueSleepAnalysis] = [.asleepUnspecified, .asleepCore, .asleepDeep, .asleepREM]
+                let asleep = stages.map { $0.rawValue }
+                // Watch and phone sources may report overlapping periods. Count each minute once.
+                var end = start
+                var duration: TimeInterval = 0
+                for sample in values.reversed() where asleep.contains(sample.value) {
+                    let next = min(now, sample.endDate)
+                    duration += max(0, next.timeIntervalSince(max(sample.startDate, end)))
+                    end = max(end, next)
+                }
+                readings.append(Reading(id: "Sleep since midnight", value: duration > 0 ? "\(Int(duration / 60)) min" : "Unavailable"))
+            } catch { failures.append("Sleep") }
+        }
+        message = failures.isEmpty ? "Updated " + now.formatted() : "Could not read " + failures.joined(separator: ", ")
+    }
+
+    private func samples(_ type: HKSampleType, _ predicate: NSPredicate, limit: Int = HKObjectQueryNoLimit) async throws -> [HKSample] {
+        try await withCheckedThrowingContinuation { continuation in
+            let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
+            let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: limit, sortDescriptors: [sort]) { _, items, error in
+                if let error { continuation.resume(throwing: error) }
+                else { continuation.resume(returning: items ?? []) }
+            }
+            store.execute(query)
         }
     }
 
-    private func sum(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit) async throws -> Double {
-        guard let type = HKObjectType.quantityType(forIdentifier: identifier) else { return 0 }
-        let start = Calendar.current.startOfDay(for: .now)
-        let predicate = HKQuery.predicateForSamples(withStart: start, end: .now)
-        return try await withCheckedThrowingContinuation { continuation in
+    private func sum(_ type: HKQuantityType, _ predicate: NSPredicate, _ unit: HKUnit) async throws -> Double? {
+        try await withCheckedThrowingContinuation { continuation in
             let query = HKStatisticsQuery(quantityType: type, quantitySamplePredicate: predicate, options: .cumulativeSum) { _, result, error in
                 if let error { continuation.resume(throwing: error); return }
-                continuation.resume(returning: result?.sumQuantity()?.doubleValue(for: unit) ?? 0)
+                continuation.resume(returning: result?.sumQuantity()?.doubleValue(for: unit))
             }
             store.execute(query)
         }
@@ -529,13 +585,42 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         #endif
     }
 
+    private var pending: (tasks: Int, goals: Int)?
+
     func sendSummary(openTasks: Int, goals: Int) {
-        guard WCSession.default.isReachable else {
-            lastMessage = "Watch app is not reachable"
+        #if !PERSONAL_BUILD
+        guard WCSession.isSupported() else { lastMessage = "Watch connectivity unavailable"; return }
+        pending = (openTasks, goals)
+        flush()
+        #endif
+    }
+
+    private func flush() {
+        guard let pending else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated else { lastMessage = "Waiting for activation"; return }
+        guard session.isPaired, session.isWatchAppInstalled else {
+            lastMessage = "Pair your Watch and install Compass to sync."
             return
         }
-        WCSession.default.sendMessage(["openTasks": openTasks, "goals": goals], replyHandler: nil) { [weak self] error in
-            Task { @MainActor in self?.lastMessage = error.localizedDescription }
+        do {
+            // A summary is a snapshot. Replace obsolete pending totals while the Watch is offline.
+            try session.updateApplicationContext(["openTasks": pending.tasks, "goals": pending.goals,
+                                                  "updatedAt": Date().timeIntervalSince1970])
+            self.pending = nil
+            lastMessage = "Latest summary queued for Apple Watch"
+        } catch { lastMessage = error.localizedDescription }
+    }
+
+    nonisolated func sessionWatchStateDidChange(_ session: WCSession) {
+        Task { @MainActor [weak self] in self?.flush() }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        guard let stamp = applicationContext["receivedAt"] as? Double else { return }
+        Task { @MainActor [weak self] in
+            guard WCSession.default.applicationContext["updatedAt"] as? Double == stamp else { return }
+            self?.lastMessage = "Watch received summary from " + Date(timeIntervalSince1970: stamp).formatted()
         }
     }
 
@@ -543,6 +628,7 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         Task { @MainActor [weak self] in
             self?.isReachable = session.isReachable
             self?.lastMessage = error?.localizedDescription ?? (session.isReachable ? "Apple Watch connected" : "Waiting for Apple Watch")
+            if activationState == .activated { self?.flush() }
         }
     }
 

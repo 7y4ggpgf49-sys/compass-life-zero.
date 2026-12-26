@@ -257,6 +257,7 @@ struct MoreScreen: View {
                     NavigationLink { AgentDesk() } label: { Label("Agents",systemImage:"clock.arrow.circlepath") }
                     NavigationLink { ResearchDesk() } label: { Label("Research and free AI",systemImage:"magnifyingglass") }
                     NavigationLink { MailDesk() } label: { Label("Mail",systemImage:"envelope") }
+                    NavigationLink { MessageDesk() } label: { Label("Compose text or email", systemImage: "square.and.pencil") }
                 }
                 Section("Personal systems") {
                     NavigationLink { ArchiveImport() } label: { Label("Import backup",systemImage:"square.and.arrow.down") }
@@ -405,13 +406,15 @@ struct NativeHealthScreen: View {
         List {
             Section("Apple Health") {
                 Text(health.message).font(.caption).foregroundStyle(NativeFeatureStyle.muted)
-                Button("Request read-only access") { Task { await health.requestAndLoad() } }
-                metric("Steps", value: health.steps.map { Int($0).formatted() } ?? "Not loaded")
-                metric("Active energy", value: health.activeCalories.map { "\(Int($0)) kcal" } ?? "Not loaded")
-                metric("Exercise", value: health.exerciseMinutes.map { "\(Int($0)) min" } ?? "Not loaded")
+                Button("Request read-only access and refresh") { Task { await health.requestAndLoad() } }
+                    .disabled(health.loading)
+                if health.loading { ProgressView() }
+                ForEach(health.readings) { reading in
+                    LabeledContent(reading.id, value: reading.value)
+                }
             }
             Section {
-                Text("Compass requests read-only access to steps, active energy and exercise minutes. Apple controls which data is available. No Health data is sent to the backend by this screen.")
+                Text("Choose what to share from activity, workouts, nutrition, sleep, heart rate and weight. Totals are for today. Heart rate and weight show the most recent reading with its date. Missing or private measurements are unavailable. This screen keeps readings on your device.")
                     .font(.footnote).foregroundStyle(NativeFeatureStyle.muted)
             }
         }
@@ -420,9 +423,6 @@ struct NativeHealthScreen: View {
         .navigationTitle("Health")
     }
 
-    private func metric(_ title: String, value: String) -> some View {
-        LabeledContent(title, value: value)
-    }
 }
 
 struct NativeFinanceScreen: View {
@@ -486,7 +486,7 @@ struct NativeWatchScreen: View {
         VStack(spacing: 18) {
             Image(systemName: "applewatch").font(.system(size: 48)).foregroundStyle(NativeFeatureStyle.gold)
             Text(watch.lastMessage).font(.headline)
-            Text("Send your current task and goal totals to the paired Compass Watch app.")
+            Text("Home queues your open task and goal counts. The latest summary replaces older totals when your Watch reconnects.")
                 .multilineTextAlignment(.center).foregroundStyle(NativeFeatureStyle.muted)
             Button("Send summary to Apple Watch") {
                 watch.sendSummary(

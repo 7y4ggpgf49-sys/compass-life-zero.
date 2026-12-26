@@ -25,6 +25,12 @@ struct RootView: View {
                 unlockView
             }
         }
+        .privacySensitive()
+        .overlay {
+            if unlocked && scenePhase != .active {
+                Color.black.ignoresSafeArea().overlay { Text("COMPASS").tracking(5) }
+            }
+        }
         .environmentObject(backend)
         .environmentObject(voice)
         .environmentObject(watch)
@@ -135,7 +141,7 @@ private struct HomeScreen: View {
                                     Image(systemName: "circle").foregroundStyle(CompassStyle.gold)
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(task.title)
-                                        Text(task.dueDate.formatted(date: .abbreviated, time: .omitted))
+                                        Text(task.dueDate.formatted(date: .abbreviated, time: .shortened))
                                             .font(.caption).foregroundStyle(CompassStyle.muted)
                                     }
                                     Spacer()
@@ -192,24 +198,48 @@ private struct PlannerScreen: View {
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Environment(\.modelContext) private var modelContext
     @State private var showingAdd = false
+    @State private var period = 0
+    @State private var failure = ""
+    private var visible: [CompassTask] {
+        tasks.filter { item in
+            switch period {
+            case 1: return Calendar.current.isDateInToday(item.dueDate)
+            case 2: return Calendar.current.isDateInTomorrow(item.dueDate)
+            case 3: return !item.isComplete && item.dueDate < Date()
+            default: return true
+            }
+        }
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                Section("Upcoming") {
-                    if tasks.isEmpty {
+                Picker("Show", selection: $period) {
+                    Text("All").tag(0)
+                    Text("Today").tag(1)
+                    Text("Tomorrow").tag(2)
+                    Text("Overdue").tag(3)
+                }.pickerStyle(.segmented)
+                NavigationLink("Apple Calendar") { NativeCalendarScreen() }
+                NavigationLink("Reminders") { NativeReminderScreen() }
+                if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
+                Section("Timeline") {
+                    if visible.isEmpty {
                         ContentUnavailableView("Nothing scheduled", systemImage: "calendar", description: Text("Add a task to start planning."))
                     }
-                    ForEach(tasks) { TaskRow(task: $0) }
+                    ForEach(visible) { TaskRow(task: $0) }
                         .onDelete { offsets in
-                            for index in offsets { modelContext.delete(tasks[index]) }
+                            let snapshot = visible
+                            for index in offsets { modelContext.delete(snapshot[index]) }
+                            do { try modelContext.save(); failure = "" }
+                            catch { modelContext.rollback(); failure = error.localizedDescription }
                         }
                 }
             }
             .scrollContentBackground(.hidden).background(Color.black)
             .navigationTitle("Planner")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus") } } }
-            .sheet(isPresented: $showingAdd) { AddTaskSheet() }
+            .sheet(isPresented: $showingAdd) { AddTaskSheet(tomorrow: period == 2) }
         }
     }
 }
@@ -238,24 +268,40 @@ struct TasksScreen: View {
 
 private struct TaskRow: View {
     @Bindable var task: CompassTask
+    @Environment(\.modelContext) private var context
+    @State private var editing = false
+    @State private var failed = false
     var body: some View {
-        Button { task.isComplete.toggle(); task.updatedAt = .now } label: {
+        Button {
+            task.isComplete.toggle()
+            task.updatedAt = .now
+            do { try context.save() } catch { context.rollback(); failed = true }
+        } label: {
             HStack(spacing: 12) {
                 Image(systemName: task.isComplete ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(task.isComplete ? CompassStyle.gold : CompassStyle.muted)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(task.title).foregroundStyle(task.isComplete ? CompassStyle.muted : .white).strikethrough(task.isComplete)
-                    Text(task.dueDate.formatted(date: .abbreviated, time: .omitted))
+                    Text(task.dueDate.formatted(date: .abbreviated, time: .shortened))
                         .font(.caption).foregroundStyle(CompassStyle.muted)
                 }
                 Spacer()
             }
         }
         .buttonStyle(.plain)
+        .accessibilityValue(task.isComplete ? "Completed" : "Open")
+        .swipeActions(edge: .leading) {
+            Button("Edit") { editing = true }.tint(.blue)
+        }
+        .sheet(isPresented: $editing) { AddTaskSheet(original: task) }
+        .alert("Could not save the task", isPresented: $failed) { Button("OK") {} }
     }
 }
 
 private struct AddTaskSheet: View {
+    var original: CompassTask? = nil
+    var tomorrow = false
+    @State private var failure = ""
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
@@ -265,17 +311,29 @@ private struct AddTaskSheet: View {
         NavigationStack {
             Form {
                 TextField("What needs doing?", text: $title)
-                DatePicker("Due date", selection: $dueDate, displayedComponents: .date)
+                DatePicker("Due date", selection: $dueDate)
+                if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
             }
-            .navigationTitle("New task").navigationBarTitleDisplayMode(.inline)
+             .onAppear {
+                if let original { title = original.title; dueDate = original.dueDate }
+                else if tomorrow { dueDate = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now }
+            }
+            .navigationTitle(original == nil ? "New task" : "Edit task").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !clean.isEmpty else { return }
-                        modelContext.insert(CompassTask(title: clean, dueDate: dueDate))
-                        dismiss()
+                        if let original {
+                            original.title = clean
+                            original.dueDate = dueDate
+                            original.updatedAt = .now
+                        } else {
+                            modelContext.insert(CompassTask(title: clean, dueDate: dueDate))
+                        }
+                        do { try modelContext.save(); dismiss() }
+                        catch { modelContext.rollback(); failure = error.localizedDescription }
                     }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }

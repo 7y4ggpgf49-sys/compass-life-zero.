@@ -29,6 +29,8 @@ jobs:
           for dir in Sources WatchSources WidgetSources; do
             swiftc -frontend -parse "$dir"/*.swift
           done
+          swiftc -parse-as-library Sources/LedgerCSV.swift Sources/BudgetMonth.swift Tests/BudgetTest.swift -o "$RUNNER_TEMP/budget"
+          "$RUNNER_TEMP/budget"
           swiftc -parse-as-library Sources/LedgerCSV.swift Tests/LedgerTest.swift -o "$RUNNER_TEMP/ledger"
           "$RUNNER_TEMP/ledger"
           swiftc Sources/LocalIntent.swift Tests/main.swift -o "$RUNNER_TEMP/commands"
@@ -37,7 +39,7 @@ jobs:
           "$RUNNER_TEMP/voice-endpoint"
           if grep -RE 'WKWebView|SFSafariViewController|import WebKit' Sources WatchSources WidgetSources; then exit 1; fi
   simulator:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7.0.1

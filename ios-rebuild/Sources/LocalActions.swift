@@ -60,7 +60,16 @@ import Foundation
         case .goal(let title):
             db.insert(CompassGoal(title:title))
             response = "Goal saved. " + title
+        case .recall(let query):
+            guard !query.isEmpty else { return "Try Recall followed by a topic." }
+            let records = try db.fetch(FetchDescriptor<CompassMemory>(sortBy: [SortDescriptor(\CompassMemory.updatedAt, order: .reverse)]))
+            let results = records.filter { ($0.title + " " + $0.content).localizedCaseInsensitiveContains(query) }
+            if results.isEmpty { return "No matching saved memories." }
+            return results.prefix(5).map { $0.title + " — " + $0.content }.joined(separator: "\n")
         case .memory(let note):
+            if try db.fetch(FetchDescriptor<CompassMemory>()).contains(where: {
+                $0.content.localizedCaseInsensitiveCompare(note) == .orderedSame
+            }) { return "Already saved in Memory." }
             db.insert(CompassMemory(title:String(note.prefix(48)),content:note))
             response = "Saved in Memory."
         case .help:
