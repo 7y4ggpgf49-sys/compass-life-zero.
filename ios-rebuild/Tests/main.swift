@@ -42,3 +42,9 @@ precondition(VoiceJournal.parse("Log 12 ounces of water") == .record("Water (oz)
 precondition(VoiceJournal.parse("I earned 50 dollars from work") == .record("Income",5000,"work"))
 precondition(VoiceJournal.parse("Did I spend 20 dollars?") == nil)
 print("Passed rescheduling and spoken journal checks")
+let nodeA = UUID(), nodeB = UUID(), nodeC = UUID(), nodeD = UUID()
+var graph = [nodeA:[nodeB,nodeC], nodeB:[nodeD], nodeC:[nodeD]]
+let ancestors = try TaskDependencies.ancestors(of:nodeA,links:graph)
+precondition(ancestors == Set([nodeB,nodeC,nodeD]))
+graph[nodeD] = [nodeA]
+precondition((try? TaskDependencies.ancestors(of:nodeA,links:graph)) == nil)

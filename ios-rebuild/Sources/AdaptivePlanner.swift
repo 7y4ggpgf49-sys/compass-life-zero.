@@ -58,11 +58,12 @@ struct AdaptivePlanner: View {
         let calendar = Calendar.current
         let complete = Set(tasks.filter(\.isComplete).map(\.id))
         let info = Dictionary(plans.map { ($0.taskID, $0) }, uniquingKeysWith: { first, _ in first })
+        let links = info.mapValues { $0.requirements }
         return tasks.filter { task in
             guard !task.isComplete, !task.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   calendar.compare(task.dueDate, to: day, toGranularity: .day) != .orderedDescending else { return false }
-            if let dependency = info[task.id]?.prerequisiteID { return complete.contains(dependency) }
-            return true
+            guard let needed = try? TaskDependencies.ancestors(of:task.id,links:links) else { return false }
+            return needed.isSubset(of:complete)
         }.sorted { a, b in
             let priority = (info[a.id]?.priority ?? 1, info[b.id]?.priority ?? 1)
             return priority.0 == priority.1 ? a.dueDate < b.dueDate : priority.0 > priority.1

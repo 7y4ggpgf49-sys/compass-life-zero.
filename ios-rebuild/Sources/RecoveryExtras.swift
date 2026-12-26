@@ -27,6 +27,7 @@ struct RecoveryExtras: Codable {
     struct Plan: Codable {
         let taskID: UUID
         let goalID, prerequisiteID, nextID: UUID?
+        let additionalPrerequisites: [UUID]?
         let priority, repeatDays: Int
     }
 
@@ -92,7 +93,7 @@ struct RecoveryExtras: Codable {
         }
         plans = try db.fetch(FetchDescriptor<TaskPlan>()).map {
             Plan(taskID: $0.taskID, goalID: $0.goalID, prerequisiteID: $0.prerequisiteID,
-                 nextID: $0.nextID, priority: $0.priority, repeatDays: $0.repeatDays)
+                 nextID: $0.nextID, additionalPrerequisites: $0.additionalPrerequisites, priority: $0.priority, repeatDays: $0.repeatDays)
         }
         routines = try db.fetch(FetchDescriptor<CompassRoutine>()).map {
             Routine(id: $0.id, title: $0.title, steps: $0.steps, next: $0.next, interval: $0.interval,
@@ -122,8 +123,8 @@ struct RecoveryExtras: Codable {
         var routineIDs = Set(try db.fetch(FetchDescriptor<CompassRoutine>()).map(\.id))
         let existing = try db.fetch(FetchDescriptor<TaskPlan>())
         var planIDs = Set(existing.map(\.taskID))
-        var links = [UUID: UUID]()
-        for plan in existing { links[plan.taskID] = plan.prerequisiteID }
+        var links = [UUID:[UUID]]()
+        for plan in existing { links[plan.taskID] = plan.requirements }
         var inserted = 0
         var metricIDs = Set(try db.fetch(FetchDescriptor<GoalMetric>()).map(\.goalID))
         for metric in metrics ?? [] where goals.contains(metric.goalID) && metricIDs.insert(metric.goalID).inserted {
@@ -196,15 +197,10 @@ struct RecoveryExtras: Codable {
             // Losing a successor ID can generate the same recurrence twice.
             // A missing prerequisite must still block completion until repaired.
             item.nextID = plan.nextID
-            if let first = plan.prerequisiteID {
-                var seen: Set<UUID> = [plan.taskID]
-                var cursor: UUID? = first
-                while let id = cursor, seen.insert(id).inserted { cursor = links[id] }
-                if cursor == nil {
-                    links[plan.taskID] = first
-                    item.prerequisiteID = first
-                }
-            }
+            item.prerequisiteID = plan.prerequisiteID
+            item.additionalPrerequisites = plan.additionalPrerequisites
+            links[item.taskID] = item.requirements
+            _ = try TaskDependencies.ancestors(of:item.taskID,links:links)
             db.insert(item)
             inserted += 1
         }

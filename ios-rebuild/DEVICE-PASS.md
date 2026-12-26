@@ -39,3 +39,5 @@ Run the personal IPA first. Use a separately provisioned full build for checks l
 
 - [ ] **U1** With VoiceOver, large text and Reduce Motion enabled, select stars, edit a memory, filter tool categories and search outside the selected category. Confirm text controls are reachable. Merge two synthetic conflicting statements, undo immediately and compare both originals. A later edit should prevent stale undo.
 - [ ] **U2** Test recovery with disposable data in a separate test installation. Compare goal metrics, cards, projects, tasks, habit branches and logs after restore. Verify cancellation and incorrect recovery credentials never change existing data. Document any exclusions from cloud sync separately.
+
+22. In Progress, make a task depend on two tasks that share a common prerequisite. Try to make that shared prerequisite depend on the final task. Verify the cycle is rejected. Confirm planner eligibility and spoken completion stay blocked until both branches are done. Verify repeat and recovery preserve the links.

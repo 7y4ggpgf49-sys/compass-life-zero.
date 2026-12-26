@@ -8,6 +8,10 @@ import Combine
     var taskID: UUID
     var goalID: UUID?
     var prerequisiteID: UUID?
+    var additionalPrerequisites: [UUID]?
+    var requirements: [UUID] {
+        [prerequisiteID].compactMap { $0 } + (additionalPrerequisites ?? [])
+    }
     var priority: Int
     var repeatDays: Int
     var nextID: UUID?
@@ -61,17 +65,16 @@ import Combine
         init(_ message: String) { errorDescription = message }
     }
 
-    static func validate(_ task: CompassTask, after prerequisite: UUID?, plans: [TaskPlan],
+    static func validate(_ task: CompassTask, after prerequisites: [UUID], plans: [TaskPlan],
                          tasks: [CompassTask], requireComplete: Bool) throws {
-        var visited: Set<UUID> = [task.id]
-        var cursor = prerequisite
-        while let id = cursor {
-            guard visited.insert(id).inserted else { throw Problem("Choose a prerequisite that does not form a cycle.") }
-            guard let item = tasks.first(where: { $0.id == id }) else {
+        var links = Dictionary(plans.map { ($0.taskID,$0.requirements) },uniquingKeysWith:{ first,_ in first })
+        links[task.id] = prerequisites
+        let byID = Dictionary(tasks.map { ($0.id,$0) },uniquingKeysWith:{ first,_ in first })
+        for id in try TaskDependencies.ancestors(of:task.id,links:links) {
+            guard let item = byID[id] else {
                 throw Problem("A prerequisite is missing. Change the link in Progress.")
             }
             if requireComplete && !item.isComplete { throw Problem("Finish “\(item.title)” first.") }
-            cursor = plans.first { $0.taskID == id }?.prerequisiteID
         }
     }
 
@@ -94,8 +97,8 @@ import Combine
         let plans = try context.fetch(FetchDescriptor<TaskPlan>())
         let now = Date()
         if !task.isComplete, let plan = plans.first(where: { $0.taskID == task.id }) {
-            if plan.prerequisiteID != nil {
-                try validate(task, after: plan.prerequisiteID, plans: plans,
+            if !plan.requirements.isEmpty {
+                try validate(task, after: plan.requirements, plans: plans,
                              tasks: try context.fetch(FetchDescriptor<CompassTask>()), requireComplete: true)
             }
             // Keep an existing successor when reopening and completing the same occurrence.
@@ -104,6 +107,7 @@ import Combine
                 let successor = CompassTask(title: task.title, dueDate: due)
                 let next = TaskPlan(taskID: successor.id, goal: plan.goalID, priority: plan.priority, repeatDays: plan.repeatDays)
                 next.prerequisiteID = plan.prerequisiteID
+                next.additionalPrerequisites = plan.additionalPrerequisites
                 context.insert(successor)
                 context.insert(next)
                 plan.nextID = successor.id
@@ -161,8 +165,7 @@ struct ProgressDesk: View {
                             if let entry = plan(task) {
                                 if entry.priority == 2 { Text("High priority").foregroundStyle(.yellow) }
                                 if entry.repeatDays > 0 { Text("Repeats every \(entry.repeatDays) days").font(.caption) }
-                                if let prerequisite = entry.prerequisiteID,
-                                   let required = tasks.first(where: { $0.id == prerequisite && !$0.isComplete }) {
+                                if let required = tasks.first(where: { entry.requirements.contains($0.id) && !$0.isComplete }) {
                                     Text("Waiting for " + required.title).font(.caption)
                                 }
                             }
@@ -285,7 +288,7 @@ private struct TaskPlanEditor: View {
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Query private var plans: [TaskPlan]
     @State private var goal: UUID?
-    @State private var prerequisite: UUID?
+    @State private var prerequisites: [UUID] = []
     @State private var priority = 1
     @State private var interval = 0
     @State private var message = ""
@@ -297,10 +300,15 @@ private struct TaskPlanEditor: View {
                     Text("None").tag(nil as UUID?)
                     ForEach(goals) { item in Text(item.title).tag(Optional(item.id)) }
                 }
-                Picker("Finish first", selection: $prerequisite) {
-                    Text("None").tag(nil as UUID?)
+                DisclosureGroup("Finish first · \(prerequisites.count)") {
+                    Button("Clear all") { prerequisites = [] }.disabled(prerequisites.isEmpty)
                     ForEach(tasks.filter { $0.id != task.id }) { item in
-                        Text(item.title + " · " + item.dueDate.formatted()).tag(Optional(item.id))
+                        Toggle(item.title + " · " + item.dueDate.formatted(), isOn: Binding(
+                            get: { prerequisites.contains(item.id) },
+                            set: { selected in
+                                prerequisites.removeAll { $0 == item.id }
+                                if selected { prerequisites.append(item.id) }
+                            }))
                     }
                 }
                 Picker("Priority", selection: $priority) {
@@ -320,11 +328,12 @@ private struct TaskPlanEditor: View {
             if !message.isEmpty { Text(message).foregroundStyle(.red) }
             Button("Save task settings") {
                 do {
-                    try TaskProgress.validate(task, after: prerequisite, plans: plans, tasks: tasks, requireComplete: false)
+                    try TaskProgress.validate(task, after: prerequisites, plans: plans, tasks: tasks, requireComplete: false)
                     let entry = plan ?? TaskPlan(taskID: task.id)
                     if plan == nil { context.insert(entry) }
                     entry.goalID = goal
-                    entry.prerequisiteID = prerequisite
+                    entry.prerequisiteID = prerequisites.first
+                    entry.additionalPrerequisites = Array(prerequisites.dropFirst())
                     entry.priority = priority
                     entry.repeatDays = interval
                     do { try context.save() } catch { context.rollback(); throw error }
@@ -335,7 +344,7 @@ private struct TaskPlanEditor: View {
         .navigationTitle("Task settings")
         .onAppear {
             goal = plan?.goalID
-            prerequisite = plan?.prerequisiteID
+            prerequisites = plan?.requirements ?? []
             priority = plan?.priority ?? 1
             interval = plan?.repeatDays ?? 0
         }
