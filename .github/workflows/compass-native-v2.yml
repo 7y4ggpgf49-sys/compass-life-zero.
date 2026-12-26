@@ -44,7 +44,6 @@ jobs:
             -configuration Debug \
             -sdk watchsimulator \
             -destination 'generic/platform=watchOS Simulator' \
-            -derivedDataPath build-watch \
             CODE_SIGNING_ALLOWED=NO build
       - name: Run native security unit tests
         run: |
