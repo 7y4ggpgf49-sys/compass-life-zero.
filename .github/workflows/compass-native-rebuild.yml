@@ -42,6 +42,18 @@ jobs:
             -derivedDataPath ios-rebuild/build \
             CODE_SIGNING_ALLOWED=NO \
             build
+      - name: Compile Home Screen and Lock Screen widget
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios-rebuild/CompassRebuilt.xcodeproj \
+            -scheme CompassWidget \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ios-rebuild/widget-build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
       - name: Compile Apple Watch companion
         run: |
           set -o pipefail
