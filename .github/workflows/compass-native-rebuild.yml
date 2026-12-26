@@ -42,6 +42,18 @@ jobs:
             -derivedDataPath ios-rebuild/build \
             CODE_SIGNING_ALLOWED=NO \
             build
+      - name: Compile Apple Watch companion
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios-rebuild/CompassRebuilt.xcodeproj \
+            -scheme CompassWatch \
+            -configuration Debug \
+            -sdk watchsimulator \
+            -destination 'generic/platform=watchOS Simulator' \
+            -derivedDataPath ios-rebuild/watch-build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
       - name: Boot simulator, install, and launch Compass
         run: |
           set -euo pipefail
