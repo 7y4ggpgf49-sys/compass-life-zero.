@@ -10,6 +10,7 @@ import HealthKit
 import Speech
 import AVFoundation
 import WatchConnectivity
+import WidgetKit
 
 enum CompassKeychain {
     private static let service = "com.compasslifezero.native"
@@ -657,5 +658,16 @@ private extension JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return decoder
+    }
+}
+
+
+enum CompassWidgetSnapshot {
+    static func update(openTasks: Int, goals: Int) {
+        let defaults = UserDefaults(suiteName: "group.com.compasslifezero.rebuilt")
+        defaults?.set(max(0, openTasks), forKey: "openTasks")
+        defaults?.set(max(0, goals), forKey: "openGoals")
+        defaults?.set(Date.now.timeIntervalSince1970, forKey: "updatedAt")
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }
