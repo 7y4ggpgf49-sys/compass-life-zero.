@@ -230,7 +230,7 @@ struct TasksScreen: View {
 private struct TaskRow: View {
     @Bindable var task: CompassTask
     var body: some View {
-        Button { task.isComplete.toggle() } label: {
+        Button { task.isComplete.toggle(); task.updatedAt = .now } label: {
             HStack(spacing: 12) {
                 Image(systemName: task.isComplete ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(task.isComplete ? CompassStyle.gold : CompassStyle.muted)
@@ -288,7 +288,7 @@ struct GoalsScreen: View {
                     ContentUnavailableView("No goals yet", systemImage: "scope", description: Text("Add one outcome you want to move toward."))
                 }
                 ForEach(goals) { goal in
-                    Button { goal.isComplete.toggle() } label: {
+                    Button { goal.isComplete.toggle(); goal.updatedAt = .now } label: {
                         HStack(spacing: 12) {
                             Image(systemName: goal.isComplete ? "checkmark.circle.fill" : "circle").foregroundStyle(CompassStyle.gold)
                             VStack(alignment: .leading, spacing: 4) {
