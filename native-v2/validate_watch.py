@@ -23,11 +23,12 @@ checks = [
     (
         "Widget extension target",
         "CompassWatchWidgets:" in PROJECT
-        and "GENERATE_INFOPLIST_FILE: YES" in PROJECT
-        and "INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension" in PROJECT
+        and "info:" in PROJECT
+        and "properties:" in PROJECT
+        and "NSExtension:" in PROJECT
+        and "NSExtensionPointIdentifier: com.apple.widgetkit-extension" in PROJECT
         and "CompassWatchWidgets" in GENERATED_PROJECT
         and "com.apple.product-type.app-extension" in GENERATED_PROJECT
-        and "NSExtension_NSExtensionPointIdentifier" in GENERATED_PROJECT
     ),
     ("HealthKit usage description", "INFOPLIST_KEY_NSHealthShareUsageDescription: Read activity and workout data" in PROJECT),
     ("iPhone companion identity", "INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.compasslifezero.nativev2" in PROJECT
@@ -51,11 +52,11 @@ for name, passed in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name}")
     if name == "Widget extension target" and not passed:
         print(f"  project.yml target: {'CompassWatchWidgets:' in PROJECT}")
-        print(f"  generated Info.plist enabled: {'GENERATE_INFOPLIST_FILE: YES' in PROJECT}")
-        print(f"  WidgetKit extension point declared: {'INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension' in PROJECT}")
+        print(f"  XcodeGen info properties declared: {'info:' in PROJECT and 'properties:' in PROJECT}")
+        print(f"  WidgetKit extension point declared: {'NSExtensionPointIdentifier: com.apple.widgetkit-extension' in PROJECT}")
         print(f"  generated Xcode project exists: {GENERATED_PROJECT_PATH.exists()}")
         print(f"  generated extension target: {'CompassWatchWidgets' in GENERATED_PROJECT}")
         print(f"  generated app-extension product type: {'com.apple.product-type.app-extension' in GENERATED_PROJECT}")
-        print(f"  generated extension point setting: {'NSExtension_NSExtensionPointIdentifier' in GENERATED_PROJECT}")
+        print(f"  generated extension Info.plist reference: {'INFOPLIST_FILE' in GENERATED_PROJECT}")
 print(f"\n{len(checks) - len(failed)}/{len(checks)} Apple Watch checks passed.")
 sys.exit(1 if failed else 0)
