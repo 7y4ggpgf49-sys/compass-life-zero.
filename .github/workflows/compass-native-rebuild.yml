@@ -46,6 +46,8 @@ jobs:
       - name: Verify backup import in memory on macOS
         run: |
           cd ios-rebuild
+          xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" Sources/StudioDocument.swift Tests/StudioTest.swift -o "$RUNNER_TEMP/studio"
+          "$RUNNER_TEMP/studio"
           node Tests/fixture.mjs > "$RUNNER_TEMP/sample.json"
           xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" Sources/NativeModels.swift Sources/Archive.swift Tests/ArchiveTest.swift -o "$RUNNER_TEMP/import-test"
           "$RUNNER_TEMP/import-test" "$RUNNER_TEMP/sample.json"

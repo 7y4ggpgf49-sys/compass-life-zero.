@@ -331,7 +331,7 @@ final class CompassBackend: ObservableObject {
 final class CompassCalendar: ObservableObject {
     @Published private(set) var events: [EKEvent] = []
     @Published private(set) var message = "Calendar access not requested"
-    private let store = EKEventStore()
+    let store = EKEventStore()
 
     func events(in range: DateInterval) async throws -> [EKEvent] {
         guard try await store.requestFullAccessToEvents() else {

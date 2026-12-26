@@ -102,21 +102,55 @@ struct NativeStudio: View {
     @State private var message = ""
     @State private var busy = false
     @Environment(\.modelContext) private var db
+    @Query(filter: #Predicate<DailyRecord> { $0.category == "Draft" },
+           sort: \DailyRecord.created, order: .reverse) private var drafts: [DailyRecord]
+    @State private var editing: DailyRecord?
+    @State private var savedText = ""
+    @State private var pending: DailyRecord?
+    @State private var confirmReplace = false
+    @State private var exporting = false
+    @State private var exportPDF = false
+    @State private var document: StudioDocument?
+
     var body: some View {
         VStack(alignment: .leading) {
-            Button("Import PDF, text or image") { picking = true }.disabled(busy)
-            Text(message).font(.caption)
-            TextEditor(text: $text).disabled(busy)
             HStack {
-                Button("Save local draft") {
-                    db.insert(DailyRecord("Draft",text,0))
-                    do { try db.save(); message = "Saved in Daily log." }
-                    catch { db.rollback(); message = error.localizedDescription }
+                Menu("Drafts") {
+                    Button("New document") { choose(nil) }
+                    ForEach(drafts) { row in
+                        Button(String(row.note.prefix(48)) + " • " + row.created.formatted()) { choose(row) }
+                    }
                 }
                 Spacer()
+                Button("Append PDF, text or image") { picking = true }
+            }.disabled(busy)
+            Text(message).font(.caption)
+            TextEditor(text: $text).disabled(busy).accessibilityLabel("Document text")
+            Text(text == savedText ? "No unsaved edits" : "Unsaved edits • Save before leaving Studio")
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Button(editing == nil ? "Save local draft" : "Update draft") { save(copy: false) }
+                Spacer()
+                Menu("Export") {
+                    if editing != nil { Button("Save as new draft") { save(copy: true) } }
+                    Button("Plain text file") { export(pdf: false) }
+                    Button("PDF document") { export(pdf: true) }
+                }
                 ShareLink(item: text)
             }.disabled(text.isEmpty || busy)
         }.padding().navigationTitle("Studio")
+        .confirmationDialog("Discard unsaved edits?", isPresented: $confirmReplace, titleVisibility: .visible) {
+            Button("Discard and continue", role: .destructive) { openPending() }
+            Button("Cancel", role: .cancel) { pending = nil }
+        }
+        .fileExporter(isPresented: $exporting, document: document,
+                      contentType: exportPDF ? .pdf : .plainText, defaultFilename: "Compass") { result in
+            switch result {
+            case .success(let url): message = "Exported " + url.lastPathComponent
+            case .failure(let error): message = error.localizedDescription
+            }
+            document = nil
+        }
         .fileImporter(isPresented: $picking,allowedContentTypes: [.pdf,.plainText,.jpeg,.png]) { result in
             do {
                 let url = try result.get()
@@ -127,10 +161,61 @@ struct NativeStudio: View {
                     do {
                         let extracted = try await Task.detached(priority: .userInitiated) { try Self.read(url) }.value
                         guard !extracted.isEmpty else { message = "No text found. For scans, import a page as an image."; return }
-                        text += (text.isEmpty ? "" : "\n\n") + extracted
+                        let combined = text + (text.isEmpty ? "" : "\n\n") + extracted
+                        guard combined.utf8.count <= 500_000 else { throw CocoaError(.fileReadTooLarge) }
+                        text = combined
                         message = "\(extracted.count) characters imported."
                     } catch { message = error.localizedDescription }
                 }
+            } catch { message = error.localizedDescription }
+        }
+    }
+
+    private func choose(_ draft: DailyRecord?) {
+        pending = draft
+        if savedText != text { confirmReplace = true }
+        else { openPending() }
+    }
+
+    private func openPending() {
+        editing = pending
+        text = pending?.note ?? ""
+        savedText = text
+        pending = nil
+        message = ""
+    }
+
+    private func save(copy: Bool) {
+        let target: DailyRecord
+        if !copy, let editing, editing.modelContext != nil {
+            guard editing.note == savedText else { message = "Draft changed. Save as a new draft to keep both."; return }
+            target = editing
+            target.note = text
+        } else {
+            target = DailyRecord("Draft", text, 0)
+            db.insert(target)
+        }
+        do {
+            try db.save()
+            editing = target
+            savedText = text
+            message = "Saved in Daily log."
+        } catch { db.rollback(); message = error.localizedDescription }
+    }
+
+    private func export(pdf: Bool) {
+        let content = text
+        busy = true
+        message = "Preparing file…"
+        Task {
+            defer { busy = false }
+            do {
+                document = try await Task.detached(priority: .userInitiated) {
+                    try StudioDocument(text: content, pdf: pdf)
+                }.value
+                exportPDF = pdf
+                message = ""
+                exporting = true
             } catch { message = error.localizedDescription }
         }
     }
@@ -151,7 +236,7 @@ struct NativeStudio: View {
             output = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
         } else { output = try String(contentsOf: url,encoding: .utf8) }
         guard output.utf8.count <= 500000 else { throw CocoaError(.fileReadTooLarge) }
-        return output.trimmingCharacters(in: .whitespacesAndNewlines)
+        return output
     }
 }
 

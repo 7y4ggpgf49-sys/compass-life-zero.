@@ -7,12 +7,20 @@ struct NativeMemoryScreen: View {
     @Environment(\.modelContext) private var modelContext
     @State private var showingAdd = false
 
+    @State private var search = ""
+    @State private var editing: CompassMemory?
+    @State private var message = ""
+    private var results: [CompassMemory] {
+        memories.filter { search.isEmpty || ($0.title + " " + $0.content).localizedCaseInsensitiveContains(search) }
+    }
+
     var body: some View {
         List {
             if memories.isEmpty {
                 ContentUnavailableView("No saved memory", systemImage: "brain", description: Text("Add details Compass should retain on this device."))
             }
-            ForEach(memories) { memory in
+            if !message.isEmpty { Text(message).foregroundStyle(.red) }
+            ForEach(results) { memory in
                 VStack(alignment: .leading, spacing: 5) {
                     Text(memory.title).font(.headline)
                     Text(memory.content).font(.subheadline).foregroundStyle(.secondary)
@@ -20,15 +28,22 @@ struct NativeMemoryScreen: View {
                         .font(.caption2).foregroundStyle(.tertiary)
                 }
                 .padding(.vertical, 4)
+                .swipeActions(edge: .leading) {
+                    Button("Edit") { editing = memory }.tint(.blue)
+                }
             }
             .onDelete { offsets in
-                for index in offsets { modelContext.delete(memories[index]) }
-                try? modelContext.save()
+                let snapshot = results
+                for index in offsets { modelContext.delete(snapshot[index]) }
+                do { try modelContext.save(); message = "" }
+                catch { modelContext.rollback(); message = error.localizedDescription }
             }
         }
         .scrollContentBackground(.hidden)
         .background(Color.black)
         .navigationTitle("Memory")
+        .searchable(text: $search)
+        .sheet(item: $editing) { AddNativeMemorySheet(original: $0) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showingAdd = true } label: { Image(systemName: "plus") }
@@ -38,7 +53,10 @@ struct NativeMemoryScreen: View {
     }
 }
 
-private struct AddNativeMemorySheet: View {
+struct AddNativeMemorySheet: View {
+    var original: CompassMemory? = nil
+    var prompt = ""
+    @State private var message = ""
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
@@ -47,9 +65,15 @@ private struct AddNativeMemorySheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Memory title", text: $title)
+                if prompt.isEmpty { TextField("Memory title", text: $title) }
+                else { Text(prompt) }
+                if !message.isEmpty { Text(message).foregroundStyle(.red) }
                 TextField("What should Compass remember?", text: $content, axis: .vertical)
                     .lineLimit(3...8)
+            }
+            .onAppear {
+                title = original?.title ?? prompt
+                content = original?.content ?? ""
             }
             .navigationTitle("Save memory")
             .navigationBarTitleDisplayMode(.inline)
@@ -60,9 +84,24 @@ private struct AddNativeMemorySheet: View {
                         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
                         let cleanContent = content.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !cleanTitle.isEmpty, !cleanContent.isEmpty else { return }
-                        modelContext.insert(CompassMemory(title: cleanTitle, content: cleanContent))
-                        try? modelContext.save()
-                        dismiss()
+                        do {
+                            let records = try modelContext.fetch(FetchDescriptor<CompassMemory>())
+                            if records.contains(where: { $0.id != original?.id &&
+                                $0.title.localizedCaseInsensitiveCompare(cleanTitle) == .orderedSame &&
+                                $0.content.localizedCaseInsensitiveCompare(cleanContent) == .orderedSame }) {
+                                message = "That memory already exists."
+                                return
+                            }
+                            if let original {
+                                original.title = cleanTitle
+                                original.content = cleanContent
+                                original.updatedAt = .now
+                            } else {
+                                modelContext.insert(CompassMemory(title: cleanTitle, content: cleanContent))
+                            }
+                            try modelContext.save()
+                            dismiss()
+                        } catch { modelContext.rollback(); message = error.localizedDescription }
                     }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }

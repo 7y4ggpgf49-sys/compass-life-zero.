@@ -103,6 +103,7 @@ private struct NativeCompassTabView: View {
 }
 
 private struct HomeScreen: View {
+    @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var profile: [CompassMemory]
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Query(sort: \CompassGoal.createdAt, order: .reverse) private var goals: [CompassGoal]
     private var openTasks: [CompassTask] { tasks.filter { !$0.isComplete } }
@@ -115,7 +116,10 @@ private struct HomeScreen: View {
                         Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
                             .font(.caption.weight(.medium)).tracking(2).foregroundStyle(CompassStyle.gold)
                         Text(greeting).font(.system(size: 34, weight: .semibold, design: .rounded))
-                        Text("Let's make today count.").foregroundStyle(CompassStyle.muted)
+                        NavigationLink { ProfileInterview() } label: {
+                            Text(profile.first(where: { $0.title == ProfileInterview.name })?.content ?? "Personalize your day")
+                                .lineLimit(2)
+                        }
                     }
                     HStack(spacing: 12) {
                         MetricCard(title: "TO DO", value: "\(openTasks.count)", symbol: "checkmark.circle")

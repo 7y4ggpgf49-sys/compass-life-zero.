@@ -122,7 +122,8 @@ struct AssistantScreen: View {
                 }
                 .padding()
             }
-            .background(Color.black)
+            .modifier(AssistantGoldField(level: voice.levels.last ?? 0, listening: voice.listening,
+                                         speaking: voice.speaking, turn: lines.count))
             .navigationTitle("Assistant")
             .onAppear { configured = backend.isConfigured }
             .onChange(of: backend.baseURL) { _, _ in
@@ -151,6 +152,7 @@ struct AssistantScreen: View {
             .padding(13)
             .foregroundStyle(.white)
             .background(assistant ? NativeFeatureStyle.panel : Color(red: 0.20, green: 0.17, blue: 0.11), in: RoundedRectangle(cornerRadius: 16))
+            .anchorPreference(key: AssistantBubbleBounds.self, value: .bounds) { $0 }
             .frame(maxWidth: 310, alignment: assistant ? .leading : .trailing)
     }
 
@@ -283,6 +285,7 @@ struct MoreScreen: View {
 }
 
 struct NativeCalendarScreen: View {
+    @State private var editing: CalendarEditor.Selection?
     @StateObject private var calendar = CompassCalendar()
     @State private var title = ""
     @State private var start = Date().addingTimeInterval(3600)
@@ -316,6 +319,10 @@ struct NativeCalendarScreen: View {
                         Text(event.title ?? "Untitled event").font(.headline)
                         Text(event.startDate.formatted(date: .abbreviated, time: .shortened) + " · " + event.endDate.formatted(date: .omitted, time: .shortened))
                             .font(.caption).foregroundStyle(NativeFeatureStyle.muted)
+                        if event.calendar?.allowsContentModifications == true {
+                            Button("Edit in Calendar") { editing = CalendarEditor.Selection(event: event) }
+                                .buttonStyle(.borderless)
+                        }
                         if let location = event.location, !location.isEmpty {
                             Text(location).font(.caption2).foregroundStyle(NativeFeatureStyle.muted)
                         }
@@ -326,6 +333,9 @@ struct NativeCalendarScreen: View {
         .scrollContentBackground(.hidden)
         .background(Color.black)
         .navigationTitle("Calendar")
+        .sheet(item: $editing, onDismiss: { Task { await calendar.requestAndLoad() } }) { selection in
+            CalendarEditor(selection: selection, store: calendar.store) { editing = nil }
+        }
     }
 }
 
