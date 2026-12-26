@@ -80,9 +80,6 @@ targets:
   CompassWatch:
     type: application
     platform: watchOS
-    dependencies:
-      - target: CompassWatchWidgets
-        embed: true
     sources:
       - CompassWatch/CompassWatchApp.swift
       - CompassWatch/CompassWatchQuickCaptureIntent.swift
@@ -98,25 +95,6 @@ targets:
         INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: NO
         GENERATE_INFOPLIST_FILE: YES
 
-  CompassWatchWidgets:
-    type: app-extension
-    platform: watchOS
-    sources:
-      - path: CompassWatch/CompassWatchWidgets.swift
-    info:
-      properties:
-        CFBundleDisplayName: Compass Progress
-        WKAppBundleIdentifier: com.compasslifezero.nativev2.watchkitapp
-        NSExtension:
-          NSExtensionPointIdentifier: com.apple.widgetkit-extension
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2.watchkitapp.widgets
-        TARGETED_DEVICE_FAMILY: "4"
-        CODE_SIGN_ENTITLEMENTS: CompassWatch/CompassWatchWidget.entitlements
-        APPLICATION_EXTENSION_API_ONLY: YES
-        SKIP_INSTALL: YES
-
   CompassNativeV2Tests:
     type: bundle.unit-test
     platform: iOS
@@ -129,11 +107,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2.tests
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  CompassWatch:
-    build:
-      targets:
-        CompassWatch: all
-        CompassWatchWidgets: all
   CompassNativeV2:
     build:
       targets:
