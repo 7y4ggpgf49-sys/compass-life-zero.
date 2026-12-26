@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   simulator:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +37,6 @@ jobs:
             -project ios-rebuild/CompassRebuilt.xcodeproj \
             -scheme CompassRebuilt \
             -configuration Debug \
-            -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath ios-rebuild/build \
             CODE_SIGNING_ALLOWED=NO \
@@ -49,7 +48,6 @@ jobs:
             -project ios-rebuild/CompassRebuilt.xcodeproj \
             -scheme CompassWidget \
             -configuration Debug \
-            -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath ios-rebuild/widget-build \
             CODE_SIGNING_ALLOWED=NO \
@@ -61,7 +59,6 @@ jobs:
             -project ios-rebuild/CompassRebuilt.xcodeproj \
             -scheme CompassWatch \
             -configuration Debug \
-            -sdk watchsimulator \
             -destination 'generic/platform=watchOS Simulator' \
             -derivedDataPath ios-rebuild/watch-build \
             CODE_SIGNING_ALLOWED=NO \
@@ -70,13 +67,15 @@ jobs:
         run: |
           set -euo pipefail
           APP='ios-rebuild/build/Build/Products/Debug-iphonesimulator/Compass.app'
-          DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {print $2; exit}')"
+          DEVICE_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for k,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in ds if d["name"].startswith("iPhone")))')"
           test -n "$DEVICE_ID"
           xcrun simctl boot "$DEVICE_ID" || true
           xcrun simctl bootstatus "$DEVICE_ID" -b
           xcrun simctl install "$DEVICE_ID" "$APP"
-          xcrun simctl launch "$DEVICE_ID" com.compasslifezero.rebuilt
+          PID="$(xcrun simctl launch "$DEVICE_ID" com.compasslifezero.rebuilt | awk '{print $NF}')"
           sleep 5
+          test -n "$PID"
+          ps -p "$PID" -o command= | grep -F 'Compass.app/Compass'
           xcrun simctl io "$DEVICE_ID" screenshot Compass-Rebuilt-Simulator.png
       - name: Verify simulator application
         run: |

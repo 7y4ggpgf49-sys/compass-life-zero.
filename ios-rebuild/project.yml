@@ -44,6 +44,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.rebuilt.watchkitapp
         PRODUCT_NAME: Compass Watch
         TARGETED_DEVICE_FAMILY: "4"
+        SDKROOT: watchos
+        SUPPORTED_PLATFORMS: "watchos watchsimulator"
         WATCHOS_DEPLOYMENT_TARGET: "10.0"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_WKApplication: YES
@@ -63,4 +65,23 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: CompassWidget.entitlements
         INFOPLIST_KEY_CFBundleDisplayName: Compass
-        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    info:
+      path: Generated/Widget-Info.plist
+      properties:
+        CFBundleDisplayName: Compass
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+schemes:
+  CompassRebuilt:
+    build:
+      targets:
+        CompassRebuilt: all
+  CompassWatch:
+    build:
+      targets:
+        CompassWatch: all
+  CompassWidget:
+    build:
+      targets:
+        CompassWidget: all
+
