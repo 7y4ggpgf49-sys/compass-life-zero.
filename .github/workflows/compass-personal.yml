@@ -1,0 +1,56 @@
+name: Compass iPhone IPA for Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'ios-rebuild/Sources/**'
+      - 'ios-rebuild/personal.yml'
+      - '.github/workflows/compass-personal.yml'
+permissions:
+  contents: read
+concurrency:
+  group: compass-personal-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate iPhone-only project
+        run: |
+          brew install xcodegen
+          cd ios-rebuild
+          xcodegen generate --spec personal.yml
+      - name: Compile native arm64 device application
+        run: |
+          cd ios-rebuild
+          xcodebuild -project CompassPersonal.xcodeproj -scheme CompassPersonal \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath personal-build CODE_SIGNING_ALLOWED=NO build
+      - name: Validate device bundle and package for personal signing
+        run: |
+          set -euo pipefail
+          mkdir Payload
+          ditto ios-rebuild/personal-build/Build/Products/Release-iphoneos/Compass.app Payload/Compass.app
+          app=Payload/Compass.app
+          test -x "$app/Compass"
+          test ! -d "$app/Watch"
+          test ! -d "$app/PlugIns"
+          plutil -extract CFBundleIdentifier raw "$app/Info.plist" | grep -Fx com.compasslifezero.personal
+          plutil -extract DTPlatformName raw "$app/Info.plist" | grep -Fx iphoneos
+          xcrun lipo -verify_arch arm64 "$app/Compass"
+          zip -qry Compass-Personal.ipa Payload
+          unzip -tq Compass-Personal.ipa
+          shasum -a 256 Compass-Personal.ipa > Compass-Personal.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Compass-iPhone-Windows
+          path: |
+            Compass-Personal.ipa
+            Compass-Personal.sha256
+          if-no-files-found: error
+          retention-days: 14

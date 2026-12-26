@@ -176,8 +176,12 @@ struct MoreScreen: View {
                 }
                 Section("Connected services") {
                     NavigationLink { NativeFinanceScreen() } label: { Label("Finances", systemImage: "chart.line.uptrend.xyaxis") }
+                    #if PERSONAL_BUILD
+                    Text("Personal edition • Apple Health, Watch and widgets require the full signed build.").font(.footnote)
+                    #else
                     NavigationLink { NativeHealthScreen() } label: { Label("Apple Health", systemImage: "heart.text.square") }
                     NavigationLink { NativeWatchScreen() } label: { Label("Apple Watch", systemImage: "applewatch") }
+                    #endif
                 }
             }
             .scrollContentBackground(.hidden)

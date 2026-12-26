@@ -161,8 +161,10 @@ private struct HomeScreen: View {
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
                 let activeGoals = goals.filter { !$0.isComplete }.count
+                #if !PERSONAL_BUILD
                 watchBridgeSend(open: openTasks.count, goals: activeGoals)
                 CompassWidgetSnapshot.update(openTasks: openTasks.count, goals: activeGoals)
+                #endif
             }
         }
     }

@@ -462,9 +462,13 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
 
     override init() {
         super.init()
+        #if PERSONAL_BUILD
+        return
+        #else
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
+        #endif
     }
 
     func sendSummary(openTasks: Int, goals: Int) {
