@@ -1,0 +1,57 @@
+name: Compass clean native rebuild
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios-rebuild/**'
+      - '.github/workflows/compass-native-rebuild.yml'
+  pull_request:
+    paths:
+      - 'ios-rebuild/**'
+      - '.github/workflows/compass-native-rebuild.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: compass-native-rebuild-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate fresh Xcode project
+        run: |
+          cd ios-rebuild
+          xcodegen generate
+          test -f CompassRebuilt.xcodeproj/project.pbxproj
+      - name: Compile clean simulator app
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios-rebuild/CompassRebuilt.xcodeproj \
+            -scheme CompassRebuilt \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ios-rebuild/build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Verify simulator application
+        run: |
+          APP='ios-rebuild/build/Build/Products/Debug-iphonesimulator/Compass.app'
+          test -d "$APP"
+          test -x "$APP/Compass"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" | grep -Fx 'com.compasslifezero.rebuilt'
+          ditto -c -k --keepParent "$APP" Compass-Rebuilt-Simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Compass-Rebuilt-Simulator
+          path: Compass-Rebuilt-Simulator.zip
+          retention-days: 7
+          if-no-files-found: error
