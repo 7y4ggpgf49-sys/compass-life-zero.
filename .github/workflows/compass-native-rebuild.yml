@@ -13,9 +13,25 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: compass-native-rebuild-${{ github.ref }}
+  group: compass-native-rebuild-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
+  commands:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Swift syntax and offline commands
+        run: |
+          set -euo pipefail
+          cd ios-rebuild
+          for dir in Sources WatchSources WidgetSources; do
+            swiftc -frontend -parse "$dir"/*.swift
+          done
+          swiftc Sources/LocalIntent.swift Tests/main.swift -o "$RUNNER_TEMP/commands"
+          "$RUNNER_TEMP/commands"
+          if grep -RE 'WKWebView|SFSafariViewController|import WebKit' Sources WatchSources WidgetSources; then exit 1; fi
   simulator:
     runs-on: macos-latest
     timeout-minutes: 20

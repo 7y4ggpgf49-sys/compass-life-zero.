@@ -1,0 +1,10 @@
+import Foundation
+precondition(LocalIntent.parse("My day!") == .today)
+precondition(LocalIntent.parse("Remember: coffee") == .memory("coffee"))
+precondition(LocalIntent.parse("Create tasks for tomorrow: Gym; Work") == .tasks(["Gym","Work"],true))
+precondition(LocalIntent.parse("add task") == .help)
+precondition(LocalIntent.parse("Add goal Save") == .goal("Save"))
+precondition(LocalIntent.parse("What is tomorrow?") == .online)
+precondition(LocalIntent.parse("Remembering you") == .online)
+precondition(LocalIntent.parse("create tasks " + String(repeating:"x;",count:31)) == .help)
+print("Passed 8 command checks")

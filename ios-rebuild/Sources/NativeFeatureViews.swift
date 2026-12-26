@@ -1,5 +1,6 @@
 import SwiftUI
 import EventKit
+import UserNotifications
 import SwiftData
 
 private enum NativeFeatureStyle {
@@ -10,6 +11,7 @@ private enum NativeFeatureStyle {
 
 private struct ChatLine: Identifiable {
     let id = UUID()
+    var local = false
     let role: String
     let text: String
 }
@@ -17,6 +19,8 @@ private struct ChatLine: Identifiable {
 struct AssistantScreen: View {
     @EnvironmentObject private var backend: CompassBackend
     @EnvironmentObject private var voice: CompassVoice
+    @Environment(\.modelContext) private var db
+    @State private var localOnly = true
     @State private var draft = ""
     @State private var lines: [ChatLine] = []
     @State private var working = false
@@ -34,7 +38,7 @@ struct AssistantScreen: View {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(NativeFeatureStyle.gold)
                                     Text("Talk to Compass").font(.title2.weight(.semibold))
-                                    Text("Connect your private backend in Settings. Voice input uses iPhone speech recognition, then sends the transcript to your configured AI provider.")
+                                    Text("Try My day, Add task for tomorrow buy groceries, Add goal, or Remember. Turn off local mode for AI chat.")
                                         .foregroundStyle(NativeFeatureStyle.muted)
                                 }
                                 .padding(.vertical, 24)
@@ -57,7 +61,11 @@ struct AssistantScreen: View {
                 if let errorMessage {
                     Text(errorMessage).font(.caption).foregroundStyle(.red).padding(.horizontal)
                 }
-                Toggle("Include saved memory in this conversation", isOn: $includeMemory)
+                Toggle("Local commands only", isOn: $localOnly)
+                    .padding(.horizontal).font(.caption)
+                    .onChange(of: localOnly) { _,_ in includeMemory = false }
+                Toggle("Include recent memories with AI requests", isOn: $includeMemory)
+                    .disabled(localOnly)
                     .font(.caption)
                     .tint(NativeFeatureStyle.gold)
                     .padding(.horizontal)
@@ -102,10 +110,20 @@ struct AssistantScreen: View {
         guard !question.isEmpty else { return }
         draft = ""
         errorMessage = nil
+        let intent = LocalIntent.parse(question)
+        if intent != .online || localOnly {
+            lines.append(ChatLine(local:true,role:"user",text:question))
+            do {
+                let answer = try LocalActions.answer(intent == .online ? .help : intent,in: db)
+                lines.append(ChatLine(local:true,role:"assistant",text:answer))
+                if speakResponse { voice.speak(answer) }
+            } catch { errorMessage = error.localizedDescription }
+            return
+        }
         lines.append(ChatLine(role: "user", text: question))
         working = true
         defer { working = false }
-        let history = lines.dropLast().suffix(8).map { ["role": $0.role, "content": $0.text] }
+        let history = lines.dropLast().filter { !$0.local }.suffix(8).map { ["role": $0.role, "content": $0.text] }
         do {
             var outbound = question
             if includeMemory {
@@ -128,7 +146,7 @@ struct AssistantScreen: View {
         errorMessage = nil
         defer { working = false }
         do {
-            let transcript = try await voice.listenOnce()
+            let transcript = try await voice.listenOnce(localOnly: localOnly)
             await send(transcript, speakResponse: true)
         } catch {
             errorMessage = error.localizedDescription
@@ -140,6 +158,13 @@ struct MoreScreen: View {
     var body: some View {
         NavigationStack {
             List {
+                Section("Workspace") {
+                    NavigationLink { DailyBook() } label: { Label("Daily log",systemImage:"chart.bar") }
+                    NavigationLink { NativeStudio() } label: { Label("Studio",systemImage:"doc.text.viewfinder") }
+                    NavigationLink { AgentDesk() } label: { Label("Agents",systemImage:"clock.arrow.circlepath") }
+                    NavigationLink { ResearchDesk() } label: { Label("Research and free AI",systemImage:"magnifyingglass") }
+                    NavigationLink { MailDesk() } label: { Label("Mail",systemImage:"envelope") }
+                }
                 Section("Personal systems") {
                     NavigationLink { TasksScreen() } label: { Label("Tasks", systemImage: "checklist") }
                     NavigationLink { GoalsScreen() } label: { Label("Goals", systemImage: "scope") }
@@ -163,6 +188,10 @@ struct MoreScreen: View {
 
 struct NativeCalendarScreen: View {
     @StateObject private var calendar = CompassCalendar()
+    @State private var title = ""
+    @State private var start = Date().addingTimeInterval(3600)
+    @State private var length = 30
+    @State private var saving = false
 
     var body: some View {
         List {
@@ -170,6 +199,18 @@ struct NativeCalendarScreen: View {
                 Text(calendar.message).font(.caption).foregroundStyle(NativeFeatureStyle.muted)
                 Button("Allow access and refresh") { Task { await calendar.requestAndLoad() } }
             }
+            Section("New Apple Calendar event") {
+                TextField("Title", text:$title)
+                DatePicker("Start",selection:$start)
+                Stepper("\(length) minutes",value:$length,in:5...480,step:5)
+                Button("Check conflicts and save") {
+                    saving = true
+                    Task {
+                        if await calendar.add(title,start:start,end:start.addingTimeInterval(Double(length)*60)) { title = "" }
+                        saving = false
+                    }
+                }
+            }.disabled(saving)
             Section("Next 30 days") {
                 if calendar.events.isEmpty {
                     ContentUnavailableView("No calendar events loaded", systemImage: "calendar", description: Text("Grant calendar access to view your schedule."))
@@ -196,6 +237,11 @@ struct NativeReminderScreen: View {
     @StateObject private var notifications = CompassNotifications()
     @State private var title = ""
     @State private var date = Calendar.current.date(byAdding: .hour, value: 1, to: .now) ?? .now
+    @State private var frequency = "Once"
+    @State private var pending: [UNNotificationRequest] = []
+    private func reload() async {
+        pending = await UNUserNotificationCenter.current().pendingNotificationRequests().filter { $0.content.title == "Compass" }
+    }
     @State private var result = ""
 
     var body: some View {
@@ -206,11 +252,17 @@ struct NativeReminderScreen: View {
             }
             Section("New reminder") {
                 TextField("Reminder", text: $title)
-                DatePicker("Date and time", selection: $date, in: Date.now...)
+                Picker("Repeat",selection: $frequency) {
+                    ForEach(["Once","Daily","Weekly"],id: \.self) { Text($0) }
+                }
+                if frequency == "Once" { DatePicker("Date and time",selection: $date,in: Date.now...) }
+                else if frequency == "Daily" { DatePicker("Time",selection: $date,displayedComponents: .hourAndMinute) }
+                else { DatePicker("Weekday and time",selection: $date); Text("Repeats every " + date.formatted(.dateTime.weekday(.wide))) }
                 Button("Schedule reminder") {
                     Task {
                         do {
-                            try await notifications.schedule(title: title, at: date)
+                            try await notifications.schedule(title: title, at: date, frequency: frequency)
+                            await reload()
                             result = "Reminder scheduled on this iPhone."
                             title = ""
                         } catch { result = error.localizedDescription }
@@ -218,6 +270,19 @@ struct NativeReminderScreen: View {
                 }
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            Section("Scheduled on this iPhone") {
+                ForEach(pending,id: \.identifier) { item in
+                    VStack(alignment: .leading) {
+                        Text(item.content.body)
+                        if let date = (item.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() {
+                            Text(date.formatted()).font(.caption)
+                        }
+                    }.swipeActions { Button("Cancel",role: .destructive) {
+                        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [item.identifier])
+                        pending.removeAll { $0.identifier == item.identifier }
+                    } }
+                }
+            }.task { await reload() }
             if !result.isEmpty { Section { Text(result).font(.caption) } }
         }
         .scrollContentBackground(.hidden)
@@ -384,3 +449,4 @@ struct NativeSettingsLinks: View {
         }
     }
 }
+

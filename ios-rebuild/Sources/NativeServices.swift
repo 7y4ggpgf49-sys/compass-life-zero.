@@ -243,6 +243,33 @@ final class CompassCalendar: ObservableObject {
     @Published private(set) var message = "Calendar access not requested"
     private let store = EKEventStore()
 
+    func add(_ title: String, start: Date, end: Date) async -> Bool {
+        do {
+            guard start < end, !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else {
+                message = "Enter a title and an end after the start."
+                return false
+            }
+            guard try await store.requestFullAccessToEvents(), let destination = store.defaultCalendarForNewEvents else {
+                message = "Allow calendar access and choose a default calendar."
+                return false
+            }
+            let predicate = store.predicateForEvents(withStart:start,end:end,calendars:nil)
+            guard !store.events(matching:predicate).contains(where: { !$0.isAllDay && $0.availability != .free && $0.endDate > start && $0.startDate < end }) else {
+                message = "A calendar event overlaps this time. Choose another slot."
+                return false
+            }
+            let event = EKEvent(eventStore:store)
+            event.title = title
+            event.calendar = destination
+            event.startDate = start
+            event.endDate = end
+            try store.save(event,span:.thisEvent)
+            await requestAndLoad()
+            message = "Saved to " + destination.title
+            return true
+        } catch { message = error.localizedDescription; return false }
+    }
+
     func requestAndLoad() async {
         do {
             let granted = try await store.requestFullAccessToEvents()
@@ -272,15 +299,16 @@ final class CompassNotifications: ObservableObject {
         }
     }
 
-    func schedule(title: String, at date: Date) async throws {
+    func schedule(title: String, at date: Date, frequency: String) async throws {
         guard authorized else { throw NSError(domain: "Compass", code: 10, userInfo: [NSLocalizedDescriptionKey: "Enable notifications first."]) }
-        guard date > .now else { throw NSError(domain: "Compass", code: 11, userInfo: [NSLocalizedDescriptionKey: "Choose a future time."]) }
+        guard frequency != "Once" || date > .now else { throw NSError(domain: "Compass", code: 11, userInfo: [NSLocalizedDescriptionKey: "Choose a future time."]) }
         let content = UNMutableNotificationContent()
         content.title = "Compass"
         content.body = title
         content.sound = .default
-        let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
-        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        let fields: Set<Calendar.Component> = frequency == "Daily" ? [.hour,.minute] : frequency == "Weekly" ? [.weekday,.hour,.minute] : [.year,.month,.day,.hour,.minute,.second]
+        let components = Calendar.current.dateComponents(fields,from:date)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: components,repeats:frequency != "Once")
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: trigger)
         try await UNUserNotificationCenter.current().add(request)
     }
@@ -361,10 +389,14 @@ final class CompassVoice: ObservableObject {
         synthesizer.speak(utterance)
     }
 
-    func listenOnce() async throws -> String {
+    func listenOnce(localOnly: Bool) async throws -> String {
         guard let recognizer, recognizer.isAvailable else {
             throw NSError(domain: "CompassVoice", code: 1, userInfo: [NSLocalizedDescriptionKey: "Speech recognition is unavailable."])
         }
+        guard !localOnly || recognizer.supportsOnDeviceRecognition else {
+            throw NSError(domain:"CompassVoice",code:5,userInfo:[NSLocalizedDescriptionKey:"Offline dictation unavailable for this language. Type a command instead."])
+        }
+        synthesizer.stopSpeaking(at: .immediate)
         let speech = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
@@ -376,6 +408,7 @@ final class CompassVoice: ObservableObject {
 
         return try await withCheckedThrowingContinuation { continuation in
             let request = SFSpeechAudioBufferRecognitionRequest()
+            request.requiresOnDeviceRecognition = localOnly
             request.shouldReportPartialResults = false
             let input = engine.inputNode
             input.removeTap(onBus: 0)
@@ -451,6 +484,12 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         }
     }
 
+    nonisolated func sessionDidBecomeInactive(_ session: WCSession) {
+        Task { @MainActor [weak self] in self?.isReachable = false }
+    }
+    nonisolated func sessionDidDeactivate(_ session: WCSession) {
+        session.activate()
+    }
     nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
         Task { @MainActor [weak self] in self?.isReachable = session.isReachable }
     }
@@ -671,3 +710,4 @@ enum CompassWidgetSnapshot {
         WidgetCenter.shared.reloadAllTimelines()
     }
 }
+
