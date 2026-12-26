@@ -21,6 +21,8 @@ struct AssistantScreen: View {
     @State private var lines: [ChatLine] = []
     @State private var working = false
     @State private var errorMessage: String?
+    @State private var includeMemory = false
+    @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var memories: [CompassMemory]
 
     var body: some View {
         NavigationStack {
@@ -55,6 +57,10 @@ struct AssistantScreen: View {
                 if let errorMessage {
                     Text(errorMessage).font(.caption).foregroundStyle(.red).padding(.horizontal)
                 }
+                Toggle("Include saved memory in this conversation", isOn: $includeMemory)
+                    .font(.caption)
+                    .tint(NativeFeatureStyle.gold)
+                    .padding(.horizontal)
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField("Message Compass…", text: $draft, axis: .vertical)
                         .lineLimit(1...4)
@@ -101,7 +107,15 @@ struct AssistantScreen: View {
         defer { working = false }
         let history = lines.suffix(8).map { ["role": $0.role, "content": $0.text] }
         do {
-            let answer = try await backend.ask(question, history: Array(history))
+            var outbound = question
+            if includeMemory {
+                let context = memories.prefix(5).map { "\($0.title): \($0.content)" }.joined(separator: "\n")
+                if !context.isEmpty {
+                    let prefix = "\n\nUser-approved saved memory for this request:\n"
+                    outbound = String((question + prefix + context).prefix(1900))
+                }
+            }
+            let answer = try await backend.ask(outbound, history: Array(history))
             lines.append(ChatLine(role: "assistant", text: answer))
         } catch {
             errorMessage = error.localizedDescription
@@ -130,6 +144,8 @@ struct MoreScreen: View {
                     NavigationLink { GoalsScreen() } label: { Label("Goals", systemImage: "scope") }
                     NavigationLink { NativeCalendarScreen() } label: { Label("Calendar", systemImage: "calendar") }
                     NavigationLink { NativeReminderScreen() } label: { Label("Reminders", systemImage: "bell.badge") }
+                    NavigationLink { NativeMemoryScreen() } label: { Label("Memory", systemImage: "brain") }
+                    NavigationLink { NativeVaultSettingsScreen() } label: { Label("Encrypted sync", systemImage: "lock.shield") }
                 }
                 Section("Connected services") {
                     NavigationLink { NativeFinanceScreen() } label: { Label("Finances", systemImage: "chart.line.uptrend.xyaxis") }
