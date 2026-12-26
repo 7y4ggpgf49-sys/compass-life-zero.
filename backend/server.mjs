@@ -136,6 +136,12 @@ async function route(path,b){switch(path){
  case "/research/schedule":{if(!schedulerEnabled)throw err("Background public research disabled",503);const job=createResearchJob(b);return mutate(s=>{const a=s.researchJobs??=[];if(a.length>=20)throw err("Research queue limit reached",409);if(a.some(j=>["queued","running"].includes(j.status)&&j.question.toLowerCase()===job.question.toLowerCase()&&j.repeat===job.repeat))throw err("Duplicate public schedule",409);a.push(job);return {id:job.id,due:job.due}})}
  case "/research/cancel":{if(b.confirm!=="CANCEL PUBLIC SCHEDULE")throw err("Explicit cancellation required",403);return mutate(s=>{const j=(s.researchJobs||[]).find(j=>j.id===b.id);if(!j)throw err("Job not found",404);j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}})}
  case "/research/remove":{if(b.confirm!=="REMOVE PUBLIC SCHEDULE")throw err("Explicit removal required",403);return mutate(s=>{const j=(s.researchJobs||[]).find(j=>j.id===b.id);if(!j||["running","queued"].includes(j.status))throw err("Cancel the schedule before removing it",409);s.researchJobs=s.researchJobs.filter(j=>j.id!==b.id);return {removed:true}})}
+ case "/native-vault/read":{const v=state.nativeVault||{revision:0,envelope:null,updated:null};return {revision:v.revision,envelope:v.envelope,updated:v.updated||null}}
+ case "/native-vault/write":{
+  const envelope=b.envelope;
+  if(!Number.isSafeInteger(b.expected)||b.expected<0||!envelope||envelope.version!==1||typeof envelope.combined!=="string"||envelope.combined.length<40||envelope.combined.length>2000000||!/^[A-Za-z0-9+/]+={0,2}$/.test(envelope.combined)||envelope.combined.length%4!==0||Object.keys(envelope).length!==2)throw err("Invalid encrypted native snapshot");
+  return mutate(s=>{const current=s.nativeVault||{revision:0,envelope:null,updated:null};if(current.revision!==b.expected)throw err("Native cloud revision changed. Review before replacing.",409);const next={revision:current.revision+1,envelope,updated:new Date().toISOString()};s.nativeVault=next;return {revision:next.revision,updated:next.updated}});
+ }
  case "/vault/read":if(!cloud)throw err("Cloud sync disabled",503);return cloud.read();
  case "/vault/write":if(!cloud)throw err("Cloud sync disabled",503);return cloud.write(b.expected,b.envelope);
  case "/vault/delete":if(!cloud?.delete)throw err("Vault deletion unavailable",503);return cloud.delete(b);
@@ -177,7 +183,7 @@ async function route(path,b){switch(path){
  case "/push/unsubscribe":return mutate(s=>{s.subs=s.subs.filter(a=>a.id!==b.sub);s.jobs.forEach(j=>{if(j.sub===b.sub&&j.status==="queued")j.status="cancelled"});return {removed:true}});
  default:if(path.startsWith("/calendar/")){if(path!=="/calendar/records")await use("extra-write",100);return extraRoute(path,b)}throw err("Not found",404);
 }}
-async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>(req.url==="/vault/write"?2100000:req.url==="/model/vision"?180000:100000))throw err("Request too large",413);c.push(a)}return readJsonObject(Buffer.concat(c).toString())}
+async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>(["/vault/write","/native-vault/write"].includes(req.url)?2100000:req.url==="/model/vision"?180000:100000))throw err("Request too large",413);c.push(a)}return readJsonObject(Buffer.concat(c).toString())}
 const server=http.createServer(async(req,res)=>{
  const started=performance.now();res.once("finish",()=>metrics.record(performance.now()-started,res.statusCode));
  res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("X-Frame-Options","DENY");res.setHeader("X-Robots-Tag","noindex, nofollow");res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
