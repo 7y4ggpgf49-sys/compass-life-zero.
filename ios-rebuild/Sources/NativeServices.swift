@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import SwiftUI
 import Security
 import EventKit
@@ -319,9 +320,13 @@ final class CompassVoice: ObservableObject {
         guard let recognizer, recognizer.isAvailable else {
             throw NSError(domain: "CompassVoice", code: 1, userInfo: [NSLocalizedDescriptionKey: "Speech recognition is unavailable."])
         }
-        let speech = await SFSpeechRecognizer.requestAuthorization()
+        let speech = await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+        }
         guard speech == .authorized else { throw NSError(domain: "CompassVoice", code: 2, userInfo: [NSLocalizedDescriptionKey: "Allow speech recognition in iPhone Settings."]) }
-        let microphone = await AVAudioApplication.requestRecordPermission()
+        let microphone = await withCheckedContinuation { continuation in
+            AVAudioSession.sharedInstance().requestRecordPermission { continuation.resume(returning: $0) }
+        }
         guard microphone else { throw NSError(domain: "CompassVoice", code: 3, userInfo: [NSLocalizedDescriptionKey: "Allow microphone access in iPhone Settings."]) }
 
         return try await withCheckedThrowingContinuation { continuation in
