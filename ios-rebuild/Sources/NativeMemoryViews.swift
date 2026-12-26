@@ -78,6 +78,7 @@ struct NativeVaultSettingsScreen: View {
     @StateObject private var sync = CompassNativeVaultSync()
     @State private var recoveryKeyInput = ""
     @State private var errorMessage = ""
+    @State private var confirmImport = false
 
     var body: some View {
         Form {
@@ -105,11 +106,8 @@ struct NativeVaultSettingsScreen: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button("Save imported recovery key") {
-                    do {
-                        try sync.importRecoveryKey(recoveryKeyInput)
-                        recoveryKeyInput = ""
-                        errorMessage = ""
-                    } catch { errorMessage = error.localizedDescription }
+                    if sync.hasRecoveryKey { confirmImport = true }
+                    else { saveImportedKey() }
                 }
                 Button {
                     Task {
@@ -134,5 +132,19 @@ struct NativeVaultSettingsScreen: View {
         .scrollContentBackground(.hidden)
         .background(Color.black)
         .navigationTitle("Encrypted sync")
+        .confirmationDialog("Replace the recovery key stored on this iPhone?", isPresented: $confirmImport, titleVisibility: .visible) {
+            Button("Replace saved key", role: .destructive) { saveImportedKey() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Only replace the key if you intend to connect this device to a different native cloud vault.")
+        }
+    }
+
+    private func saveImportedKey() {
+        do {
+            try sync.importRecoveryKey(recoveryKeyInput)
+            recoveryKeyInput = ""
+            errorMessage = ""
+        } catch { errorMessage = error.localizedDescription }
     }
 }
