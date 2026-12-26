@@ -36,11 +36,11 @@ jobs:
         run: python3 native-v2/validate_watch.py
       - name: Run cross-workspace security audit
         run: python3 native-v2/security_audit.py
-      - name: Build Apple Watch app and complications
+      - name: Build Apple Watch companion app
         run: |
           cd native-v2
           xcodebuild -project CompassNativeV2.xcodeproj \
-            -scheme CompassWatch \
+            -target CompassWatch \
             -configuration Debug \
             -sdk watchsimulator \
             -destination 'generic/platform=watchOS Simulator' \
