@@ -83,11 +83,15 @@ struct NativeVaultSettingsScreen: View {
         Form {
             Section("End-to-end encrypted sync") {
                 Text(sync.message).font(.caption)
-                Button("Create recovery key") {
-                    do {
-                        _ = try sync.createRecoveryKey()
-                        errorMessage = ""
-                    } catch { errorMessage = error.localizedDescription }
+                if sync.hasRecoveryKey {
+                    Button("Reveal saved recovery key") { sync.revealRecoveryKey() }
+                } else {
+                    Button("Create recovery key") {
+                        do {
+                            _ = try sync.createRecoveryKey()
+                            errorMessage = ""
+                        } catch { errorMessage = error.localizedDescription }
+                    }
                 }
                 if let key = sync.recoveryKeyForDisplay {
                     Text("Save this key somewhere safe. It is shown here only after creation.")
