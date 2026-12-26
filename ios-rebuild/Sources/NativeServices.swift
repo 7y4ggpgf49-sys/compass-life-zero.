@@ -1,0 +1,408 @@
+import Foundation
+import SwiftUI
+import Security
+import EventKit
+import UserNotifications
+import HealthKit
+import Speech
+import AVFoundation
+import WatchConnectivity
+
+enum CompassKeychain {
+    private static let service = "com.compasslifezero.native"
+    private static let account = "backend-owner-token"
+
+    static func save(_ value: String) throws {
+        let data = Data(value.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(query as CFDictionary)
+        var insert = query
+        insert[kSecValueData as String] = data
+        insert[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        let status = SecItemAdd(insert as CFDictionary, nil)
+        guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+    }
+
+    static func read() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func remove() {
+        SecItemDelete([
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ] as CFDictionary)
+    }
+}
+
+struct CompassBackendStatus: Decodable {
+    var chat: Bool?
+    var voice: Bool?
+    var cloud: Bool?
+    var calendar: Bool?
+    var bank: Bool?
+    var credit: Bool?
+    var push: Bool?
+    var chatProvider: String?
+}
+
+struct CompassChatReply: Decodable {
+    var answer: String
+    var sources: [CompassSource]?
+}
+
+struct CompassSource: Decodable, Identifiable {
+    var title: String
+    var url: URL
+    var id: String { url.absoluteString }
+}
+
+struct CompassAccount: Decodable, Identifiable {
+    var name: String
+    var mask: String?
+    var currency: String?
+    var current: Double?
+    var available: Double?
+    var type: String?
+    var id: String { name + (mask ?? "") }
+}
+
+struct CompassBankBalances: Decodable {
+    var accounts: [CompassAccount]
+    var readAt: String?
+}
+
+struct CompassTransaction: Decodable, Identifiable {
+    var id: String
+    var date: String
+    var amount: Double
+    var name: String
+    var currency: String?
+    var pending: Bool?
+}
+
+struct CompassBankRecords: Decodable {
+    var transactions: [CompassTransaction]
+}
+
+struct CompassCreditRecord: Decodable, Identifiable {
+    var date: String
+    var score: Int
+    var source: String
+    var model: String
+    var id: String { date + source + model }
+}
+
+struct CompassCreditResponse: Decodable {
+    var records: [CompassCreditRecord]
+}
+
+@MainActor
+final class CompassBackend: ObservableObject {
+    @Published private(set) var baseURL = UserDefaults.standard.string(forKey: "compass.backend.url") ?? ""
+    @Published private(set) var status: CompassBackendStatus?
+    @Published private(set) var connectionMessage = "Backend not connected"
+    @Published private(set) var accounts: [CompassAccount] = []
+    @Published private(set) var transactions: [CompassTransaction] = []
+    @Published private(set) var creditRecords: [CompassCreditRecord] = []
+    @Published private(set) var busy = false
+
+    var isConfigured: Bool { URL(string: baseURL)?.scheme == "https" && CompassKeychain.read() != nil }
+
+    func configure(url: String, token: String) throws {
+        guard let parsed = URL(string: url.trimmingCharacters(in: .whitespacesAndNewlines)),
+              parsed.scheme == "https", parsed.host != nil, parsed.user == nil, parsed.password == nil,
+              parsed.path.isEmpty || parsed.path == "/", parsed.query == nil, parsed.fragment == nil else {
+            throw NSError(domain: "Compass", code: 1, userInfo: [NSLocalizedDescriptionKey: "Enter the HTTPS backend origin only."])
+        }
+        let cleanToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard cleanToken.count >= 40, !cleanToken.contains(" ") else {
+            throw NSError(domain: "Compass", code: 2, userInfo: [NSLocalizedDescriptionKey: "The owner token must be at least 40 characters."])
+        }
+        try CompassKeychain.save(cleanToken)
+        baseURL = parsed.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        UserDefaults.standard.set(baseURL, forKey: "compass.backend.url")
+    }
+
+    func disconnect() {
+        CompassKeychain.remove()
+        status = nil
+        connectionMessage = "Backend disconnected"
+        accounts = []
+        transactions = []
+        creditRecords = []
+    }
+
+    func post<T: Decodable>(_ path: String, body: [String: Any] = [:]) async throws -> T {
+        guard isConfigured, let root = URL(string: baseURL), let token = CompassKeychain.read() else {
+            throw NSError(domain: "Compass", code: 3, userInfo: [NSLocalizedDescriptionKey: "Connect your private backend in Settings first."])
+        }
+        let url = root.appending(path: path)
+        var request = URLRequest(url: url, timeoutInterval: 45)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        guard (200..<300).contains(http.statusCode) else {
+            let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
+            throw NSError(domain: "CompassBackend", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: message ?? "Backend request failed (\(http.statusCode))."])
+        }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    func refreshStatus() async {
+        guard isConfigured else { connectionMessage = "Backend not connected"; return }
+        struct StatusEnvelope: Decodable { var ok: Bool? }
+        do {
+            let _: StatusEnvelope = try await post("/status")
+            connectionMessage = "Connected"
+        } catch {
+            connectionMessage = error.localizedDescription
+        }
+    }
+
+    func ask(_ question: String, history: [[String: String]]) async throws -> String {
+        let reply: CompassChatReply = try await post("/chat", body: ["question": question, "history": history])
+        return reply.answer
+    }
+
+    func refreshFinance() async {
+        guard isConfigured else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            struct Balances: Decodable { var accounts: [CompassAccount] }
+            struct Records: Decodable { var transactions: [CompassTransaction] }
+            struct Credit: Decodable { var records: [CompassCreditRecord] }
+            async let a: Balances = post("/bank/balances")
+            async let t: Records = post("/bank/records")
+            async let c: Credit = post("/credit/records")
+            let (balances, records, credit) = try await (a, t, c)
+            accounts = balances.accounts
+            transactions = records.transactions
+            creditRecords = credit.records
+        } catch {
+            connectionMessage = error.localizedDescription
+        }
+    }
+}
+
+@MainActor
+final class CompassCalendar: ObservableObject {
+    @Published private(set) var events: [EKEvent] = []
+    @Published private(set) var message = "Calendar access not requested"
+    private let store = EKEventStore()
+
+    func requestAndLoad() async {
+        do {
+            let granted = try await store.requestFullAccessToEvents()
+            guard granted else { message = "Calendar permission denied"; return }
+            let start = Calendar.current.startOfDay(for: .now)
+            let end = Calendar.current.date(byAdding: .day, value: 30, to: start) ?? start
+            events = store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
+                .sorted { $0.startDate < $1.startDate }
+            message = "\(events.count) events in the next 30 days"
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+}
+
+@MainActor
+final class CompassNotifications: ObservableObject {
+    @Published private(set) var authorized = false
+    @Published private(set) var message = "Notifications not enabled"
+
+    func requestPermission() async {
+        do {
+            authorized = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+            message = authorized ? "Notifications enabled" : "Notifications denied"
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    func schedule(title: String, at date: Date) async throws {
+        guard authorized else { throw NSError(domain: "Compass", code: 10, userInfo: [NSLocalizedDescriptionKey: "Enable notifications first."]) }
+        guard date > .now else { throw NSError(domain: "Compass", code: 11, userInfo: [NSLocalizedDescriptionKey: "Choose a future time."]) }
+        let content = UNMutableNotificationContent()
+        content.title = "Compass"
+        content.body = title
+        content.sound = .default
+        let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: trigger)
+        try await UNUserNotificationCenter.current().add(request)
+    }
+}
+
+@MainActor
+final class CompassHealth: ObservableObject {
+    @Published private(set) var steps: Double?
+    @Published private(set) var activeCalories: Double?
+    @Published private(set) var exerciseMinutes: Double?
+    @Published private(set) var message = "Health access not requested"
+    private let store = HKHealthStore()
+
+    var available: Bool { HKHealthStore.isHealthDataAvailable() }
+
+    func requestAndLoad() async {
+        guard available else { message = "Apple Health is unavailable on this device"; return }
+        let types: Set<HKObjectType> = [
+            HKObjectType.quantityType(forIdentifier: .stepCount)!,
+            HKObjectType.quantityType(forIdentifier: .activeEnergyBurned)!,
+            HKObjectType.quantityType(forIdentifier: .appleExerciseTime)!
+        ]
+        do {
+            try await store.requestAuthorization(toShare: [], read: types)
+            async let s = sum(.stepCount, unit: .count())
+            async let c = sum(.activeEnergyBurned, unit: .kilocalorie())
+            async let e = sum(.appleExerciseTime, unit: .minute())
+            let (stepValue, calorieValue, exerciseValue) = try await (s, c, e)
+            steps = stepValue
+            activeCalories = calorieValue
+            exerciseMinutes = exerciseValue
+            message = "Read-only Apple Health summary"
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    private func sum(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit) async throws -> Double {
+        guard let type = HKObjectType.quantityType(forIdentifier: identifier) else { return 0 }
+        let start = Calendar.current.startOfDay(for: .now)
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: .now)
+        return try await withCheckedThrowingContinuation { continuation in
+            let query = HKStatisticsQuery(quantityType: type, quantitySamplePredicate: predicate, options: .cumulativeSum) { _, result, error in
+                if let error { continuation.resume(throwing: error); return }
+                continuation.resume(returning: result?.sumQuantity()?.doubleValue(for: unit) ?? 0)
+            }
+            store.execute(query)
+        }
+    }
+}
+
+@MainActor
+final class CompassVoice: ObservableObject {
+    @Published private(set) var listening = false
+    @Published private(set) var message = "Voice ready"
+    private let engine = AVAudioEngine()
+    private let synthesizer = AVSpeechSynthesizer()
+    private let recognizer = SFSpeechRecognizer()
+
+    func speak(_ text: String) {
+        synthesizer.stopSpeaking(at: .immediate)
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.rate = 0.49
+        utterance.voice = AVSpeechSynthesisVoice(language: "en-IE") ?? AVSpeechSynthesisVoice(language: "en-US")
+        synthesizer.speak(utterance)
+    }
+
+    func listenOnce() async throws -> String {
+        guard let recognizer, recognizer.isAvailable else {
+            throw NSError(domain: "CompassVoice", code: 1, userInfo: [NSLocalizedDescriptionKey: "Speech recognition is unavailable."])
+        }
+        let speech = await SFSpeechRecognizer.requestAuthorization()
+        guard speech == .authorized else { throw NSError(domain: "CompassVoice", code: 2, userInfo: [NSLocalizedDescriptionKey: "Allow speech recognition in iPhone Settings."]) }
+        let microphone = await AVAudioApplication.requestRecordPermission()
+        guard microphone else { throw NSError(domain: "CompassVoice", code: 3, userInfo: [NSLocalizedDescriptionKey: "Allow microphone access in iPhone Settings."]) }
+
+        return try await withCheckedThrowingContinuation { continuation in
+            let request = SFSpeechAudioBufferRecognitionRequest()
+            request.shouldReportPartialResults = false
+            let input = engine.inputNode
+            input.removeTap(onBus: 0)
+            input.installTap(onBus: 0, bufferSize: 2048, format: input.outputFormat(forBus: 0)) { buffer, _ in
+                request.append(buffer)
+            }
+            engine.prepare()
+            do {
+                try engine.start()
+            } catch {
+                input.removeTap(onBus: 0)
+                continuation.resume(throwing: error)
+                return
+            }
+            listening = true
+            message = "Listening. Speak now."
+            var finished = false
+            let task = recognizer.recognitionTask(with: request) { [weak self] result, error in
+                guard !finished else { return }
+                if let result, result.isFinal {
+                    finished = true
+                    self?.engine.stop()
+                    self?.engine.inputNode.removeTap(onBus: 0)
+                    self?.listening = false
+                    continuation.resume(returning: result.bestTranscription.formattedString)
+                } else if let error {
+                    finished = true
+                    self?.engine.stop()
+                    self?.engine.inputNode.removeTap(onBus: 0)
+                    self?.listening = false
+                    continuation.resume(throwing: error)
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
+                if !finished {
+                    finished = true
+                    task.cancel()
+                    self.engine.stop()
+                    self.engine.inputNode.removeTap(onBus: 0)
+                    self.listening = false
+                    continuation.resume(throwing: NSError(domain: "CompassVoice", code: 4, userInfo: [NSLocalizedDescriptionKey: "Listening timed out."]))
+                }
+            }
+        }
+    }
+}
+
+@MainActor
+final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
+    @Published private(set) var isReachable = false
+    @Published private(set) var lastMessage = "Apple Watch not connected"
+
+    override init() {
+        super.init()
+        guard WCSession.isSupported() else { return }
+        WCSession.default.delegate = self
+        WCSession.default.activate()
+    }
+
+    func sendSummary(openTasks: Int, goals: Int) {
+        guard WCSession.default.isReachable else {
+            lastMessage = "Watch app is not reachable"
+            return
+        }
+        WCSession.default.sendMessage(["openTasks": openTasks, "goals": goals], replyHandler: nil) { [weak self] error in
+            Task { @MainActor in self?.lastMessage = error.localizedDescription }
+        }
+    }
+
+    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        Task { @MainActor in
+            isReachable = session.isReachable
+            lastMessage = error?.localizedDescription ?? (session.isReachable ? "Apple Watch connected" : "Waiting for Apple Watch")
+        }
+    }
+
+    func sessionReachabilityDidChange(_ session: WCSession) {
+        Task { @MainActor in isReachable = session.isReachable }
+    }
+}
