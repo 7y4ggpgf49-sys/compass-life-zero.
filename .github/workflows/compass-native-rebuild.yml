@@ -40,7 +40,7 @@ jobs:
           if grep -RE 'WKWebView|SFSafariViewController|import WebKit' Sources WatchSources WidgetSources; then exit 1; fi
   simulator:
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -69,7 +69,7 @@ jobs:
             -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath ios-rebuild/build \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="-" \
             build
       - name: Compile Home Screen and Lock Screen widget
         run: |
@@ -93,16 +93,34 @@ jobs:
             -derivedDataPath ios-rebuild/watch-build \
             CODE_SIGNING_ALLOWED=NO \
             build
-      - name: Boot simulator, install, and launch Compass
+      - name: Check release compilation for physical iPhone without signing
+        run: |
+          xcodebuild -project ios-rebuild/CompassRebuilt.xcodeproj -scheme CompassRebuilt \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath ios-rebuild/device-build CODE_SIGNING_ALLOWED=NO build
+          test -x ios-rebuild/device-build/Build/Products/Release-iphoneos/Compass.app/Compass
+
+      - name: Boot a fresh iPhone simulator
+        timeout-minutes: 9
         run: |
           set -euo pipefail
-          APP='ios-rebuild/build/Build/Products/Debug-iphonesimulator/Compass.app'
-          DEVICE_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for k,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in ds if d["name"].startswith("iPhone")))')"
-          test -n "$DEVICE_ID"
-          xcrun simctl boot "$DEVICE_ID" || true
+          RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print(max((r for r in json.load(sys.stdin)["runtimes"] if r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-") and r["isAvailable"]), key=lambda r: tuple(map(int,r["version"].split("."))))["identifier"])')
+          DEVICE_ID=$(xcrun simctl create CompassCI com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro-Max "$RUNTIME")
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$DEVICE_ID" -b
-          xcrun simctl install "$DEVICE_ID" "$APP"
-          PID="$(xcrun simctl launch "$DEVICE_ID" com.compasslifezero.rebuilt | awk '{print $NF}')"
+      - name: Install simulator bundle
+        run: |
+          set -euo pipefail
+          if ! xcrun simctl install "$DEVICE_ID" ios-rebuild/build/Build/Products/Debug-iphonesimulator/Compass.app 2> /tmp/install.err; then
+            cat /tmp/install.err >&2
+            echo "::error::$(tail -c 800 /tmp/install.err | tr '\n' ' ')"
+            exit 1
+          fi
+          xcrun simctl get_app_container "$DEVICE_ID" com.compasslifezero.rebuilt app
+      - name: Launch Compass and confirm the process survives
+        run: |
+          set -euo pipefail
+          PID=$(xcrun simctl launch "$DEVICE_ID" com.compasslifezero.rebuilt | awk '{print $NF}')
           sleep 5
           test -n "$PID"
           ps -p "$PID" -o command= | grep -F 'Compass.app/Compass'
@@ -122,10 +140,3 @@ jobs:
             Compass-Rebuilt-Simulator.png
           retention-days: 7
           if-no-files-found: error
-
-      - name: Check release compilation for physical iPhone without signing
-        run: |
-          xcodebuild -project ios-rebuild/CompassRebuilt.xcodeproj -scheme CompassRebuilt \
-            -configuration Release -destination 'generic/platform=iOS' \
-            -derivedDataPath ios-rebuild/device-build CODE_SIGNING_ALLOWED=NO build
-          test -x ios-rebuild/device-build/Build/Products/Release-iphoneos/Compass.app/Compass
