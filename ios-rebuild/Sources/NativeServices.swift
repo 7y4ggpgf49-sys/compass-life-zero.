@@ -183,7 +183,8 @@ final class CompassBackend: ObservableObject {
         guard isConfigured, let root = URL(string: baseURL), let token = CompassKeychain.read() else {
             throw NSError(domain: "Compass", code: 3, userInfo: [NSLocalizedDescriptionKey: "Connect your private backend in Settings first."])
         }
-        let url = root.appending(path: path)
+        let cleanPath = path.hasPrefix("/") ? String(path.dropFirst()) : path
+        let url = root.appending(path: cleanPath)
         var request = URLRequest(url: url, timeoutInterval: 45)
         request.httpMethod = "POST"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
