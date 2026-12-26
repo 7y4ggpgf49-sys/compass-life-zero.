@@ -205,7 +205,7 @@ private struct PlannerScreen: View {
     }
 }
 
-private struct TasksScreen: View {
+struct TasksScreen: View {
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @State private var showingAdd = false
 
@@ -276,7 +276,7 @@ private struct AddTaskSheet: View {
     }
 }
 
-private struct GoalsScreen: View {
+struct GoalsScreen: View {
     @Query(sort: \CompassGoal.createdAt, order: .reverse) private var goals: [CompassGoal]
     @Environment(\.modelContext) private var modelContext
     @State private var showingAdd = false
