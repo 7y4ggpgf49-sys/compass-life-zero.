@@ -103,8 +103,6 @@ targets:
     platform: watchOS
     sources:
       - path: CompassWatch/CompassWatchWidgets.swift
-    info:
-      path: CompassWatch/CompassWatchWidgets-Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.nativev2.watchkitapp.widgets
@@ -112,7 +110,10 @@ targets:
         CODE_SIGN_ENTITLEMENTS: CompassWatch/CompassWatchWidget.entitlements
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
-        GENERATE_INFOPLIST_FILE: NO
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Compass Progress
+        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        INFOPLIST_KEY_WKAppBundleIdentifier: com.compasslifezero.nativev2.watchkitapp
 
   CompassNativeV2Tests:
     type: bundle.unit-test
