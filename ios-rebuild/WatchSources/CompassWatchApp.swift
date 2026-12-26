@@ -29,6 +29,21 @@ final class WatchDataBridge: NSObject, ObservableObject, WCSessionDelegate {
         WCSession.default.activate()
     }
 
+    struct Offer: Identifiable {
+        let id: String
+        let title: String
+    }
+    @Published private(set) var offers: [Offer] = []
+    @Published private(set) var queued = Set(UserDefaults.standard.stringArray(forKey: "watch.queued") ?? [])
+
+    func request(_ item: Offer) {
+        guard !queued.contains(item.id), WCSession.default.activationState == .activated else { return }
+        WCSession.default.transferUserInfo(["completeTask": item.id])
+        queued.insert(item.id)
+        UserDefaults.standard.set(Array(queued), forKey: "watch.queued")
+        status = "Queued for iPhone review"
+    }
+
     private var updatedAt: Double?
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
@@ -43,10 +58,17 @@ final class WatchDataBridge: NSObject, ObservableObject, WCSessionDelegate {
     private nonisolated func receive(_ message: [String: Any]) {
         guard let tasks = message["openTasks"] as? Int, let goals = message["goals"] as? Int,
               tasks >= 0, goals >= 0 else { return }
+        let options = message["offers"] as? [[String: String]] ?? []
         let stamp = message["updatedAt"] as? Double
         Task { @MainActor [weak self] in
             guard let self else { return }
             if let previous = self.updatedAt, (stamp ?? 0) < previous { return }
+            self.offers = options.compactMap { row in
+                guard let key = row["key"], let title = row["title"] else { return nil }
+                return Offer(id: key, title: title)
+            }
+            self.queued.formIntersection(self.offers.map(\.id))
+            UserDefaults.standard.set(Array(self.queued), forKey: "watch.queued")
             self.openTasks = tasks
             self.goals = goals
             self.updatedAt = stamp
@@ -75,6 +97,7 @@ struct WatchHomeView: View {
     @EnvironmentObject private var bridge: WatchDataBridge
 
     var body: some View {
+        ScrollView {
         VStack(spacing: 10) {
             Text("COMPASS")
                 .font(.caption2.weight(.semibold))
@@ -88,8 +111,19 @@ struct WatchHomeView: View {
                 .font(.system(size: 9))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+            ForEach(bridge.offers) { item in
+                Button {
+                    bridge.request(item)
+                } label: {
+                    VStack {
+                        Text(item.title)
+                        Text(bridge.queued.contains(item.id) ? "Awaiting review" : "Request completion").font(.caption2)
+                    }
+                }.disabled(bridge.queued.contains(item.id))
+            }
         }
         .padding(.horizontal, 5)
+        }.privacySensitive()
     }
 
     private func metric(_ title: String, value: Int?, symbol: String) -> some View {

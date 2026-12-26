@@ -639,6 +639,61 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         #endif
     }
 
+    #if !PERSONAL_BUILD
+    // Only opaque identifiers persist in defaults. Titles travel in the user's selected Watch snapshot.
+    @Published private(set) var requests = UserDefaults.standard.stringArray(forKey: "watch.requests") ?? []
+    private var grants = UserDefaults.standard.dictionary(forKey: "watch.grants") as? [String: String] ?? [:]
+    private var outgoing: [[String: String]]?
+
+    func share(_ tasks: [CompassTask], goals: Int) {
+        let open = tasks.filter { !$0.isComplete }.sorted { $0.dueDate < $1.dueDate }
+        outgoing = open.prefix(10).map { task in
+            ["id": task.id.uuidString, "key": UUID().uuidString, "title": String(task.title.prefix(80))]
+        }
+        grants = [:]
+        for item in outgoing ?? [] {
+            if let key = item["key"], let id = item["id"] { grants[key] = id }
+        }
+        requests = []
+        persistWatchAccess()
+        sendSummary(openTasks: open.count, goals: goals)
+    }
+
+    func resolve(_ key: String, openTasks: Int, goals: Int) {
+        grants.removeValue(forKey: key)
+        requests.removeAll { $0 == key }
+        persistWatchAccess()
+        sendSummary(openTasks: openTasks, goals: goals)
+    }
+
+    func revoke(openTasks: Int, goals: Int) {
+        grants = [:]
+        requests = []
+        outgoing = []
+        persistWatchAccess()
+        sendSummary(openTasks: openTasks, goals: goals)
+    }
+
+    private func persistWatchAccess() {
+        UserDefaults.standard.set(grants, forKey: "watch.grants")
+        UserDefaults.standard.set(requests, forKey: "watch.requests")
+    }
+
+    func taskID(for key: String) -> UUID? {
+        grants[key].flatMap { UUID(uuidString: $0) }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let key = userInfo["completeTask"] as? String, UUID(uuidString: key) != nil else { return }
+        Task { @MainActor [weak self] in
+            guard let self, self.grants[key] != nil, !self.requests.contains(key) else { return }
+            self.requests.append(key)
+            self.persistWatchAccess()
+            self.lastMessage = "Review the Watch request before completing this task."
+        }
+    }
+    #endif
+
     private var pending: (tasks: Int, goals: Int)?
 
     func sendSummary(openTasks: Int, goals: Int) {
@@ -659,8 +714,17 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         }
         do {
             // A summary is a snapshot. Replace obsolete pending totals while the Watch is offline.
-            try session.updateApplicationContext(["openTasks": pending.tasks, "goals": pending.goals,
-                                                  "updatedAt": Date().timeIntervalSince1970])
+            var packet: [String: Any] = ["openTasks": pending.tasks, "goals": pending.goals,
+                                         "updatedAt": Date().timeIntervalSince1970]
+            #if !PERSONAL_BUILD
+            let previous = session.applicationContext["offers"] as? [[String: String]] ?? []
+            packet["offers"] = (outgoing ?? previous).filter { grants[$0["key"] ?? ""] != nil }
+                .map { ["key": $0["key"] ?? "", "title": $0["title"] ?? ""] }
+            #endif
+            try session.updateApplicationContext(packet)
+            #if !PERSONAL_BUILD
+            outgoing = nil
+            #endif
             self.pending = nil
             lastMessage = "Latest summary queued for Apple Watch"
         } catch { lastMessage = error.localizedDescription }

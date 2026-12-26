@@ -262,9 +262,11 @@ private struct PlannerScreen: View {
     @Environment(\.modelContext) private var modelContext
     @State private var showingAdd = false
     @State private var period = 0
+    @State private var chosenDay: Date?
     @State private var failure = ""
     private var visible: [CompassTask] {
         tasks.filter { item in
+            if let chosenDay { return Calendar.current.isDate(item.dueDate,inSameDayAs:chosenDay) }
             switch period {
             case 1: return Calendar.current.isDateInToday(item.dueDate)
             case 2: return Calendar.current.isDateInTomorrow(item.dueDate)
@@ -277,12 +279,17 @@ private struct PlannerScreen: View {
     var body: some View {
         NavigationStack {
             List {
+                WeekRail(tasks:tasks, day:$chosenDay).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                if let chosenDay {
+                    Button(chosenDay.formatted(date:.long,time:.omitted) + " · Clear filter") { self.chosenDay = nil }
+                } else {
                 Picker("Show", selection: $period) {
                     Text("All").tag(0)
                     Text("Today").tag(1)
                     Text("Tomorrow").tag(2)
                     Text("Overdue").tag(3)
                 }.pickerStyle(.segmented)
+                }
                 NavigationLink("Plan around calendar events") { AdaptivePlanner() }
                 NavigationLink("Apple Calendar") { NativeCalendarScreen() }
                 NavigationLink("Reminders") { NativeReminderScreen() }
@@ -303,7 +310,7 @@ private struct PlannerScreen: View {
             .scrollContentBackground(.hidden).background(Color.black)
             .navigationTitle("Planner")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus") } } }
-            .sheet(isPresented: $showingAdd) { AddTaskSheet(tomorrow: period == 2) }
+            .sheet(isPresented: $showingAdd) { AddTaskSheet(tomorrow: period == 2, selectedDate:chosenDay) }
         }
     }
 }
@@ -365,6 +372,7 @@ private struct TaskRow: View {
 private struct AddTaskSheet: View {
     var original: CompassTask? = nil
     var tomorrow = false
+    var selectedDate: Date? = nil
     @State private var failure = ""
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
@@ -380,6 +388,7 @@ private struct AddTaskSheet: View {
             }
              .onAppear {
                 if let original { title = original.title; dueDate = original.dueDate }
+                else if let selectedDate { dueDate = Calendar.current.date(bySettingHour:9,minute:0,second:0,of:selectedDate) ?? selectedDate }
                 else if tomorrow { dueDate = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now }
             }
             .navigationTitle(original == nil ? "New task" : "Edit task").navigationBarTitleDisplayMode(.inline)

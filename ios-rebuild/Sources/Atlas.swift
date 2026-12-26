@@ -166,3 +166,32 @@ struct WorkspaceGrid: View {
         }
     }
 }
+
+struct WeekRail: View {
+    let tasks: [CompassTask]
+    @Binding var day: Date?
+    private let calendar = Calendar.current
+    var body: some View {
+        HStack(spacing:4) {
+            ForEach(0..<7,id:\.self) { offset in
+                if let date = calendar.date(byAdding:.day,value:offset,to:calendar.startOfDay(for:.now)) {
+                    let selected = day.map { calendar.isDate($0,inSameDayAs:date) } ?? false
+                    let count = tasks.filter { !$0.isComplete && calendar.isDate($0.dueDate,inSameDayAs:date) }.count
+                    Button {
+                        day = selected ? nil : date
+                    } label: {
+                        VStack(spacing:7) {
+                            Text(date.formatted(.dateTime.weekday(.narrow))).font(.caption2)
+                            Text(date.formatted(.dateTime.day())).font(.headline.monospacedDigit())
+                            Capsule().frame(width:CGFloat(min(count,5) * 3 + 3),height:3).opacity(count == 0 ? 0.14 : 1)
+                        }.padding(.vertical,12).frame(maxWidth:.infinity)
+                            .foregroundStyle(selected ? Color.black : Atlas.gold)
+                            .background(selected ? Atlas.gold : .white.opacity(0.055),in:Capsule())
+                    }.buttonStyle(.plain)
+                    .accessibilityLabel(date.formatted(date:.long,time:.omitted) + ", \(count) open tasks")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+        }
+    }
+}

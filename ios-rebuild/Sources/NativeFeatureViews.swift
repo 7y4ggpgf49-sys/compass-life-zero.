@@ -39,6 +39,7 @@ struct AssistantScreen: View {
     @State private var immersive = false
     @State private var allowOnlineSpeech = false
     @FocusState private var composerFocused: Bool
+    @StateObject private var actions = FridayActions()
     @State private var draft = ""
     @State private var lines: [ChatLine] = []
     @State private var working = false
@@ -88,6 +89,12 @@ struct AssistantScreen: View {
                         .lineLimit(3).font(.callout)
                 } else if voice.speaking {
                     Text("Friday is speaking").font(.caption)
+                }
+                if actions.waiting && !working && voiceSession == nil {
+                    HStack {
+                        Button("Confirm") { Task { await send("Confirm") } }.buttonStyle(.borderedProminent).foregroundStyle(.black)
+                        Button("Cancel") { Task { await send("Cancel") } }.buttonStyle(.bordered)
+                    }
                 }
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField("Message Compass…", text: $draft, axis: .vertical)
@@ -164,7 +171,7 @@ struct AssistantScreen: View {
                         do { try batch.save(); errorMessage = "Saved in Saved chats." }
                         catch { errorMessage = error.localizedDescription }
                     }.disabled(lines.isEmpty || working || voiceSession != nil)
-                    Button("Clear this conversation", role: .destructive) { lines = []; errorMessage = nil }
+                    Button("Clear this conversation", role: .destructive) { actions.cancel(); lines = []; errorMessage = nil }
                         .disabled(working || voiceSession != nil)
                 } label: { Label("Conversation options", systemImage: "ellipsis.circle") }
                 }
@@ -190,7 +197,7 @@ struct AssistantScreen: View {
                     .background(.black.opacity(0.75), in: Capsule())
                     .overlay(Capsule().stroke(NativeFeatureStyle.gold.opacity(0.55)))
             }.tint(NativeFeatureStyle.gold)
-            Text("Or ask about reminders and tasks.").font(.caption).foregroundStyle(.white.opacity(0.8))
+            Text("Try “Add a task to buy milk tomorrow at 5 PM” or “Remind me to call Alex in 30 minutes.”").multilineTextAlignment(.center).font(.caption).foregroundStyle(.white.opacity(0.8))
         }
         .frame(maxWidth: .infinity).padding(.vertical, 26)
         .background(.black.opacity(0.48), in: RoundedRectangle(cornerRadius: 30))
@@ -290,7 +297,23 @@ struct AssistantScreen: View {
         defer { working = false }
         if !speakResponse { draft = "" }
         errorMessage = nil
-        let intent = LocalIntent.parse(question)
+        do {
+            if let answer = try await actions.respond(question,context:db,calendar:calendar) {
+                lines.append(ChatLine(local:true,role:"user",text:question))
+                lines.append(ChatLine(local:true,role:"assistant",text:answer))
+                if speakResponse {
+                    do { try await voice.speak(answer) }
+                    catch { errorMessage = error.localizedDescription }
+                }
+                return
+            }
+        } catch {
+            let failure = "Couldn’t complete the action. " + error.localizedDescription
+            lines.append(ChatLine(local:true,role:"assistant",text:failure))
+            if speakResponse { try? await voice.speak(failure) }
+            return
+        }
+        let intent = LocalIntent.parse(SpokenAction.normalized(question))
         if intent != .online || localOnly {
             lines.append(ChatLine(local:true,role:"user",text:question))
             do {
@@ -360,6 +383,7 @@ struct AssistantScreen: View {
     }
 
     private func stopVoice() {
+        actions.cancel()
         voiceSession?.cancel()
         voice.stop()
     }
@@ -379,14 +403,14 @@ struct AssistantScreen: View {
                 try Task.checkCancellation()
                 guard voicePhase == .active else { return }
                 let command = wakeWord ? transcript.replacingOccurrences(of: #"(?i)^(?:hey[ ,]+)?friday\b[ ,.!?]*"#, with: "", options: .regularExpression) : transcript
-                if ["go to sleep", "stop listening"].contains(command.lowercased().trimmingCharacters(in: .punctuationCharacters)) { return }
-                if wakeWord && command == transcript {
+                if ["go to sleep", "stop listening"].contains(command.lowercased().trimmingCharacters(in: .punctuationCharacters)) { actions.cancel(); return }
+                if wakeWord && !actions.waiting && command == transcript {
                     errorMessage = "Start your request with Friday."
                     return
                 }
                 if command.isEmpty && !handsFree { errorMessage = "Say Friday followed by your request."; return }
                 if !command.isEmpty { await send(command, speakResponse: true) }
-            } while handsFree && errorMessage == nil
+            } while (handsFree || actions.waiting) && errorMessage == nil
         } catch is CancellationError {
             return
         } catch {
@@ -608,31 +632,60 @@ struct NativeFinanceScreen: View {
 
 struct NativeWatchScreen: View {
     @EnvironmentObject private var watch: CompassWatchBridge
+    @Environment(\.modelContext) private var db
+    @Environment(\.scenePhase) private var phase
     @Query private var tasks: [CompassTask]
     @Query private var goals: [CompassGoal]
+    @State private var error = ""
+    @State private var sharing = false
+    private var open: Int { tasks.filter { !$0.isComplete }.count }
+    private var activeGoals: Int { goals.filter { !$0.isComplete }.count }
 
     var body: some View {
-        VStack(spacing: 18) {
-            Image(systemName: "applewatch").font(.system(size: 48)).foregroundStyle(NativeFeatureStyle.gold)
-            Text(watch.lastMessage).font(.headline)
-            Text("Home queues your open task and goal counts. The latest summary replaces older totals when your Watch reconnects.")
-                .multilineTextAlignment(.center).foregroundStyle(NativeFeatureStyle.muted)
-            Button("Send summary to Apple Watch") {
-                watch.sendSummary(
-                    openTasks: tasks.filter { !$0.isComplete }.count,
-                    goals: goals.filter { !$0.isComplete }.count
-                )
+        Form {
+            #if !PERSONAL_BUILD
+            Section("Apple Watch") {
+                Text(watch.lastMessage)
+                Button("Send current counts") { watch.sendSummary(openTasks: open, goals: activeGoals) }
+                Text("Home updates counts. Optionally share up to ten open task titles, earliest due first. Watch requests require approval here.")
+                Button("Share task titles for review") { sharing = true }
+                Button("Stop sharing and discard requests", role: .destructive) {
+                    watch.revoke(openTasks: open, goals: activeGoals)
+                }
+                Text("Removing titles from the Watch requires reconnection.").font(.caption)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(NativeFeatureStyle.gold)
-            .foregroundStyle(.black)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black)
-        .navigationTitle("Apple Watch")
+            .confirmationDialog("Share titles with your paired Watch and replace prior requests?", isPresented: $sharing, titleVisibility: .visible) {
+                Button("Share tasks") { watch.share(tasks, goals: activeGoals) }
+            }
+            Section("Completion requests") {
+                if !error.isEmpty { Text(error).foregroundStyle(.red) }
+                if watch.requests.isEmpty { Text("No pending requests.") }
+                ForEach(watch.requests, id: \.self) { key in
+                    if let task = tasks.first(where: { $0.id == watch.taskID(for: key) && !$0.isComplete }) {
+                        Text(task.title + " · " + task.dueDate.formatted())
+                        Button("Approve completion") {
+                            // RootView exposes this screen only after device-owner authentication.
+                            guard phase == .active, UIApplication.shared.isProtectedDataAvailable,
+                                  watch.taskID(for: key) == task.id, watch.requests.contains(key), !task.isComplete else { return }
+                            do {
+                                try TaskProgress.toggle(task, context: db)
+                                watch.resolve(key, openTasks: open, goals: activeGoals)
+                                error = ""
+                            } catch { self.error = error.localizedDescription }
+                        }
+                    } else { Text("Task already completed or removed.") }
+                    Button("Dismiss request", role: .destructive) {
+                        watch.resolve(key, openTasks: open, goals: activeGoals)
+                    }
+                }
+            }
+            #else
+            Text("Watch support requires the full edition.")
+            #endif
+        }.navigationTitle("Apple Watch")
     }
 }
+
 
 struct NativeBackendSettingsScreen: View {
     @EnvironmentObject private var backend: CompassBackend

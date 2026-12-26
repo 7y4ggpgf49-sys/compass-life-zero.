@@ -24,3 +24,14 @@ precondition(calendar.component(.day, from: sunday.end) == 9)
 precondition(LocalIntent.parse("What do you remember about coffee?") == .recall("coffee"))
 precondition(LocalIntent.parse("Recall my car") == .recall("my car"))
 print("Passed 18 command and 2 day-boundary checks")
+func spoken(_ input: String) -> SpokenAction? {
+    SpokenAction.parse(input,now:saturday,calendar:calendar)
+}
+let tomorrowFive = calendar.date(bySettingHour:17,minute:0,second:0,of:sunday.start)!
+precondition(spoken("Friday, please add a task to buy milk tomorrow at 5 PM.") == .task("buy milk",tomorrowFive))
+precondition(spoken("Remind me to call Alex in 30 minutes") == .reminder("call Alex",saturday.addingTimeInterval(1800)))
+precondition(spoken("Schedule dentist tomorrow at 5 PM for 45 minutes") == .event("dentist",tomorrowFive,45))
+precondition(spoken("Mark buy milk as done") == .finish("buy milk"))
+precondition(spoken("Don't add a task") == nil)
+if case .clarify? = spoken("Remind me to eat at 4") {} else { fatalError("Ambiguous time") }
+print("Passed voice action checks")

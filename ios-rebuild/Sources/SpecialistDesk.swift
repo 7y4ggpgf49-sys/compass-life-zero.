@@ -1,11 +1,38 @@
 import SwiftUI
 import SwiftData
 
-private enum Specialist: String, CaseIterable, Identifiable {
+private enum Specialist: String, CaseIterable, Identifiable, Codable {
     case chief = "Chief of Staff", planner = "Secretary", finance = "Finance", career = "Career"
     case projects = "Projects", wellness = "Wellness", research = "Research"
     var id: String { rawValue }
     static let briefing: [Self] = [.planner, .finance, .career, .wellness]
+}
+
+// Each local record keeps a unique recovery identity and an immutable copy of
+// the run inputs. Reports can be rerun even after a template has been deleted.
+private struct MissionInputs: Codable {
+    let title: String
+    let roles: Set<Specialist>
+    let search: String
+
+    func identity() throws -> String {
+        let encoded = try JSONEncoder().encode(self).base64EncodedString()
+        return "mission:\(UUID().uuidString):" + encoded
+    }
+
+    static func read(_ record: DailyRecord) -> Self? {
+        guard let key = record.sourceID, key.hasPrefix("mission:"),
+              let encoded = key.split(separator: ":").last,
+              let data = Data(base64Encoded: String(encoded)),
+              let inputs = try? JSONDecoder().decode(Self.self, from: data),
+              !inputs.roles.isEmpty else { return nil }
+        return inputs
+    }
+
+    var detail: String {
+        let names = Specialist.allCases.filter { roles.contains($0) }.map(\.rawValue).joined(separator: ", ")
+        return search.isEmpty ? names : names + " • Draft search “" + search + "”"
+    }
 }
 
 struct SpecialistDesk: View {
@@ -20,9 +47,26 @@ struct SpecialistDesk: View {
     @State private var topic = ""
     @State private var error = ""
     @State private var result = ""
+    @State private var historySearch = ""
+    @State private var notice = ""
+
+    private var inputs: MissionInputs {
+        MissionInputs(title: title.trimmingCharacters(in: .whitespacesAndNewlines), roles: selected,
+                      search: selected.contains(.research) ? topic.trimmingCharacters(in: .whitespacesAndNewlines) : "")
+    }
+
+    private var templates: [DailyRecord] { records.filter { $0.category == "Mission template" } }
+
+    private var history: [DailyRecord] {
+        records.filter { row in
+            guard row.category == "Mission report" else { return false }
+            return historySearch.isEmpty || row.note.localizedCaseInsensitiveContains(historySearch)
+        }
+    }
 
     var body: some View {
         Form {
+            if !templates.isEmpty { templateList }
             Section {
                 TextField("Mission title (optional)", text: $title)
                 ForEach(Specialist.allCases) { role in
@@ -33,7 +77,9 @@ struct SpecialistDesk: View {
                         }))
                 }
                 if selected.contains(.research) { TextField("Search Studio drafts", text: $topic) }
-                Button("Run and save local report", action: run).disabled(selected.isEmpty)
+                Button("Save named template") { saveTemplate() }.disabled(selected.isEmpty || inputs.title.isEmpty)
+                Button("Run and save local report") { run(inputs) }.disabled(selected.isEmpty)
+                if !notice.isEmpty { Text(notice).font(.caption) }
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
             } footer: {
                 Text("Uses Compass records only. Chief of Staff includes Secretary, Finance, Career and Wellness. Reports are stored in Daily log until deleted. No online search, AI requests or external actions.")
@@ -42,9 +88,17 @@ struct SpecialistDesk: View {
                 Section("Latest report") { Text(result).textSelection(.enabled) }
             }
             Section("Report history") {
-                ForEach(records.filter { $0.category == "Mission report" }) { row in
+                TextField("Search saved reports", text: $historySearch)
+                if history.isEmpty { Text("No matching reports.").foregroundStyle(.secondary) }
+                ForEach(history) { row in
                     DisclosureGroup {
+                        if let config = MissionInputs.read(row) {
+                            Text(config.detail).font(.caption)
+                            Button("Rerun with current records") { run(config) }
+                            Button("Load settings") { load(config) }
+                        }
                         Text(row.note).textSelection(.enabled)
+                        ShareLink(item: row.note)
                         Button("Delete report", role: .destructive) {
                             db.delete(row)
                             do {
@@ -63,10 +117,64 @@ struct SpecialistDesk: View {
         }.navigationTitle("Local specialists")
     }
 
-    private func run() {
+    private var templateList: some View {
+        Section("Saved missions") {
+            ForEach(templates) { row in
+                DisclosureGroup(row.note) {
+                    if let config = MissionInputs.read(row) {
+                        Text(config.detail)
+                        Button("Run with current records") { run(config) }
+                        Button("Load settings") { load(config) }
+                    } else { Text("Template settings unavailable.") }
+                    Button("Delete template", role: .destructive) {
+                        db.delete(row)
+                        do { try db.save(); notice = "Template removed. Reports kept." }
+                        catch { db.rollback(); self.error = error.localizedDescription }
+                    }
+                }
+            }
+        }
+    }
+
+    private func load(_ config: MissionInputs) {
+        title = config.title
+        selected = config.roles
+        topic = config.search
+        notice = "Loaded. Change the title to save a new template."
+        error = ""
+    }
+
+    private func saveTemplate() {
+        let config = inputs
+        notice = ""
+        guard config.title.count <= 100, config.search.count <= 300 else {
+            error = "Use up to 100 characters for the title and 300 for the draft search."
+            return
+        }
+        guard !templates.contains(where: { $0.note.localizedCaseInsensitiveCompare(config.title) == .orderedSame }) else {
+            error = "Choose a different template name."
+            return
+        }
+        do {
+            let row = DailyRecord("Mission template", config.title, 0)
+            row.sourceID = try config.identity()
+            let context = ModelContext(db.container)
+            context.insert(row)
+            try context.save()
+            notice = "Saved “" + config.title + "” on this device."
+            error = ""
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func run(_ config: MissionInputs) {
+        notice = ""
+        guard config.title.count <= 100, config.search.count <= 300 else {
+            error = "Use up to 100 characters for the title and 300 for the draft search."
+            return
+        }
         let now = Date()
-        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        var steps = selected
+        let name = config.title
+        var steps = config.roles
         var sections = [name.isEmpty ? "Mission report" : String(name.prefix(100)), now.formatted()]
         if steps.remove(.chief) != nil {
             steps.formUnion(Specialist.briefing)
@@ -75,16 +183,22 @@ struct SpecialistDesk: View {
             sections.append("Chief of Staff • \(overdue.count) overdue\n" + next)
         }
         for role in Specialist.allCases where steps.contains(role) {
-            sections.append(role.rawValue + "\n" + report(role, now: now))
+            sections.append(role.rawValue + "\n" + report(role, now: now, topic: config.search))
         }
         result = sections.joined(separator: "\n\n")
         let context = ModelContext(db.container)
-        context.insert(DailyRecord("Mission report", result, 0))
-        do { try context.save(); error = "" }
+        do {
+            let row = DailyRecord("Mission report", result, 0)
+            row.sourceID = try config.identity()
+            context.insert(row)
+            try context.save()
+            error = ""
+            notice = "Saved a fresh report."
+        }
         catch { self.error = "Report was not saved. " + error.localizedDescription }
     }
 
-    private func report(_ role: Specialist, now: Date) -> String {
+    private func report(_ role: Specialist, now: Date, topic: String) -> String {
         let cal = Calendar.current
         let today = cal.startOfDay(for: now)
         let start = cal.date(byAdding: .day, value: -6, to: today) ?? today

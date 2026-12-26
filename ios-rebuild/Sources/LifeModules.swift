@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import Charts
 
 struct LifeModules: View {
     static let categories = [
@@ -14,7 +15,10 @@ struct LifeModules: View {
     @State private var query = ""
     var body: some View {
         List {
-            NavigationLink("Weekly insights and daily alerts") { WeeklyInsights() }
+            NavigationLink { WeeklyInsights() } label: {
+                Label("Weekly insights and daily alerts", systemImage: "chart.xyaxis.line")
+                    .font(.headline).foregroundStyle(dashboardGold).padding(.vertical, 10)
+            }.listRowBackground(dashboardSurface)
             NavigationLink("Mood, energy and stress") { MoodEntry() }
             ForEach(Self.categories.values.sorted().filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }, id: \.self) { category in
                 NavigationLink(category) { DailyBook(category: category) }
@@ -53,6 +57,43 @@ struct WeeklyInsights: View {
     @Query private var bills: [CompassBill]
     @AppStorage("daily.water") private var water = 0
     @AppStorage("daily.protein") private var protein = 0
+    @AppStorage("compass.weekly.feature") private var feature = "Water (oz)"
+
+    private func comparison(_ recent: [DailyRecord], week: Date) -> some View {
+        let calendar = Calendar.current
+        let log = recent.filter { $0.category == feature }
+        let grouped = Dictionary(grouping: log) { calendar.startOfDay(for: $0.created) }
+        let days = grouped.keys.sorted()
+        let current = log.filter { $0.created >= week }
+        let prior = log.filter { $0.created < week }
+        return VStack(alignment: .leading, spacing: 10) {
+            Picker("Track", selection: $feature) {
+                ForEach(metrics, id: \.self) { Text($0) }
+            }.tint(dashboardGold)
+            HStack {
+                VStack(alignment: .leading) {
+                    Text("Last 7 days").font(.caption)
+                    Text(total(current)).font(.title.bold()).foregroundStyle(dashboardGold)
+                }
+                Spacer()
+                VStack(alignment: .trailing) {
+                    Text("Prior 7 days").font(.caption)
+                    Text(total(prior)).font(.title2.weight(.medium))
+                }
+            }.monospacedDigit()
+            if !days.isEmpty {
+                Chart(days, id: \.self) { day in
+                    let sum = (grouped[day] ?? []).reduce(0) { $0 + $1.amount }
+                    BarMark(x: .value("Day", day, unit: .day), y: .value(feature, sum))
+                        .foregroundStyle(day < week ? Color.gray : dashboardGold)
+                        .cornerRadius(3)
+                }.frame(height: 110)
+                Text("\(days.count) of 14 days logged • missing days are unknown.").font(.caption)
+            } else { Text("No entries in the last 14 days.").font(.caption) }
+            NavigationLink("Log \(feature)") { DailyBook(category: feature) }
+        }.padding(.vertical, 8)
+    }
+
     private let metrics = ["Water (oz)","Protein (g)","Calories","Training (min)","Sleep (min)","Smoking (sessions)","Learning (min)","Work (min)"]
     var body: some View {
         let calendar = Calendar.current
@@ -62,6 +103,7 @@ struct WeeklyInsights: View {
         let previous = calendar.date(byAdding: .day,value: -7,to: week) ?? week
         let recent = rows.filter { $0.created >= previous && $0.created <= now }
         List {
+            comparison(recent, week: week).listRowBackground(dashboardSurface)
             Section("Today's alerts") {
                 LabeledContent("Overdue tasks",value: String(tasks.filter { !$0.isComplete && $0.dueDate < now }.count))
                 ForEach(bills.filter { !$0.paid && $0.due <= now || !$0.paid && calendar.isDateInToday($0.due) }) { bill in
@@ -86,7 +128,7 @@ struct WeeklyInsights: View {
                     LabeledContent(metric, value: total(matches.filter { $0.created >= week }) + " / " + total(matches.filter { $0.created < week }))
                 }
             }
-        }.navigationTitle("Insights")
+        }.scrollContentBackground(.hidden).background(Color.black).tint(dashboardGold).navigationTitle("Insights")
     }
     private func total(_ values: [DailyRecord]) -> String {
         values.isEmpty ? "—" : String(values.reduce(0) { $0 + $1.amount })

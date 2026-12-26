@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: compass-personal-${{ github.ref }}
+  group: compass-personal-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   package:
@@ -28,9 +28,13 @@ jobs:
       - name: Compile native arm64 device application
         run: |
           cd ios-rebuild
+          set -o pipefail
           xcodebuild -project CompassPersonal.xcodeproj -scheme CompassPersonal \
             -configuration Release -destination 'generic/platform=iOS' \
-            -derivedDataPath personal-build CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath personal-build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/build.log" || {
+              grep "error:" "$RUNNER_TEMP/build.log" | head -20 | sed 's/^/::error::/' || true
+              exit 1
+            }
       - name: Validate device bundle and package for personal signing
         run: |
           set -euo pipefail
