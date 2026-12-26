@@ -42,6 +42,18 @@ jobs:
             -derivedDataPath ios-rebuild/build \
             CODE_SIGNING_ALLOWED=NO \
             build
+      - name: Boot simulator, install, and launch Compass
+        run: |
+          set -euo pipefail
+          APP='ios-rebuild/build/Build/Products/Debug-iphonesimulator/Compass.app'
+          DEVICE_ID="$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {print $2; exit}')"
+          test -n "$DEVICE_ID"
+          xcrun simctl boot "$DEVICE_ID" || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl install "$DEVICE_ID" "$APP"
+          xcrun simctl launch "$DEVICE_ID" com.compasslifezero.rebuilt
+          sleep 5
+          xcrun simctl io "$DEVICE_ID" screenshot Compass-Rebuilt-Simulator.png
       - name: Verify simulator application
         run: |
           APP='ios-rebuild/build/Build/Products/Debug-iphonesimulator/Compass.app'
@@ -52,6 +64,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Compass-Rebuilt-Simulator
-          path: Compass-Rebuilt-Simulator.zip
+          path: |
+            Compass-Rebuilt-Simulator.zip
+            Compass-Rebuilt-Simulator.png
           retention-days: 7
           if-no-files-found: error
