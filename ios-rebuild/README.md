@@ -1,40 +1,23 @@
-# Compass native iOS application
+# Compass native
 
-This is a standalone SwiftUI iOS app. It does not embed the Compass website or depend on a browser view. It is maintained separately from the existing web app and legacy native folders.
+The iOS 17 app uses SwiftUI and SwiftData. Local commands start enabled. Type “My day”, “Add goal Save”, “Remember my gym schedule”, or “Create tasks for tomorrow: Gym; Edit photos”. Tasks use the current clock time. Notifications are separate under More → Reminders.
 
-## Current native foundation
+## Transfer from the encrypted web backup
 
-- Native SwiftUI application and five native tabs: Home, Planner, Tasks, Goals and Settings.
-- Native Face ID or device-passcode authentication through LocalAuthentication.
-- Local persistent task and goal records through SwiftData.
-- Add, complete and delete tasks and goals.
-- Dashboard summaries and upcoming task overview.
-- No WKWebView, remote website dependency, API keys or backend credentials in the native target.
+Choose More → Import backup and select a version 1 Compass JSON backup up to 4.5 MB. Verify on device with the original passphrase. Confirm the preview to insert missing task, goal and memory IDs. Existing records are skipped. Keep the original backup. The transfer excludes chat history, logs, bills, attachments, credentials and preferences. Native sync uses its own recovery key. The daily log and Studio drafts stay local. Deleting local records does not propagate to the cloud and syncing may restore them.
 
-## Build and validation
+## Install from a Mac
 
-The GitHub Actions workflow generates the Xcode project with XcodeGen, compiles for iOS Simulator, boots an iPhone simulator, installs the app, launches its bundle identifier and uploads the simulator artifact.
-
-Simulator validation does not sign the app for physical iPhone installation. Apple signing and physical-device testing are still required.
-
-## Build locally on macOS
+Install Xcode with iOS and watchOS support and XcodeGen. From the repository root run
 
 ```sh
 cd ios-rebuild
-brew install xcodegen
 xcodegen generate
-xcodebuild -project CompassRebuilt.xcodeproj -scheme CompassRebuilt -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+open CompassRebuilt.xcodeproj
 ```
 
-## Next native modules
+In Signing & Capabilities select your team for all three targets. Register unique bundle IDs as needed. Keep the Watch companion ID equal to the iPhone app ID and use the same app group in both entitlement files and both widget data access sites. The signing team must support HealthKit, Watch and App Groups for the full build. Select the CompassRebuilt scheme and a paired iPhone, then Run. Simulator and unsigned release builds do not install directly on a phone.
 
-1. Native planner enhancements, recurring tasks and reminders.
-2. Calendar integration with explicit permission.
-3. Local notifications.
-4. HealthKit read-only integration with explicit permission.
-5. Widgets and App Intents.
-6. Native voice interface and permission-gated location features.
-7. Secure sync with the existing Compass backend after defining and validating a native API contract.
-8. Apple signing and physical iPhone validation.
+## Checks
 
-The existing web app, browser vault and backend remain unchanged. Native SwiftData tasks and goals are currently stored on this device and are not synced to the web app. Do not add secrets, Apple credentials, API keys or real personal data to this repository.
+CI checks Swift syntax, offline command routing, synthetic encrypted import and repeat imports, simulator compilation, launch, and unsigned device compilation. A device test is still required for authentication, microphone, notification delivery, Apple Health, Calendar, widgets and Watch connectivity. Never commit credentials. Connected tools require your own HTTPS backend, valid owner token in Keychain, and enabled services. Research schedules depend on server uptime.

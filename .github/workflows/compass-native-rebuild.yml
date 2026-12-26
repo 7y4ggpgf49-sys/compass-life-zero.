@@ -33,12 +33,18 @@ jobs:
           "$RUNNER_TEMP/commands"
           if grep -RE 'WKWebView|SFSafariViewController|import WebKit' Sources WatchSources WidgetSources; then exit 1; fi
   simulator:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify backup import in memory on macOS
+        run: |
+          cd ios-rebuild
+          node Tests/fixture.mjs > "$RUNNER_TEMP/sample.json"
+          xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" Sources/NativeModels.swift Sources/Archive.swift Tests/ArchiveTest.swift -o "$RUNNER_TEMP/import-test"
+          "$RUNNER_TEMP/import-test" "$RUNNER_TEMP/sample.json"
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate fresh Xcode project
@@ -108,3 +114,10 @@ jobs:
             Compass-Rebuilt-Simulator.png
           retention-days: 7
           if-no-files-found: error
+
+      - name: Check release compilation for physical iPhone without signing
+        run: |
+          xcodebuild -project ios-rebuild/CompassRebuilt.xcodeproj -scheme CompassRebuilt \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath ios-rebuild/device-build CODE_SIGNING_ALLOWED=NO build
+          test -x ios-rebuild/device-build/Build/Products/Release-iphoneos/Compass.app/Compass

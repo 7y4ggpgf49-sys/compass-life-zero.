@@ -166,6 +166,7 @@ struct MoreScreen: View {
                     NavigationLink { MailDesk() } label: { Label("Mail",systemImage:"envelope") }
                 }
                 Section("Personal systems") {
+                    NavigationLink { ArchiveImport() } label: { Label("Import backup",systemImage:"square.and.arrow.down") }
                     NavigationLink { TasksScreen() } label: { Label("Tasks", systemImage: "checklist") }
                     NavigationLink { GoalsScreen() } label: { Label("Goals", systemImage: "scope") }
                     NavigationLink { NativeCalendarScreen() } label: { Label("Calendar", systemImage: "calendar") }
