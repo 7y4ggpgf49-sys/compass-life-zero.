@@ -43,6 +43,7 @@ struct DailyBook: View {
     }
     var body: some View {
         Form {
+            NavigationLink("Reconcile transactions from CSV") { LedgerImport() }
             Section("Last seven days • manual entries") {
                 LabeledContent("Cash flow", value: dollars(total("Income") - total("Expense")))
                 LabeledContent("Spending", value: dollars(total("Expense")))

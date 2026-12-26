@@ -20,7 +20,10 @@ struct AssistantScreen: View {
     @EnvironmentObject private var backend: CompassBackend
     @EnvironmentObject private var voice: CompassVoice
     @Environment(\.modelContext) private var db
-    @State private var localOnly = true
+    @AppStorage("compass.assistant.forceLocal") private var forceLocal = false
+    @StateObject private var calendar = CompassCalendar()
+    @State private var configured = false
+    private var localOnly: Bool { forceLocal || !configured }
     @Environment(\.scenePhase) private var voicePhase
     @State private var voiceSession: Task<Void, Never>?
     @State private var handsFree = false
@@ -42,7 +45,7 @@ struct AssistantScreen: View {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(NativeFeatureStyle.gold)
                                     Text("Talk to Compass").font(.title2.weight(.semibold))
-                                    Text("Try My day, Add task for tomorrow buy groceries, Add goal, or Remember. Turn off local mode for AI chat.")
+                                    Text("Try “What’s my schedule tomorrow?”, “Show my reminders” or “Add task buy groceries”. Calendar and task answers stay out of AI chat history.")
                                         .foregroundStyle(NativeFeatureStyle.muted)
                                 }
                                 .padding(.vertical, 24)
@@ -65,11 +68,20 @@ struct AssistantScreen: View {
                 if let errorMessage {
                     Text(errorMessage).font(.caption).foregroundStyle(.red).padding(.horizontal)
                 }
-                Toggle("Local commands only", isOn: $localOnly)
-                    .padding(.horizontal).font(.caption)
-                    .onChange(of: localOnly) { _,_ in includeMemory = false }
+                if configured {
+                    Toggle("Local commands only", isOn: $forceLocal)
+                        .padding(.horizontal).font(.caption)
+                        .disabled(working || voiceSession != nil)
+                    if !localOnly {
+                        Text("Other questions go to " + (URL(string: backend.baseURL)?.host ?? "your private backend"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } else {
+                    NavigationLink("Connect a private AI backend") { NativeBackendSettingsScreen() }
+                        .font(.caption)
+                }
                 Toggle("Include recent memories with AI requests", isOn: $includeMemory)
-                    .disabled(localOnly)
+                    .disabled(localOnly || working || voiceSession != nil)
                     .font(.caption)
                     .tint(NativeFeatureStyle.gold)
                     .padding(.horizontal)
@@ -112,6 +124,14 @@ struct AssistantScreen: View {
             }
             .background(Color.black)
             .navigationTitle("Assistant")
+            .onAppear { configured = backend.isConfigured }
+            .onChange(of: backend.baseURL) { _, _ in
+                configured = backend.isConfigured
+                includeMemory = false
+                lines.removeAll()
+                stopVoice()
+            }
+            .onChange(of: localOnly) { _, _ in includeMemory = false }
             .toolbar {
                 Menu {
                     Toggle("Listen again after replies", isOn: $handsFree)
@@ -136,22 +156,36 @@ struct AssistantScreen: View {
 
     private func send(_ text: String, speakResponse: Bool = false) async {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !question.isEmpty else { return }
+        guard !question.isEmpty, !working, !Task.isCancelled else { return }
+        working = true
+        defer { working = false }
         if !speakResponse { draft = "" }
         errorMessage = nil
         let intent = LocalIntent.parse(question)
         if intent != .online || localOnly {
             lines.append(ChatLine(local:true,role:"user",text:question))
             do {
-                let answer = try LocalActions.answer(intent == .online ? .help : intent,in: db)
+                let answer: String
+                if intent == .online {
+                    answer = configured ? "Local mode is on. Turn off Local commands only for AI questions." :
+                        "Connect your private backend for AI questions. You can still ask about your calendar, tasks or reminders."
+                } else {
+                    answer = try await LocalActions.answer(intent, in: db, calendar: calendar)
+                }
+                try Task.checkCancellation()
                 lines.append(ChatLine(local:true,role:"assistant",text:answer))
                 if speakResponse { try await voice.speak(answer) }
             } catch { errorMessage = error.localizedDescription }
             return
         }
-        lines.append(ChatLine(role: "user", text: question))
-        working = true
-        defer { working = false }
+        guard question.utf16.count <= 2000 else {
+            errorMessage = "Shorten this question to 2,000 characters or fewer."
+            if !speakResponse { draft = question }
+            return
+        }
+        let origin = backend.baseURL
+        let request = ChatLine(local: true, role: "user", text: question)
+        lines.append(request)
         let history = lines.dropLast().filter { !$0.local }.suffix(8).map { ["role": $0.role, "content": $0.text] }
         do {
             var outbound = question
@@ -159,11 +193,22 @@ struct AssistantScreen: View {
                 let context = memories.prefix(5).map { "\($0.title): \($0.content)" }.joined(separator: "\n")
                 if !context.isEmpty {
                     let prefix = "\n\nUser-approved saved memory for this request:\n"
-                    outbound = String((question + prefix + context).prefix(1900))
+                    var remaining = 2000 - question.utf16.count - prefix.utf16.count
+                    var excerpt = ""
+                    for character in context {
+                        remaining -= String(character).utf16.count
+                        if remaining < 0 { break }
+                        excerpt.append(character)
+                    }
+                    if !excerpt.isEmpty { outbound += prefix + excerpt }
                 }
             }
-            let answer = try await backend.ask(outbound, history: Array(history))
-            lines.append(ChatLine(role: "assistant", text: answer))
+            let privateContext = includeMemory
+            let answer = try await backend.ask(outbound, history: Array(history), allowBackup: !privateContext)
+            try Task.checkCancellation()
+            guard backend.baseURL == origin, let index = lines.firstIndex(where: { $0.id == request.id }) else { return }
+            lines[index].local = privateContext
+            lines.append(ChatLine(local: privateContext, role: "assistant", text: answer))
             if speakResponse { try await voice.speak(answer) }
         } catch {
             errorMessage = error.localizedDescription
@@ -321,6 +366,7 @@ struct NativeReminderScreen: View {
                 }
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+            AppleRemindersSection()
             Section("Scheduled on this iPhone") {
                 ForEach(pending,id: \.identifier) { item in
                     VStack(alignment: .leading) {
