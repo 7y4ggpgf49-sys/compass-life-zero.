@@ -60,17 +60,21 @@ enum CompassKeychain {
         }
     }
 
-    static func saveRecoveryKey(_ value: String) throws {
+    static func saveRecoveryKey(_ value: String, replacing: Bool = false) throws {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: "native-vault-recovery-key"
         ]
-        SecItemDelete(query as CFDictionary)
-        var insert = query
-        insert[kSecValueData as String] = Data(value.utf8)
-        insert[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        let status = SecItemAdd(insert as CFDictionary, nil)
+        let attributes: [String: Any] = [
+            kSecValueData as String: Data(value.utf8),
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        ]
+        var status = replacing ? SecItemUpdate(query as CFDictionary, attributes as CFDictionary) : errSecItemNotFound
+        if status == errSecItemNotFound {
+            let item = query.merging(attributes) { _, value in value }
+            status = SecItemAdd(item as CFDictionary, nil)
+        }
         guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
     }
 
@@ -762,7 +766,7 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
 }
 
 
-struct NativeTaskRecord: Codable {
+struct NativeTaskRecord: Codable, Equatable {
     var id: UUID
     var title: String
     var dueDate: Date
@@ -771,7 +775,7 @@ struct NativeTaskRecord: Codable {
     var updatedAt: Date
 }
 
-struct NativeGoalRecord: Codable {
+struct NativeGoalRecord: Codable, Equatable {
     var id: UUID
     var title: String
     var detail: String
@@ -780,7 +784,7 @@ struct NativeGoalRecord: Codable {
     var updatedAt: Date
 }
 
-struct NativeMemoryRecord: Codable {
+struct NativeMemoryRecord: Codable, Equatable {
     var id: UUID
     var title: String
     var content: String
@@ -794,6 +798,23 @@ struct NativeVaultSnapshot: Codable {
     var tasks: [NativeTaskRecord]
     var goals: [NativeGoalRecord]
     var memories: [NativeMemoryRecord]
+    var removed: Set<String>? = nil
+
+    func items() throws -> [String: VaultItem] {
+        guard version == 1, tasks.count <= 50000, goals.count <= 50000, memories.count <= 50000 else {
+            throw VaultProblem("Unsupported snapshot or record count.")
+        }
+        var result = [String: VaultItem]()
+        func insert(_ item: VaultItem) throws {
+            guard result.updateValue(item, forKey: item.key) == nil else {
+                throw VaultProblem("Duplicate record IDs found. No automatic overwrite performed.")
+            }
+        }
+        for task in tasks { try insert(.task(task)) }
+        for goal in goals { try insert(.goal(goal)) }
+        for memory in memories { try insert(.memory(memory)) }
+        return result
+    }
 }
 
 private struct NativeVaultEnvelope: Codable {
@@ -837,21 +858,144 @@ final class CompassNativeVaultSync: ObservableObject {
         guard let data = Data(base64Encoded: value.trimmingCharacters(in: .whitespacesAndNewlines)), data.count == 32 else {
             throw NSError(domain: "CompassVault", code: 1, userInfo: [NSLocalizedDescriptionKey: "Recovery key must be a valid 32-byte Base64 key."])
         }
-        try CompassKeychain.saveRecoveryKey(data.base64EncodedString())
+        guard !syncing else { throw VaultProblem("Wait for sync to finish before changing the key.") }
+        try CompassKeychain.saveRecoveryKey(data.base64EncodedString(), replacing: hasRecoveryKey)
+        clearQueue()
+        review = nil
         recoveryKeyForDisplay = nil
         message = "Recovery key saved securely."
     }
 
-    func sync(context: ModelContext, backend: CompassBackend) async throws {
-        guard !syncing else { return }
-        guard backend.isConfigured else { throw NSError(domain: "CompassVault", code: 2, userInfo: [NSLocalizedDescriptionKey: "Connect the private backend first."]) }
-        guard let keyString = CompassKeychain.readRecoveryKey(),
-              let keyData = Data(base64Encoded: keyString), keyData.count == 32 else {
-            throw NSError(domain: "CompassVault", code: 3, userInfo: [NSLocalizedDescriptionKey: "Create or import your cloud recovery key first."])
+    static let shared = CompassNativeVaultSync()
+    @Published private(set) var review: VaultReview?
+    @Published private(set) var queued = UserDefaults.standard.string(forKey: "compass.sync.queue") != nil
+    @Published private(set) var retryEnabled = UserDefaults.standard.bool(forKey: "compass.sync.foregroundRetry")
+    private var foreground = false
+    private var operation: Task<Void, Never>?
+    private var retryTimer: Task<Void, Never>?
+    private var retryCount = 0
+
+    func hideKey() { recoveryKeyForDisplay = nil }
+
+    func setRetry(_ enabled: Bool) {
+        retryEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: "compass.sync.foregroundRetry")
+        if !enabled { clearQueue() }
+    }
+
+    private func clearQueue() {
+        retryTimer?.cancel()
+        retryTimer = nil
+        retryCount = 0
+        queued = false
+        UserDefaults.standard.removeObject(forKey: "compass.sync.queue")
+    }
+
+    func cancelReview() {
+        review = nil
+        message = "Review discarded. Sync again to load current versions."
+    }
+
+    func setForeground(_ active: Bool, context: ModelContext, backend: CompassBackend) {
+        foreground = active
+        if !active {
+            hideKey()
+            operation?.cancel()
+            retryTimer?.cancel()
+            retryTimer = nil
+            review = nil
+        } else if retryEnabled && queued && !syncing {
+            retryCount = 0
+            schedule(context, backend)
         }
+    }
+
+    private func disk(_ backend: CompassBackend) throws -> VaultDisk {
+        guard backend.isConfigured, let owner = CompassKeychain.read() else {
+            throw VaultProblem("Connect the private backend first.")
+        }
+        guard let encoded = CompassKeychain.readRecoveryKey(),
+              let bytes = Data(base64Encoded: encoded), bytes.count == 32 else {
+            throw VaultProblem("Create or import your recovery key first.")
+        }
+        let identity = Data((backend.baseURL + "\u{0}" + owner + "\u{0}" + encoded).utf8)
+        let digest = SHA256.hash(data: identity).map { String(format: "%02x", $0) }.joined()
+        return VaultDisk(binding: digest, key: SymmetricKey(data: bytes))
+    }
+
+    private func schedule(_ context: ModelContext, _ backend: CompassBackend) {
+        let delays = [5, 30, 120]
+        guard foreground, queued, retryEnabled, retryCount < delays.count else { return }
+        let delay = delays[retryCount]
+        retryCount += 1
+        retryTimer?.cancel()
+        retryTimer = Task {
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            guard self.foreground, self.retryEnabled, self.queued, !self.syncing,
+                  let binding = try? self.disk(backend).binding,
+                  binding == UserDefaults.standard.string(forKey: "compass.sync.queue") else { return }
+            self.start(context: context, backend: backend, retry: true)
+        }
+    }
+
+    func start(context: ModelContext, backend: CompassBackend, retry: Bool = false,
+               choices: [String: VaultReview.Choice]? = nil, allowRemoval: Bool = false) {
+        guard !syncing, foreground else { return }
+        let storage: VaultDisk
+        do { storage = try disk(backend) } catch { message = error.localizedDescription; return }
+        let approved = review
+        if choices != nil && approved == nil { return }
+        review = nil
+        retryTimer?.cancel()
         syncing = true
-        defer { syncing = false }
-        let key = SymmetricKey(data: keyData)
+        if !retry { retryCount = 0 }
+        // Save the intent before network I/O. A retry always takes a fresh
+        // snapshot and never replays conflict choices or deletion consent.
+        if retryEnabled {
+            UserDefaults.standard.set(storage.binding, forKey: "compass.sync.queue")
+            queued = true
+        }
+        message = "Checking encrypted cloud revision…"
+        operation = Task {
+            defer {
+                self.syncing = false
+                self.operation = nil
+                if self.queued && self.retryEnabled { self.schedule(context, backend) }
+            }
+            do {
+                try Task.checkCancellation()
+                if context.hasChanges { try context.save() }
+                if let approved, let choices {
+                    try await self.commit(approved, choices: choices, allowRemoval: allowRemoval,
+                                          storage: storage, context: context, backend: backend)
+                } else {
+                    try await self.prepare(storage, context, backend)
+                }
+                self.clearQueue()
+            } catch {
+                let failure = error as NSError
+                let transient = failure.domain == NSURLErrorDomain ||
+                    (failure.domain == "CompassBackend" && [408,429,500,502,503,504].contains(failure.code))
+                if !transient && !Task.isCancelled { self.clearQueue() }
+                if failure.domain == "CompassBackend" && failure.code == 409 {
+                    self.message = "Cloud changed during sync. Local records were kept. Check again to review."
+                } else if Task.isCancelled {
+                    self.message = "Sync interrupted. Check the current cloud revision before assuming changes were saved."
+                } else {
+                    self.message = "Sync incomplete. " + error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private func check(_ storage: VaultDisk, _ backend: CompassBackend) throws {
+        try Task.checkCancellation()
+        guard foreground, try disk(backend).binding == storage.binding else {
+            throw VaultProblem("Connection or key changed. Check the cloud vault again.")
+        }
+    }
+
+    private func localItems(_ context: ModelContext) throws -> [String: VaultItem] {
         let tasks = try context.fetch(FetchDescriptor<CompassTask>()).map {
             NativeTaskRecord(id: $0.id, title: $0.title, dueDate: $0.dueDate, isComplete: $0.isComplete, createdAt: $0.createdAt, updatedAt: $0.updatedAt)
         }
@@ -862,58 +1006,105 @@ final class CompassNativeVaultSync: ObservableObject {
             NativeMemoryRecord(id: $0.id, title: $0.title, content: $0.content, createdAt: $0.createdAt, updatedAt: $0.updatedAt)
         }
         let local = NativeVaultSnapshot(version: 1, exportedAt: .now, tasks: tasks, goals: goals, memories: memories)
+        // Match v1's ISO-8601 second precision without modifying stored dates.
+        let encoded = try JSONEncoder.compassVault.encode(local)
+        return try JSONDecoder.compassVault.decode(NativeVaultSnapshot.self, from: encoded).items()
+    }
+
+    private func prepare(_ storage: VaultDisk, _ context: ModelContext, _ backend: CompassBackend) async throws {
         let remote: NativeVaultRemote = try await backend.post("/native-vault/read")
-        var merged = local
+        try check(storage, backend)
+        var cloud = [String: VaultItem]()
+        var removed = Set<String>()
+        guard remote.revision >= 0, remote.revision < Int.max,
+              (remote.revision == 0) == (remote.envelope == nil) else { throw VaultProblem("Invalid cloud revision.") }
         if let envelope = remote.envelope {
-            guard envelope.version == 1, let combined = Data(base64Encoded: envelope.combined) else {
-                throw NSError(domain: "CompassVault", code: 4, userInfo: [NSLocalizedDescriptionKey: "Cloud snapshot format is invalid."])
+            guard envelope.version == 1, envelope.combined.utf8.count <= 2_000_000,
+                  let combined = Data(base64Encoded: envelope.combined) else {
+                throw VaultProblem("Cloud snapshot format is invalid.")
             }
             let box = try AES.GCM.SealedBox(combined: combined)
-            let clear = try AES.GCM.open(box, using: key, authenticating: aad)
-            let remoteSnapshot = try JSONDecoder.compassVault.decode(NativeVaultSnapshot.self, from: clear)
-            guard remoteSnapshot.version == 1,
-                  remoteSnapshot.tasks.count <= 50000,
-                  remoteSnapshot.goals.count <= 50000,
-                  remoteSnapshot.memories.count <= 50000 else {
-                throw NSError(domain: "CompassVault", code: 5, userInfo: [NSLocalizedDescriptionKey: "Cloud snapshot failed validation."])
-            }
-            merged = merge(local, remoteSnapshot)
-            try apply(merged, context: context)
+            let clear: Data
+            do { clear = try AES.GCM.open(box, using: storage.key, authenticating: aad) }
+            catch { throw VaultProblem("Cloud authentication failed. Check the recovery key. No records changed.") }
+            let snapshot = try JSONDecoder.compassVault.decode(NativeVaultSnapshot.self, from: clear)
+            cloud = try snapshot.items()
+            removed = snapshot.removed ?? []
+            guard removed.isDisjoint(with: cloud.keys) else { throw VaultProblem("Conflicting cloud deletion markers.") }
         }
-        let encoder = JSONEncoder.compassVault
-        let clear = try encoder.encode(merged)
-        let sealed = try AES.GCM.seal(clear, using: key, authenticating: aad)
-        guard let combined = sealed.combined else { throw NSError(domain: "CompassVault", code: 6) }
-        let envelopeOut: [String: Any] = ["version": 1, "combined": combined.base64EncodedString()]
-        let result: NativeVaultWriteResult = try await backend.post("/native-vault/write", body: ["expected": remote.revision, "envelope": envelopeOut])
-        message = "Encrypted sync complete. Cloud revision \(result.revision)."
+        let plan = try VaultReview(binding: storage.binding, revision: remote.revision, phone: localItems(context),
+                                   cloud: cloud, removed: removed, known: storage.known())
+        if !plan.conflicts.isEmpty {
+            review = plan
+            message = "Cloud revision \(plan.revision). Review \(plan.conflicts.count) differences before syncing."
+            return
+        }
+        try await commit(plan, choices: [:], allowRemoval: false, storage: storage, context: context, backend: backend)
     }
 
-    private func merge(_ local: NativeVaultSnapshot, _ remote: NativeVaultSnapshot) -> NativeVaultSnapshot {
-        func merged<T>(_ lhs: [T], _ rhs: [T], id: (T) -> UUID, updated: (T) -> Date) -> [T] {
-            var records = Dictionary(uniqueKeysWithValues: lhs.map { (id($0), $0) })
-            for item in rhs {
-                let key = id(item)
-                if let current = records[key] {
-                    if updated(item) > updated(current) { records[key] = item }
-                } else { records[key] = item }
-            }
-            return records.values.sorted { updated($0) < updated($1) }
+    private func commit(_ plan: VaultReview, choices: [String: VaultReview.Choice], allowRemoval: Bool,
+                        storage: VaultDisk, context: ModelContext, backend: CompassBackend) async throws {
+        try check(storage, backend)
+        guard plan.binding == storage.binding, try localItems(context) == plan.phone else {
+            throw VaultProblem("Local records or connection changed. Review fresh versions.")
         }
-        return NativeVaultSnapshot(
-            version: 1,
-            exportedAt: .now,
-            tasks: merged(local.tasks, remote.tasks, id: { $0.id }, updated: { $0.updatedAt }),
-            goals: merged(local.goals, remote.goals, id: { $0.id }, updated: { $0.updatedAt }),
-            memories: merged(local.memories, remote.memories, id: { $0.id }, updated: { $0.updatedAt })
-        )
+        let (items, removed) = try plan.resolve(choices, allowRemoval: allowRemoval)
+        var snapshot = NativeVaultSnapshot(version: 1, exportedAt: .now, tasks: [], goals: [], memories: [])
+        snapshot.removed = removed.isEmpty ? nil : removed
+        for row in items.values {
+            switch row {
+            case .task(let task): snapshot.tasks.append(task)
+            case .goal(let goal): snapshot.goals.append(goal)
+            case .memory(let memory): snapshot.memories.append(memory)
+            }
+        }
+        var revision = plan.revision
+        if !plan.conflicts.isEmpty {
+            let checkpoint = VaultDisk.Checkpoint(date: .now, revision: revision, conflicts: plan.conflicts)
+            let name = "review-\(Int(Date().timeIntervalSince1970))-\(UUID().uuidString)"
+            try VaultDisk.recovery().save(checkpoint, name: name)
+        }
+        // A reviewed operation always uses CAS, even when taking the cloud side.
+        if items != plan.cloud || removed != plan.removed || !plan.conflicts.isEmpty {
+            let clear = try JSONEncoder.compassVault.encode(snapshot)
+            let sealed = try AES.GCM.seal(clear, using: storage.key, authenticating: aad)
+            guard let combined = sealed.combined, combined.count <= 1_500_000 else {
+                throw VaultProblem("Snapshot exceeds the backend limit. Export an offline copy.")
+            }
+            let envelope: [String: Any] = ["version": 1, "combined": combined.base64EncodedString()]
+            let result: NativeVaultWriteResult = try await backend.post("/native-vault/write",
+                body: ["expected": revision, "envelope": envelope])
+            guard result.revision == revision + 1 else { throw VaultProblem("Unexpected cloud revision. Check again.") }
+            revision = result.revision
+        }
+        try check(storage, backend)
+        guard try localItems(context) == plan.phone else {
+            throw VaultProblem("Cloud revision \(revision) received. New local edits were kept. Sync again.")
+        }
+        if items != plan.phone {
+            if context.hasChanges { try context.save() }
+            do { try apply(snapshot, context: context, unchanged: plan.phone) }
+            catch {
+                context.rollback()
+                throw VaultProblem("Cloud revision \(revision). Local save failed. Sync again. " + error.localizedDescription)
+            }
+        }
+        try storage.save(Set(items.keys).union(removed), name: "baseline")
+        message = "Encrypted sync complete. Cloud revision \(revision)."
     }
 
-    private func apply(_ snapshot: NativeVaultSnapshot, context: ModelContext) throws {
-        let existingTasks = Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<CompassTask>()).map { ($0.id, $0) })
+    private func apply(_ snapshot: NativeVaultSnapshot, context: ModelContext, unchanged: [String: VaultItem]) throws {
+        let removed = snapshot.removed ?? []
+        let existingTasks = try Dictionary(context.fetch(FetchDescriptor<CompassTask>()).map { ($0.id, $0) },
+            uniquingKeysWith: { _, _ in throw VaultProblem("Duplicate IDs during local save.") })
+        for (id, row) in existingTasks where removed.contains("task:" + id.uuidString) {
+            context.delete(row)
+        }
         for record in snapshot.tasks {
             if let current = existingTasks[record.id] {
-                if record.updatedAt > current.updatedAt {
+                let item = VaultItem.task(record)
+                if unchanged[item.key] != item {
+                    current.createdAt = record.createdAt
                     current.title = record.title; current.dueDate = record.dueDate
                     current.isComplete = record.isComplete; current.updatedAt = record.updatedAt
                 }
@@ -921,10 +1112,16 @@ final class CompassNativeVaultSync: ObservableObject {
                 context.insert(CompassTask(id: record.id, title: record.title, dueDate: record.dueDate, isComplete: record.isComplete, createdAt: record.createdAt, updatedAt: record.updatedAt))
             }
         }
-        let existingGoals = Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<CompassGoal>()).map { ($0.id, $0) })
+        let existingGoals = try Dictionary(context.fetch(FetchDescriptor<CompassGoal>()).map { ($0.id, $0) },
+            uniquingKeysWith: { _, _ in throw VaultProblem("Duplicate IDs during local save.") })
+        for (id, row) in existingGoals where removed.contains("goal:" + id.uuidString) {
+            context.delete(row)
+        }
         for record in snapshot.goals {
             if let current = existingGoals[record.id] {
-                if record.updatedAt > current.updatedAt {
+                let item = VaultItem.goal(record)
+                if unchanged[item.key] != item {
+                    current.createdAt = record.createdAt
                     current.title = record.title; current.detail = record.detail
                     current.isComplete = record.isComplete; current.updatedAt = record.updatedAt
                 }
@@ -932,16 +1129,26 @@ final class CompassNativeVaultSync: ObservableObject {
                 context.insert(CompassGoal(id: record.id, title: record.title, detail: record.detail, isComplete: record.isComplete, createdAt: record.createdAt, updatedAt: record.updatedAt))
             }
         }
-        let existingMemories = Dictionary(uniqueKeysWithValues: try context.fetch(FetchDescriptor<CompassMemory>()).map { ($0.id, $0) })
+        var changedMemoryIDs = Set<UUID>()
+        let existingMemories = try Dictionary(context.fetch(FetchDescriptor<CompassMemory>()).map { ($0.id, $0) },
+            uniquingKeysWith: { _, _ in throw VaultProblem("Duplicate IDs during local save.") })
+        for (id, row) in existingMemories where removed.contains("memory:" + id.uuidString) {
+            changedMemoryIDs.insert(id)
+            context.delete(row)
+        }
         for record in snapshot.memories {
+            let memory = VaultItem.memory(record)
+            if unchanged[memory.key] != memory { changedMemoryIDs.insert(record.id) }
             if let current = existingMemories[record.id] {
-                if record.updatedAt > current.updatedAt {
+                if unchanged[memory.key] != memory {
+                    current.createdAt = record.createdAt
                     current.title = record.title; current.content = record.content; current.updatedAt = record.updatedAt
                 }
             } else {
                 context.insert(CompassMemory(id: record.id, title: record.title, content: record.content, createdAt: record.createdAt, updatedAt: record.updatedAt))
             }
         }
+        try VaultDisk.invalidateGrants(changedMemoryIDs)
         try context.save()
     }
 }

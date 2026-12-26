@@ -35,3 +35,10 @@ precondition(spoken("Mark buy milk as done") == .finish("buy milk"))
 precondition(spoken("Don't add a task") == nil)
 if case .clarify? = spoken("Remind me to eat at 4") {} else { fatalError("Ambiguous time") }
 print("Passed voice action checks")
+precondition(spoken("Move task buy milk to tomorrow at 5 PM") == .move("buy milk",tomorrowFive))
+if case .clarify? = spoken("Move task buy milk to nonsense tomorrow at 5 PM") {} else { fatalError("Ambiguous rescheduling") }
+precondition(VoiceJournal.parse("I spent $12.50 on lunch") == .record("Expense",1250,"lunch"))
+precondition(VoiceJournal.parse("Log 12 ounces of water") == .record("Water (oz)",12,""))
+precondition(VoiceJournal.parse("I earned 50 dollars from work") == .record("Income",5000,"work"))
+precondition(VoiceJournal.parse("Did I spend 20 dollars?") == nil)
+print("Passed rescheduling and spoken journal checks")

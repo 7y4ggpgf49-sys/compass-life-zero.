@@ -23,6 +23,7 @@ import Combine
 @Model final class DailyHabit {
     var id: UUID
     var title: String
+    var area: String = "Discipline"
     var days: [String]
     var target: Int
 
@@ -123,6 +124,7 @@ struct ProgressDesk: View {
     @Query(sort: \DailyHabit.title) private var habits: [DailyHabit]
     @State private var habitName = ""
     @State private var target = 5
+    @State private var area = "Discipline"
     @State private var notice = ""
     @State private var recover = false
     @State private var deleting: DailyHabit?
@@ -142,6 +144,9 @@ struct ProgressDesk: View {
     var body: some View {
         List {
             if !notice.isEmpty { Text(notice).foregroundStyle(.red) }
+            NavigationLink("Skill tree and achievements") { GrowthDesk() }
+            NavigationLink("Goals and checkpoints") { GoalDesk() }
+            NavigationLink("Project milestones and shoots") { ProjectDesk() }
             review
             habitList
             Section("Task priority and scheduling") {
@@ -202,6 +207,9 @@ struct ProgressDesk: View {
     private var habitList: some View {
         Section("Habits • last seven days") {
             TextField("New habit", text: $habitName)
+            Picker("Skill", selection: $area) {
+                ForEach(GrowthDesk.areas, id: \.self) { Text($0) }
+            }
             Stepper("Target \(target) days per week", value: $target, in: 1...7)
             Button("Add habit") {
                 let title = habitName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -209,7 +217,9 @@ struct ProgressDesk: View {
                 guard !habits.contains(where: { $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame }) else {
                     notice = "That habit already exists."; return
                 }
-                db.insert(DailyHabit(title: title, target: target))
+                let newHabit = DailyHabit(title: title, target: target)
+                newHabit.area = area
+                db.insert(newHabit)
                 save()
                 if notice.isEmpty { habitName = "" }
             }
@@ -231,6 +241,11 @@ struct ProgressDesk: View {
                     }
                 }
                 .accessibilityValue(checked ? "Checked in today" : "Due today")
+                .contextMenu {
+                    ForEach(GrowthDesk.areas, id: \.self) { branch in
+                        Button(branch) { habit.area = branch; save() }
+                    }
+                }
                 .swipeActions { Button("Delete", role: .destructive) { deleting = habit } }
             }
         }

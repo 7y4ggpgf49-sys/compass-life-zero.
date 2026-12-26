@@ -51,7 +51,11 @@ jobs:
           unzip -tq Compass-Personal.ipa
           shasum -a 256 Compass-Personal.ipa > Compass-Personal.sha256
           shasum -a 256 -c Compass-Personal.sha256
-          for permission in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription NSCalendarsFullAccessUsageDescription NSRemindersFullAccessUsageDescription; do
+          cp ios-rebuild/RELEASE-1.2.md RELEASE.md
+          cp ios-rebuild/README.md INSTALL.md
+          cp ios-rebuild/DEVICE-PASS.md DEVICE-PASS.md
+          cp ios-rebuild/NATIVE-PARITY.md NATIVE-PARITY.md
+          for permission in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription NSCalendarsFullAccessUsageDescription NSRemindersFullAccessUsageDescription NSLocationWhenInUseUsageDescription; do
             plutil -extract "$permission" raw "$app/Info.plist" | grep -q .
           done
       - uses: actions/upload-artifact@v7.0.2
@@ -60,5 +64,9 @@ jobs:
           path: |
             Compass-Personal.ipa
             Compass-Personal.sha256
+            RELEASE.md
+            INSTALL.md
+            DEVICE-PASS.md
+            NATIVE-PARITY.md
           if-no-files-found: error
           retention-days: 14

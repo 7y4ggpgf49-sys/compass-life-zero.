@@ -1,5 +1,7 @@
 import SwiftUI
 import MessageUI
+import ContactsUI
+import Contacts
 
 private enum MessageChannel: String, Identifiable, CaseIterable {
     case text = "Messages"
@@ -28,6 +30,15 @@ private struct MessageTemplate: Identifiable {
 }
 
 struct MessageDesk: View {
+    @Environment(\.openURL) private var openURL
+    @State private var recipient = ""
+    @State private var picking = false
+    @State private var calling = false
+    private var dial: URL? {
+        let number = recipient.filter { !" ()-.".contains($0) }
+        guard !number.contains(where: { $0.isNewline }), number.range(of: #"^\+?[0-9]{3,15}$"#, options: .regularExpression) != nil else { return nil }
+        return URL(string: "tel:" + number)
+    }
     @State private var channel = MessageChannel.text
     @State private var reviewing: MessageChannel?
     @State private var templates = MessageTemplate.examples
@@ -44,6 +55,13 @@ struct MessageDesk: View {
                     ForEach(MessageChannel.allCases) { choice in Text(choice.rawValue).tag(choice) }
                 }
                 .pickerStyle(.segmented)
+                TextField(channel == .email ? "Email (optional)" : "Phone (optional)", text: $recipient)
+                    .keyboardType(channel == .email ? .emailAddress : .phonePad)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                Button("Choose from Contacts") { picking = true }
+                if channel == .text, dial != nil {
+                    Button("Review phone call") { calling = true }
+                }
                 Menu("Use a template") {
                     ForEach(templates) { template in
                         Button(template.subject) {
@@ -82,7 +100,19 @@ struct MessageDesk: View {
             }
         }
         .navigationTitle("Compose")
-        .onChange(of: channel) { _, _ in status = "" }
+        .onChange(of: channel) { _, _ in status = ""; recipient = "" }
+        .sheet(isPresented: $picking) {
+            ContactAddressPicker(email: channel == .email) { address in
+                picking = false
+                if let address { recipient = address }
+            }
+        }
+        .alert("Call " + recipient + "?", isPresented: $calling) {
+            Button("Open Phone") {
+                if let dial { openURL(dial) { ok in if !ok { status = "Phone could not open this number." } } }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
         .confirmationDialog("Replace the current draft?", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } }
         ), presenting: pending) { template in
@@ -90,7 +120,7 @@ struct MessageDesk: View {
             Button("Cancel", role: .cancel) {}
         }
         .sheet(item: $reviewing) { choice in
-            SystemMessageComposer(channel: choice, subject: subject, text: message) { result in
+            SystemMessageComposer(channel: choice, recipient: recipient, subject: subject, text: message) { result in
                 reviewing = nil
                 status = result
             }
@@ -110,6 +140,7 @@ struct MessageDesk: View {
 
 private struct SystemMessageComposer: UIViewControllerRepresentable {
     let channel: MessageChannel
+    let recipient: String
     let subject: String
     let text: String
     let finish: (String) -> Void
@@ -122,10 +153,12 @@ private struct SystemMessageComposer: UIViewControllerRepresentable {
             let controller = MFMessageComposeViewController()
             controller.messageComposeDelegate = context.coordinator
             controller.body = text
+            if !recipient.isEmpty { controller.recipients = [recipient] }
             return controller
         case .email:
             let controller = MFMailComposeViewController()
             controller.mailComposeDelegate = context.coordinator
+            if !recipient.isEmpty { controller.setToRecipients([recipient]) }
             controller.setSubject(subject)
             controller.setMessageBody(text, isHTML: false)
             return controller
@@ -156,6 +189,37 @@ private struct SystemMessageComposer: UIViewControllerRepresentable {
             case .cancelled: finish("Cancelled. Your original draft is still here.")
             @unknown default: finish("Check Mail for the send status.")
             }
+        }
+    }
+}
+
+/// Requests a single user-picked property. Never enumerates the address book.
+struct ContactAddressPicker: UIViewControllerRepresentable {
+    let email: Bool
+    let finish: (String?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(email, finish) }
+
+    func makeUIViewController(context: Context) -> CNContactPickerViewController {
+        let controller = CNContactPickerViewController()
+        let key = email ? CNContactEmailAddressesKey : CNContactPhoneNumbersKey
+        controller.displayedPropertyKeys = [key]
+        controller.predicateForSelectionOfContact = NSPredicate(value: false)
+        controller.predicateForSelectionOfProperty = NSPredicate(format: "key == %@", key)
+        controller.delegate = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ controller: CNContactPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, CNContactPickerDelegate {
+        let email: Bool
+        let finish: (String?) -> Void
+        init(_ email: Bool, _ finish: @escaping (String?) -> Void) { self.email = email; self.finish = finish }
+        func contactPickerDidCancel(_ picker: CNContactPickerViewController) { finish(nil) }
+        func contactPicker(_ picker: CNContactPickerViewController, didSelect contactProperty: CNContactProperty) {
+            if email { finish(contactProperty.value as? String) }
+            else { finish((contactProperty.value as? CNPhoneNumber)?.stringValue) }
         }
     }
 }

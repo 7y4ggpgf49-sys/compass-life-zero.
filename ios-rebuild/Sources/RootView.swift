@@ -20,7 +20,7 @@ struct RootView: View {
     var body: some View {
         Group {
             if unlocked {
-                NativeCompassTabView(onLock: lock)
+                NativeCompassTabView(onLock: lock).modifier(VaultForegroundRetry())
             } else {
                 unlockView
             }

@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-private enum Specialist: String, CaseIterable, Identifiable, Codable {
+enum Specialist: String, CaseIterable, Identifiable, Codable {
     case chief = "Chief of Staff", planner = "Secretary", finance = "Finance", career = "Career"
     case projects = "Projects", wellness = "Wellness", research = "Research"
     var id: String { rawValue }
@@ -50,6 +50,12 @@ struct SpecialistDesk: View {
     @State private var historySearch = ""
     @State private var notice = ""
 
+    private var remoteRoles: [Specialist] {
+        var ordered = Specialist.allCases.filter { selected.contains($0) && $0 != .chief }
+        if selected.contains(.chief) { ordered.append(.chief) }
+        return ordered
+    }
+
     private var inputs: MissionInputs {
         MissionInputs(title: title.trimmingCharacters(in: .whitespacesAndNewlines), roles: selected,
                       search: selected.contains(.research) ? topic.trimmingCharacters(in: .whitespacesAndNewlines) : "")
@@ -84,6 +90,15 @@ struct SpecialistDesk: View {
             } footer: {
                 Text("Uses Compass records only. Chief of Staff includes Secretary, Finance, Career and Wellness. Reports are stored in Daily log until deleted. No online search, AI requests or external actions.")
             }
+            Section {
+                NavigationLink {
+                    RemoteMission(roles: remoteRoles, localReport: result)
+                } label: {
+                    Label("Review an AI mission", systemImage: "arrow.triangle.branch")
+                }.disabled(selected.isEmpty)
+            } footer: {
+                Text("Uses the selected roles in order, with Chief of Staff last. Approve each step separately. Local reports are optional and stay private until you add and send them.")
+            }
             if !result.isEmpty {
                 Section("Latest report") { Text(result).textSelection(.enabled) }
             }
@@ -97,7 +112,12 @@ struct SpecialistDesk: View {
                             Button("Rerun with current records") { run(config) }
                             Button("Load settings") { load(config) }
                         }
-                        Text(row.note).textSelection(.enabled)
+                        if row.sourceID?.hasPrefix("specialist:") == true {
+                            NavigationLink("Start another mission with this output available") {
+                                RemoteMission(roles: remoteRoles, localReport: row.note)
+                            }.disabled(selected.isEmpty)
+                        }
+                        Text(verbatim: row.note).textSelection(.enabled)
                         ShareLink(item: row.note)
                         Button("Delete report", role: .destructive) {
                             db.delete(row)
@@ -114,7 +134,7 @@ struct SpecialistDesk: View {
                     }
                 }
             }
-        }.navigationTitle("Local specialists")
+        }.navigationTitle("Specialists")
     }
 
     private var templateList: some View {

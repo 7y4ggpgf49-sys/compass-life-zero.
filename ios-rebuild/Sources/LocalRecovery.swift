@@ -32,6 +32,7 @@ private struct LocalSnapshot: Codable {
     }
     let vault: NativeVaultSnapshot
     let entries: [Entry]
+    let extras: RecoveryExtras?
     static let purpose = Data("Compass native local recovery v1".utf8)
     static let maxSize = 20_000_000
     static func key() throws -> SymmetricKey {
@@ -47,6 +48,12 @@ private struct LocalSnapshot: Codable {
         guard snapshot.vault.version == 1, snapshot.entries.allSatisfy({ (-1_000_000_000...1_000_000_000).contains($0.amount) }) else {
             throw CocoaError(.fileReadCorruptFile)
         }
+        guard Set(snapshot.vault.tasks.map(\.id)).count == snapshot.vault.tasks.count,
+              Set(snapshot.vault.goals.map(\.id)).count == snapshot.vault.goals.count,
+              Set(snapshot.vault.memories.map(\.id)).count == snapshot.vault.memories.count else {
+            throw VaultProblem("Duplicate core record IDs. Restore stopped before saving any changes.")
+        }
+        try snapshot.extras?.validate()
         return snapshot
     }
     static func export(_ db: ModelContext) throws -> Data {
@@ -61,22 +68,22 @@ private struct LocalSnapshot: Codable {
         }
         let entries = try db.fetch(FetchDescriptor<DailyRecord>()).map(Entry.init)
         let vault = NativeVaultSnapshot(version: 1, exportedAt: .now, tasks: tasks, goals: goals, memories: memories)
-        let data = try JSONEncoder().encode(Self(vault: vault,entries: entries))
+        let data = try JSONEncoder().encode(Self(vault: vault, entries: entries, extras: try RecoveryExtras(db)))
         guard data.count < maxSize - 28, let sealed = try AES.GCM.seal(data,using: key(),authenticating: purpose).combined else {
             throw CocoaError(.fileWriteOutOfSpace)
         }
         _ = try open(sealed)
         return sealed
     }
-    func restore(_ container: ModelContainer) throws -> Int {
+    func restore(_ container: ModelContainer, resume: Bool) throws -> Int {
         let db = ModelContext(container)
         db.autosaveEnabled = false
         var tasks = Set(try db.fetch(FetchDescriptor<CompassTask>()).map(\.id))
         var goals = Set(try db.fetch(FetchDescriptor<CompassGoal>()).map(\.id))
         var memories = Set(try db.fetch(FetchDescriptor<CompassMemory>()).map(\.id))
         let rows = try db.fetch(FetchDescriptor<DailyRecord>())
-        var history = Set(rows.map(Entry.init))
-        var web = Set(rows.compactMap(\.sourceID))
+        var history = Dictionary(grouping: rows, by: Entry.init).mapValues { $0.count }
+        let existingSources = Set(rows.compactMap(\.sourceID))
         var count = 0
         for t in vault.tasks where tasks.insert(t.id).inserted {
             db.insert(CompassTask(id:t.id,title:t.title,dueDate:t.dueDate,isComplete:t.isComplete,createdAt:t.createdAt,updatedAt:t.updatedAt))
@@ -86,18 +93,23 @@ private struct LocalSnapshot: Codable {
             db.insert(CompassGoal(id:g.id,title:g.title,detail:g.detail,isComplete:g.isComplete,createdAt:g.createdAt,updatedAt:g.updatedAt))
             count += 1
         }
+        var recoveredMemoryIDs = Set<UUID>()
         for m in vault.memories where memories.insert(m.id).inserted {
+            recoveredMemoryIDs.insert(m.id)
             db.insert(CompassMemory(id:m.id,title:m.title,content:m.content,createdAt:m.createdAt,updatedAt:m.updatedAt))
             count += 1
         }
-        for r in entries where history.insert(r).inserted {
-            if let key = r.sourceID, !web.insert(key).inserted { continue }
+        for r in entries {
+            if history[r, default: 0] > 0 { history[r, default: 0] -= 1; continue }
+            if let key = r.sourceID, existingSources.contains(key) { continue }
             let row = DailyRecord(r.category,r.note,r.amount)
             row.created = r.created
             row.sourceID = r.sourceID
             db.insert(row)
             count += 1
         }
+        if let extras { count += try extras.insertMissing(in: db, tasks: tasks, goals: goals, resume: resume) }
+        try VaultDisk.invalidateGrants(recoveredMemoryIDs)
         try db.save()
         return count
     }
@@ -109,28 +121,40 @@ struct LocalRecovery: View {
     @State private var preview: LocalSnapshot?
     @State private var exporting = false
     @State private var choosing = false
+    @State private var resume = false
     @State private var message = ""
     var body: some View {
         Form {
             Section("Offline encrypted copy") {
-                Text("Includes tasks, goals, memories, daily log, saved chats and Studio drafts. Excludes bill schedules, habit and dependency settings, attachments, credentials and preferences. Limit 20 MB.")
+                Text("Includes tasks, goals, memories, daily log, saved chats and Studio drafts. Also includes bills, habits, task plans, routines, goal metrics, learning cards and projects. Excludes file attachments, credentials and preferences. Limit 20 MB.")
                 Text("Keep a separate copy of your recovery key before changing phones. Both export and restore use the key in Encrypted sync.")
                 Button("Verify and export to Files") {
                     do {
+                        if db.hasChanges { try db.save() }
                         file = RecoveryFile(try LocalSnapshot.export(db))
                         exporting = true
                     } catch { message = error.localizedDescription }
                 }
-                Button("Check a saved copy") { preview = nil; choosing = true }
+                Button("Check a saved copy") { preview = nil; resume = false; choosing = true }
                 Text(message)
             }
             if let preview {
                 Section(preview.vault.exportedAt.formatted()) {
                     Text("\(preview.vault.tasks.count) tasks, \(preview.vault.goals.count) goals, \(preview.vault.memories.count) memories and \(preview.entries.count) log entries.")
-                    Text("Existing task, goal and memory IDs are skipped. Edited log entries may appear twice.")
+                    if let extras = preview.extras {
+                        Text("\(extras.bills.count) bills, \(extras.habits.count) habits, \(extras.plans.count) task plans and \(extras.routines.count) routines.")
+                        Text("\(extras.metrics?.count ?? 0) goal metrics, \(extras.cards?.count ?? 0) learning cards and \(extras.projects?.count ?? 0) projects.")
+                        Text("Cards match by question and answer. Projects match by name, date and shoot type. Existing matches retain their current progress.").font(.caption)
+                        if !extras.routines.isEmpty {
+                            Toggle("Resume previously active routines", isOn: $resume)
+                            Text("Restored routines start paused unless enabled. Overdue active routines may create tasks on unlock. Missing prerequisite tasks keep routines waiting until you change their requirements.").font(.caption)
+                        }
+                    }
+                    Text("Existing IDs are skipped. Edited log entries may appear twice. Missing prerequisites stay blocked until repaired in Progress. Circular links are skipped.")
                     Button("Restore missing records") {
                         do {
-                            message = "Added \(try preview.restore(db.container)) records."
+                            try db.save()
+                            message = "Added \(try preview.restore(db.container, resume: resume)) records."
                             self.preview = nil
                         } catch { message = error.localizedDescription }
                     }

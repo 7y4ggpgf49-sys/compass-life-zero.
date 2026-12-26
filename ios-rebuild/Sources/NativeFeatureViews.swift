@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import EventKit
 import UserNotifications
 import SwiftData
@@ -45,6 +46,13 @@ struct AssistantScreen: View {
     @State private var working = false
     @State private var errorMessage: String?
     @State private var includeMemory = false
+    @AppStorage("friday.grants.v1") private var grantData = Data()
+    @AppStorage("friday.archive") private var archiveEnabled = false
+    @State private var archiveID = UUID()
+    @State private var hasCheckpoint = false
+    @State private var archiveStart = 0
+    @State private var messageJob: Task<Void,Never>?
+    private var approvedNotes: [CompassMemory] { MemoryAllowance.selected(grantData,notes:memories) }
     @State private var shareHistory = true
     @State private var specialist = "General"
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var memories: [CompassMemory]
@@ -71,9 +79,12 @@ struct AssistantScreen: View {
                     .scrollDismissesKeyboard(.interactively)
                     .contentShape(Rectangle())
                     .simultaneousGesture(TapGesture().onEnded { composerFocused = false })
-                    .onChange(of: lines.count) { _, _ in
+                    .onChange(of: lines.last?.id) { _, _ in
                         if let last = lines.last { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { proxy.scrollTo(last.id, anchor: .bottom) } }
                     }
+                }
+                if working && voiceSession == nil {
+                    Button("Stop request") { messageJob?.cancel() }.font(.caption)
                 }
                 if let errorMessage {
                     Text(errorMessage).font(.caption).foregroundStyle(.red).padding(.horizontal)
@@ -92,8 +103,8 @@ struct AssistantScreen: View {
                 }
                 if actions.waiting && !working && voiceSession == nil {
                     HStack {
-                        Button("Confirm") { Task { await send("Confirm") } }.buttonStyle(.borderedProminent).foregroundStyle(.black)
-                        Button("Cancel") { Task { await send("Cancel") } }.buttonStyle(.bordered)
+                        Button("Confirm") { messageJob = Task { await send("Confirm") } }.buttonStyle(.borderedProminent).foregroundStyle(.black)
+                        Button("Cancel") { messageJob = Task { await send("Cancel") } }.buttonStyle(.bordered)
                     }
                 }
                 HStack(alignment: .bottom, spacing: 8) {
@@ -117,7 +128,8 @@ struct AssistantScreen: View {
                     .disabled(working && voiceSession == nil)
                     Button {
                         composerFocused = false
-                        Task { await send(draft) }
+                        let value = draft
+                        messageJob = Task { await send(value) }
                     } label: {
                         Image(systemName: "arrow.up.circle.fill")
                             .font(.system(size: 30)).foregroundStyle(NativeFeatureStyle.gold)
@@ -139,7 +151,8 @@ struct AssistantScreen: View {
             .onChange(of: backend.baseURL) { _, _ in
                 configured = backend.isConfigured
                 includeMemory = false
-                lines.removeAll()
+                messageJob?.cancel()
+                resetConversation()
                 stopVoice()
             }
             .onChange(of: localOnly) { _, _ in includeMemory = false }
@@ -171,13 +184,14 @@ struct AssistantScreen: View {
                         do { try batch.save(); errorMessage = "Saved in Saved chats." }
                         catch { errorMessage = error.localizedDescription }
                     }.disabled(lines.isEmpty || working || voiceSession != nil)
-                    Button("Clear this conversation", role: .destructive) { actions.cancel(); lines = []; errorMessage = nil }
+                    Button("Clear this conversation", role: .destructive) { resetConversation() }
                         .disabled(working || voiceSession != nil)
                 } label: { Label("Conversation options", systemImage: "ellipsis.circle") }
                 }
             }
-            .onDisappear { composerFocused = false; stopVoice() }
+            .onDisappear { composerFocused = false; messageJob?.cancel(); stopVoice() }
             .onChange(of: voicePhase) { _, phase in
+                if phase == .background { messageJob?.cancel(); includeMemory = false }
                 if phase == .background || (phase == .inactive && (voice.listening || voice.speaking)) { stopVoice() }
             }
         }
@@ -228,7 +242,17 @@ struct AssistantScreen: View {
             Form {
                 Section {
                     Toggle("Local commands only", isOn: $forceLocal).disabled(!configured)
-                    Toggle("Send up to five recent memories with the next AI request", isOn: $includeMemory).disabled(localOnly)
+                    NavigationLink("Choose AI memories (\(approvedNotes.count))") { MemoryAccess() }
+                    Toggle("Include selected memories in next AI chat", isOn: $includeMemory).disabled(localOnly || approvedNotes.isEmpty)
+                    Toggle("Automatically save new messages on this device",isOn:$archiveEnabled)
+                        .disabled(working || voiceSession != nil)
+                        .onChange(of:archiveEnabled) { _, _ in
+                            archiveStart = lines.count
+                            archiveID = UUID()
+                            hasCheckpoint = false
+                        }
+                    Text("Applies to future chats too. Saved chats are included in exported recovery files.").font(.caption)
+                    Text("Includes the current conversation when the next turn finishes. Saved chats are also included in manual encrypted recovery files.").font(.caption)
                     NavigationLink("Private AI connection") { NativeBackendSettingsScreen() }
                 } footer: {
                     Text("Calendar and task answers stay out of AI history. With local commands off, other questions go to your configured backend.")
@@ -290,15 +314,48 @@ struct AssistantScreen: View {
             .frame(maxWidth: 310, alignment: assistant ? .leading : .trailing)
     }
 
+    private func resetConversation() {
+        actions.cancel()
+        lines.removeAll()
+        includeMemory = false
+        errorMessage = nil
+        archiveID = UUID()
+        archiveStart = 0
+        hasCheckpoint = false
+    }
+
+    private func checkpoint() {
+        guard archiveEnabled, lines.count > archiveStart else { return }
+        let key = "chat:" + archiveID.uuidString
+        let store = ModelContext(db.container)
+        do {
+            let query = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.sourceID == key })
+            let value = lines.dropFirst(archiveStart).map { $0.role + " · " + $0.text }.joined(separator:"\n\n")
+            if let record = try store.fetch(query).first { record.note = value }
+            else if hasCheckpoint {
+                // An explicit deletion must not resurrect the old transcript.
+                archiveEnabled = false
+                errorMessage = "Auto-save paused because this saved chat was removed."
+                return
+            } else {
+                let record = DailyRecord("Chat archive",value,0)
+                record.sourceID = key
+                store.insert(record)
+            }
+            try store.save()
+            hasCheckpoint = true
+        } catch { errorMessage = "Chat backup failed. " + error.localizedDescription }
+    }
+
     private func send(_ text: String, speakResponse: Bool = false) async {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !working, !Task.isCancelled else { return }
         working = true
-        defer { working = false }
+        defer { working = false; messageJob = nil; if !Task.isCancelled { checkpoint() } }
         if !speakResponse { draft = "" }
         errorMessage = nil
         do {
-            if let answer = try await actions.respond(question,context:db,calendar:calendar) {
+            if let answer = try await actions.respond(question,context:db,calendar:calendar,backend:localOnly ? nil : backend) {
                 lines.append(ChatLine(local:true,role:"user",text:question))
                 lines.append(ChatLine(local:true,role:"assistant",text:answer))
                 if speakResponse {
@@ -308,6 +365,7 @@ struct AssistantScreen: View {
                 return
             }
         } catch {
+            guard !Task.isCancelled else { actions.cancel(); return }
             let failure = "Couldn’t complete the action. " + error.localizedDescription
             lines.append(ChatLine(local:true,role:"assistant",text:failure))
             if speakResponse { try? await voice.speak(failure) }
@@ -346,7 +404,7 @@ struct AssistantScreen: View {
         do {
             var outbound = question
             if privateContext {
-                let context = memories.prefix(5).map { "\($0.title): \($0.content)" }.joined(separator: "\n")
+                let context = approvedNotes.prefix(5).map { "\($0.title): \($0.content)" }.joined(separator: "\n")
                 if !context.isEmpty {
                     let prefix = "\n\nUser-approved saved memory for this request:\n"
                     var remaining = 2000 - question.utf16.count - prefix.utf16.count
@@ -575,6 +633,7 @@ struct NativeFinanceScreen: View {
         List {
             Section("On this device") {
                 NavigationLink("Monthly budget") { MonthlyBudget() }
+                NavigationLink("Category limits and net worth") { MoneyHistory() }
                 NavigationLink("Income, debt and recurring expenses") { FinanceReview() }
                 NavigationLink("Bills and subscriptions") { BillDesk() }
                 NavigationLink("Reconcile CSV") { LedgerImport() }

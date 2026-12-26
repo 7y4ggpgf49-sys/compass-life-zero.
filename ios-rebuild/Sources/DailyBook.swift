@@ -73,7 +73,7 @@ struct DailyBook: View {
                 ForEach(rows.filter { $0.category != "Chat archive" && (search.isEmpty || ($0.category+" "+$0.note).localizedCaseInsensitiveContains(search)) }) { row in
                     VStack(alignment: .leading) {
                         Text(row.created.formatted()).font(.caption).foregroundStyle(.secondary)
-                        LabeledContent(row.category, value: ["Income","Expense","Inventory"].contains(row.category) ? dollars(row.amount) : row.amount == 0 ? "" : String(row.amount))
+                        LabeledContent(row.category, value: ["Income","Expense","Inventory","Net worth","Category limit"].contains(row.category) ? dollars(row.amount) : row.amount == 0 ? "" : String(row.amount))
                         if !row.note.isEmpty { Text(row.note).textSelection(.enabled) }
                     }.swipeActions { Button("Delete",role: .destructive) {
                         db.delete(row)

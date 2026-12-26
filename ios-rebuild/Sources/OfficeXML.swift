@@ -6,11 +6,24 @@ enum OfficeXML {
             .replacingOccurrences(of: ">", with: "&gt;")
     }
     static func export(text: String, sheet: OfficeSheet, word: Bool) throws -> Data {
+        try export(text: text, sheets: [sheet], word: word)
+    }
+
+    static func export(text: String, sheets: [OfficeSheet], word: Bool) throws -> Data {
+        if !word {
+            guard !sheets.isEmpty, sheets.count <= OfficeSheet.maximumSheets,
+                  sheets.reduce(0, { total, page in total + page.cells.reduce(0, { $0 + $1.utf8.count }) }) <= 300_000
+            else { throw OfficeIssue.tooLarge }
+            guard sheets.allSatisfy({ OfficeSheet.validName($0.name) && $0.cells.count == 400 }),
+                  Set(sheets.map { $0.name.lowercased() }).count == sheets.count else { throw OfficeIssue.incompatible }
+        }
         let rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
         let main = word ? "word/document.xml" : "xl/workbook.xml"
         let family = word ? "wordprocessingml.document" : "spreadsheetml.sheet"
         let mime = "application/vnd.openxmlformats-officedocument."
-        let sheetType = word ? "" : #"<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#
+        let sheetType = word ? "" : sheets.indices.map { index in
+            #"<Override PartName="/xl/worksheets/sheet\#(index + 1).xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#
+        }.joined()
         let types = """
         <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
         <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
@@ -32,28 +45,39 @@ enum OfficeXML {
             """))
         } else {
             let ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+            let entries = sheets.enumerated().map { index, page in
+                let name = escape(page.name).replacingOccurrences(of: "\"", with: "&quot;")
+                return #"<sheet name="\#(name)" sheetId="\#(index + 1)" r:id="rId\#(index + 1)"/>"#
+            }.joined()
+            let links = sheets.indices.map { index in
+                #"<Relationship Id="rId\#(index + 1)" Type="\#(rel)/worksheet" Target="worksheets/sheet\#(index + 1).xml"/>"#
+            }.joined()
             files.append((main, """
-            <workbook xmlns="\(ns)" xmlns:r="\(rel)"><sheets><sheet name="Compass" sheetId="1" r:id="rId1"/></sheets></workbook>
+            <workbook xmlns="\(ns)" xmlns:r="\(rel)"><sheets>\(entries)</sheets></workbook>
             """))
-            files.append(("xl/_rels/workbook.xml.rels", relationships("worksheet", "worksheets/sheet1.xml")))
-            var xml = "<worksheet xmlns=\"\(ns)\"><sheetData>"
-            for row in 0..<50 {
-                xml += "<row r=\"\(row+1)\">"
-                for i in row*8..<(row*8+8) where !sheet.cells[i].isEmpty {
-                    let raw = sheet.cells[i]
-                    xml += "<c r=\"\(OfficeSheet.address(i))\""
-                    if raw.hasPrefix("=") {
-                        let result = try sheet.evaluate(i)
-                        xml += "><f>\(escape(String(raw.dropFirst()).uppercased()))</f><v>\(result)</v></c>"
-                    } else if let n = Double(raw), n.isFinite {
-                        xml += "><v>\(n)</v></c>"
-                    } else {
-                        xml += " t=\"inlineStr\"><is><t xml:space=\"preserve\">\(escape(raw))</t></is></c>"
+            files.append(("xl/_rels/workbook.xml.rels", """
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\(links)</Relationships>
+            """))
+            for (index, sheet) in sheets.enumerated() {
+                var xml = "<worksheet xmlns=\"\(ns)\"><sheetData>"
+                for row in 0..<50 {
+                    xml += "<row r=\"\(row+1)\">"
+                    for i in row*8..<(row*8+8) where !sheet.cells[i].isEmpty {
+                        let raw = sheet.cells[i]
+                        xml += "<c r=\"\(OfficeSheet.address(i))\""
+                        if !sheet.literal.contains(i), raw.hasPrefix("=") {
+                            let result = try sheet.evaluate(i)
+                            xml += "><f>\(escape(String(raw.dropFirst()).uppercased()))</f><v>\(result)</v></c>"
+                        } else if !sheet.literal.contains(i), let n = Double(raw), n.isFinite {
+                            xml += "><v>\(n)</v></c>"
+                        } else {
+                            xml += " t=\"inlineStr\"><is><t xml:space=\"preserve\">\(escape(raw))</t></is></c>"
+                        }
                     }
+                    xml += "</row>"
                 }
-                xml += "</row>"
+                files.append(("xl/worksheets/sheet\(index + 1).xml",xml + "</sheetData></worksheet>"))
             }
-            files.append(("xl/worksheets/sheet1.xml",xml + "</sheetData></worksheet>"))
         }
         guard files.allSatisfy({ $0.1.utf8.count < 2_000_000 }) else { throw OfficeIssue.tooLarge }
         for (_, xml) in files {
@@ -64,24 +88,43 @@ enum OfficeXML {
                 }
             }) else { throw OfficeIssue.incompatible }
         }
-        return OfficePackage.pack(files)
+        let bytes = OfficePackage.pack(files)
+        guard bytes.count <= 5_000_000 else { throw OfficeIssue.tooLarge }
+        return bytes
     }
 }
 
 final class OfficeReader: NSObject, XMLParserDelegate {
-    var sheet = OfficeSheet(), text = "", strings = [String]()
+    private(set) var sheets = [OfficeSheet]()
+    private var page = OfficeSheet()
+    var sheet: OfficeSheet { sheets.first ?? OfficeSheet() }
+    var text = "", strings = [String]()
+    private var seen = Set<Int>()
     private var position: Int?, type = "", current = "", part = "", formula = ""
     private var shared = false, word = false, paragraphs = 0, bytes = 0
     func read(_ data: Data, word: Bool) throws {
+        guard data.count <= 5_000_000 else { throw OfficeIssue.tooLarge }
         self.word = word
-        if !word, let list = try OfficePackage.member("xl/sharedStrings.xml", in: data) {
+        sheets = []; strings = []; text = ""; bytes = 0; paragraphs = 0; shared = false
+        if word {
+            guard let xml = try OfficePackage.member("word/document.xml", in: data) else { throw OfficeIssue.incompatible }
+            try parse(xml)
+            return
+        }
+        let pages = try WorkbookMap().resolve(data)
+        if let list = try OfficePackage.member("xl/sharedStrings.xml", in: data) {
             shared = true
             try parse(list)
             shared = false
         }
-        let path = word ? "word/document.xml" : "xl/worksheets/sheet1.xml"
-        guard let xml = try OfficePackage.member(path, in: data) else { throw OfficeIssue.incompatible }
-        try parse(xml)
+        for (name, path) in pages {
+            guard let xml = try OfficePackage.member(path, in: data) else { throw OfficeIssue.incompatible }
+            page = OfficeSheet(name: name)
+            seen = []
+            position = nil
+            try parse(xml)
+            sheets.append(page)
+        }
     }
     private func parse(_ xml: Data) throws {
         guard let raw = String(data: xml, encoding: .utf8), !raw.contains("<!"), !raw.contains("\u{0}") else { throw OfficeIssue.incompatible }
@@ -100,7 +143,11 @@ final class OfficeReader: NSObject, XMLParserDelegate {
         if name == "c" && !word {
             position = OfficeSheet.index(attributes["r"] ?? "")
             type = attributes["t"] ?? ""
-            if position == nil { parser.abortParsing() }
+            guard !shared, let cell = position, seen.insert(cell).inserted else { parser.abortParsing(); return }
+        }
+        if !word && name == "f" && (attributes["t"] ?? "normal") != "normal" {
+            parser.abortParsing()
+            return
         }
         part = name
     }
@@ -119,10 +166,69 @@ final class OfficeReader: NSObject, XMLParserDelegate {
                 current = strings[id]
             }
             if !formula.isEmpty { current = "=" + formula }
+            else if ["s", "str", "inlineStr"].contains(type) { page.literal.insert(index) }
             bytes += current.utf8.count
             guard bytes <= 300_000 else { parser.abortParsing(); return }
-            sheet.cells[index] = current
+            page.cells[index] = current
             position = nil
+        }
+    }
+}
+
+// Resolve actual workbook order instead of assuming sequential sheet IDs.
+// Only exact in-memory worksheet members are accepted. Never follow a URL.
+private final class WorkbookMap: NSObject, XMLParserDelegate {
+    private var references: [(name: String, id: String)] = []
+    private var paths: [String: String] = [:]
+    private var relationships = false
+    private var tooMany = false
+
+    func resolve(_ data: Data) throws -> [(String, String)] {
+        let book = try OfficePackage.member("xl/workbook.xml", in: data)
+        let links = try OfficePackage.member("xl/_rels/workbook.xml.rels", in: data)
+        if book == nil && links == nil { return [("Compass", "xl/worksheets/sheet1.xml")] }
+        guard let book, let links else { throw OfficeIssue.incompatible }
+        try parse(book)
+        guard !references.isEmpty else { throw OfficeIssue.incompatible }
+        relationships = true
+        try parse(links)
+        var used = Set<String>()
+        return try references.map { item in
+            guard let path = paths[item.id], used.insert(path).inserted else { throw OfficeIssue.incompatible }
+            return (item.name, path)
+        }
+    }
+
+    private func parse(_ data: Data) throws {
+        guard let raw = String(data: data, encoding: .utf8), !raw.contains("<!"), !raw.contains("\u{0}") else {
+            throw OfficeIssue.incompatible
+        }
+        let parser = XMLParser(data: data)
+        parser.shouldResolveExternalEntities = false
+        parser.delegate = self
+        let success = parser.parse()
+        guard !tooMany else { throw OfficeIssue.tooLarge }
+        guard success, parser.parserError == nil else { throw OfficeIssue.incompatible }
+    }
+
+    func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?, attributes: [String:String]) {
+        let element = name.split(separator: ":").last
+        if !relationships && element == "sheet" {
+            guard references.count < OfficeSheet.maximumSheets else { tooMany = true; parser.abortParsing(); return }
+            guard let title = attributes["name"], OfficeSheet.validName(title),
+                  (attributes["state"] ?? "visible") == "visible",
+                  let id = attributes.first(where: { $0.key.hasSuffix(":id") })?.value, !id.isEmpty,
+                  !references.contains(where: { $0.name.lowercased() == title.lowercased() || $0.id == id })
+            else { parser.abortParsing(); return }
+            references.append((title, id))
+        } else if relationships && element == "Relationship" {
+            guard let id = attributes["Id"], references.contains(where: { $0.id == id }) else { return }
+            guard paths[id] == nil, (attributes["TargetMode"] ?? "Internal") == "Internal",
+                  attributes["Type"]?.hasSuffix("/worksheet") == true,
+                  let target = attributes["Target"],
+                  target.range(of: #"^(/xl/)?worksheets/[a-zA-Z0-9_-]+\.xml$"#, options: .regularExpression) != nil
+            else { parser.abortParsing(); return }
+            paths[id] = target.hasPrefix("/") ? String(target.dropFirst()) : "xl/" + target
         }
     }
 }

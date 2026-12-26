@@ -26,6 +26,8 @@ struct ResearchDesk: View {
     private let paths = ["Analysis":"/agents/think","Search":"/research","Papers":"/research/scholarly","News":"/live/news","Weather":"/live/weather","Free AI":"/chat/backup"]
     var body: some View {
         Form {
+            NavigationLink("Document library and research folders") { DocumentIndex() }
+            NavigationLink("Monitor public sources") { ResearchMonitor() }
             Section("External lookup • public information only") {
                 Picker("Source",selection: $kind) {
                     ForEach(paths.keys.sorted(),id: \.self) { Text($0) }
@@ -44,7 +46,8 @@ struct ResearchDesk: View {
             if !status.isEmpty { Text(status) }
             if let report {
                 Text(heading).font(.headline)
-                if let provider = report.provider { Text("AI analysis from " + provider) }
+                if let provider = report.provider { Text("Provider • " + provider) }
+                ResearchFiling(content: reportText(report))
                 Button(saved ? "Saved to Studio drafts" : "Save report and sources to Studio") {
                     saveReport(report)
                 }.disabled(saved)
@@ -53,21 +56,25 @@ struct ResearchDesk: View {
                     VStack(alignment: .leading) { Text(period.name).bold(); Text(period.detail) }
                 }
                 ForEach(report.articles ?? report.sources ?? []) { item in
-                    VStack(alignment: .leading) { Text(item.title); Text(item.url.absoluteString).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+                    SourceCitation(source: item)
                 }
             }
         }.navigationTitle("Research")
     }
-    private func saveReport(_ result: Report) {
+    private func reportText(_ result: Report) -> String {
         var lines = [heading]
-        if let provider = result.provider { lines.append("AI interpretation by " + provider) }
+        if let provider = result.provider { lines.append("Provider • " + provider) }
         if let answer = result.answer { lines.append(answer) }
         for period in result.periods ?? [] { lines.append(period.name + " — " + period.detail) }
         for item in result.articles ?? result.sources ?? [] {
             lines.append(item.title + "\n" + item.url.absoluteString)
         }
+        return lines.joined(separator: "\n\n")
+    }
+
+    private func saveReport(_ result: Report) {
         let db = ModelContext(context.container)
-        db.insert(DailyRecord("Draft", lines.joined(separator: "\n\n"), 0))
+        db.insert(DailyRecord("Draft", reportText(result), 0))
         do { try db.save(); saved = true } catch { status = error.localizedDescription }
     }
 
@@ -78,7 +85,8 @@ struct ResearchDesk: View {
         status = ""
         report = nil
         saved = false
-        heading = kind + " · " + (kind == "Weather" ? "" : topic + " · ") + Date.now.formatted()
+        let role = ["Analysis", "Free AI"].contains(kind) ? "AI interpretation • " : ""
+        heading = role + kind + " · " + (kind == "Weather" ? "" : topic + " · ") + Date.now.formatted()
         var body: [String:Any] = ["question":topic]
         if kind == "Weather" {
             guard let a = Double(lat), let b = Double(lon) else { status = "Enter coordinates in decimal degrees."; return }
@@ -95,7 +103,11 @@ struct ResearchDesk: View {
 }
 
 private struct Mission: Identifiable, Decodable {
-    struct Run: Decodable { let answer, at: String }
+    struct Run: Decodable {
+        let answer, at: String
+        let ok: Bool?
+        let sources: [CompassSource]?
+    }
     let id, input, status, due: String
     let runs: [Run]
 }
@@ -116,8 +128,16 @@ struct AgentDesk: View {
     var body: some View {
         Form {
             Section("Public research") {
-                TextField("Public topic",text: $topic)
-                Picker("Source",selection: $kind) { Text("Search").tag("search"); Text("News").tag("news") }
+                Picker("Source",selection: $kind) {
+                    Text("Search").tag("search")
+                    Text("News").tag("news")
+                    Text("Public page").tag("browser")
+                }
+                if kind == "browser" {
+                    TextField("Public HTTPS address", text: $topic)
+                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Text("Only approved English Wikipedia, MDN or Python documentation pages. No login or query strings. Server browser support required. Page scripts are disabled.").font(.caption)
+                } else { TextField("Public topic",text: $topic) }
                 Picker("Frequency",selection: $interval) {
                     ForEach(["once","daily","weekly"],id: \.self) { Text($0.capitalized) }
                 }
@@ -135,7 +155,12 @@ struct AgentDesk: View {
                     Text(job.status.capitalized + " · " + job.due).font(.caption)
                     ForEach(job.runs.reversed(),id: \.at) { run in
                         Text(run.at).font(.caption)
-                        Text(run.answer).textSelection(.enabled)
+                        Text(verbatim: run.answer).textSelection(.enabled)
+                        ForEach(run.sources ?? []) { source in SourceCitation(source: source) }
+                        if run.ok == true {
+                            let citations = (run.sources ?? []).map { $0.title + "\n" + $0.id }.joined(separator: "\n")
+                            ResearchFiling(content: [job.input, run.at, run.answer, citations].joined(separator: "\n\n"))
+                        }
                     }
                     if ["queued","running"].contains(job.status) {
                         Button("Cancel job",role: .destructive) { Task { await load("cancel",job.id) } }
@@ -178,6 +203,23 @@ struct AgentDesk: View {
 private struct Letter: Decodable, Identifiable {
     let id, subject, from, snippet: String
     let body: String?
+    let date: String?
+
+    // Extract matching sentences without sending private email to a model.
+    var highlights: String {
+        let text = body ?? snippet
+        var sentences: [String] = []
+        text.enumerateSubstrings(in: text.startIndex..<text.endIndex, options: .bySentences) { value, _, _, _ in
+            if let value { sentences.append(value.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        }
+        let important = sentences.filter { line in
+            ["please", "deadline", "due ", "confirm", "appointment", "meeting", "?"].contains {
+                line.localizedCaseInsensitiveContains($0)
+            }
+        }
+        let chosen = important.isEmpty ? sentences : important
+        return String(chosen.prefix(3).joined(separator: "\n").prefix(700))
+    }
 }
 private struct Inbox: Decodable { let messages: [Letter] }
 struct MailDesk: View {
@@ -187,8 +229,19 @@ struct MailDesk: View {
     @State private var subject = ""
     @State private var bodyText = ""
     @State private var composing = false
+    @State private var mailQuery = ""
+    @State private var flagged: Set<String> = []
+    @State private var flaggedOnly = false
+    private var filtered: [Letter] {
+        messages.filter { item in
+            (!flaggedOnly || flagged.contains(item.id)) &&
+            (mailQuery.isEmpty || [item.from, item.subject, item.body ?? item.snippet].contains { $0.localizedCaseInsensitiveContains(mailQuery) })
+        }
+    }
     var body: some View {
         Form {
+            NavigationLink("Linked Gmail and Google Calendar") { GoogleDesk() }
+            NavigationLink("Contacts, calls, SMS and templates") { MessageDesk() }
             Section("New message") {
                 TextField("Subject",text: $subject)
                 TextField("Message",text: $bodyText,axis: .vertical).lineLimit(3...12)
@@ -206,10 +259,26 @@ struct MailDesk: View {
                     } catch { status = error.localizedDescription }
                 } }
                 Text(status)
-                ForEach(messages) { letter in
+                if !messages.isEmpty {
+                    TextField("Filter loaded email", text: $mailQuery)
+                    Toggle("Only flagged in this session", isOn: $flaggedOnly)
+                }
+                ForEach(filtered) { letter in
                     DisclosureGroup(letter.subject) {
-                        Text(letter.from)
-                        Text(letter.body ?? letter.snippet).textSelection(.enabled)
+                        Text(verbatim: letter.from)
+                        if let date = letter.date { Text(verbatim: date).font(.caption) }
+                        Button(flagged.contains(letter.id) ? "Unflag locally" : "Flag for this session") {
+                            if flagged.contains(letter.id) { flagged.remove(letter.id) } else { flagged.insert(letter.id) }
+                        }
+                        if letter.body != nil {
+                            DisclosureGroup("On-device highlights • excerpts") {
+                                Text(verbatim: letter.highlights).textSelection(.enabled)
+                            }
+                        }
+                        Text(verbatim: letter.body ?? letter.snippet).textSelection(.enabled)
+                        NavigationLink("Follow up or review dates") {
+                            MailFollowUp(subject: letter.subject, contents: letter.subject + "\n" + (letter.body ?? letter.snippet))
+                        }
                         Button("Read email") { Task {
                             do {
                                 let full: Letter = try await api.post("/gmail/read",body:["id":letter.id])
@@ -219,7 +288,9 @@ struct MailDesk: View {
                     }
                 }
             }
-        }.navigationTitle("Mail").sheet(isPresented: $composing) { MailSheet(subject: subject, text: bodyText) }
+        }.navigationTitle("Mail")
+        .onChange(of: api.baseURL) { _, _ in messages = []; flagged = []; mailQuery = ""; status = "" }
+        .sheet(isPresented: $composing) { MailSheet(subject: subject, text: bodyText) }
     }
 }
 private struct MailSheet: UIViewControllerRepresentable {

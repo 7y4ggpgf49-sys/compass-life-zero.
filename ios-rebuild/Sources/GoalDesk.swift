@@ -1,0 +1,170 @@
+import SwiftUI
+import SwiftData
+
+@Model final class GoalMetric {
+    var goalID: UUID
+    var target: Int
+    var achieved: Int
+    var unit: String
+    var deadline: Date
+
+    init(goalID: UUID, target: Int, achieved: Int, unit: String, deadline: Date) {
+        self.goalID = goalID
+        self.target = target
+        self.achieved = achieved
+        self.unit = unit
+        self.deadline = deadline
+    }
+}
+
+struct GoalDesk: View {
+    @Query(sort: \CompassGoal.createdAt, order: .reverse) private var goals: [CompassGoal]
+    @Query private var metrics: [GoalMetric]
+    @Environment(\.modelContext) private var db
+    @State private var name = ""
+    @State private var error = ""
+
+    var body: some View {
+        List {
+            Section {
+                let count = goals.filter(\.isComplete).count
+                Text("\(count) of \(goals.count) complete").font(.title.bold()).foregroundStyle(Atlas.metal)
+                ProgressView(value: Double(count), total: Double(max(1,goals.count)))
+                TextField("New goal", text: $name)
+                Button("Create goal") {
+                    db.insert(CompassGoal(title: name.trimmingCharacters(in: .whitespacesAndNewlines)))
+                    do { try db.save(); name = ""; error = "" }
+                    catch { db.rollback(); self.error = error.localizedDescription }
+                }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if !error.isEmpty { Text(error).foregroundStyle(.red) }
+            }.listRowBackground(Color.white.opacity(0.07))
+            Section("Track a goal") {
+                ForEach(goals) { goal in
+                    let metric = metrics.first { $0.goalID == goal.id }
+                    NavigationLink {
+                        GoalEditor(goal: goal, metric: metric)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(goal.title, systemImage: goal.isComplete ? "checkmark.seal.fill" : "target")
+                            if let metric {
+                                ProgressView(value: Double(min(metric.achieved,metric.target)), total: Double(metric.target))
+                                Text("\(metric.achieved)/\(metric.target) \(metric.unit) · " + metric.deadline.formatted(date: .abbreviated, time: .omitted)).font(.caption)
+                            }
+                        }.padding(.vertical, 6)
+                    }
+                }
+            }
+        }.navigationTitle("Goals").tint(Atlas.gold).scrollContentBackground(.hidden).background(.black)
+    }
+}
+
+private struct GoalEditor: View {
+    let goal: CompassGoal
+    let metric: GoalMetric?
+    @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
+    @Query private var plans: [TaskPlan]
+    @Environment(\.modelContext) private var db
+    @Environment(\.dismiss) private var dismiss
+    @State private var target = ""
+    @State private var achieved = "0"
+    @State private var unit = ""
+    @State private var deadline = Calendar.current.date(byAdding: .day, value: 28, to: Date()) ?? Date()
+    @State private var count = 4
+    @State private var detail = ""
+    @State private var completed = false
+    @State private var error = ""
+
+    private struct Step: Identifiable {
+        let id: Int
+        let title: String
+        let due: Date
+    }
+
+    private var draft: [Step] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let days = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: deadline)).day ?? 0
+        guard let goalValue = Int(target), let current = Int(achieved), current >= 0, goalValue > current,
+              goalValue <= 1_000_000_000, (1...365).contains(days), !completed, !unit.isEmpty else { return [] }
+        let n = min(days, count, goalValue - current)
+        return (1...n).compactMap { i in
+            let offset = (days * i + n - 1) / n
+            guard let due = calendar.date(byAdding: .day, value: offset - days, to: deadline) else { return nil }
+            let checkpoint = current + ((goalValue - current) * i + n - 1) / n
+            return Step(id: i, title: "\(goal.title) · \(checkpoint)/\(goalValue) \(unit)", due: due)
+        }
+    }
+
+    var body: some View {
+        Form {
+            Section(goal.title) {
+                TextField("Details", text: $detail, axis: .vertical)
+                TextField("Target units", text: $target).keyboardType(.numberPad)
+                TextField("Completed units", text: $achieved).keyboardType(.numberPad)
+                TextField("Unit, e.g. chapters", text: $unit)
+                DatePicker("Deadline", selection: $deadline)
+                Toggle("Goal complete", isOn: $completed)
+                Button("Save progress only") { save([]) }
+                if !error.isEmpty { Text(error).foregroundStyle(.red) }
+            }
+            Section("Checkpoint preview") {
+                Stepper("Up to \(count) checkpoints", value: $count, in: 1...8)
+                let steps = draft
+                if steps.isEmpty {
+                    Text("Use a positive whole-number target, a lower completed amount and a deadline in the next 365 days for an open goal.").font(.caption)
+                }
+                ForEach(steps) { step in
+                    Text(step.title + "\n" + step.due.formatted()).font(.callout)
+                }
+                Button("Save and add missing checkpoints to Tasks") { save(steps) }.disabled(steps.isEmpty)
+                Text("Existing tasks stay in place. Completing tasks does not change your measured progress.").font(.caption)
+            }
+            Section("Linked tasks") {
+                let ids = Set(plans.filter { $0.goalID == goal.id }.map(\.taskID))
+                ForEach(tasks.filter { ids.contains($0.id) }) { task in
+                    Label(task.title, systemImage: task.isComplete ? "checkmark.circle" : "circle")
+                }
+            }
+        }.navigationTitle("Goal details").tint(Atlas.gold)
+        .onAppear {
+            detail = goal.detail
+            completed = goal.isComplete
+            if let metric {
+                target = String(metric.target)
+                achieved = String(metric.achieved)
+                unit = metric.unit
+                deadline = metric.deadline
+            }
+        }
+    }
+
+    private func save(_ steps: [Step]) {
+        if metric != nil || !target.isEmpty || !unit.isEmpty || achieved != "0" {
+            guard let value = Int(target), (1...1_000_000_000).contains(value),
+                  let actual = Int(achieved), (0...1_000_000_000).contains(actual),
+                  !unit.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                error = "Enter a positive integer target, nonnegative progress and a unit."
+                return
+            }
+            if let metric {
+                metric.target = value
+                metric.achieved = actual
+                metric.deadline = deadline
+                metric.unit = unit
+            } else {
+                db.insert(GoalMetric(goalID: goal.id, target: value, achieved: actual, unit: unit, deadline: deadline))
+            }
+        }
+        goal.detail = detail
+        goal.isComplete = completed
+        goal.updatedAt = Date()
+        let linked = Set(plans.filter { $0.goalID == goal.id }.map(\.taskID))
+        for step in steps {
+            if tasks.contains(where: { linked.contains($0.id) && $0.title == step.title }) { continue }
+            let task = CompassTask(title: step.title, dueDate: step.due)
+            db.insert(task)
+            db.insert(TaskPlan(taskID: task.id, goal: goal.id))
+        }
+        do { try db.save(); dismiss() } catch { db.rollback(); self.error = error.localizedDescription }
+    }
+}

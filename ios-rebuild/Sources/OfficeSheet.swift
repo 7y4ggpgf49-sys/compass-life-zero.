@@ -1,8 +1,19 @@
 import Foundation
 
 struct OfficeSheet {
+    static let maximumSheets = 8
+    var name = "Compass"
+    static func validName(_ value: String) -> Bool {
+        let forbidden = CharacterSet(charactersIn: ":\\/?*[]").union(.controlCharacters)
+        return !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            value.utf16.count <= 31 && value.rangeOfCharacter(from: forbidden) == nil &&
+            !value.hasPrefix("'") && !value.hasSuffix("'")
+    }
+
     static let columns = Array("ABCDEFGH").map(String.init)
     var cells = Array(repeating: "", count: 400)
+    // Imported text must not become an active formula or lose leading zeroes.
+    var literal = Set<Int>()
     static func address(_ index: Int) -> String { columns[index % 8] + String(index / 8 + 1) }
     static func index(_ value: String) -> Int? {
         guard let col = columns.firstIndex(of: String(value.prefix(1))),
@@ -17,7 +28,7 @@ struct OfficeSheet {
         let raw = cells[index].trimmingCharacters(in: .whitespaces)
         if raw.isEmpty { return 0 }
         if let value = Double(raw), value.isFinite { return value }
-        guard raw.hasPrefix("="), raw.count <= 32 else { throw OfficeIssue.formula }
+        guard !literal.contains(index), raw.hasPrefix("="), raw.count <= 32 else { throw OfficeIssue.formula }
         let expr = String(raw.dropFirst()).uppercased()
         let path = visited.union([index])
         func operand(_ value: String) throws -> Double {
@@ -34,6 +45,7 @@ struct OfficeSheet {
                 for col in a%8...b%8 {
                     let target = row*8+col
                     let input = cells[target]
+                    if literal.contains(target) { continue }
                     if input.hasPrefix("=") { throw OfficeIssue.formula }
                     if let number = Double(input) { sum += number }
                 }
@@ -53,7 +65,7 @@ struct OfficeSheet {
     }
 
     func display(_ i: Int) -> String {
-        guard cells[i].hasPrefix("=") else { return cells[i] }
+        guard !literal.contains(i), cells[i].hasPrefix("=") else { return cells[i] }
         guard let number = try? evaluate(i) else { return "#ERROR" }
         return String(number)
     }
@@ -65,7 +77,7 @@ struct OfficeSheet {
             var fields = [String]()
             for i in (row*8)..<(row*8+8) {
                 var value = cells[i]
-                if value.hasPrefix("=") { value = String(try evaluate(i)) }
+                if !literal.contains(i), value.hasPrefix("=") { value = String(try evaluate(i)) }
                 if Double(value) == nil, let first = value.trimmingCharacters(in: .whitespacesAndNewlines).first,
                    "=+-@".contains(first) { value = "'" + value }
                 fields.append("\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\"")
@@ -83,6 +95,9 @@ struct OfficeSheet {
         func commit() throws {
             guard row < 50, col < 8 else { throw OfficeIssue.tooLarge }
             sheet.cells[row*8+col] = value
+            if value.hasPrefix("=") || (value.hasPrefix("0") && value.count > 1 && !value.hasPrefix("0.")) {
+                sheet.literal.insert(row*8+col)
+            }
             value = ""
             closing = false
             col += 1

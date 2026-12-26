@@ -154,6 +154,14 @@ struct WorkspaceGrid: View {
                 #endif
                 tile("Routines","repeat",25) { RoutineDesk() }
                 tile("Profile","person.crop.circle",26) { ProfileInterview() }
+                tile("Health coach","heart.text.square",27) { HealthCoach() }
+                tile("Growth","leaf",28) { GrowthDesk() }
+                tile("Projects","folder",29) { ProjectDesk() }
+                tile("Milestones","target",30) { GoalDesk() }
+                tile("Practice","graduationcap",31) { PracticeDesk() }
+                tile("Documents","doc.text.magnifyingglass",32) { DocumentIndex() }
+                tile("Monitoring","antenna.radiowaves.left.and.right",33) { ResearchMonitor() }
+                tile("Google","link",34) { GoogleDesk() }
             }.padding(16)
             #if PERSONAL_BUILD
             Text("HealthKit, Watch and widgets require the full signed build.").font(.footnote).foregroundStyle(.secondary).padding()

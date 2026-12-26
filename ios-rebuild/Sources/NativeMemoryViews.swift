@@ -16,6 +16,8 @@ struct NativeMemoryScreen: View {
 
     var body: some View {
         List {
+            NavigationLink("Search related ideas") { LocalSemanticSearch() }
+            NavigationLink("Manage AI memory access") { MemoryAccess() }
             if !results.isEmpty {
                 MemoryMap(items: results) { editing = $0 }
                     .listRowBackground(Color.black)
@@ -123,7 +125,7 @@ struct AddNativeMemorySheet: View {
 struct NativeVaultSettingsScreen: View {
     @EnvironmentObject private var backend: CompassBackend
     @Environment(\.modelContext) private var modelContext
-    @StateObject private var sync = CompassNativeVaultSync()
+    @ObservedObject private var sync = CompassNativeVaultSync.shared
     @State private var recoveryKeyInput = ""
     @State private var errorMessage = ""
     @State private var confirmImport = false
@@ -134,7 +136,11 @@ struct NativeVaultSettingsScreen: View {
             Section("End-to-end encrypted sync") {
                 Text(sync.message).font(.caption)
                 if sync.hasRecoveryKey {
-                    Button("Reveal saved recovery key") { sync.revealRecoveryKey() }
+                    if sync.recoveryKeyForDisplay == nil {
+                        Button("Reveal saved recovery key") { sync.revealRecoveryKey() }
+                    } else {
+                        Button("Hide recovery key") { sync.hideKey() }
+                    }
                 } else {
                     Button("Create recovery key") {
                         do {
@@ -144,36 +150,48 @@ struct NativeVaultSettingsScreen: View {
                     }
                 }
                 if let key = sync.recoveryKeyForDisplay {
-                    Text("Save this key somewhere safe. It is shown here only after creation.")
+                    Text("Store a secure copy separately. Without this key you cannot open existing encrypted backups.")
                         .font(.footnote).foregroundStyle(.orange)
                     Text(key)
                         .font(.system(.caption, design: .monospaced))
                         .textSelection(.enabled)
                     Button("Copy recovery key") { UIPasteboard.general.setItems([["public.utf8-plain-text":key]], options: [.localOnly:true, .expirationDate:Date().addingTimeInterval(60)]) }
                 }
-                TextField("Import recovery key on another device", text: $recoveryKeyInput, axis: .vertical)
+                SecureField("Import recovery key", text: $recoveryKeyInput)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 Button("Save imported recovery key") {
                     if sync.hasRecoveryKey { confirmImport = true }
                     else { saveImportedKey() }
                 }
-                Button {
-                    Task {
-                        do {
-                            try await sync.sync(context: modelContext, backend: backend)
-                            errorMessage = ""
-                        } catch { errorMessage = error.localizedDescription }
-                    }
-                } label: {
-                    if sync.syncing { ProgressView() } else { Label("Sync tasks, goals and memory", systemImage: "arrow.triangle.2.circlepath") }
+                .disabled(sync.syncing || recoveryKeyInput.isEmpty)
+                Toggle("Retry interrupted sync while unlocked", isOn: Binding(
+                    get: { sync.retryEnabled }, set: { sync.setRetry($0) }
+                )).disabled(sync.syncing)
+                Text("Retries use current records and stop for conflicts. Up to three retries each time the app becomes active. Turn off to clear the queue.")
+                    .font(.caption)
+                if sync.queued && !sync.syncing {
+                    Label("Retry pending for the original connection and key", systemImage: "clock")
                 }
-                .disabled(sync.syncing || !backend.isConfigured)
+                if sync.syncing {
+                    ProgressView("Syncing…")
+                } else if sync.review == nil {
+                    Button("Sync tasks, goals and memory") {
+                        errorMessage = ""
+                        sync.start(context: modelContext, backend: backend)
+                    }.disabled(!backend.isConfigured || !sync.hasRecoveryKey)
+                }
+                NavigationLink("Recover previous conflict versions") {
+                    VaultCheckpoints(sync: sync)
+                }.disabled(!sync.hasRecoveryKey)
+            }
+            if let review = sync.review {
+                VaultDecisions(review: review, sync: sync)
             }
             Section("What sync does") {
-                Text("Compass encrypts native tasks, goals and saved memory on this iPhone before sending the snapshot. The backend stores the encrypted envelope. A separate recovery key is required on each device. Sync merges records by ID and last-updated time. It does not delete remote records when a local record is removed.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
+                Text("Tasks, goals and saved memories are encrypted on this iPhone. New IDs merge automatically. Different versions of an existing ID require review. Deletions are offered only for previously synced records or cloud deletion markers.")
+                Text("Bills, habits, plans and routines stay local. Use Offline backup to transfer these. Conflict copies stay on this device and open offline with the same recovery key.")
+            }.font(.footnote)
             if !errorMessage.isEmpty {
                 Section("Status") { Text(errorMessage).font(.caption).foregroundStyle(.red) }
             }
@@ -181,11 +199,12 @@ struct NativeVaultSettingsScreen: View {
         .scrollContentBackground(.hidden)
         .background(Color.black)
         .navigationTitle("Encrypted sync")
+        .onDisappear { sync.hideKey(); recoveryKeyInput = "" }
         .confirmationDialog("Replace the recovery key stored on this iPhone?", isPresented: $confirmImport, titleVisibility: .visible) {
             Button("Replace saved key", role: .destructive) { saveImportedKey() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Only replace the key if you intend to connect this device to a different native cloud vault.")
+            Text("Save the current key separately first. Replacing the key disables access to older backups and conflict copies until you reimport it. Pending sync retries will be cleared.")
         }
     }
 

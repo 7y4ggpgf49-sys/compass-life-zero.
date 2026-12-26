@@ -13,7 +13,7 @@ struct LedgerImport: View {
     var body: some View {
         List {
             Section("Local transaction import") {
-                Text("Choose a UTF-8 CSV with the header Date,Description,Amount. Use YYYY-MM-DD and signed USD. Negative amounts are expenses. Up to 2,000 rows and 1 MB.")
+                Text("Choose a UTF-8 CSV with Date or Transaction Date, Description or Merchant, and Amount. Other columns are ignored. Use YYYY-MM-DD or MM/DD/YYYY and signed USD. Check the signs before saving, especially for transfers. Negative amounts are expenses. Up to 2,000 rows and 1 MB.")
                 Text("2026-03-02,Coffee,-3.50").font(.caption.monospaced())
                 Button("Choose CSV") { picking = true }.disabled(loading)
                 if loading { ProgressView() }

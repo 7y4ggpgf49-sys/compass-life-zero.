@@ -4,6 +4,8 @@ import Foundation
 enum SpokenAction: Equatable {
     case task(String, Date)
     case finish(String)
+    case record(String,Int,String)
+    case move(String,Date)
     case reminder(String, Date)
     case event(String, Date, Int)
     case clarify(String)
@@ -22,6 +24,14 @@ enum SpokenAction: Equatable {
             s.range(of: pattern, options:[.regularExpression,.caseInsensitive])
         }
         let trim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn:",:"))
+        if let start = match(#"^(?:move|reschedule|postpone) (?:my |the )?task "#, text) {
+            let rest = String(text[start.upperBound...])
+            guard let split = rest.range(of:" to ",options:[.caseInsensitive,.backwards]),
+                  case let .reminder("reschedule",date)? = parse("Remind me to reschedule " + String(rest[split.upperBound...]),now:now,calendar:calendar) else {
+                return .clarify("Try move task buy milk to tomorrow at 5 PM.")
+            }
+            return .move(String(rest[..<split.lowerBound]),date)
+        }
         if let start = match(#"^(?:mark |complete |finish |check off )(?:(?:the |my )?task )?"#, text) {
             var item = String(text[start.upperBound...])
             if let suffix = match(#" (?:as )?(?:complete|completed|done|finished)$"#,item) {
@@ -29,6 +39,7 @@ enum SpokenAction: Equatable {
             } else if text.lowercased().hasPrefix("mark ") { return nil }
             return .finish(item.trimmingCharacters(in:trim))
         }
+        if match(#"^(?:what|show|tell|list|read|when)"#,text) != nil { return nil }
         let prefixes = [
             #"^(?:add|create|make|set|start) (?:me )?(?:a |an |new |a new )?(?:task|to-do|todo)\b[: ,]*(?:called |named |to )?"#,
             #"^(?:remind me\b|(?:set|add|create) (?:me )?(?:a )?reminder\b)[: ,]*(?:to )?"#,
@@ -102,7 +113,10 @@ enum SpokenAction: Equatable {
             .replacingOccurrences(of:#"\s+"#,with:" ",options:.regularExpression)
         guard !body.isEmpty, body.count <= 240,
               match(#"\b(?:today|tomorrow|tonight|yesterday|at \d|next (?:mon|tue|wed|thu|fri|sat|sun)|in \d+ (?:minutes?|hours?|days?)|and (?:add|create|schedule|remind))"#,body) == nil else { return help }
-        if kind == 0 { return .task(body,date ?? now) }
+        if kind == 0 {
+            if let date, date <= now { return .clarify("That time has passed. Give me a future task time.") }
+            return .task(body,date ?? now)
+        }
         guard explicitClock, let date, date > now else { return help }
         return kind == 1 ? .reminder(body,date) : .event(body,date,duration)
     }

@@ -19,7 +19,11 @@ private struct OfficeFile: FileDocument {
 struct OfficeDesk: View {
     @State private var word = false
     @State private var text = ""
-    @State private var sheet = OfficeSheet()
+    @State private var sheets = [OfficeSheet()]
+    @State private var page = 0
+    @State private var newName = ""
+    @State private var rename = false
+    @State private var remove = false
     @State private var selected = 0
     @State private var asking = false
     @State private var importing = false
@@ -40,18 +44,19 @@ struct OfficeDesk: View {
                 Button(word ? "Save DOCX" : "Save XLSX") { save(csv: false) }
                 if !word { Button("Save CSV") { save(csv: true) } }
             }
-            Text("Save to Files before leaving. Plain paragraphs or sheet1 data only. Formatting, charts and macros are omitted.")
+            Text("Save a copy before leaving. Plain paragraphs or up to 8 visible sheets of 50 × 8 cells. Formatting, charts and macros are omitted.")
                 .font(.caption).foregroundStyle(.secondary)
             if !status.isEmpty { Text(status).font(.caption) }
             if word {
                 TextEditor(text: $text).accessibilityLabel("Document text")
             } else {
+                worksheetControls
                 HStack {
                     Text(OfficeSheet.address(selected)).foregroundStyle(.yellow)
-                    TextField("Value or formula", text: $sheet.cells[selected])
+                    TextField("Value or formula", text: cellBinding(page, selected))
                         .textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
                 }
-                Text("Try =A1+B1, =A1*2 or =SUM(A1:A5) over numbers. CSV saves results and escapes formula-like text.")
+                Text("Try =A1+B1, =A1*2 or =SUM(A1:A5) over numbers. Use same-sheet references. CSV saves only the active sheet’s results and escapes formula-like text.")
                     .font(.caption)
                 grid
             }
@@ -71,6 +76,78 @@ struct OfficeDesk: View {
         }
     }
 
+    private func cellBinding(_ tab: Int, _ cell: Int) -> Binding<String> {
+        Binding(get: {
+            guard sheets.indices.contains(tab) else { return "" }
+            return sheets[tab].cells[cell]
+        }, set: { value in
+            guard sheets.indices.contains(tab) else { return }
+            sheets[tab].literal.remove(cell)
+            sheets[tab].cells[cell] = value
+        })
+    }
+
+    private var worksheetControls: some View {
+        HStack {
+            Picker("Worksheet", selection: $page) {
+                ForEach(sheets.indices, id: \.self) { index in
+                    Text(sheets[index].name).tag(index)
+                }
+            }.pickerStyle(.menu)
+            Spacer()
+            Button {
+                var number = 1
+                while sheets.contains(where: { $0.name.lowercased() == "sheet\(number)" }) { number += 1 }
+                sheets.append(OfficeSheet(name: "Sheet\(number)"))
+                page = sheets.count - 1
+                selected = 0
+            } label: { Image(systemName: "plus.rectangle.on.rectangle") }
+            .disabled(sheets.count >= OfficeSheet.maximumSheets)
+            .accessibilityLabel("Add sheet")
+            Menu {
+                Button("Rename sheet") {
+                    newName = sheets[page].name
+                    rename = true
+                }
+                Button("Move earlier") {
+                    sheets.swapAt(page - 1, page)
+                    page -= 1
+                }.disabled(page == 0)
+                Button("Move later") {
+                    sheets.swapAt(page, page + 1)
+                    page += 1
+                }.disabled(page == sheets.count - 1)
+                Button("Remove sheet", role: .destructive) { remove = true }.disabled(sheets.count <= 1)
+            } label: { Label("Worksheet actions", systemImage: "ellipsis.circle") }
+        }
+        .onChange(of: page) { _, _ in selected = 0 }
+        .alert("Rename worksheet", isPresented: $rename) {
+            TextField("Worksheet name", text: $newName)
+            Button("Rename") {
+                let title = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard OfficeSheet.validName(title), !sheets.indices.contains(where: {
+                    $0 != page && sheets[$0].name.lowercased() == title.lowercased()
+                }) else {
+                    status = "Choose a unique worksheet name up to 31 characters without brackets, slashes, colon, * or ?."
+                    return
+                }
+                sheets[page].name = title
+                status = ""
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("Remove “\(sheets[page].name)” and its cells from this copy?", isPresented: $remove, titleVisibility: .visible) {
+            Button("Remove worksheet", role: .destructive) {
+                guard sheets.count > 1 else { return }
+                let old = page
+                page = max(0, page - 1)
+                selected = 0
+                sheets.remove(at: old)
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
     private var grid: some View {
         ScrollView([.vertical, .horizontal]) {
             LazyVStack(alignment: .leading, spacing: 2) {
@@ -83,7 +160,7 @@ struct OfficeDesk: View {
                         Text(String(row + 1)).frame(width: 32)
                         ForEach(0..<8, id: \.self) { col in
                             let index = row * 8 + col
-                            let value = sheet.display(index)
+                            let value = sheets[page].display(index)
                             Button { selected = index } label: {
                                 Text(value).lineLimit(1).frame(width: 100, height: 44)
                                     .background(index == selected ? Color.yellow.opacity(0.4) : Color.gray.opacity(0.2))
@@ -97,17 +174,17 @@ struct OfficeDesk: View {
     }
 
     private func save(csv: Bool) {
-        let source = text, values = sheet, document = word
+        let source = text, values = sheets, active = page, document = word
         busy = true
         status = "Preparing file…"
         Task {
             defer { busy = false }
             do {
                 let data = try await Task.detached {
-                    let byteCount = document ? source.utf8.count : values.cells.reduce(0, { $0 + $1.utf8.count })
+                    let byteCount = document ? source.utf8.count : values[active].cells.reduce(0, { $0 + $1.utf8.count })
                     guard byteCount <= 300_000 else { throw OfficeIssue.tooLarge }
-                    if csv { return try values.csv() }
-                    return try OfficeXML.export(text: source, sheet: values, word: document)
+                    if csv { return try values[active].csv() }
+                    return try OfficeXML.export(text: source, sheets: values, word: document)
                 }.value
                 type = document ? OfficeFile.docx : csv ? .commaSeparatedText : OfficeFile.xlsx
                 file = OfficeFile(data)
@@ -124,7 +201,7 @@ struct OfficeDesk: View {
         Task {
             defer { busy = false }
             do {
-                let result = try await Task.detached { () throws -> (String, OfficeSheet) in
+                let result = try await Task.detached { () throws -> (String, [OfficeSheet]) in
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
                     let handle = try FileHandle(forReadingFrom: url)
@@ -132,15 +209,23 @@ struct OfficeDesk: View {
                     guard let bytes = try handle.read(upToCount: 5_000_001), bytes.count <= 5_000_000 else { throw OfficeIssue.tooLarge }
                     if !document && url.pathExtension.lowercased() == "csv" {
                         guard bytes.count <= 300_000 else { throw OfficeIssue.tooLarge }
-                        return ("", try OfficeSheet.csv(bytes))
+                        return ("", [try OfficeSheet.csv(bytes)])
                     }
                     let reader = OfficeReader()
                     try reader.read(bytes, word: document)
                     guard reader.text.utf8.count <= 300_000 else { throw OfficeIssue.tooLarge }
-                    return (reader.text, reader.sheet)
+                    return (reader.text, reader.sheets)
                 }.value
-                if document { text = result.0 } else { sheet = result.1; selected = 0 }
-                status = "Opened a copy. Unsupported formulas display #ERROR."
+                if document {
+                    text = result.0
+                    status = "Opened a plain-text copy."
+                } else {
+                    guard !result.1.isEmpty else { throw OfficeIssue.incompatible }
+                    page = 0
+                    selected = 0
+                    sheets = result.1
+                    status = "Opened \(sheets.count) worksheet(s). Fix #ERROR formulas before saving XLSX."
+                }
             } catch { status = error.localizedDescription }
         }
     }

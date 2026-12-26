@@ -8,6 +8,7 @@ import UserNotifications
 struct PermissionDesk: View {
     @EnvironmentObject private var backend: CompassBackend
     @Environment(\.scenePhase) private var phase
+    @StateObject private var location = ReminderLocation()
     @State private var notifications = "Checking"
     @State private var microphone = ""
     @State private var speech = ""
@@ -25,6 +26,9 @@ struct PermissionDesk: View {
                 LabeledContent("Calendar",value: events)
                 LabeledContent("Reminders",value: reminders)
                 LabeledContent("Notifications",value: notifications)
+                NavigationLink { LocationReminders() } label: {
+                    LabeledContent("Location reminders", value: location.label)
+                }
                 Button("Open iOS permissions") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { open(url) }
                 }
@@ -42,6 +46,7 @@ struct PermissionDesk: View {
         }.navigationTitle("Permissions")
         .task(id: phase) {
             guard phase == .active else { return }
+            location.refresh()
             authentication = LAContext().canEvaluatePolicy(.deviceOwnerAuthentication,error: nil)
             let record = AVAudioApplication.shared.recordPermission
             microphone = record == .granted ? "Allowed" : record == .undetermined ? "Not requested" : "Denied"

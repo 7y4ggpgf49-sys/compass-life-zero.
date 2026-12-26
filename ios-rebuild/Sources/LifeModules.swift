@@ -15,6 +15,11 @@ struct LifeModules: View {
     @State private var query = ""
     var body: some View {
         List {
+            NavigationLink("Health and coaching") { HealthCoach() }
+            NavigationLink("Growth and achievements") { GrowthDesk() }
+            NavigationLink("Practice, faith and learning") { PracticeDesk() }
+            NavigationLink("Projects and photography") { ProjectDesk() }
+            NavigationLink("Goals and milestones") { GoalDesk() }
             NavigationLink { WeeklyInsights() } label: {
                 Label("Weekly insights and daily alerts", systemImage: "chart.xyaxis.line")
                     .font(.headline).foregroundStyle(dashboardGold).padding(.vertical, 10)
@@ -27,7 +32,7 @@ struct LifeModules: View {
     }
 }
 
-private struct MoodEntry: View {
+struct MoodEntry: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var mood = 7

@@ -33,7 +33,7 @@ jobs:
           "$RUNNER_TEMP/budget"
           swiftc -parse-as-library Sources/LedgerCSV.swift Tests/LedgerTest.swift -o "$RUNNER_TEMP/ledger"
           "$RUNNER_TEMP/ledger"
-          swiftc Sources/LocalIntent.swift Sources/SpokenAction.swift Tests/main.swift -o "$RUNNER_TEMP/commands"
+          swiftc Sources/LocalIntent.swift Sources/SpokenAction.swift Sources/VoiceJournal.swift Sources/LedgerCSV.swift Sources/BudgetMonth.swift Tests/main.swift -o "$RUNNER_TEMP/commands"
           "$RUNNER_TEMP/commands"
           swiftc Sources/VoiceEndpoint.swift Tests/VoiceEndpointTest.swift -o "$RUNNER_TEMP/voice-endpoint"
           "$RUNNER_TEMP/voice-endpoint"
@@ -50,6 +50,8 @@ jobs:
           cd ios-rebuild
           xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" Sources/StudioDocument.swift Tests/StudioTest.swift -o "$RUNNER_TEMP/studio"
           "$RUNNER_TEMP/studio"
+          xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" Sources/OfficeSheet.swift Sources/OfficeXML.swift Sources/OfficePackage.swift Tests/OfficeTest.swift -o "$RUNNER_TEMP/office"
+          "$RUNNER_TEMP/office"
           node Tests/fixture.mjs > "$RUNNER_TEMP/sample.json"
           xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" Sources/NativeModels.swift Sources/Archive.swift Tests/ArchiveTest.swift -o "$RUNNER_TEMP/import-test"
           "$RUNNER_TEMP/import-test" "$RUNNER_TEMP/sample.json"
@@ -70,7 +72,10 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath ios-rebuild/build \
             CODE_SIGN_IDENTITY="-" \
-            build
+            build 2>&1 | tee "$RUNNER_TEMP/compile.log" || {
+              grep "error:" "$RUNNER_TEMP/compile.log" | head -20 | sed 's/^/::error::/' || true
+              exit 1
+            }
       - name: Compile Home Screen and Lock Screen widget
         run: |
           set -o pipefail
@@ -81,7 +86,10 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath ios-rebuild/widget-build \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            build 2>&1 | tee "$RUNNER_TEMP/compile.log" || {
+              grep "error:" "$RUNNER_TEMP/compile.log" | head -20 | sed 's/^/::error::/' || true
+              exit 1
+            }
       - name: Compile Apple Watch companion
         run: |
           set -o pipefail
@@ -92,12 +100,19 @@ jobs:
             -destination 'generic/platform=watchOS Simulator' \
             -derivedDataPath ios-rebuild/watch-build \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            build 2>&1 | tee "$RUNNER_TEMP/compile.log" || {
+              grep "error:" "$RUNNER_TEMP/compile.log" | head -20 | sed 's/^/::error::/' || true
+              exit 1
+            }
       - name: Check release compilation for physical iPhone without signing
         run: |
+          set -o pipefail
           xcodebuild -project ios-rebuild/CompassRebuilt.xcodeproj -scheme CompassRebuilt \
             -configuration Release -destination 'generic/platform=iOS' \
-            -derivedDataPath ios-rebuild/device-build CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath ios-rebuild/device-build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/compile.log" || {
+              grep "error:" "$RUNNER_TEMP/compile.log" | head -20 | sed 's/^/::error::/' || true
+              exit 1
+            }
           test -x ios-rebuild/device-build/Build/Products/Release-iphoneos/Compass.app/Compass
 
       - name: Validate embedded widget metadata

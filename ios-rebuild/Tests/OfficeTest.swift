@@ -1,0 +1,50 @@
+import Foundation
+
+@main
+enum OfficeTest {
+    static func reject(_ block: () throws -> Void) {
+        do { try block(); preconditionFailure("Invalid input accepted") }
+        catch { }
+    }
+
+    static func main() throws {
+        var first = OfficeSheet(name: "A & B")
+        first.cells[0] = "5"
+        first.cells[1] = "=A1*3"
+        var second = OfficeSheet(name: "Notes")
+        second.cells[0] = "007"
+        second.cells[1] = "=A1+2"
+        second.literal = [0, 1]
+        let bytes = try OfficeXML.export(text: "", sheets: [first, second], word: false)
+        let reader = OfficeReader()
+        try reader.read(bytes, word: false)
+        precondition(reader.sheets.map(\.name) == [first.name, second.name])
+        let calculated = try reader.sheet.evaluate(1)
+        precondition(calculated == 15)
+        precondition(reader.sheets[1].cells[0] == "007" && reader.sheets[1].display(1) == "=A1+2")
+        let csv = try OfficeSheet.csv(Data("=A1*2,005".utf8))
+        let escaped = String(decoding: try csv.csv(), as: UTF8.self)
+        precondition(escaped.contains("'=A1*2") && escaped.contains("005"))
+        reject { _ = try OfficeXML.export(text: "", sheets: [first, first], word: false) }
+        reject { _ = try OfficeXML.export(text: "", sheets: (1...9).map { OfficeSheet(name: String($0)) }, word: false) }
+        var large = second
+        large.cells[5] = String(repeating: "x", count: 300_000)
+        reject { _ = try OfficeXML.export(text: "", sheets: [first, large], word: false) }
+
+        let book = #"<workbook xmlns:r="urn:rel"><sheets><sheet name="Only" r:id="rId7"/></sheets></workbook>"#
+        func workbook(_ target: String, xml: String = "<worksheet/>") -> Data {
+            let link = #"<Relationships><Relationship Type="urn:rel/worksheet" Id="rId7" Target="\#(target)"/></Relationships>"#
+            return OfficePackage.pack([("xl/workbook.xml", book), ("xl/_rels/workbook.xml.rels", link), ("xl/worksheets/sheet7.xml", xml)])
+        }
+        try reader.read(workbook("/xl/worksheets/sheet7.xml"), word: false)
+        precondition(reader.sheet.name == "Only")
+        reject { try reader.read(workbook("../worksheets/sheet7.xml"), word: false) }
+        reject { try reader.read(workbook("https://example.org/sheet7.xml"), word: false) }
+        reject { try reader.read(workbook("worksheets/sheet7.xml", xml: #"<worksheet><c r="A1"/><c r="A1"/></worksheet>"#), word: false) }
+        reject { try reader.read(workbook("worksheets/sheet7.xml", xml: #"<worksheet><c r="A51"/></worksheet>"#), word: false) }
+        let doc = try OfficeXML.export(text: "Text & data\nMore", sheet: first, word: true)
+        try reader.read(doc, word: true)
+        precondition(reader.text == "Text & data\nMore")
+        print("Office round trips, limits, literal-text protection and relationship checks passed")
+    }
+}

@@ -11,7 +11,7 @@ struct ReviewTools: View {
     }
 }
 
-private struct TrainingReview: View {
+struct TrainingReview: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \DailyRecord.created) private var logs: [DailyRecord]
     @Query private var tasks: [CompassTask]
@@ -104,7 +104,7 @@ private struct TrainingReview: View {
         typealias Lift = (name: String, weight: Double, reps: Int, date: Date)
         let lifts: [Lift] = recent("Strength set", days: 28).compactMap { row in
             guard let gap = row.note.range(of: " · ", options: .backwards),
-                  let weight = Double(row.note[gap.upperBound...].prefix { $0 != " " }) else { return nil }
+                  let weight = Double(String(row.note[gap.upperBound...].prefix { $0 != " " })) else { return nil }
             return (String(row.note[..<gap.lowerBound]), weight, row.amount, row.created)
         }
         func describe(_ lift: Lift) -> String { "\(lift.weight.formatted()) lb × \(lift.reps)" }
