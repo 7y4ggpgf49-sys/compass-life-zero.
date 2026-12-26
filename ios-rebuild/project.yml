@@ -14,6 +14,9 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+    dependencies:
+      - target: CompassWatch
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.rebuilt
@@ -41,4 +44,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "4"
         WATCHOS_DEPLOYMENT_TARGET: "10.0"
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_WKApplication: YES
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.compasslifezero.rebuilt
         INFOPLIST_KEY_CFBundleDisplayName: Compass
