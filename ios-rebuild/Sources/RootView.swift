@@ -1,50 +1,53 @@
 import SwiftUI
 import LocalAuthentication
+import SwiftData
+
+private enum CompassStyle {
+    static let gold = Color(red: 0.82, green: 0.68, blue: 0.39)
+    static let panel = Color(red: 0.09, green: 0.09, blue: 0.10)
+    static let muted = Color.white.opacity(0.58)
+}
 
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var unlocked = false
     @State private var authenticating = false
-    @State private var status = "Unlock Compass to continue."
+    @State private var status = "Your day, in focus."
 
     var body: some View {
         Group {
             if unlocked {
-                CompassHomeView(onLock: lock)
+                NativeCompassTabView(onLock: lock)
             } else {
                 unlockView
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background {
-                lock()
-            }
+            if phase == .background { lock() }
         }
     }
 
     private var unlockView: some View {
         VStack(spacing: 22) {
-            Image(systemName: "shield.lefthalf.filled")
-                .font(.system(size: 54, weight: .light))
-                .foregroundStyle(Color(red: 0.78, green: 0.67, blue: 0.42))
-            Text("Compass")
-                .font(.largeTitle.bold())
-            Text(status)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            Image(systemName: "location.north.circle")
+                .font(.system(size: 58, weight: .ultraLight))
+                .foregroundStyle(CompassStyle.gold)
+            Text("COMPASS")
+                .font(.system(size: 27, weight: .medium, design: .rounded))
+                .tracking(6)
+            Text(status).font(.callout).foregroundStyle(CompassStyle.muted)
             Button {
                 Task { await authenticate() }
             } label: {
-                Label(authenticating ? "Authenticating…" : "Unlock with Face ID or passcode",
-                      systemImage: "faceid")
-                    .frame(maxWidth: .infinity)
+                Label(authenticating ? "Authenticating…" : "Unlock Compass", systemImage: "faceid")
+                    .frame(maxWidth: .infinity).padding(.vertical, 5)
             }
             .buttonStyle(.borderedProminent)
-            .tint(Color(red: 0.55, green: 0.44, blue: 0.24))
+            .tint(CompassStyle.gold)
+            .foregroundStyle(.black)
             .disabled(authenticating)
         }
-        .padding(28)
+        .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black)
     }
@@ -57,68 +60,339 @@ struct RootView: View {
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
-            status = "Set a device passcode in iPhone Settings before using Compass."
+            status = "Set an iPhone passcode to protect Compass."
             return
         }
         do {
-            let success = try await context.evaluatePolicy(
+            unlocked = try await context.evaluatePolicy(
                 .deviceOwnerAuthentication,
-                localizedReason: "Unlock the Compass companion"
+                localizedReason: "Unlock your personal Compass"
             )
-            unlocked = success
-            status = success ? "Unlocked." : "Authentication was not accepted."
+            status = unlocked ? "Unlocked" : "Authentication required."
         } catch {
-            status = "Authentication cancelled or unavailable. Try again."
+            status = "Unlock was cancelled. Try again."
         }
     }
 
     private func lock() {
         unlocked = false
-        status = "Compass is locked."
+        status = "Compass locked."
     }
 }
 
-private struct CompassHomeView: View {
+private struct NativeCompassTabView: View {
     let onLock: () -> Void
 
     var body: some View {
         TabView {
-            CompassWebScreen()
-                .tabItem { Label("Compass", systemImage: "square.grid.2x2") }
-            NativeStatusScreen()
-                .tabItem { Label("Device", systemImage: "iphone") }
+            HomeScreen().tabItem { Label("Home", systemImage: "square.grid.2x2") }
+            PlannerScreen().tabItem { Label("Planner", systemImage: "calendar") }
+            TasksScreen().tabItem { Label("Tasks", systemImage: "checklist") }
+            GoalsScreen().tabItem { Label("Goals", systemImage: "scope") }
+            SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }
         }
-        .toolbarBackground(.black, for: .tabBar)
-        .toolbarBackground(.visible, for: .tabBar)
-        .overlay(alignment: .topTrailing) {
-            Button(action: onLock) {
-                Image(systemName: "lock.fill")
-                    .font(.caption.weight(.semibold))
-                    .padding(12)
-                    .background(.ultraThinMaterial, in: Circle())
+        .tint(CompassStyle.gold)
+    }
+}
+
+private struct HomeScreen: View {
+    @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
+    @Query(sort: \CompassGoal.createdAt, order: .reverse) private var goals: [CompassGoal]
+    private var openTasks: [CompassTask] { tasks.filter { !$0.isComplete } }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
+                            .font(.caption.weight(.medium)).tracking(2).foregroundStyle(CompassStyle.gold)
+                        Text(greeting).font(.system(size: 34, weight: .semibold, design: .rounded))
+                        Text("Let's make today count.").foregroundStyle(CompassStyle.muted)
+                    }
+                    HStack(spacing: 12) {
+                        MetricCard(title: "TO DO", value: "\(openTasks.count)", symbol: "checkmark.circle")
+                        MetricCard(title: "GOALS", value: "\(goals.filter { !$0.isComplete }.count)", symbol: "scope")
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeading(title: "Today's focus", subtitle: "Your next steps")
+                        if openTasks.isEmpty {
+                            EmptyPanel(symbol: "sun.max", title: "Clear runway", detail: "Add a task in Planner or Tasks to give today some direction.")
+                        } else {
+                            ForEach(Array(openTasks.prefix(4))) { task in
+                                HStack(spacing: 12) {
+                                    Image(systemName: "circle").foregroundStyle(CompassStyle.gold)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(task.title)
+                                        Text(task.dueDate.formatted(date: .abbreviated, time: .omitted))
+                                            .font(.caption).foregroundStyle(CompassStyle.muted)
+                                    }
+                                    Spacer()
+                                }
+                                .padding(14).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+                            }
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeading(title: "Your direction", subtitle: "Keep the bigger picture visible")
+                        if let goal = goals.first(where: { !$0.isComplete }) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(goal.title).font(.headline)
+                                if !goal.detail.isEmpty {
+                                    Text(goal.detail).font(.subheadline).foregroundStyle(CompassStyle.muted)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(16).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+                        } else {
+                            EmptyPanel(symbol: "scope", title: "Set a direction", detail: "Add a goal to keep your priorities visible.")
+                        }
+                    }
+                }
+                .padding(20)
             }
-            .padding(.top, 8)
-            .padding(.trailing, 12)
-            .accessibilityLabel("Lock Compass")
+            .background(Color.black)
+            .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    private var greeting: String {
+        let hour = Calendar.current.component(.hour, from: .now)
+        if hour < 12 { return "Good morning." }
+        if hour < 17 { return "Good afternoon." }
+        return "Good evening."
+    }
+}
+
+private struct PlannerScreen: View {
+    @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
+    @Environment(\.modelContext) private var modelContext
+    @State private var showingAdd = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Upcoming") {
+                    if tasks.isEmpty {
+                        ContentUnavailableView("Nothing scheduled", systemImage: "calendar", description: Text("Add a task to start planning."))
+                    }
+                    ForEach(tasks) { TaskRow(task: $0) }
+                        .onDelete { offsets in
+                            for index in offsets { modelContext.delete(tasks[index]) }
+                        }
+                }
+            }
+            .scrollContentBackground(.hidden).background(Color.black)
+            .navigationTitle("Planner")
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus") } } }
+            .sheet(isPresented: $showingAdd) { AddTaskSheet() }
         }
     }
 }
 
-private struct NativeStatusScreen: View {
+private struct TasksScreen: View {
+    @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
+    @State private var showingAdd = false
+
     var body: some View {
         NavigationStack {
             List {
-                Section("Clean native foundation") {
-                    Label("SwiftUI application shell", systemImage: "checkmark.circle")
-                    Label("Device authentication gate", systemImage: "checkmark.circle")
-                    Label("Embedded Compass website", systemImage: "checkmark.circle")
+                Section("Open") {
+                    ForEach(tasks.filter { !$0.isComplete }) { TaskRow(task: $0) }
                 }
-                Section("Next native modules") {
-                    Text("Calendar, HealthKit, notifications, widgets and voice will be added only after this foundation builds and launches cleanly.")
-                        .foregroundStyle(.secondary)
+                Section("Completed") {
+                    ForEach(tasks.filter(\.isComplete)) { TaskRow(task: $0) }
                 }
             }
-            .navigationTitle("Device status")
+            .scrollContentBackground(.hidden).background(Color.black)
+            .navigationTitle("Tasks")
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus") } } }
+            .sheet(isPresented: $showingAdd) { AddTaskSheet() }
         }
+    }
+}
+
+private struct TaskRow: View {
+    @Bindable var task: CompassTask
+    var body: some View {
+        Button { task.isComplete.toggle() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: task.isComplete ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(task.isComplete ? CompassStyle.gold : CompassStyle.muted)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(task.title).foregroundStyle(task.isComplete ? CompassStyle.muted : .white).strikethrough(task.isComplete)
+                    Text(task.dueDate.formatted(date: .abbreviated, time: .omitted))
+                        .font(.caption).foregroundStyle(CompassStyle.muted)
+                }
+                Spacer()
+            }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct AddTaskSheet: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var dueDate = Date.now
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("What needs doing?", text: $title)
+                DatePicker("Due date", selection: $dueDate, displayedComponents: .date)
+            }
+            .navigationTitle("New task").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !clean.isEmpty else { return }
+                        modelContext.insert(CompassTask(title: clean, dueDate: dueDate))
+                        dismiss()
+                    }
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+}
+
+private struct GoalsScreen: View {
+    @Query(sort: \CompassGoal.createdAt, order: .reverse) private var goals: [CompassGoal]
+    @Environment(\.modelContext) private var modelContext
+    @State private var showingAdd = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if goals.isEmpty {
+                    ContentUnavailableView("No goals yet", systemImage: "scope", description: Text("Add one outcome you want to move toward."))
+                }
+                ForEach(goals) { goal in
+                    Button { goal.isComplete.toggle() } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: goal.isComplete ? "checkmark.circle.fill" : "circle").foregroundStyle(CompassStyle.gold)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(goal.title).foregroundStyle(.primary)
+                                if !goal.detail.isEmpty {
+                                    Text(goal.detail).font(.caption).foregroundStyle(CompassStyle.muted)
+                                }
+                            }
+                            Spacer()
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+                .onDelete { offsets in
+                    for index in offsets { modelContext.delete(goals[index]) }
+                }
+            }
+            .scrollContentBackground(.hidden).background(Color.black)
+            .navigationTitle("Goals")
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus") } } }
+            .sheet(isPresented: $showingAdd) { AddGoalSheet() }
+        }
+    }
+}
+
+private struct AddGoalSheet: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var detail = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Goal", text: $title)
+                TextField("Why does this matter?", text: $detail, axis: .vertical).lineLimit(2...4)
+            }
+            .navigationTitle("New goal").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !clean.isEmpty else { return }
+                        modelContext.insert(CompassGoal(title: clean, detail: detail))
+                        dismiss()
+                    }
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
+    }
+}
+
+private struct SettingsScreen: View {
+    let onLock: () -> Void
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Privacy") {
+                    Label("Protected by Face ID or device passcode", systemImage: "faceid")
+                    Text("Tasks and goals are stored locally on this iPhone.")
+                        .font(.footnote).foregroundStyle(CompassStyle.muted)
+                }
+                Section("App") {
+                    LabeledContent("Interface", value: "Native SwiftUI")
+                    LabeledContent("Browser dependency", value: "None")
+                    LabeledContent("Data", value: "On-device")
+                }
+                Section {
+                    Button(role: .destructive, action: onLock) {
+                        Label("Lock Compass", systemImage: "lock.fill")
+                    }
+                }
+            }
+            .scrollContentBackground(.hidden).background(Color.black)
+            .navigationTitle("Settings")
+        }
+    }
+}
+
+private struct MetricCard: View {
+    let title: String
+    let value: String
+    let symbol: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Image(systemName: symbol).foregroundStyle(CompassStyle.gold)
+            Text(value).font(.system(size: 30, weight: .semibold, design: .rounded))
+            Text(title).font(.caption2.weight(.medium)).tracking(1.5).foregroundStyle(CompassStyle.muted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+private struct SectionHeading: View {
+    let title: String
+    let subtitle: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.title3.weight(.semibold))
+            Text(subtitle).font(.caption).foregroundStyle(CompassStyle.muted)
+        }
+    }
+}
+
+private struct EmptyPanel: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Image(systemName: symbol).font(.title2).foregroundStyle(CompassStyle.gold)
+            Text(title).font(.headline)
+            Text(detail).font(.subheadline).foregroundStyle(CompassStyle.muted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
     }
 }
