@@ -8,6 +8,6 @@ struct CompassRebuiltApp: App {
             RootView()
                 .preferredColorScheme(.dark)
         }
-        .modelContainer(for: [CompassTask.self, CompassGoal.self])
+        .modelContainer(for: [CompassTask.self, CompassGoal.self, CompassMemory.self])
     }
 }
