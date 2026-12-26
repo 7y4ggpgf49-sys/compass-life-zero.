@@ -17,7 +17,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Generate iPhone-only project
@@ -46,7 +46,11 @@ jobs:
           zip -qry Compass-Personal.ipa Payload
           unzip -tq Compass-Personal.ipa
           shasum -a 256 Compass-Personal.ipa > Compass-Personal.sha256
-      - uses: actions/upload-artifact@v4
+          shasum -a 256 -c Compass-Personal.sha256
+          for permission in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription NSCalendarsFullAccessUsageDescription NSRemindersFullAccessUsageDescription; do
+            plutil -extract "$permission" raw "$app/Info.plist" | grep -q .
+          done
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: Compass-iPhone-Windows
           path: |

@@ -16,7 +16,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Install XcodeGen
@@ -59,7 +59,7 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist" | grep -Fx 'CompassCompanion'
           test -d "$APP/PlugIns/CompassWidget.appex"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/PlugIns/CompassWidget.appex/Info.plist" | grep -Fx 'com.compasslifezero.companion.widget'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: Compass-iPhone-unsigned-IPA
           path: Compass-unsigned.ipa
