@@ -135,6 +135,16 @@ struct AssistantScreen: View {
             .onChange(of: localOnly) { _, _ in includeMemory = false }
             .toolbar {
                 Menu {
+                    NavigationLink("Saved chats") { ConversationArchive() }
+                    Button("Save chat on this device") {
+                        let transcript = lines.map { $0.role + " · " + $0.text }.joined(separator: "\n\n")
+                        let batch = ModelContext(db.container)
+                        batch.insert(DailyRecord("Chat archive", transcript, 0))
+                        do { try batch.save(); errorMessage = "Saved in Saved chats." }
+                        catch { errorMessage = error.localizedDescription }
+                    }.disabled(lines.isEmpty || working || voiceSession != nil)
+                    Button("Clear this conversation", role: .destructive) { lines = []; errorMessage = nil }
+                        .disabled(working || voiceSession != nil)
                     Toggle("Listen again after replies", isOn: $handsFree)
                     Toggle("Allow Apple online dictation when connected", isOn: $allowOnlineSpeech)
                         .disabled(localOnly || voiceSession != nil)
@@ -252,6 +262,13 @@ struct MoreScreen: View {
         NavigationStack {
             List {
                 Section("Workspace") {
+                    NavigationLink { LifeModules() } label: { Label("Life systems", systemImage: "square.grid.2x2") }
+                    NavigationLink { WeeklyInsights() } label: { Label("Insights and alerts", systemImage: "chart.bar") }
+                    NavigationLink { SpecialistDesk() } label: { Label("Local specialists", systemImage: "person.3") }
+                    NavigationLink { ToolLibrary() } label: { Label("Tools", systemImage: "square.grid.3x3") }
+                    NavigationLink { ProgressDesk() } label: { Label("Progress and habits", systemImage: "flag") }
+                    NavigationLink { OfficeDesk() } label: { Label("Documents and spreadsheets", systemImage: "tablecells") }
+                    NavigationLink { MediaDesk() } label: { Label("Photos and PDF", systemImage: "photo") }
                     NavigationLink { DailyBook() } label: { Label("Daily log",systemImage:"chart.bar") }
                     NavigationLink { NativeStudio() } label: { Label("Studio",systemImage:"doc.text.viewfinder") }
                     NavigationLink { AgentDesk() } label: { Label("Agents",systemImage:"clock.arrow.circlepath") }
@@ -432,6 +449,8 @@ struct NativeFinanceScreen: View {
         List {
             Section("On this device") {
                 NavigationLink("Monthly budget") { MonthlyBudget() }
+                NavigationLink("Income, debt and recurring expenses") { FinanceReview() }
+                NavigationLink("Bills and subscriptions") { BillDesk() }
                 NavigationLink("Reconcile CSV") { LedgerImport() }
                 NavigationLink("Manual transactions") { DailyBook() }
             }

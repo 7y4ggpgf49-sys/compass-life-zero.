@@ -7,6 +7,7 @@ import Vision
 import UIKit
 
 @Model final class DailyRecord {
+    var sourceID: String?
     var created: Date
     var category: String
     var note: String
@@ -27,9 +28,12 @@ struct DailyBook: View {
     @State private var note = ""
     @State private var error = ""
     @State private var search = ""
-    private let kinds = ["Expense","Income","Water (oz)","Protein (g)","Sleep (min)","Training (min)","Mood (1–10)","Journal","Draft"]
-    private var money: Bool { kind == "Expense" || kind == "Income" }
-    private var written: Bool { kind == "Journal" || kind == "Draft" }
+    private let kinds = ["Expense","Income","Water (oz)","Protein (g)","Sleep (min)","Training (min)","Mood (1–10)","Journal","Draft","Smoking (sessions)","Caffeine (servings)","Alcohol (servings)","Supplements (servings)","Work (min)","Learning (min)","Calories","Faith","Relationships","Grooming","Projects","Knowledge","Decisions","Emergency plan","Health notes","Housing","Vehicle","Travel","Inventory"]
+    static let notes = ["Journal","Draft","Faith","Relationships","Grooming","Projects","Knowledge","Decisions","Emergency plan","Health notes","Housing"]
+    private var money: Bool { ["Expense","Income","Vehicle","Travel","Inventory"].contains(kind) }
+    @State private var entryDate = Date()
+    init(category: String = "Expense") { _kind = State(initialValue: category) }
+    private var written: Bool { Self.notes.contains(kind) }
     private var week: [DailyRecord] {
         let cal = Calendar.current
         let start = cal.date(byAdding: .day, value: -6, to: cal.startOfDay(for: Date())) ?? Date()
@@ -56,6 +60,7 @@ struct DailyBook: View {
                 }
             }
             Section("New entry • stored on this device") {
+                DatePicker("Recorded", selection: $entryDate, in: ...Date.now)
                 Picker("Category", selection: $kind) {
                     ForEach(kinds,id: \.self) { Text($0) }
                 }.onChange(of: kind) { _,_ in value = ""; error = "" }
@@ -65,10 +70,10 @@ struct DailyBook: View {
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
             }
             Section("History") {
-                ForEach(rows.filter { search.isEmpty || ($0.category+" "+$0.note).localizedCaseInsensitiveContains(search) }) { row in
+                ForEach(rows.filter { $0.category != "Chat archive" && (search.isEmpty || ($0.category+" "+$0.note).localizedCaseInsensitiveContains(search)) }) { row in
                     VStack(alignment: .leading) {
                         Text(row.created.formatted()).font(.caption).foregroundStyle(.secondary)
-                        LabeledContent(row.category, value: ["Income","Expense"].contains(row.category) ? dollars(row.amount) : row.amount == 0 ? "" : String(row.amount))
+                        LabeledContent(row.category, value: ["Income","Expense","Inventory"].contains(row.category) ? dollars(row.amount) : row.amount == 0 ? "" : String(row.amount))
                         if !row.note.isEmpty { Text(row.note).textSelection(.enabled) }
                     }.swipeActions { Button("Delete",role: .destructive) {
                         db.delete(row)
@@ -91,7 +96,10 @@ struct DailyBook: View {
             quantity = NSDecimalNumber(decimal: scaled).intValue
             guard Decimal(quantity) == scaled, kind != "Mood (1–10)" || quantity <= 10 else { error = "Check the range and use whole units."; return }
         }
-        db.insert(DailyRecord(kind, clean, quantity))
+        let expense = ["Vehicle","Travel"].contains(kind)
+        let record = DailyRecord(expense ? "Expense" : kind, expense ? kind + " · " + clean : clean, quantity)
+        record.created = entryDate
+        db.insert(record)
         do { try db.save(); note = ""; value = ""; error = "" }
         catch { db.rollback(); self.error = error.localizedDescription }
     }

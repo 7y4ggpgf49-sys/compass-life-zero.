@@ -100,6 +100,18 @@ jobs:
             -derivedDataPath ios-rebuild/device-build CODE_SIGNING_ALLOWED=NO build
           test -x ios-rebuild/device-build/Build/Products/Release-iphoneos/Compass.app/Compass
 
+      - name: Validate embedded widget metadata
+        run: |
+          set -euo pipefail
+          APP=ios-rebuild/build/Build/Products/Debug-iphonesimulator/Compass.app
+          INFO="$APP/PlugIns/CompassWidget.appex/Info.plist"
+          plutil -extract NSExtension.NSExtensionPointIdentifier raw "$INFO" | grep -Fx com.apple.widgetkit-extension
+          plutil -extract CFBundleIdentifier raw "$INFO" | grep -Fx com.compasslifezero.rebuilt.widget
+          plutil -extract CFBundlePackageType raw "$INFO" | grep -Fx 'XPC!'
+          test -x "$APP/PlugIns/CompassWidget.appex/$(plutil -extract CFBundleExecutable raw "$INFO")"
+          for field in CFBundleVersion CFBundleShortVersionString; do
+            test "$(plutil -extract "$field" raw "$INFO")" = "$(plutil -extract "$field" raw "$APP/Info.plist")"
+          done
       - name: Boot a fresh iPhone simulator
         timeout-minutes: 9
         run: |

@@ -121,6 +121,7 @@ struct NativeVaultSettingsScreen: View {
 
     var body: some View {
         Form {
+            NavigationLink("Offline backup and recovery") { LocalRecovery() }
             Section("End-to-end encrypted sync") {
                 Text(sync.message).font(.caption)
                 if sync.hasRecoveryKey {
@@ -139,7 +140,7 @@ struct NativeVaultSettingsScreen: View {
                     Text(key)
                         .font(.system(.caption, design: .monospaced))
                         .textSelection(.enabled)
-                    Button("Copy recovery key") { UIPasteboard.general.string = key }
+                    Button("Copy recovery key") { UIPasteboard.general.setItems([["public.utf8-plain-text":key]], options: [.localOnly:true, .expirationDate:Date().addingTimeInterval(60)]) }
                 }
                 TextField("Import recovery key on another device", text: $recoveryKeyInput, axis: .vertical)
                     .textInputAutocapitalization(.never)

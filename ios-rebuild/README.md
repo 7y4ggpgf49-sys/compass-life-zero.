@@ -4,7 +4,7 @@ The iOS 17 app uses SwiftUI and SwiftData. Device commands are handled locally. 
 
 ## Transfer from the encrypted web backup
 
-Choose More → Import backup and select a version 1 Compass JSON backup up to 4.5 MB. Verify on device with the original passphrase. Confirm the preview to insert missing task, goal and memory IDs. Existing records are skipped. Keep the original backup. The transfer excludes chat history, logs, bills, attachments, credentials and preferences. Native sync uses its own recovery key. The daily log and Studio drafts stay local. Deleting local records does not propagate to the cloud and syncing may restore them.
+Choose More → Import backup and select a version 1 Compass JSON backup up to 4.5 MB. Verify on device with the original passphrase. Confirm the preview to insert missing task, goal and memory IDs. Existing records are skipped. Keep the original backup. The import also reads supported daily logs, bills and a read-only chat transcript. Review the preview first. Original attachments, credentials, preferences and nested web-only records stay in the backup. Native sync uses its own recovery key. The daily log and Studio drafts stay local unless exported through Offline backup and recovery. Deleting local records does not propagate to the cloud and syncing may restore them.
 
 ## Install from a Mac
 
@@ -33,7 +33,7 @@ if ((Get-FileHash .\Compass-Personal.ipa -Algorithm SHA256).Hash -ne $expected) 
 
 Keep your prior signed package and back up the phone before updating. Preserve the original Apple ID, team and bundle identifier in Sideloadly. Do not uninstall the existing app. Connect and trust the iPhone, select the verified IPA and device, sign locally, and trust the profile or enable Developer Mode if prompted by iOS. Personal signing may expire. Re-sign before expiry. HealthKit, widgets and Watch require the separate full build. If Compass opens with unexpectedly empty data, stop before syncing. Verify the signing identity and container first.
 
-For rollback, re-sign the previous known-good IPA with the same settings and install over the candidate where permitted. Restore your device backup if needed. Local Daily log entries and drafts are outside native encrypted sync. Do not overwrite the remote vault to troubleshoot. Revert the PR on the server if deployed. No database migration is required.
+For rollback, re-sign the previous known-good IPA with the same settings and install over the candidate where permitted. Restore your device backup if needed. Local Daily log entries and drafts are outside cloud sync. Use Offline backup and recovery for these. Bill schedules, habit records and task planning settings require a device backup. Do not overwrite the remote vault to troubleshoot. Revert the PR on the server if deployed. No database migration is required.
 
 ## One device acceptance pass
 

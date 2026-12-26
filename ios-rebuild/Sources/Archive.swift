@@ -10,6 +10,23 @@ struct CompassArchive: Decodable, Sendable {
     struct Memo: Decodable, Sendable { let id: UUID; let title,text: String }
     struct Extra: Decodable, Sendable { let memories: [Memo]? }
     let v: Int
+    struct Log: Decodable, Sendable {
+        let id, type, date: String
+        let note, category, focus: String?
+        let amount, calories, carbs, fat, stress, energy: Double?
+    }
+    struct Bill: Decodable, Sendable {
+        let id, title, date: String
+        let paidDate, category, `repeat`: String?
+        let amount: Double
+        let anchor: Int?
+        let actualPaid: Double?
+        let paid: Bool?
+    }
+    struct Message: Decodable, Sendable { let role, text: String }
+    let logs: [Log]?
+    let bills: [Bill]?
+    let chat: [Message]?
     let tasks: [TaskRow]
     let goals: [Goal]
     let compass: Extra?
@@ -37,7 +54,7 @@ struct CompassArchive: Decodable, Sendable {
         return snapshot
     }
 
-    @MainActor func insert(into container: ModelContainer) throws -> Int {
+    @MainActor func insert(into container: ModelContainer, extras: ((ModelContext) throws -> Int)? = nil) throws -> Int {
         let db = ModelContext(container)
         db.autosaveEnabled = false
         var taskIDs = Set(try db.fetch(FetchDescriptor<CompassTask>()).map(\.id))
@@ -65,6 +82,7 @@ struct CompassArchive: Decodable, Sendable {
             db.insert(CompassMemory(id:row.id,title:row.title,content:row.text,updatedAt:Date(timeIntervalSince1970:0)))
             added += 1
         }
+        added += try extras?(db) ?? 0
         try db.save()
         return added
     }

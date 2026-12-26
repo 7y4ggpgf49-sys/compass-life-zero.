@@ -1,0 +1,72 @@
+import AVFoundation
+import EventKit
+import LocalAuthentication
+import Speech
+import SwiftUI
+import UserNotifications
+
+struct PermissionDesk: View {
+    @EnvironmentObject private var backend: CompassBackend
+    @Environment(\.scenePhase) private var phase
+    @State private var notifications = "Checking"
+    @State private var microphone = ""
+    @State private var speech = ""
+    @State private var events = ""
+    @State private var reminders = ""
+    @State private var authentication = false
+    @State private var offline = false
+    @State private var irish = false
+    @Environment(\.openURL) private var open
+    var body: some View {
+        Form {
+            Section("Device permissions") {
+                LabeledContent("Microphone",value: microphone)
+                LabeledContent("Speech recognition",value: speech)
+                LabeledContent("Calendar",value: events)
+                LabeledContent("Reminders",value: reminders)
+                LabeledContent("Notifications",value: notifications)
+                Button("Open iOS permissions") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { open(url) }
+                }
+            }
+            Section("Readiness") {
+                LabeledContent("On-device dictation",value: offline ? "Supported" : "Unavailable")
+                LabeledContent("Irish English voice",value: irish ? "Available" : "Fallback")
+                LabeledContent("Device authentication",value: authentication ? "Available" : "Unavailable")
+                LabeledContent("Vault recovery key",value: CompassKeychain.readRecoveryKey() == nil ? "Missing" : "Stored")
+                LabeledContent("Backend credentials",value: backend.isConfigured ? "Stored" : "Missing")
+                Button("Check backend now") { Task { await backend.refreshStatus() } }.disabled(!backend.isConfigured)
+                Text(backend.connectionMessage)
+                Text("Capability checks do not verify a recording, cloud backup or model reply.").font(.caption)
+            }
+        }.navigationTitle("Permissions")
+        .task(id: phase) {
+            guard phase == .active else { return }
+            authentication = LAContext().canEvaluatePolicy(.deviceOwnerAuthentication,error: nil)
+            let record = AVAudioApplication.shared.recordPermission
+            microphone = record == .granted ? "Allowed" : record == .undetermined ? "Not requested" : "Denied"
+            let recognition = SFSpeechRecognizer.authorizationStatus()
+            speech = recognition == .authorized ? "Allowed" : recognition == .notDetermined ? "Not requested" : "Denied or restricted"
+            events = access(.event)
+            reminders = access(.reminder)
+            offline = SFSpeechRecognizer()?.supportsOnDeviceRecognition == true
+            irish = AVSpeechSynthesisVoice.speechVoices().contains { $0.language == "en-IE" }
+            let permission = await UNUserNotificationCenter.current().notificationSettings()
+            switch permission.authorizationStatus {
+            case .authorized: notifications = "Allowed"
+            case .notDetermined: notifications = "Not requested"
+            case .denied: notifications = "Denied"
+            default: notifications = "Limited"
+            }
+        }
+    }
+
+    private func access(_ entity: EKEntityType) -> String {
+        switch EKEventStore.authorizationStatus(for: entity) {
+        case .fullAccess: return "Full"
+        case .writeOnly: return "Write only"
+        case .notDetermined: return "Not requested"
+        default: return "Denied or restricted"
+        }
+    }
+}

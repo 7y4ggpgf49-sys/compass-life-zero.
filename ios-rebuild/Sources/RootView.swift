@@ -220,6 +220,7 @@ private struct PlannerScreen: View {
                     Text("Tomorrow").tag(2)
                     Text("Overdue").tag(3)
                 }.pickerStyle(.segmented)
+                NavigationLink("Plan around calendar events") { AdaptivePlanner() }
                 NavigationLink("Apple Calendar") { NativeCalendarScreen() }
                 NavigationLink("Reminders") { NativeReminderScreen() }
                 if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
@@ -271,11 +272,11 @@ private struct TaskRow: View {
     @Environment(\.modelContext) private var context
     @State private var editing = false
     @State private var failed = false
+    @State private var failureMessage = ""
     var body: some View {
         Button {
-            task.isComplete.toggle()
-            task.updatedAt = .now
-            do { try context.save() } catch { context.rollback(); failed = true }
+            do { try TaskProgress.toggle(task, context: context) }
+            catch { failureMessage = error.localizedDescription; failed = true }
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: task.isComplete ? "checkmark.circle.fill" : "circle")
@@ -294,7 +295,7 @@ private struct TaskRow: View {
             Button("Edit") { editing = true }.tint(.blue)
         }
         .sheet(isPresented: $editing) { AddTaskSheet(original: task) }
-        .alert("Could not save the task", isPresented: $failed) { Button("OK") {} }
+        .alert("Could not save the task", isPresented: $failed) { Button("OK") {} } message: { Text(failureMessage) }
     }
 }
 
@@ -417,6 +418,7 @@ private struct SettingsScreen: View {
         NavigationStack {
             List {
                 Section("Privacy") {
+                    NavigationLink("Permissions and diagnostics") { PermissionDesk() }
                     Label("Protected by Face ID or device passcode", systemImage: "faceid")
                     Text("Tasks and goals are stored locally on this iPhone.")
                         .font(.footnote).foregroundStyle(CompassStyle.muted)

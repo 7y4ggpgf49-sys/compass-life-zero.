@@ -651,7 +651,7 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
 }
 
 
-private struct NativeTaskRecord: Codable {
+struct NativeTaskRecord: Codable {
     var id: UUID
     var title: String
     var dueDate: Date
@@ -660,7 +660,7 @@ private struct NativeTaskRecord: Codable {
     var updatedAt: Date
 }
 
-private struct NativeGoalRecord: Codable {
+struct NativeGoalRecord: Codable {
     var id: UUID
     var title: String
     var detail: String
@@ -669,7 +669,7 @@ private struct NativeGoalRecord: Codable {
     var updatedAt: Date
 }
 
-private struct NativeMemoryRecord: Codable {
+struct NativeMemoryRecord: Codable {
     var id: UUID
     var title: String
     var content: String
@@ -677,7 +677,7 @@ private struct NativeMemoryRecord: Codable {
     var updatedAt: Date
 }
 
-private struct NativeVaultSnapshot: Codable {
+struct NativeVaultSnapshot: Codable {
     var version: Int
     var exportedAt: Date
     var tasks: [NativeTaskRecord]
