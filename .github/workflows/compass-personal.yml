@@ -42,7 +42,7 @@ jobs:
           test ! -d "$app/PlugIns"
           plutil -extract CFBundleIdentifier raw "$app/Info.plist" | grep -Fx com.compasslifezero.personal
           plutil -extract DTPlatformName raw "$app/Info.plist" | grep -Fx iphoneos
-          xcrun lipo -verify_arch arm64 "$app/Compass"
+          xcrun lipo "$app/Compass" -verify_arch arm64
           zip -qry Compass-Personal.ipa Payload
           unzip -tq Compass-Personal.ipa
           shasum -a 256 Compass-Personal.ipa > Compass-Personal.sha256
