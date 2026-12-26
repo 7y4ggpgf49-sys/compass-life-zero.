@@ -1,0 +1,88 @@
+name: Compass Native v2 validation
+on:
+  push:
+    branches: [native-app-foundation]
+    paths:
+      - 'native-v2/**'
+      - '.github/workflows/compass-native-v2.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'native-v2/**'
+      - '.github/workflows/compass-native-v2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: compass-native-v2-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  simulator-build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate native project
+        run: |
+          cd native-v2
+          xcodegen generate
+      - name: Run native release-gate checks
+        run: python3 native-v2/validate_native.py
+      - name: Run Apple Watch release-gate checks
+        run: python3 native-v2/validate_watch.py
+      - name: Run cross-workspace security audit
+        run: python3 native-v2/security_audit.py
+      - name: Build Apple Watch companion app
+        run: |
+          cd native-v2
+          xcodebuild -project CompassNativeV2.xcodeproj \
+            -target CompassWatch \
+            -configuration Debug \
+            -sdk watchsimulator \
+            -destination 'generic/platform=watchOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
+      - name: Run native security unit tests
+        run: |
+          cd native-v2
+          xcodebuild test -project CompassNativeV2.xcodeproj \
+            -scheme CompassNativeV2 \
+            -configuration Debug \
+            -destination 'platform=iOS Simulator,name=iPhone 16,OS=latest' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Compile SwiftUI app for iOS Simulator
+        run: |
+          cd native-v2
+          xcodebuild -project CompassNativeV2.xcodeproj \
+            -scheme CompassNativeV2 \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build
+
+      - name: Build unsigned iPhone app for sideload packaging
+        run: |
+          cd native-v2
+          xcodebuild -project CompassNativeV2.xcodeproj \
+            -scheme CompassNativeV2 \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-device \
+            CODE_SIGNING_ALLOWED=NO build
+          mkdir -p package/Payload
+          cp -R build-device/Build/Products/Release-iphoneos/Compass.app package/Payload/
+          cd package
+          /usr/bin/zip -qry ../Compass-unsigned.ipa Payload
+
+      - name: Upload unsigned iPhone install package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Compass-unsigned-IPA
+          path: native-v2/Compass-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
