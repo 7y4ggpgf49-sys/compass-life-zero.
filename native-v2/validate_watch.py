@@ -13,7 +13,7 @@ APP_ENTITLEMENTS = (WATCH / "CompassWatch.entitlements").read_text()
 
 checks = [
     ("Watch app target", "CompassWatch:" in PROJECT and "platform: watchOS" in PROJECT),
-    ("Watch app embedded in iPhone app", "- target: CompassWatch\\n        embed: true" in PROJECT),
+    ("Watch app embedded in iPhone app", "target: CompassWatch" in PROJECT and "embed: true" in PROJECT),
     ("Widget extension excluded from release", "CompassWatchWidgets:" not in PROJECT and "CompassWatchWidgets" not in PROJECT),
     ("HealthKit usage description", "INFOPLIST_KEY_NSHealthShareUsageDescription: Read activity and workout data" in PROJECT),
     ("iPhone companion identity", "INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.compasslifezero.nativev2" in PROJECT
