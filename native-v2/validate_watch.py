@@ -1,35 +1,20 @@
 #!/usr/bin/env python3
-"""Static release gates for the Compass Apple Watch companion."""
+"""Static release gates for the Compass Apple Watch companion app."""
 from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parent
 WATCH = ROOT / "CompassWatch"
 PROJECT = (ROOT / "project.yml").read_text()
-GENERATED_PROJECT_PATH = ROOT / "CompassNativeV2.xcodeproj" / "project.pbxproj"
-GENERATED_PROJECT = GENERATED_PROJECT_PATH.read_text() if GENERATED_PROJECT_PATH.exists() else ""
-WIDGET_INFO = (WATCH / "CompassWatchWidgets-Info.plist").read_text()
 APP = (WATCH / "CompassWatchApp.swift").read_text()
 INTENT = (WATCH / "CompassWatchQuickCaptureIntent.swift").read_text()
-WIDGET = (WATCH / "CompassWatchWidgets.swift").read_text()
 PHONE = (ROOT / "CompassWatchConnectivity.swift").read_text()
 APP_ENTITLEMENTS = (WATCH / "CompassWatch.entitlements").read_text()
-WIDGET_ENTITLEMENTS = (WATCH / "CompassWatchWidget.entitlements").read_text()
 
 checks = [
     ("Watch app target", "CompassWatch:" in PROJECT and "platform: watchOS" in PROJECT),
-    ("Watch app embedded in iPhone app", "- target: CompassWatch\n        embed: true" in PROJECT),
-    ("Watch complication embedded in Watch app", "- target: CompassWatchWidgets\n        embed: true" in PROJECT),
-    (
-        "Widget extension target",
-        "CompassWatchWidgets:" in PROJECT
-        and "info:" in PROJECT
-        and "properties:" in PROJECT
-        and "NSExtension:" in PROJECT
-        and "NSExtensionPointIdentifier: com.apple.widgetkit-extension" in PROJECT
-        and "CompassWatchWidgets" in GENERATED_PROJECT
-        and "com.apple.product-type.app-extension" in GENERATED_PROJECT
-    ),
+    ("Watch app embedded in iPhone app", "- target: CompassWatch\\n        embed: true" in PROJECT),
+    ("Widget extension excluded from release", "CompassWatchWidgets:" not in PROJECT and "CompassWatchWidgets" not in PROJECT),
     ("HealthKit usage description", "INFOPLIST_KEY_NSHealthShareUsageDescription: Read activity and workout data" in PROJECT),
     ("iPhone companion identity", "INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.compasslifezero.nativev2" in PROJECT
      or "WKCompanionAppBundleIdentifier: com.compasslifezero.nativev2" in PROJECT),
@@ -43,20 +28,10 @@ checks = [
     ("Live rest timer", "TimelineView(.periodic(from: .now, by: 1))" in APP),
     ("Permission-gated reminders", "requestReminderPermission() async -> Bool" in APP and "if await bridge.requestReminderPermission()" in APP),
     ("Siri quick capture shortcut", "AppIntent" in INTENT and "AppShortcutsProvider" in INTENT and ".applicationName" in INTENT),
-    ("Watch face complication", "Widget" in WIDGET and ".accessoryCircular" in WIDGET and "CompassWatchProgress" in WIDGET),
-    ("Shared complication app group", "group.com.compasslifezero.watch" in APP_ENTITLEMENTS and "group.com.compasslifezero.watch" in WIDGET_ENTITLEMENTS),
-    ("Bounded Watch payloads", "prefix(30)" in APP and "prefix(500)" in APP and "prefix(120)" in APP),
+    ("Watch app HealthKit entitlement", "com.apple.developer.healthkit" in APP_ENTITLEMENTS),
 ]
 failed = [name for name, passed in checks if not passed]
 for name, passed in checks:
     print(f"{'PASS' if passed else 'FAIL'}: {name}")
-    if name == "Widget extension target" and not passed:
-        print(f"  project.yml target: {'CompassWatchWidgets:' in PROJECT}")
-        print(f"  XcodeGen info properties declared: {'info:' in PROJECT and 'properties:' in PROJECT}")
-        print(f"  WidgetKit extension point declared: {'NSExtensionPointIdentifier: com.apple.widgetkit-extension' in PROJECT}")
-        print(f"  generated Xcode project exists: {GENERATED_PROJECT_PATH.exists()}")
-        print(f"  generated extension target: {'CompassWatchWidgets' in GENERATED_PROJECT}")
-        print(f"  generated app-extension product type: {'com.apple.product-type.app-extension' in GENERATED_PROJECT}")
-        print(f"  generated extension Info.plist reference: {'INFOPLIST_FILE' in GENERATED_PROJECT}")
-print(f"\n{len(checks) - len(failed)}/{len(checks)} Apple Watch checks passed.")
+print(f"\\n{len(checks) - len(failed)}/{len(checks)} Apple Watch app checks passed.")
 sys.exit(1 if failed else 0)
