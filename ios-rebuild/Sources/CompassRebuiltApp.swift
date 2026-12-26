@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 @main
 struct CompassRebuiltApp: App {
@@ -7,5 +8,6 @@ struct CompassRebuiltApp: App {
             RootView()
                 .preferredColorScheme(.dark)
         }
+        .modelContainer(for: [CompassTask.self, CompassGoal.self])
     }
 }
