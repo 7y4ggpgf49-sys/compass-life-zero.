@@ -443,15 +443,15 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         }
     }
 
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        Task { @MainActor in
-            isReachable = session.isReachable
-            lastMessage = error?.localizedDescription ?? (session.isReachable ? "Apple Watch connected" : "Waiting for Apple Watch")
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        Task { @MainActor [weak self] in
+            self?.isReachable = session.isReachable
+            self?.lastMessage = error?.localizedDescription ?? (session.isReachable ? "Apple Watch connected" : "Waiting for Apple Watch")
         }
     }
 
-    func sessionReachabilityDidChange(_ session: WCSession) {
-        Task { @MainActor in isReachable = session.isReachable }
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        Task { @MainActor [weak self] in self?.isReachable = session.isReachable }
     }
 }
 
