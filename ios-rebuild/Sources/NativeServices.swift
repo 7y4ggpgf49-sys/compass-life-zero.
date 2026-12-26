@@ -507,8 +507,16 @@ final class CompassNativeVaultSync: ObservableObject {
     @Published private(set) var syncing = false
 
     private let aad = Data("Compass native vault v1".utf8)
+    var hasRecoveryKey: Bool { CompassKeychain.readRecoveryKey() != nil }
+
+    func revealRecoveryKey() {
+        recoveryKeyForDisplay = CompassKeychain.readRecoveryKey()
+    }
 
     func createRecoveryKey() throws -> String {
+        guard !hasRecoveryKey else {
+            throw NSError(domain: "CompassVault", code: 7, userInfo: [NSLocalizedDescriptionKey: "A recovery key already exists. Reveal or import a key instead of replacing it."])
+        }
         var bytes = [UInt8](repeating: 0, count: 32)
         let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
         guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
