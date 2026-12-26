@@ -97,7 +97,7 @@ struct AssistantScreen: View {
             .frame(maxWidth: 310, alignment: assistant ? .leading : .trailing)
     }
 
-    private func send(_ text: String) async {
+    private func send(_ text: String, speakResponse: Bool = false) async {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty else { return }
         draft = ""
@@ -105,7 +105,7 @@ struct AssistantScreen: View {
         lines.append(ChatLine(role: "user", text: question))
         working = true
         defer { working = false }
-        let history = lines.suffix(8).map { ["role": $0.role, "content": $0.text] }
+        let history = lines.dropLast().suffix(8).map { ["role": $0.role, "content": $0.text] }
         do {
             var outbound = question
             if includeMemory {
@@ -117,6 +117,7 @@ struct AssistantScreen: View {
             }
             let answer = try await backend.ask(outbound, history: Array(history))
             lines.append(ChatLine(role: "assistant", text: answer))
+            if speakResponse { voice.speak(answer) }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -128,7 +129,7 @@ struct AssistantScreen: View {
         defer { working = false }
         do {
             let transcript = try await voice.listenOnce()
-            await send(transcript)
+            await send(transcript, speakResponse: true)
         } catch {
             errorMessage = error.localizedDescription
         }
