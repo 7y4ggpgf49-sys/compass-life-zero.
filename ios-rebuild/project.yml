@@ -2,11 +2,12 @@ name: CompassRebuilt
 options:
   deploymentTarget:
     iOS: "17.0"
+    watchOS: "10.0"
   createIntermediateGroups: true
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    SWIFT_STRICT_CONCURRENCY: complete
 targets:
   CompassRebuilt:
     type: application
@@ -18,8 +19,26 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.rebuilt
         PRODUCT_NAME: Compass
         TARGETED_DEVICE_FAMILY: "1,2"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_ENTITLEMENTS: CompassRebuilt.entitlements
+        INFOPLIST_KEY_CFBundleDisplayName: Compass
+        INFOPLIST_KEY_NSFaceIDUsageDescription: Authenticate before opening Compass.
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Compass reads your calendar events to show your schedule.
+        INFOPLIST_KEY_NSHealthShareUsageDescription: Compass reads daily activity summaries you choose to share.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Compass uses the microphone when you start voice input.
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Compass transcribes your voice request after you start listening.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  CompassWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: WatchSources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.rebuilt.watchkitapp
+        PRODUCT_NAME: Compass Watch
+        TARGETED_DEVICE_FAMILY: "4"
+        WATCHOS_DEPLOYMENT_TARGET: "10.0"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Compass
-        INFOPLIST_KEY_NSFaceIDUsageDescription: Authenticate before opening the Compass companion.
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        SWIFT_STRICT_CONCURRENCY: complete
