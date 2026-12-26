@@ -16,6 +16,15 @@ struct NativeMemoryScreen: View {
 
     var body: some View {
         List {
+            if !results.isEmpty {
+                MemoryMap(items: results) { editing = $0 }
+                    .listRowBackground(Color.black)
+            }
+            if memories.count > 1 {
+                NavigationLink { MemoryReview() } label: {
+                    Label("Review duplicates and conflicts", systemImage: "rectangle.on.rectangle")
+                }
+            }
             if memories.isEmpty {
                 ContentUnavailableView("No saved memory", systemImage: "brain", description: Text("Add details Compass should retain on this device."))
             }

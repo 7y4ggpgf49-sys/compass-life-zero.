@@ -64,7 +64,33 @@ struct AssistantGoldField: ViewModifier {
         let energy = moving ? (listening ? Double(level) : speaking ? 0.35 + 0.15 * sin(5 * t) : 0) : 0
         let attraction = moving ? max(0, 1 - max(0, now.timeIntervalSince(touched)) / 1.4) : 0
         let formation = moving ? sin(.pi * min(1, max(0, now.timeIntervalSince(sent)) / 1.6)) : 0
-        let count = moving ? 86 : 36
+        let count = moving ? 300 : 155
+        let amplitude = min(w, h) * (0.42 + 0.08 * energy)
+        let centerX = w * (0.50 + 0.19 * sin(t * 0.21))
+        let centerY = h * (0.43 + 0.12 * cos(t * 0.17))
+        let strength = turn == 0 || listening || speaking ? 1.0 : 0.50
+        context.blendMode = .plusLighter
+        // Ribbons of individual droplets share a moving curve. Different
+        // angular velocities make each ribbon stretch and narrow over time.
+        func current(_ angle: Double, _ lane: Double) -> CGPoint {
+            let bend = sin(t * 0.7 + angle * 1.8)
+            let r = amplitude * (0.10 + angle * 0.096 + 0.05 * bend + lane * 0.025)
+            let theta = angle + t * 0.33 + lane * 0.02 + energy * 0.14
+            let x = centerX + r * cos(theta)
+            let y = centerY + r * sin(theta) * (0.56 + 0.18 * sin(t * 0.27)) + 0.32 * (x - centerX)
+            return CGPoint(x: x, y: y)
+        }
+        for lane in -3...3 {
+            var thread = Path()
+            for n in 0...100 {
+                let angle = Double(n) * 0.12 + 0.18 * sin(t * 0.55 + Double(lane))
+                let point = current(angle, Double(lane) * sin(angle + t * 0.34))
+                if n == 0 { thread.move(to: point) } else { thread.addLine(to: point) }
+            }
+            let gold = Color(red: 1, green: 0.64, blue: 0.14)
+            context.stroke(thread, with: .color(gold.opacity(0.032 * strength)), lineWidth: 7)
+            context.stroke(thread, with: .color(gold.opacity(0.20 * strength)), lineWidth: 0.55)
+        }
         for index in 0..<count {
             let seed = Double(index)
             let phase = seed * 2.39996
@@ -75,6 +101,13 @@ struct AssistantGoldField: ViewModifier {
             let swirl = drift * 4 + phase + sin(y * 0.02 + t * 0.2)
             x += (13 + energy * 22) * cos(swirl)
             y += (19 + energy * 30) * sin(swirl)
+            if !index.isMultiple(of: 4) {
+                let angle = 6 + 5.9 * sin(phase + t * (0.05 + depth * 0.05))
+                let lane = (1 + 2 * depth) * sin(phase * 7 + t)
+                let point = current(angle, lane)
+                x = point.x + 4 * cos(swirl)
+                y = point.y + 4 * sin(swirl)
+            }
             if attraction > 0, let touch {
                 let radius = (8 + 62 * depth) * (1.2 - attraction * 0.6)
                 let spin = phase + t * 2.3 + depth * 3
@@ -92,10 +125,10 @@ struct AssistantGoldField: ViewModifier {
             }
             let radius = 0.55 + depth * 0.95 + energy * 0.8
             let tint = Color(red: 1, green: 0.69 + depth * 0.15, blue: 0.28 + depth * 0.22)
-            let alpha = 0.12 + 0.28 * depth + 0.16 * energy
+            let alpha = (0.18 + 0.58 * depth + 0.20 * energy) * strength
             let dot = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
             if depth > 0.8 {
-                context.fill(Path(ellipseIn: dot.insetBy(dx: -2, dy: -2)), with: .color(tint.opacity(alpha * 0.12)))
+                context.fill(Path(ellipseIn: dot.insetBy(dx: -3, dy: -3)), with: .color(tint.opacity(alpha * 0.12)))
             }
             context.fill(Path(ellipseIn: dot), with: .color(tint.opacity(alpha)))
         }

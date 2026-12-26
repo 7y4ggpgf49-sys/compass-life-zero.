@@ -3,59 +3,80 @@ import Foundation
 
 struct ToolLibrary: View {
     @State private var search = ""
+    @State private var groupIndex: Int?
+    private func visible(_ i: Int) -> Bool { !search.isEmpty || groupIndex == nil || groupIndex == i }
     var body: some View {
         List {
-            Section("Planning and organization") {
-                tool("Life systems and check-ins", "heart") { LifeModules() }
-                tool("Insights and alerts", "chart.bar") { WeeklyInsights() }
-                tool("Local specialists", "person.3") { SpecialistDesk() }
-                tool("Adaptive schedule", "calendar") { AdaptivePlanner() }
-                tool("Decisions, evidence and training", "list.clipboard") { ReviewTools() }
-                tool("Offline backup and recovery", "lock.doc") { LocalRecovery() }
-                tool("Tasks and deadlines", "checklist") { TasksScreen() }
-                tool("Progress, habits and routines", "flag") { ProgressDesk() }
-                tool("Calendar", "calendar") { NativeCalendarScreen() }
-                tool("Reminders", "bell") { NativeReminderScreen() }
-                tool("Saved conversations", "message") { ConversationArchive() }
-                tool("Memory", "brain") { NativeMemoryScreen() }
-                tool("Profile", "person") { ProfileInterview() }
-                tool("Wellness and daily entries", "heart") { DailyBook() }
+            if search.isEmpty {
+                ToolOrbit(active: $groupIndex)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.black)
             }
-            Section("Money") {
-                tool("Bills and subscriptions", "calendar") { BillDesk() }
-                tool("Accounts", "building.columns") { NativeFinanceScreen() }
-                tool("Monthly budget", "chart.bar") { MonthlyBudget() }
-                tool("Debt, spending and income review", "chart.line.uptrend.xyaxis") { FinanceReview() }
-                tool("Transaction import", "arrow.down.doc") { LedgerImport() }
+            if visible(0) {
+                Section("Planning and organization") {
+                    tool("Life systems and check-ins", "heart") { LifeModules() }
+                    tool("Insights and alerts", "chart.bar") { WeeklyInsights() }
+                    tool("Local specialists", "person.3") { SpecialistDesk() }
+                    tool("Adaptive schedule", "calendar") { AdaptivePlanner() }
+                    tool("Decisions, evidence and training", "list.clipboard") { ReviewTools() }
+                    tool("Offline backup and recovery", "lock.doc") { LocalRecovery() }
+                    tool("Tasks and deadlines", "checklist") { TasksScreen() }
+                    tool("Progress, habits and routines", "flag") { ProgressDesk() }
+                    tool("Calendar", "calendar") { NativeCalendarScreen() }
+                    tool("Reminders", "bell") { NativeReminderScreen() }
+                    tool("Saved conversations", "message") { ConversationArchive() }
+                    tool("Memory", "brain") { NativeMemoryScreen() }
+                    tool("Profile", "person") { ProfileInterview() }
+                    tool("Wellness and daily entries", "heart") { DailyBook() }
+                }
             }
-            Section("Creative and communication") {
-                tool("Studio, OCR and drafts", "doc.text") { NativeStudio() }
-                tool("Documents and spreadsheets", "tablecells") { OfficeDesk() }
-                tool("Photos and PDF annotations", "photo") { MediaDesk() }
-                tool("Mail and SMS templates", "envelope") { MessageDesk() }
-                tool("Inbox", "tray") { MailDesk() }
-                tool("Writing statistics", "textformat") { TextMetrics() }
+            if visible(1) {
+                Section("Money") {
+                    tool("Bills and subscriptions", "calendar") { BillDesk() }
+                    tool("Accounts", "building.columns") { NativeFinanceScreen() }
+                    tool("Monthly budget", "chart.bar") { MonthlyBudget() }
+                    tool("Debt, spending and income review", "chart.line.uptrend.xyaxis") { FinanceReview() }
+                    tool("Transaction import", "arrow.down.doc") { LedgerImport() }
+                }
             }
-            Section("Research and automation") {
-                tool("AI, search, news, papers and weather", "magnifyingglass") { ResearchDesk() }
-                tool("Scheduled agents", "clock") { AgentDesk() }
-                tool("Permissions and diagnostics", "lock.shield") { PermissionDesk() }
-                tool("Private backend", "server.rack") { NativeBackendSettingsScreen() }
-                tool("Encrypted sync", "lock") { NativeVaultSettingsScreen() }
-                tool("Restore web backup", "archivebox") { ArchiveImport() }
+            if visible(2) {
+                Section("Creative and communication") {
+                    tool("Studio, OCR and drafts", "doc.text") { NativeStudio() }
+                    tool("Documents and spreadsheets", "tablecells") { OfficeDesk() }
+                    tool("Photos and PDF annotations", "photo") { MediaDesk() }
+                    tool("Mail and SMS templates", "envelope") { MessageDesk() }
+                    tool("Inbox", "tray") { MailDesk() }
+                    tool("Writing statistics", "textformat") { TextMetrics() }
+                }
             }
-            Section("Travel") {
-                tool("Directions in Maps", "map") { TravelTool() }
-                tool("World time", "globe") { WorldClockTool() }
+            if visible(3) {
+                Section("Research and automation") {
+                    tool("AI, search, news, papers and weather", "magnifyingglass") { ResearchDesk() }
+                    tool("Scheduled agents", "clock") { AgentDesk() }
+                    tool("Permissions and diagnostics", "lock.shield") { PermissionDesk() }
+                    tool("Private backend", "server.rack") { NativeBackendSettingsScreen() }
+                    tool("Encrypted sync", "lock") { NativeVaultSettingsScreen() }
+                    tool("Restore web backup", "archivebox") { ArchiveImport() }
+                }
             }
-            ForEach(QuickCalculation.groups, id: \.self) { group in
-                Section(group) {
-                    ForEach(QuickCalculation.all.filter { $0.group == group }) { item in
-                        tool(item.name, "function") { CalculationSheet(item: item) }
+            if visible(4) {
+                Section("Travel") {
+                    tool("Directions in Maps", "map") { TravelTool() }
+                    tool("World time", "globe") { WorldClockTool() }
+                }
+            }
+            if visible(5) {
+                ForEach(QuickCalculation.groups, id: \.self) { group in
+                    Section(group) {
+                        ForEach(QuickCalculation.all.filter { $0.group == group }) { item in
+                            tool(item.name, "function") { CalculationSheet(item: item) }
+                        }
                     }
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color.black)
         .navigationTitle("Tools")
         .searchable(text: $search, prompt: "Find a tool")
     }

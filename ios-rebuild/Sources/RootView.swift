@@ -61,6 +61,7 @@ struct RootView: View {
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { GoldTerrain().ignoresSafeArea().opacity(0.6) }
         .background(Color.black)
     }
 
@@ -96,19 +97,46 @@ struct RootView: View {
 private struct NativeCompassTabView: View {
     let onLock: () -> Void
 
+    @Environment(\.modelContext) private var db
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var tab = 0
+    @State private var routineError = ""
+    @AppStorage("compass.motion") private var motion = true
+    @AppStorage("compass.shortcut") private var shortcut = -1
+
     var body: some View {
-        TabView {
-            HomeScreen().tabItem { Label("Home", systemImage: "square.grid.2x2") }
-            PlannerScreen().tabItem { Label("Planner", systemImage: "calendar") }
-            AssistantScreen().tabItem { Label("Assistant", systemImage: "sparkles") }
-            MoreScreen().tabItem { Label("More", systemImage: "square.grid.3x3") }
-            SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }
+        TabView(selection:$tab) {
+            HomeScreen(tab:$tab).tabItem { Label("Home", systemImage: "square.grid.2x2") }.tag(0)
+            PlannerScreen().tabItem { Label("Planner", systemImage: "calendar") }.tag(1)
+            AssistantScreen().tabItem { Label("Assistant", systemImage: "sparkles") }.tag(2)
+            MoreScreen().tabItem { Label("More", systemImage: "square.grid.3x3") }.tag(3)
+            SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
         }
-        .tint(CompassStyle.gold)
+        .tint(Atlas.gold)
+        .animation(reduce || !motion ? nil : .easeOut(duration:0.22),value:tab)
+        .onChange(of:shortcut,initial:true) { _, value in
+            if (0...4).contains(value) { tab = value; shortcut = -1 }
+        }
+        .task(id:phase) {
+            guard phase == .active else { return }
+            while !Task.isCancelled {
+                do { try CompassRoutine.process(db.container); routineError = "" }
+                catch { routineError = "Routines will retry. " + error.localizedDescription }
+                do { try await Task.sleep(for:.seconds(60)) } catch { return }
+            }
+        }
+        .safeAreaInset(edge:.top) { if !routineError.isEmpty { Text(routineError).font(.caption) } }
     }
 }
 
 private struct HomeScreen: View {
+    @Binding var tab: Int
+    @AppStorage("home.focus") private var focus = true
+    @AppStorage("home.direction") private var direction = true
+    @AppStorage("home.totals") private var totals = true
+    @AppStorage("home.shortcuts") private var shortcuts = true
+    private var today: [CompassTask] { tasks.filter { Calendar.current.isDateInToday($0.dueDate) } }
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var profile: [CompassMemory]
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Query(sort: \CompassGoal.createdAt, order: .reverse) private var goals: [CompassGoal]
@@ -127,10 +155,36 @@ private struct HomeScreen: View {
                                 .lineLimit(2)
                         }
                     }
-                    HStack(spacing: 12) {
-                        MetricCard(title: "TO DO", value: "\(openTasks.count)", symbol: "checkmark.circle")
-                        MetricCard(title: "GOALS", value: "\(goals.filter { !$0.isComplete }.count)", symbol: "scope")
+                    Button { tab = 1 } label: {
+                        DayCompass(done:today.filter(\.isComplete).count,total:today.count)
+                    }.buttonStyle(.plain)
+                    Button { tab = 2 } label: {
+                        HStack {
+                            Image(systemName:"waveform").font(.title2)
+                            Text("Talk to Friday").font(.headline)
+                            Spacer()
+                            Image(systemName:"arrow.up.right")
+                        }.padding(16).foregroundStyle(.black).background(Atlas.metal,in:Capsule())
                     }
+                    if shortcuts {
+                        ScrollView(.horizontal,showsIndicators:false) {
+                            HStack(spacing:16) {
+                                NavigationLink("Tools") { ToolLibrary() }
+                                NavigationLink("Memory") { NativeMemoryScreen() }
+                                NavigationLink("Money") { NativeFinanceScreen() }
+                                NavigationLink("Routines") { RoutineDesk() }
+                                NavigationLink("Studio") { NativeStudio() }
+                                NavigationLink("Insights") { WeeklyInsights() }
+                            }.buttonStyle(.bordered)
+                        }
+                    }
+                    if totals {
+                        HStack(spacing:12) {
+                            NavigationLink { TasksScreen() } label: { MetricCard(title:"TO DO",value:String(openTasks.count),symbol:"checkmark.circle") }
+                            NavigationLink { GoalsScreen() } label: { MetricCard(title:"GOALS",value:String(goals.filter { !$0.isComplete }.count),symbol:"scope") }
+                        }.buttonStyle(.plain)
+                    }
+                    if focus {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeading(title: "Today's focus", subtitle: "Your next steps")
                         if openTasks.isEmpty {
@@ -150,6 +204,8 @@ private struct HomeScreen: View {
                             }
                         }
                     }
+                    }
+                    if direction {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeading(title: "Your direction", subtitle: "Keep the bigger picture visible")
                         if let goal = goals.first(where: { !$0.isComplete }) {
@@ -165,6 +221,13 @@ private struct HomeScreen: View {
                             EmptyPanel(symbol: "scope", title: "Set a direction", detail: "Add a goal to keep your priorities visible.")
                         }
                     }
+                    }
+                    Menu {
+                        Toggle("Quick links",isOn:$shortcuts)
+                        Toggle("Totals",isOn:$totals)
+                        Toggle("Focus",isOn:$focus)
+                        Toggle("Goals",isOn:$direction)
+                    } label: { Label("Customize Home",systemImage:"slider.horizontal.3") }
                 }
                 .padding(20)
             }
@@ -413,6 +476,7 @@ private struct AddGoalSheet: View {
 }
 
 private struct SettingsScreen: View {
+    @AppStorage("compass.motion") private var motion = true
     let onLock: () -> Void
     var body: some View {
         NavigationStack {
@@ -427,7 +491,8 @@ private struct SettingsScreen: View {
                     NativeSettingsLinks()
                 }
                 Section("App") {
-                    LabeledContent("Interface", value: "Native SwiftUI")
+                    Toggle("Dashboard motion",isOn:$motion)
+                    LabeledContent("Version", value: "1.2 • 3")
                     LabeledContent("Browser dependency", value: "None")
                     LabeledContent("Data", value: "On-device")
                 }

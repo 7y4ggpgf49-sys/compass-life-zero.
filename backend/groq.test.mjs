@@ -29,3 +29,34 @@ test("Groq discovery reports throttling and rejects malformed lists",async()=>{
   await assert.rejects(groqModels({apiKey:"test",fetcher:async()=>response}),error=>error.status===status);
  }
 });
+
+test("Groq streams split UTF-8 without exposing reasoning", async () => {
+ const frames = 'data: {"choices":[{"delta":{"reasoning":"hidden","content":"Café"}}]}\r\n\r\ndata: [DONE]\n\n';
+ const wire = new TextEncoder().encode(frames);
+ const chunks = [];
+ const result = await groqChat({apiKey:"test", messages, onDelta: text=>chunks.push(text),
+  fetcher:async (_,request)=>{
+   assert.equal(JSON.parse(request.body).stream,true);
+   return new Response(new ReadableStream({start(controller){
+    for(const byte of wire) controller.enqueue(Uint8Array.of(byte));
+    controller.close();
+   }}));
+  }});
+ assert.deepEqual(chunks,["Café"]);
+ assert.equal(result.answer,"Café");
+});
+test("Groq falls back to JSON only before the first visible token", async () => {
+ const modes=[];
+ const result=await groqChat({apiKey:"test",messages,onDelta:()=>assert.fail("no partial response expected"),
+  fetcher:async (_,request)=>{
+   const mode=JSON.parse(request.body).stream;
+   modes.push(mode);
+   return mode?new Response("data: malformed\n"):Response.json({choices:[{message:{content:"Recovered"}}]});
+  }});
+ assert.deepEqual(modes,[true,false]);
+ assert.equal(result.answer,"Recovered");
+ let tries=0;
+ await assert.rejects(groqChat({apiKey:"test",messages,onDelta:()=>{},
+  fetcher:async()=>{tries++;return new Response('data: {"choices":[{"delta":{"content":"partial"}}]}\n')}}),/interrupted/);
+ assert.equal(tries,1);
+});

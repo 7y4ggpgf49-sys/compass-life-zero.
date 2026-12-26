@@ -9,6 +9,27 @@ final class CompassVoice: NSObject, ObservableObject {
     @Published private(set) var speaking = false
     @Published private(set) var partial = ""
     @Published private(set) var levels = Array(repeating: Float.zero, count: 24)
+    struct VoiceChoice: Identifiable {
+        let id: String
+        let name: String
+    }
+
+    static var englishVoices: [VoiceChoice] {
+        AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language.hasPrefix("en-") && !$0.voiceTraits.contains(.isPersonalVoice) }
+            .sorted { $0.language == $1.language ? $0.name < $1.name : $0.language < $1.language }
+            .map { VoiceChoice(id: $0.identifier, name: $0.name + " • " + $0.language) }
+    }
+
+    private func fridayVoice() -> AVSpeechSynthesisVoice? {
+        let selected = UserDefaults.standard.string(forKey: "compass.friday.voice") ?? ""
+        if !selected.isEmpty, let installed = AVSpeechSynthesisVoice(identifier: selected) { return installed }
+        return AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language == "en-IE" && $0.gender == .female && !$0.voiceTraits.contains(.isPersonalVoice) }
+            .max { $0.quality.rawValue < $1.quality.rawValue }
+            ?? AVSpeechSynthesisVoice(language: "en-IE") ?? AVSpeechSynthesisVoice(language: "en-US")
+    }
+
     private let audio = AVAudioSession.sharedInstance()
     private let synthesizer = AVSpeechSynthesizer()
     private let recognizer = SFSpeechRecognizer()
@@ -22,6 +43,7 @@ final class CompassVoice: NSObject, ObservableObject {
     private var elapsed: TimeInterval { ProcessInfo.processInfo.systemUptime - start }
     private var generation = UUID()
     private var active = false
+    private var interruption: String?
 
     override init() {
         super.init()
@@ -48,6 +70,7 @@ final class CompassVoice: NSObject, ObservableObject {
 
     func stop(_ reason: String? = nil) {
         generation = UUID()
+        interruption = reason
         if speaking { synthesizer.stopSpeaking(at: .immediate) }
         speaking = false
         let error: Error = reason.map { failure($0) as Error } ?? CancellationError()
@@ -88,18 +111,22 @@ final class CompassVoice: NSObject, ObservableObject {
         try audio.setActive(true)
         active = true
         defer { if generation == id { stop() } }
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate
-        utterance.pitchMultiplier = 0.94
-        utterance.voice = AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language == "en-IE" && $0.gender == .female }
-            .max { $0.quality.rawValue < $1.quality.rawValue }
-            ?? AVSpeechSynthesisVoice(language: "en-IE") ?? AVSpeechSynthesisVoice(language: "en-US")
+        let prefs = UserDefaults.standard
+        let pitch = (prefs.object(forKey: "compass.friday.pitch") as? NSNumber)?.floatValue ?? 0.94
+        let speed = (prefs.object(forKey: "compass.friday.speed") as? NSNumber)?.floatValue ?? 1
+        let cleaned = text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
+        let utterance = AVSpeechUtterance(string: cleaned)
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * min(1.3, max(0.7, speed))
+        utterance.pitchMultiplier = min(1.2, max(0.8, pitch))
+        utterance.voice = fridayVoice()
         speaking = true
         synthesizer.speak(utterance)
         repeat {
             try await Task.sleep(for: .milliseconds(120))
-            guard generation == id else { throw CancellationError() }
+            guard generation == id else {
+                if let interruption { throw failure(interruption) }
+                throw CancellationError()
+            }
         } while synthesizer.isSpeaking
     }
 
@@ -113,7 +140,11 @@ final class CompassVoice: NSObject, ObservableObject {
         guard speech == .authorized else { throw failure("Allow speech recognition in iPhone Settings.") }
         let mic = await AVAudioApplication.requestRecordPermission()
         try Task.checkCancellation()
-        guard generation == id, UIApplication.shared.applicationState != .background else { throw CancellationError() }
+        // Permission sheets can complete a moment before the app becomes active.
+        for _ in 0..<20 where UIApplication.shared.applicationState == .inactive {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        guard generation == id, UIApplication.shared.applicationState == .active else { throw CancellationError() }
         guard mic else { throw failure("Allow microphone access in iPhone Settings.") }
         guard let recognizer, recognizer.isAvailable else { throw failure("Speech recognition is unavailable for the current language.") }
         guard !localOnly || recognizer.supportsOnDeviceRecognition else {

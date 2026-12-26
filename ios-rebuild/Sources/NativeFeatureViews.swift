@@ -13,7 +13,7 @@ private struct ChatLine: Identifiable {
     let id = UUID()
     var local = false
     let role: String
-    let text: String
+    var text: String
 }
 
 struct AssistantScreen: View {
@@ -26,30 +26,36 @@ struct AssistantScreen: View {
     private var localOnly: Bool { forceLocal || !configured }
     @Environment(\.scenePhase) private var voicePhase
     @State private var voiceSession: Task<Void, Never>?
-    @State private var handsFree = false
+    @AppStorage("compass.friday.repeat") private var handsFree = false
+    @AppStorage("compass.friday.wake") private var wakeWord = false
+    @AppStorage("compass.friday.pitch") private var pitch = 0.94
+    @AppStorage("compass.friday.speed") private var speed = 1.0
+    @AppStorage("compass.friday.voice") private var voiceID = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var voices: [CompassVoice.VoiceChoice] = []
+    @State private var preview: Task<Void, Never>?
+    @State private var previewError: String?
+    @State private var preferencesOpen = false
+    @State private var immersive = false
     @State private var allowOnlineSpeech = false
+    @FocusState private var composerFocused: Bool
     @State private var draft = ""
     @State private var lines: [ChatLine] = []
     @State private var working = false
     @State private var errorMessage: String?
     @State private var includeMemory = false
+    @State private var shareHistory = true
+    @State private var specialist = "General"
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var memories: [CompassMemory]
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
+                modeStrip
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 12) {
-                            if lines.isEmpty {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(NativeFeatureStyle.gold)
-                                    Text("Talk to Compass").font(.title2.weight(.semibold))
-                                    Text("Try “What’s my schedule tomorrow?”, “Show my reminders” or “Add task buy groceries”. Calendar and task answers stay out of AI chat history.")
-                                        .foregroundStyle(NativeFeatureStyle.muted)
-                                }
-                                .padding(.vertical, 24)
-                            }
+                            if lines.isEmpty { welcome.padding(.top, 38) }
                             ForEach(lines) { line in
                                 HStack {
                                     if line.role == "assistant" { bubble(line.text, assistant: true); Spacer(minLength: 28) }
@@ -61,30 +67,16 @@ struct AssistantScreen: View {
                         }
                         .padding()
                     }
+                    .scrollDismissesKeyboard(.interactively)
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(TapGesture().onEnded { composerFocused = false })
                     .onChange(of: lines.count) { _, _ in
-                        if let last = lines.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+                        if let last = lines.last { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { proxy.scrollTo(last.id, anchor: .bottom) } }
                     }
                 }
                 if let errorMessage {
                     Text(errorMessage).font(.caption).foregroundStyle(.red).padding(.horizontal)
                 }
-                if configured {
-                    Toggle("Local commands only", isOn: $forceLocal)
-                        .padding(.horizontal).font(.caption)
-                        .disabled(working || voiceSession != nil)
-                    if !localOnly {
-                        Text("Other questions go to " + (URL(string: backend.baseURL)?.host ?? "your private backend"))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                } else {
-                    NavigationLink("Connect a private AI backend") { NativeBackendSettingsScreen() }
-                        .font(.caption)
-                }
-                Toggle("Include recent memories with AI requests", isOn: $includeMemory)
-                    .disabled(localOnly || working || voiceSession != nil)
-                    .font(.caption)
-                    .tint(NativeFeatureStyle.gold)
-                    .padding(.horizontal)
                 if voice.listening {
                     HStack(spacing: 3) {
                         ForEach(voice.levels.indices, id: \.self) { index in
@@ -92,27 +84,32 @@ struct AssistantScreen: View {
                                 .frame(width: 4, height: 3 + 23 * CGFloat(voice.levels[index]))
                         }
                     }.frame(height: 26).accessibilityHidden(true)
-                    Text(voice.partial.isEmpty ? "Listening…" : voice.partial)
+                    Text(voice.partial.isEmpty ? (wakeWord ? "Listening for “Friday”…" : "Listening…") : voice.partial)
                         .lineLimit(3).font(.callout)
                 } else if voice.speaking {
                     Text("Friday is speaking").font(.caption)
                 }
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField("Message Compass…", text: $draft, axis: .vertical)
+                        .focused($composerFocused)
                         .lineLimit(1...4)
                         .padding(12)
                         .background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 16))
                     Button {
+                        composerFocused = false
                         if voiceSession != nil { stopVoice() }
                         else { voiceSession = Task { await dictate() } }
                     } label: {
                         Image(systemName: voiceSession != nil ? "stop.circle.fill" : "mic.fill")
-                            .font(.title3).foregroundStyle(NativeFeatureStyle.gold)
-                            .frame(width: 42, height: 44)
+                            .font(.title3.bold()).foregroundStyle(.black)
+                            .frame(width: 48, height: 48)
+                            .background(LinearGradient(colors: [Color(red: 1, green: 0.92, blue: 0.69), NativeFeatureStyle.gold], startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
+                            .shadow(color: NativeFeatureStyle.gold.opacity(voice.listening ? 0.65 : 0.22), radius: 12)
                     }
                     .accessibilityLabel(voiceSession == nil ? "Start voice request" : "Stop voice conversation")
                     .disabled(working && voiceSession == nil)
                     Button {
+                        composerFocused = false
                         Task { await send(draft) }
                     } label: {
                         Image(systemName: "arrow.up.circle.fill")
@@ -121,10 +118,16 @@ struct AssistantScreen: View {
                     .disabled(working || voiceSession != nil || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding()
+                .background(.black.opacity(0.85))
             }
             .modifier(AssistantGoldField(level: voice.levels.last ?? 0, listening: voice.listening,
                                          speaking: voice.speaking, turn: lines.count))
-            .navigationTitle("Assistant")
+            .navigationTitle("Friday")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbar(immersive ? .hidden : .visible, for: .tabBar)
+            .sheet(isPresented: $preferencesOpen) { preferences }
+            .onChange(of: preferencesOpen) { _, open in if !open { configured = backend.isConfigured } }
             .onAppear { configured = backend.isConfigured }
             .onChange(of: backend.baseURL) { _, _ in
                 configured = backend.isConfigured
@@ -134,7 +137,25 @@ struct AssistantScreen: View {
             }
             .onChange(of: localOnly) { _, _ in includeMemory = false }
             .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    if composerFocused {
+                        Spacer()
+                        Button("Done") { composerFocused = false }
+                            .accessibilityHint("Dismiss keyboard and keep the draft")
+                    }
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { immersive.toggle() } label: {
+                        Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                    }.accessibilityLabel(immersive ? "Show tabs" : "Full screen")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    Picker("AI focus", selection: $specialist) {
+                        ForEach(["General", "Planner", "Researcher", "Editor", "Budget coach"], id: \.self) { Text($0) }
+                    }.disabled(working || voiceSession != nil)
+                    Toggle("Share last eight AI messages for context", isOn: $shareHistory)
+                        .disabled(working || voiceSession != nil)
                     NavigationLink("Saved chats") { ConversationArchive() }
                     Button("Save chat on this device") {
                         let transcript = lines.map { $0.role + " · " + $0.text }.joined(separator: "\n\n")
@@ -145,23 +166,119 @@ struct AssistantScreen: View {
                     }.disabled(lines.isEmpty || working || voiceSession != nil)
                     Button("Clear this conversation", role: .destructive) { lines = []; errorMessage = nil }
                         .disabled(working || voiceSession != nil)
-                    Toggle("Listen again after replies", isOn: $handsFree)
-                    Toggle("Allow Apple online dictation when connected", isOn: $allowOnlineSpeech)
-                        .disabled(localOnly || voiceSession != nil)
-                } label: { Label("Voice settings", systemImage: "waveform.circle") }
+                } label: { Label("Conversation options", systemImage: "ellipsis.circle") }
+                }
             }
-            .onDisappear { stopVoice() }
+            .onDisappear { composerFocused = false; stopVoice() }
             .onChange(of: voicePhase) { _, phase in
                 if phase == .background || (phase == .inactive && (voice.listening || voice.speaking)) { stopVoice() }
             }
         }
     }
 
+    private var welcome: some View {
+        VStack(spacing: 13) {
+            Text("F R I D A Y")
+                .font(.system(.largeTitle, design: .serif, weight: .light))
+                .foregroundStyle(LinearGradient(colors: [.white, NativeFeatureStyle.gold], startPoint: .top, endPoint: .bottom))
+            Text("What’s on your mind?").font(.title3.weight(.light))
+            Button {
+                draft = "What’s my schedule tomorrow?"
+            } label: {
+                Label("Tomorrow’s schedule", systemImage: "calendar")
+                    .font(.callout).padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.black.opacity(0.75), in: Capsule())
+                    .overlay(Capsule().stroke(NativeFeatureStyle.gold.opacity(0.55)))
+            }.tint(NativeFeatureStyle.gold)
+            Text("Or ask about reminders and tasks.").font(.caption).foregroundStyle(.white.opacity(0.8))
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 26)
+        .background(.black.opacity(0.48), in: RoundedRectangle(cornerRadius: 30))
+    }
+
+    private var modeStrip: some View {
+        HStack {
+            Image(systemName: localOnly ? "lock.shield" : "network")
+            if configured {
+                Text(localOnly ? "Local commands only" : "AI • " + (URL(string: backend.baseURL)?.host ?? "Private backend"))
+                    .lineLimit(2)
+            } else {
+                NavigationLink("Local • Connect AI") { NativeBackendSettingsScreen() }
+            }
+            if includeMemory && !localOnly { Image(systemName: "brain").accessibilityLabel("Recent memories enabled") }
+            Spacer()
+            Button("Settings") { composerFocused = false; preferencesOpen = true }
+                .disabled(working || voiceSession != nil)
+        }
+        .font(.caption.weight(.medium))
+        .foregroundStyle(NativeFeatureStyle.gold)
+        .padding(.horizontal, 20).padding(.vertical, 10)
+        .background(.black.opacity(0.84))
+    }
+
+    private var preferences: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Toggle("Local commands only", isOn: $forceLocal).disabled(!configured)
+                    Toggle("Send up to five recent memories with the next AI request", isOn: $includeMemory).disabled(localOnly)
+                    NavigationLink("Private AI connection") { NativeBackendSettingsScreen() }
+                } footer: {
+                    Text("Calendar and task answers stay out of AI history. With local commands off, other questions go to your configured backend.")
+                }
+                Section {
+                    Toggle("Listen again after replies", isOn: $handsFree)
+                    Toggle("Require “Friday” before commands", isOn: $wakeWord)
+                    Toggle("Allow Apple online dictation when connected", isOn: $allowOnlineSpeech)
+                        .disabled(localOnly)
+                } footer: {
+                    Text("Start with the microphone. Tap Stop or say “stop listening” during a listening turn. The wake word filters transcripts only while listening. Apple online dictation can send speech to Apple. Local mode requires on-device recognition.")
+                }
+                Section {
+                    Picker("Voice", selection: $voiceID) {
+                        Text("Friday • Irish preference").tag("")
+                        ForEach(voices) { option in Text(option.name).tag(option.id) }
+                    }
+                    Text("Pitch • " + String(format: "%.2f", pitch))
+                    Slider(value: $pitch, in: 0.8...1.2, step: 0.01) { Text("Pitch") }
+                    Text("Speed • " + String(format: "%.2f×", speed))
+                    Slider(value: $speed, in: 0.7...1.3, step: 0.05) { Text("Speed") }
+                    Button(voice.speaking ? "Stop preview" : "Preview Friday") {
+                        if voice.speaking { stopPreview(); return }
+                        previewError = nil
+                        preview = Task {
+                            do { try await voice.speak("Hello, I’m Friday. Shall we look at tomorrow together?") }
+                            catch is CancellationError { return }
+                            catch { previewError = error.localizedDescription }
+                        }
+                    }
+                    if let previewError { Text(previewError).foregroundStyle(.red) }
+                    Button("Restore Friday defaults") { pitch = 0.94; speed = 1; voiceID = "" }
+                } footer: {
+                    Text("Friday prefers a female Irish English voice. Install voices in iPhone Accessibility settings. Apple manages expression and intonation.")
+                }
+            }
+            .navigationTitle("Friday settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { preferencesOpen = false } }
+            .onAppear { voices = CompassVoice.englishVoices }
+            .onDisappear { stopPreview() }
+        }
+    }
+
+    private func stopPreview() {
+        preview?.cancel()
+        preview = nil
+        voice.stop()
+    }
+
     private func bubble(_ text: String, assistant: Bool) -> some View {
         Text(text)
             .padding(13)
             .foregroundStyle(.white)
-            .background(assistant ? NativeFeatureStyle.panel : Color(red: 0.20, green: 0.17, blue: 0.11), in: RoundedRectangle(cornerRadius: 16))
+            .textSelection(.enabled)
+            .background(assistant ? Color(white: 0.075).opacity(0.95) : Color(red: 0.20, green: 0.17, blue: 0.11), in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(NativeFeatureStyle.gold.opacity(assistant ? 0.2 : 0.46)))
             .anchorPreference(key: AssistantBubbleBounds.self, value: .bounds) { $0 }
             .frame(maxWidth: 310, alignment: assistant ? .leading : .trailing)
     }
@@ -198,10 +315,14 @@ struct AssistantScreen: View {
         let origin = backend.baseURL
         let request = ChatLine(local: true, role: "user", text: question)
         lines.append(request)
-        let history = lines.dropLast().filter { !$0.local }.suffix(8).map { ["role": $0.role, "content": $0.text] }
+        let history = shareHistory ? lines.dropLast().filter { !$0.local }.suffix(8).map { ["role": $0.role, "content": $0.text] } : []
+        let preview = ChatLine(local: true, role: "assistant", text: "")
+        let privateContext = includeMemory
+        includeMemory = false
+        defer { lines.removeAll { $0.id == preview.id } }
         do {
             var outbound = question
-            if includeMemory {
+            if privateContext {
                 let context = memories.prefix(5).map { "\($0.title): \($0.content)" }.joined(separator: "\n")
                 if !context.isEmpty {
                     let prefix = "\n\nUser-approved saved memory for this request:\n"
@@ -215,12 +336,23 @@ struct AssistantScreen: View {
                     if !excerpt.isEmpty { outbound += prefix + excerpt }
                 }
             }
-            let privateContext = includeMemory
-            let answer = try await backend.ask(outbound, history: Array(history), allowBackup: !privateContext)
+            let answer = try await backend.ask(outbound, history: history, allowBackup: !privateContext,
+                                               specialist: specialist) { partial in
+                guard backend.baseURL == origin, lines.contains(where: { $0.id == request.id }) else { return }
+                if let i = lines.firstIndex(where: { $0.id == preview.id }) {
+                    lines[i].text = partial
+                } else {
+                    var first = preview
+                    first.text = partial
+                    lines.append(first)
+                }
+            }
             try Task.checkCancellation()
             guard backend.baseURL == origin, let index = lines.firstIndex(where: { $0.id == request.id }) else { return }
-            lines[index].local = privateContext
-            lines.append(ChatLine(local: privateContext, role: "assistant", text: answer))
+            lines.removeAll { $0.id == preview.id }
+            let excludeFromHistory = privateContext || !shareHistory || answer.hasPrefix("OpenRouter free backup (")
+            lines[index].local = excludeFromHistory
+            lines.append(ChatLine(local: excludeFromHistory, role: "assistant", text: answer))
             if speakResponse { try await voice.speak(answer) }
         } catch {
             errorMessage = error.localizedDescription
@@ -246,8 +378,14 @@ struct AssistantScreen: View {
                 let transcript = try await voice.listenOnce(localOnly: localOnly || !allowOnlineSpeech)
                 try Task.checkCancellation()
                 guard voicePhase == .active else { return }
-                if handsFree && ["go to sleep", "stop listening"].contains(transcript.lowercased().trimmingCharacters(in: .punctuationCharacters)) { return }
-                await send(transcript, speakResponse: true)
+                let command = wakeWord ? transcript.replacingOccurrences(of: #"(?i)^(?:hey[ ,]+)?friday\b[ ,.!?]*"#, with: "", options: .regularExpression) : transcript
+                if ["go to sleep", "stop listening"].contains(command.lowercased().trimmingCharacters(in: .punctuationCharacters)) { return }
+                if wakeWord && command == transcript {
+                    errorMessage = "Start your request with Friday."
+                    return
+                }
+                if command.isEmpty && !handsFree { errorMessage = "Say Friday followed by your request."; return }
+                if !command.isEmpty { await send(command, speakResponse: true) }
             } while handsFree && errorMessage == nil
         } catch is CancellationError {
             return
@@ -260,43 +398,7 @@ struct AssistantScreen: View {
 struct MoreScreen: View {
     var body: some View {
         NavigationStack {
-            List {
-                Section("Workspace") {
-                    NavigationLink { LifeModules() } label: { Label("Life systems", systemImage: "square.grid.2x2") }
-                    NavigationLink { WeeklyInsights() } label: { Label("Insights and alerts", systemImage: "chart.bar") }
-                    NavigationLink { SpecialistDesk() } label: { Label("Local specialists", systemImage: "person.3") }
-                    NavigationLink { ToolLibrary() } label: { Label("Tools", systemImage: "square.grid.3x3") }
-                    NavigationLink { ProgressDesk() } label: { Label("Progress and habits", systemImage: "flag") }
-                    NavigationLink { OfficeDesk() } label: { Label("Documents and spreadsheets", systemImage: "tablecells") }
-                    NavigationLink { MediaDesk() } label: { Label("Photos and PDF", systemImage: "photo") }
-                    NavigationLink { DailyBook() } label: { Label("Daily log",systemImage:"chart.bar") }
-                    NavigationLink { NativeStudio() } label: { Label("Studio",systemImage:"doc.text.viewfinder") }
-                    NavigationLink { AgentDesk() } label: { Label("Agents",systemImage:"clock.arrow.circlepath") }
-                    NavigationLink { ResearchDesk() } label: { Label("Research and free AI",systemImage:"magnifyingglass") }
-                    NavigationLink { MailDesk() } label: { Label("Mail",systemImage:"envelope") }
-                    NavigationLink { MessageDesk() } label: { Label("Compose text or email", systemImage: "square.and.pencil") }
-                }
-                Section("Personal systems") {
-                    NavigationLink { ArchiveImport() } label: { Label("Import backup",systemImage:"square.and.arrow.down") }
-                    NavigationLink { TasksScreen() } label: { Label("Tasks", systemImage: "checklist") }
-                    NavigationLink { GoalsScreen() } label: { Label("Goals", systemImage: "scope") }
-                    NavigationLink { NativeCalendarScreen() } label: { Label("Calendar", systemImage: "calendar") }
-                    NavigationLink { NativeReminderScreen() } label: { Label("Reminders", systemImage: "bell.badge") }
-                    NavigationLink { NativeMemoryScreen() } label: { Label("Memory", systemImage: "brain") }
-                    NavigationLink { NativeVaultSettingsScreen() } label: { Label("Encrypted sync", systemImage: "lock.shield") }
-                }
-                Section("Connected services") {
-                    NavigationLink { NativeFinanceScreen() } label: { Label("Finances", systemImage: "chart.line.uptrend.xyaxis") }
-                    #if PERSONAL_BUILD
-                    Text("Personal edition • Apple Health, Watch and widgets require the full signed build.").font(.footnote)
-                    #else
-                    NavigationLink { NativeHealthScreen() } label: { Label("Apple Health", systemImage: "heart.text.square") }
-                    NavigationLink { NativeWatchScreen() } label: { Label("Apple Watch", systemImage: "applewatch") }
-                    #endif
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(Color.black)
+            WorkspaceGrid()
             .navigationTitle("More")
         }
     }

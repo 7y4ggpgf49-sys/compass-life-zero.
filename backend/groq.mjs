@@ -25,24 +25,46 @@ export function normalizeMessages(messages){
  }
  return [...system,...rows];
 }
-export async function groqChat({apiKey,messages,model="openai/gpt-oss-20b",fetcher=fetch,onRetry=async()=>{},onStatus=()=>{}}){
+export async function groqChat({apiKey,messages,model="openai/gpt-oss-20b",fetcher=fetch,onRetry=async()=>{},onStatus=()=>{},onDelta,signal}){
  if(!apiKey)throw fail("Groq API key not configured",503);
  if(!supported.includes(model))throw fail("Unsupported Groq model",503);
  let input=normalizeMessages(messages);
  if(input.at(-1)?.role!=="user")throw fail("A user question is required",400);
  for(let attempt=0;attempt<2;attempt++){
+  signal?.throwIfAborted();
+  const stream=!!onDelta&&attempt===0;
+  const timeout=AbortSignal.timeout(18000);
   let r;
-  try{r=await fetcher("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},body:JSON.stringify({model,messages:input,max_completion_tokens:1600,reasoning_effort:"low",stream:false}),redirect:"error",signal:AbortSignal.timeout(18000)})}
-  catch{onStatus({state:"network-error",status:null,attempt:attempt+1});if(!attempt){await onRetry();continue}throw fail("Groq connection timed out or was unavailable.",502)}
+  try{r=await fetcher("https://api.groq.com/openai/v1/chat/completions",{method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json"},body:JSON.stringify({model,messages:input,max_completion_tokens:1600,reasoning_effort:"low",stream}),redirect:"error",signal:signal?AbortSignal.any([signal,timeout]):timeout})}
+  catch{signal?.throwIfAborted();onStatus({state:"network-error",status:null,attempt:attempt+1});if(!attempt){await onRetry();continue}throw fail("Groq connection timed out or was unavailable.",502)}
   if(!r.ok){
    onStatus({state:"rejected",status:r.status,attempt:attempt+1});
    if(r.status===429)throw fail("Groq rate limit reached; try again later.",429,429);
    if(r.status===401||r.status===403)throw fail("Groq key or model authorization failed.",502,r.status);
-   if(!attempt&&([408,498,500,502,503,504].includes(r.status)||(r.status===400&&input.length>2))){
+   if(!attempt&&([408,498,500,502,503,504].includes(r.status)||(r.status===400&&(input.length>2||stream)))){
     if(r.status===400)input=input.filter(m=>m.role==="system").concat(input.at(-1));
     await onRetry();continue;
    }
    throw fail("Groq rejected the request (provider HTTP "+r.status+").",502,r.status);
+  }
+  if(stream){
+   let answer="";
+   try{
+    for await(const chunk of streamContent(r.body)){
+     if(answer.length+chunk.length>12000)throw Error("overflow");
+     answer+=chunk;
+     onDelta(chunk);
+    }
+    if(!answer.trim())throw Error("empty");
+    onStatus({state:"ok",status:200,attempt:attempt+1});
+    return {answer,sources:[]};
+   }catch{
+    signal?.throwIfAborted();
+    onStatus({state:"interrupted",status:200,attempt:attempt+1});
+    if(answer.length)throw fail("Groq stream interrupted. Please retry.",502);
+    await onRetry();
+    continue;
+   }
   }
   let data;try{data=await r.json()}catch{onStatus({state:"invalid-response",status:r.status||200,attempt:attempt+1});if(!attempt){await onRetry();continue}throw fail("Groq returned an unreadable response.",502)}
   const answer=data?.choices?.[0]?.message?.content;
@@ -51,4 +73,29 @@ export async function groqChat({apiKey,messages,model="openai/gpt-oss-20b",fetch
   if(!attempt){await onRetry();continue}
   throw fail("Groq returned no answer.",502);
  }
+}
+
+// Only forward visible answer text. Never return provider metadata or reasoning.
+async function* streamContent(body){
+ const decoder=new TextDecoder("utf-8",{fatal:true});
+ let pending="",bytes=0;
+ for await(const buffer of body){
+  bytes+=buffer.byteLength;
+  if(bytes>1_000_000)throw Error("oversized");
+  pending+=decoder.decode(buffer,{stream:true});
+  const lines=pending.split("\n");
+  pending=lines.pop();
+  for(const line of lines){
+   if(!line.startsWith("data:"))continue;
+   const event=line.slice(5).trim();
+   if(event==="[DONE]")return;
+   const packet=JSON.parse(event);
+   if(packet.error)throw Error("provider");
+   const choice=packet.choices?.[0];
+   if(choice?.finish_reason && choice.finish_reason!=="stop")throw Error("incomplete");
+   const delta=choice?.delta?.content;
+   if(typeof delta==="string"&&delta)yield delta;
+  }
+ }
+ throw Error("incomplete");
 }

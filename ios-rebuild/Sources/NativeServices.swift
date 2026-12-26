@@ -225,7 +225,7 @@ final class CompassBackend: ObservableObject {
         connectionMessage = "Backend disconnected"
     }
 
-    func post<T: Decodable>(_ path: String, body: [String: Any] = [:]) async throws -> T {
+    private func makeRequest(_ path: String, body: [String: Any]) throws -> URLRequest {
         guard isConfigured, let root = URL(string: baseURL), let token = CompassKeychain.read() else {
             throw NSError(domain: "Compass", code: 3, userInfo: [NSLocalizedDescriptionKey: "Connect your private backend in Settings first."])
         }
@@ -236,6 +236,11 @@ final class CompassBackend: ObservableObject {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
+    func post<T: Decodable>(_ path: String, body: [String: Any] = [:]) async throws -> T {
+        let request = try makeRequest(path, body: body)
         let id = connectionID
         let (data, response) = try await Self.transport.data(for: request)
         try Task.checkCancellation()
@@ -283,17 +288,59 @@ final class CompassBackend: ObservableObject {
         }
     }
 
-    func ask(_ question: String, history: [[String: String]], allowBackup: Bool = false) async throws -> String {
+    private func streamChat(_ body: [String: Any], partial: (String) -> Void) async throws -> String {
+        struct Packet: Decodable {
+            let answer, delta, error: String?
+            let done: Bool?
+        }
+        let id = connectionID
+        var request = try makeRequest("/chat", body: body)
+        request.setValue("application/x-ndjson", forHTTPHeaderField: "Accept")
+        let (bytes, response) = try await Self.transport.bytes(for: request)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        let streaming = http.mimeType == "application/x-ndjson"
+        var answer = ""
+        var lastUpdate = Date.distantPast
+        for try await line in bytes.lines {
+            try Task.checkCancellation()
+            guard id == connectionID else { throw CancellationError() }
+            guard line.utf8.count <= 150_000 else { throw URLError(.dataLengthExceedsMaximum) }
+            let packet = try? JSONDecoder().decode(Packet.self, from: Data(line.utf8))
+            guard (200..<300).contains(http.statusCode) else {
+                let detail = packet?.error ?? "Chat failed (HTTP \(http.statusCode))."
+                throw NSError(domain: "CompassBackend", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: detail])
+            }
+            guard let packet else { throw URLError(.cannotParseResponse) }
+            if let error = packet.error {
+                throw NSError(domain: "CompassStream", code: 1, userInfo: [NSLocalizedDescriptionKey: error])
+            }
+            if !streaming, let value = packet.answer, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return value
+            }
+            if let chunk = packet.delta, streaming {
+                answer += chunk
+                guard answer.utf16.count <= 12000 else { throw URLError(.dataLengthExceedsMaximum) }
+                if Date().timeIntervalSince(lastUpdate) >= 0.08 {
+                    partial(answer)
+                    lastUpdate = Date()
+                }
+            }
+            if streaming, packet.done == true, !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return answer
+            }
+        }
+        throw URLError(.networkConnectionLost)
+    }
+
+    func ask(_ question: String, history: [[String: String]], allowBackup: Bool = false,
+             specialist: String = "General", partial: (String) -> Void = { _ in }) async throws -> String {
         let id = connectionID
         var body: [String: Any] = ["question": question, "history": Array(history.suffix(8))]
+        body["specialist"] = specialist
         if status?.chatProvider == "Groq", !selectedModel.isEmpty { body["groqModel"] = selectedModel }
         let backupAllowed = allowBackup && useFreeBackup && status?.freeBackup == true
         do {
-            let reply: CompassChatReply = try await post("/chat", body: body)
-            guard !reply.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw URLError(.badServerResponse)
-            }
-            return reply.answer
+            return try await streamChat(body, partial: partial)
         } catch let error as NSError {
             guard id == connectionID, backupAllowed, useFreeBackup, !Task.isCancelled,
                   error.domain == "CompassBackend", [429, 502, 503, 504].contains(error.code)
