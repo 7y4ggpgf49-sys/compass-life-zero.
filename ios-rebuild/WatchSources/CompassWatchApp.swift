@@ -29,17 +29,17 @@ final class WatchDataBridge: NSObject, ObservableObject, WCSessionDelegate {
         WCSession.default.activate()
     }
 
-    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        Task { @MainActor in
-            openTasks = message["openTasks"] as? Int ?? openTasks
-            goals = message["goals"] as? Int ?? goals
-            status = "Updated from Compass"
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        Task { @MainActor [weak self] in
+            self?.openTasks = message["openTasks"] as? Int ?? self?.openTasks ?? 0
+            self?.goals = message["goals"] as? Int ?? self?.goals ?? 0
+            self?.status = "Updated from Compass"
         }
     }
 
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        Task { @MainActor in
-            status = error?.localizedDescription ?? "Connected to Compass"
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        Task { @MainActor [weak self] in
+            self?.status = error?.localizedDescription ?? "Connected to Compass"
         }
     }
 }
