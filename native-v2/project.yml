@@ -112,7 +112,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: CompassWatch/CompassWatchWidget.entitlements
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
-        GENERATE_INFOPLIST_FILE: YES
+        GENERATE_INFOPLIST_FILE: NO
 
   CompassNativeV2Tests:
     type: bundle.unit-test
