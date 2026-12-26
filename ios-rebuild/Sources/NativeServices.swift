@@ -331,6 +331,19 @@ final class CompassHealth: ObservableObject {
     }
 }
 
+private final class CompassRecognitionGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var completed = false
+
+    func claim() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !completed else { return false }
+        completed = true
+        return true
+    }
+}
+
 @MainActor
 final class CompassVoice: ObservableObject {
     @Published private(set) var listening = false
@@ -378,32 +391,31 @@ final class CompassVoice: ObservableObject {
             }
             listening = true
             message = "Listening. Speak now."
-            var finished = false
+            let gate = CompassRecognitionGate()
             let task = recognizer.recognitionTask(with: request) { [weak self] result, error in
-                guard !finished else { return }
-                if let result, result.isFinal {
-                    finished = true
-                    self?.engine.stop()
-                    self?.engine.inputNode.removeTap(onBus: 0)
-                    self?.listening = false
-                    continuation.resume(returning: result.bestTranscription.formattedString)
-                } else if let error {
-                    finished = true
-                    self?.engine.stop()
-                    self?.engine.inputNode.removeTap(onBus: 0)
-                    self?.listening = false
-                    continuation.resume(throwing: error)
+                if let result, result.isFinal, gate.claim() {
+                    Task { @MainActor in
+                        self?.engine.stop()
+                        self?.engine.inputNode.removeTap(onBus: 0)
+                        self?.listening = false
+                        continuation.resume(returning: result.bestTranscription.formattedString)
+                    }
+                } else if let error, gate.claim() {
+                    Task { @MainActor in
+                        self?.engine.stop()
+                        self?.engine.inputNode.removeTap(onBus: 0)
+                        self?.listening = false
+                        continuation.resume(throwing: error)
+                    }
                 }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
-                if !finished {
-                    finished = true
-                    task.cancel()
-                    self.engine.stop()
-                    self.engine.inputNode.removeTap(onBus: 0)
-                    self.listening = false
-                    continuation.resume(throwing: NSError(domain: "CompassVoice", code: 4, userInfo: [NSLocalizedDescriptionKey: "Listening timed out."]))
-                }
+                guard gate.claim() else { return }
+                task.cancel()
+                self.engine.stop()
+                self.engine.inputNode.removeTap(onBus: 0)
+                self.listening = false
+                continuation.resume(throwing: NSError(domain: "CompassVoice", code: 4, userInfo: [NSLocalizedDescriptionKey: "Listening timed out."]))
             }
         }
     }
