@@ -14,7 +14,7 @@ permissions:
   contents: read
 concurrency:
   group: compass-native-rebuild-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   simulator:
     runs-on: macos-15
