@@ -1,8 +1,10 @@
 import SwiftUI
+import SwiftData
 import MessageUI
 
 private struct Report: Decodable {
     struct Period: Decodable { let name, detail: String }
+    let provider: String?
     let answer: String?
     let articles, sources: [CompassSource]?
     let periods: [Period]?
@@ -14,10 +16,14 @@ struct ResearchDesk: View {
     @State private var kind = "Search"
     @State private var lat = ""
     @State private var lon = ""
+    @Environment(\.modelContext) private var context
     @State private var report: Report?
+    @State private var heading = ""
+    @State private var saved = false
+    @State private var fallback = false
     @State private var status = ""
     @State private var busy = false
-    private let paths = ["Search":"/research","Papers":"/research/scholarly","News":"/live/news","Weather":"/live/weather","Free AI":"/chat/backup"]
+    private let paths = ["Analysis":"/agents/think","Search":"/research","Papers":"/research/scholarly","News":"/live/news","Weather":"/live/weather","Free AI":"/chat/backup"]
     var body: some View {
         Form {
             Section("External lookup • public information only") {
@@ -28,11 +34,20 @@ struct ResearchDesk: View {
                     TextField("US latitude",text: $lat)
                     TextField("US longitude",text: $lon)
                 } else { TextField("Topic or question",text: $topic,axis: .vertical) }
+                if kind == "Analysis" {
+                    Text("AI interpretation only. Your server can use Ollama, Groq or OpenRouter. Check claims against original sources.")
+                    Toggle("Allow another configured free provider on failure", isOn: $fallback)
+                }
                 Button(kind == "Free AI" ? "Send this question to OpenRouter" : "Run lookup") { Task { await run() } }
             }.disabled(busy)
             if busy { ProgressView() }
             if !status.isEmpty { Text(status) }
             if let report {
+                Text(heading).font(.headline)
+                if let provider = report.provider { Text("AI analysis from " + provider) }
+                Button(saved ? "Saved to Studio drafts" : "Save report and sources to Studio") {
+                    saveReport(report)
+                }.disabled(saved)
                 if let answer = report.answer { Text(answer).textSelection(.enabled) }
                 ForEach(report.periods ?? [],id: \.name) { period in
                     VStack(alignment: .leading) { Text(period.name).bold(); Text(period.detail) }
@@ -43,17 +58,33 @@ struct ResearchDesk: View {
             }
         }.navigationTitle("Research")
     }
+    private func saveReport(_ result: Report) {
+        var lines = [heading]
+        if let provider = result.provider { lines.append("AI interpretation by " + provider) }
+        if let answer = result.answer { lines.append(answer) }
+        for period in result.periods ?? [] { lines.append(period.name + " — " + period.detail) }
+        for item in result.articles ?? result.sources ?? [] {
+            lines.append(item.title + "\n" + item.url.absoluteString)
+        }
+        let db = ModelContext(context.container)
+        db.insert(DailyRecord("Draft", lines.joined(separator: "\n\n"), 0))
+        do { try db.save(); saved = true } catch { status = error.localizedDescription }
+    }
+
     private func run() async {
         guard !busy, let path = paths[kind] else { return }
         busy = true
         defer { busy = false }
         status = ""
         report = nil
+        saved = false
+        heading = kind + " · " + (kind == "Weather" ? "" : topic + " · ") + Date.now.formatted()
         var body: [String:Any] = ["question":topic]
         if kind == "Weather" {
             guard let a = Double(lat), let b = Double(lon) else { status = "Enter coordinates in decimal degrees."; return }
             body = ["lat":a,"lon":b]
         }
+        if kind == "Analysis" { body = ["topic": topic, "confirm": "ANALYZE PUBLIC TOPIC", "allowFallback": fallback] }
         if kind == "Free AI" { body["confirm"] = "SEND QUESTION TO FREE BACKUP" }
         do {
             let response: Report = try await api.post(path,body: body)

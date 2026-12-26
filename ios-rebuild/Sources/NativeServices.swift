@@ -168,6 +168,7 @@ final class CompassBackend: ObservableObject {
     @Published private(set) var baseURL = UserDefaults.standard.string(forKey: "compass.backend.url") ?? ""
     @Published private(set) var status: CompassBackendStatus?
     @Published private(set) var connectionMessage = "Backend not connected"
+    @Published private(set) var financeMessage = ""
     @Published private(set) var accounts: [CompassAccount] = []
     @Published private(set) var transactions: [CompassTransaction] = []
     @Published private(set) var creditRecords: [CompassCreditRecord] = []
@@ -187,6 +188,7 @@ final class CompassBackend: ObservableObject {
         useFreeBackup = false
         modelMessage = ""
         status = nil
+        financeMessage = ""
         accounts = []
         transactions = []
         creditRecords = []
@@ -306,24 +308,29 @@ final class CompassBackend: ObservableObject {
         }
     }
 
-    func refreshFinance() async {
-        guard isConfigured else { return }
+    func refreshFinance(sync: Bool = false) async {
+        guard isConfigured, !busy else { return }
+        let id = connectionID
         busy = true
         defer { busy = false }
+        financeMessage = "Refreshing…"
+        var failures: [String] = []
         do {
-            struct Balances: Decodable { var accounts: [CompassAccount] }
-            struct Records: Decodable { var transactions: [CompassTransaction] }
-            struct Credit: Decodable { var records: [CompassCreditRecord] }
-            async let a: Balances = post("/bank/balances")
-            async let t: Records = post("/bank/records")
-            async let c: Credit = post("/credit/records")
-            let (balances, records, credit) = try await (a, t, c)
-            accounts = balances.accounts
+            let records: CompassBankRecords = try await post(sync ? "/bank/sync" : "/bank/records")
             transactions = records.transactions
+        } catch { transactions = []; failures.append("Transactions: " + error.localizedDescription) }
+        guard id == connectionID else { return }
+        do {
+            let balances: CompassBankBalances = try await post("/bank/balances")
+            accounts = balances.accounts
+        } catch { accounts = []; failures.append("Balances: " + error.localizedDescription) }
+        guard id == connectionID else { return }
+        do {
+            let credit: CompassCreditResponse = try await post("/credit/records")
             creditRecords = credit.records
-        } catch {
-            connectionMessage = error.localizedDescription
-        }
+        } catch { creditRecords = []; failures.append("Credit: " + error.localizedDescription) }
+        guard id == connectionID else { return }
+        financeMessage = failures.isEmpty ? "Loaded " + Date.now.formatted() : failures.joined(separator: "\n")
     }
 }
 

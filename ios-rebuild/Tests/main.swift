@@ -21,6 +21,6 @@ let saturday = calendar.date(from: DateComponents(year: 2026, month: 3, day: 7, 
 let sunday = AgendaPeriod.tomorrow.interval(now: saturday, calendar: calendar)!
 precondition(sunday.duration == 23 * 3600)
 precondition(calendar.component(.day, from: sunday.end) == 9)
-print("Passed 16 command and 2 day-boundary checks")
 precondition(LocalIntent.parse("What do you remember about coffee?") == .recall("coffee"))
 precondition(LocalIntent.parse("Recall my car") == .recall("my car"))
+print("Passed 18 command and 2 day-boundary checks")

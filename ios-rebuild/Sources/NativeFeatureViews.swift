@@ -430,6 +430,11 @@ struct NativeFinanceScreen: View {
 
     var body: some View {
         List {
+            Section("On this device") {
+                NavigationLink("Monthly budget") { MonthlyBudget() }
+                NavigationLink("Reconcile CSV") { LedgerImport() }
+                NavigationLink("Manual transactions") { DailyBook() }
+            }
             Section("Connected accounts") {
                 if backend.accounts.isEmpty {
                     ContentUnavailableView("No bank accounts loaded", systemImage: "building.columns", description: Text("Connect an account through an enabled bank provider first."))
@@ -465,6 +470,9 @@ struct NativeFinanceScreen: View {
                 }
             }
             Section {
+                Text(backend.financeMessage)
+                Button("Sync transactions from linked bank") { Task { await backend.refreshFinance(sync: true) } }
+                    .disabled(backend.busy || !backend.isConfigured)
                 Button("Refresh connected financial data") { Task { await backend.refreshFinance() } }
                     .disabled(backend.busy || !backend.isConfigured)
                 Text("Read-only view of accounts already linked to your Compass backend. This screen does not initiate a new bank connection or transfer money.")
