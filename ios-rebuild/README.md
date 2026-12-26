@@ -1,21 +1,21 @@
-# Compass native rebuild
+# Compass native iOS application
 
-This is a clean, independent iOS project. It does not modify or depend on the legacy `ios/` or `native/` projects.
+This is a standalone SwiftUI iOS app. It does not embed the Compass website or depend on a browser view. It is maintained separately from the existing web app and legacy native folders.
 
-## Rebuild sequence
+## Current native foundation
 
-1. Generate the Xcode project with XcodeGen.
-2. Compile the minimal SwiftUI application for the iOS Simulator.
-3. Package and archive the simulator app as a GitHub Actions artifact.
-4. Confirm a successful build before adding native capabilities.
+- Native SwiftUI application and five native tabs: Home, Planner, Tasks, Goals and Settings.
+- Native Face ID or device-passcode authentication through LocalAuthentication.
+- Local persistent task and goal records through SwiftData.
+- Add, complete and delete tasks and goals.
+- Dashboard summaries and upcoming task overview.
+- No WKWebView, remote website dependency, API keys or backend credentials in the native target.
 
-The first foundation intentionally contains only:
-- SwiftUI app entry point and navigation.
-- LocalAuthentication device gate using Face ID or device passcode.
-- WKWebView loading the existing Compass website.
-- A simple device-status screen.
+## Build and validation
 
-It does not access the existing browser vault's encryption keys, change backend credentials, request HealthKit or location access, or send private data to a server.
+The GitHub Actions workflow generates the Xcode project with XcodeGen, compiles for iOS Simulator, boots an iPhone simulator, installs the app, launches its bundle identifier and uploads the simulator artifact.
+
+Simulator validation does not sign the app for physical iPhone installation. Apple signing and physical-device testing are still required.
 
 ## Build locally on macOS
 
@@ -26,18 +26,15 @@ xcodegen generate
 xcodebuild -project CompassRebuilt.xcodeproj -scheme CompassRebuilt -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-The GitHub Actions simulator workflow performs the same unsigned simulator compilation and uploads a seven-day artifact. Simulator compilation is not proof of successful installation or runtime behavior on a physical iPhone.
+## Next native modules
 
-## Staged modules
+1. Native planner enhancements, recurring tasks and reminders.
+2. Calendar integration with explicit permission.
+3. Local notifications.
+4. HealthKit read-only integration with explicit permission.
+5. Widgets and App Intents.
+6. Native voice interface and permission-gated location features.
+7. Secure sync with the existing Compass backend after defining and validating a native API contract.
+8. Apple signing and physical iPhone validation.
 
-Only add the next module after the preceding stage compiles:
-1. App shell, authentication and website.
-2. Navigation, lifecycle and error states.
-3. Calendar export.
-4. Local notifications.
-5. HealthKit read-only export, if signing entitlements permit.
-6. Widgets and App Intents.
-7. Voice and location, each permission-gated.
-8. Physical-device validation and signing.
-
-Keep the existing Compass web vault and backend unchanged. Never put signing certificates, Apple account credentials, API keys, recovery codes or user data in this repository.
+The existing web app, browser vault and backend remain unchanged. Native SwiftData tasks and goals are currently stored on this device and are not synced to the web app. Do not add secrets, Apple credentials, API keys or real personal data to this repository.
