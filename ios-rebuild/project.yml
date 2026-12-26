@@ -1,0 +1,25 @@
+name: CompassRebuilt
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+targets:
+  CompassRebuilt:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.rebuilt
+        PRODUCT_NAME: Compass
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Compass
+        INFOPLIST_KEY_NSFaceIDUsageDescription: Authenticate before opening the Compass companion.
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        SWIFT_STRICT_CONCURRENCY: complete
