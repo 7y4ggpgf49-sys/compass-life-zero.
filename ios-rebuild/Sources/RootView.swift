@@ -160,7 +160,9 @@ private struct HomeScreen: View {
             .background(Color.black)
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
-                watchBridgeSend(open: openTasks.count, goals: goals.filter { !$0.isComplete }.count)
+                let activeGoals = goals.filter { !$0.isComplete }.count
+                watchBridgeSend(open: openTasks.count, goals: activeGoals)
+                CompassWidgetSnapshot.update(openTasks: openTasks.count, goals: activeGoals)
             }
         }
     }
