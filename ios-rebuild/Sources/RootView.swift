@@ -13,6 +13,9 @@ struct RootView: View {
     @State private var unlocked = false
     @State private var authenticating = false
     @State private var status = "Your day, in focus."
+    @StateObject private var backend = CompassBackend()
+    @StateObject private var voice = CompassVoice()
+    @StateObject private var watch = CompassWatchBridge()
 
     var body: some View {
         Group {
@@ -22,6 +25,9 @@ struct RootView: View {
                 unlockView
             }
         }
+        .environmentObject(backend)
+        .environmentObject(voice)
+        .environmentObject(watch)
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { lock() }
         }
@@ -87,8 +93,8 @@ private struct NativeCompassTabView: View {
         TabView {
             HomeScreen().tabItem { Label("Home", systemImage: "square.grid.2x2") }
             PlannerScreen().tabItem { Label("Planner", systemImage: "calendar") }
-            TasksScreen().tabItem { Label("Tasks", systemImage: "checklist") }
-            GoalsScreen().tabItem { Label("Goals", systemImage: "scope") }
+            AssistantScreen().tabItem { Label("Assistant", systemImage: "sparkles") }
+            MoreScreen().tabItem { Label("More", systemImage: "square.grid.3x3") }
             SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }
         }
         .tint(CompassStyle.gold)
@@ -153,7 +159,16 @@ private struct HomeScreen: View {
             }
             .background(Color.black)
             .toolbar(.hidden, for: .navigationBar)
+            .onAppear {
+                watchBridgeSend(open: openTasks.count, goals: goals.filter { !$0.isComplete }.count)
+            }
         }
+    }
+
+    @EnvironmentObject private var watchBridge: CompassWatchBridge
+
+    private func watchBridgeSend(open: Int, goals: Int) {
+        watchBridge.sendSummary(openTasks: open, goals: goals)
     }
 
     private var greeting: String {
@@ -338,6 +353,9 @@ private struct SettingsScreen: View {
                     Label("Protected by Face ID or device passcode", systemImage: "faceid")
                     Text("Tasks and goals are stored locally on this iPhone.")
                         .font(.footnote).foregroundStyle(CompassStyle.muted)
+                }
+                Section("Connections") {
+                    NativeSettingsLinks()
                 }
                 Section("App") {
                     LabeledContent("Interface", value: "Native SwiftUI")
