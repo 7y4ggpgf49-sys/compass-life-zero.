@@ -17,6 +17,8 @@ targets:
     dependencies:
       - target: CompassWatch
         embed: true
+      - target: CompassWidget
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.rebuilt
@@ -47,3 +49,18 @@ targets:
         INFOPLIST_KEY_WKApplication: YES
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.compasslifezero.rebuilt
         INFOPLIST_KEY_CFBundleDisplayName: Compass
+  CompassWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: WidgetSources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.rebuilt.widget
+        PRODUCT_NAME: CompassWidget
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_ENTITLEMENTS: CompassWidget.entitlements
+        INFOPLIST_KEY_CFBundleDisplayName: Compass
+        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
