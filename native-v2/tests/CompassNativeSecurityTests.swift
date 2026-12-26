@@ -26,8 +26,8 @@ final class CompassNativeSecurityTests: XCTestCase {
             Data("private archive".utf8),
             passphrase: "Long enough passphrase"
         )
-        var envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: original) as? [String: String])
-        var sealed = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(envelope["sealedData"])))
+        var envelope = try XCTUnwrap(JSONSerialization.jsonObject(with: original) as? [String: Any])
+        var sealed = try XCTUnwrap(Data(base64Encoded: try XCTUnwrap(envelope["sealedData"] as? String)))
         sealed[sealed.startIndex] ^= 1
         envelope["sealedData"] = sealed.base64EncodedString()
         let tampered = try JSONSerialization.data(withJSONObject: envelope)
