@@ -29,7 +29,8 @@ targets:
         CODE_SIGN_ENTITLEMENTS: CompassRebuilt.entitlements
         INFOPLIST_KEY_CFBundleDisplayName: Compass
         INFOPLIST_KEY_NSFaceIDUsageDescription: Authenticate before opening Compass.
-        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Compass reads your calendar events to show your schedule.
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Compass reads your agenda and saves calendar changes you request.
+        INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: Compass lists upcoming reminders and saves reminders you create or complete.
         INFOPLIST_KEY_NSHealthShareUsageDescription: Compass reads daily activity summaries you choose to share.
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Compass uses the microphone when you start voice input.
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Compass transcribes your voice request after you start listening.

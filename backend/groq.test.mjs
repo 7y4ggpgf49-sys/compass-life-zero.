@@ -13,3 +13,19 @@ test("normalization drops leading assistant and combines duplicate roles",()=>{a
 
 test("malformed JSON retries once and consumes the retry allowance",async()=>{let attempts=0,retries=0,states=[];const result=await groqChat({apiKey:"test",messages,onRetry:async()=>{retries++},onStatus:x=>states.push(x),fetcher:async()=>++attempts===1?{ok:true,status:200,json:async()=>{throw Error("invalid JSON")}}:{ok:true,json:async()=>({choices:[{message:{content:"Recovered"}}]})}});assert.equal(result.answer,"Recovered");assert.equal(attempts,2);assert.equal(retries,1);assert.equal(states[0].state,"invalid-response")});
 test("null responses fail cleanly and invalid input does not reach the network",async()=>{let calls=0;await assert.rejects(groqChat({apiKey:"test",messages:null,fetcher:async()=>{calls++}}),e=>e.status===400);assert.equal(calls,0);await assert.rejects(groqChat({apiKey:"test",messages,fetcher:async()=>{calls++;return {ok:true,json:async()=>null}}}),e=>e.status===502);assert.equal(calls,2)});
+
+import {groqModels} from "./groq.mjs";
+test("Groq discovery filters inactive, duplicate and unsupported models", async () => {
+ const result=await groqModels({apiKey:"test",fetcher:async (url,options)=>{
+  assert.equal(url,"https://api.groq.com/openai/v1/models");
+  assert.equal(options.headers.Authorization,"Bearer test");
+  assert.equal(options.redirect,"error");
+  return Response.json({data:[{id:"openai/gpt-oss-20b",active:false},{id:"audio"},{id:"openai/gpt-oss-120b"},{id:"openai/gpt-oss-120b"}]});
+ }});
+ assert.deepEqual(result.models,["openai/gpt-oss-120b"]);
+});
+test("Groq discovery reports throttling and rejects malformed lists",async()=>{
+ for(const [response,status] of [[new Response(null,{status:429}),429],[Response.json({}),502],[new Response("invalid"),502]]){
+  await assert.rejects(groqModels({apiKey:"test",fetcher:async()=>response}),error=>error.status===status);
+ }
+});

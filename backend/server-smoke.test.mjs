@@ -35,6 +35,8 @@ test("actual backend process: health, authorization, CORS, input validation, pro
  assert.equal((await post("/agents/jobs",{},{Authorization:"Bearer invalid"})).status,401);
  assert.equal((await post("/agents/schedule",{kind:"browser"})).status,503);
  assert.equal((await post("/agents/think",{topic:"Solar eclipse",confirm:"ANALYZE PUBLIC TOPIC"})).status,503);
+ assert.equal((await post("/chat/models",{}, {Authorization:"Bearer invalid"})).status,401);
+ assert.equal((await post("/chat/models")).status,503);
  assert.equal((await post("/chat",{question:"Synthetic question"})).status,503);
  for(const path of ["/model/chat","/model/semantic","/model/vision"]){assert.equal((await post(path,{question:"Test"})).status,503);assert.equal((await post(path,{}, {Authorization:"Bearer invalid"})).status,401)}
  assert.equal((await post("/chat/backup",{question:"Synthetic question"})).status,503);

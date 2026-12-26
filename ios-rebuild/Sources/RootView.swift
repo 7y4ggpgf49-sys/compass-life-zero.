@@ -81,6 +81,7 @@ struct RootView: View {
     }
 
     private func lock() {
+        voice.stop()
         unlocked = false
         status = "Compass locked."
     }

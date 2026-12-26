@@ -2,7 +2,7 @@ import http from "node:http";
 import {createResearchJob,claimJob,finishJob,createMetrics} from "./scheduler.mjs";
 import {browserDomains,browserEnabled,publicTopic,readPublicPage,createAgentJob,sameAgentJob,retryAgentJob,publicJobView} from "./agent-platform.mjs";
 import {createLimiter,validOrigin,takeDailyQuota,readJsonObject} from "./guard.mjs";
-import {groqChat} from "./groq.mjs";
+import {groqChat,groqModels} from "./groq.mjs";
 import {freeChat} from "./free-router.mjs";
 import {freeAgentReason,newsJobReport} from "./free-agent-router.mjs";
 import {privateModelFlags,privateModel} from "./private-model.mjs";
@@ -49,7 +49,11 @@ async function chat(b,web=false){
  if(typeof b.question!=="string"||!b.question.trim()||b.question.length>2000)throw err("Question must be 1–2000 characters");
  const h=web?[]:history(b.history),messages=[...h,{role:"user",content:b.question}];
  if(!web&&local){await use("local",100);const a=await (await remote("http://127.0.0.1:11434/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:E.OLLAMA_MODEL,stream:false,messages:[{role:"system",content:instructions},...messages],options:{num_predict:700}})})).json();return {answer:String(a.message?.content||"").slice(0,12000),sources:[]}}
- if(!web&&groq){await use("groq",60);return groqChat({apiKey:E.GROQ_API_KEY,model:E.GROQ_MODEL||"openai/gpt-oss-20b",messages:[{role:"system",content:instructions},...messages],onRetry:()=>use("groq",60),onStatus:d=>{aiDiagnostic={...d,at:new Date().toISOString()}}})}
+ if(!web&&groq){
+  if(b.groqModel!==undefined&&!["openai/gpt-oss-20b","openai/gpt-oss-120b"].includes(b.groqModel))throw err("Invalid Groq chat model");
+  await use("groq",60);
+  const model=b.groqModel??(E.GROQ_MODEL||"openai/gpt-oss-20b");
+  return groqChat({apiKey:E.GROQ_API_KEY,model,messages:[{role:"system",content:instructions},...messages],onRetry:()=>use("groq",60),onStatus:d=>{aiDiagnostic={...d,at:new Date().toISOString()}}})}
  if(web?!research:!paid)throw err("Provider disabled",503);await use(web?"research":"chat",web?5:30);
  const data={model:E.OPENAI_TEXT_MODEL||"gpt-4.1-mini",instructions,input:messages,store:false,max_output_tokens:1000};if(web){data.tools=[{type:"web_search"}];data.tool_choice="required"}
  return extract(await (await remote("https://api.openai.com/v1/responses",{method:"POST",headers:headers(),body:JSON.stringify(data)})).json())
@@ -102,6 +106,10 @@ async function runAgentJob(){
  }
 }
 async function route(path,b){switch(path){
+ case "/chat/models":
+  if(local||!groq)throw err("Groq is not the active provider",503);
+  await use("groq-discovery",30);
+  return groqModels({apiKey:E.GROQ_API_KEY});
  case "/status":return {release:"5.0",...privateModelFlags(E),agentJobs:agentJobsEnabled,agentSearch:agentJobsEnabled&&world.publicResearch,agentBrowser,agentNews,agentFallback,agentReasoning:local||groq||backup,browserDomains:agentBrowser?browserDomains:[],backgroundResearch:schedulerEnabled,publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
  case "/diagnostics/health":return {...metrics.snapshot(),agentJobs:agentJobsEnabled,pendingAgentJobs:(state.agentJobs||[]).filter(j=>["queued","running"].includes(j.status)).length,backgroundResearch:schedulerEnabled,pendingResearch:(state.researchJobs||[]).filter(j=>j.status==="queued"||j.status==="running").length};
  case "/agents/jobs":return {enabled:agentJobsEnabled,search:agentJobsEnabled&&world.publicResearch,browser:agentBrowser,news:agentNews,domains:agentBrowser?browserDomains:[],jobs:(state.agentJobs||[]).map(publicJobView)};

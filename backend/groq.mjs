@@ -1,5 +1,19 @@
 // Bounded text retries, no alternate paid provider, no raw provider errors.
 const fail=(message,status,providerStatus=null)=>Object.assign(Error(message),{status,providerStatus});
+const supported=["openai/gpt-oss-20b","openai/gpt-oss-120b"];
+export async function groqModels({apiKey,fetcher=fetch}){
+ if(!apiKey)throw fail("Groq API key not configured",503);
+ let reply;
+ try{
+  reply=await fetcher("https://api.groq.com/openai/v1/models",{
+   headers:{Authorization:"Bearer "+apiKey},redirect:"error",signal:AbortSignal.timeout(8000)
+  });
+ }catch{throw fail("Groq model discovery unavailable.",502)}
+ if(!reply.ok)throw fail("Groq model discovery failed (HTTP "+reply.status+").",reply.status===429?429:502);
+ const data=await reply.json().catch(()=>null);
+ if(!Array.isArray(data?.data))throw fail("Invalid Groq model list.",502);
+ return {models:supported.filter(id=>data.data.some(m=>m?.id===id&&m.active!==false))};
+}
 export function normalizeMessages(messages){
  if(!Array.isArray(messages))return [];
  const system=messages.filter(m=>m?.role==="system"&&typeof m.content==="string"&&m.content.trim()).slice(0,1).map(m=>({role:"system",content:m.content.slice(0,6000)})),rows=[];
@@ -13,7 +27,7 @@ export function normalizeMessages(messages){
 }
 export async function groqChat({apiKey,messages,model="openai/gpt-oss-20b",fetcher=fetch,onRetry=async()=>{},onStatus=()=>{}}){
  if(!apiKey)throw fail("Groq API key not configured",503);
- if(!["openai/gpt-oss-20b","openai/gpt-oss-120b"].includes(model))throw fail("Unsupported Groq model",503);
+ if(!supported.includes(model))throw fail("Unsupported Groq model",503);
  let input=normalizeMessages(messages);
  if(input.at(-1)?.role!=="user")throw fail("A user question is required",400);
  for(let attempt=0;attempt<2;attempt++){

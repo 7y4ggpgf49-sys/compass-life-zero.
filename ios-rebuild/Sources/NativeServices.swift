@@ -23,11 +23,15 @@ enum CompassKeychain {
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
-        SecItemDelete(query as CFDictionary)
-        var insert = query
-        insert[kSecValueData as String] = data
-        insert[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        let status = SecItemAdd(insert as CFDictionary, nil)
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        ]
+        var status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            let item = query.merging(attributes) { _, value in value }
+            status = SecItemAdd(item as CFDictionary, nil)
+        }
         guard status == errSecSuccess else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
     }
 
@@ -45,12 +49,15 @@ enum CompassKeychain {
         return String(data: data, encoding: .utf8)
     }
 
-    static func remove() {
-        SecItemDelete([
+    static func remove() throws {
+        let status = SecItemDelete([
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ] as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+        }
     }
 
     static func saveRecoveryKey(_ value: String) throws {
@@ -91,6 +98,8 @@ struct CompassBackendStatus: Decodable {
     var credit: Bool?
     var push: Bool?
     var chatProvider: String?
+    var freeBackup: Bool?
+    var research: Bool?
 }
 
 struct CompassChatReply: Decodable {
@@ -144,6 +153,16 @@ struct CompassCreditResponse: Decodable {
     var records: [CompassCreditRecord]
 }
 
+// Retain POST bodies and bearer credentials at the configured origin only.
+private final class BackendRedirectPolicy: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 @MainActor
 final class CompassBackend: ObservableObject {
     @Published private(set) var baseURL = UserDefaults.standard.string(forKey: "compass.backend.url") ?? ""
@@ -153,6 +172,25 @@ final class CompassBackend: ObservableObject {
     @Published private(set) var transactions: [CompassTransaction] = []
     @Published private(set) var creditRecords: [CompassCreditRecord] = []
     @Published private(set) var busy = false
+
+    @Published private(set) var chatModels: [String] = []
+    @Published private(set) var modelMessage = ""
+    @Published var selectedModel = ""
+    @Published var useFreeBackup = false
+    private var connectionID = UUID()
+    private static let transport = URLSession(configuration: .ephemeral, delegate: BackendRedirectPolicy(), delegateQueue: nil)
+
+    private func resetConnection() {
+        connectionID = UUID()
+        chatModels = []
+        selectedModel = ""
+        useFreeBackup = false
+        modelMessage = ""
+        status = nil
+        accounts = []
+        transactions = []
+        creditRecords = []
+    }
 
     var isConfigured: Bool { URL(string: baseURL)?.scheme == "https" && CompassKeychain.read() != nil }
 
@@ -167,17 +205,22 @@ final class CompassBackend: ObservableObject {
             throw NSError(domain: "Compass", code: 2, userInfo: [NSLocalizedDescriptionKey: "The owner token must be at least 40 characters."])
         }
         try CompassKeychain.save(cleanToken)
+        resetConnection()
+        connectionMessage = "Saved. Test connection to check available services."
         baseURL = parsed.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         UserDefaults.standard.set(baseURL, forKey: "compass.backend.url")
     }
 
     func disconnect() {
-        CompassKeychain.remove()
-        status = nil
+        do { try CompassKeychain.remove() }
+        catch {
+            connectionMessage = "Could not remove the Keychain token. Unlock the device and retry."
+            return
+        }
+        resetConnection()
+        baseURL = ""
+        UserDefaults.standard.removeObject(forKey: "compass.backend.url")
         connectionMessage = "Backend disconnected"
-        accounts = []
-        transactions = []
-        creditRecords = []
     }
 
     func post<T: Decodable>(_ path: String, body: [String: Any] = [:]) async throws -> T {
@@ -191,7 +234,10 @@ final class CompassBackend: ObservableObject {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let id = connectionID
+        let (data, response) = try await Self.transport.data(for: request)
+        try Task.checkCancellation()
+        guard id == connectionID else { throw CancellationError() }
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard (200..<300).contains(http.statusCode) else {
             let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
@@ -202,18 +248,62 @@ final class CompassBackend: ObservableObject {
 
     func refreshStatus() async {
         guard isConfigured else { connectionMessage = "Backend not connected"; return }
-        struct StatusEnvelope: Decodable { var ok: Bool? }
+        let id = connectionID
         do {
-            let _: StatusEnvelope = try await post("/status")
-            connectionMessage = "Connected"
+            let result: CompassBackendStatus = try await post("/status")
+            guard result.chat != nil else { throw URLError(.badServerResponse) }
+            status = result
+            if result.freeBackup != true { useFreeBackup = false }
+            if result.chatProvider != "Groq" { selectedModel = ""; chatModels = [] }
+            connectionMessage = result.chat == true
+                ? "Connected • Chat configured: " + (result.chatProvider ?? "server default")
+                : "Connected • Primary chat disabled on the server."
         } catch {
+            guard id == connectionID else { return }
+            status = nil
+            useFreeBackup = false
             connectionMessage = error.localizedDescription
         }
     }
 
-    func ask(_ question: String, history: [[String: String]]) async throws -> String {
-        let reply: CompassChatReply = try await post("/chat", body: ["question": question, "history": history])
-        return reply.answer
+    func discoverModels() async {
+        struct Catalog: Decodable { let models: [String] }
+        let id = connectionID
+        modelMessage = "Checking Groq…"
+        do {
+            let catalog: Catalog = try await post("/chat/models")
+            chatModels = catalog.models
+            if !chatModels.contains(selectedModel) { selectedModel = "" }
+            modelMessage = chatModels.isEmpty ? "No supported Groq models were advertised." : "Access depends on your Groq account."
+        } catch {
+            guard id == connectionID else { return }
+            modelMessage = error.localizedDescription
+        }
+    }
+
+    func ask(_ question: String, history: [[String: String]], allowBackup: Bool = false) async throws -> String {
+        let id = connectionID
+        var body: [String: Any] = ["question": question, "history": Array(history.suffix(8))]
+        if status?.chatProvider == "Groq", !selectedModel.isEmpty { body["groqModel"] = selectedModel }
+        let backupAllowed = allowBackup && useFreeBackup && status?.freeBackup == true
+        do {
+            let reply: CompassChatReply = try await post("/chat", body: body)
+            guard !reply.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw URLError(.badServerResponse)
+            }
+            return reply.answer
+        } catch let error as NSError {
+            guard id == connectionID, backupAllowed, useFreeBackup, !Task.isCancelled,
+                  error.domain == "CompassBackend", [429, 502, 503, 504].contains(error.code)
+            else { throw error }
+            let reply: CompassChatReply = try await post("/chat/backup", body: [
+                "question": question, "confirm": "SEND QUESTION TO FREE BACKUP"
+            ])
+            guard !reply.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw URLError(.badServerResponse)
+            }
+            return "OpenRouter free backup (primary HTTP \(error.code))\n" + reply.answer
+        }
     }
 
     func refreshFinance() async {
@@ -242,6 +332,71 @@ final class CompassCalendar: ObservableObject {
     @Published private(set) var events: [EKEvent] = []
     @Published private(set) var message = "Calendar access not requested"
     private let store = EKEventStore()
+
+    func events(in range: DateInterval) async throws -> [EKEvent] {
+        guard try await store.requestFullAccessToEvents() else {
+            events = []
+            throw NSError(domain: "Compass", code: 20, userInfo: [NSLocalizedDescriptionKey: "Allow full Calendar access in iPhone Settings."])
+        }
+        return store.events(matching: store.predicateForEvents(withStart: range.start, end: range.end, calendars: nil))
+            .filter { $0.startDate < range.end && $0.endDate > range.start && $0.status != .canceled }
+            .sorted { $0.startDate < $1.startDate }
+    }
+
+    struct Reminder: Identifiable {
+        let id: String
+        let display: String
+    }
+
+    private func authorizeReminders() async throws {
+        guard try await store.requestFullAccessToReminders() else {
+            throw NSError(domain: "Compass", code: 21, userInfo: [NSLocalizedDescriptionKey: "Allow full Reminders access in iPhone Settings."])
+        }
+    }
+
+    func reminders(in range: DateInterval) async throws -> [Reminder] {
+        try await authorizeReminders()
+        let predicate = store.predicateForIncompleteReminders(withDueDateStarting: range.start, ending: range.end, calendars: nil)
+        // Copy values on EventKit's callback queue before returning to the main actor.
+        return try await withCheckedThrowingContinuation { continuation in
+            store.fetchReminders(matching: predicate) { items in
+                guard let items else {
+                    continuation.resume(throwing: NSError(domain: "Compass", code: 22, userInfo: [NSLocalizedDescriptionKey: "Could not load reminders."]))
+                    return
+                }
+                let entries: [(Date, Reminder)] = items.compactMap { item in
+                    guard let due = item.dueDateComponents, let date = (due.calendar ?? Calendar.current).date(from: due),
+                          date >= range.start, date < range.end else { return nil }
+                    let time = date.formatted(date: .abbreviated, time: due.hour == nil ? .omitted : .shortened)
+                    return (date, Reminder(id: item.calendarItemIdentifier, display: time + " · " + (item.title ?? "Untitled")))
+                }
+                continuation.resume(returning: entries.sorted { $0.0 < $1.0 }.map { $0.1 })
+            }
+        }
+    }
+
+    func saveReminder(title: String, due: Date) async throws {
+        try await authorizeReminders()
+        guard due > Date(), let destination = store.defaultCalendarForNewReminders() else {
+            throw NSError(domain: "Compass", code: 23, userInfo: [NSLocalizedDescriptionKey: "Choose a future date and a default Reminders list."])
+        }
+        let item = EKReminder(eventStore: store)
+        item.title = title
+        item.calendar = destination
+        item.dueDateComponents = Calendar.current.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute], from: due)
+        item.addAlarm(EKAlarm(absoluteDate: due))
+        try store.save(item, commit: true)
+    }
+
+    func completeReminder(id: String) async throws {
+        try await authorizeReminders()
+        guard let item = store.calendarItem(withIdentifier: id) as? EKReminder, !item.isCompleted else {
+            throw NSError(domain: "Compass", code: 24, userInfo: [NSLocalizedDescriptionKey: "Reminder changed. Refresh the list."])
+        }
+        item.isCompleted = true
+        do { try store.save(item, commit: true) }
+        catch { item.reset(); throw error }
+    }
 
     func add(_ title: String, start: Date, end: Date) async -> Bool {
         do {
@@ -272,12 +427,10 @@ final class CompassCalendar: ObservableObject {
 
     func requestAndLoad() async {
         do {
-            let granted = try await store.requestFullAccessToEvents()
-            guard granted else { message = "Calendar permission denied"; return }
+            events = []
             let start = Calendar.current.startOfDay(for: .now)
             let end = Calendar.current.date(byAdding: .day, value: 30, to: start) ?? start
-            events = store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
-                .sorted { $0.startDate < $1.startDate }
+            events = try await events(in: DateInterval(start: start, end: end))
             message = "\(events.count) events in the next 30 days"
         } catch {
             message = error.localizedDescription
@@ -356,101 +509,6 @@ final class CompassHealth: ObservableObject {
                 continuation.resume(returning: result?.sumQuantity()?.doubleValue(for: unit) ?? 0)
             }
             store.execute(query)
-        }
-    }
-}
-
-private final class CompassRecognitionGate: @unchecked Sendable {
-    private let lock = NSLock()
-    private var completed = false
-
-    func claim() -> Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !completed else { return false }
-        completed = true
-        return true
-    }
-}
-
-@MainActor
-final class CompassVoice: ObservableObject {
-    @Published private(set) var listening = false
-    @Published private(set) var message = "Voice ready"
-    private let engine = AVAudioEngine()
-    private let synthesizer = AVSpeechSynthesizer()
-    private let recognizer = SFSpeechRecognizer()
-
-    func speak(_ text: String) {
-        synthesizer.stopSpeaking(at: .immediate)
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.rate = 0.49
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-IE") ?? AVSpeechSynthesisVoice(language: "en-US")
-        synthesizer.speak(utterance)
-    }
-
-    func listenOnce(localOnly: Bool) async throws -> String {
-        guard let recognizer, recognizer.isAvailable else {
-            throw NSError(domain: "CompassVoice", code: 1, userInfo: [NSLocalizedDescriptionKey: "Speech recognition is unavailable."])
-        }
-        guard !localOnly || recognizer.supportsOnDeviceRecognition else {
-            throw NSError(domain:"CompassVoice",code:5,userInfo:[NSLocalizedDescriptionKey:"Offline dictation unavailable for this language. Type a command instead."])
-        }
-        synthesizer.stopSpeaking(at: .immediate)
-        let speech = await withCheckedContinuation { continuation in
-            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
-        }
-        guard speech == .authorized else { throw NSError(domain: "CompassVoice", code: 2, userInfo: [NSLocalizedDescriptionKey: "Allow speech recognition in iPhone Settings."]) }
-        let microphone = await withCheckedContinuation { continuation in
-            AVAudioSession.sharedInstance().requestRecordPermission { continuation.resume(returning: $0) }
-        }
-        guard microphone else { throw NSError(domain: "CompassVoice", code: 3, userInfo: [NSLocalizedDescriptionKey: "Allow microphone access in iPhone Settings."]) }
-
-        return try await withCheckedThrowingContinuation { continuation in
-            let request = SFSpeechAudioBufferRecognitionRequest()
-            request.requiresOnDeviceRecognition = localOnly
-            request.shouldReportPartialResults = false
-            let input = engine.inputNode
-            input.removeTap(onBus: 0)
-            input.installTap(onBus: 0, bufferSize: 2048, format: input.outputFormat(forBus: 0)) { buffer, _ in
-                request.append(buffer)
-            }
-            engine.prepare()
-            do {
-                try engine.start()
-            } catch {
-                input.removeTap(onBus: 0)
-                continuation.resume(throwing: error)
-                return
-            }
-            listening = true
-            message = "Listening. Speak now."
-            let gate = CompassRecognitionGate()
-            let task = recognizer.recognitionTask(with: request) { [weak self] result, error in
-                if let result, result.isFinal, gate.claim() {
-                    Task { @MainActor in
-                        self?.engine.stop()
-                        self?.engine.inputNode.removeTap(onBus: 0)
-                        self?.listening = false
-                        continuation.resume(returning: result.bestTranscription.formattedString)
-                    }
-                } else if let error, gate.claim() {
-                    Task { @MainActor in
-                        self?.engine.stop()
-                        self?.engine.inputNode.removeTap(onBus: 0)
-                        self?.listening = false
-                        continuation.resume(throwing: error)
-                    }
-                }
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
-                guard gate.claim() else { return }
-                task.cancel()
-                self.engine.stop()
-                self.engine.inputNode.removeTap(onBus: 0)
-                self.listening = false
-                continuation.resume(throwing: NSError(domain: "CompassVoice", code: 4, userInfo: [NSLocalizedDescriptionKey: "Listening timed out."]))
-            }
         }
     }
 }

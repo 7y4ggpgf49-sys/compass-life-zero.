@@ -21,6 +21,10 @@ struct AssistantScreen: View {
     @EnvironmentObject private var voice: CompassVoice
     @Environment(\.modelContext) private var db
     @State private var localOnly = true
+    @Environment(\.scenePhase) private var voicePhase
+    @State private var voiceSession: Task<Void, Never>?
+    @State private var handsFree = false
+    @State private var allowOnlineSpeech = false
     @State private var draft = ""
     @State private var lines: [ChatLine] = []
     @State private var working = false
@@ -50,7 +54,7 @@ struct AssistantScreen: View {
                                 }
                                 .id(line.id)
                             }
-                            if working { ProgressView("Compass is thinking…").tint(NativeFeatureStyle.gold).padding() }
+                            if working && !voice.listening && !voice.speaking { ProgressView("Compass is thinking…").tint(NativeFeatureStyle.gold).padding() }
                         }
                         .padding()
                     }
@@ -69,31 +73,56 @@ struct AssistantScreen: View {
                     .font(.caption)
                     .tint(NativeFeatureStyle.gold)
                     .padding(.horizontal)
+                if voice.listening {
+                    HStack(spacing: 3) {
+                        ForEach(voice.levels.indices, id: \.self) { index in
+                            Capsule().fill(NativeFeatureStyle.gold)
+                                .frame(width: 4, height: 3 + 23 * CGFloat(voice.levels[index]))
+                        }
+                    }.frame(height: 26).accessibilityHidden(true)
+                    Text(voice.partial.isEmpty ? "Listening…" : voice.partial)
+                        .lineLimit(3).font(.callout)
+                } else if voice.speaking {
+                    Text("Friday is speaking").font(.caption)
+                }
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField("Message Compass…", text: $draft, axis: .vertical)
                         .lineLimit(1...4)
                         .padding(12)
                         .background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 16))
                     Button {
-                        Task { await dictate() }
+                        if voiceSession != nil { stopVoice() }
+                        else { voiceSession = Task { await dictate() } }
                     } label: {
-                        Image(systemName: voice.listening ? "waveform" : "mic.fill")
+                        Image(systemName: voiceSession != nil ? "stop.circle.fill" : "mic.fill")
                             .font(.title3).foregroundStyle(NativeFeatureStyle.gold)
                             .frame(width: 42, height: 44)
                     }
-                    .disabled(working)
+                    .accessibilityLabel(voiceSession == nil ? "Start voice request" : "Stop voice conversation")
+                    .disabled(working && voiceSession == nil)
                     Button {
                         Task { await send(draft) }
                     } label: {
                         Image(systemName: "arrow.up.circle.fill")
                             .font(.system(size: 30)).foregroundStyle(NativeFeatureStyle.gold)
                     }
-                    .disabled(working || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(working || voiceSession != nil || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding()
             }
             .background(Color.black)
             .navigationTitle("Assistant")
+            .toolbar {
+                Menu {
+                    Toggle("Listen again after replies", isOn: $handsFree)
+                    Toggle("Allow Apple online dictation when connected", isOn: $allowOnlineSpeech)
+                        .disabled(localOnly || voiceSession != nil)
+                } label: { Label("Voice settings", systemImage: "waveform.circle") }
+            }
+            .onDisappear { stopVoice() }
+            .onChange(of: voicePhase) { _, phase in
+                if phase == .background || (phase == .inactive && (voice.listening || voice.speaking)) { stopVoice() }
+            }
         }
     }
 
@@ -108,7 +137,7 @@ struct AssistantScreen: View {
     private func send(_ text: String, speakResponse: Bool = false) async {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty else { return }
-        draft = ""
+        if !speakResponse { draft = "" }
         errorMessage = nil
         let intent = LocalIntent.parse(question)
         if intent != .online || localOnly {
@@ -116,7 +145,7 @@ struct AssistantScreen: View {
             do {
                 let answer = try LocalActions.answer(intent == .online ? .help : intent,in: db)
                 lines.append(ChatLine(local:true,role:"assistant",text:answer))
-                if speakResponse { voice.speak(answer) }
+                if speakResponse { try await voice.speak(answer) }
             } catch { errorMessage = error.localizedDescription }
             return
         }
@@ -135,19 +164,36 @@ struct AssistantScreen: View {
             }
             let answer = try await backend.ask(outbound, history: Array(history))
             lines.append(ChatLine(role: "assistant", text: answer))
-            if speakResponse { voice.speak(answer) }
+            if speakResponse { try await voice.speak(answer) }
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
+    private func stopVoice() {
+        voiceSession?.cancel()
+        voice.stop()
+    }
+
+    @MainActor
     private func dictate() async {
-        working = true
         errorMessage = nil
-        defer { working = false }
+        defer {
+            voiceSession = nil
+            if Task.isCancelled { errorMessage = nil }
+        }
         do {
-            let transcript = try await voice.listenOnce(localOnly: localOnly)
-            await send(transcript, speakResponse: true)
+            repeat {
+                try Task.checkCancellation()
+                guard voicePhase == .active else { return }
+                let transcript = try await voice.listenOnce(localOnly: localOnly || !allowOnlineSpeech)
+                try Task.checkCancellation()
+                guard voicePhase == .active else { return }
+                if handsFree && ["go to sleep", "stop listening"].contains(transcript.lowercased().trimmingCharacters(in: .punctuationCharacters)) { return }
+                await send(transcript, speakResponse: true)
+            } while handsFree && errorMessage == nil
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -430,6 +476,25 @@ struct NativeBackendSettingsScreen: View {
                     .disabled(!backend.isConfigured)
                 Text(backend.connectionMessage).font(.caption)
                 if !errorMessage.isEmpty { Text(errorMessage).font(.caption).foregroundStyle(NativeFeatureStyle.muted) }
+            }
+            if let status = backend.status {
+                Section("Connected AI • this session") {
+                    if status.chatProvider == "Groq" {
+                        Button("Discover Groq models") { Task { await backend.discoverModels() } }
+                        Picker("Chat model", selection: $backend.selectedModel) {
+                            Text("Server default").tag("")
+                            ForEach(backend.chatModels, id: \.self) { Text($0).tag($0) }
+                        }
+                        if !backend.modelMessage.isEmpty { Text(backend.modelMessage).font(.caption) }
+                    }
+                    if status.freeBackup == true {
+                        Toggle("Allow automatic OpenRouter backup", isOn: $backend.useFreeBackup)
+                        Text("If primary chat fails or reaches a limit, send the current question alone to OpenRouter free providers. No backup for requests with saved memories. Leave off for sensitive questions.")
+                            .font(.footnote)
+                    }
+                    Text("Research: " + (status.research == true ? "configured" : "off"))
+                    Text("Cloud sync: " + (status.cloud == true ? "configured" : "off"))
+                }
             }
             Section("Security") {
                 Text("The owner token is stored in the iPhone Keychain and is not written into the app source or repository. Use your private backend token only. Disconnect removes the saved token from this device.")
