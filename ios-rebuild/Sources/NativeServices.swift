@@ -233,6 +233,11 @@ final class CompassBackend: ObservableObject {
         throw URLError(.unknown)
     }
 
+    func askFreeBackup(_ question: String) async throws -> String {
+        let reply: CompassChatReply = try await post("/chat/backup", body: ["question": question, "confirm": "SEND QUESTION TO FREE BACKUP"])
+        return reply.answer
+    }
+
     func refreshFinance() async {
         guard isConfigured else { return }
         busy = true
