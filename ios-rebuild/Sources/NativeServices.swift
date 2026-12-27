@@ -194,6 +194,7 @@ final class CompassBackend: ObservableObject {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await URLSession.shared.data(for: request)
+        try Task.checkCancellation()
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard (200..<300).contains(http.statusCode) else {
             let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
@@ -242,7 +243,7 @@ final class CompassBackend: ObservableObject {
                 return reply.answer
             } catch {
                 let failure = error as NSError
-                let transient = failure.domain == NSURLErrorDomain && [NSURLErrorTimedOut, NSURLErrorNetworkConnectionLost, NSURLErrorCannotConnectToHost].contains(failure.code)
+                let transient = CompassRequestPolicy.transient(failure) && failure.code != 429
                 guard attempt < 2, transient else { throw error }
                 try await Task.sleep(nanoseconds: UInt64(attempt + 1) * 1_000_000_000)
             }
