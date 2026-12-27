@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Combine
 import CryptoKit
 import SwiftData
@@ -450,191 +451,338 @@ private final class CompassRecognitionGate: @unchecked Sendable {
 @MainActor
 final class CompassVoice: ObservableObject {
     @Published private(set) var listening = false
-    @Published private(set) var inputLevel: Double = 0
+    @Published private(set) var inputLevel = 0.0
+    @Published private(set) var outputLevel = 0.0
+    @Published private(set) var isSpeaking = false
     @Published private(set) var message = "Voice ready"
-    private let engine = AVAudioEngine()
+    @Published private(set) var route = "System audio"
+    @Published private(set) var sessionUntil: Date?
+    @Published private(set) var sessionStatus = ""
+    @Published private(set) var interrupted = false
     private let synthesizer = AVSpeechSynthesizer()
-    private let meterSynthesizer = AVSpeechSynthesizer()
-    @Published private(set) var outputLevel: Double = 0
-    private var meterTask: Task<Void, Never>?
-    private var meterGeneration = UUID()
-
-    private let recognizer = SFSpeechRecognizer()
+    private let meter = AVSpeechSynthesizer()
+    private let audio = AVAudioSession.sharedInstance()
+    private var engine = AVAudioEngine()
     private var cancelRecognition: (() -> Void)?
+    private var recognitionID = UUID()
+    private var outputID = UUID()
+    private var spoken = ""
+    private var meterLevels: [Double] = []
+    private var outputTask: Task<Void, Never>?
+    private var privateLoop: Task<Void, Never>?
+    private var observers = Set<AnyCancellable>()
+    private var endsAt: Task<Void, Never>?
+    private var activeSession = UUID()
+    private var defaults: UserDefaults { .standard }
+    var privateActive: Bool { sessionUntil != nil }
+    var barge: Bool { defaults.object(forKey: "voice6.interrupt") as? Bool ?? true }
+    private var quietTime: Double { defaults.object(forKey: "voice6.pause") as? Double ?? 1.15 }
 
-    func stopListening() { cancelRecognition?() }
-
-    var isSpeaking: Bool { synthesizer.isSpeaking }
-
+    init() {
+        NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
+            .receive(on: DispatchQueue.main).sink { [weak self] note in
+                guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.interrupted = raw == AVAudioSession.InterruptionType.began.rawValue
+                    if self.interrupted {
+                        self.stopPrivate()
+                        self.stopListening()
+                        self.stopSpeaking()
+                        self.message = "Audio interrupted"
+                    }
+                }
+            }.store(in: &observers)
+        NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
+            .receive(on: DispatchQueue.main).sink { [weak self] note in
+                let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.updateRoute()
+                    if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+                        self.stopSpeaking()
+                        self.stopListening()
+                        self.stopPrivate()
+                    } else if reason == AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue && self.listening {
+                        self.stopListening()
+                    }
+                }
+            }.store(in: &observers)
+        NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)
+            .receive(on: DispatchQueue.main).sink { [weak self] _ in
+                Task { @MainActor in self?.stopListening(); self?.stopSpeaking(); self?.engine = AVAudioEngine() }
+            }.store(in: &observers)
+    }
+    private func updateRoute() {
+        route = audio.currentRoute.outputs.map(\.portName).joined(separator: ", ")
+    }
+    private func activate() throws {
+        if audio.category != .playAndRecord || audio.mode != .voiceChat {
+            try audio.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker, .allowBluetooth])
+        }
+        try audio.setActive(true)
+        updateRoute()
+    }
+    func releaseIfIdle() {
+        guard !listening, !isSpeaking, !privateActive else { return }
+        try? audio.setActive(false, options: .notifyOthersOnDeactivation)
+    }
+    func stopListening() {
+        recognitionID = UUID()
+        cancelRecognition?()
+    }
     func waitForSpeech() async throws {
-        while synthesizer.isSpeaking {
-            try Task.checkCancellation()
-            try await Task.sleep(nanoseconds: 200_000_000)
+        while isSpeaking || interrupted {
+            try await Task.sleep(nanoseconds: 80_000_000)
         }
     }
-
     func stopSpeaking() {
+        outputID = UUID()
+        outputTask?.cancel()
         synthesizer.stopSpeaking(at: .immediate)
-        meterSynthesizer.stopSpeaking(at: .immediate)
-        meterTask?.cancel()
-        meterGeneration = UUID()
+        meter.stopSpeaking(at: .immediate)
+        meterLevels.removeAll(keepingCapacity: true)
         outputLevel = 0
+        isSpeaking = false
     }
-
+    static func preferredVoice() -> AVSpeechSynthesisVoice? {
+        if let id = UserDefaults.standard.string(forKey: "voice6.id"), !id.isEmpty,
+           let voice = AVSpeechSynthesisVoice(identifier: id) { return voice }
+        func score(_ v: AVSpeechSynthesisVoice) -> Int {
+            (v.language == "en-IE" ? 100 : 0) + (v.gender == .female ? 50 : 0) + Int(v.quality.rawValue)
+        }
+        return AVSpeechSynthesisVoice.speechVoices().filter {
+            $0.language.hasPrefix("en-") && !$0.voiceTraits.contains(.isPersonalVoice) && !$0.voiceTraits.contains(.isNoveltyVoice)
+        }.max { score($0) < score($1) } ?? AVSpeechSynthesisVoice(language: "en-IE")
+    }
+    private func phrase(_ text: String, index: Int, voice: AVSpeechSynthesisVoice?) -> AVSpeechUtterance {
+        let u = AVSpeechUtterance(string: text)
+        let speed = defaults.object(forKey: "voice6.speed") as? Double ?? 1
+        let pitch = defaults.object(forKey: "voice6.pitch") as? Double ?? 0.94
+        let variation = defaults.object(forKey: "voice6.variation") as? Double ?? 0.65
+        let expression = defaults.object(forKey: "voice6.expression") as? Double ?? 0.75
+        let emphasis = text.hasSuffix("?") ? 0.075 : (text.hasSuffix("!") ? 0.055 : 0)
+        let change = sin(Double(index) * 2.4) * variation
+        u.rate = Float(min(0.64, max(0.34, 0.49 * speed + change * 0.018)))
+        u.pitchMultiplier = Float(min(1.4, max(0.65, pitch + emphasis * expression + change * 0.025)))
+        u.voice = voice
+        u.postUtteranceDelay = 0.045 + variation * 0.045
+        return u
+    }
     func speak(_ text: String) {
         stopSpeaking()
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
-            try session.setActive(true)
-        } catch {
-            message = error.localizedDescription
+        do { try activate() } catch { message = error.localizedDescription; return }
+        let token = outputID
+        spoken = String(text.prefix(4000))
+        let voice = Self.preferredVoice()
+        var sentences: [String] = []
+        spoken.enumerateSubstrings(in: spoken.startIndex..<spoken.endIndex, options: .bySentences) { part, _, _, _ in
+            if let part { sentences.append(part) }
         }
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.rate = 0.49
-        utterance.pitchMultiplier = 0.94
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-IE") ?? AVSpeechSynthesisVoice(language: "en-US")
-        synthesizer.speak(utterance)
-        measureSpeech(text)
-    }
-
-    // Render a separate PCM copy for an approximate speech envelope.
-    // Playback remains on the system synthesizer; timing is not hardware synchronized.
-    private func measureSpeech(_ text: String) {
-        let generation = meterGeneration
-        let copy = AVSpeechUtterance(string: text)
-        copy.rate = 0.49
-        copy.pitchMultiplier = 0.94
-        copy.voice = AVSpeechSynthesisVoice(language: "en-IE") ?? AVSpeechSynthesisVoice(language: "en-US")
-        meterSynthesizer.write(copy) { [weak self] buffer in
-            guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0,
-                  let samples = pcm.floatChannelData?[0] else { return }
-            let count = Int(pcm.frameLength)
-            var sum = 0.0
-            for i in stride(from: 0, to: count, by: 8) {
-                let x = Double(samples[i])
-                sum += x * x
-            }
-            let level = min(1.0, sqrt(sum / Double((count + 7) / 8)) * 5)
-            Task { @MainActor [weak self] in
-                guard let self, self.meterGeneration == generation, self.isSpeaking else { return }
-                self.outputLevel = self.outputLevel * 0.6 + level * 0.4
+        if sentences.isEmpty { sentences = [spoken] }
+        isSpeaking = true
+        for (index, sentence) in sentences.enumerated() {
+            synthesizer.speak(phrase(sentence, index: index, voice: voice))
+            if !UIAccessibility.isReduceMotionEnabled {
+                meter.write(phrase(sentence, index: index, voice: voice)) { [weak self] buffer in
+                    guard let pcm = buffer as? AVAudioPCMBuffer, let samples = pcm.floatChannelData?[0], pcm.frameLength > 0 else { return }
+                    let count = Int(pcm.frameLength)
+                    let chunk = max(1, Int(pcm.format.sampleRate / 25))
+                    var levels: [Double] = []
+                    for start in stride(from: 0, to: count, by: chunk) {
+                        let end = min(start + chunk, count)
+                        var energy = 0.0
+                        for i in stride(from: start, to: end, by: 8) { energy += Double(samples[i] * samples[i]) }
+                        levels.append(min(1, sqrt(energy * 8 / Double(end - start)) * 6))
+                    }
+                    let values = levels
+                    Task { @MainActor in
+                        guard let self, self.outputID == token else { return }
+                        self.meterLevels.append(contentsOf: values)
+                    }
+                }
             }
         }
-        meterTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 250_000_000)
-            while !Task.isCancelled, let self, self.meterGeneration == generation, self.isSpeaking {
-                try? await Task.sleep(nanoseconds: 100_000_000)
+        outputTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 120_000_000)
+            var i = 0
+            while !Task.isCancelled, let self, self.outputID == token, self.synthesizer.isSpeaking {
+                if i < self.meterLevels.count {
+                    self.outputLevel = self.outputLevel * 0.35 + self.meterLevels[i] * 0.65
+                    i += 1
+                } else { self.outputLevel *= 0.8 }
+                try? await Task.sleep(nanoseconds: 40_000_000)
             }
-            guard !Task.isCancelled, let self, self.meterGeneration == generation else { return }
+            guard let self, self.outputID == token else { return }
+            self.isSpeaking = false
             self.outputLevel = 0
+            self.releaseIfIdle()
         }
     }
-
-    func listenOnce(localOnly: Bool) async throws -> String {
-        guard let recognizer, recognizer.isAvailable else {
-            throw NSError(domain: "CompassVoice", code: 1, userInfo: [NSLocalizedDescriptionKey: "Speech recognition is unavailable."])
+    private func failure(_ code: Int, _ description: String) -> NSError {
+        NSError(domain: "CompassVoice", code: code, userInfo: [NSLocalizedDescriptionKey: description])
+    }
+    func listenOnce(localOnly: Bool, overlap: Bool = false) async throws -> String {
+        guard !listening, !interrupted else { throw CancellationError() }
+        let token = UUID()
+        recognitionID = token
+        guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else {
+            throw failure(1, "Speech recognition unavailable. Try again.")
         }
-        guard !localOnly || recognizer.supportsOnDeviceRecognition else {
-            throw NSError(domain:"CompassVoice",code:5,userInfo:[NSLocalizedDescriptionKey:"Offline dictation unavailable for this language. Type a command instead."])
-        }
-        stopSpeaking()
+        guard !localOnly || recognizer.supportsOnDeviceRecognition else { throw failure(5, "Offline dictation unavailable for this language.") }
+        if !overlap { stopSpeaking() }
         let speech = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
-        guard speech == .authorized else { throw NSError(domain: "CompassVoice", code: 2, userInfo: [NSLocalizedDescriptionKey: "Allow speech recognition in iPhone Settings."]) }
+        guard speech == .authorized else { throw failure(2, "Allow speech recognition in iPhone Settings.") }
         let microphone = await withCheckedContinuation { continuation in
             AVAudioSession.sharedInstance().requestRecordPermission { continuation.resume(returning: $0) }
         }
-        guard microphone else { throw NSError(domain: "CompassVoice", code: 3, userInfo: [NSLocalizedDescriptionKey: "Allow microphone access in iPhone Settings."]) }
-
+        guard microphone else { throw failure(3, "Allow microphone access in iPhone Settings.") }
         try Task.checkCancellation()
-        guard !listening else { throw NSError(domain: "CompassVoice", code: 6, userInfo: [NSLocalizedDescriptionKey: "Already listening."]) }
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
-        try session.setActive(true)
-        let format = engine.inputNode.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else {
-            throw NSError(domain: "CompassVoice", code: 7, userInfo: [NSLocalizedDescriptionKey: "No usable microphone route. Reconnect your audio device and try again."])
+        guard recognitionID == token else { throw CancellationError() }
+        try activate()
+        engine = AVAudioEngine()
+        let input = engine.inputNode
+        let speaker = audio.currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
+        if speaker && overlap {
+            do { try input.setVoiceProcessingEnabled(true) }
+            catch { try await waitForSpeech() }
         }
-        return try await withCheckedThrowingContinuation { continuation in
+        guard token == recognitionID else { throw CancellationError() }
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw failure(7, "No microphone route. Reconnect your audio device.") }
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String, Error>) in
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.requiresOnDeviceRecognition = localOnly
             request.shouldReportPartialResults = true
-            let input = engine.inputNode
-            input.removeTap(onBus: 0)
-            input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
-                request.append(buffer)
-                if let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 {
-                    let count = Int(buffer.frameLength)
-                    var sum: Double = 0
-                    for i in stride(from: 0, to: count, by: 8) {
-                        let sample = Double(samples[i])
-                        sum += sample * sample
-                    }
-                    let level = min(1.0, sqrt(sum / Double((count + 7) / 8)) * 5)
-                    Task { @MainActor [weak self] in
-                        guard let self, self.listening else { return }
-                        self.inputLevel = self.inputLevel * 0.65 + level * 0.35
-                    }
-                }
-            }
-            engine.prepare()
-            do {
-                try engine.start()
-            } catch {
-                input.removeTap(onBus: 0)
-                continuation.resume(throwing: error)
-                return
-            }
-            inputLevel = 0
-            listening = true
-            message = "Listening. Speak now."
+            request.taskHint = .dictation
+            request.contextualStrings = ["Compass", "Planner", "Open finances", "Complete task", "Stop listening"]
             let gate = CompassRecognitionGate()
-            let task = recognizer.recognitionTask(with: request) { [weak self] result, error in
-                if let result, !result.isFinal {
-                    let partial = result.bestTranscription.formattedString
-                    Task { @MainActor [weak self] in
-                        if self?.listening == true { self?.message = partial }
-                    }
-                }
-                if let result, result.isFinal, gate.claim() {
-                    Task { @MainActor in
-                        self?.engine.stop()
-                        self?.engine.inputNode.removeTap(onBus: 0)
-                        self?.listening = false
-                        self?.cancelRecognition = nil
-                        continuation.resume(returning: result.bestTranscription.formattedString)
-                    }
-                } else if let error, gate.claim() {
-                    Task { @MainActor in
-                        self?.engine.stop()
-                        self?.engine.inputNode.removeTap(onBus: 0)
-                        self?.listening = false
-                        self?.cancelRecognition = nil
-                        continuation.resume(throwing: error)
-                    }
-                }
-            }
-            self.cancelRecognition = { [weak self] in
+            let capture = engine
+            var job: SFSpeechRecognitionTask?
+            var watchdog: Task<Void, Never>?
+            var partial = ""
+            var changed = Date.now
+            let start = Date.now
+            let finish: @MainActor (Result<String, Error>) -> Void = { [weak self] result in
                 guard gate.claim() else { return }
-                task.cancel()
-                self?.engine.stop()
-                self?.engine.inputNode.removeTap(onBus: 0)
+                watchdog?.cancel()
+                watchdog = nil
+                capture.stop()
+                input.removeTap(onBus: 0)
+                request.endAudio()
+                job?.cancel()
+                job = nil
                 self?.listening = false
+                self?.inputLevel = 0
                 self?.cancelRecognition = nil
-                continuation.resume(throwing: CancellationError())
+                self?.message = "Voice ready"
+                continuation.resume(with: result)
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
-                guard gate.claim() else { return }
-                task.cancel()
-                self.engine.stop()
-                self.engine.inputNode.removeTap(onBus: 0)
-                self.listening = false
-                self.cancelRecognition = nil
-                continuation.resume(throwing: NSError(domain: "CompassVoice", code: 4, userInfo: [NSLocalizedDescriptionKey: "Listening timed out."]))
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+                request.append(buffer)
+                guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
+                let count = Int(buffer.frameLength)
+                var energy = 0.0
+                for i in stride(from: 0, to: count, by: 8) { energy += Double(samples[i] * samples[i]) }
+                let level = min(1.0, sqrt(energy * 8 / Double(count)) * 6)
+                Task { @MainActor in
+                    guard let self, self.recognitionID == token, self.listening else { return }
+                    self.inputLevel = self.inputLevel * 0.6 + level * 0.4
+                }
+            }
+            capture.prepare()
+            do { try capture.start() } catch { finish(.failure(error)); return }
+            listening = true
+            message = "Listening…"
+            self.cancelRecognition = { finish(.failure(CancellationError())) }
+            job = recognizer.recognitionTask(with: request) { [weak self] result, error in
+                let text = result?.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let final = result?.isFinal == true
+                Task { @MainActor in
+                    guard let self, self.recognitionID == token, self.listening else { return }
+                    if !text.isEmpty && text != partial {
+                        if self.isSpeaking && overlap {
+                            if self.spoken.localizedCaseInsensitiveContains(text) { return }
+                            if text.count < 3 && !final { return }
+                            self.stopSpeaking()
+                        }
+                        partial = text
+                        changed = .now
+                        self.message = text
+                    }
+                    if final && !partial.isEmpty { finish(.success(partial)) }
+                    else if let error { finish(.failure(error)) }
+                }
+            }
+            watchdog = Task { @MainActor [weak self] in
+                while !Task.isCancelled, let self, self.recognitionID == token {
+                    do { try await Task.sleep(nanoseconds: 100_000_000) } catch { return }
+                    let elapsed = Date.now.timeIntervalSince(start)
+                    if !partial.isEmpty && Date.now.timeIntervalSince(changed) >= self.quietTime {
+                        finish(.success(partial)); return
+                    }
+                    if elapsed > 52 || (elapsed > 16 && partial.isEmpty && !self.isSpeaking) {
+                        finish(.failure(self.failure(4, "No speech detected."))); return
+                    }
+                }
             }
         }
+    }
+
+    func startPrivate() {
+        guard !privateActive, CompassIntelligence.available, !listening else { return }
+        let token = UUID()
+        activeSession = token
+        sessionUntil = Date.now.addingTimeInterval(300)
+        sessionStatus = "Private voice starting"
+        endsAt = Task { @MainActor [weak self] in
+            do { try await Task.sleep(nanoseconds: 300_000_000_000) } catch { return }
+            if self?.activeSession == token { self?.stopPrivate() }
+        }
+        privateLoop = Task { @MainActor [weak self] in
+            guard let self else { return }
+            var retries = 0
+            while !Task.isCancelled && self.activeSession == token {
+                do {
+                    if !self.barge { try await self.waitForSpeech() }
+                    self.sessionStatus = "Private voice · Say stop listening to end"
+                    let question = try await self.listenOnce(localOnly: true, overlap: self.barge)
+                    try Task.checkCancellation()
+                    if Self.stopCommand(question) { break }
+                    retries = 0
+                    self.sessionStatus = "Thinking on iPhone"
+                    let reply = try await CompassIntelligence.reply(question, history: [])
+                    try Task.checkCancellation()
+                    guard token == self.activeSession else { return }
+                    self.speak(reply)
+                } catch is CancellationError { break }
+                catch {
+                    if (error as NSError).domain == "CompassVoice" && (error as NSError).code == 4 { continue }
+                    retries += 1
+                    if retries > 2 || [2,3,5].contains((error as NSError).code) {
+                        self.sessionStatus = error.localizedDescription
+                        break
+                    }
+                    try? await Task.sleep(nanoseconds: 650_000_000)
+                }
+            }
+            if token == self.activeSession { self.stopPrivate() }
+        }
+    }
+    static func stopCommand(_ text: String) -> Bool {
+        ["stop listening","end conversation","stop compass","end voice session"].contains(text.lowercased().trimmingCharacters(in: .punctuationCharacters))
+    }
+    func stopPrivate() {
+        guard privateActive else { return }
+        activeSession = UUID()
+        endsAt?.cancel()
+        privateLoop?.cancel()
+        sessionUntil = nil
+        stopListening()
+        stopSpeaking()
+        releaseIfIdle()
     }
 }
 
