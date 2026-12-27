@@ -6,12 +6,6 @@ import SwiftData
 
 private typealias NativeFeatureStyle = CompassStyle
 
-private struct ChatLine: Identifiable {
-    let id = UUID()
-    var local = false
-    let role: String
-    let text: String
-}
 
 struct AssistantScreen: View {
     var navigate: (String) -> Void = { _ in }
@@ -20,7 +14,132 @@ struct AssistantScreen: View {
     @Environment(\.modelContext) private var db
     @State private var localOnly = true
     @State private var draft = ""
-    @State private var lines: [ChatLine] = []
+    @StateObject private var journal = CompassJournal()
+    private var lines: [ChatLine] { journal.saved.lines }
+    @State private var reviewing = false
+    @State private var erase = false
+    @State private var route: String?
+    @State private var routeMessage = ""
+    @State private var restored = false
+    @State private var connectedStatus = false
+    @State private var activeRequest = UUID()
+    @State private var rememberHistory = false
+    private var destinations: [String] {
+        ["tasks","goals","calendar","reminders","memory","finances","agents","studio","research","mail","briefing","daily log","backend","sync","profile"]
+    }
+    @ViewBuilder private func page(_ name: String) -> some View {
+        switch name {
+        case "tasks": TasksScreen()
+        case "goals": GoalsScreen()
+        case "calendar": NativeCalendarScreen()
+        case "reminders": NativeReminderScreen()
+        case "memory": CompassMemoryConstellation()
+        case "finances": NativeFinanceScreen()
+        case "agents": AgentDesk()
+        case "studio": CompassHybridStudio()
+        case "research": ResearchDesk()
+        case "mail": MailDesk()
+        case "briefing": NativeDailyBriefingScreen()
+        case "daily log": DailyBook()
+        case "backend": NativeBackendSettingsScreen()
+        case "sync": NativeVaultSettingsScreen()
+        case "profile": CompassProfilePanel()
+        default: Text("Page unavailable")
+        }
+    }
+    private var actions: some View {
+        Menu {
+            Button("Start a plan") { draft = "Plan: "; typing = true }
+            if journal.saved.plan != nil { Button("Review saved plan") { reviewing = true } }
+            Menu("Open page") {
+                ForEach(destinations, id: \.self) { name in Button(name.capitalized) { typing = false; route = name } }
+            }
+            Button("Chat settings") { connectedStatus = true }
+            Button("Clear conversation", role: .destructive) { erase = true }
+        } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("Assistant actions")
+        .disabled(working || voice.listening)
+    }
+    private var chatSettings: some View {
+        NavigationStack {
+            Form {
+                Section("Assistant") {
+                    Toggle("Local commands only", isOn: $localOnly)
+                        .onChange(of: localOnly) { _, _ in includeMemory = false; allowFreeFallback = false; rememberHistory = false }
+                    Toggle("Allow free routing and question-only backup", isOn: $allowFreeFallback).disabled(localOnly)
+                    Toggle("Include relevant memories", isOn: $includeMemory).disabled(localOnly)
+                    Toggle("Include previous sessions", isOn: $rememberHistory).disabled(localOnly)
+                    Text("Up to 300 messages stay on this device. Online requests use the last eight online messages from this session unless previous sessions are enabled. Local commands stay private.").font(.caption)
+                }
+                Section("Connection") {
+                    Text(backend.connectionMessage)
+                    Button("Test backend") { Task { await backend.refreshStatus() } }.disabled(!backend.isConfigured)
+                    NavigationLink("Configure backend") { NativeBackendSettingsScreen() }
+                }
+                Section("Examples") {
+                    Text("Plan tomorrow: edit photos; send invoice; update portfolio")
+                    Text("Plan: start a photography business")
+                    Text("Complete task edit photos")
+                    Text("Move task to tomorrow send invoice")
+                    Text("Correct memory: schedule = evenings")
+                    Text("Open finances")
+                }
+            }.navigationTitle("Chat settings").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { connectedStatus = false } } }
+        }
+    }
+    @State private var priorIDs = Set<UUID>()
+    private var sessionHistory: [[String:String]] {
+        lines.filter { !$0.local && (rememberHistory || !priorIDs.contains($0.id)) }
+            .suffix(8).map { ["role": $0.role, "content": $0.text] }
+    }
+    private var journalBar: some View {
+        VStack(spacing: 4) {
+            if !journal.problem.isEmpty { Text(journal.problem).foregroundStyle(.orange) }
+            if !working, let pending = journal.saved.pending {
+                HStack {
+                    Button("Restore unsent message") { draft = pending; typing = true }.disabled(!draft.isEmpty && draft != pending)
+                    Spacer()
+                    Button("Dismiss") { journal.pending(nil) }
+                }
+            }
+            if let plan = journal.saved.plan {
+                Button(plan.approved ? "Resume interrupted plan" : "Review plan · \(plan.steps.count) steps") {
+                    typing = false; reviewing = true
+                }.disabled(working)
+            }
+            if !routeMessage.isEmpty { Text(routeMessage).foregroundStyle(.secondary) }
+        }.font(.caption).padding(.horizontal)
+    }
+    private func preparePlan(_ question: String) {
+        if journal.saved.plan != nil {
+            errorMessage = "Review or discard the saved plan first."
+            draft = question
+            reviewing = true
+            return
+        }
+        let tomorrow = question.lowercased().hasPrefix("plan tomorrow")
+        let goal = String(question.dropFirst(tomorrow ? 13 : 4)).trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ":")))
+        guard !goal.isEmpty, goal.count <= 600 else {
+            errorMessage = "Enter a goal of up to 600 characters after Plan:"
+            draft = question
+            return
+        }
+        let names = goal.components(separatedBy: CharacterSet(charactersIn: ";\n")).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !names.isEmpty, names.count <= 12, names.allSatisfy({ $0.count <= 240 }) else {
+            errorMessage = "Use 1–12 steps, each up to 240 characters."
+            draft = question
+            return
+        }
+        let titles = names.count > 1 ? names : ["Define the outcome for " + goal, "Take the first step toward " + goal, "Review progress on " + goal]
+        let cal = Calendar.current
+        let day = cal.date(byAdding: .day, value: 1, to: Date.now) ?? .now
+        let start = tomorrow ? (cal.date(bySettingHour: 9, minute: 0, second: 0, of: day) ?? day) : Date.now.addingTimeInterval(900)
+        let plan = CompassDraftPlan.make(goal, steps: titles, start: start, source: names.count > 1 ? "Your steps · 30-minute spacing" : "Local starter outline · edit before saving")
+        if journal.stage(plan) {
+            journal.append(ChatLine(local: true, role: "user", text: question))
+            handsFree = false; typing = false; reviewing = true
+        }
+    }
     @State private var working = false
     @State private var errorMessage: String?
     @State private var includeMemory = false
@@ -37,7 +156,7 @@ struct AssistantScreen: View {
                     .font(.caption).padding(.horizontal)
                 Toggle("Local commands only", isOn: $localOnly)
                     .padding(.horizontal).font(.caption)
-                    .onChange(of: localOnly) { _,_ in includeMemory = false }
+                    .onChange(of: localOnly) { _,_ in includeMemory = false; allowFreeFallback = false; rememberHistory = false }
                 Toggle("Allow free AI routing and question-only backup", isOn: $allowFreeFallback)
                     .disabled(localOnly).font(.caption).padding(.horizontal)
                 Toggle("Include recent memories with AI requests", isOn: $includeMemory)
@@ -104,7 +223,7 @@ struct AssistantScreen: View {
                                         .frame(height: 130)
                                         .accessibilityHidden(true)
                                     if lines.isEmpty { Text("Talk to Compass").font(.title2.weight(.semibold)) }
-                                    if lines.isEmpty { Text("Try My day, Add task for tomorrow buy groceries, Add goal, or Remember. Turn off local mode for AI chat.").foregroundStyle(NativeFeatureStyle.muted) }
+                                    if lines.isEmpty { Text("Try “Plan tomorrow: gym; groceries” or “Open calendar”. Use the menu for AI settings.").foregroundStyle(NativeFeatureStyle.muted) }
                                 }
                                 .padding(.vertical, 24)
                             }
@@ -120,7 +239,8 @@ struct AssistantScreen: View {
                         .padding()
                     }
                     .scrollDismissesKeyboard(.interactively)
-                    .onChange(of: lines.count) { _, _ in
+                    .onAppear { if let last = lines.last { proxy.scrollTo(last.id, anchor: .bottom) } }
+                    .onChange(of: lines.last?.id) { _, _ in
                         if let last = lines.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                     }
                 }
@@ -131,11 +251,25 @@ struct AssistantScreen: View {
                 if let errorMessage {
                     Text(errorMessage).font(.caption).foregroundStyle(.red).padding(.horizontal)
                 }
+                journalBar
                 composer
 
             }
             .background(Color.black)
             .navigationTitle("Assistant")
+            .navigationDestination(item: $route) { name in page(name) }
+            .sheet(isPresented: $reviewing) { PlanReviewScreen(journal: journal, online: !localOnly, backup: allowFreeFallback) }
+            .sheet(isPresented: $connectedStatus) { chatSettings }
+            .confirmationDialog("Clear all saved messages and the pending question on this device?", isPresented: $erase, titleVisibility: .visible) {
+                Button("Clear conversation", role: .destructive) { journal.clearChat(); draft = ""; routeMessage = "" }
+            }
+            .onAppear {
+                if !restored {
+                    priorIDs = Set(lines.map(\.id))
+                    restored = true
+                    if journal.saved.plan?.approved == true { journal.apply(in: db) }
+                }
+            }
             .compassPageControls()
             .onChange(of: typing) { _, focused in
                 if focused {
@@ -164,6 +298,7 @@ struct AssistantScreen: View {
                 }
             }
             .onChange(of: scenePhase) { _, phase in
+                if phase == .background { activeRequest = UUID() }
                 if phase != .active { handsFree = false; voice.stopListening(); voice.stopSpeaking() }
             }
             .onChange(of: handsFree) { _, enabled in
@@ -171,7 +306,7 @@ struct AssistantScreen: View {
             }
             .onDisappear { typing = false; immersive = false; handsFree = false; voice.stopListening(); voice.stopSpeaking() }
             .toolbar(immersive ? .hidden : .visible, for: .tabBar)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { typing = false; immersive.toggle() } label: { Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel(immersive ? "Exit fullscreen" : "Fullscreen conversation") } }
+            .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { actions; Button { typing = false; immersive.toggle() } label: { Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel(immersive ? "Exit fullscreen" : "Fullscreen conversation") } }
         }
     }
 
@@ -201,6 +336,25 @@ struct AssistantScreen: View {
         errorMessage = nil
         let navigationCommand = question.lowercased().trimmingCharacters(in: .punctuationCharacters)
         let destinations: [String: String] = ["open home": "home", "go home": "home", "open planner": "planner", "show planner": "planner", "open settings": "settings", "open tools": "more", "open more": "more", "open assistant": "assistant"]
+        routeMessage = ""
+        if navigationCommand.hasPrefix("open ") {
+            let name = String(navigationCommand.dropFirst(5))
+            if self.destinations.contains(name) {
+                handsFree = false; voice.stopListening(); voice.stopSpeaking()
+                typing = false; immersive = false; route = name
+                return
+            }
+        }
+        if navigationCommand == "review plan" || navigationCommand == "resume plan" {
+            if journal.saved.plan != nil { handsFree = false; reviewing = true }
+            else { errorMessage = "No saved plan." }
+            return
+        }
+        if question.lowercased().hasPrefix("plan:") || question.lowercased().hasPrefix("plan tomorrow:") || question.lowercased().hasPrefix("plan tomorrow ") || question.lowercased().hasPrefix("make a plan for ") {
+            let request = question.lowercased().hasPrefix("make a plan for ") ? "Plan: " + String(question.dropFirst(16)) : question
+            preparePlan(request)
+            return
+        }
         if let destination = destinations[navigationCommand] {
             handsFree = false
             voice.stopListening()
@@ -211,7 +365,7 @@ struct AssistantScreen: View {
             return
         }
         if question.lowercased().hasPrefix("remember my preference:") || question.lowercased().hasPrefix("correct memory:") {
-            lines.append(ChatLine(local: true, role: "user", text: question))
+            journal.append(ChatLine(local: true, role: "user", text: question))
             let correction = question.lowercased().hasPrefix("correct memory:")
             let payload = String(question.dropFirst(correction ? "correct memory:".count : "remember my preference:".count))
             let parts = payload.split(separator: "=", maxSplits: 1).map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -220,7 +374,10 @@ struct AssistantScreen: View {
                 return
             }
             let title = correction ? parts[0] : "Preference: " + parts[0]
-            let matches = memories.filter { $0.title.caseInsensitiveCompare(title) == .orderedSame }
+            var matches = memories.filter { $0.title.caseInsensitiveCompare(title) == .orderedSame }
+            if correction && matches.isEmpty {
+                matches = memories.filter { $0.title.caseInsensitiveCompare("Preference: " + parts[0]) == .orderedSame }
+            }
             guard matches.count <= 1 else { errorMessage = "Multiple matching memories. Review them in Memory first."; return }
             if correction && matches.isEmpty { errorMessage = "No matching memory title. Review your saved memories first."; return }
             do {
@@ -232,7 +389,7 @@ struct AssistantScreen: View {
                 }
                 try db.save()
                 let reply = "Saved locally: " + title
-                lines.append(ChatLine(local: true, role: "assistant", text: reply))
+                journal.append(ChatLine(local: true, role: "assistant", text: reply))
                 if speakResponse { voice.speak(reply) }
             } catch {
                 db.rollback()
@@ -242,18 +399,20 @@ struct AssistantScreen: View {
         }
         let intent = LocalIntent.parse(question)
         if intent != .online || localOnly {
-            lines.append(ChatLine(local:true,role:"user",text:question))
+            journal.append(ChatLine(local:true,role:"user",text:question))
             do {
                 let answer = try LocalActions.answer(intent == .online ? .help : intent,in: db)
-                lines.append(ChatLine(local:true,role:"assistant",text:answer))
+                journal.append(ChatLine(local:true,role:"assistant",text:answer))
                 if speakResponse { voice.speak(answer) }
             } catch { errorMessage = error.localizedDescription }
             return
         }
-        lines.append(ChatLine(role: "user", text: question))
+        let ticket = UUID()
+        activeRequest = ticket
+        journal.pending(question)
         working = true
         defer { working = false }
-        let history = lines.dropLast().filter { !$0.local }.suffix(8).map { ["role": $0.role, "content": $0.text] }
+        let history = sessionHistory
         do {
             var outbound = question
             if includeMemory {
@@ -282,19 +441,13 @@ struct AssistantScreen: View {
                     outbound = question + prefix + String(context.prefix(max(0, 1900 - question.count - prefix.count)))
                 }
             }
-            let answer: String
-            do {
-                answer = try await backend.ask(outbound, history: Array(history), freeRouting: allowFreeFallback)
-            } catch {
-                let failure = error as NSError
-                guard allowFreeFallback, !Task.isCancelled,
-                      failure.domain == "CompassBackend", [429, 502, 503, 504].contains(failure.code) else { throw error }
-                answer = try await backend.askFreeBackup(question)
-            }
-            lines.append(ChatLine(role: "assistant", text: answer))
-            if speakResponse { voice.speak(answer) }
+            let (answer, backup) = try await backend.routedReply(outbound, history: history, allowBackup: allowFreeFallback && !includeMemory, original: question)
+            guard ticket == activeRequest, scenePhase != .background else { return }
+            journal.finish(question, answer)
+            routeMessage = backup ? "Question-only backup" : "Compass backend"
+            if speakResponse && scenePhase == .active { voice.speak(answer) }
         } catch {
-            draft = question
+            if draft.isEmpty { draft = question }
             errorMessage = error.localizedDescription
         }
     }
