@@ -81,7 +81,7 @@ struct AssistantScreen: View {
                 Toggle("Local commands only", isOn: $localOnly)
                     .padding(.horizontal).font(.caption)
                     .onChange(of: localOnly) { _,_ in includeMemory = false }
-                Toggle("Allow free backup (question only)", isOn: $allowFreeFallback)
+                Toggle("Allow free AI routing and question-only backup", isOn: $allowFreeFallback)
                     .disabled(localOnly).font(.caption).padding(.horizontal)
                 Toggle("Include recent memories with AI requests", isOn: $includeMemory)
                     .disabled(localOnly)
@@ -214,7 +214,7 @@ struct AssistantScreen: View {
             }
             let answer: String
             do {
-                answer = try await backend.ask(outbound, history: Array(history))
+                answer = try await backend.ask(outbound, history: Array(history), freeRouting: allowFreeFallback)
             } catch {
                 let failure = error as NSError
                 guard allowFreeFallback, !Task.isCancelled,
