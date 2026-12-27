@@ -173,6 +173,36 @@ struct AssistantScreen: View {
             navigate(destination)
             return
         }
+        if question.lowercased().hasPrefix("remember my preference:") || question.lowercased().hasPrefix("correct memory:") {
+            lines.append(ChatLine(local: true, role: "user", text: question))
+            let correction = question.lowercased().hasPrefix("correct memory:")
+            let payload = String(question.dropFirst(correction ? "correct memory:".count : "remember my preference:".count))
+            let parts = payload.split(separator: "=", maxSplits: 1).map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty, parts[0].count <= 100, parts[1].count <= 2000 else {
+                errorMessage = "Use a name = value format."
+                return
+            }
+            let title = correction ? parts[0] : "Preference: " + parts[0]
+            let matches = memories.filter { $0.title.caseInsensitiveCompare(title) == .orderedSame }
+            guard matches.count <= 1 else { errorMessage = "Multiple matching memories. Review them in Memory first."; return }
+            if correction && matches.isEmpty { errorMessage = "No matching memory title. Review your saved memories first."; return }
+            do {
+                if let existing = matches.first {
+                    existing.content = parts[1]
+                    existing.updatedAt = .now
+                } else {
+                    db.insert(CompassMemory(title: title, content: parts[1]))
+                }
+                try db.save()
+                let reply = "Saved locally: " + title
+                lines.append(ChatLine(local: true, role: "assistant", text: reply))
+                if speakResponse { voice.speak(reply) }
+            } catch {
+                db.rollback()
+                errorMessage = error.localizedDescription
+            }
+            return
+        }
         let intent = LocalIntent.parse(question)
         if intent != .online || localOnly {
             lines.append(ChatLine(local:true,role:"user",text:question))
