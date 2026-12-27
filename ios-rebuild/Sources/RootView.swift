@@ -93,12 +93,28 @@ struct RootView: View {
         .preferredColorScheme(.dark)
         .tint(CompassStyle.gold)
         .toolbarBackground(Color.black, for: .tabBar, .navigationBar)
-        .environment(\.defaultMinListRowHeight, 48)
+        .toolbarBackground(.visible, for: .tabBar, .navigationBar)
+        .environment(\.defaultMinListRowHeight, 50)
+        .fontDesign(.rounded)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if unlocked && voice.privateActive {
+                HStack {
+                    Image(systemName: "mic.fill")
+                    Text("Private voice").font(.subheadline.bold())
+                    if let end = voice.sessionUntil { Text(end, style: .timer).monospacedDigit() }
+                    Spacer()
+                    Button("Stop") { voice.stopPrivate() }.buttonStyle(.bordered)
+                }.padding(.horizontal).padding(.vertical, 5).background(CompassStyle.panel)
+            }
+        }
         .environmentObject(backend)
         .environmentObject(voice)
         .environmentObject(watch)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { lock() }
+            if phase == .background {
+                if !voice.privateActive { voice.stopListening(); voice.stopSpeaking(); voice.releaseIfIdle() }
+                lock()
+            }
         }
     }
 
@@ -110,6 +126,9 @@ struct RootView: View {
             Text("COMPASS")
                 .font(.system(size: 27, weight: .medium, design: .rounded))
                 .tracking(6)
+            if voice.privateActive {
+                Button("Stop private voice") { voice.stopPrivate() }.buttonStyle(.bordered)
+            }
             Text(status).font(.callout).foregroundStyle(CompassStyle.muted)
             Button {
                 Task { await authenticate() }
@@ -287,7 +306,7 @@ private struct HomeScreen: View {
         }.padding(16).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
         case .tasks:
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeading(title: "Today's focus", subtitle: "Your next steps")
+            SectionHeading(title: "Up next", subtitle: "Open tasks in due date order")
             if openTasks.isEmpty {
                 EmptyPanel(symbol: "sun.max", title: "Clear runway", detail: "Add a task in Planner or Tasks to give today some direction.")
             } else {
@@ -332,7 +351,8 @@ private struct HomeScreen: View {
                         .font(.title3.bold())
                     if let next = openTasks.first {
                         Text(next.title).lineLimit(2)
-                        Text(next.dueDate, style: .relative).font(.caption).foregroundStyle(CompassStyle.muted)
+                        Text((next.dueDate < clock ? "Overdue · " : "Due · ") + next.dueDate.formatted(date: .abbreviated, time: .shortened))
+                            .font(.caption).foregroundStyle(next.dueDate < clock ? Color.orange : CompassStyle.muted)
                     }
                 }
                 Spacer()
@@ -341,7 +361,7 @@ private struct HomeScreen: View {
                     Circle().trim(from: 0, to: CGFloat(today.filter(\.isComplete).count) / CGFloat(max(1, today.count)))
                         .stroke(CompassStyle.gold, style: StrokeStyle(lineWidth: 7, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                    Image(systemName: "checkmark").font(.title2).foregroundStyle(CompassStyle.gold)
+                    Text(today.isEmpty ? "–" : "\(Int(100 * today.filter(\.isComplete).count / max(1, today.count)))%").font(.subheadline.bold()).minimumScaleFactor(0.6).foregroundStyle(CompassStyle.gold)
                 }.frame(width: 68, height: 68).accessibilityHidden(true)
             }
             HStack {
@@ -350,7 +370,8 @@ private struct HomeScreen: View {
                 Button { addingTask = true } label: { Label("Add task", systemImage: "plus") }
             }.buttonStyle(.bordered)
         }
-        .padding(18).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 20))
+        .padding(18).background(LinearGradient(colors: [CompassStyle.gold.opacity(0.15), CompassStyle.panel], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(CompassStyle.gold.opacity(0.24), lineWidth: 1).allowsHitTesting(false))
     }
 
     private var shortcuts: some View {
@@ -388,9 +409,9 @@ private struct HomeScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 7) {
-                        Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
+                        Text(clock.formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
                             .font(.caption.weight(.medium)).tracking(2).foregroundStyle(CompassStyle.gold)
-                        Text(displayName.isEmpty ? greeting : String(greeting.dropLast()) + ", " + displayName).font(.system(size: 34, weight: .semibold, design: .rounded))
+                        Text(displayName.isEmpty ? greeting : String(greeting.dropLast()) + ", " + displayName).font(.largeTitle.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                         if !focus.isEmpty { Text(focus).foregroundStyle(CompassStyle.muted) }
                     }
                     ForEach(visibleModules) { item in
