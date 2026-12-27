@@ -212,8 +212,25 @@ final class CompassBackend: ObservableObject {
     }
 
     func ask(_ question: String, history: [[String: String]]) async throws -> String {
-        let reply: CompassChatReply = try await post("/chat", body: ["question": question, "history": history])
-        return reply.answer
+        let boundedHistory = Array(history.suffix(8)).map { entry in
+            ["role": entry["role"] ?? "user", "content": String((entry["content"] ?? "").prefix(2000))]
+        }.filter { $0["role"] == "user" || $0["role"] == "assistant" }
+        for attempt in 0..<3 {
+            try Task.checkCancellation()
+            do {
+                let reply: CompassChatReply = try await post("/chat", body: ["question": question, "history": boundedHistory])
+                guard !reply.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw NSError(domain: "CompassBackend", code: 502, userInfo: [NSLocalizedDescriptionKey: "AI returned an empty answer."])
+                }
+                return reply.answer
+            } catch {
+                let failure = error as NSError
+                let transient = failure.domain == NSURLErrorDomain && [NSURLErrorTimedOut, NSURLErrorNetworkConnectionLost, NSURLErrorCannotConnectToHost].contains(failure.code)
+                guard attempt < 2, transient else { throw error }
+                try await Task.sleep(nanoseconds: UInt64(attempt + 1) * 1_000_000_000)
+            }
+        }
+        throw URLError(.unknown)
     }
 
     func refreshFinance() async {
