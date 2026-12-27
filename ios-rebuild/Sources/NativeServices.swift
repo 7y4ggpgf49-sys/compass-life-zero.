@@ -211,7 +211,7 @@ final class CompassBackend: ObservableObject {
         }
     }
 
-    func ask(_ question: String, history: [[String: String]]) async throws -> String {
+    func ask(_ question: String, history: [[String: String]], freeRouting: Bool = false) async throws -> String {
         var boundedHistory: [[String: String]] = []
         for entry in history.suffix(8) {
             let role: String = entry["role"] ?? "user"
@@ -224,7 +224,12 @@ final class CompassBackend: ObservableObject {
         for attempt in 0..<3 {
             try Task.checkCancellation()
             do {
-                let reply: CompassChatReply = try await post("/chat", body: ["question": question, "history": boundedHistory])
+                var payload: [String: Any] = ["question": question, "history": boundedHistory]
+                if freeRouting {
+                    payload["freeFailover"] = true
+                    payload["confirm"] = "ALLOW FREE PROVIDER ROUTING"
+                }
+                let reply: CompassChatReply = try await post("/chat", body: payload)
                 guard !reply.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                     throw NSError(domain: "CompassBackend", code: 502, userInfo: [NSLocalizedDescriptionKey: "AI returned an empty answer."])
                 }
