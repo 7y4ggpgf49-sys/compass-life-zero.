@@ -71,6 +71,7 @@ struct HomeAgenda: View {
     @Environment(\.scenePhase) private var phase
     @State private var loading = false
     @State private var checked = false
+    @State private var expanded = false
     private var allowed: Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
     private func reload(_ request: Bool = false) async {
         guard !loading, allowed || request else { return }
@@ -83,18 +84,21 @@ struct HomeAgenda: View {
         HomePanel(title: "Upcoming events", icon: "calendar") {
             if allowed {
                 TimelineView(.everyMinute) { tick in
-                    let events = Array(calendar.events.filter { $0.endDate > tick.date }.prefix(3))
+                    let events = Array(calendar.events.filter { $0.endDate > tick.date }.prefix(expanded ? 10 : 3))
                     if events.isEmpty && checked { Text("No upcoming events in the next 30 days.").font(.subheadline) }
                     ForEach(events.indices, id: \.self) { index in
                         let event = events[index]
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(event.title ?? "Untitled event").font(.subheadline.bold()).lineLimit(2)
+                            Text((event.startDate <= tick.date && !event.isAllDay ? "Now · " : "") + (event.title ?? "Untitled event")).font(.subheadline.bold()).lineLimit(2)
                             Text(event.startDate.formatted(date: .abbreviated, time: event.isAllDay ? .omitted : .shortened) + (event.isAllDay ? " · All day" : ""))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }
-                NavigationLink("Open calendar") { NativeCalendarScreen() }
+                if calendar.events.filter({ $0.endDate > Date.now }).count > 3 {
+                    Button(expanded ? "Show fewer" : "Show up to 10") { expanded.toggle() }
+                }
+                NavigationLink("Open calendar", value: "calendar")
             } else {
                 Text(checked || EKEventStore.authorizationStatus(for: .event) == .denied ? "Allow full calendar access in iPhone Settings to show events." : "Show your next three calendar events here.").font(.subheadline)
             }
@@ -142,6 +146,7 @@ private final class HomeMotionFeed: ObservableObject {
 }
 
 struct HomeActivity: View {
+    @AppStorage("compass.home.stepGoal") private var goal = 8000
     @StateObject private var feed = HomeMotionFeed()
     @AppStorage("compass.home.motion") private var enabled = false
     @Environment(\.scenePhase) private var phase
@@ -153,7 +158,17 @@ struct HomeActivity: View {
         HomePanel(title: "Activity today", icon: "figure.walk") {
             if enabled {
                 if let steps = feed.steps {
-                    Text(steps.formatted() + " steps").font(.title2.bold()).monospacedDigit()
+                    HStack(spacing: 16) {
+                        ZStack {
+                            Circle().stroke(Color.gray.opacity(0.3), lineWidth: 6)
+                            Circle().trim(from: 0, to: min(1, CGFloat(steps) / CGFloat(max(1, goal))))
+                                .stroke(CompassStyle.gold, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                            Image(systemName: "figure.walk").foregroundStyle(CompassStyle.gold)
+                        }.frame(width: 54, height: 54).accessibilityHidden(true)
+                        Text(steps.formatted() + " steps").font(.title2.bold()).monospacedDigit()
+                    }
+                    Stepper("Goal · " + goal.formatted(), value: $goal, in: 500...50000, step: 500)
                     if let meters = feed.meters { LabeledContent("Miles", value: (meters / 1609.344).formatted(.number.precision(.fractionLength(2)))) }
                     if let floors = feed.flights { LabeledContent("Flights climbed", value: floors.formatted()) }
                 }
@@ -240,10 +255,10 @@ struct HomeFinance: View {
                 if backend.busy { ProgressView() }
                 else { Button("Refresh balances") { Task { await backend.refreshFinance() } } }
                 if !backend.homeFinanceStatus.isEmpty { Text(backend.homeFinanceStatus).font(.caption).foregroundStyle(.secondary) }
-                NavigationLink("Transactions and credit") { NativeFinanceScreen() }
+                NavigationLink("Transactions and credit", value: "finances")
             } else {
                 Text("Connect your Compass backend to view linked accounts.").font(.subheadline)
-                NavigationLink("Connection settings") { NativeBackendSettingsScreen() }
+                NavigationLink("Connection settings", value: "backend")
             }
         }.onDisappear { revealed = false }
     }
@@ -292,7 +307,7 @@ struct HomeAdvice: View {
                         Button("Send counts") { Task { await suggest() } }
                         Button("Cancel", role: .cancel) {}
                     } message: { Text(summary) }
-            } else { NavigationLink("Connect AI") { NativeBackendSettingsScreen() } }
+            } else { NavigationLink("Connect AI", value: "backend") }
         }.onChange(of: summary) { _, _ in answer = ""; failed = false }
     }
 }
