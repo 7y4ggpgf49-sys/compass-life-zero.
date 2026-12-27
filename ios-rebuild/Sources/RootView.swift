@@ -25,6 +25,8 @@ struct RootView: View {
                 unlockView
             }
         }
+        .preferredColorScheme(.dark)
+        .tint(CompassStyle.gold)
         .environmentObject(backend)
         .environmentObject(voice)
         .environmentObject(watch)
@@ -569,12 +571,26 @@ private struct CompassSafePreview: View {
                     Image(systemName: symbol).font(.system(size: 52, weight: .ultraLight))
                         .foregroundStyle(CompassStyle.gold).frame(maxWidth: .infinity).padding(24)
                 }
+                if ["Home", "Goals", "Agents", "Health", "Finances"].contains(page) {
+                    HStack(alignment: .bottom, spacing: 8) {
+                        ForEach(0..<7) { index in
+                            RoundedRectangle(cornerRadius: 5)
+                                .fill(CompassStyle.gold.opacity(0.35 + Double(index) * 0.09))
+                                .frame(height: CGFloat([24, 40, 32, 58, 46, 68, 80][index]))
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(16)
+                    .background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 20))
+                    .accessibilityLabel("Illustrative chart, sample data")
+                }
                 ForEach(rows, id: \.self) { row in
                     HStack {
                         Text(row).font(.headline)
                         Spacer()
                         Image(systemName: "chevron.right").foregroundStyle(CompassStyle.muted)
                     }.padding(18).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(CompassStyle.gold.opacity(0.16), lineWidth: 1))
                 }
                 Text("Sample interface. No personal data or actions.").font(.caption).foregroundStyle(CompassStyle.muted)
             }.padding(20)
