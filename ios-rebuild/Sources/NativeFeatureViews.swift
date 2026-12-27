@@ -137,13 +137,22 @@ struct AssistantScreen: View {
             var outbound = question
             if includeMemory {
                 let words = Set(question.lowercased().split { !$0.isLetter && !$0.isNumber }.filter { $0.count > 2 }.map(String.init))
-                let ranked = memories.enumerated().map { entry in
-                    let tokens = Set((entry.element.title + " " + entry.element.content).lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
-                    return (index: entry.offset, score: words.intersection(tokens).count, memory: entry.element)
-                }.sorted { a, b in
-                    a.score == b.score ? a.index < b.index : a.score > b.score
+                var scores: [(index: Int, score: Int)] = []
+                for (index, memory) in memories.enumerated() {
+                    let combined = memory.title + " " + memory.content
+                    let tokens = Set(combined.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
+                    scores.append((index: index, score: words.intersection(tokens).count))
                 }
-                let context = ranked.prefix(5).map { "\($0.memory.title): \($0.memory.content)" }.joined(separator: "\n")
+                scores.sort {
+                    if $0.score == $1.score { return $0.index < $1.index }
+                    return $0.score > $1.score
+                }
+                var entries: [String] = []
+                for entry in scores.prefix(5) {
+                    let memory = memories[entry.index]
+                    entries.append(memory.title + ": " + memory.content)
+                }
+                let context = entries.joined(separator: "\n")
                 if !context.isEmpty {
                     let prefix = "\n\nUser-approved saved memory for this request:\n"
                     outbound = question + prefix + String(context.prefix(max(0, 1900 - question.count - prefix.count)))
