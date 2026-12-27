@@ -227,16 +227,20 @@ struct AssistantScreen: View {
             var outbound = question
             if includeMemory {
                 let queryTokens = MemoryRelevance.tokens(question)
-                let ranked = memories.enumerated().map { index, memory in
-                    (index: index, score: MemoryRelevance.score(queryTokens, memory.title, memory.content))
-                }.filter { $0.score > 0 }.sorted {
-                    $0.score == $1.score ? $0.index < $1.index : $0.score > $1.score
+                var ranked: [(index: Int, score: Int)] = []
+                for (index, memory) in memories.enumerated() {
+                    let score: Int = MemoryRelevance.score(queryTokens, memory.title, memory.content)
+                    if score > 0 { ranked.append((index: index, score: score)) }
+                }
+                ranked.sort { left, right in
+                    if left.score == right.score { return left.index < right.index }
+                    return left.score > right.score
                 }
                 var entries: [String] = []
                 var seen = Set<String>()
                 for entry in ranked {
                     let memory = memories[entry.index]
-                    let key = memory.content.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+                    let key = memory.content.lowercased().trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
                     guard seen.insert(key).inserted else { continue }
                     entries.append(memory.title + ": " + memory.content)
                     if entries.count == 5 { break }
