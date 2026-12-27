@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 import EventKit
 import UserNotifications
 import SwiftData
@@ -156,6 +157,11 @@ struct AssistantScreen: View {
             .padding(13)
             .foregroundStyle(.white)
             .background(assistant ? NativeFeatureStyle.panel : Color(red: 0.20, green: 0.17, blue: 0.11), in: RoundedRectangle(cornerRadius: 16))
+            .overlay {
+                if assistant {
+                    CompassParticleBorder().allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             .frame(maxWidth: 310, alignment: assistant ? .leading : .trailing)
     }
 
@@ -280,6 +286,9 @@ struct MoreScreen: View {
     var body: some View {
         NavigationStack {
             List {
+                Section("Orbital workspace") {
+                    CompassOrbitalTools()
+                }
                 Section("Workspace") {
                     NavigationLink { DailyBook() } label: { Label("Daily log",systemImage:"chart.bar") }
                     NavigationLink { NativeStudio() } label: { Label("Studio",systemImage:"doc.text.viewfinder") }
@@ -295,7 +304,7 @@ struct MoreScreen: View {
                     NavigationLink { GoalsScreen() } label: { Label("Goals", systemImage: "scope") }
                     NavigationLink { NativeCalendarScreen() } label: { Label("Calendar", systemImage: "calendar") }
                     NavigationLink { NativeReminderScreen() } label: { Label("Reminders", systemImage: "bell.badge") }
-                    NavigationLink { NativeMemoryScreen() } label: { Label("Memory", systemImage: "brain") }
+                    NavigationLink { CompassMemoryConstellation() } label: { Label("Memory", systemImage: "brain") }
                     NavigationLink { NativeVaultSettingsScreen() } label: { Label("Encrypted sync", systemImage: "lock.shield") }
                 }
                 Section("Connected services") {
@@ -425,6 +434,22 @@ struct NativeHealthScreen: View {
 
     var body: some View {
         List {
+            Section("Biometric intelligence") {
+                if let steps = health.steps {
+                    Gauge(value: max(0, min(steps, 10000)), in: 0...10000) {
+                        Text("Steps")
+                    } currentValueLabel: { Text(Int(steps).formatted()) }
+                    .tint(NativeFeatureStyle.gold)
+                    Text("Reference target: 10,000 steps").font(.caption)
+                }
+                if let minutes = health.exerciseMinutes {
+                    Gauge(value: max(0, min(minutes, 30)), in: 0...30) {
+                        Text("Exercise")
+                    } currentValueLabel: { Text("\(Int(minutes)) min") }
+                    .tint(NativeFeatureStyle.gold)
+                    Text("Reference target: 30 minutes").font(.caption)
+                }
+            }
             Section("Apple Health") {
                 Text(health.message).font(.caption).foregroundStyle(NativeFeatureStyle.muted)
                 Button("Request read-only access") { Task { await health.requestAndLoad() } }
@@ -452,6 +477,19 @@ struct NativeFinanceScreen: View {
 
     var body: some View {
         List {
+            Section("Balance overview") {
+                ForEach(Array(Set(backend.accounts.compactMap { $0.current == nil ? nil : ($0.currency ?? "USD") })).sorted(), id: \.self) { currency in
+                    Chart {
+                        ForEach(backend.accounts.filter { ($0.currency ?? "USD") == currency }) { account in
+                            if let balance = account.current {
+                                BarMark(x: .value("Balance", balance), y: .value("Account", account.name))
+                                    .foregroundStyle(NativeFeatureStyle.gold)
+                            }
+                        }
+                    }.frame(minHeight: 120).accessibilityLabel("Account balances in " + currency)
+                }
+                if backend.accounts.isEmpty { Text("Connect accounts to see balances.") }
+            }
             Section("Connected accounts") {
                 if backend.accounts.isEmpty {
                     ContentUnavailableView("No bank accounts loaded", systemImage: "building.columns", description: Text("Connect an account through an enabled bank provider first."))
@@ -677,6 +715,9 @@ private struct NativePublicReasoningScreen: View {
             if busy { ProgressView() }
             if let report {
                 Section(report.complete ? "Workflow completed" : "Workflow incomplete") {
+                    ProgressView(value: Double(report.steps.filter { $0.status == "completed" }.count), total: Double(max(1, report.steps.count)))
+                        .tint(NativeFeatureStyle.gold)
+
                     ForEach(report.steps) { step in
                         VStack(alignment: .leading) {
                             Text(step.role.capitalized + ": " + step.status).font(.headline)
@@ -731,5 +772,72 @@ private enum MemoryRelevance {
         let titleTokens = tokens(title)
         let bodyTokens = tokens(content)
         return query.intersection(titleTokens).count * 3 + query.intersection(bodyTokens).count
+    }
+}
+
+private struct CompassParticleBorder: View {
+    var body: some View {
+        Canvas { context, size in
+            let w = max(1, size.width - 12)
+            let h = max(1, size.height - 12)
+            let perimeter = 2 * (w + h)
+            for i in 0..<90 {
+                let p = CGFloat(i) / 90 * perimeter
+                let x: CGFloat
+                let y: CGFloat
+                if p < w { x = p; y = 0 }
+                else if p < w + h { x = w; y = p - w }
+                else if p < 2*w + h { x = 2*w+h-p; y = h }
+                else { x = 0; y = perimeter-p }
+                let d: CGFloat = i % 3 == 0 ? 2 : 1
+                context.fill(Path(ellipseIn: CGRect(x: x+6, y: y+6, width: d, height: d)), with: .color(NativeFeatureStyle.gold.opacity(0.4)))
+            }
+        }
+    }
+}
+
+private struct CompassMemoryConstellation: View {
+    @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var memories: [CompassMemory]
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                Text("Memory constellation").font(.title2.weight(.light))
+                Text("\(memories.count) saved memories").foregroundStyle(NativeFeatureStyle.gold)
+                Canvas { context, size in
+                    let center = CGPoint(x: size.width/2, y: size.height/2)
+                    for i in 0..<min(memories.count, 60) {
+                        let a = Double(i) * 2.399963
+                        let r = sqrt(Double(i+1)/60) * Double(min(size.width,size.height)) * 0.44
+                        let p = CGPoint(x: center.x+CGFloat(cos(a)*r), y: center.y+CGFloat(sin(a)*r))
+                        var line = Path(); line.move(to: center); line.addLine(to: p)
+                        context.stroke(line, with: .color(NativeFeatureStyle.gold.opacity(0.15)), lineWidth: 0.5)
+                        context.fill(Path(ellipseIn: CGRect(x:p.x-3,y:p.y-3,width:6,height:6)), with: .color(NativeFeatureStyle.gold))
+                    }
+                }.frame(height: 220).accessibilityHidden(true)
+                NavigationLink("Manage saved memories") { NativeMemoryScreen() }.buttonStyle(.bordered)
+                ForEach(memories.prefix(12)) { memory in
+                    VStack(alignment: .leading) {
+                        Text(memory.title).font(.headline)
+                        Text(memory.updatedAt, style: .date).font(.caption).foregroundStyle(.secondary)
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding().background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+                }
+            }.padding()
+        }.background(Color.black).navigationTitle("Memory")
+    }
+}
+
+private struct CompassOrbitalTools: View {
+    var body: some View {
+        VStack(spacing: 18) {
+            NavigationLink { NativePublicReasoningScreen() } label: { Label("Agents", systemImage: "brain") }
+            HStack {
+                NavigationLink { NativeStudio() } label: { Label("Studio", systemImage: "doc.text") }
+                Spacer()
+                Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(NativeFeatureStyle.gold).accessibilityHidden(true)
+                Spacer()
+                NavigationLink { CompassMemoryConstellation() } label: { Label("Memory", systemImage: "circle.hexagongrid") }
+            }
+            NavigationLink { NativeFinanceScreen() } label: { Label("Finances", systemImage: "chart.bar") }
+        }.buttonStyle(.plain).padding(.vertical, 12)
     }
 }
