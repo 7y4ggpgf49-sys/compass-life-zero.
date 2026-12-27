@@ -7,6 +7,7 @@ struct SourceCitation: View {
             Text(verbatim: source.title)
             if source.url.scheme == "https", source.url.host != nil, source.url.user == nil, source.url.password == nil {
                 Link(destination: source.url) { Text(verbatim: source.url.absoluteString).font(.caption) }
+                NavigationLink("Review evidence") { EvidenceEditor(source: source) }
             } else { Text("Unsupported source URL").font(.caption) }
         }
     }
@@ -39,6 +40,21 @@ struct ResearchMonitor: View {
     @State private var status = ""
     @State private var busy = false
     @State private var action: Action?
+    @State private var filter = ""
+    @State private var mode = "All"
+    private var visibleJobs: [MonitorJob] {
+        jobs.filter { job in
+            let matches = filter.isEmpty || job.question.localizedCaseInsensitiveContains(filter) ||
+                job.runs.contains { $0.answer.localizedCaseInsensitiveContains(filter) ||
+                    $0.sources.contains { $0.title.localizedCaseInsensitiveContains(filter) } }
+            if mode == "Failed" { return matches && (job.status == "failed" || job.runs.last?.ok == false) }
+            if mode == "Changed" {
+                guard let delta = job.runs.last?.changes, !delta.baseline else { return false }
+                return matches && (!delta.added.isEmpty || !delta.changed.isEmpty || !delta.absent.isEmpty)
+            }
+            return matches
+        }
+    }
     private struct Action: Identifiable {
         let id = UUID()
         let route, label, target: String
@@ -48,6 +64,7 @@ struct ResearchMonitor: View {
 
     var body: some View {
         Form {
+            NavigationLink("Evidence notebook and cited reports") { EvidenceDesk() }
             Section {
                 TextField("Public topic", text: $topic)
                 Picker("Frequency", selection: $cadence) {
@@ -65,9 +82,23 @@ struct ResearchMonitor: View {
                 if busy { ProgressView() }
                 if !status.isEmpty { Text(status) }
             }
-            ForEach(jobs) { job in
+            if !jobs.isEmpty {
+                Section("Monitor history") {
+                    TextField("Topic, answer or title", text: $filter)
+                    Picker("Latest run", selection: $mode) {
+                        ForEach(["All", "Failed", "Changed"], id: \.self) { Text($0) }
+                    }.pickerStyle(.segmented)
+                }
+            }
+            ForEach(visibleJobs) { job in
                 Section(job.question) {
                     Text(job.status.capitalized + " • " + job.repeat + " • " + job.due).font(.caption)
+                    Button("Copy settings into schedule form") {
+                        topic = job.question
+                        cadence = job.repeat
+                        due = Date().addingTimeInterval(3600)
+                        status = "Copied settings. Review the new time above before scheduling."
+                    }
                     ForEach(job.runs.reversed(), id: \.at) { run in
                         DisclosureGroup(run.at + (run.ok ? "" : " • failed")) {
                             Text(verbatim: run.answer).textSelection(.enabled)
@@ -82,6 +113,7 @@ struct ResearchMonitor: View {
                             }
                             ForEach(run.sources) { item in
                                 SourceCitation(source: item)
+                                if run.changes?.changed.contains(item.id) == true { Text("Title changed").font(.caption) }
                                 if run.changes?.added.contains(item.id) == true { Text("New in results").font(.caption) }
                             }
                             if run.ok {

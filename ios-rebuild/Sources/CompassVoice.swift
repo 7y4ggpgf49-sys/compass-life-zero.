@@ -177,7 +177,8 @@ final class CompassVoice: NSObject, ObservableObject {
         request.shouldReportPartialResults = true
         self.request = request
         self.engine = engine
-        endpoint = VoiceEndpoint()
+        let delay = UserDefaults.standard.object(forKey:"compass.friday.pause") as? Double
+        endpoint = VoiceEndpoint(silence:delay ?? 1.5)
         levels = Array(repeating: 0, count: 24)
         start = ProcessInfo.processInfo.systemUptime
         input.installTap(onBus: 0, bufferSize: 2048, format: format) { @Sendable [weak self] buffer, _ in

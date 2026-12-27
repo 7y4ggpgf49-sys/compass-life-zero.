@@ -7,7 +7,7 @@ private struct GoogleAccess: Decodable {
     let writeConfigured, sendConfigured: Bool?
 }
 
-private struct GoogleAgenda: Decodable {
+struct GoogleAgenda: Decodable {
     struct Appointment: Identifiable, Decodable {
         let id, title, start, end: String
         static func parse(_ value: String) -> Date? {
@@ -53,6 +53,7 @@ struct GoogleDesk: View {
                 Button("Verify Google Calendar access") { Task { await verify(mailbox: false) } }
                 if calendar?.authorized == true {
                     Label("Calendar read access verified", systemImage: "checkmark.shield")
+                    NavigationLink("Compare Apple and Google calendars") { CombinedPlanner() }
                     if calendar?.writeConfigured == true {
                         NavigationLink("Review a new Google event") { GoogleEventEditor() }
                     }

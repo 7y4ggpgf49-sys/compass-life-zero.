@@ -87,8 +87,37 @@ struct ActionPlan: Equatable {
         let day = cal.startOfDay(for:now)
         let end = cal.date(byAdding:.day,value:7,to:day) ?? now
         switch input {
+        case "show my habits","what habits are left","what habits are left today","habit review":
+            let habits = try db.fetch(FetchDescriptor<DailyHabit>())
+            let today = DailyHabit.key(now)
+            let remaining = habits.filter { !$0.days.contains(today) }
+            if habits.isEmpty { return "Create a habit in Progress first." }
+            return remaining.isEmpty ? "All habits checked in today." : "Still open today: " + remaining.map(\.title).joined(separator:", ")
+        case "what should i do next","next task","what is my next task","what's my next task","show blocked tasks","what tasks are blocked":
+            let tasks = try db.fetch(FetchDescriptor<CompassTask>(sortBy:[SortDescriptor(\CompassTask.dueDate)]))
+            let plans = try db.fetch(FetchDescriptor<TaskPlan>())
+            let blocked = input.contains("blocked")
+            let priorities = Dictionary(plans.map { ($0.taskID,$0.priority) },uniquingKeysWith:{ first,_ in first })
+            let links = Dictionary(plans.map { ($0.taskID,$0.requirements) },uniquingKeysWith:{ first,_ in first })
+            let complete = Set(tasks.filter(\.isComplete).map(\.id))
+            var reasons = [String]()
+            var next: CompassTask?
+            for task in tasks where !task.isComplete {
+                let needed = try TaskDependencies.ancestors(of:task.id,links:links).subtracting(complete)
+                if !needed.isEmpty {
+                    if blocked {
+                        let names = tasks.filter { needed.contains($0.id) }.map(\.title)
+                        reasons.append(task.title + " needs " + names.joined(separator:", ") + (names.count < needed.count ? " (missing prerequisite)" : ""))
+                    }
+                } else if let current = next {
+                    if (priorities[task.id] ?? 1) > (priorities[current.id] ?? 1) { next = task }
+                } else { next = task }
+            }
+            if blocked { return reasons.isEmpty ? "No tasks are blocked." : reasons.joined(separator:"\n") }
+            guard let next else { return "No open tasks are ready." }
+            return "By priority then deadline, \(next.title) is next. Due \(next.dueDate.formatted())."
         case "what can you do","voice commands","help":
-            return "Try add a task, mark a task done, remind me, schedule an event, log water, record income, review my day, show bills, or make a plan to reach a goal. Calendar and reminder writes need confirmation."
+            return "Try add a task, mark a task done, remind me, schedule an event, log water, record income, review my day, next task, show blocked tasks, prioritize task, complete goal, show my habits, log habit, show bills, or make a plan to reach a goal. Calendar and reminder writes need confirmation."
         case "show bills","what bills are due","upcoming bills","my bills","what bills are coming up":
             let bills = try db.fetch(FetchDescriptor<CompassBill>(predicate:#Predicate { !$0.paid && $0.due < end },sortBy:[SortDescriptor(\CompassBill.due)]))
             return bills.isEmpty ? "No open bills recorded through the next seven days." :

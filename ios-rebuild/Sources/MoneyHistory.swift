@@ -4,9 +4,7 @@ import Charts
 
 struct MoneyHistory: View {
     @Environment(\.modelContext) private var db
-    @Query(filter: #Predicate<DailyRecord> {
-        $0.category == "Net worth" || $0.category == "Category limit" || $0.category == "Expense"
-    }, sort: \DailyRecord.created) private var rows: [DailyRecord]
+    @Query(sort: \DailyRecord.created) private var rows: [DailyRecord]
     @State private var phrase = ""
     @State private var cap = ""
     @State private var assets = ""

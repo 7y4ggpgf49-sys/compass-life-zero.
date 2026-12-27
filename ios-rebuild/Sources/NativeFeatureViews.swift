@@ -38,6 +38,8 @@ struct AssistantScreen: View {
     @State private var previewError: String?
     @State private var preferencesOpen = false
     @State private var immersive = false
+    @AppStorage("compass.friday.pause") private var silence = 1.5
+    @AppStorage("compass.friday.review") private var reviewDictation = false
     @State private var allowOnlineSpeech = false
     @FocusState private var composerFocused: Bool
     @StateObject private var actions = FridayActions()
@@ -99,7 +101,16 @@ struct AssistantScreen: View {
                     Text(voice.partial.isEmpty ? (wakeWord ? "Listening for “Friday”…" : "Listening…") : voice.partial)
                         .lineLimit(3).font(.callout)
                 } else if voice.speaking {
-                    Text("Friday is speaking").font(.caption)
+                    Button("Interrupt and speak") {
+                        let previous = voiceSession
+                        previous?.cancel()
+                        voice.stop()
+                        Task {
+                            await previous?.value
+                            guard voicePhase == .active, voiceSession == nil, !working else { return }
+                            voiceSession = Task { await dictate() }
+                        }
+                    }.font(.caption)
                 }
                 if actions.waiting && !working && voiceSession == nil {
                     HStack {
@@ -176,6 +187,8 @@ struct AssistantScreen: View {
                     }.disabled(working || voiceSession != nil)
                     Toggle("Share last eight AI messages for context", isOn: $shareHistory)
                         .disabled(working || voiceSession != nil)
+                    Button("Read last reply aloud") { readLastReply() }
+                        .disabled(working || voiceSession != nil || !lines.contains { $0.role == "assistant" })
                     NavigationLink("Saved chats") { ConversationArchive() }
                     Button("Save chat on this device") {
                         let transcript = lines.map { $0.role + " · " + $0.text }.joined(separator: "\n\n")
@@ -252,13 +265,20 @@ struct AssistantScreen: View {
                             hasCheckpoint = false
                         }
                     Text("Applies to future chats too. Saved chats are included in exported recovery files.").font(.caption)
-                    Text("Includes the current conversation when the next turn finishes. Saved chats are also included in manual encrypted recovery files.").font(.caption)
+
                     NavigationLink("Private AI connection") { NativeBackendSettingsScreen() }
                 } footer: {
                     Text("Calendar and task answers stay out of AI history. With local commands off, other questions go to your configured backend.")
                 }
                 Section {
-                    Toggle("Listen again after replies", isOn: $handsFree)
+                    Toggle("Review dictation before sending", isOn: $reviewDictation)
+                    Picker("End speech after silence",selection:$silence) {
+                        Text("1 second").tag(1.0)
+                        Text("1.5 seconds").tag(1.5)
+                        Text("2.5 seconds").tag(2.5)
+                        Text("4 seconds").tag(4.0)
+                    }
+                    Toggle("Listen again after replies", isOn: $handsFree).disabled(reviewDictation)
                     Toggle("Require “Friday” before commands", isOn: $wakeWord)
                     Toggle("Allow Apple online dictation when connected", isOn: $allowOnlineSpeech)
                         .disabled(localOnly)
@@ -440,6 +460,17 @@ struct AssistantScreen: View {
         }
     }
 
+    private func readLastReply() {
+        guard let reply = lines.last(where: { $0.role == "assistant" }) else { return }
+        composerFocused = false
+        voiceSession = Task {
+            defer { voiceSession = nil }
+            do { try await voice.speak(reply.text) }
+            catch is CancellationError { }
+            catch { errorMessage = error.localizedDescription }
+        }
+    }
+
     private func stopVoice() {
         actions.cancel()
         voiceSession?.cancel()
@@ -467,6 +498,11 @@ struct AssistantScreen: View {
                     return
                 }
                 if command.isEmpty && !handsFree { errorMessage = "Say Friday followed by your request."; return }
+                if reviewDictation && !command.isEmpty {
+                    draft = draft.isEmpty ? command : draft + " " + command
+                    composerFocused = true
+                    return
+                }
                 if !command.isEmpty { await send(command, speakResponse: true) }
             } while (handsFree || actions.waiting) && errorMessage == nil
         } catch is CancellationError {

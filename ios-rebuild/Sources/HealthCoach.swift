@@ -37,6 +37,8 @@ struct HealthCoach: View {
             }
             Section("Trends") { trends }
             Section("Coaching and planning") {
+                NavigationLink("Sport sessions and splits") { SportCoach() }
+                NavigationLink("Guided programs") { GuidedPractice() }
                 NavigationLink("Import Apple Health XML") { HealthXMLImport() }
                 NavigationLink("Meal planning and nutrition") { MealPlanner() }
                 NavigationLink("Adaptive workouts and strength") { TrainingReview() }

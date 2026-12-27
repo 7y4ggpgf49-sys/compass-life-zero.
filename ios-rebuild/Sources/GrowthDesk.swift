@@ -24,6 +24,7 @@ struct GrowthDesk: View {
                     Text("\(completed) tasks • \(days) habit days").foregroundStyle(.secondary)
                 }.font(.caption)
             }.padding(.vertical, 14).listRowBackground(GoldTerrain().opacity(0.37))
+            NavigationLink("Guided programs") { GuidedPractice() }
             Section("Skill tree") {
                 Text("Each completed task earns 25 XP. Each habit check-in earns 10 XP and advances its branch. Ten check-ins unlock a branch level.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -151,6 +152,7 @@ struct PracticeDesk: View {
     var body: some View {
         Form {
             if !status.isEmpty { Text(status) }
+            NavigationLink("Practice lab and deck transfer") { PracticeLab() }
             Section("Spaced recall") {
                 let due = cards.filter { $0.due <= Date() }
                 Text("\(due.count) due · \(cards.count) cards · \(cards.reduce(0) { $0 + $1.attempts }) reviews").font(.caption)

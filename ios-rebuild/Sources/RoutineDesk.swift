@@ -148,9 +148,15 @@ struct RoutineDesk: View {
                 if save() { title = ""; steps = ""; requiredTask = nil; requiredLog = nil }
             }
         } message: {
-            let task = tasks.first { $0.id == requiredTask }?.title ?? "None"
-            Text(items.joined(separator:" → ") + "\nCompleted task • " + task + "\nToday’s log • " + (requiredLog ?? "None"))
+            Text(reviewText)
         }
+    }
+
+    private var reviewText: String {
+        let name: String = tasks.first(where: { $0.id == requiredTask })?.title ?? "None"
+        let log: String = requiredLog ?? "None"
+        let ordered = items.joined(separator: " → ")
+        return "\(ordered)\nCompleted task • \(name)\nToday’s log • \(log)"
     }
     @discardableResult private func save() -> Bool {
         do { try db.save() } catch { db.rollback(); message = error.localizedDescription; return false }

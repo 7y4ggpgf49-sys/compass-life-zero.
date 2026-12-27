@@ -4,6 +4,9 @@ import Foundation
 enum SpokenAction: Equatable {
     case task(String, Date)
     case finish(String)
+    case checkIn(String)
+    case prioritize(String)
+    case finishGoal(String)
     case record(String,Int,String)
     case move(String,Date)
     case reminder(String, Date)
@@ -24,6 +27,18 @@ enum SpokenAction: Equatable {
             s.range(of: pattern, options:[.regularExpression,.caseInsensitive])
         }
         let trim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn:",:"))
+        let changes: [(String, (String) -> SpokenAction)] = [
+            (#"^(?:check in for|log|complete) (?:my )?habit "#, Self.checkIn),
+            (#"^(?:prioritize|prioritise) (?:my |the )?task "#, Self.prioritize),
+            (#"^(?:finish|complete) (?:my )?goal "#, Self.finishGoal)
+        ]
+        for (pattern,action) in changes {
+            if let prefix = match(pattern,text) {
+                let name = String(text[prefix.upperBound...]).trimmingCharacters(in:trim)
+                guard !name.isEmpty else { return .clarify("Which one? Include its exact name.") }
+                return action(name)
+            }
+        }
         if let start = match(#"^(?:move|reschedule|postpone) (?:my |the )?task "#, text) {
             let rest = String(text[start.upperBound...])
             guard let split = rest.range(of:" to ",options:[.caseInsensitive,.backwards]),

@@ -48,3 +48,6 @@ let ancestors = try TaskDependencies.ancestors(of:nodeA,links:graph)
 precondition(ancestors == Set([nodeB,nodeC,nodeD]))
 graph[nodeD] = [nodeA]
 precondition((try? TaskDependencies.ancestors(of:nodeA,links:graph)) == nil)
+precondition(spoken("Friday, complete goal Read more") == .finishGoal("Read more"))
+precondition(spoken("Check in for habit Walk") == .checkIn("Walk"))
+precondition(spoken("Prioritize my task Book tickets") == .prioritize("Book tickets"))

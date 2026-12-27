@@ -56,6 +56,36 @@ import Foundation
         }
         try Task.checkCancellation()
         switch command {
+        case .checkIn(let name):
+            let habits = try db.fetch(FetchDescriptor<DailyHabit>()).filter { $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame }
+            guard habits.count == 1, let habit = habits.first else { return "Use the exact name of one habit in Progress." }
+            let key = DailyHabit.key(.now)
+            guard !habit.days.contains(key) else { return "Already checked in for \(habit.title) today." }
+            guard confirmed else { return review("Check in for \(habit.title) today?",id:habit.id) }
+            guard previous?.taskID == habit.id else { return "That habit changed. Ask again." }
+            habit.days.append(key)
+            try db.save()
+            return "Checked in for \(habit.title). Your streak is \(habit.streak()) days."
+        case .finishGoal(let name):
+            let goals = try db.fetch(FetchDescriptor<CompassGoal>()).filter { !$0.isComplete && $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame }
+            guard goals.count == 1, let goal = goals.first else { return "Use the exact name of one open goal." }
+            guard confirmed else { return review("Complete \(goal.title) without changing linked tasks?",id:goal.id) }
+            guard previous?.taskID == goal.id else { return "That goal changed. Ask again." }
+            goal.isComplete = true
+            goal.updatedAt = .now
+            try db.save()
+            return "Completed your goal \(goal.title)."
+        case .prioritize(let name):
+            let tasks = try db.fetch(FetchDescriptor<CompassTask>()).filter { !$0.isComplete && $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame }
+            guard tasks.count == 1, let task = tasks.first else { return "Use the exact name of one open task." }
+            guard confirmed else { return review("Make \(task.title) high priority?",id:task.id) }
+            guard previous?.taskID == task.id else { return "That task changed. Ask again." }
+            let existing = try db.fetch(FetchDescriptor<TaskPlan>()).first { $0.taskID == task.id }
+            let settings = existing ?? TaskPlan(taskID:task.id)
+            if existing == nil { db.insert(settings) }
+            settings.priority = 2
+            try db.save()
+            return "Set \(task.title) to high priority."
         case .record(let label,let amount,let note):
             let money = label == "Income" || label == "Expense"
             let value = money ? (Decimal(amount)/100).formatted(.currency(code:"USD")) : String(amount)

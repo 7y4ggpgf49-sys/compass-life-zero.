@@ -16,6 +16,10 @@ enum VoiceEndpointTest {
         var noise = VoiceEndpoint()
         noise.observe(at: 45, level: 1, changed: false)
         precondition(noise.action(at: 45, hasWords: true) == .endAudio)
-        print("Seven voice endpoint checks passed")
+        var patient = VoiceEndpoint(silence: 4)
+        patient.observe(at: 1, level: 0, changed: true)
+        precondition(patient.action(at: 4, hasWords: true) == .wait)
+        precondition(patient.action(at: 5, hasWords: true) == .endAudio)
+        print("Nine voice endpoint checks passed")
     }
 }
