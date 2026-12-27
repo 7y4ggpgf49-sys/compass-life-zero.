@@ -13,6 +13,35 @@ struct AssistantScreen: View {
     @EnvironmentObject private var voice: CompassVoice
     @Environment(\.modelContext) private var db
     @State private var localOnly = true
+    @AppStorage("compass.model6") private var automatic = true
+    @State private var allowPrivate = false
+    @State private var autoSchedule = false
+    @State private var assistantVisible = false
+    @State private var voiceFailures = 0
+    private func stopConversation() {
+        handsFree = false
+        activeRequest = UUID()
+        voice.stopPrivate()
+        voice.stopListening()
+        voice.stopSpeaking()
+        voice.releaseIfIdle()
+    }
+    private var deviceAI: Bool { CompassIntelligence.available && (localOnly || automatic) }
+    private var modeLabel: String {
+        if localOnly { return deviceAI ? "On-device AI" : "Local commands" }
+        return automatic ? "Automatic AI" : "Backend AI"
+    }
+    private var voiceTools: some View {
+        HStack {
+            Button { typing = false; handsFree.toggle() } label: {
+                Label(handsFree ? "End hands-free" : "Hands-free", systemImage: handsFree ? "stop.fill" : "waveform")
+            }.disabled(voice.privateActive || (working && !handsFree))
+            Spacer()
+            Button { connectedStatus = true } label: {
+                Label(modeLabel, systemImage: "slider.horizontal.3")
+            }.disabled(working || voice.privateActive)
+        }.font(.subheadline).buttonStyle(.bordered).padding(.horizontal)
+    }
     @State private var draft = ""
     @StateObject private var journal = CompassJournal()
     private var lines: [ChatLine] { journal.saved.lines }
@@ -49,6 +78,9 @@ struct AssistantScreen: View {
     }
     private var actions: some View {
         Menu {
+            if CompassIntelligence.available {
+                Button("Private voice · 5 minutes") { allowPrivate = true }
+            }
             Button("Start a plan") { draft = "Plan: "; typing = true }
             if journal.saved.plan != nil { Button("Review saved plan") { reviewing = true } }
             Menu("Open page") {
@@ -57,19 +89,27 @@ struct AssistantScreen: View {
             Button("Chat settings") { connectedStatus = true }
             Button("Clear conversation", role: .destructive) { erase = true }
         } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("Assistant actions")
-        .disabled(working || voice.listening)
+        .disabled(working || voice.listening || voice.privateActive)
     }
     private var chatSettings: some View {
         NavigationStack {
             Form {
                 Section("Assistant") {
-                    Toggle("Local commands only", isOn: $localOnly)
+                    Toggle("Keep chat on iPhone", isOn: $localOnly)
                         .onChange(of: localOnly) { _, _ in includeMemory = false; allowFreeFallback = false; rememberHistory = false }
                     Toggle("Allow free routing and question-only backup", isOn: $allowFreeFallback).disabled(localOnly)
-                    Toggle("Include relevant memories", isOn: $includeMemory).disabled(localOnly)
+                    Toggle("Include relevant memories and preferences", isOn: $includeMemory)
                     Toggle("Include previous sessions", isOn: $rememberHistory).disabled(localOnly)
                     Text("Up to 300 messages stay on this device. Online requests use the last eight online messages from this session unless previous sessions are enabled. Local commands stay private.").font(.caption)
                 }
+                Section("Intelligence") {
+                    LabeledContent("iPhone AI", value: CompassIntelligence.available ? "Available" : "Unavailable")
+                    Toggle("Choose model automatically", isOn: $automatic).disabled(localOnly)
+                    Text("Automatic tries the iPhone model for short everyday questions. Other requests use your backend only when online chat is enabled.").font(.caption)
+                    Toggle("Save explicit task lists automatically", isOn: $autoSchedule)
+                    Text("For typed Plan lists with two or more steps, skip review and schedule every 30 minutes. AI drafts always require review.").font(.caption)
+                }
+                CompassVoicePanel()
                 Section("Connection") {
                     Text(backend.connectionMessage)
                     Button("Test backend") { Task { await backend.refreshStatus() } }.disabled(!backend.isConfigured)
@@ -80,7 +120,8 @@ struct AssistantScreen: View {
                     Text("Plan: start a photography business")
                     Text("Complete task edit photos")
                     Text("Move task to tomorrow send invoice")
-                    Text("Correct memory: schedule = evenings")
+                    Text("Remember my workout time is 8 PM")
+                    Text("Update my workout time is 7 PM")
                     Text("Open finances")
                 }
             }.navigationTitle("Chat settings").navigationBarTitleDisplayMode(.inline)
@@ -110,7 +151,7 @@ struct AssistantScreen: View {
             if !routeMessage.isEmpty { Text(routeMessage).foregroundStyle(.secondary) }
         }.font(.caption).padding(.horizontal)
     }
-    private func preparePlan(_ question: String) {
+    private func preparePlan(_ question: String, spoken: Bool) {
         if journal.saved.plan != nil {
             errorMessage = "Review or discard the saved plan first."
             draft = question
@@ -137,7 +178,11 @@ struct AssistantScreen: View {
         let plan = CompassDraftPlan.make(goal, steps: titles, start: start, source: names.count > 1 ? "Your steps · 30-minute spacing" : "Local starter outline · edit before saving")
         if journal.stage(plan) {
             journal.append(ChatLine(local: true, role: "user", text: question))
-            handsFree = false; typing = false; reviewing = true
+            handsFree = false; typing = false
+            if autoSchedule && !spoken && names.count > 1 && plan.steps.count == names.count {
+                journal.apply(in: db)
+                reviewing = journal.saved.plan != nil
+            } else { reviewing = true }
         }
     }
     @State private var working = false
@@ -154,26 +199,25 @@ struct AssistantScreen: View {
                     .font(.caption).padding(.horizontal)
                 Toggle("Listen when assistant opens", isOn: $autoListen)
                     .font(.caption).padding(.horizontal)
-                Toggle("Local commands only", isOn: $localOnly)
+                Toggle("Keep chat on iPhone", isOn: $localOnly)
                     .padding(.horizontal).font(.caption)
                     .onChange(of: localOnly) { _,_ in includeMemory = false; allowFreeFallback = false; rememberHistory = false }
                 Toggle("Allow free AI routing and question-only backup", isOn: $allowFreeFallback)
                     .disabled(localOnly).font(.caption).padding(.horizontal)
-                Toggle("Include recent memories with AI requests", isOn: $includeMemory)
-                    .disabled(localOnly)
+                Toggle("Include relevant memories and preferences", isOn: $includeMemory)
                     .font(.caption)
                     .tint(NativeFeatureStyle.gold)
                     .padding(.horizontal)
 
         } label: {
-            Label(localOnly ? "Local commands" : "AI chat", systemImage: "slider.horizontal.3")
+            Label(modeLabel, systemImage: "slider.horizontal.3")
                 .font(.subheadline)
         }.padding(.horizontal)
     }
 
     private var composer: some View {
                 HStack(alignment: .bottom, spacing: 8) {
-                    Button { if typing { typing = false } else { voice.stopSpeaking() } } label: {
+                    Button { if typing { typing = false } else { voice.stopSpeaking(); voice.releaseIfIdle() } } label: {
                         Image(systemName: typing ? "keyboard.chevron.compact.down" : "speaker.slash").frame(width: 44, height: 44)
                     }.accessibilityLabel(typing ? "Hide keyboard" : "Stop speaking")
                     TextField("Message Compass…", text: $draft, axis: .vertical)
@@ -182,7 +226,7 @@ struct AssistantScreen: View {
                         .padding(12)
                         .background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 16))
                     Button {
-                        if voice.listening { handsFree = false; voice.stopListening() }
+                        if voice.listening { stopConversation() }
                         else { typing = false; Task { await dictate() } }
                     } label: {
                         Image(systemName: voice.listening ? "waveform" : "mic.fill")
@@ -216,7 +260,7 @@ struct AssistantScreen: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 12) {
-                            if !immersive { options }
+                            if !immersive && !voice.privateActive { options }
                             if lines.isEmpty || voice.listening || voice.isSpeaking {
                                 VStack(alignment: .leading, spacing: 8) {
                                     CompassGoldField(active: voice.listening || voice.isSpeaking || working, reduced: reduceMotion, amplitude: voice.listening ? voice.inputLevel : voice.outputLevel)
@@ -252,11 +296,21 @@ struct AssistantScreen: View {
                     Text(errorMessage).font(.caption).foregroundStyle(.red).padding(.horizontal)
                 }
                 journalBar
-                composer
+                if voice.listening || voice.isSpeaking || handsFree || voice.privateActive || working {
+                    CompassVoiceStrip(thinking: working, continuous: handsFree, stop: stopConversation)
+                } else if !typing && !immersive { voiceTools }
+                if !voice.privateActive { composer }
 
             }
             .background(Color.black)
             .navigationTitle("Assistant")
+            .confirmationDialog("Start up to five minutes of on-device voice Q&A? The microphone may stay active after switching apps or locking. Say Stop listening to end. No saved chat, memories or actions.", isPresented: $allowPrivate, titleVisibility: .visible) {
+                Button("Start private voice") {
+                    typing = false
+                    stopConversation()
+                    voice.startPrivate()
+                }
+            }
             .navigationDestination(item: $route) { name in page(name) }
             .sheet(isPresented: $reviewing) { PlanReviewScreen(journal: journal, online: !localOnly, backup: allowFreeFallback) }
             .sheet(isPresented: $connectedStatus) { chatSettings }
@@ -264,6 +318,7 @@ struct AssistantScreen: View {
                 Button("Clear conversation", role: .destructive) { journal.clearChat(); draft = ""; routeMessage = "" }
             }
             .onAppear {
+                assistantVisible = true
                 if !restored {
                     priorIDs = Set(lines.map(\.id))
                     restored = true
@@ -279,32 +334,39 @@ struct AssistantScreen: View {
                 }
             }
             .task(id: autoListen) {
-                if autoListen && !handsFree && scenePhase == .active && !working && !voice.listening {
+                if autoListen && !voice.privateActive && !handsFree && scenePhase == .active && !working && !voice.listening {
                     await dictate()
                 }
             }
             .task(id: handsFree) {
-                guard handsFree else { return }
+                guard handsFree, !voice.privateActive else { return }
+                voiceFailures = 0
                 while handsFree && scenePhase == .active && !Task.isCancelled {
                     do {
-                        try await voice.waitForSpeech()
+                        if !voice.barge || voice.interrupted { try await voice.waitForSpeech() }
                         try Task.checkCancellation()
-                        if !working && !voice.listening {
+                        if !working && !voice.listening && !typing && !reviewing && !connectedStatus {
                             await dictate()
                             if errorMessage != nil { handsFree = false; break }
                         }
-                        try await Task.sleep(nanoseconds: 300_000_000)
+                        try await Task.sleep(nanoseconds: 100_000_000)
                     } catch { break }
                 }
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .background { activeRequest = UUID() }
-                if phase != .active { handsFree = false; voice.stopListening(); voice.stopSpeaking() }
+                if phase == .background {
+                    activeRequest = UUID()
+                    if !voice.privateActive { stopConversation() }
+                }
             }
             .onChange(of: handsFree) { _, enabled in
-                if !enabled { voice.stopListening() }
+                if !enabled && !voice.privateActive { voice.stopListening(); voice.releaseIfIdle() }
             }
-            .onDisappear { typing = false; immersive = false; handsFree = false; voice.stopListening(); voice.stopSpeaking() }
+            .onDisappear {
+                assistantVisible = false
+                typing = false; immersive = false
+                if !voice.privateActive { stopConversation() }
+            }
             .toolbar(immersive ? .hidden : .visible, for: .tabBar)
             .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { actions; Button { typing = false; immersive.toggle() } label: { Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel(immersive ? "Exit fullscreen" : "Fullscreen conversation") } }
         }
@@ -337,6 +399,8 @@ struct AssistantScreen: View {
         let navigationCommand = question.lowercased().trimmingCharacters(in: .punctuationCharacters)
         let destinations: [String: String] = ["open home": "home", "go home": "home", "open planner": "planner", "show planner": "planner", "open settings": "settings", "open tools": "more", "open more": "more", "open assistant": "assistant"]
         routeMessage = ""
+        if CompassVoice.stopCommand(question) { stopConversation(); return }
+        if navigationCommand == "start hands free" || navigationCommand == "start hands-free" { handsFree = true; return }
         if navigationCommand.hasPrefix("open ") {
             let name = String(navigationCommand.dropFirst(5))
             if self.destinations.contains(name) {
@@ -352,7 +416,7 @@ struct AssistantScreen: View {
         }
         if question.lowercased().hasPrefix("plan:") || question.lowercased().hasPrefix("plan tomorrow:") || question.lowercased().hasPrefix("plan tomorrow ") || question.lowercased().hasPrefix("make a plan for ") {
             let request = question.lowercased().hasPrefix("make a plan for ") ? "Plan: " + String(question.dropFirst(16)) : question
-            preparePlan(request)
+            preparePlan(request, spoken: speakResponse)
             return
         }
         if let destination = destinations[navigationCommand] {
@@ -364,16 +428,21 @@ struct AssistantScreen: View {
             navigate(destination)
             return
         }
-        if question.lowercased().hasPrefix("remember my preference:") || question.lowercased().hasPrefix("correct memory:") {
+        let spokenPreference = ["remember my ", "update my ", "correct my "].first { question.lowercased().hasPrefix($0) && question.range(of: " is ", options: .caseInsensitive) != nil }
+        if spokenPreference != nil || question.lowercased().hasPrefix("remember my preference:") || question.lowercased().hasPrefix("correct memory:") {
             journal.append(ChatLine(local: true, role: "user", text: question))
-            let correction = question.lowercased().hasPrefix("correct memory:")
-            let payload = String(question.dropFirst(correction ? "correct memory:".count : "remember my preference:".count))
-            let parts = payload.split(separator: "=", maxSplits: 1).map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            let correction = question.lowercased().hasPrefix("correct memory:") || spokenPreference == "correct my " || spokenPreference == "update my "
+            let prefix = spokenPreference ?? (correction ? "correct memory:" : "remember my preference:")
+            var payload = String(question.dropFirst(prefix.count))
+            if spokenPreference != nil, let range = payload.range(of: " is ", options: .caseInsensitive) {
+                payload.replaceSubrange(range, with: "=")
+            }
+            let parts = payload.components(separatedBy: "=").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty, parts[0].count <= 100, parts[1].count <= 2000 else {
                 errorMessage = "Use a name = value format."
                 return
             }
-            let title = correction ? parts[0] : "Preference: " + parts[0]
+            let title = correction && spokenPreference == nil ? parts[0] : "Preference: " + parts[0]
             var matches = memories.filter { $0.title.caseInsensitiveCompare(title) == .orderedSame }
             if correction && matches.isEmpty {
                 matches = memories.filter { $0.title.caseInsensitiveCompare("Preference: " + parts[0]) == .orderedSame }
@@ -398,7 +467,7 @@ struct AssistantScreen: View {
             return
         }
         let intent = LocalIntent.parse(question)
-        if intent != .online || localOnly {
+        if intent != .online || (localOnly && !deviceAI) {
             journal.append(ChatLine(local:true,role:"user",text:question))
             do {
                 let answer = try LocalActions.answer(intent == .online ? .help : intent,in: db)
@@ -419,7 +488,9 @@ struct AssistantScreen: View {
                 let queryTokens = MemoryRelevance.tokens(question)
                 var ranked: [(index: Int, score: Int)] = []
                 for (index, memory) in memories.enumerated() {
-                    let score: Int = MemoryRelevance.score(queryTokens, memory.title, memory.content)
+                    let preference = memory.title.lowercased().hasPrefix("preference:")
+                    let exact = queryTokens.intersection(MemoryRelevance.tokens(memory.title)).count
+                    let score: Int = MemoryRelevance.score(queryTokens, memory.title, memory.content) + exact * 3 + (preference ? 1 : 0)
                     if score > 0 { ranked.append((index: index, score: score)) }
                 }
                 ranked.sort { left, right in
@@ -441,6 +512,21 @@ struct AssistantScreen: View {
                     outbound = question + prefix + String(context.prefix(max(0, 1900 - question.count - prefix.count)))
                 }
             }
+            if deviceAI && (localOnly || !backend.isConfigured || CompassIntelligence.localFirst(question)) {
+                do {
+                    let deviceHistory = lines.filter { (!$0.local || $0.device == true) && (rememberHistory || !priorIDs.contains($0.id)) }
+                        .suffix(6).map { ["role": $0.role, "content": $0.text] }
+                    let result = try await CompassIntelligence.reply(outbound, history: deviceHistory)
+                    guard ticket == activeRequest, scenePhase != .background else { return }
+                    journal.finish(question, result, device: true)
+                    routeMessage = "On-device AI"
+                    if speakResponse && scenePhase == .active { voice.speak(result) }
+                    return
+                } catch {
+                    guard !localOnly, backend.isConfigured, ticket == activeRequest, !Task.isCancelled else { throw error }
+                }
+            }
+            guard !localOnly, ticket == activeRequest else { return }
             let (answer, backup) = try await backend.routedReply(outbound, history: history, allowBackup: allowFreeFallback && !includeMemory, original: question)
             guard ticket == activeRequest, scenePhase != .background else { return }
             journal.finish(question, answer)
@@ -453,18 +539,29 @@ struct AssistantScreen: View {
     }
 
     private func dictate() async {
-        guard !working && !voice.listening else { return }
+        guard !working && !voice.listening && !voice.privateActive else { return }
         working = true
         errorMessage = nil
         defer { working = false }
         do {
-            let transcript = try await voice.listenOnce(localOnly: localOnly)
+            let transcript = try await voice.listenOnce(localOnly: localOnly, overlap: handsFree && voice.barge)
+            voiceFailures = 0
+            if !handsFree { voice.releaseIfIdle() }
             try Task.checkCancellation()
-            guard scenePhase == .active, !typing else { return }
+            guard scenePhase == .active, assistantVisible, !typing, !voice.privateActive else { return }
             await send(transcript, speakResponse: true)
         } catch is CancellationError {
             return
         } catch {
+            let issue = error as NSError
+            if handsFree && issue.domain == "CompassVoice" && issue.code == 4 { return }
+            if handsFree && !(issue.domain == "CompassVoice" && [2,3,5].contains(issue.code)) && voiceFailures < 3 {
+                voiceFailures += 1
+                routeMessage = "Reconnecting microphone · " + String(voiceFailures)
+                try? await Task.sleep(nanoseconds: UInt64(voiceFailures) * 450_000_000)
+                return
+            }
+            voice.releaseIfIdle()
             errorMessage = error.localizedDescription
         }
     }
@@ -857,12 +954,12 @@ struct CompassGoldField: View {
                     let fraction = (n + 1) / 220
                     let angle = n * 2.399963 + t * (active ? 0.9 : 0.15) + fraction * (active ? 5 : 1)
                     let radius = sqrt(fraction) * scale * 0.43
-                    let wave = 1 + 0.22 * sin(t * 1.4 + n * 0.17) + (reduced ? 0 : amplitude * 0.45)
+                    let wave = 1 + 0.14 * sin(t * 1.4 + n * 0.17) + (reduced ? 0 : min(1, amplitude) * (0.32 + 0.16 * sin(n * 0.25 + t * 5)))
                     let drift = sin(t * 0.5 + n * 0.13) * scale * 0.08
                     let x = center.x + CGFloat(cos(angle) * radius * wave + drift)
                     let y = center.y + CGFloat(sin(angle) * radius * wave * 0.64)
                     let d = CGFloat(0.9 + n.truncatingRemainder(dividingBy: 5) * 0.48)
-                    let opacity = 0.25 + 0.65 * (1 + sin(n + t)) / 2
+                    let opacity = min(1, 0.25 + 0.6 * (1 + sin(n + t)) / 2 + (reduced ? 0 : amplitude * 0.3))
                     let rect = CGRect(x: x, y: y, width: d, height: d)
                     context.fill(Path(ellipseIn: rect), with: .color(NativeFeatureStyle.gold.opacity(opacity)))
                 }
