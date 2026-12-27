@@ -44,7 +44,7 @@ struct AssistantScreen: View {
                         LazyVStack(alignment: .leading, spacing: 12) {
                             if lines.isEmpty || voice.listening || voice.isSpeaking {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    CompassGoldField(active: voice.listening || voice.isSpeaking || working, reduced: reduceMotion, amplitude: voice.listening ? voice.inputLevel : 0)
+                                    CompassGoldField(active: voice.listening || voice.isSpeaking || working, reduced: reduceMotion, amplitude: voice.listening ? voice.inputLevel : voice.outputLevel)
                                         .frame(height: 130)
                                         .accessibilityHidden(true)
                                     if lines.isEmpty { Text("Talk to Compass").font(.title2.weight(.semibold)) }
