@@ -27,7 +27,8 @@ struct AssistantScreen: View {
     @State private var errorMessage: String?
     @State private var includeMemory = false
     @State private var immersive = false
-    @State private var autoListen = false
+    @AppStorage("compass.voice.autoListen") private var autoListen = false
+    @State private var handsFree = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var memories: [CompassMemory]
@@ -71,6 +72,8 @@ struct AssistantScreen: View {
                 if let errorMessage {
                     Text(errorMessage).font(.caption).foregroundStyle(.red).padding(.horizontal)
                 }
+                Toggle("Hands-free conversation", isOn: $handsFree)
+                    .font(.caption).padding(.horizontal)
                 Toggle("Listen when assistant opens", isOn: $autoListen)
                     .font(.caption).padding(.horizontal)
                 Toggle("Local commands only", isOn: $localOnly)
@@ -113,9 +116,26 @@ struct AssistantScreen: View {
             .background(Color.black)
             .navigationTitle("Assistant")
             .task(id: autoListen) {
-                if autoListen && scenePhase == .active && !working && !voice.listening {
+                if autoListen && !handsFree && scenePhase == .active && !working && !voice.listening {
                     await dictate()
                 }
+            }
+            .task(id: handsFree) {
+                guard handsFree else { return }
+                while handsFree && scenePhase == .active && !Task.isCancelled {
+                    do {
+                        try await voice.waitForSpeech()
+                        try Task.checkCancellation()
+                        if !working && !voice.listening {
+                            await dictate()
+                            if errorMessage != nil { handsFree = false; break }
+                        }
+                        try await Task.sleep(nanoseconds: 300_000_000)
+                    } catch { break }
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active { handsFree = false; voice.stopSpeaking() }
             }
             .toolbar(immersive ? .hidden : .visible, for: .tabBar)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { immersive.toggle() } label: { Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel(immersive ? "Exit fullscreen" : "Fullscreen conversation") } }
@@ -190,6 +210,8 @@ struct AssistantScreen: View {
         defer { working = false }
         do {
             let transcript = try await voice.listenOnce(localOnly: localOnly)
+            try Task.checkCancellation()
+            guard scenePhase == .active else { return }
             await send(transcript, speakResponse: true)
         } catch {
             errorMessage = error.localizedDescription
