@@ -416,6 +416,9 @@ final class CompassVoice: ObservableObject {
     private let engine = AVAudioEngine()
     private let synthesizer = AVSpeechSynthesizer()
     private let recognizer = SFSpeechRecognizer()
+    private var cancelRecognition: (() -> Void)?
+
+    func stopListening() { cancelRecognition?() }
 
     var isSpeaking: Bool { synthesizer.isSpeaking }
 
@@ -463,6 +466,7 @@ final class CompassVoice: ObservableObject {
         }
         guard microphone else { throw NSError(domain: "CompassVoice", code: 3, userInfo: [NSLocalizedDescriptionKey: "Allow microphone access in iPhone Settings."]) }
 
+        try Task.checkCancellation()
         guard !listening else { throw NSError(domain: "CompassVoice", code: 6, userInfo: [NSLocalizedDescriptionKey: "Already listening."]) }
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
@@ -503,6 +507,7 @@ final class CompassVoice: ObservableObject {
                         self?.engine.stop()
                         self?.engine.inputNode.removeTap(onBus: 0)
                         self?.listening = false
+                        self?.cancelRecognition = nil
                         continuation.resume(returning: result.bestTranscription.formattedString)
                     }
                 } else if let error, gate.claim() {
@@ -510,9 +515,19 @@ final class CompassVoice: ObservableObject {
                         self?.engine.stop()
                         self?.engine.inputNode.removeTap(onBus: 0)
                         self?.listening = false
+                        self?.cancelRecognition = nil
                         continuation.resume(throwing: error)
                     }
                 }
+            }
+            self.cancelRecognition = { [weak self] in
+                guard gate.claim() else { return }
+                task.cancel()
+                self?.engine.stop()
+                self?.engine.inputNode.removeTap(onBus: 0)
+                self?.listening = false
+                self?.cancelRecognition = nil
+                continuation.resume(throwing: CancellationError())
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
                 guard gate.claim() else { return }
@@ -520,6 +535,7 @@ final class CompassVoice: ObservableObject {
                 self.engine.stop()
                 self.engine.inputNode.removeTap(onBus: 0)
                 self.listening = false
+                self.cancelRecognition = nil
                 continuation.resume(throwing: NSError(domain: "CompassVoice", code: 4, userInfo: [NSLocalizedDescriptionKey: "Listening timed out."]))
             }
         }
