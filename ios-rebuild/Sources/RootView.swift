@@ -258,7 +258,19 @@ private struct PlannerScreen: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Upcoming") {
+                Section("Daily timeline") {
+                    ForEach(tasks.filter { Calendar.current.isDateInToday($0.dueDate) }) { task in
+                        HStack(alignment: .top, spacing: 12) {
+                            Text(task.dueDate, style: .time).font(.caption.monospacedDigit()).foregroundStyle(CompassStyle.gold)
+                            Rectangle().fill(CompassStyle.gold.opacity(0.5)).frame(width: 2)
+                            TaskRow(task: task)
+                        }
+                    }
+                    if !tasks.contains(where: { Calendar.current.isDateInToday($0.dueDate) }) {
+                        Text("No tasks scheduled today.").foregroundStyle(CompassStyle.muted)
+                    }
+                }
+                Section("All tasks") {
                     if tasks.isEmpty {
                         ContentUnavailableView("Nothing scheduled", systemImage: "calendar", description: Text("Add a task to start planning."))
                     }
@@ -420,6 +432,12 @@ private struct SettingsScreen: View {
     var body: some View {
         NavigationStack {
             List {
+                Section("Personal workspace") {
+                    NavigationLink { CompassProfilePanel() } label: {
+                        Label("Profile and preferences", systemImage: "person.crop.circle")
+                    }
+                    Label("Black and gold appearance", systemImage: "paintpalette")
+                }
                 Section("Privacy") {
                     Label("Protected by Face ID or device passcode", systemImage: "faceid")
                     Text("Tasks and goals are stored locally on this iPhone.")
@@ -483,5 +501,29 @@ private struct EmptyPanel: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+private struct CompassProfilePanel: View {
+    @AppStorage("compass.profile.displayName") private var name = ""
+    @AppStorage("compass.profile.focus") private var focus = ""
+    @Query private var tasks: [CompassTask]
+    @Query private var goals: [CompassGoal]
+    var body: some View {
+        Form {
+            Section {
+                VStack(spacing: 12) {
+                    Image(systemName: "person.crop.circle").font(.system(size: 64, weight: .ultraLight)).foregroundStyle(CompassStyle.gold)
+                    Text(name.isEmpty ? "Your Compass" : name).font(.title2)
+                }.frame(maxWidth: .infinity)
+                TextField("Display name", text: $name)
+                TextField("Current focus", text: $focus)
+            }
+            Section("Life progression") {
+                LabeledContent("Tasks completed", value: "\(tasks.filter(\.isComplete).count)")
+                LabeledContent("Goals completed", value: "\(goals.filter(\.isComplete).count)")
+            }
+            Section("Privacy") { Text("Profile preferences are stored on this device.") }
+        }.scrollContentBackground(.hidden).background(Color.black).navigationTitle("Profile")
     }
 }
