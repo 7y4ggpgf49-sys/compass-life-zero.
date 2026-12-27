@@ -17,6 +17,7 @@ private struct ChatLine: Identifiable {
 }
 
 struct AssistantScreen: View {
+    var navigate: (String) -> Void = { _ in }
     @EnvironmentObject private var backend: CompassBackend
     @EnvironmentObject private var voice: CompassVoice
     @Environment(\.modelContext) private var db
@@ -163,6 +164,15 @@ struct AssistantScreen: View {
         guard !question.isEmpty else { return }
         draft = ""
         errorMessage = nil
+        let navigationCommand = question.lowercased().trimmingCharacters(in: .punctuationCharacters)
+        let destinations: [String: String] = ["open home": "home", "go home": "home", "open planner": "planner", "show planner": "planner", "open settings": "settings", "open tools": "more", "open more": "more", "open assistant": "assistant"]
+        if let destination = destinations[navigationCommand] {
+            handsFree = false
+            voice.stopListening()
+            voice.stopSpeaking()
+            navigate(destination)
+            return
+        }
         let intent = LocalIntent.parse(question)
         if intent != .online || localOnly {
             lines.append(ChatLine(local:true,role:"user",text:question))
