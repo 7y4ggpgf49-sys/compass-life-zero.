@@ -89,13 +89,15 @@ struct RootView: View {
 private struct NativeCompassTabView: View {
     let onLock: () -> Void
 
+    @State private var selection = "assistant"
+
     var body: some View {
-        TabView {
-            HomeScreen().tabItem { Label("Home", systemImage: "square.grid.2x2") }
-            PlannerScreen().tabItem { Label("Planner", systemImage: "calendar") }
-            AssistantScreen().tabItem { Label("Assistant", systemImage: "sparkles") }
-            MoreScreen().tabItem { Label("More", systemImage: "square.grid.3x3") }
-            SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }
+        TabView(selection: $selection) {
+            HomeScreen().tabItem { Label("Home", systemImage: "square.grid.2x2") }.tag("home")
+            PlannerScreen().tabItem { Label("Planner", systemImage: "calendar") }.tag("planner")
+            AssistantScreen(navigate: { selection = $0 }).tabItem { Label("Assistant", systemImage: "sparkles") }.tag("assistant")
+            MoreScreen().tabItem { Label("More", systemImage: "square.grid.3x3") }.tag("more")
+            SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }.tag("settings")
         }
         .tint(CompassStyle.gold)
     }
