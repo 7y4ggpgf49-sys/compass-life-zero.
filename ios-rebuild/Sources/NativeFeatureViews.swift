@@ -239,6 +239,7 @@ struct MoreScreen: View {
                     NavigationLink { NativeStudio() } label: { Label("Studio",systemImage:"doc.text.viewfinder") }
                     NavigationLink { AgentDesk() } label: { Label("Agents",systemImage:"clock.arrow.circlepath") }
                     NavigationLink { ResearchDesk() } label: { Label("Research and free AI",systemImage:"magnifyingglass") }
+                    NavigationLink { NativePublicReasoningScreen() } label: { Label("Public reasoning",systemImage:"brain") }
                     NavigationLink { MailDesk() } label: { Label("Mail",systemImage:"envelope") }
                 }
                 Section("Personal systems") {
@@ -588,5 +589,54 @@ private struct CompassGoldField: View {
                 }
             }
         }
+    }
+}
+
+
+private struct NativePublicReasoningScreen: View {
+    @EnvironmentObject private var backend: CompassBackend
+    @State private var topic = ""
+    @State private var fallback = false
+    @State private var approved = false
+    @State private var busy = false
+    @State private var answer = ""
+    @State private var sources: [CompassSource] = []
+    var body: some View {
+        Form {
+            Section("Public topic only") {
+                TextField("Topic", text: $topic, axis: .vertical)
+                    .onChange(of: topic) { _, _ in approved = false }
+                Toggle("Allow free provider fallback", isOn: $fallback)
+                    .onChange(of: fallback) { _, _ in approved = false }
+                Toggle("Approve sending this public topic", isOn: $approved)
+                Button("Analyze") { Task { await run(scholarly: false) } }
+                    .disabled(!approved || busy || topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("Search scholarly sources") { Task { await run(scholarly: true) } }
+                    .disabled(!approved || busy || topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            if busy { ProgressView() }
+            if !answer.isEmpty { Section("Result") { Text(answer).textSelection(.enabled) } }
+            if !sources.isEmpty {
+                Section("Returned sources (not independently verified)") {
+                    ForEach(sources) { source in
+                        if source.url.scheme == "https" { Link(source.title, destination: source.url) }
+                    }
+                }
+            }
+        }.navigationTitle("Public reasoning")
+    }
+    private func run(scholarly: Bool) async {
+        guard approved && !busy else { return }
+        busy = true
+        approved = false
+        defer { busy = false }
+        sources = []
+        do {
+            let reply: CompassChatReply
+            if scholarly { reply = try await backend.researchScholarly(topic) }
+            else { reply = try await backend.analyzePublicTopic(topic, allowFallback: fallback) }
+            answer = reply.answer
+            sources = reply.sources ?? []
+        } catch { answer = error.localizedDescription }
     }
 }
