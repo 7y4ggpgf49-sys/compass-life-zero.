@@ -22,6 +22,22 @@ import Foundation
         case .memory(let note):
             db.insert(CompassMemory(title:String(note.prefix(48)),content:note))
             response = "Saved in Memory."
+        case .update(let title, let action):
+            let all = try db.fetch(FetchDescriptor<CompassTask>())
+            let matches = all.filter { $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame }
+            guard matches.count == 1, let task = matches.first else {
+                return matches.isEmpty ? "No exact task match. Open Tasks to check the title." : "Several tasks have this name. Choose one in Tasks."
+            }
+            if action == "tomorrow" {
+                let cal = Calendar.current
+                let tomorrow = cal.date(byAdding: .day, value: 1, to: Date.now) ?? .now
+                task.dueDate = cal.date(bySettingHour: cal.component(.hour, from: task.dueDate), minute: cal.component(.minute, from: task.dueDate), second: 0, of: tomorrow) ?? tomorrow
+                response = "Moved \(task.title) to \(task.dueDate.formatted())."
+            } else {
+                task.isComplete = action == "complete"
+                response = (task.isComplete ? "Completed " : "Reopened ") + task.title
+            }
+            task.updatedAt = .now
         case .help:
             return "Try Add task buy groceries, Add goal learn Swift, or Remember my schedule. Separate up to 30 tasks with a semicolon."
         case .online: return ""
