@@ -90,6 +90,13 @@ private struct NativeCompassTabView: View {
     let onLock: () -> Void
 
     @State private var selection = "assistant"
+    @AppStorage("compass.preview.enabled") private var previewEnabled = false
+    @Environment(\.scenePhase) private var phase
+    @EnvironmentObject private var voice: CompassVoice
+    @State private var lastInteraction = Date.now
+    @State private var preview = false
+    private let previewPages = ["Home", "Assistant", "Planner", "Memory", "Agents", "Finances", "Health", "Goals", "Studio", "Tools", "Profile", "Settings"]
+
 
     var body: some View {
         TabView(selection: $selection) {
@@ -100,6 +107,55 @@ private struct NativeCompassTabView: View {
             SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }.tag("settings")
         }
         .tint(CompassStyle.gold)
+        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in lastInteraction = .now })
+        .onChange(of: selection) { _, _ in lastInteraction = .now }
+        .onChange(of: phase) { _, _ in lastInteraction = .now; preview = false }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                if Task.isCancelled { return }
+                if previewEnabled && phase == .active && !voice.listening && !voice.isSpeaking && Date.now.timeIntervalSince(lastInteraction) >= 180 {
+                    preview = true
+                }
+            }
+        }
+        .fullScreenCover(isPresented: $preview, onDismiss: { lastInteraction = .now }) {
+            CompassIdleShowcase(pages: previewPages)
+        }
+        .safeAreaInset(edge: .bottom) {
+            if selection == "settings" {
+                HStack {
+                    Toggle("Idle preview", isOn: $previewEnabled).font(.caption)
+                    Button("Preview") { preview = true }.font(.caption)
+                }.padding(12).background(Color.black)
+            }
+        }
+    }
+}
+
+private struct CompassIdleShowcase: View {
+    let pages: [String]
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var index = 0
+    var body: some View {
+        VStack(spacing: 24) {
+            Text("COMPASS").tracking(6).foregroundStyle(CompassStyle.gold)
+            Spacer()
+            Image(systemName: "sparkles").font(.system(size: 72, weight: .ultraLight)).foregroundStyle(CompassStyle.gold)
+            Text(pages[index]).font(.largeTitle.weight(.light))
+            Text("Interface showcase").font(.caption).foregroundStyle(CompassStyle.muted)
+            Spacer()
+            Button("Exit preview") { dismiss() }.buttonStyle(.bordered)
+        }
+        .padding(30).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black)
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                if Task.isCancelled { return }
+                if !reduced { index = (index + 1) % pages.count }
+            }
+        }
     }
 }
 
