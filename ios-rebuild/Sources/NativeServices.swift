@@ -205,8 +205,12 @@ final class CompassBackend: ObservableObject {
         guard isConfigured else { connectionMessage = "Backend not connected"; return }
         struct StatusEnvelope: Decodable { var ok: Bool? }
         do {
-            let _: StatusEnvelope = try await post("/status")
-            connectionMessage = "Connected"
+            let status: StatusEnvelope = try await post("/status")
+            switch status.ok {
+            case .some(true): connectionMessage = "Connected"
+            case .some(false): connectionMessage = "Backend reported a problem"
+            case nil: connectionMessage = "Backend responded without a health result"
+            }
         } catch {
             connectionMessage = error.localizedDescription
         }
