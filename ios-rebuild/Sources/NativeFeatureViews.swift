@@ -127,10 +127,17 @@ struct AssistantScreen: View {
         do {
             var outbound = question
             if includeMemory {
-                let context = memories.prefix(5).map { "\($0.title): \($0.content)" }.joined(separator: "\n")
+                let words = Set(question.lowercased().split { !$0.isLetter && !$0.isNumber }.filter { $0.count > 2 }.map(String.init))
+                let ranked = memories.enumerated().map { entry in
+                    let tokens = Set((entry.element.title + " " + entry.element.content).lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
+                    return (index: entry.offset, score: words.intersection(tokens).count, memory: entry.element)
+                }.sorted { a, b in
+                    a.score == b.score ? a.index < b.index : a.score > b.score
+                }
+                let context = ranked.prefix(5).map { "\($0.memory.title): \($0.memory.content)" }.joined(separator: "\n")
                 if !context.isEmpty {
                     let prefix = "\n\nUser-approved saved memory for this request:\n"
-                    outbound = String((question + prefix + context).prefix(1900))
+                    outbound = question + prefix + String(context.prefix(max(0, 1900 - question.count - prefix.count)))
                 }
             }
             let answer = try await backend.ask(outbound, history: Array(history))
