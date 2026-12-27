@@ -96,14 +96,15 @@ struct AssistantScreen: View {
                         .padding(12)
                         .background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 16))
                     Button {
-                        Task { await dictate() }
+                        if voice.listening { handsFree = false; voice.stopListening() }
+                        else { Task { await dictate() } }
                     } label: {
                         Image(systemName: voice.listening ? "waveform" : "mic.fill")
                             .font(.title3).foregroundStyle(NativeFeatureStyle.gold)
                             .frame(width: 42, height: 44)
                     }
-                    .disabled(working)
-                    .accessibilityLabel("Speak to Compass")
+                    .disabled(working && !voice.listening)
+                    .accessibilityLabel(voice.listening ? "Stop listening" : "Speak to Compass")
                     Button {
                         Task { await send(draft) }
                     } label: {
@@ -138,8 +139,12 @@ struct AssistantScreen: View {
                 }
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase != .active { handsFree = false; voice.stopSpeaking() }
+                if phase != .active { handsFree = false; voice.stopListening(); voice.stopSpeaking() }
             }
+            .onChange(of: handsFree) { _, enabled in
+                if !enabled { voice.stopListening() }
+            }
+            .onDisappear { handsFree = false; voice.stopListening(); voice.stopSpeaking() }
             .toolbar(immersive ? .hidden : .visible, for: .tabBar)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { immersive.toggle() } label: { Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel(immersive ? "Exit fullscreen" : "Fullscreen conversation") } }
         }
@@ -224,6 +229,8 @@ struct AssistantScreen: View {
             try Task.checkCancellation()
             guard scenePhase == .active else { return }
             await send(transcript, speakResponse: true)
+        } catch is CancellationError {
+            return
         } catch {
             errorMessage = error.localizedDescription
         }
