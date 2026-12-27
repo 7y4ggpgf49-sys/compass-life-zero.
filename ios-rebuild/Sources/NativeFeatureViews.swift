@@ -44,7 +44,7 @@ struct AssistantScreen: View {
                         LazyVStack(alignment: .leading, spacing: 12) {
                             if lines.isEmpty {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    CompassGoldField(active: voice.listening || voice.isSpeaking || working, reduced: reduceMotion)
+                                    CompassGoldField(active: voice.listening || voice.isSpeaking || working, reduced: reduceMotion, amplitude: voice.listening ? voice.inputLevel : 0)
                                         .frame(height: 130)
                                         .accessibilityHidden(true)
                                     Text("Talk to Compass").font(.title2.weight(.semibold))
@@ -295,7 +295,7 @@ struct MoreScreen: View {
                 }
                 Section("Workspace") {
                     NavigationLink { DailyBook() } label: { Label("Daily log",systemImage:"chart.bar") }
-                    NavigationLink { NativeStudio() } label: { Label("Studio",systemImage:"doc.text.viewfinder") }
+                    NavigationLink { CompassHybridStudio() } label: { Label("Studio",systemImage:"doc.text.viewfinder") }
                     NavigationLink { AgentDesk() } label: { Label("Agents",systemImage:"clock.arrow.circlepath") }
                     NavigationLink { ResearchDesk() } label: { Label("Research and free AI",systemImage:"magnifyingglass") }
                     NavigationLink { NativePublicReasoningScreen() } label: { Label("Public reasoning",systemImage:"brain") }
@@ -660,6 +660,7 @@ struct NativeDailyBriefingScreen: View {
 private struct CompassGoldField: View {
     let active: Bool
     let reduced: Bool
+    var amplitude: Double = 0
     @State private var target: CGPoint?
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduced)) { timeline in
@@ -672,7 +673,7 @@ private struct CompassGoldField: View {
                     let fraction = (n + 1) / 220
                     let angle = n * 2.399963 + t * (active ? 0.9 : 0.15) + fraction * (active ? 5 : 1)
                     let radius = sqrt(fraction) * scale * 0.43
-                    let wave = 1 + 0.22 * sin(t * 1.4 + n * 0.17)
+                    let wave = 1 + 0.22 * sin(t * 1.4 + n * 0.17) + (reduced ? 0 : amplitude * 0.45)
                     let drift = sin(t * 0.5 + n * 0.13) * scale * 0.08
                     let x = center.x + CGFloat(cos(angle) * radius * wave + drift)
                     let y = center.y + CGFloat(sin(angle) * radius * wave * 0.64)
@@ -780,13 +781,16 @@ private enum MemoryRelevance {
 }
 
 private struct CompassParticleBorder: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 12.0, paused: reduced)) { timeline in
         Canvas { context, size in
+            let t = reduced ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 60)
             let w = max(1, size.width - 12)
             let h = max(1, size.height - 12)
             let perimeter = 2 * (w + h)
             for i in 0..<90 {
-                let p = CGFloat(i) / 90 * perimeter
+                let p = (CGFloat(i) / 90 * perimeter + CGFloat(t * 8)).truncatingRemainder(dividingBy: perimeter)
                 let x: CGFloat
                 let y: CGFloat
                 if p < w { x = p; y = 0 }
@@ -796,6 +800,7 @@ private struct CompassParticleBorder: View {
                 let d: CGFloat = i % 3 == 0 ? 2 : 1
                 context.fill(Path(ellipseIn: CGRect(x: x+6, y: y+6, width: d, height: d)), with: .color(NativeFeatureStyle.gold.opacity(0.4)))
             }
+        }
         }
     }
 }
@@ -835,7 +840,7 @@ private struct CompassOrbitalTools: View {
         VStack(spacing: 18) {
             NavigationLink { NativePublicReasoningScreen() } label: { Label("Agents", systemImage: "brain") }
             HStack {
-                NavigationLink { NativeStudio() } label: { Label("Studio", systemImage: "doc.text") }
+                NavigationLink { CompassHybridStudio() } label: { Label("Studio", systemImage: "doc.text") }
                 Spacer()
                 Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(NativeFeatureStyle.gold).accessibilityHidden(true)
                 Spacer()
@@ -843,5 +848,29 @@ private struct CompassOrbitalTools: View {
             }
             NavigationLink { NativeFinanceScreen() } label: { Label("Finances", systemImage: "chart.bar") }
         }.buttonStyle(.plain).padding(.vertical, 12)
+    }
+}
+
+private struct CompassHybridStudio: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Text("STUDIO").font(.caption).tracking(5).foregroundStyle(NativeFeatureStyle.gold)
+                Text("Create. Refine. Organize.").font(.largeTitle.weight(.light))
+                NavigationLink { NativeStudio() } label: {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Image(systemName: "doc.text.viewfinder").font(.largeTitle).foregroundStyle(NativeFeatureStyle.gold)
+                        Text("Document workspace").font(.headline)
+                        Text("Open your existing native Studio tools.").font(.caption).foregroundStyle(.secondary)
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
+                        .background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 20))
+                }.buttonStyle(.plain)
+                NavigationLink { DailyBook() } label: {
+                    Label("Daily notes and records", systemImage: "book").padding()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+                }.buttonStyle(.plain)
+            }.padding(20)
+        }.background(Color.black).navigationTitle("Studio")
     }
 }
