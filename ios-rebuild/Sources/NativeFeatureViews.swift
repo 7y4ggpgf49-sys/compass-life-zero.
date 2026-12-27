@@ -807,11 +807,15 @@ private struct CompassParticleBorder: View {
 
 private struct CompassMemoryConstellation: View {
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var memories: [CompassMemory]
+    @State private var search = ""
+    @State private var selected: UUID?
+    private var visible: [CompassMemory] { memories.filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) || $0.content.localizedCaseInsensitiveContains(search) } }
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
                 Text("Memory constellation").font(.title2.weight(.light))
                 Text("\(memories.count) saved memories").foregroundStyle(NativeFeatureStyle.gold)
+                TextField("Search memories", text: $search).textFieldStyle(.roundedBorder)
                 Canvas { context, size in
                     let center = CGPoint(x: size.width/2, y: size.height/2)
                     for i in 0..<min(memories.count, 60) {
@@ -824,10 +828,12 @@ private struct CompassMemoryConstellation: View {
                     }
                 }.frame(height: 220).accessibilityHidden(true)
                 NavigationLink("Manage saved memories") { NativeMemoryScreen() }.buttonStyle(.bordered)
-                ForEach(memories.prefix(12)) { memory in
+                ForEach(visible.prefix(60)) { memory in
                     VStack(alignment: .leading) {
                         Text(memory.title).font(.headline)
                         Text(memory.updatedAt, style: .date).font(.caption).foregroundStyle(.secondary)
+                        if selected == memory.id { Text(memory.content).font(.body).textSelection(.enabled) }
+                        Button(selected == memory.id ? "Collapse" : "Read memory") { selected = selected == memory.id ? nil : memory.id }.font(.caption)
                     }.frame(maxWidth: .infinity, alignment: .leading).padding().background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 16))
                 }
             }.padding()
@@ -836,13 +842,20 @@ private struct CompassMemoryConstellation: View {
 }
 
 private struct CompassOrbitalTools: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
         VStack(spacing: 18) {
             NavigationLink { NativePublicReasoningScreen() } label: { Label("Agents", systemImage: "brain") }
             HStack {
                 NavigationLink { CompassHybridStudio() } label: { Label("Studio", systemImage: "doc.text") }
                 Spacer()
-                Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(NativeFeatureStyle.gold).accessibilityHidden(true)
+                TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: reduced)) { timeline in
+                    let angle = reduced ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 12) * 30
+                    ZStack {
+                        Circle().strokeBorder(NativeFeatureStyle.gold.opacity(0.25), style: StrokeStyle(lineWidth: 1, dash: [3, 5])).frame(width: 64, height: 64).rotationEffect(.degrees(angle))
+                        Image(systemName: "sparkles").font(.title).foregroundStyle(NativeFeatureStyle.gold)
+                    }
+                }.accessibilityHidden(true)
                 Spacer()
                 NavigationLink { CompassMemoryConstellation() } label: { Label("Memory", systemImage: "circle.hexagongrid") }
             }
