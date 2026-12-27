@@ -190,21 +190,20 @@ struct AssistantScreen: View {
         do {
             var outbound = question
             if includeMemory {
-                let words = Set(question.lowercased().split { !$0.isLetter && !$0.isNumber }.filter { $0.count > 2 }.map(String.init))
-                var scores: [(index: Int, score: Int)] = []
-                for (index, memory) in memories.enumerated() {
-                    let combined = memory.title + " " + memory.content
-                    let tokens = Set(combined.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
-                    scores.append((index: index, score: words.intersection(tokens).count))
-                }
-                scores.sort {
-                    if $0.score == $1.score { return $0.index < $1.index }
-                    return $0.score > $1.score
+                let queryTokens = MemoryRelevance.tokens(question)
+                let ranked = memories.enumerated().map { index, memory in
+                    (index: index, score: MemoryRelevance.score(queryTokens, memory.title, memory.content))
+                }.filter { $0.score > 0 }.sorted {
+                    $0.score == $1.score ? $0.index < $1.index : $0.score > $1.score
                 }
                 var entries: [String] = []
-                for entry in scores.filter({ $0.score > 0 }).prefix(5) {
+                var seen = Set<String>()
+                for entry in ranked {
                     let memory = memories[entry.index]
+                    let key = memory.content.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard seen.insert(key).inserted else { continue }
                     entries.append(memory.title + ": " + memory.content)
+                    if entries.count == 5 { break }
                 }
                 let context = entries.joined(separator: "\n")
                 if !context.isEmpty {
@@ -680,5 +679,17 @@ private struct NativePublicReasoningScreen: View {
             answer = reply.answer
             sources = reply.sources ?? []
         } catch { answer = error.localizedDescription }
+    }
+}
+
+private enum MemoryRelevance {
+    static func tokens(_ text: String) -> Set<String> {
+        let ignored: Set<String> = ["the","and","for","with","what","how","you","your","this","that","about","please","would","could"]
+        return Set(text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 2 && !ignored.contains($0) })
+    }
+    static func score(_ query: Set<String>, _ title: String, _ content: String) -> Int {
+        let titleTokens = tokens(title)
+        let bodyTokens = tokens(content)
+        return query.intersection(titleTokens).count * 3 + query.intersection(bodyTokens).count
     }
 }
