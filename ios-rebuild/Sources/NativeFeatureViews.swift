@@ -617,6 +617,7 @@ private struct NativePublicReasoningScreen: View {
     @State private var approved = false
     @State private var busy = false
     @State private var answer = ""
+    @State private var report: CompassBackend.SpecialistReport?
     @State private var sources: [CompassSource] = []
     var body: some View {
         Form {
@@ -626,12 +627,25 @@ private struct NativePublicReasoningScreen: View {
                 Toggle("Allow free provider fallback", isOn: $fallback)
                     .onChange(of: fallback) { _, _ in approved = false }
                 Toggle("Approve sending this public topic", isOn: $approved)
+                Text("Specialist workflow: research, analysis, then evidence review. Public information only.")
+                Button("Run specialist team") { Task { await runTeam() } }
+                    .disabled(!approved || !fallback || busy || topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || topic.count > 1000)
                 Button("Analyze") { Task { await run(scholarly: false) } }
                     .disabled(!approved || busy || topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Button("Search scholarly sources") { Task { await run(scholarly: true) } }
                     .disabled(!approved || busy || topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             if busy { ProgressView() }
+            if let report {
+                Section(report.complete ? "Workflow completed" : "Workflow incomplete") {
+                    ForEach(report.steps) { step in
+                        VStack(alignment: .leading) {
+                            Text(step.role.capitalized + ": " + step.status).font(.headline)
+                            if let answer = step.answer { Text(answer).textSelection(.enabled) }
+                        }
+                    }
+                }
+            }
             if !answer.isEmpty { Section("Result") { Text(answer).textSelection(.enabled) } }
             if !sources.isEmpty {
                 Section("Returned sources (not independently verified)") {
@@ -641,6 +655,17 @@ private struct NativePublicReasoningScreen: View {
                 }
             }
         }.navigationTitle("Public reasoning")
+    }
+    private func runTeam() async {
+        guard approved && fallback && !busy else { return }
+        busy = true
+        approved = false
+        report = nil
+        answer = ""
+        sources = []
+        defer { busy = false }
+        do { report = try await backend.runSpecialists(topic) }
+        catch { answer = error.localizedDescription }
     }
     private func run(scholarly: Bool) async {
         guard approved && !busy else { return }
