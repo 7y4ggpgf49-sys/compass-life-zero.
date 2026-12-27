@@ -43,7 +43,7 @@ struct AssistantScreen: View {
                         LazyVStack(alignment: .leading, spacing: 12) {
                             if lines.isEmpty {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    CompassGoldField(active: voice.listening || working, reduced: reduceMotion)
+                                    CompassGoldField(active: voice.listening || voice.isSpeaking || working, reduced: reduceMotion)
                                         .frame(height: 130)
                                         .accessibilityHidden(true)
                                     Text("Talk to Compass").font(.title2.weight(.semibold))
@@ -618,26 +618,36 @@ struct NativeDailyBriefingScreen: View {
 private struct CompassGoldField: View {
     let active: Bool
     let reduced: Bool
+    @State private var target: CGPoint?
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: reduced || !active)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduced)) { timeline in
             Canvas { context, size in
-                let t = reduced || !active ? 0.0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600)
-                let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                for i in 0..<80 {
-                    let index = Double(i)
-                    let angle = index * 2.399963 + t * (0.25 + index.truncatingRemainder(dividingBy: 5) * 0.04)
-                    let radius = sqrt((index + 1) / 80) * Double(min(size.width, size.height)) * 0.45
-                    let wave = 1 + 0.14 * sin(t * 2 + index)
-                    let x = center.x + CGFloat(cos(angle) * radius * wave)
-                    let y = center.y + CGFloat(sin(angle) * radius * wave * 0.72)
-                    let d = CGFloat(1.5 + index.truncatingRemainder(dividingBy: 4))
-                    context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: d, height: d)), with: .color(NativeFeatureStyle.gold.opacity(0.35 + 0.6 * (1 + sin(index + t)) / 2)))
+                let t = reduced ? 0.0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600)
+                let center = target ?? CGPoint(x: size.width / 2, y: size.height / 2)
+                let scale = Double(min(size.width, size.height))
+                for i in 0..<220 {
+                    let n = Double(i)
+                    let fraction = (n + 1) / 220
+                    let angle = n * 2.399963 + t * (active ? 0.9 : 0.15) + fraction * (active ? 5 : 1)
+                    let radius = sqrt(fraction) * scale * 0.43
+                    let wave = 1 + 0.22 * sin(t * 1.4 + n * 0.17)
+                    let drift = sin(t * 0.5 + n * 0.13) * scale * 0.08
+                    let x = center.x + CGFloat(cos(angle) * radius * wave + drift)
+                    let y = center.y + CGFloat(sin(angle) * radius * wave * 0.64)
+                    let d = CGFloat(0.9 + n.truncatingRemainder(dividingBy: 5) * 0.48)
+                    let opacity = 0.25 + 0.65 * (1 + sin(n + t)) / 2
+                    let rect = CGRect(x: x, y: y, width: d, height: d)
+                    context.fill(Path(ellipseIn: rect), with: .color(NativeFeatureStyle.gold.opacity(opacity)))
                 }
             }
         }
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+            if !reduced { target = value.location }
+        }.onEnded { _ in target = nil })
+        .accessibilityHidden(true)
     }
 }
-
 
 private struct NativePublicReasoningScreen: View {
     @EnvironmentObject private var backend: CompassBackend
