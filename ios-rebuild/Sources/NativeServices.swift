@@ -437,6 +437,7 @@ private final class CompassRecognitionGate: @unchecked Sendable {
 @MainActor
 final class CompassVoice: ObservableObject {
     @Published private(set) var listening = false
+    @Published private(set) var inputLevel: Double = 0
     @Published private(set) var message = "Voice ready"
     private let engine = AVAudioEngine()
     private let synthesizer = AVSpeechSynthesizer()
@@ -506,8 +507,21 @@ final class CompassVoice: ObservableObject {
             request.shouldReportPartialResults = true
             let input = engine.inputNode
             input.removeTap(onBus: 0)
-            input.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in
+            input.installTap(onBus: 0, bufferSize: 2048, format: format) { [weak self] buffer, _ in
                 request.append(buffer)
+                if let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 {
+                    let count = Int(buffer.frameLength)
+                    var sum: Double = 0
+                    for i in stride(from: 0, to: count, by: 8) {
+                        let sample = Double(samples[i])
+                        sum += sample * sample
+                    }
+                    let level = min(1.0, sqrt(sum / Double((count + 7) / 8)) * 5)
+                    Task { @MainActor [weak self] in
+                        guard let self, self.listening else { return }
+                        self.inputLevel = self.inputLevel * 0.65 + level * 0.35
+                    }
+                }
             }
             engine.prepare()
             do {
@@ -517,6 +531,7 @@ final class CompassVoice: ObservableObject {
                 continuation.resume(throwing: error)
                 return
             }
+            inputLevel = 0
             listening = true
             message = "Listening. Speak now."
             let gate = CompassRecognitionGate()
