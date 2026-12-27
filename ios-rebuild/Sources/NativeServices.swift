@@ -212,9 +212,15 @@ final class CompassBackend: ObservableObject {
     }
 
     func ask(_ question: String, history: [[String: String]]) async throws -> String {
-        let boundedHistory = Array(history.suffix(8)).map { entry in
-            ["role": entry["role"] ?? "user", "content": String((entry["content"] ?? "").prefix(2000))]
-        }.filter { $0["role"] == "user" || $0["role"] == "assistant" }
+        var boundedHistory: [[String: String]] = []
+        for entry in history.suffix(8) {
+            let role: String = entry["role"] ?? "user"
+            guard role == "user" || role == "assistant" else { continue }
+            let rawContent: String = entry["content"] ?? ""
+            let content: String = String(rawContent.prefix(2000))
+            let row: [String: String] = ["role": role, "content": content]
+            boundedHistory.append(row)
+        }
         for attempt in 0..<3 {
             try Task.checkCancellation()
             do {
