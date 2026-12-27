@@ -26,8 +26,7 @@ enum CompassIntelligence {
         throw NSError(domain: "CompassAI", code: 1, userInfo: [NSLocalizedDescriptionKey: "On-device AI unavailable. Check Apple Intelligence settings or choose a configured backend."])
     }
     static func localFirst(_ text: String) -> Bool {
-        let lower = text.lowercased()
-        return text.count <= 1800 && !["latest","news","weather","search the web","look up","research","current price","right now","sources","online"].contains { lower.contains($0) }
+        !CompassRequestPolicy.requestNeedsServer(text)
     }
 }
 
