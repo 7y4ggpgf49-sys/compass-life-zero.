@@ -147,22 +147,8 @@ private struct CompassIdleShowcase: View {
                 Button("Exit") { dismiss() }
             }.padding()
             Text(pages[index]).font(.title.weight(.light))
-            Group {
-                switch pages[index] {
-                case "Home": HomeScreen()
-                case "Planner": PlannerScreen()
-                case "Finances": NavigationStack { NativeFinanceScreen() }
-                case "Goals": GoalsScreen()
-                case "Tools": MoreScreen()
-                case "Profile": NavigationStack { CompassProfilePanel() }
-                default:
-                    VStack(spacing: 20) {
-                        Image(systemName: symbols[index % symbols.count])
-                            .font(.system(size: 72, weight: .ultraLight)).foregroundStyle(CompassStyle.gold)
-                        Text("Workspace preview").foregroundStyle(CompassStyle.muted)
-                    }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }.allowsHitTesting(false).accessibilityHidden(true)
+            CompassSafePreview(page: pages[index], symbol: symbols[index % symbols.count])
+                .allowsHitTesting(false).accessibilityHidden(true)
             HStack {
                 Button { index = (index + pages.count - 1) % pages.count } label: { Image(systemName: "chevron.left") }
                     .accessibilityLabel("Previous interface")
@@ -550,5 +536,48 @@ private struct CompassProfilePanel: View {
             }
             Section("Privacy") { Text("Profile preferences are stored on this device.") }
         }.scrollContentBackground(.hidden).background(Color.black).navigationTitle("Profile")
+    }
+}
+
+private struct CompassSafePreview: View {
+    let page: String
+    let symbol: String
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var rows: [String] {
+        switch page {
+        case "Home": return ["Daily overview", "Task progression", "Upcoming priorities"]
+        case "Assistant": return ["Voice conversation", "Local commands", "AI conversation"]
+        case "Planner": return ["Morning", "Afternoon", "Evening"]
+        case "Memory": return ["Saved memories", "Preferences", "Recent updates"]
+        case "Agents": return ["Research", "Analysis", "Review"]
+        case "Finances": return ["Accounts", "Spending", "Savings"]
+        case "Health": return ["Activity", "Exercise", "Recovery"]
+        case "Goals": return ["Milestones", "Progress", "Completed goals"]
+        case "Studio": return ["Documents", "Drafts", "Daily notes"]
+        case "Tools": return ["Agents", "Studio", "Memory"]
+        case "Profile": return ["Personal workspace", "Focus", "Preferences"]
+        default: return ["Appearance", "Privacy", "Connections"]
+        }
+    }
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("DEMO PREVIEW").font(.caption.weight(.medium)).tracking(3).foregroundStyle(CompassStyle.gold)
+                if page == "Assistant" || page == "Memory" {
+                    CompassGoldField(active: page == "Assistant", reduced: reduced).frame(height: 140)
+                } else {
+                    Image(systemName: symbol).font(.system(size: 52, weight: .ultraLight))
+                        .foregroundStyle(CompassStyle.gold).frame(maxWidth: .infinity).padding(24)
+                }
+                ForEach(rows, id: \.self) { row in
+                    HStack {
+                        Text(row).font(.headline)
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(CompassStyle.muted)
+                    }.padding(18).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+                }
+                Text("Sample interface. No personal data or actions.").font(.caption).foregroundStyle(CompassStyle.muted)
+            }.padding(20)
+        }
     }
 }
