@@ -248,6 +248,26 @@ final class CompassBackend: ObservableObject {
         try await post("/agents/think", body: ["topic": topic, "confirm": "ANALYZE PUBLIC TOPIC", "allowFallback": allowFallback])
     }
 
+    struct SpecialistReport: Decodable {
+        struct Step: Decodable, Identifiable {
+            let id: String
+            let role: String
+            let status: String
+            let answer: String?
+        }
+        let steps: [Step]
+        let complete: Bool
+    }
+
+    func runSpecialists(_ topic: String) async throws -> SpecialistReport {
+        let steps: [[String: Any]] = [
+            ["id": "research", "role": "research", "input": topic, "dependsOn": [String]()],
+            ["id": "analysis", "role": "analysis", "input": topic, "dependsOn": ["research"]],
+            ["id": "review", "role": "review", "input": topic, "dependsOn": ["research", "analysis"]]
+        ]
+        return try await post("/agents/coordinate", body: ["steps": steps, "confirm": "RUN PUBLIC SPECIALIST WORKFLOW"])
+    }
+
     func researchScholarly(_ question: String) async throws -> CompassChatReply {
         try await post("/research/scholarly", body: ["question": question])
     }
