@@ -51,19 +51,37 @@ struct DocumentIndex: View {
     @State private var status = ""
     @State private var busy = false
     @State private var removing: DailyRecord?
+    @State private var duplicatesOnly = false
+    @State private var order = "Newest"
     private let included = ["Draft", "Mission report", "Chat archive", "Evidence review", "Indexed document", "Knowledge"]
+    private func ordered(_ items: [DailyRecord]) -> [DailyRecord] {
+        switch order {
+        case "Oldest": return Array(items.reversed())
+        case "Alphabetical": return items.sorted { $0.note.localizedStandardCompare($1.note) == .orderedAscending }
+        case "Largest text": return items.sorted { $0.note.utf8.count > $1.note.utf8.count }
+        default: return items
+        }
+    }
+
     private var documents: [DailyRecord] {
         rows.filter { included.contains($0.category) || $0.category.hasPrefix(ResearchFiling.prefix) }
     }
 
     var body: some View {
         let items = documents
-        let found = items.filter { row in
+        let counts = duplicatesOnly ? Dictionary(grouping: items, by: \.note).mapValues { $0.count } : [:]
+        let filtered = items.filter { row in
+            (!duplicatesOnly || (counts[row.note] ?? 0) > 1) &&
             (category.isEmpty || category == row.category) &&
             (search.isEmpty || row.note.localizedCaseInsensitiveContains(search) || row.category.localizedCaseInsensitiveContains(search))
         }
+        let found = ordered(filtered)
         List {
             Section {
+                Picker("Order", selection: $order) {
+                    ForEach(["Newest", "Oldest", "Alphabetical", "Largest text"], id: \.self) { Text($0) }
+                }
+                Toggle("Only matching text copies", isOn: $duplicatesOnly)
                 Picker("Collection", selection: $category) {
                     Text("All documents").tag("")
                     ForEach(Set(items.map(\.category)).sorted(), id: \.self) { name in Text(name).tag(name) }
@@ -80,6 +98,9 @@ struct DocumentIndex: View {
                         IndexedDocumentView(row: row)
                     } label: {
                         VStack(alignment: .leading, spacing: 5) {
+                            if duplicatesOnly {
+                                Text("\(counts[row.note] ?? 0) matches across collections").font(.caption)
+                            }
                             Text(row.category).font(.caption).foregroundStyle(.yellow)
                             Text(String(row.note.prefix(160))).lineLimit(2)
                             Text(row.created.formatted()).font(.caption).foregroundStyle(.secondary)

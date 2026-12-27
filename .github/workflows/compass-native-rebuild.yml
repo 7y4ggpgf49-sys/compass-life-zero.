@@ -33,7 +33,7 @@ jobs:
           "$RUNNER_TEMP/budget"
           swiftc -parse-as-library Sources/LedgerCSV.swift Tests/LedgerTest.swift -o "$RUNNER_TEMP/ledger"
           "$RUNNER_TEMP/ledger"
-          swiftc Sources/LocalIntent.swift Sources/SpokenAction.swift Sources/VoiceJournal.swift Sources/TaskDependencies.swift Sources/LedgerCSV.swift Sources/BudgetMonth.swift Tests/main.swift -o "$RUNNER_TEMP/commands"
+          swiftc Sources/LocalIntent.swift Sources/SpokenAction.swift Sources/VoiceJournal.swift Sources/TaskDependencies.swift Sources/RoutinePolicy.swift Sources/LedgerCSV.swift Sources/BudgetMonth.swift Tests/main.swift -o "$RUNNER_TEMP/commands"
           "$RUNNER_TEMP/commands"
           swiftc Sources/VoiceEndpoint.swift Tests/VoiceEndpointTest.swift -o "$RUNNER_TEMP/voice-endpoint"
           "$RUNNER_TEMP/voice-endpoint"
@@ -48,6 +48,8 @@ jobs:
       - name: Verify backup import in memory on macOS
         run: |
           cd ios-rebuild
+          xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" Sources/LedgerCSV.swift Sources/BankReconcile.swift Tests/BankTest.swift -o "$RUNNER_TEMP/bank"
+          "$RUNNER_TEMP/bank"
           xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" Sources/StudioDocument.swift Tests/StudioTest.swift -o "$RUNNER_TEMP/studio"
           "$RUNNER_TEMP/studio"
           xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" Sources/OfficeSheet.swift Sources/OfficeXML.swift Sources/OfficePackage.swift Tests/OfficeTest.swift -o "$RUNNER_TEMP/office"

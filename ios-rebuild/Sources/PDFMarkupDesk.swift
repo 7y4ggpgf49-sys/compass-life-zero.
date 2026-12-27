@@ -23,6 +23,9 @@ struct PDFMarkupDesk: View {
     @State private var busy = false
     @State private var edits: [[PDFAnnotation]] = []
     @State private var confirmReplace = false
+    @State private var search = ""
+    @State private var lastMatch: PDFSelection?
+    @State private var page = ""
 
     var body: some View {
         VStack(spacing: 10) {
@@ -41,7 +44,30 @@ struct PDFMarkupDesk: View {
             if !status.isEmpty { Text(status).font(.caption).padding(.horizontal) }
             if loaded {
                 PDFSurface(viewer: viewer)
-                Button("Highlight selected text", action: highlight)
+                HStack {
+                    TextField("Find text", text: $search)
+                        .onChange(of: search) { _, _ in lastMatch = nil }
+                        .onSubmit { find() }
+                    Button("Next") { find() }
+                    Menu("Markup") {
+                        Button("Highlight") { highlight(.highlight) }
+                        Button("Underline") { highlight(.underline) }
+                        Button("Strike through") { highlight(.strikeOut) }
+                    }
+                }.padding(.horizontal)
+                HStack {
+                    Button("Previous page") { viewer.goToPreviousPage(nil) }
+                    TextField("Page", text: $page).keyboardType(.numberPad).frame(maxWidth: 58)
+                    Button("Go") {
+                        guard let document = viewer.document, let number = Int(page),
+                              number > 0, number <= document.pageCount, let target = document.page(at: number - 1) else {
+                            status = "Enter a page from 1 to \(viewer.document?.pageCount ?? 0)."; return
+                        }
+                        viewer.go(to: target)
+                        status = "Page \(number) of \(document.pageCount)"
+                    }
+                    Button("Next page") { viewer.goToNextPage(nil) }
+                }.font(.caption)
                 HStack {
                     TextField("Note on current page", text: $note)
                         .textFieldStyle(.roundedBorder)
@@ -88,6 +114,9 @@ struct PDFMarkupDesk: View {
                 status = "Use an unlocked PDF with annotation permission and 1–250 pages."
                 return
             }
+            page = ""
+            search = ""
+            lastMatch = nil
             viewer.document = document
             viewer.autoScales = true
             edits = []
@@ -97,7 +126,23 @@ struct PDFMarkupDesk: View {
         } catch { status = error.localizedDescription }
     }
 
-    private func highlight() {
+    private func find() {
+        let text = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let doc = viewer.document, !text.isEmpty else { status = "Enter search text."; return }
+        let hit = doc.findString(text, fromSelection: lastMatch, withOptions: .caseInsensitive)
+        let wrapped = hit == nil && lastMatch != nil
+        guard let selection = hit ?? (wrapped ? doc.findString(text, fromSelection: nil, withOptions: .caseInsensitive) : nil) else {
+            status = "No selectable text matched."
+            viewer.clearSelection()
+            return
+        }
+        lastMatch = selection
+        viewer.setCurrentSelection(selection, animate: false)
+        viewer.go(to: selection)
+        status = wrapped ? "Search restarted from page one." : "Match selected."
+    }
+
+    private func highlight(_ kind: PDFAnnotationSubtype) {
         guard let selection = viewer.currentSelection else {
             status = "Select text first. Scanned images may have no text."
             return
@@ -107,8 +152,8 @@ struct PDFMarkupDesk: View {
             for page in line.pages {
                 let bounds = line.bounds(for: page)
                 guard !bounds.isEmpty else { continue }
-                let mark = PDFAnnotation(bounds: bounds, forType: .highlight, withProperties: nil)
-                mark.color = .systemYellow
+                let mark = PDFAnnotation(bounds: bounds, forType: kind, withProperties: nil)
+                mark.color = kind == .highlight ? .systemYellow : .systemRed
                 page.addAnnotation(mark)
                 additions.append(mark)
             }
@@ -116,7 +161,7 @@ struct PDFMarkupDesk: View {
         guard !additions.isEmpty else { status = "No selectable text found."; return }
         edits.append(additions)
         viewer.clearSelection()
-        status = "Highlight added."
+        status = "Markup added."
     }
 
     private func annotate() {

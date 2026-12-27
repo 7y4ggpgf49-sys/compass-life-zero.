@@ -35,6 +35,7 @@ struct HealthCoach: View {
                     Stepper("Training · \(activity) min", value: $activity, in: 0...720, step: 5)
                 }
             }
+            NavigationLink("Wellness history and recovery") { WellnessHistory() }
             Section("Trends") { trends }
             Section("Coaching and planning") {
                 NavigationLink("Sport sessions and splits") { SportCoach() }

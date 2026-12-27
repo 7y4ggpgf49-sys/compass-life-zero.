@@ -17,6 +17,7 @@ struct ToolLibrary: View {
                     tool("Life systems and check-ins", "heart") { LifeModules() }
                     tool("Insights and alerts", "chart.bar") { WeeklyInsights() }
                     tool("Local specialists", "person.3") { SpecialistDesk() }
+                    tool("Week and month planner", "calendar") { MonthPlan() }
                     tool("Adaptive schedule", "calendar") { AdaptivePlanner() }
                     tool("Decisions, evidence and training", "list.clipboard") { ReviewTools() }
                     tool("Offline backup and recovery", "lock.doc") { LocalRecovery() }
@@ -43,7 +44,7 @@ struct ToolLibrary: View {
                 Section("Creative and communication") {
                     tool("Studio, OCR and drafts", "doc.text") { NativeStudio() }
                     tool("Documents and spreadsheets", "tablecells") { OfficeDesk() }
-                    tool("Photos and PDF annotations", "photo") { MediaDesk() }
+                    tool("Camera, photos and PDF annotations", "photo") { MediaDesk() }
                     tool("Mail and SMS templates", "envelope") { MessageDesk() }
                     tool("Inbox", "tray") { MailDesk() }
                     tool("Writing statistics", "textformat") { TextMetrics() }
@@ -61,6 +62,8 @@ struct ToolLibrary: View {
             }
             if visible(4) {
                 Section("Travel") {
+                    tool("Trip packing checklist", "suitcase") { PackingTool() }
+                    tool("Flight arrival across time zones", "airplane") { FlightClock() }
                     tool("Directions in Maps", "map") { TravelTool() }
                     tool("World time", "globe") { WorldClockTool() }
                 }
@@ -138,6 +141,31 @@ private struct QuickCalculation: Identifiable {
             .init(plan,"Storage required",["Files","Average MB"],"GB") { a,b,_ in a * b / 1000 },
             .init(plan,"Download duration",["Size in MB","Speed in Mbps"],"seconds") { a,b,_ in a * 8 / b }
         ]
+        items.append(.init(plan,"Hyperfocal distance",["Focal length mm","Aperture f-number","Circle of confusion mm"],"meters") { f,n,c in
+            guard f > 0, n > 0, c > 0 else { return nil }
+            return (f*f/(n*c)+f)/1000
+        })
+        items.append(.init(plan,"Horizontal angle of view",["Sensor width mm","Focal length mm"],"degrees") { width,f,_ in
+            guard width > 0, f > 0 else { return nil }
+            return 2 * atan(width / (2*f)) * 180 / Double.pi
+        })
+        items.append(.init(plan,"ND filter shutter time",["Base exposure seconds","Filter stops"],"seconds") { time,stops,_ in
+            time > 0 ? time * pow(2.0, stops) : nil
+        })
+        items.append(.init(plan,"Time-lapse capture duration",["Final video seconds","Frames per second","Interval seconds"],"seconds from first to last frame") { duration,fps,gap in
+            guard duration > 0, fps > 0, gap > 0 else { return nil }
+            return (ceil(duration * fps) - 1) * gap
+        })
+        items.append(.init(money,"Currency exchange after fees",["Amount","Destination units per source unit","Fee %"],"destination units") { value,rate,fee in
+            rate > 0 && fee <= 100 ? value * rate * (1 - fee/100) : nil
+        })
+        items.append(.init(plan,"Fuel range with reserve",["Fuel gallons","Miles per gallon","Reserve gallons"],"miles") { gallons,mpg,reserve in
+            reserve <= gallons && mpg > 0 ? (gallons-reserve) * mpg : nil
+        })
+        items.append(.init(money,"Trip lodging split",["Nightly price including tax","Nights","Guests"],"per guest") { price,nights,guests in
+            guard nights > 0, guests > 0, nights.rounded() == nights, guests.rounded() == guests else { return nil }
+            return price * nights / guests
+        })
         let ratios: [(String, String, Double)] = [
             ("miles","kilometers",1.609344), ("feet","meters",0.3048), ("inches","centimeters",2.54),
             ("yards","meters",0.9144), ("pounds","kilograms",0.45359237), ("ounces","grams",28.349523125),

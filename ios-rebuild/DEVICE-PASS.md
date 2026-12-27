@@ -41,3 +41,15 @@ Run the personal IPA first. Use a separately provisioned full build for checks l
 - [ ] **U2** Test recovery with disposable data in a separate test installation. Compare goal metrics, cards, projects, tasks, habit branches and logs after restore. Verify cancellation and incorrect recovery credentials never change existing data. Document any exclusions from cloud sync separately.
 
 22. In Progress, make a task depend on two tasks that share a common prerequisite. Try to make that shared prerequisite depend on the final task. Verify the cycle is rejected. Confirm planner eligibility and spoken completion stay blocked until both branches are done. Verify repeat and recovery preserve the links.
+
+## 1.3 consolidated device pass
+
+23. Upgrade a backed-up 1.2 container with existing routines. Start a new paused routine, set a weekday and linked prerequisite, reject a dependency cycle, check missing requirements, then resume. Observe exactly one run and no duplicate tasks. Verify snooze, skip, and encrypted export and restore with auto-resume disabled.
+24. Compare week and month across DST, a multi-day meeting, a recurring event, a calendar hidden by choice and a completed task. Change access while open. Verify displayed totals and date-specific editing.
+25. Review a fictional profile with local-only mode. Apply one preference and verify unrelated substantive settings and secret material remain untouched. Check each optional action and cancel paths.
+26. Exercise camera denial, capture and cancellation. Compare metadata, export JPEG and a marked PDF copy, verify originals intact, then review a duplicate index entry and save a packing project.
+27. Use non-sensitive drafts, CC and BCC, attachment removal and templates. Cancel Apple Mail, SMS, reminder and event review. Verify there is no silent delivery.
+28. Try speaker, headset and disconnection during voice capture. Inspect outgoing context, test long silence and forced interruption, deny resume and verify explicit approval never occurs through a partial transcript.
+29. In an authorized sandbox only, check service status, expired ticket recovery and prior-match handling. Never import sandbox data into the live ledger. Verify disabling the bank provider leaves CSV available.
+30. On an authorized staging backend verify security review expiry, revoke-all, a wrong recovery key, API redaction, and cancellation of cleanup. Test scheduling across pauses, stale edits, expired leases and worker restart. Keep production unchanged.
+31. Review wellness trends with missing days and a prior period. Deny HealthKit, toggle categories and inspect imported XML deletion preview. Full build only, send a redacted Watch briefing, retry a task request offline, confirm on phone, revoke sharing and check stale alert cleanup.

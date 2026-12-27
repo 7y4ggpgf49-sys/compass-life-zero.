@@ -20,6 +20,7 @@ struct PermissionDesk: View {
     @Environment(\.openURL) private var open
     var body: some View {
         Form {
+            NavigationLink("Account security and privacy") { AccountSecurity() }
             Section("Device permissions") {
                 LabeledContent("Microphone",value: microphone)
                 LabeledContent("Speech recognition",value: speech)

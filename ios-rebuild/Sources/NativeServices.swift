@@ -537,28 +537,41 @@ final class CompassHealth: ObservableObject {
     @Published private(set) var message = "Health access not requested"
     private let store = HKHealthStore()
 
-    func requestAndLoad() async {
+    enum Group: String, CaseIterable {
+        case activity = "Activity"
+        case nutrition = "Nutrition"
+        case heart = "Heart and recovery"
+        case weight = "Weight"
+        case workouts = "Workouts"
+        case sleep = "Sleep"
+    }
+
+    func requestAndLoad(groups: Set<Group>) async {
         guard !loading else { return }
         readings = []
         guard HKHealthStore.isHealthDataAvailable() else { message = "Apple Health is unavailable on this device"; return }
         loading = true
         defer { loading = false }
-        let measures: [(HKQuantityTypeIdentifier, String, HKUnit, String)] = [
-            (.stepCount, "Steps", .count(), ""),
-            (.activeEnergyBurned, "Active energy", .kilocalorie(), " kcal"),
-            (.appleExerciseTime, "Exercise", .minute(), " min"),
-            (.distanceWalkingRunning, "Walking and running", .meter(), " m"),
-            (.dietaryWater, "Water", .literUnit(with: .milli), " mL"),
-            (.dietaryEnergyConsumed, "Food energy", .kilocalorie(), " kcal"),
-            (.dietaryProtein, "Protein", .gram(), " g"),
-            (.heartRate, "Latest heart rate", HKUnit.count().unitDivided(by: .minute()), " bpm"),
-            (.bodyMass, "Latest weight", .gramUnit(with: .kilo), " kg")
+        let choices: [(Group, HKQuantityTypeIdentifier, String, HKUnit, String)] = [
+            (.activity, .stepCount, "Steps", .count(), ""),
+            (.activity, .activeEnergyBurned, "Active energy", .kilocalorie(), " kcal"),
+            (.activity, .appleExerciseTime, "Exercise", .minute(), " min"),
+            (.activity, .distanceWalkingRunning, "Walking and running", .meter(), " m"),
+            (.nutrition, .dietaryWater, "Water", .literUnit(with: .milli), " mL"),
+            (.nutrition, .dietaryEnergyConsumed, "Food energy", .kilocalorie(), " kcal"),
+            (.nutrition, .dietaryProtein, "Protein", .gram(), " g"),
+            (.heart, .heartRate, "Latest heart rate", HKUnit.count().unitDivided(by: .minute()), " bpm"),
+            (.heart, .restingHeartRate, "Latest resting pulse", HKUnit.count().unitDivided(by: .minute()), " bpm"),
+            (.heart, .heartRateVariabilitySDNN, "Latest HRV (SDNN)", .secondUnit(with: .milli), " ms"),
+            (.weight, .bodyMass, "Latest weight", .gramUnit(with: .kilo), " kg")
         ]
-        var types: Set<HKObjectType> = [HKObjectType.workoutType()]
-        for (identifier, _, _, _) in measures {
+        let measures = choices.filter { groups.contains($0.0) }
+        var types: Set<HKObjectType> = []
+        if groups.contains(.workouts) { types.insert(HKObjectType.workoutType()) }
+        for (_, identifier, _, _, _) in measures {
             if let type = HKObjectType.quantityType(forIdentifier: identifier) { types.insert(type) }
         }
-        if let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { types.insert(sleep) }
+        if groups.contains(.sleep), let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { types.insert(sleep) }
         do {
             try await store.requestAuthorization(toShare: [], read: types)
         } catch { message = error.localizedDescription; return }
@@ -566,11 +579,11 @@ final class CompassHealth: ObservableObject {
         let start = Calendar.current.startOfDay(for: now)
         let predicate = HKQuery.predicateForSamples(withStart: start, end: now)
         var failures: [String] = []
-        for (identifier, label, unit, suffix) in measures {
+        for (group, identifier, label, unit, suffix) in measures {
             guard let type = HKObjectType.quantityType(forIdentifier: identifier) else { continue }
             do {
                 var text = "Unavailable"
-                if identifier == .heartRate || identifier == .bodyMass {
+                if group == .heart || group == .weight {
                     let filter = HKQuery.predicateForSamples(withStart: nil, end: now, options: .strictEndDate)
                     if let sample = try await samples(type, filter, limit: 1).first as? HKQuantitySample {
                         let number = sample.quantity.doubleValue(for: unit).formatted(.number.precision(.fractionLength(0...1)))
@@ -582,11 +595,19 @@ final class CompassHealth: ObservableObject {
                 readings.append(Reading(id: label, value: text))
             } catch { failures.append(label) }
         }
-        do {
-            let workouts = try await samples(HKObjectType.workoutType(), predicate)
-            readings.append(Reading(id: "Workouts overlapping today", value: workouts.isEmpty ? "Unavailable" : workouts.count.formatted()))
-        } catch { failures.append("Workouts") }
-        if let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) {
+        if groups.contains(.workouts) {
+            do {
+                let workouts = try await samples(HKObjectType.workoutType(), predicate).compactMap { $0 as? HKWorkout }
+                readings.append(Reading(id: "Workouts overlapping today", value: workouts.isEmpty ? "Unavailable" : workouts.count.formatted()))
+                for (index, workout) in workouts.enumerated() {
+                    let time = workout.startDate.formatted(date: .abbreviated, time: .shortened)
+                    let duration = "\(Int(workout.duration / 60)) min"
+                    let distance = workout.totalDistance.map { " · " + $0.doubleValue(for: .meter()).formatted() + " m" } ?? ""
+                    readings.append(Reading(id: "Workout \(index + 1) · " + time, value: duration + distance))
+                }
+            } catch { failures.append("Workouts") }
+        }
+        if groups.contains(.sleep), let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) {
             do {
                 let values = try await samples(sleep, predicate).compactMap { $0 as? HKCategorySample }
                 let stages: [HKCategoryValueSleepAnalysis] = [.asleepUnspecified, .asleepCore, .asleepDeep, .asleepREM]
@@ -649,10 +670,32 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     private var grants = UserDefaults.standard.dictionary(forKey: "watch.grants") as? [String: String] ?? [:]
     private var outgoing: [[String: String]]?
 
+    private var briefing: [String: Int]?
+
+    func sendBriefing(_ tasks: [CompassTask], goals: [CompassGoal], logs: [DailyRecord], includeHealth: Bool) {
+        let now = Date()
+        let calendar = Calendar.current
+        let open = tasks.filter { !$0.isComplete }
+        var values = [
+            "today": open.filter { calendar.isDate($0.dueDate, inSameDayAs: now) }.count,
+            "late": open.filter { $0.dueDate < calendar.startOfDay(for: now) }.count,
+            "finished": goals.filter { $0.isComplete }.count,
+            "total": goals.count, "asOf": Int(now.timeIntervalSince1970)
+        ]
+        if includeHealth {
+            for kind in ["Water (oz)", "Protein (g)", "Training (min)", "Sleep (min)"] {
+                let rows = logs.filter { $0.category == kind && $0.created <= now && calendar.isDate($0.created, inSameDayAs: now) }
+                if !rows.isEmpty { values[kind] = rows.reduce(0) { $0 + $1.amount } }
+            }
+        }
+        briefing = values
+        sendSummary(openTasks: open.count, goals: goals.filter { !$0.isComplete }.count)
+    }
+
     func share(_ tasks: [CompassTask], goals: Int) {
         let open = tasks.filter { !$0.isComplete }.sorted { $0.dueDate < $1.dueDate }
         outgoing = open.prefix(10).map { task in
-            ["id": task.id.uuidString, "key": UUID().uuidString, "title": String(task.title.prefix(80))]
+            ["id": task.id.uuidString, "key": UUID().uuidString, "title": String(task.title.prefix(80)), "due": task.dueDate.ISO8601Format()]
         }
         grants = [:]
         for item in outgoing ?? [] {
@@ -674,6 +717,7 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         grants = [:]
         requests = []
         outgoing = []
+        briefing = [:]
         persistWatchAccess()
         sendSummary(openTasks: openTasks, goals: goals)
     }
@@ -723,11 +767,16 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
             #if !PERSONAL_BUILD
             let previous = session.applicationContext["offers"] as? [[String: String]] ?? []
             packet["offers"] = (outgoing ?? previous).filter { grants[$0["key"] ?? ""] != nil }
-                .map { ["key": $0["key"] ?? "", "title": $0["title"] ?? ""] }
+                .map { ["key": $0["key"] ?? "", "title": $0["title"] ?? "", "due": $0["due"] ?? ""] }
+            let detail = briefing ?? (session.applicationContext["briefing"] as? [String: Int] ?? [:])
+            if let stamp = detail["asOf"], Date().timeIntervalSince1970 - Double(stamp) < 86400 {
+                packet["briefing"] = detail
+            }
             #endif
             try session.updateApplicationContext(packet)
             #if !PERSONAL_BUILD
             outgoing = nil
+            briefing = nil
             #endif
             self.pending = nil
             lastMessage = "Latest summary queued for Apple Watch"

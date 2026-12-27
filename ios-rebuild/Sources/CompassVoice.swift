@@ -32,7 +32,31 @@ final class CompassVoice: NSObject, ObservableObject {
 
     private let audio = AVAudioSession.sharedInstance()
     private let synthesizer = AVSpeechSynthesizer()
-    private let recognizer = SFSpeechRecognizer()
+    private var recognizer: SFSpeechRecognizer?
+    private var recoveryID: UUID?
+    private var resumeAllowed: Bool?
+    @Published private(set) var recovering = false
+    @Published private(set) var needsReview = false
+    @Published private(set) var diagnostics = ""
+    @Published private(set) var route = ""
+    private(set) var languages = SFSpeechRecognizer.supportedLocales().map(\.identifier).sorted()
+    private var lastCapture = "No capture yet"
+
+    private func makeRecognizer() -> SFSpeechRecognizer? {
+        let code = UserDefaults.standard.string(forKey: "compass.audio.language") ?? ""
+        return code.isEmpty ? SFSpeechRecognizer() : SFSpeechRecognizer(locale: Locale(identifier: code))
+    }
+
+    func inspectAudio() {
+        let engine = makeRecognizer()
+        let output = audio.currentRoute.outputs.map { $0.portType.rawValue }.joined(separator: ", ")
+        let microphone = AVAudioApplication.shared.recordPermission == .granted ? "allowed" : "not granted"
+        let speech = SFSpeechRecognizer.authorizationStatus() == .authorized ? "allowed" : "not granted"
+        let offline = engine?.supportsOnDeviceRecognition == true ? "supported" : "unavailable"
+        diagnostics = ["Microphone • " + microphone, "Recognition • " + speech,
+                       "Language • " + (engine?.locale.identifier ?? "unavailable"), "Offline • " + offline,
+                       "Output • " + output, "Voice • " + (fridayVoice()?.name ?? "default"), lastCapture].joined(separator: "\n")
+    }
     private var engine: AVAudioEngine?
     private var task: SFSpeechRecognitionTask?
     private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -53,8 +77,17 @@ final class CompassVoice: NSObject, ObservableObject {
     }
 
     @objc nonisolated private func interrupted(_ note: Notification) {
-        guard note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue else { return }
-        Task { @MainActor in self.stop("Audio interrupted. Tap the microphone to resume.") }
+        guard let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+        let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+        Task { @MainActor in
+            if type == AVAudioSession.InterruptionType.began.rawValue {
+                let interrupted = self.listening
+                self.stop("Audio interrupted. Tap the microphone to resume.")
+                if interrupted { self.recoveryID = self.generation }
+            } else if type == AVAudioSession.InterruptionType.ended.rawValue, self.recoveryID != nil {
+                self.resumeAllowed = AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume)
+            }
+        }
     }
 
     @objc nonisolated private func routeChanged(_ note: Notification) {
@@ -70,6 +103,9 @@ final class CompassVoice: NSObject, ObservableObject {
 
     func stop(_ reason: String? = nil) {
         generation = UUID()
+        recoveryID = nil
+        resumeAllowed = nil
+        recovering = false
         interruption = reason
         if speaking { synthesizer.stopSpeaking(at: .immediate) }
         speaking = false
@@ -112,6 +148,11 @@ final class CompassVoice: NSObject, ObservableObject {
         active = true
         defer { if generation == id { stop() } }
         let prefs = UserDefaults.standard
+        if prefs.bool(forKey: "compass.audio.private") {
+            let allowed: [AVAudioSession.Port] = [.headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE]
+            guard !audio.currentRoute.outputs.isEmpty, audio.currentRoute.outputs.allSatisfy({ allowed.contains($0.portType) })
+            else { throw failure("Reply is on screen. Connect headphones or disable private playback.") }
+        }
         let pitch = (prefs.object(forKey: "compass.friday.pitch") as? NSNumber)?.floatValue ?? 0.94
         let speed = (prefs.object(forKey: "compass.friday.speed") as? NSNumber)?.floatValue ?? 1
         let cleaned = text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
@@ -130,7 +171,28 @@ final class CompassVoice: NSObject, ObservableObject {
         } while synthesizer.isSpeaking
     }
 
-    func listenOnce(localOnly: Bool) async throws -> String {
+    func listenOnce(localOnly: Bool, allowRecovery: Bool = false) async throws -> String {
+        needsReview = false
+        do { return try await captureOnce(localOnly: localOnly) }
+        catch {
+            guard allowRecovery, UserDefaults.standard.bool(forKey: "compass.audio.recover"),
+                  let expected = recoveryID, generation == expected else { throw error }
+            recovering = true
+            defer { recovering = false; recoveryID = nil }
+            for _ in 0..<100 {
+                try Task.checkCancellation()
+                guard generation == expected, UIApplication.shared.applicationState != .background else { throw CancellationError() }
+                if resumeAllowed == false { break }
+                if resumeAllowed == true && UIApplication.shared.applicationState == .active {
+                    return try await captureOnce(localOnly: localOnly)
+                }
+                try await Task.sleep(for: .milliseconds(250))
+            }
+            throw error
+        }
+    }
+
+    private func captureOnce(localOnly: Bool) async throws -> String {
         stop()
         let id = generation
         let speech = await withCheckedContinuation { continuation in
@@ -146,6 +208,7 @@ final class CompassVoice: NSObject, ObservableObject {
         }
         guard generation == id, UIApplication.shared.applicationState == .active else { throw CancellationError() }
         guard mic else { throw failure("Allow microphone access in iPhone Settings.") }
+        recognizer = makeRecognizer()
         guard let recognizer, recognizer.isAvailable else { throw failure("Speech recognition is unavailable for the current language.") }
         guard !localOnly || recognizer.supportsOnDeviceRecognition else {
             throw failure("On-device speech is unavailable. Check your language download or allow Apple online dictation.")
@@ -166,6 +229,15 @@ final class CompassVoice: NSObject, ObservableObject {
         try audio.setCategory(.playAndRecord, mode: .default, options: [.allowBluetooth, .defaultToSpeaker])
         try audio.setActive(true)
         active = true
+        let choice = UserDefaults.standard.string(forKey: "compass.audio.input") ?? ""
+        if choice.isEmpty { try audio.setPreferredInput(nil) }
+        else {
+            let port: AVAudioSession.Port = choice == "phone" ? .builtInMic : .bluetoothHFP
+            guard let preferred = audio.availableInputs?.first(where: { $0.portType == port }) else {
+                throw failure("Selected microphone unavailable. Choose Automatic in Friday settings.")
+            }
+            try audio.setPreferredInput(preferred)
+        }
         let engine = AVAudioEngine()
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
@@ -175,6 +247,9 @@ final class CompassVoice: NSObject, ObservableObject {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = localOnly
         request.shouldReportPartialResults = true
+        request.contextualStrings = ["Friday", "Compass", "my schedule tomorrow", "show my reminders"]
+        route = audio.currentRoute.inputs.map { $0.portType.rawValue }.joined(separator: ", ")
+        lastCapture = "Last input • " + route + " • " + String(format: "%.0f Hz", format.sampleRate)
         self.request = request
         self.engine = engine
         let delay = UserDefaults.standard.object(forKey:"compass.friday.pause") as? Double
@@ -220,7 +295,7 @@ final class CompassVoice: NSObject, ObservableObject {
                 switch self.endpoint.action(at: time, hasWords: words) {
                 case .wait: break
                 case .endAudio: self.endInput()
-                case .finish: self.completeTranscript()
+                case .finish: self.needsReview = true; self.completeTranscript()
                 }
             }
         }

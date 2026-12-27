@@ -127,6 +127,7 @@ struct AgentDesk: View {
     @State private var request = UUID()
     var body: some View {
         Form {
+            NavigationLink("Manage agents and research schedules") { AutomationControls() }
             Section("Public research") {
                 Picker("Source",selection: $kind) {
                     Text("Search").tag("search")
@@ -141,7 +142,7 @@ struct AgentDesk: View {
                 Picker("Frequency",selection: $interval) {
                     ForEach(["once","daily","weekly"],id: \.self) { Text($0.capitalized) }
                 }
-                DatePicker("First run",selection: $due,in: Date.now...)
+                DatePicker("First run",selection: $due,in: Date.now...Date.now.addingTimeInterval(31*86400))
                 Button("Review schedule") { confirm = true }.disabled(topic.count < 3)
                 Text("The server stores this topic. Jobs run while the server is awake.").font(.caption)
             }
@@ -162,14 +163,11 @@ struct AgentDesk: View {
                             ResearchFiling(content: [job.input, run.at, run.answer, citations].joined(separator: "\n\n"))
                         }
                     }
-                    if ["queued","running"].contains(job.status) {
-                        Button("Cancel job",role: .destructive) { Task { await load("cancel",job.id) } }
-                    } else if job.status == "failed" {
-                        Button("Retry job") { Task { await load("retry",job.id) } }
-                    }
+                    Text("Use Manage agents and research schedules to update this job.").font(.caption)
                 }
             }
         }.disabled(busy).navigationTitle("Agents")
+        .onChange(of: api.baseURL) { _,_ in jobs = []; status = ""; confirm = false; request = UUID() }
         .onChange(of: topic) { _,_ in request = UUID() }
         .onChange(of: due) { _,_ in request = UUID() }
         .onChange(of: kind) { _,_ in request = UUID() }
@@ -178,7 +176,7 @@ struct AgentDesk: View {
             Button("Schedule public research") { Task { await load("schedule") } }
         }
     }
-    private func load(_ action: String = "", _ id: String = "") async {
+    private func load(_ action: String = "") async {
         guard !busy else { return }
         busy = true
         defer { busy = false }
@@ -188,10 +186,6 @@ struct AgentDesk: View {
                 let _: Mission = try await api.post("/agents/schedule",body: ["confirm":"SCHEDULE PUBLIC AGENT","kind":kind,"input":topic,"repeat":interval,"due":due.ISO8601Format(),"requestId":request.uuidString])
                 status = "Scheduled. "
                 topic = ""
-            } else if action == "cancel" {
-                let _: CancelResult = try await api.post("/agents/cancel",body:["id":id,"confirm":"CANCEL PUBLIC AGENT"])
-            } else if action == "retry" {
-                let _: Mission = try await api.post("/agents/retry",body:["id":id,"confirm":"RETRY PUBLIC AGENT"])
             }
             let queue: QueueResponse = try await api.post("/agents/jobs")
             jobs = queue.jobs

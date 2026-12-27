@@ -1,5 +1,6 @@
 import SwiftUI
 import WatchConnectivity
+import UserNotifications
 
 @main
 struct CompassWatchApp: App {
@@ -7,7 +8,7 @@ struct CompassWatchApp: App {
 
     var body: some Scene {
         WindowGroup {
-            WatchHomeView()
+            WatchCompanion()
                 .environmentObject(bridge)
         }
     }
@@ -32,16 +33,34 @@ final class WatchDataBridge: NSObject, ObservableObject, WCSessionDelegate {
     struct Offer: Identifiable {
         let id: String
         let title: String
+        let due: Date?
     }
+    @Published private(set) var briefing = [String: Int]()
     @Published private(set) var offers: [Offer] = []
     @Published private(set) var queued = Set(UserDefaults.standard.stringArray(forKey: "watch.queued") ?? [])
 
     func request(_ item: Offer) {
-        guard !queued.contains(item.id), WCSession.default.activationState == .activated else { return }
-        WCSession.default.transferUserInfo(["completeTask": item.id])
+        guard !queued.contains(item.id), offers.contains(where: { $0.id == item.id }) else { return }
         queued.insert(item.id)
         UserDefaults.standard.set(Array(queued), forKey: "watch.queued")
+        flush()
+    }
+
+    func flush() {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else {
+            status = "Saved for next connection"
+            return
+        }
+        let pending = Set(WCSession.default.outstandingUserInfoTransfers.compactMap { $0.userInfo["completeTask"] as? String })
+        for key in queued.subtracting(pending) where offers.contains(where: { $0.id == key }) {
+            WCSession.default.transferUserInfo(["completeTask": key])
+        }
         status = "Queued for iPhone review"
+    }
+
+    nonisolated func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {
+        guard error != nil else { return }
+        Task { @MainActor [weak self] in self?.status = "Transfer failed. Retry pending transfers." }
     }
 
     private var updatedAt: Double?
@@ -59,18 +78,27 @@ final class WatchDataBridge: NSObject, ObservableObject, WCSessionDelegate {
         guard let tasks = message["openTasks"] as? Int, let goals = message["goals"] as? Int,
               tasks >= 0, goals >= 0 else { return }
         let options = message["offers"] as? [[String: String]] ?? []
+        let details = message["briefing"] as? [String: Int] ?? [:]
         let stamp = message["updatedAt"] as? Double
         Task { @MainActor [weak self] in
             guard let self else { return }
             if let previous = self.updatedAt, (stamp ?? 0) < previous { return }
+            self.briefing = details
             self.offers = options.compactMap { row in
                 guard let key = row["key"], let title = row["title"] else { return nil }
-                return Offer(id: key, title: title)
+                return Offer(id: key, title: title, due: row["due"].flatMap { ISO8601DateFormatter().date(from: $0) })
+            }
+            let allowed = Set(self.offers.map { "due." + $0.id })
+            let center = UNUserNotificationCenter.current()
+            center.getPendingNotificationRequests { requests in
+                let revoked = requests.map(\.identifier).filter { $0.hasPrefix("due.") && !allowed.contains($0) }
+                if !revoked.isEmpty { center.removePendingNotificationRequests(withIdentifiers: revoked) }
             }
             self.queued.formIntersection(self.offers.map(\.id))
             UserDefaults.standard.set(Array(self.queued), forKey: "watch.queued")
             self.openTasks = tasks
             self.goals = goals
+            if self.updatedAt == nil && !self.queued.isEmpty { self.flush() }
             self.updatedAt = stamp
             if let stamp {
                 self.status = "As of " + Date(timeIntervalSince1970: stamp).formatted()
@@ -90,49 +118,5 @@ final class WatchDataBridge: NSObject, ObservableObject, WCSessionDelegate {
             let reason = error?.localizedDescription ?? "Waiting for iPhone"
             Task { @MainActor [weak self] in self?.status = reason }
         }
-    }
-}
-
-struct WatchHomeView: View {
-    @EnvironmentObject private var bridge: WatchDataBridge
-
-    var body: some View {
-        ScrollView {
-        VStack(spacing: 10) {
-            Text("COMPASS")
-                .font(.caption2.weight(.semibold))
-                .tracking(2)
-                .foregroundStyle(Color(red: 0.82, green: 0.68, blue: 0.39))
-            HStack {
-                metric("TASKS", value: bridge.openTasks, symbol: "checkmark.circle")
-                metric("GOALS", value: bridge.goals, symbol: "scope")
-            }
-            Text(bridge.status)
-                .font(.system(size: 9))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            ForEach(bridge.offers) { item in
-                Button {
-                    bridge.request(item)
-                } label: {
-                    VStack {
-                        Text(item.title)
-                        Text(bridge.queued.contains(item.id) ? "Awaiting review" : "Request completion").font(.caption2)
-                    }
-                }.disabled(bridge.queued.contains(item.id))
-            }
-        }
-        .padding(.horizontal, 5)
-        }.privacySensitive()
-    }
-
-    private func metric(_ title: String, value: Int?, symbol: String) -> some View {
-        VStack(spacing: 3) {
-            Image(systemName: symbol)
-                .foregroundStyle(Color(red: 0.82, green: 0.68, blue: 0.39))
-            Text(value.map { $0.formatted() } ?? "—").font(.title2.weight(.semibold))
-            Text(title).font(.system(size: 8, weight: .medium))
-        }
-        .frame(maxWidth: .infinity)
     }
 }

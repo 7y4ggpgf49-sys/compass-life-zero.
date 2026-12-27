@@ -290,6 +290,7 @@ private struct PlannerScreen: View {
                     Text("Overdue").tag(3)
                 }.pickerStyle(.segmented)
                 }
+                NavigationLink("Week and month planner") { MonthPlan() }
                 NavigationLink("Plan around calendar events") { AdaptivePlanner() }
                 NavigationLink("Apple Calendar") { NativeCalendarScreen() }
                 NavigationLink("Reminders") { NativeReminderScreen() }

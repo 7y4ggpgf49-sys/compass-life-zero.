@@ -25,6 +25,7 @@ struct ProfileInterview: View {
                     Text("\(completed) of \(questions.count) answers saved").font(.caption)
                 }.padding(.vertical,10)
             }
+            NavigationLink("Apply answers to Compass") { ProfileActions(prompts: questions) }
             Text("Skip any question. Answers are saved as memories and can be shared through encrypted sync or chat when you opt in. Delete them in Memory. Answers do not grant permissions or change settings.")
             ForEach(questions, id: \.self) { prompt in
                 Button { selection = Question(id: prompt) } label: {
@@ -54,6 +55,15 @@ private struct GuidedInterview: View {
     @State private var index = 0
     @State private var answer = ""
     @State private var coaching = ""
+    @State private var clarification = ""
+    @State private var started = false
+    @AppStorage("compass.assistant.forceLocal") private var forceLocal = false
+    @AppStorage("compass.interview.position") private var resumeAt = 0
+    private func canAsk(_ question: String) -> Bool {
+        guard !forceLocal else { return false }
+        guard let note = records.first(where: { $0.title == question }) else { return true }
+        return MemoryPolicy.permitted(note.id)
+    }
     @State private var issue = ""
     @State private var request: Task<Void, Never>?
     @State private var consent = false
@@ -69,31 +79,49 @@ private struct GuidedInterview: View {
                     Text(question).font(.system(.title,design:.serif))
                     TextField("Your answer",text:$answer,axis:.vertical).focused($focused).lineLimit(3...8)
                         .padding().background(.white.opacity(0.08),in:RoundedRectangle(cornerRadius:18))
-                    if backend.isConfigured {
+                    if backend.isConfigured && canAsk(question) {
                         Button("Ask Friday a follow-up",systemImage:"sparkles") { focused = false; consent = true }
                             .disabled(answer.isEmpty || request != nil || answer.utf16.count > 1400)
                         Text("Only if you approve, this prompt and answer go to the connected AI.").font(.caption).foregroundStyle(.secondary)
                     }
                     if request != nil { ProgressView() }
-                    if !coaching.isEmpty { Text(coaching).textSelection(.enabled) }
+                    if !coaching.isEmpty {
+                        Text(coaching).textSelection(.enabled)
+                        TextField("Optional clarification", text: $clarification, axis: .vertical)
+                        Button("Add clarification to my answer") {
+                            answer += "\n" + clarification.trimmingCharacters(in:.whitespacesAndNewlines)
+                            clarification = ""
+                            coaching = ""
+                        }.disabled(clarification.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                        Text("Only your answer is saved. Add your clarification above before continuing.").font(.caption)
+                    }
                     if !issue.isEmpty { Text(issue).foregroundStyle(.orange) }
                     HStack {
+                        if index > 0 {
+                            Button("Back") { move(index - 1) }
+                        }
                         Button("Skip") { advance() }
                         Spacer()
                         Button("Save and continue") { save(question) }
                             .buttonStyle(.borderedProminent).foregroundStyle(.black)
                             .disabled(answer.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                     }
-                    Text("Saved answers appear in Memory. Skip leaves any previous answer intact.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Saved answers appear in Memory. Back and Skip discard unsaved edits and keep previous answers.").font(.footnote).foregroundStyle(.secondary)
                 } else {
                     Text("Interview complete").font(.title)
+                    NavigationLink("Apply answers to Compass") { ProfileActions(prompts: prompts) }
                     Button("Return to profile") { dismiss() }
                 }
             }.padding(22)
         }.background(Color.black)
         .scrollDismissesKeyboard(.interactively)
         .toolbar { ToolbarItemGroup(placement:.keyboard) { Spacer(); Button("Done") { focused = false } } }
-        .onAppear { loadAnswer() }
+        .onAppear {
+            guard !started else { return }
+            started = true
+            index = prompts.indices.contains(resumeAt) ? resumeAt : 0
+            loadAnswer()
+        }
         .onDisappear { request?.cancel() }
         .confirmationDialog("Send this question and answer to your connected AI?",isPresented:$consent,titleVisibility:.visible) {
             Button("Send for one follow-up") { ask() }
@@ -103,18 +131,25 @@ private struct GuidedInterview: View {
         guard index < prompts.count else { return }
         answer = records.first { $0.title == prompts[index] }?.content ?? ""
     }
-    private func advance() {
+    private func advance() { move(index + 1) }
+
+    private func move(_ next: Int) {
         request?.cancel()
         request = nil
         focused = false
         issue = ""
         coaching = ""
-        index += 1
+        clarification = ""
+        index = next
+        resumeAt = next < prompts.count ? next : 0
         loadAnswer()
     }
     private func save(_ prompt: String) {
         let value = answer.trimmingCharacters(in:.whitespacesAndNewlines)
         if let previous = records.first(where:{ $0.title == prompt }) {
+            if previous.content == value { advance(); return }
+            do { try VaultDisk.invalidateGrants([previous.id]) }
+            catch { issue = error.localizedDescription; return }
             previous.content = value
             previous.updatedAt = .now
         } else { db.insert(CompassMemory(title:prompt,content:value)) }
@@ -123,6 +158,7 @@ private struct GuidedInterview: View {
     }
     private func ask() {
         guard index < prompts.count else { return }
+        guard canAsk(prompts[index]), answer.utf16.count <= 1400 else { return }
         let prompt = "Ask one brief, optional follow-up to clarify this profile answer. Never request secrets. Question: " + prompts[index] + "\nAnswer: " + answer
         coaching = ""
         issue = ""

@@ -1,5 +1,6 @@
+import {securityReview} from "./security-review.mjs";
 import http from "node:http";
-import {createResearchJob,claimJob,finishJob,createMetrics} from "./scheduler.mjs";
+import {adjustSchedule,scheduleFailure,createResearchJob,claimJob,finishJob,createMetrics} from "./scheduler.mjs";
 import {browserDomains,browserEnabled,publicTopic,readPublicPage,createAgentJob,sameAgentJob,retryAgentJob,publicJobView} from "./agent-platform.mjs";
 import {createLimiter,validOrigin,takeDailyQuota,readJsonObject} from "./guard.mjs";
 import {groqChat,groqModels} from "./groq.mjs";
@@ -89,7 +90,7 @@ const agentJobsEnabled=flag("ENABLE_AGENT_JOBS"),agentBrowser=agentJobsEnabled&&
 async function runResearchJob(){
  if(!schedulerEnabled||!(state.researchJobs||[]).some(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()||j.status==="running"&&Date.parse(j.leaseUntil)<=Date.now()))return;
  const claim=await mutate(s=>claimJob(s.researchJobs??=[]));if(!claim)return;
- let result;try{await use("scheduled-public",10);const a=await publicSearch(claim.question,{e:{ENABLE_PUBLIC_RESEARCH:"true",ENABLE_BRAVE_SEARCH:"false"}});result={ok:true,...a}}catch{result={ok:false}}
+ let result;try{await use("scheduled-public",10);const a=await publicSearch(claim.question,{e:{ENABLE_PUBLIC_RESEARCH:"true",ENABLE_BRAVE_SEARCH:"false"}});result={ok:true,...a}}catch(error){result=scheduleFailure(error)}
  await mutate(s=>finishJob(s.researchJobs??=[],claim,result));
 }
 function agentProvider(kind){return agentJobsEnabled&&(kind==="search"?world.publicResearch:kind==="browser"?agentBrowser:kind==="news"?agentNews:false)}
@@ -102,7 +103,7 @@ async function runAgentJob(){
   await use("public-agent",12);
   const a=claim.kind==="news"?(await use("public-news",10),newsJobReport(await publicNews(claim.input))):claim.kind==="browser"?(await use("public-browser",5),await readPublicPage(claim.input,{e:E})):await publicSearch(claim.input,{e:{ENABLE_PUBLIC_RESEARCH:"true",ENABLE_BRAVE_SEARCH:"false"}});
   result={ok:true,...a};
- }catch{result={ok:false}}
+ }catch(error){result=scheduleFailure(error)}
  const committed=await mutate(s=>finishJob(s.agentJobs??=[],claim,result));
  // An approved notification is generic. Failure does not change report completion.
  if(committed&&result.ok&&claim.notifySub){
@@ -112,7 +113,10 @@ async function runAgentJob(){
   await mutate(s=>{const j=(s.agentJobs||[]).find(x=>x.id===claim.id),last=j?.runs?.at(-1);if(last?.ok)last.notification=notification});
  }
 }
+const reviews=securityReview();
 async function route(path,b){switch(path){
+ case "/security/vault":case "/security/start":case "/security/close":case "/security/review":case "/security/revoke-all":
+  return reviews.route(path,b,state);
  case "/chat/models":
   if(local||!groq)throw err("Groq is not the active provider",503);
   await use("groq-discovery",30);
@@ -120,15 +124,28 @@ async function route(path,b){switch(path){
  case "/status":return {release:"5.0",...privateModelFlags(E),agentJobs:agentJobsEnabled,agentSearch:agentJobsEnabled&&world.publicResearch,agentBrowser,agentNews,agentFallback,agentReasoning:local||groq||backup,browserDomains:agentBrowser?browserDomains:[],backgroundResearch:schedulerEnabled,publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
  case "/diagnostics/health":return {...metrics.snapshot(),agentJobs:agentJobsEnabled,pendingAgentJobs:(state.agentJobs||[]).filter(j=>["queued","running"].includes(j.status)).length,backgroundResearch:schedulerEnabled,pendingResearch:(state.researchJobs||[]).filter(j=>j.status==="queued"||j.status==="running").length};
  case "/agents/jobs":return {enabled:agentJobsEnabled,search:agentJobsEnabled&&world.publicResearch,browser:agentBrowser,news:agentNews,domains:agentBrowser?browserDomains:[],jobs:(state.agentJobs||[]).map(publicJobView)};
+ case "/agents/pause":case "/agents/resume":case "/agents/reschedule":
+ case "/research/pause":case "/research/resume":case "/research/reschedule":case "/research/retry":{
+  const [,group,action]=path.split("/"),agent=group==="agents";
+  return mutate(s=>{
+   const job=(agent?s.agentJobs:s.researchJobs)?.find(item=>item.id===b.id);
+   if(job&&["resume","retry"].includes(action)&&!(agent?agentProvider(job.kind):schedulerEnabled))
+    throw err("Provider disabled",503);
+   adjustSchedule(job,action,b,agent?"AGENT":"SCHEDULE");
+   return {id:job.id,status:job.status,due:job.due};
+  });
+ }
  case "/agents/schedule":{
   if(!agentProvider(b.kind))throw err("This public agent provider is disabled",503);
   const job=createAgentJob(b);
-  return mutate(s=>{const a=s.agentJobs??=[];const prior=a.find(j=>j.requestId===job.requestId);if(prior){if(!sameAgentJob(prior,job))throw err("Request ID reused with different content",409);return publicJobView(prior)}if(a.length>=30)throw err("Agent queue limit reached",409);if(job.notifySub&&(!push||!s.subs.some(x=>x.id===job.notifySub)))throw err("Subscribe this device before requesting agent notifications",409);a.push(job);return publicJobView(job)});
+  return mutate(s=>{const a=s.agentJobs??=[];const prior=a.find(j=>j.requestId===job.requestId);if(prior){if(!sameAgentJob(prior,job))throw err("Request ID reused with different content",409);return publicJobView(prior)}if(a.some(j=>["queued","running","paused"].includes(j.status)&&j.kind===job.kind&&j.input===job.input&&j.repeat===job.repeat&&j.due===job.due))throw err("Matching agent already scheduled",409);if(a.length>=30)throw err("Agent queue limit reached",409);if(job.notifySub&&(!push||!s.subs.some(x=>x.id===job.notifySub)))throw err("Subscribe this device before requesting agent notifications",409);a.push(job);return publicJobView(job)});
  }
  case "/agents/cancel":case "/agents/retry":case "/agents/remove":{
   const action=path.split("/").at(-1),words={cancel:"CANCEL PUBLIC AGENT",retry:"RETRY PUBLIC AGENT",remove:"REMOVE PUBLIC AGENT"};
   if(b.confirm!==words[action])throw err("Explicit approval required",403);
-  return mutate(s=>{const j=(s.agentJobs||[]).find(x=>x.id===b.id);if(!j)throw err("Agent job not found",404);if(action==="cancel"){j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}}if(action==="retry"){if(!agentProvider(j.kind))throw err("Provider disabled",503);return publicJobView(retryAgentJob(j))}if(["queued","running"].includes(j.status))throw err("Cancel the agent before removal",409);s.agentJobs=s.agentJobs.filter(x=>x.id!==j.id);return {removed:true}});
+  return mutate(s=>{const j=(s.agentJobs||[]).find(x=>x.id===b.id);if(!j)throw err("Agent job not found",404);
+  if(b.expectedStatus!==undefined&&(b.expectedStatus!==j.status||b.expectedDue!==j.due))throw err("Job changed. Refresh first.",409);
+  if(action==="cancel"){if(!["queued","running","paused"].includes(j.status))throw err("Job no longer active",409);j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}}if(action==="retry"){if(!agentProvider(j.kind))throw err("Provider disabled",503);return publicJobView(retryAgentJob(j))}if(["queued","running","paused"].includes(j.status))throw err("Cancel the agent before removal",409);s.agentJobs=s.agentJobs.filter(x=>x.id!==j.id);return {removed:true}});
  }
  case "/model/chat":case "/model/semantic":case "/model/vision":{
   const mode=path.split("/").at(-1),f=privateModelFlags(E),available={chat:f.privateModel,semantic:f.privateEmbeddings,vision:f.privateVision}[mode];
@@ -148,9 +165,12 @@ async function route(path,b){switch(path){
   return freeAgentReason({adapters,allowFallback:agentFallback&&b.allowFallback===true});
  }
  case "/research/jobs":return {enabled:schedulerEnabled,jobs:(state.researchJobs||[]).map(({lease,leaseUntil,...j})=>j)};
- case "/research/schedule":{if(!schedulerEnabled)throw err("Background public research disabled",503);const job=createResearchJob(b);return mutate(s=>{const a=s.researchJobs??=[];if(a.length>=20)throw err("Research queue limit reached",409);if(a.some(j=>["queued","running"].includes(j.status)&&j.question.toLowerCase()===job.question.toLowerCase()&&j.repeat===job.repeat))throw err("Duplicate public schedule",409);a.push(job);return {id:job.id,due:job.due}})}
- case "/research/cancel":{if(b.confirm!=="CANCEL PUBLIC SCHEDULE")throw err("Explicit cancellation required",403);return mutate(s=>{const j=(s.researchJobs||[]).find(j=>j.id===b.id);if(!j)throw err("Job not found",404);j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}})}
- case "/research/remove":{if(b.confirm!=="REMOVE PUBLIC SCHEDULE")throw err("Explicit removal required",403);return mutate(s=>{const j=(s.researchJobs||[]).find(j=>j.id===b.id);if(!j||["running","queued"].includes(j.status))throw err("Cancel the schedule before removing it",409);s.researchJobs=s.researchJobs.filter(j=>j.id!==b.id);return {removed:true}})}
+ case "/research/schedule":{if(!schedulerEnabled)throw err("Background public research disabled",503);const job=createResearchJob(b);return mutate(s=>{const a=s.researchJobs??=[];if(a.length>=20)throw err("Research queue limit reached",409);if(a.some(j=>["queued","running","paused"].includes(j.status)&&j.question.toLowerCase()===job.question.toLowerCase()&&j.repeat===job.repeat))throw err("Duplicate public schedule",409);a.push(job);return {id:job.id,due:job.due}})}
+ case "/research/cancel":{if(b.confirm!=="CANCEL PUBLIC SCHEDULE")throw err("Explicit cancellation required",403);return mutate(s=>{const j=(s.researchJobs||[]).find(j=>j.id===b.id);if(!j)throw err("Job not found",404);
+  if(!["queued","running","paused"].includes(j.status)||b.expectedStatus!==undefined&&(b.expectedStatus!==j.status||b.expectedDue!==j.due))throw err("Job changed. Refresh first.",409);
+  j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}})}
+ case "/research/remove":{if(b.confirm!=="REMOVE PUBLIC SCHEDULE")throw err("Explicit removal required",403);return mutate(s=>{const j=(s.researchJobs||[]).find(j=>j.id===b.id);if(!j||["running","queued","paused"].includes(j.status))throw err("Cancel the schedule before removing it",409);
+  if(b.expectedStatus!==undefined&&(b.expectedStatus!==j.status||b.expectedDue!==j.due))throw err("Job changed. Refresh first.",409);s.researchJobs=s.researchJobs.filter(j=>j.id!==b.id);return {removed:true}})}
  case "/native-vault/read":{const v=state.nativeVault||{revision:0,envelope:null,updated:null};return {revision:v.revision,envelope:v.envelope,updated:v.updated||null}}
  case "/native-vault/write":{
   const envelope=b.envelope;
@@ -177,9 +197,9 @@ async function route(path,b){switch(path){
  const out=await gmail.send(b);await mutate(s=>{const a=s.mailReceipts.find(x=>x.requestId===requestId);a.status="sent";a.id=out.id});return out;
  }
  case "/bank/balances":{if(!bank)throw err("Bank disabled",503);await use("bank-balances",5);const accounts=[];for(const i of state.items){const a=await plaid("/accounts/get",{access_token:i.token});for(const v of (a.accounts||[]).slice(0,30))accounts.push({name:String(v.name||"Account").slice(0,120),mask:String(v.mask||"").slice(0,8),currency:v.balances?.iso_currency_code||null,current:Number.isFinite(v.balances?.current)?v.balances.current:null,available:Number.isFinite(v.balances?.available)?v.balances.available:null,type:String(v.type||"")})}return {accounts,cached:true,readAt:new Date().toISOString()}};
- case "/bank/link":await use("bank-link",5);{if(!E.BACKEND_ORIGIN)throw err("Configure BACKEND_ORIGIN",503);const a=await plaid("/link/token/create",{user:{client_user_id:owner},client_name:"Compass",products:["transactions"],country_codes:["US"],language:"en",transactions:{days_requested:90}});for(const [k,v] of tickets)if(v<Date.now())tickets.delete(k);const ticket=randomBytes(32).toString("hex");tickets.set(ticket,Date.now()+600000);return {linkToken:a.link_token,ticket}}
+ case "/bank/link":if(b.expectedMode!==undefined&&b.expectedMode!==mode)throw err("Bank mode changed. Refresh first.",409);await use("bank-link",5);{if(!E.BACKEND_ORIGIN)throw err("Configure BACKEND_ORIGIN",503);const a=await plaid("/link/token/create",{user:{client_user_id:owner},client_name:"Compass",products:["transactions"],country_codes:["US"],language:"en",transactions:{days_requested:90}});for(const [k,v] of tickets)if(v<Date.now())tickets.delete(k);const ticket=randomBytes(32).toString("hex");tickets.set(ticket,Date.now()+600000);return {linkToken:a.link_token,ticket}}
  case "/bank/exchange":if(typeof b.publicToken!=="string"||!b.publicToken.startsWith("public-")||b.publicToken.length>500)throw err("Invalid public token");return mutate(async s=>{if(s.items.length>=5)throw err("Connection limit reached");const a=await plaid("/item/public_token/exchange",{public_token:b.publicToken});if(!s.items.some(i=>i.id===a.item_id))s.items.push({id:a.item_id,token:a.access_token,cursor:"",transactions:[]});return {connected:true}});
- case "/bank/sync":await use("bank-sync",10);return syncBank();case "/bank/records":return bankView(state);
+ case "/bank/sync":if(b.expectedMode!==undefined&&b.expectedMode!==mode)throw err("Bank mode changed. Refresh first.",409);await use("bank-sync",10);return syncBank();case "/bank/records":return bankView(state);
  case "/bank/remove":return mutate(async s=>{const i=s.items.find(a=>a.id===b.id);if(!i)throw err("Not found",404);await plaid("/item/remove",{access_token:i.token});s.items=s.items.filter(a=>a.id!==i.id);return {removed:true}});
  case "/credit/refresh":await use("credit",3);return syncCredit();case "/credit/records":return {last:state.creditLast,records:state.credit};
  case "/push/subscribe":if(!push||!validSub(b.subscription))throw err("Push disabled or invalid subscription");return mutate(s=>{let a=s.subs.find(a=>a.value.endpoint===b.subscription.endpoint);if(!a){if(s.subs.length>=5)throw err("Device limit reached");a={id:randomUUID(),value:b.subscription};s.subs.push(a)}else a.value=b.subscription;return {id:a.id}});
@@ -209,6 +229,7 @@ const server=http.createServer(async(req,res)=>{
  if(req.method==="GET"&&req.url==="/bank-connect"){res.setHeader("Content-Type","text/html; charset=utf-8");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("X-Frame-Options","DENY");res.end(readFileSync(new URL("./bank-connect.html",import.meta.url),"utf8"));return}
  if(req.method==="POST"&&req.url==="/bank/finish"){try{if(!E.BACKEND_ORIGIN||req.headers.origin!==E.BACKEND_ORIGIN)throw err("Origin denied",403);const b=await read(req),expiry=tickets.get(b.ticket);if(!expiry||expiry<Date.now())throw err("Authorization expired",403);tickets.delete(b.ticket);res.end(JSON.stringify(await route("/bank/exchange",b)))}catch(e){res.writeHead(e.status||500).end(JSON.stringify({error:e.status?e.message:"Bank authorization failed"}))}return}
  if(req.method==="GET"&&req.url==="/health"){res.end('{"ok":true}');return}
+ res.once("finish",()=>reviews.record(req.url,res.statusCode));
  const a=req.headers.authorization||"";if(a.length>600||!a.startsWith("Bearer ")||!timingSafeEqual(hash(a.slice(7)),hash(secret))){res.writeHead(401).end('{"error":"Unauthorized"}');return}
  if(req.method!=="POST"){res.writeHead(405).end('{"error":"POST required"}');return}
  if(!limitOwner("owner")){res.setHeader("Retry-After","60");res.writeHead(429).end('{"error":"Request limit reached"}');return}

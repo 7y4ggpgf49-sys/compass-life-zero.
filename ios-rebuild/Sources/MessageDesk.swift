@@ -31,7 +31,17 @@ private struct MessageTemplate: Identifiable {
 
 struct MessageDesk: View {
     @Environment(\.openURL) private var openURL
+    @State private var cc = ""
+    @State private var bcc = ""
+    @State private var attachments: [LetterAttachment] = []
+    @State private var person = ""
     @State private var recipient = ""
+    init(replySubject: String? = nil) {
+        if let replySubject {
+            _channel = State(initialValue: .email)
+            _subject = State(initialValue: replySubject.lowercased().hasPrefix("re:") ? replySubject : "Re: " + replySubject)
+        }
+    }
     @State private var picking = false
     @State private var calling = false
     private var dial: URL? {
@@ -65,14 +75,27 @@ struct MessageDesk: View {
                 Menu("Use a template") {
                     ForEach(templates) { template in
                         Button(template.subject) {
-                            if subject.isEmpty && message.isEmpty { load(template) }
+                            if subject.isEmpty && message.isEmpty && recipient.isEmpty && cc.isEmpty && bcc.isEmpty && attachments.isEmpty { load(template) }
                             else { pending = template }
                         }
                     }
                 }
-                if channel == .email { TextField("Subject", text: $subject) }
+                if channel == .email {
+                    DisclosureGroup("Copy recipients") {
+                        TextField("Cc, comma separated", text: $cc).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                        TextField("Bcc, comma separated", text: $bcc).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                    }
+                    TextField("Subject", text: $subject)
+                }
                 TextField("Write a message", text: $message, axis: .vertical)
                     .lineLimit(4...12)
+                if message.contains("{name}") || message.contains("{date}") {
+                    TextField("Name for {name}", text: $person)
+                    Button("Fill name and today’s date") {
+                        message = message.replacingOccurrences(of: "{date}", with: Date.now.formatted(date: .long, time: .omitted))
+                            .replacingOccurrences(of: "{name}", with: person)
+                    }.disabled(message.contains("{name}") && person.isEmpty)
+                }
                 if let selectedID, let index = templates.firstIndex(where: { $0.id == selectedID }) {
                     Button("Update template for this session") {
                         templates[index] = MessageTemplate(subject: selectedID, text: message)
@@ -81,7 +104,15 @@ struct MessageDesk: View {
                     .disabled(empty)
                 }
             } footer: {
-                Text("Compass keeps edits on this screen only. Choose contacts and review the final message in the system composer. Only you can tap Send.")
+                Text("Use {name} and {date} for reusable text. Review all recipients in the system composer. Only you can tap Send.")
+            }
+            if channel == .email { AttachmentPanel(attachments: $attachments) }
+            Section {
+                CorrespondenceShelf(subject: subject, message: message) { title, body in
+                    let saved = MessageTemplate(subject: title, text: body)
+                    if subject.isEmpty && message.isEmpty && recipient.isEmpty && cc.isEmpty && bcc.isEmpty && attachments.isEmpty { load(saved) }
+                    else { pending = saved }
+                }
             }
             Section {
                 Button {
@@ -95,12 +126,12 @@ struct MessageDesk: View {
                 } label: {
                     Label("Review in \(channel.rawValue)", systemImage: channel == .text ? "message" : "envelope")
                 }
-                .disabled(empty)
+                .disabled(empty && attachments.isEmpty)
                 if !status.isEmpty { Text(status).font(.callout).textSelection(.enabled) }
             }
         }
         .navigationTitle("Compose")
-        .onChange(of: channel) { _, _ in status = ""; recipient = "" }
+        .onChange(of: channel) { _, _ in status = ""; clearDelivery() }
         .sheet(isPresented: $picking) {
             ContactAddressPicker(email: channel == .email) { address in
                 picking = false
@@ -113,14 +144,14 @@ struct MessageDesk: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .confirmationDialog("Replace the current draft?", isPresented: Binding(
+        .confirmationDialog("Replace draft and clear recipients and attachments?", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } }
         ), presenting: pending) { template in
             Button("Replace draft", role: .destructive) { load(template) }
             Button("Cancel", role: .cancel) {}
         }
         .sheet(item: $reviewing) { choice in
-            SystemMessageComposer(channel: choice, recipient: recipient, subject: subject, text: message) { result in
+            SystemMessageComposer(channel: choice, recipient: recipient, cc: cc, bcc: bcc, attachments: attachments, subject: subject, text: message) { result in
                 reviewing = nil
                 status = result
             }
@@ -130,7 +161,12 @@ struct MessageDesk: View {
 
     private var empty: Bool { message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    private func clearDelivery() {
+        recipient = ""; cc = ""; bcc = ""; person = ""; attachments = []
+    }
+
     private func load(_ template: MessageTemplate) {
+        clearDelivery()
         subject = template.subject
         selectedID = template.id
         message = template.text
@@ -141,6 +177,8 @@ struct MessageDesk: View {
 private struct SystemMessageComposer: UIViewControllerRepresentable {
     let channel: MessageChannel
     let recipient: String
+    let cc, bcc: String
+    let attachments: [LetterAttachment]
     let subject: String
     let text: String
     let finish: (String) -> Void
@@ -159,6 +197,12 @@ private struct SystemMessageComposer: UIViewControllerRepresentable {
             let controller = MFMailComposeViewController()
             controller.mailComposeDelegate = context.coordinator
             if !recipient.isEmpty { controller.setToRecipients([recipient]) }
+            func addresses(_ line: String) -> [String] {
+                line.split(separator: ",").map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            }
+            controller.setCcRecipients(addresses(cc))
+            controller.setBccRecipients(addresses(bcc))
+            for file in attachments { controller.addAttachmentData(file.bytes, mimeType: file.mime, fileName: file.name) }
             controller.setSubject(subject)
             controller.setMessageBody(text, isHTML: false)
             return controller

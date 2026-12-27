@@ -51,3 +51,20 @@ precondition((try? TaskDependencies.ancestors(of:nodeA,links:graph)) == nil)
 precondition(spoken("Friday, complete goal Read more") == .finishGoal("Read more"))
 precondition(spoken("Check in for habit Walk") == .checkIn("Walk"))
 precondition(spoken("Prioritize my task Book tickets") == .prioritize("Book tickets"))
+
+var rules = RoutinePolicy()
+rules.after = nodeA
+rules.waitForPrevious = true
+rules.previous = [nodeB,nodeC]
+let previousRun = saturday.addingTimeInterval(-120)
+let prerequisiteRun = saturday.addingTimeInterval(-60)
+let serialized = try JSONEncoder().encode(rules)
+let recovered = try RoutinePolicy.read(serialized)
+precondition(recovered.waiting(now:saturday,last:previousRun,priorRun:prerequisiteRun,completed:[nodeB,nodeC],calendar:calendar) == nil)
+precondition(recovered.waiting(now:saturday,last:previousRun,priorRun:previousRun,completed:[nodeB,nodeC],calendar:calendar) != nil)
+precondition(recovered.waiting(now:saturday,last:previousRun,priorRun:prerequisiteRun,completed:[nodeB],calendar:calendar) != nil)
+rules.allowedDays = [2,3,4,5,6]
+precondition(rules.waiting(now:saturday,last:previousRun,priorRun:prerequisiteRun,completed:[nodeB,nodeC],calendar:calendar) != nil)
+rules.spacing = 0
+let invalidPolicy = try JSONEncoder().encode(rules)
+precondition((try? RoutinePolicy.read(invalidPolicy)) == nil)

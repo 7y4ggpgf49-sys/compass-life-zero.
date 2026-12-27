@@ -4,7 +4,7 @@ The iOS 17 app uses SwiftUI and SwiftData. Device commands are handled locally. 
 
 ## Transfer from the encrypted web backup
 
-Choose More → Import backup and select a version 1 Compass JSON backup up to 4.5 MB. Verify on device with the original passphrase. Confirm the preview to insert missing task, goal and memory IDs. Existing records are skipped. Keep the original backup. The import also reads supported daily logs, bills and a read-only chat transcript. Review the preview first. Original attachments, credentials, preferences and nested web-only records stay in the backup. Native sync uses its own recovery key. The daily log and Studio drafts stay local unless exported through Offline backup and recovery. Deleting local records does not propagate to the cloud and syncing may restore them.
+Choose More → Import backup and select a version 1 Compass JSON backup up to 4.5 MB. Verify on device with the original passphrase. Confirm the preview to insert missing task, goal and memory IDs. Existing records are skipped. Keep the original backup. The import also reads supported daily logs, bills and a read-only chat transcript. Review the preview first. Original attachments, credentials, preferences and nested web-only records stay in the backup. Native sync uses its own recovery key. The daily log and Studio drafts stay local unless exported through Offline backup and recovery. Review conflicts and deletion choices before syncing. Older clients may restore removed records.
 
 ## Install from a Mac
 
@@ -22,7 +22,7 @@ In Signing & Capabilities select your team for all three targets. Register uniqu
 
 CI checks Swift syntax, offline command routing, synthetic encrypted import and repeat imports, simulator compilation, launch, and unsigned device compilation. A device test is still required for authentication, microphone, notification delivery, Apple Health, Calendar, widgets and Watch connectivity. Never commit credentials. Connected tools require your own HTTPS backend, valid owner token in Keychain, and enabled services. Research schedules depend on server uptime.
 
-## Personal edition 1.2 (build 3)
+## Personal edition 1.3 (build 4)
 
 Use [PR 12](https://github.com/7y4ggpgf49-sys/compass-life-zero./pull/12) for the candidate. In Actions select **Compass iPhone IPA for Windows**, Run workflow, branch **compass-native-recovery**. Verify the run commit before downloading **Compass-iPhone-Windows**. Extract the ZIP containing Compass-Personal.ipa and Compass-Personal.sha256. From that folder in PowerShell run
 

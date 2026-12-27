@@ -41,6 +41,7 @@ struct RecoveryExtras: Codable {
         let history: [Date]
         let requiredTaskID: UUID?
         let requiredLogCategory: String?
+        let policyData: Data?
     }
 
     struct Metric: Codable {
@@ -98,11 +99,12 @@ struct RecoveryExtras: Codable {
         routines = try db.fetch(FetchDescriptor<CompassRoutine>()).map {
             Routine(id: $0.id, title: $0.title, steps: $0.steps, next: $0.next, interval: $0.interval,
                     paused: $0.paused, history: $0.history,
-                    requiredTaskID: $0.requiredTaskID, requiredLogCategory: $0.requiredLogCategory)
+                    requiredTaskID: $0.requiredTaskID, requiredLogCategory: $0.requiredLogCategory, policyData: $0.policyData)
         }
     }
 
     func validate() throws {
+        for row in routines { _ = try RoutinePolicy.read(row.policyData) }
         guard (metrics ?? []).allSatisfy({ (1...1_000_000_000).contains($0.target)
                 && (0...1_000_000_000).contains($0.achieved) }),
               (cards ?? []).allSatisfy({ (0...4).contains($0.stage) && (0...1_000_000_000).contains($0.attempts)
@@ -189,6 +191,7 @@ struct RecoveryExtras: Codable {
             // Preserve unresolved IDs so missing tasks cannot silently enable a run.
             item.requiredTaskID = routine.requiredTaskID
             item.requiredLogCategory = routine.requiredLogCategory
+            item.policyData = routine.policyData
             db.insert(item)
             inserted += 1
         }

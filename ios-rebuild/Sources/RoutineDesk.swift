@@ -9,6 +9,7 @@ import SwiftUI
     var interval: Int
     var paused: Bool
     var history: [Date]
+    var policyData: Data?
     var requiredTaskID: UUID?
     var requiredLogCategory: String?
 
@@ -35,7 +36,7 @@ import SwiftUI
         guard !due.isEmpty else { return }
         var completed = Set<UUID>()
         var categories = Set<String>()
-        if due.contains(where: { $0.requiredTaskID != nil }) {
+        if due.contains(where: { $0.requiredTaskID != nil || $0.policyData != nil }) {
             let finished = FetchDescriptor<CompassTask>(predicate: #Predicate { $0.isComplete })
             completed = Set(try db.fetch(finished).map(\.id))
         }
@@ -47,15 +48,20 @@ import SwiftUI
         // Leave next and history untouched on a failed prerequisite so the
         // next foreground check can run the same occurrence.
         for routine in due where routine.canRun(completed: completed, categories: categories) {
+            var policy = try RoutinePolicy.read(routine.policyData)
+            guard try RoutineCheck.waiting(routine,policy:policy,db:db,now:now,completed:completed) == nil else { continue }
+            policy.previous = []
             var previous: UUID?
             for (offset,title) in routine.steps.enumerated() {
-                let task = CompassTask(title: title, dueDate: now.addingTimeInterval(Double(offset + 1) * 900))
-                let link = TaskPlan(taskID: task.id)
+                let task = CompassTask(title: title, dueDate: now.addingTimeInterval(Double((offset + 1) * policy.spacing) * 60))
+                let link = TaskPlan(taskID: task.id, goal:policy.goal, priority:policy.highPriority ? 2 : 1)
+                policy.previous.append(task.id)
                 link.prerequisiteID = previous
                 db.insert(task)
                 db.insert(link)
                 previous = task.id
             }
+            routine.policyData = try JSONEncoder().encode(policy)
             routine.history = Array((routine.history + [now]).suffix(30))
             if routine.interval == 0 { routine.paused = true }
             else { routine.next = try TaskProgress.nextDue(from:routine.next,every:routine.interval,now:now) }
@@ -71,11 +77,13 @@ struct RoutineDesk: View {
     @Query(sort: \DailyRecord.created, order: .reverse) private var records: [DailyRecord]
     @State private var requiredTask: UUID?
     @State private var requiredLog: String?
+    @State private var removing: CompassRoutine?
     @State private var editing: CompassRoutine?
     @State private var title = ""
     @State private var steps = ""
     @State private var next = Date()
     @State private var interval = 1
+    @State private var startPaused = false
     @State private var confirm = false
     @State private var message = ""
     private var items: [String] {
@@ -104,7 +112,8 @@ struct RoutineDesk: View {
                     Text("Weekly").tag(7)
                 }
                 RoutineRequirements(tasks: tasks, categories: categories, task: $requiredTask, log: $requiredLog)
-                Text("While Compass is unlocked, a due routine creates up to 12 linked tasks at 15-minute intervals. Missed runs combine into one. Deleting the routine leaves existing tasks intact.").font(.caption)
+                Text("While Compass is unlocked, a due routine creates up to 12 linked tasks. The default is 15 minutes per step. Missed runs combine into one. Deleting the routine leaves existing tasks intact.").font(.caption)
+                Toggle("Start paused to configure run rules",isOn:$startPaused)
                 Button("Review \(items.count) tasks") { confirm = true }
                     .disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || !(1...12).contains(items.count))
             }
@@ -122,15 +131,36 @@ struct RoutineDesk: View {
                         let logged = records.contains { $0.category == category && $0.created <= Date() && Calendar.current.isDateInToday($0.created) }
                         Label("Today • " + category, systemImage: logged ? "checkmark.circle" : "circle")
                     }
+                    NavigationLink("Run rules and conditions") { RoutineRules(routine:routine) }
                     Button("Change requirements") { editing = routine }
                     DisclosureGroup("Recent runs · \(routine.history.count)") {
                         ForEach(routine.history.reversed(),id:\.self) { time in Text(time.formatted()) }
                     }
+                    if !routine.paused {
+                        Button("Snooze one hour") {
+                            routine.next = max(routine.next,Date()).addingTimeInterval(3600)
+                            save()
+                        }
+                        if routine.interval > 0 {
+                            Button("Skip next occurrence") {
+                                do {
+                                    routine.next = try TaskProgress.nextDue(from:routine.next,every:routine.interval,now:Date())
+                                    save()
+                                } catch { message = error.localizedDescription }
+                            }
+                        }
+                    }
                     Button(routine.paused ? "Resume" : "Pause") { routine.paused.toggle(); save() }
-                    Button("Remove routine",role:.destructive) { db.delete(routine); save() }
+                    Button("Remove routine",role:.destructive) { removing = routine }
                 }
             }
         }.navigationTitle("Routines")
+        .alert("Remove this routine?",isPresented:Binding(get:{ removing != nil },set:{ if !$0 { removing = nil } }),presenting:removing) { item in
+            Button("Remove",role:.destructive) { db.delete(item); save() }
+            Button("Cancel",role:.cancel) {}
+        } message: { _ in
+            Text("Created tasks stay. Other routines that require this one will wait until their rules change.")
+        }
         .sheet(item: $editing) { routine in
             RoutineRequirementEditor(routine: routine, tasks: tasks, categories: categories) { task, log in
                 routine.requiredTaskID = task
@@ -142,6 +172,7 @@ struct RoutineDesk: View {
         .confirmationDialog("Schedule “\(title)” starting \(next.formatted())?",isPresented:$confirm,titleVisibility:.visible) {
             Button("Create routine") {
                 let routine = CompassRoutine(title:title,steps:items,next:next,interval:interval)
+                routine.paused = startPaused
                 routine.requiredTaskID = requiredTask
                 routine.requiredLogCategory = requiredLog
                 db.insert(routine)
