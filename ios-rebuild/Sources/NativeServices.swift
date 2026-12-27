@@ -398,6 +398,15 @@ final class CompassVoice: ObservableObject {
     private let synthesizer = AVSpeechSynthesizer()
     private let recognizer = SFSpeechRecognizer()
 
+    var isSpeaking: Bool { synthesizer.isSpeaking }
+
+    func waitForSpeech() async throws {
+        while synthesizer.isSpeaking {
+            try Task.checkCancellation()
+            try await Task.sleep(nanoseconds: 200_000_000)
+        }
+    }
+
     func stopSpeaking() {
         synthesizer.stopSpeaking(at: .immediate)
     }
