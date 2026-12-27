@@ -4,11 +4,7 @@ import EventKit
 import UserNotifications
 import SwiftData
 
-private enum NativeFeatureStyle {
-    static let gold = Color(red: 0.82, green: 0.68, blue: 0.39)
-    static let muted = Color.white.opacity(0.58)
-    static let panel = Color.white.opacity(0.07)
-}
+private typealias NativeFeatureStyle = CompassStyle
 
 private struct ChatLine: Identifiable {
     let id = UUID()
@@ -880,7 +876,7 @@ private struct CompassOrbitalTools: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
         VStack(spacing: 18) {
-            NavigationLink { NativePublicReasoningScreen() } label: { Label("Agents", systemImage: "brain") }
+            NavigationLink { AgentDesk() } label: { Label("Agents", systemImage: "brain") }
             HStack {
                 NavigationLink { CompassHybridStudio() } label: { Label("Studio", systemImage: "doc.text") }
                 Spacer()
