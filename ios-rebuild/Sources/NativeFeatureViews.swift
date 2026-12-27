@@ -47,34 +47,20 @@ struct AssistantScreen: View {
     private var lines: [ChatLine] { journal.saved.lines }
     @State private var reviewing = false
     @State private var erase = false
-    @State private var route: String?
+
     @State private var routeMessage = ""
     @State private var restored = false
     @State private var connectedStatus = false
     @State private var activeRequest = UUID()
     @State private var rememberHistory = false
-    private var destinations: [String] {
-        ["tasks","goals","calendar","reminders","memory","finances","agents","studio","research","mail","briefing","daily log","backend","sync","profile"]
-    }
-    @ViewBuilder private func page(_ name: String) -> some View {
-        switch name {
-        case "tasks": TasksScreen()
-        case "goals": GoalsScreen()
-        case "calendar": NativeCalendarScreen()
-        case "reminders": NativeReminderScreen()
-        case "memory": CompassMemoryConstellation()
-        case "finances": NativeFinanceScreen()
-        case "agents": AgentDesk()
-        case "studio": CompassHybridStudio()
-        case "research": ResearchDesk()
-        case "mail": MailDesk()
-        case "briefing": NativeDailyBriefingScreen()
-        case "daily log": DailyBook()
-        case "backend": NativeBackendSettingsScreen()
-        case "sync": NativeVaultSettingsScreen()
-        case "profile": CompassProfilePanel()
-        default: Text("Page unavailable")
+    private var destinations: [String] { CompassDestination.names }
+    @EnvironmentObject private var pages: CompassPageHistory
+    private func contextFor(_ question: String, device: Bool) -> [[String:String]] {
+        let allowed = lines.filter { line in
+            (!line.local || (device && line.device == true)) && (rememberHistory || !priorIDs.contains(line.id))
         }
+        let rows = allowed.map { ["role":$0.role, "content":$0.text] }
+        return CompassRequestPolicy.context(rows, question: question, limit: device ? 4 : 8)
     }
     private var actions: some View {
         Menu {
@@ -84,7 +70,7 @@ struct AssistantScreen: View {
             Button("Start a plan") { draft = "Plan: "; typing = true }
             if journal.saved.plan != nil { Button("Review saved plan") { reviewing = true } }
             Menu("Open page") {
-                ForEach(destinations, id: \.self) { name in Button(name.capitalized) { typing = false; route = name } }
+                ForEach(destinations, id: \.self) { name in Button(name.capitalized) { typing = false; pages.show(name) } }
             }
             Button("Chat settings") { connectedStatus = true }
             Button("Clear conversation", role: .destructive) { erase = true }
@@ -99,8 +85,8 @@ struct AssistantScreen: View {
                         .onChange(of: localOnly) { _, _ in includeMemory = false; allowFreeFallback = false; rememberHistory = false }
                     Toggle("Allow free routing and question-only backup", isOn: $allowFreeFallback).disabled(localOnly)
                     Toggle("Include relevant memories and preferences", isOn: $includeMemory)
-                    Toggle("Include previous sessions", isOn: $rememberHistory).disabled(localOnly)
-                    Text("Up to 300 messages stay on this device. Online requests use the last eight online messages from this session unless previous sessions are enabled. Local commands stay private.").font(.caption)
+                    Toggle("Include previous sessions", isOn: $rememberHistory)
+                    Text("Up to 300 messages stay on this device. Requests use recent messages and one relevant earlier exchange when available. Previous sessions are opt-in. Local commands stay private.").font(.caption)
                 }
                 Section("Intelligence") {
                     LabeledContent("iPhone AI", value: CompassIntelligence.available ? "Available" : "Unavailable")
@@ -117,6 +103,8 @@ struct AssistantScreen: View {
                 }
                 Section("Examples") {
                     Text("Plan tomorrow: edit photos; send invoice; update portfolio")
+                    Text("Run: add task edit photos; add goal build a portfolio")
+                    Text("Change my workout time to 7 PM")
                     Text("Plan: start a photography business")
                     Text("Complete task edit photos")
                     Text("Move task to tomorrow send invoice")
@@ -129,10 +117,6 @@ struct AssistantScreen: View {
         }
     }
     @State private var priorIDs = Set<UUID>()
-    private var sessionHistory: [[String:String]] {
-        lines.filter { !$0.local && (rememberHistory || !priorIDs.contains($0.id)) }
-            .suffix(8).map { ["role": $0.role, "content": $0.text] }
-    }
     private var journalBar: some View {
         VStack(spacing: 4) {
             if !journal.problem.isEmpty { Text(journal.problem).foregroundStyle(.orange) }
@@ -148,7 +132,7 @@ struct AssistantScreen: View {
                     typing = false; reviewing = true
                 }.disabled(working)
             }
-            if !routeMessage.isEmpty { Text(routeMessage).foregroundStyle(.secondary) }
+            if !routeMessage.isEmpty && !typing { Text(routeMessage).foregroundStyle(.secondary) }
         }.font(.caption).padding(.horizontal)
     }
     private func preparePlan(_ question: String, spoken: Bool) {
@@ -165,7 +149,7 @@ struct AssistantScreen: View {
             draft = question
             return
         }
-        let names = goal.components(separatedBy: CharacterSet(charactersIn: ";\n")).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let names = CompassRequestPolicy.split(goal)
         guard !names.isEmpty, names.count <= 12, names.allSatisfy({ $0.count <= 240 }) else {
             errorMessage = "Use 1–12 steps, each up to 240 characters."
             draft = question
@@ -222,9 +206,14 @@ struct AssistantScreen: View {
                     }.accessibilityLabel(typing ? "Hide keyboard" : "Stop speaking")
                     TextField("Message Compass…", text: $draft, axis: .vertical)
                         .focused($typing)
+                        .frame(minHeight: 22)
+                        .accessibilityLabel("Message Compass")
                         .lineLimit(1...4)
                         .padding(12)
                         .background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+                        .contentShape(Rectangle())
+                        .simultaneousGesture(TapGesture().onEnded { typing = true })
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(typing ? CompassStyle.gold : .clear).allowsHitTesting(false))
                     Button {
                         if voice.listening { stopConversation() }
                         else { typing = false; Task { await dictate() } }
@@ -255,8 +244,19 @@ struct AssistantScreen: View {
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var memories: [CompassMemory]
 
     var body: some View {
-        NavigationStack {
+        CompassStack(tab: "assistant") {
             VStack(spacing: 0) {
+                if immersive {
+                    HStack {
+                        Button { typing = false; immersive = false } label: { Label("Exit", systemImage: "arrow.down.right.and.arrow.up.left").frame(minHeight: 44) }
+                        Spacer()
+                        if !voice.privateActive {
+                            Button { typing = false; handsFree.toggle() } label: { Label(handsFree ? "End" : "Hands-free", systemImage: "waveform") }.disabled(working && !handsFree)
+                        }
+                        Spacer()
+                        actions
+                    }.padding(.horizontal).background(CompassStyle.panel)
+                }
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 12) {
@@ -283,6 +283,10 @@ struct AssistantScreen: View {
                         .padding()
                     }
                     .scrollDismissesKeyboard(.interactively)
+                    .simultaneousGesture(TapGesture().onEnded { typing = false })
+                    .onChange(of: typing) { _, active in
+                        if active, let last = lines.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+                    }
                     .onAppear { if let last = lines.last { proxy.scrollTo(last.id, anchor: .bottom) } }
                     .onChange(of: lines.last?.id) { _, _ in
                         if let last = lines.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
@@ -303,7 +307,8 @@ struct AssistantScreen: View {
 
             }
             .background(Color.black)
-            .navigationTitle("Assistant")
+            .navigationTitle(immersive ? "" : "Assistant")
+            .toolbar(immersive ? .hidden : .visible, for: .navigationBar)
             .confirmationDialog("Start up to five minutes of on-device voice Q&A? The microphone may stay active after switching apps or locking. Say Stop listening to end. No saved chat, memories or actions.", isPresented: $allowPrivate, titleVisibility: .visible) {
                 Button("Start private voice") {
                     typing = false
@@ -311,7 +316,7 @@ struct AssistantScreen: View {
                     voice.startPrivate()
                 }
             }
-            .navigationDestination(item: $route) { name in page(name) }
+
             .sheet(isPresented: $reviewing) { PlanReviewScreen(journal: journal, online: !localOnly, backup: allowFreeFallback) }
             .sheet(isPresented: $connectedStatus) { chatSettings }
             .confirmationDialog("Clear all saved messages and the pending question on this device?", isPresented: $erase, titleVisibility: .visible) {
@@ -333,8 +338,17 @@ struct AssistantScreen: View {
                     if voice.listening { voice.stopListening() }
                 }
             }
+            .onChange(of: working) { _, value in pages.voiceBusy = value }
+            .task(id: pages.pendingVoice) {
+                guard let input = pages.pendingVoice, !working, pages.current == "assistant", pages.here.path.isEmpty else { return }
+                pages.pendingVoice = nil
+                Task { @MainActor in
+                    guard pages.current == "assistant", scenePhase == .active else { return }
+                    await send(input, speakResponse: true)
+                }
+            }
             .task(id: autoListen) {
-                if autoListen && !voice.privateActive && !handsFree && scenePhase == .active && !working && !voice.listening {
+                if autoListen && pages.pendingVoice == nil && !voice.privateActive && !handsFree && scenePhase == .active && !working && !voice.listening {
                     await dictate()
                 }
             }
@@ -363,6 +377,7 @@ struct AssistantScreen: View {
                 if !enabled && !voice.privateActive { voice.stopListening(); voice.releaseIfIdle() }
             }
             .onDisappear {
+                pages.voiceBusy = false
                 assistantVisible = false
                 typing = false; immersive = false
                 if !voice.privateActive { stopConversation() }
@@ -405,7 +420,7 @@ struct AssistantScreen: View {
             let name = String(navigationCommand.dropFirst(5))
             if self.destinations.contains(name) {
                 handsFree = false; voice.stopListening(); voice.stopSpeaking()
-                typing = false; immersive = false; route = name
+                typing = false; immersive = false; pages.show(name)
                 return
             }
         }
@@ -428,13 +443,28 @@ struct AssistantScreen: View {
             navigate(destination)
             return
         }
-        let spokenPreference = ["remember my ", "update my ", "correct my "].first { question.lowercased().hasPrefix($0) && question.range(of: " is ", options: .caseInsensitive) != nil }
+        if navigationCommand == "go back" || navigationCommand == "go forward" {
+            stopConversation()
+            if navigationCommand == "go back" { pages.back() } else { pages.forward() }
+            return
+        }
+        if question.lowercased().hasPrefix("run:") {
+            guard !speakResponse else { errorMessage = "Type a Run list to confirm multiple actions."; draft = question; return }
+            do {
+                let result = try LocalActions.runBatch(String(question.dropFirst(4)), in: db)
+                journal.append(ChatLine(local: true, role: "user", text: question))
+                journal.append(ChatLine(local: true, role: "assistant", text: result))
+            } catch { draft = question; errorMessage = error.localizedDescription }
+            return
+        }
+        let divider = question.lowercased().hasPrefix("change my ") ? " to " : " is "
+        let spokenPreference = ["remember my ", "update my ", "correct my ", "change my "].first { question.lowercased().hasPrefix($0) && question.range(of: divider, options: .caseInsensitive) != nil }
         if spokenPreference != nil || question.lowercased().hasPrefix("remember my preference:") || question.lowercased().hasPrefix("correct memory:") {
             journal.append(ChatLine(local: true, role: "user", text: question))
-            let correction = question.lowercased().hasPrefix("correct memory:") || spokenPreference == "correct my " || spokenPreference == "update my "
+            let correction = question.lowercased().hasPrefix("correct memory:") || spokenPreference == "correct my " || spokenPreference == "update my " || spokenPreference == "change my "
             let prefix = spokenPreference ?? (correction ? "correct memory:" : "remember my preference:")
             var payload = String(question.dropFirst(prefix.count))
-            if spokenPreference != nil, let range = payload.range(of: " is ", options: .caseInsensitive) {
+            if spokenPreference != nil, let range = payload.range(of: divider, options: .caseInsensitive) {
                 payload.replaceSubrange(range, with: "=")
             }
             let parts = payload.components(separatedBy: "=").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -481,7 +511,7 @@ struct AssistantScreen: View {
         journal.pending(question)
         working = true
         defer { working = false }
-        let history = sessionHistory
+        let history = contextFor(question, device: false)
         do {
             var outbound = question
             if includeMemory {
@@ -490,7 +520,7 @@ struct AssistantScreen: View {
                 for (index, memory) in memories.enumerated() {
                     let preference = memory.title.lowercased().hasPrefix("preference:")
                     let exact = queryTokens.intersection(MemoryRelevance.tokens(memory.title)).count
-                    let score: Int = MemoryRelevance.score(queryTokens, memory.title, memory.content) + exact * 3 + (preference ? 1 : 0)
+                    let score: Int = MemoryRelevance.score(queryTokens, memory.title, memory.content) + exact * 3 + (preference && exact > 0 ? 5 : 0)
                     if score > 0 { ranked.append((index: index, score: score)) }
                 }
                 ranked.sort { left, right in
@@ -514,8 +544,7 @@ struct AssistantScreen: View {
             }
             if deviceAI && (localOnly || !backend.isConfigured || CompassIntelligence.localFirst(question)) {
                 do {
-                    let deviceHistory = lines.filter { (!$0.local || $0.device == true) && (rememberHistory || !priorIDs.contains($0.id)) }
-                        .suffix(6).map { ["role": $0.role, "content": $0.text] }
+                    let deviceHistory = contextFor(question, device: true)
                     let result = try await CompassIntelligence.reply(outbound, history: deviceHistory)
                     guard ticket == activeRequest, scenePhase != .background else { return }
                     journal.finish(question, result, device: true)
@@ -567,33 +596,64 @@ struct AssistantScreen: View {
     }
 }
 
+struct CompassDestination: View {
+    static var names: [String] {
+        ["tasks","goals","calendar","reminders","memory","finances","agents","studio","research","mail","briefing","daily log","backend","sync","profile","public reasoning","import backup","editor","saved memories"]
+    }
+    let name: String
+    @ViewBuilder var body: some View {
+        switch name {
+        case "tasks": TasksScreen()
+        case "goals": GoalsScreen()
+        case "calendar": NativeCalendarScreen()
+        case "reminders": NativeReminderScreen()
+        case "memory": CompassMemoryConstellation()
+        case "finances": NativeFinanceScreen()
+        case "agents": AgentDesk()
+        case "studio": CompassHybridStudio()
+        case "research": ResearchDesk()
+        case "mail": MailDesk()
+        case "briefing": NativeDailyBriefingScreen()
+        case "daily log": DailyBook()
+        case "backend": NativeBackendSettingsScreen()
+        case "sync": NativeVaultSettingsScreen()
+        case "profile": CompassProfilePanel()
+        case "public reasoning": NativePublicReasoningScreen()
+        case "import backup": ArchiveImport()
+        case "editor": NativeStudio()
+        case "saved memories": NativeMemoryScreen()
+        default: Text("Page unavailable")
+        }
+    }
+
+}
 struct MoreScreen: View {
     var body: some View {
-        NavigationStack {
+        CompassStack(tab: "more") {
             List {
                 Section("Orbital workspace") {
                     CompassOrbitalTools()
                 }
                 Section("Workspace") {
-                    NavigationLink { DailyBook() } label: { Label("Daily log",systemImage:"chart.bar") }
-                    NavigationLink { CompassHybridStudio() } label: { Label("Studio",systemImage:"doc.text.viewfinder") }
-                    NavigationLink { AgentDesk() } label: { Label("Agents",systemImage:"clock.arrow.circlepath") }
-                    NavigationLink { ResearchDesk() } label: { Label("Research and free AI",systemImage:"magnifyingglass") }
-                    NavigationLink { NativePublicReasoningScreen() } label: { Label("Public reasoning",systemImage:"brain") }
-                    NavigationLink { MailDesk() } label: { Label("Mail",systemImage:"envelope") }
+                    NavigationLink(value: "daily log") { Label("Daily log",systemImage:"chart.bar") }
+                    NavigationLink(value: "studio") { Label("Studio",systemImage:"doc.text.viewfinder") }
+                    NavigationLink(value: "agents") { Label("Agents",systemImage:"clock.arrow.circlepath") }
+                    NavigationLink(value: "research") { Label("Research and free AI",systemImage:"magnifyingglass") }
+                    NavigationLink(value: "public reasoning") { Label("Public reasoning",systemImage:"brain") }
+                    NavigationLink(value: "mail") { Label("Mail",systemImage:"envelope") }
                 }
                 Section("Personal systems") {
-                    NavigationLink { ArchiveImport() } label: { Label("Import backup",systemImage:"square.and.arrow.down") }
-                    NavigationLink { TasksScreen() } label: { Label("Tasks", systemImage: "checklist") }
-                    NavigationLink { NativeDailyBriefingScreen() } label: { Label("Daily briefing", systemImage: "sun.max") }
-                    NavigationLink { GoalsScreen() } label: { Label("Goals", systemImage: "scope") }
-                    NavigationLink { NativeCalendarScreen() } label: { Label("Calendar", systemImage: "calendar") }
-                    NavigationLink { NativeReminderScreen() } label: { Label("Reminders", systemImage: "bell.badge") }
-                    NavigationLink { CompassMemoryConstellation() } label: { Label("Memory", systemImage: "brain") }
-                    NavigationLink { NativeVaultSettingsScreen() } label: { Label("Encrypted sync", systemImage: "lock.shield") }
+                    NavigationLink(value: "import backup") { Label("Import backup",systemImage:"square.and.arrow.down") }
+                    NavigationLink(value: "tasks") { Label("Tasks", systemImage: "checklist") }
+                    NavigationLink(value: "briefing") { Label("Daily briefing", systemImage: "sun.max") }
+                    NavigationLink(value: "goals") { Label("Goals", systemImage: "scope") }
+                    NavigationLink(value: "calendar") { Label("Calendar", systemImage: "calendar") }
+                    NavigationLink(value: "reminders") { Label("Reminders", systemImage: "bell.badge") }
+                    NavigationLink(value: "memory") { Label("Memory", systemImage: "brain") }
+                    NavigationLink(value: "sync") { Label("Encrypted sync", systemImage: "lock.shield") }
                 }
                 Section("Connected services") {
-                    NavigationLink { NativeFinanceScreen() } label: { Label("Finances", systemImage: "chart.line.uptrend.xyaxis") }
+                    NavigationLink(value: "finances") { Label("Finances", systemImage: "chart.line.uptrend.xyaxis") }
                     #if PERSONAL_BUILD
                     Text("Personal edition • Apple Health, Watch and widgets require the full signed build.").font(.footnote)
                     #else
@@ -896,7 +956,7 @@ struct NativeBackendSettingsScreen: View {
 
 struct NativeSettingsLinks: View {
     var body: some View {
-        NavigationLink { NativeBackendSettingsScreen() } label: {
+        NavigationLink(value: "backend") {
             Label("Backend connection", systemImage: "lock.shield")
         }
     }
@@ -943,11 +1003,13 @@ struct CompassGoldField: View {
     let reduced: Bool
     var amplitude: Double = 0
     @State private var target: CGPoint?
+    @State private var pulse = 0
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduced)) { timeline in
             Canvas { context, size in
                 let t = reduced ? 0.0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600)
-                let center = target ?? CGPoint(x: size.width / 2, y: size.height / 2)
+                let origin = CGPoint(x: size.width / 2, y: size.height / 2)
+                let center = reduced ? origin : target ?? origin
                 let scale = Double(min(size.width, size.height))
                 for i in 0..<220 {
                     let n = Double(i)
@@ -966,9 +1028,16 @@ struct CompassGoldField: View {
             }
         }
         .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { value in
             if !reduced { target = value.location }
-        }.onEnded { _ in target = nil })
+        }.onEnded { _ in
+            pulse += 1
+            let stamp = pulse
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 420_000_000)
+                if stamp == pulse { target = nil }
+            }
+        })
         .accessibilityHidden(true)
     }
 }
@@ -1108,7 +1177,7 @@ private struct CompassMemoryConstellation: View {
                         context.fill(Path(ellipseIn: CGRect(x:p.x-3,y:p.y-3,width:6,height:6)), with: .color(NativeFeatureStyle.gold))
                     }
                 }.frame(height: 220).accessibilityHidden(true)
-                NavigationLink("Manage saved memories") { NativeMemoryScreen() }.buttonStyle(.bordered)
+                NavigationLink("Manage saved memories", value: "saved memories").buttonStyle(.bordered)
                 ForEach(visible.prefix(60)) { memory in
                     VStack(alignment: .leading) {
                         Text(memory.title).font(.headline)
@@ -1126,9 +1195,9 @@ private struct CompassOrbitalTools: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     var body: some View {
         VStack(spacing: 18) {
-            NavigationLink { AgentDesk() } label: { Label("Agents", systemImage: "brain") }
+            NavigationLink(value: "agents") { Label("Agents", systemImage: "brain") }
             HStack {
-                NavigationLink { CompassHybridStudio() } label: { Label("Studio", systemImage: "doc.text") }
+                NavigationLink(value: "studio") { Label("Studio", systemImage: "doc.text") }
                 Spacer()
                 TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: reduced)) { timeline in
                     let angle = reduced ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 12) * 30
@@ -1138,9 +1207,9 @@ private struct CompassOrbitalTools: View {
                     }
                 }.accessibilityHidden(true)
                 Spacer()
-                NavigationLink { CompassMemoryConstellation() } label: { Label("Memory", systemImage: "circle.hexagongrid") }
+                NavigationLink(value: "memory") { Label("Memory", systemImage: "circle.hexagongrid") }
             }
-            NavigationLink { NativeFinanceScreen() } label: { Label("Finances", systemImage: "chart.bar") }
+            NavigationLink(value: "finances") { Label("Finances", systemImage: "chart.bar") }
         }.buttonStyle(.plain).padding(.vertical, 12)
     }
 }
@@ -1151,7 +1220,7 @@ private struct CompassHybridStudio: View {
             VStack(alignment: .leading, spacing: 20) {
                 Text("STUDIO").font(.caption).tracking(5).foregroundStyle(NativeFeatureStyle.gold)
                 Text("Create. Refine. Organize.").font(.largeTitle.weight(.light))
-                NavigationLink { NativeStudio() } label: {
+                NavigationLink(value: "editor") {
                     VStack(alignment: .leading, spacing: 12) {
                         Image(systemName: "doc.text.viewfinder").font(.largeTitle).foregroundStyle(NativeFeatureStyle.gold)
                         Text("Document workspace").font(.headline)
@@ -1159,7 +1228,7 @@ private struct CompassHybridStudio: View {
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
                         .background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 20))
                 }.buttonStyle(.plain)
-                NavigationLink { DailyBook() } label: {
+                NavigationLink(value: "daily log") {
                     Label("Daily notes and records", systemImage: "book").padding()
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 16))
