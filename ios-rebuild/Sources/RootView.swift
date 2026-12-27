@@ -1,4 +1,68 @@
 import SwiftUI
+import UIKit
+
+@MainActor
+final class CompassPageHistory: ObservableObject {
+    @Published private(set) var current = "home"
+    @Published private(set) var previous: [String] = []
+    @Published private(set) var upcoming: [String] = []
+
+    func open(_ page: String) {
+        guard page != current else { return }
+        previous = Array((previous + [current]).suffix(50))
+        upcoming.removeAll()
+        switchPage(page)
+    }
+    func back() {
+        guard let page = previous.popLast() else { return }
+        upcoming.append(current)
+        switchPage(page)
+    }
+    func forward() {
+        guard let page = upcoming.popLast() else { return }
+        previous.append(current)
+        switchPage(page)
+    }
+    private func switchPage(_ page: String) {
+        dismissCompassKeyboard()
+        current = page
+    }
+}
+
+@MainActor
+func dismissCompassKeyboard() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+}
+
+struct CompassPageButtons: View {
+    @EnvironmentObject private var pages: CompassPageHistory
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: pages.back) {
+                Image(systemName: "chevron.left").frame(width: 44, height: 44)
+            }.disabled(pages.previous.isEmpty).accessibilityLabel("Previous tab")
+            Button(action: pages.forward) {
+                Image(systemName: "chevron.right").frame(width: 44, height: 44)
+            }.disabled(pages.upcoming.isEmpty).accessibilityLabel("Next tab")
+        }
+    }
+}
+
+extension View {
+    func compassKeyboardControls() -> some View {
+        self.scrollDismissesKeyboard(.interactively)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { dismissCompassKeyboard() }
+                }
+            }
+    }
+    func compassPageControls() -> some View {
+        self.navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CompassPageButtons() } }
+    }
+}
 import LocalAuthentication
 import SwiftData
 
@@ -91,7 +155,9 @@ struct RootView: View {
 private struct NativeCompassTabView: View {
     let onLock: () -> Void
 
-    @State private var selection = "assistant"
+    @StateObject private var pages = CompassPageHistory()
+    @State private var keyboardVisible = false
+    private var selection: String { pages.current }
     @AppStorage("compass.preview.enabled") private var previewEnabled = false
     @Environment(\.scenePhase) private var phase
     @EnvironmentObject private var voice: CompassVoice
@@ -101,22 +167,33 @@ private struct NativeCompassTabView: View {
 
 
     var body: some View {
-        TabView(selection: $selection) {
+        TabView(selection: Binding(get: { pages.current }, set: { pages.open($0) })) {
             HomeScreen().tabItem { Label("Home", systemImage: "square.grid.2x2") }.tag("home")
             PlannerScreen().tabItem { Label("Planner", systemImage: "calendar") }.tag("planner")
-            AssistantScreen(navigate: { selection = $0 }).tabItem { Label("Assistant", systemImage: "sparkles") }.tag("assistant")
+            AssistantScreen(navigate: { pages.open($0) }).tabItem { Label("Assistant", systemImage: "sparkles") }.tag("assistant")
             MoreScreen().tabItem { Label("More", systemImage: "square.grid.3x3") }.tag("more")
             SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }.tag("settings")
         }
         .tint(CompassStyle.gold)
-        .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in lastInteraction = .now })
+        .environmentObject(pages)
+        .compassKeyboardControls()
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            keyboardVisible = true
+            lastInteraction = .now
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardVisible = false
+            lastInteraction = .now
+        }
+        .simultaneousGesture(TapGesture().onEnded { lastInteraction = .now })
+        .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { _ in lastInteraction = .now })
         .onChange(of: selection) { _, _ in lastInteraction = .now }
         .onChange(of: phase) { _, _ in lastInteraction = .now; preview = false }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
                 if Task.isCancelled { return }
-                if previewEnabled && phase == .active && !voice.listening && !voice.isSpeaking && Date.now.timeIntervalSince(lastInteraction) >= 180 {
+                if previewEnabled && !keyboardVisible && phase == .active && !voice.listening && !voice.isSpeaking && Date.now.timeIntervalSince(lastInteraction) >= 180 {
                     preview = true
                 }
             }
@@ -125,7 +202,7 @@ private struct NativeCompassTabView: View {
             CompassIdleShowcase(pages: previewPages)
         }
         .safeAreaInset(edge: .bottom) {
-            if selection == "settings" {
+            if selection == "settings" && !keyboardVisible {
                 HStack {
                     Toggle("Idle preview", isOn: $previewEnabled).font(.caption)
                     Button("Preview") { preview = true }.font(.caption)
@@ -173,6 +250,69 @@ private struct CompassIdleShowcase: View {
 }
 
 private struct HomeScreen: View {
+    @EnvironmentObject private var pages: CompassPageHistory
+    @AppStorage("compass.profile.displayName") private var displayName = ""
+    @AppStorage("compass.profile.focus") private var focus = ""
+    @State private var addingTask = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var today: [CompassTask] { tasks.filter { Calendar.current.isDateInToday($0.dueDate) } }
+
+    private var dashboard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("TODAY").font(.caption.bold()).tracking(2).foregroundStyle(CompassStyle.gold)
+                    Text(today.isEmpty ? "No tasks scheduled" : "\(today.filter(\.isComplete).count) of \(today.count) done")
+                        .font(.title3.bold())
+                    if let next = openTasks.first {
+                        Text(next.title).lineLimit(2)
+                        Text(next.dueDate, style: .relative).font(.caption).foregroundStyle(CompassStyle.muted)
+                    }
+                }
+                Spacer()
+                ZStack {
+                    Circle().stroke(Color.white.opacity(0.1), lineWidth: 7)
+                    Circle().trim(from: 0, to: CGFloat(today.filter(\.isComplete).count) / CGFloat(max(1, today.count)))
+                        .stroke(CompassStyle.gold, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Image(systemName: "checkmark").font(.title2).foregroundStyle(CompassStyle.gold)
+                }.frame(width: 68, height: 68).accessibilityHidden(true)
+            }
+            HStack {
+                Button { pages.open("planner") } label: { Label("Planner", systemImage: "calendar") }
+                Spacer()
+                Button { addingTask = true } label: { Label("Add task", systemImage: "plus") }
+            }.buttonStyle(.bordered)
+        }
+        .padding(18).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private var shortcuts: some View {
+        VStack(spacing: 12) {
+            Button { pages.open("assistant") } label: {
+                HStack {
+                    Image(systemName: "sparkles")
+                    Text("Ask Compass").font(.headline)
+                    Spacer()
+                    CompassGoldField(active: false, reduced: reduceMotion, amplitude: 0)
+                        .frame(width: 92, height: 46).clipped().allowsHitTesting(false).accessibilityHidden(true)
+                    Image(systemName: "chevron.right")
+                }.padding(.horizontal, 16).padding(.vertical, 6)
+                    .background(CompassStyle.gold.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+            }
+            HStack(spacing: 12) {
+                NavigationLink { TasksScreen() } label: {
+                    MetricCard(title: "TO DO", value: "\(openTasks.count)", symbol: "checkmark.circle")
+                }
+                NavigationLink { GoalsScreen() } label: {
+                    MetricCard(title: "GOALS", value: "\(goals.filter { !$0.isComplete }.count)", symbol: "scope")
+                }
+            }.buttonStyle(.plain)
+            NavigationLink { NativeDailyBriefingScreen() } label: {
+                Label("Daily briefing", systemImage: "sun.max").frame(maxWidth: .infinity, alignment: .leading)
+            }.buttonStyle(.bordered)
+        }
+    }
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Query(sort: \CompassGoal.createdAt, order: .reverse) private var goals: [CompassGoal]
     private var openTasks: [CompassTask] { tasks.filter { !$0.isComplete } }
@@ -184,13 +324,11 @@ private struct HomeScreen: View {
                     VStack(alignment: .leading, spacing: 7) {
                         Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
                             .font(.caption.weight(.medium)).tracking(2).foregroundStyle(CompassStyle.gold)
-                        Text(greeting).font(.system(size: 34, weight: .semibold, design: .rounded))
-                        Text("Let's make today count.").foregroundStyle(CompassStyle.muted)
+                        Text(displayName.isEmpty ? greeting : String(greeting.dropLast()) + ", " + displayName).font(.system(size: 34, weight: .semibold, design: .rounded))
+                        if !focus.isEmpty { Text(focus).foregroundStyle(CompassStyle.muted) }
                     }
-                    HStack(spacing: 12) {
-                        MetricCard(title: "TO DO", value: "\(openTasks.count)", symbol: "checkmark.circle")
-                        MetricCard(title: "GOALS", value: "\(goals.filter { !$0.isComplete }.count)", symbol: "scope")
-                    }
+                    dashboard
+                    shortcuts
                     VStack(alignment: .leading, spacing: 10) {
                         SectionHeading(title: "Life progression", subtitle: "Your recorded completion rates")
                         ProgressView(value: Double(tasks.filter(\.isComplete).count), total: Double(max(1, tasks.count))) {
@@ -206,16 +344,8 @@ private struct HomeScreen: View {
                             EmptyPanel(symbol: "sun.max", title: "Clear runway", detail: "Add a task in Planner or Tasks to give today some direction.")
                         } else {
                             ForEach(Array(openTasks.prefix(4))) { task in
-                                HStack(spacing: 12) {
-                                    Image(systemName: "circle").foregroundStyle(CompassStyle.gold)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(task.title)
-                                        Text(task.dueDate.formatted(date: .abbreviated, time: .shortened))
-                                            .font(.caption).foregroundStyle(CompassStyle.muted)
-                                    }
-                                    Spacer()
-                                }
-                                .padding(14).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+                                TaskRow(task: task).buttonStyle(.plain)
+                                    .padding(14).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 14))
                             }
                         }
                     }
@@ -238,7 +368,9 @@ private struct HomeScreen: View {
                 .padding(20)
             }
             .background(Color.black)
-            .toolbar(.hidden, for: .navigationBar)
+            .navigationTitle("Compass")
+            .compassPageControls()
+            .sheet(isPresented: $addingTask) { AddTaskSheet() }
             .onAppear {
                 let activeGoals = goals.filter { !$0.isComplete }.count
                 #if !PERSONAL_BUILD
@@ -294,7 +426,7 @@ private struct PlannerScreen: View {
                 }
             }
             .scrollContentBackground(.hidden).background(Color.black)
-            .navigationTitle("Planner")
+            .navigationTitle("Planner").compassPageControls()
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus") } } }
             .sheet(isPresented: $showingAdd) { AddTaskSheet() }
         }
@@ -306,7 +438,7 @@ struct TasksScreen: View {
     @State private var showingAdd = false
 
     var body: some View {
-        NavigationStack {
+        Group {
             List {
                 Section("Open") {
                     ForEach(tasks.filter { !$0.isComplete }) { TaskRow(task: $0) }
@@ -354,6 +486,7 @@ private struct AddTaskSheet: View {
                 TextField("What needs doing?", text: $title)
                 DatePicker("Due date", selection: $dueDate, displayedComponents: .date)
             }
+            .compassKeyboardControls()
             .navigationTitle("New task").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -378,7 +511,7 @@ struct GoalsScreen: View {
     @State private var showingAdd = false
 
     var body: some View {
-        NavigationStack {
+        Group {
             List {
                 if goals.isEmpty {
                     ContentUnavailableView("No goals yet", systemImage: "scope", description: Text("Add one outcome you want to move toward."))
@@ -422,6 +555,7 @@ private struct AddGoalSheet: View {
                 TextField("Goal", text: $title)
                 TextField("Why does this matter?", text: $detail, axis: .vertical).lineLimit(2...4)
             }
+            .compassKeyboardControls()
             .navigationTitle("New goal").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -471,7 +605,7 @@ private struct SettingsScreen: View {
                 }
             }
             .scrollContentBackground(.hidden).background(Color.black)
-            .navigationTitle("Settings")
+            .navigationTitle("Settings").compassPageControls()
         }
     }
 }
