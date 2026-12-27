@@ -381,6 +381,10 @@ final class CompassVoice: ObservableObject {
     private let synthesizer = AVSpeechSynthesizer()
     private let recognizer = SFSpeechRecognizer()
 
+    func stopSpeaking() {
+        synthesizer.stopSpeaking(at: .immediate)
+    }
+
     func speak(_ text: String) {
         synthesizer.stopSpeaking(at: .immediate)
         do {
@@ -425,7 +429,7 @@ final class CompassVoice: ObservableObject {
         return try await withCheckedThrowingContinuation { continuation in
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.requiresOnDeviceRecognition = localOnly
-            request.shouldReportPartialResults = false
+            request.shouldReportPartialResults = true
             let input = engine.inputNode
             input.removeTap(onBus: 0)
             input.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in
@@ -443,6 +447,12 @@ final class CompassVoice: ObservableObject {
             message = "Listening. Speak now."
             let gate = CompassRecognitionGate()
             let task = recognizer.recognitionTask(with: request) { [weak self] result, error in
+                if let result, !result.isFinal {
+                    let partial = result.bestTranscription.formattedString
+                    Task { @MainActor [weak self] in
+                        if self?.listening == true { self?.message = partial }
+                    }
+                }
                 if let result, result.isFinal, gate.claim() {
                     Task { @MainActor in
                         self?.engine.stop()
