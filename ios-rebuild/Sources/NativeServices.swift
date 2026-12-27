@@ -175,6 +175,7 @@ final class CompassBackend: ObservableObject {
         CompassKeychain.remove()
         status = nil
         connectionMessage = "Backend disconnected"
+        homeFinanceStatus = ""
         accounts = []
         transactions = []
         creditRecords = []
@@ -277,6 +278,7 @@ final class CompassBackend: ObservableObject {
         return reply.answer
     }
 
+    @Published private(set) var homeFinanceStatus = ""
     func refreshFinance() async {
         guard isConfigured else { return }
         busy = true
@@ -288,11 +290,18 @@ final class CompassBackend: ObservableObject {
             async let a: Balances = post("/bank/balances")
             async let t: Records = post("/bank/records")
             async let c: Credit = post("/credit/records")
-            let (balances, records, credit) = try await (a, t, c)
+            let balances = try await a
+            guard isConfigured else { return }
             accounts = balances.accounts
-            transactions = records.transactions
-            creditRecords = credit.records
+            homeFinanceStatus = accounts.isEmpty ? "No linked accounts returned." : "Loaded " + Date.now.formatted(date: .abbreviated, time: .shortened)
+            let records = try? await t
+            let credit = try? await c
+            guard isConfigured else { return }
+            transactions = records?.transactions ?? []
+            creditRecords = credit?.records ?? []
+            if records == nil || credit == nil { homeFinanceStatus += " · Some details unavailable" }
         } catch {
+            homeFinanceStatus = "Refresh failed. Previous balances may be out of date."
             connectionMessage = error.localizedDescription
         }
     }
