@@ -27,6 +27,8 @@ struct AssistantScreen: View {
     @State private var errorMessage: String?
     @State private var includeMemory = false
     @State private var immersive = false
+    @State private var autoListen = false
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var memories: [CompassMemory]
 
@@ -69,6 +71,8 @@ struct AssistantScreen: View {
                 if let errorMessage {
                     Text(errorMessage).font(.caption).foregroundStyle(.red).padding(.horizontal)
                 }
+                Toggle("Listen when assistant opens", isOn: $autoListen)
+                    .font(.caption).padding(.horizontal)
                 Toggle("Local commands only", isOn: $localOnly)
                     .padding(.horizontal).font(.caption)
                     .onChange(of: localOnly) { _,_ in includeMemory = false }
@@ -108,6 +112,11 @@ struct AssistantScreen: View {
             }
             .background(Color.black)
             .navigationTitle("Assistant")
+            .task(id: autoListen) {
+                if autoListen && scenePhase == .active && !working && !voice.listening {
+                    await dictate()
+                }
+            }
             .toolbar(immersive ? .hidden : .visible, for: .tabBar)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { immersive.toggle() } label: { Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel(immersive ? "Exit fullscreen" : "Fullscreen conversation") } }
         }
@@ -155,7 +164,7 @@ struct AssistantScreen: View {
                     return $0.score > $1.score
                 }
                 var entries: [String] = []
-                for entry in scores.prefix(5) {
+                for entry in scores.filter({ $0.score > 0 }).prefix(5) {
                     let memory = memories[entry.index]
                     entries.append(memory.title + ": " + memory.content)
                 }
@@ -175,6 +184,7 @@ struct AssistantScreen: View {
     }
 
     private func dictate() async {
+        guard !working && !voice.listening else { return }
         working = true
         errorMessage = nil
         defer { working = false }
