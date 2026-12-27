@@ -32,6 +32,15 @@ workflows:
           zip -qry Compass-Personal.ipa Payload
           unzip -tq Compass-Personal.ipa
           shasum -a 256 Compass-Personal.ipa > Compass-Personal.sha256
+      - name: Verify a ZIP download for iPhone Files
+        script: |
+          set -euo pipefail
+          zip -0q Compass-Download.zip Compass-Personal.ipa Compass-Personal.sha256
+          unzip -tq Compass-Download.zip
+          verify_dir=$(mktemp -d)
+          unzip -q Compass-Download.zip -d "$verify_dir"
+          (cd "$verify_dir" && shasum -a 256 -c Compass-Personal.sha256)
+          cmp Compass-Personal.ipa "$verify_dir/Compass-Personal.ipa"
     artifacts:
       - Compass-Personal.ipa
-      - Compass-Personal.sha256
+      - Compass-Download.zip
