@@ -6,6 +6,38 @@ workflows:
     environment:
       xcode: latest
     scripts:
+      - name: Test routing, context and task commands
+        script: |
+          set -euo pipefail
+          checks=$(mktemp -d)
+          cat > "$checks/main.swift" <<'SWIFT'
+          import Foundation
+          typealias P = CompassRequestPolicy
+          precondition(P.split("A and then B; C\nD") == ["A","B","C","D"])
+          precondition(P.split(" ; ").isEmpty)
+          precondition(P.requestNeedsServer("Latest weather"))
+          precondition(!P.requestNeedsServer("Draft a grocery list"))
+          precondition(P.transient(NSError(domain:"CompassBackend",code:503)))
+          precondition(!P.transient(NSError(domain:"CompassBackend",code:401)))
+          precondition(!P.transient(NSError(domain:"Other",code:500)))
+          precondition(P.transient(NSError(domain:NSURLErrorDomain,code:NSURLErrorTimedOut)))
+          var rows: [[String:String]] = []
+          for name in ["photography", "sleep", "work", "groceries", "budget", "calendar"] {
+              rows.append(["role":"user", "content":name])
+              rows.append(["role":"assistant", "content":"reply"])
+          }
+          let recent = P.context(rows,question:"unrelated",limit:4)
+          precondition(recent == Array(rows.suffix(4)))
+          let related = P.context(rows,question:"my photography plans",limit:4)
+          precondition(related == Array(rows.prefix(2)) + Array(rows.suffix(2)))
+          precondition(P.context([],question:"anything",limit:8).isEmpty)
+          precondition(LocalIntent.parse("Complete task edit") == .update("edit","complete"))
+          precondition(LocalIntent.parse("Add goal travel") == .goal("travel"))
+          precondition(LocalIntent.parse("Add task for tomorrow gym") == .tasks(["gym"],true))
+          print("14 assistant checks passed")
+          SWIFT
+          xcrun swiftc ios-rebuild/Sources/CompassRequestPolicy.swift ios-rebuild/Sources/LocalIntent.swift "$checks/main.swift" -o "$checks/checks"
+          "$checks/checks"
       - name: Generate native project
         script: |
           set -euo pipefail
