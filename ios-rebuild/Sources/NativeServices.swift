@@ -441,6 +441,11 @@ final class CompassVoice: ObservableObject {
     @Published private(set) var message = "Voice ready"
     private let engine = AVAudioEngine()
     private let synthesizer = AVSpeechSynthesizer()
+    private let meterSynthesizer = AVSpeechSynthesizer()
+    @Published private(set) var outputLevel: Double = 0
+    private var meterTask: Task<Void, Never>?
+    private var meterGeneration = UUID()
+
     private let recognizer = SFSpeechRecognizer()
     private var cancelRecognition: (() -> Void)?
 
@@ -457,10 +462,14 @@ final class CompassVoice: ObservableObject {
 
     func stopSpeaking() {
         synthesizer.stopSpeaking(at: .immediate)
+        meterSynthesizer.stopSpeaking(at: .immediate)
+        meterTask?.cancel()
+        meterGeneration = UUID()
+        outputLevel = 0
     }
 
     func speak(_ text: String) {
-        synthesizer.stopSpeaking(at: .immediate)
+        stopSpeaking()
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
@@ -473,6 +482,40 @@ final class CompassVoice: ObservableObject {
         utterance.pitchMultiplier = 0.94
         utterance.voice = AVSpeechSynthesisVoice(language: "en-IE") ?? AVSpeechSynthesisVoice(language: "en-US")
         synthesizer.speak(utterance)
+        measureSpeech(text)
+    }
+
+    // Render a separate PCM copy for an approximate speech envelope.
+    // Playback remains on the system synthesizer; timing is not hardware synchronized.
+    private func measureSpeech(_ text: String) {
+        let generation = meterGeneration
+        let copy = AVSpeechUtterance(string: text)
+        copy.rate = 0.49
+        copy.pitchMultiplier = 0.94
+        copy.voice = AVSpeechSynthesisVoice(language: "en-IE") ?? AVSpeechSynthesisVoice(language: "en-US")
+        meterSynthesizer.write(copy) { [weak self] buffer in
+            guard let pcm = buffer as? AVAudioPCMBuffer, pcm.frameLength > 0,
+                  let samples = pcm.floatChannelData?[0] else { return }
+            let count = Int(pcm.frameLength)
+            var sum = 0.0
+            for i in stride(from: 0, to: count, by: 8) {
+                let x = Double(samples[i])
+                sum += x * x
+            }
+            let level = min(1.0, sqrt(sum / Double((count + 7) / 8)) * 5)
+            Task { @MainActor [weak self] in
+                guard let self, self.meterGeneration == generation, self.isSpeaking else { return }
+                self.outputLevel = self.outputLevel * 0.6 + level * 0.4
+            }
+        }
+        meterTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            while !Task.isCancelled, let self, self.meterGeneration == generation, self.isSpeaking {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            guard !Task.isCancelled, let self, self.meterGeneration == generation else { return }
+            self.outputLevel = 0
+        }
     }
 
     func listenOnce(localOnly: Bool) async throws -> String {
@@ -482,7 +525,7 @@ final class CompassVoice: ObservableObject {
         guard !localOnly || recognizer.supportsOnDeviceRecognition else {
             throw NSError(domain:"CompassVoice",code:5,userInfo:[NSLocalizedDescriptionKey:"Offline dictation unavailable for this language. Type a command instead."])
         }
-        synthesizer.stopSpeaking(at: .immediate)
+        stopSpeaking()
         let speech = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
