@@ -16,6 +16,7 @@ struct NativeMemoryScreen: View {
 
     var body: some View {
         List {
+            NavigationLink("Organize and review preferences") { MemoryLearning() }
             NavigationLink("Search related ideas") { LocalSemanticSearch() }
             NavigationLink("Manage AI memory access") { MemoryAccess() }
             if !results.isEmpty {

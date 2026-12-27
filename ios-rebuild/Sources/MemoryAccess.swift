@@ -13,7 +13,7 @@ struct MemoryAllowance: Codable {
         ((try? JSONDecoder().decode([Self].self,from:data)) ?? []).filter { $0.until > Date() }
     }
     func allows(_ note: CompassMemory) -> Bool {
-        id == note.id && revision == note.updatedAt && until > Date()
+        id == note.id && revision == note.updatedAt && until > Date() && MemoryPolicy.permitted(note.id)
     }
     static func selected(_ data: Data, notes: [CompassMemory]) -> [CompassMemory] {
         let active = list(data)
@@ -24,10 +24,12 @@ struct MemoryAllowance: Codable {
 struct MemoryAccess: View {
     @Query(sort: \CompassMemory.updatedAt,order:.reverse) private var notes: [CompassMemory]
     @AppStorage("friday.grants.v1") private var data = Data()
+    @AppStorage("compass.memory.organization.v1") private var policyData = Data()
     @State private var days = 1
     @State private var search = ""
     var body: some View {
         let active = MemoryAllowance.selected(data,notes:notes)
+        let policies = MemoryPolicy.read(policyData)
         List {
             Section {
                 Text("Choose up to five memories for Friday on this device. Sharing also requires the next-request switch in Assistant settings. Editing a note ends its permission. Expiry leaves the note in Memory.")
@@ -41,6 +43,7 @@ struct MemoryAccess: View {
             Section("Selected · \(active.count) of 5") {
                 ForEach(notes.filter { search.isEmpty || ($0.title + " " + $0.content).localizedCaseInsensitiveContains(search) }) { note in
                     let permission = MemoryAllowance.list(data).first { $0.allows(note) }
+                    let blocked = policies[note.id.uuidString]?.permitsGrant == false
                     Button {
                         var grants = MemoryAllowance.list(data).filter { grant in
                             grant.id != note.id && active.contains(where: { $0.id == grant.id })
@@ -55,10 +58,11 @@ struct MemoryAccess: View {
                             VStack(alignment:.leading) {
                                 Text(note.title)
                                 Text(note.content).font(.caption).foregroundStyle(.secondary)
+                                if blocked { Text("Blocked in Memory organizer").font(.caption) }
                                 if let permission { Text("Until " + permission.until.formatted()).font(.caption2) }
                             }
                         }
-                    }.disabled(permission == nil && active.count >= 5)
+                    }.disabled(blocked || (permission == nil && active.count >= 5))
                 }
             }
         }.navigationTitle("AI memory access").searchable(text:$search)

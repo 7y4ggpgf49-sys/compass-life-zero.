@@ -199,7 +199,7 @@ struct CombinedPlanner: View {
                 Stepper("Meeting • \(window.minutes) min", value: $window.minutes, in: 15...180, step: 15)
                 Stepper("Travel gap • \(window.gap) min", value: $window.gap, in: 0...60, step: 5)
             }
-            Section("Proposed openings") {
+            Section {
                 if offers.isEmpty { Text("No matching time. Adjust the window or meeting length.") }
                 else {
                     let summary = offers.map { describe($0) }.joined(separator: "\n")
@@ -212,7 +212,7 @@ struct CombinedPlanner: View {
                             .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
-            } footer: {
+            } header: { Text("Proposed openings") } footer: {
                 Text("Up to two options per half day. Choose a title and time to recheck both calendars and open Apple’s editor. Review your destination calendar and tap Add to save. Existing meetings remain unchanged.")
             }
         }

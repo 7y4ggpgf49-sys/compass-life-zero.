@@ -18,6 +18,11 @@ private struct OfficeFile: FileDocument {
 
 struct OfficeDesk: View {
     @State private var word = false
+    @State private var formatTitle = false
+    @State private var find = ""
+    @State private var replacement = ""
+    @State private var replacing = false
+    @State private var previousText: String?
     @State private var text = ""
     @State private var sheets = [OfficeSheet()]
     @State private var page = 0
@@ -44,11 +49,12 @@ struct OfficeDesk: View {
                 Button(word ? "Save DOCX" : "Save XLSX") { save(csv: false) }
                 if !word { Button("Save CSV") { save(csv: true) } }
             }
-            Text("Save a copy before leaving. Plain paragraphs or up to 8 visible sheets of 50 × 8 cells. Formatting, charts and macros are omitted.")
+            Text("Save a copy before leaving. Plain paragraphs or up to 8 visible sheets of 50 × 8 cells. Original formatting, charts and macros are omitted.")
                 .font(.caption).foregroundStyle(.secondary)
             if !status.isEmpty { Text(status).font(.caption) }
             if word {
-                TextEditor(text: $text).accessibilityLabel("Document text")
+                documentTools
+                TextEditor(text: Binding(get: { text }, set: { text = $0; previousText = nil })).accessibilityLabel("Document text")
             } else {
                 worksheetControls
                 HStack {
@@ -56,7 +62,7 @@ struct OfficeDesk: View {
                     TextField("Value or formula", text: cellBinding(page, selected))
                         .textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
                 }
-                Text("Try =A1+B1, =A1*2 or =SUM(A1:A5) over numbers. Use same-sheet references. CSV saves only the active sheet’s results and escapes formula-like text.")
+                Text("Try =A1+B1 or SUM, COUNT, AVERAGE, MIN, MAX over numeric ranges like =MAX(A1:A5). Use same-sheet references. CSV saves only the active sheet’s results and escapes formula-like text.")
                     .font(.caption)
                 grid
             }
@@ -76,13 +82,83 @@ struct OfficeDesk: View {
         }
     }
 
+    private var documentTools: some View {
+        HStack {
+            Menu("Document tools") {
+                Toggle("Bold 18 pt first line in DOCX", isOn: $formatTitle)
+                Button("Find and replace") { replacing = true }
+                Menu("Append template") {
+                    Button("Meeting minutes") { appendTemplate("Meeting minutes\nDate • " + Date.now.formatted() + "\nParticipants\n\nDiscussion\n\nDecisions\n\nActions • owner • due date\n") }
+                    Button("Research brief") { appendTemplate("Research brief\nQuestion\n\nSources and dates\n\nFindings\n\nLimitations\n\nNext steps\n") }
+                    Button("Project outline") { appendTemplate("Project outline\nObjective\n\nScope\n\nMilestones\n\nBudget\n\nRisks\n") }
+                }
+                if let previousText {
+                    Button("Undo last bulk edit") { text = previousText; self.previousText = nil }
+                }
+            }
+            Spacer()
+            Text("\(text.split(whereSeparator: { $0.isWhitespace }).count) words • \(text.count) characters")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .sheet(isPresented: $replacing) {
+            NavigationStack {
+                Form {
+                    TextField("Find exact text", text: $find)
+                    TextField("Replace with", text: $replacement)
+                    let count = find.isEmpty ? 0 : text.components(separatedBy: find).count - 1
+                    Text("\(count) matches • case sensitive")
+                    if count > 0, let first = text.range(of: find) {
+                        Text(String(text[..<first.lowerBound].suffix(60)) + replacement + String(text[first.upperBound...].prefix(60)))
+                    }
+                    Button("Replace all \(count) matches") {
+                        previousText = text
+                        text = text.replacingOccurrences(of: find, with: replacement)
+                        replacing = false
+                    }.disabled(count == 0 || replacement.utf8.count > 300_000 / max(1,count))
+                }
+                .navigationTitle("Find and replace")
+                .toolbar { Button("Cancel") { replacing = false } }
+            }
+        }
+    }
+
+    private func appendTemplate(_ value: String) {
+        previousText = text
+        text += (text.isEmpty ? "" : "\n\n") + value
+    }
+
+    private func addPage(_ template: String) {
+        guard sheets.count < OfficeSheet.maximumSheets else { return }
+        var tab = OfficeSheet()
+        if template == "Copy" { tab = sheets[page] }
+        if template == "Budget" {
+            tab.cells[0...3] = ["Category","Planned","Actual","Remaining"]
+            for row in 2...20 { tab.cells[(row-1)*8+3] = "=B\(row)-C\(row)" }
+            tab.cells[160...163] = ["Totals","=SUM(B2:B20)","=SUM(C2:C20)","=B21-C21"]
+        }
+        if template == "Project tracker" {
+            tab.cells[0...5] = ["Milestone","Owner","Due","Status","Estimated hours","Actual hours"]
+            tab.cells[392] = "Totals"
+            tab.cells[396] = "=SUM(E2:E49)"
+            tab.cells[397] = "=SUM(F2:F49)"
+        }
+        var index = 1
+        while sheets.contains(where: { $0.name.lowercased() == "\(template) \(index)".lowercased() }) { index += 1 }
+        tab.name = "\(template) \(index)"
+        sheets.append(tab)
+        page = sheets.count - 1
+        selected = 0
+    }
+
     private func cellBinding(_ tab: Int, _ cell: Int) -> Binding<String> {
         Binding(get: {
             guard sheets.indices.contains(tab) else { return "" }
             return sheets[tab].cells[cell]
         }, set: { value in
             guard sheets.indices.contains(tab) else { return }
-            sheets[tab].literal.remove(cell)
+            if value.hasPrefix("0"), value.count > 1, !value.hasPrefix("0.") {
+                sheets[tab].literal.insert(cell)
+            } else { sheets[tab].literal.remove(cell) }
             sheets[tab].cells[cell] = value
         })
     }
@@ -105,6 +181,18 @@ struct OfficeDesk: View {
             .disabled(sheets.count >= OfficeSheet.maximumSheets)
             .accessibilityLabel("Add sheet")
             Menu {
+                Menu("Add worksheet") {
+                    Button("Duplicate active sheet") { addPage("Copy") }
+                    Button("Budget template") { addPage("Budget") }
+                    Button("Project tracker template") { addPage("Project tracker") }
+                }.disabled(sheets.count >= OfficeSheet.maximumSheets)
+                Button("Next formula error") {
+                    let indexes = Array((selected+1)..<400) + Array(0...selected)
+                    if let i = indexes.first(where: { sheets[page].display($0) == "#ERROR" }) {
+                        selected = i
+                        status = "Review " + OfficeSheet.address(i)
+                    } else { status = "No formula errors on this sheet." }
+                }
                 Button("Rename sheet") {
                     newName = sheets[page].name
                     rename = true
@@ -174,7 +262,7 @@ struct OfficeDesk: View {
     }
 
     private func save(csv: Bool) {
-        let source = text, values = sheets, active = page, document = word
+        let source = text, values = sheets, active = page, document = word, styled = formatTitle
         busy = true
         status = "Preparing file…"
         Task {
@@ -184,7 +272,7 @@ struct OfficeDesk: View {
                     let byteCount = document ? source.utf8.count : values[active].cells.reduce(0, { $0 + $1.utf8.count })
                     guard byteCount <= 300_000 else { throw OfficeIssue.tooLarge }
                     if csv { return try values[active].csv() }
-                    return try OfficeXML.export(text: source, sheets: values, word: document)
+                    return try OfficeXML.export(text: source, sheets: values, word: document, formatTitle: styled)
                 }.value
                 type = document ? OfficeFile.docx : csv ? .commaSeparatedText : OfficeFile.xlsx
                 file = OfficeFile(data)
@@ -217,6 +305,7 @@ struct OfficeDesk: View {
                     return (reader.text, reader.sheets)
                 }.value
                 if document {
+                    previousText = nil; formatTitle = false
                     text = result.0
                     status = "Opened a plain-text copy."
                 } else {

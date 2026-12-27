@@ -9,7 +9,7 @@ enum OfficeXML {
         try export(text: text, sheets: [sheet], word: word)
     }
 
-    static func export(text: String, sheets: [OfficeSheet], word: Bool) throws -> Data {
+    static func export(text: String, sheets: [OfficeSheet], word: Bool, formatTitle: Bool = false) throws -> Data {
         if !word {
             guard !sheets.isEmpty, sheets.count <= OfficeSheet.maximumSheets,
                   sheets.reduce(0, { total, page in total + page.cells.reduce(0, { $0 + $1.utf8.count }) }) <= 300_000
@@ -37,8 +37,9 @@ enum OfficeXML {
         }
         var files = [("[Content_Types].xml", types), ("_rels/.rels", relationships("officeDocument", main))]
         if word {
-            let paragraphs = text.components(separatedBy: "\n").map {
-                "<w:p><w:r><w:t xml:space=\"preserve\">" + escape($0) + "</w:t></w:r></w:p>"
+            let paragraphs = text.components(separatedBy: "\n").enumerated().map { index, line in
+                let style = index == 0 && formatTitle ? #"<w:rPr><w:b/><w:sz w:val="36"/></w:rPr>"# : ""
+                return "<w:p><w:r>" + style + "<w:t xml:space=\"preserve\">" + escape(line) + "</w:t></w:r></w:p>"
             }.joined()
             files.append((main, """
             <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>\(paragraphs)</w:body></w:document>
@@ -68,7 +69,8 @@ enum OfficeXML {
                         if !sheet.literal.contains(i), raw.hasPrefix("=") {
                             let result = try sheet.evaluate(i)
                             xml += "><f>\(escape(String(raw.dropFirst()).uppercased()))</f><v>\(result)</v></c>"
-                        } else if !sheet.literal.contains(i), let n = Double(raw), n.isFinite {
+                        } else if !sheet.literal.contains(i), let n = Double(raw), n.isFinite,
+                                  !(raw.hasPrefix("0") && raw.count > 1 && !raw.hasPrefix("0.")) {
                             xml += "><v>\(n)</v></c>"
                         } else {
                             xml += " t=\"inlineStr\"><is><t xml:space=\"preserve\">\(escape(raw))</t></is></c>"
@@ -90,6 +92,22 @@ enum OfficeXML {
         }
         let bytes = OfficePackage.pack(files)
         guard bytes.count <= 5_000_000 else { throw OfficeIssue.tooLarge }
+        let check = OfficeReader()
+        try check.read(bytes, word: word)
+        if word {
+            guard check.text == text else { throw OfficeIssue.incompatible }
+        } else {
+            guard check.sheets.count == sheets.count else { throw OfficeIssue.incompatible }
+            for (original, copy) in zip(sheets, check.sheets) {
+                guard original.name == copy.name else { throw OfficeIssue.incompatible }
+                for i in original.cells.indices where original.cells[i] != copy.cells[i] {
+                    if original.cells[i].hasPrefix("="), !original.literal.contains(i),
+                       original.cells[i].uppercased() == copy.cells[i] { continue }
+                    guard !original.literal.contains(i), let n = Double(original.cells[i]),
+                          n == Double(copy.cells[i]) else { throw OfficeIssue.incompatible }
+                }
+            }
+        }
         return bytes
     }
 }

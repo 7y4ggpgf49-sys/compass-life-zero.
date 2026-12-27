@@ -11,6 +11,19 @@ enum OfficeTest {
         var first = OfficeSheet(name: "A & B")
         first.cells[0] = "5"
         first.cells[1] = "=A1*3"
+        var stats = OfficeSheet()
+        stats.cells[0] = "2"
+        stats.cells[8] = "8"
+        for (name, expected) in [("COUNT",2.0),("AVERAGE",5.0),("MIN",2.0),("MAX",8.0)] {
+            stats.cells[1] = "=\(name)(A1:A3)"
+            let answer = try stats.evaluate(1)
+            precondition(answer == expected)
+        }
+        stats.cells[1] = "=AVERAGE(C1:C2)"
+        reject { _ = try stats.evaluate(1) }
+        let styled = try OfficeXML.export(text: "Title\nBody", sheets: [], word: true, formatTitle: true)
+        let document = try OfficePackage.member("word/document.xml", in: styled)
+        precondition(String(decoding: document ?? Data(), as: UTF8.self).contains("<w:b/>"))
         var second = OfficeSheet(name: "Notes")
         second.cells[0] = "007"
         second.cells[1] = "=A1+2"

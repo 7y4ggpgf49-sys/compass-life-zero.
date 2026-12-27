@@ -36,19 +36,30 @@ struct OfficeSheet {
             guard let target = Self.index(value) else { throw OfficeIssue.formula }
             return try evaluate(target, visited: path)
         }
-        if expr.hasPrefix("SUM("), expr.hasSuffix(")") {
-            let ends = expr.dropFirst(4).dropLast().components(separatedBy: ":")
+        if let function = ["SUM","AVERAGE","MIN","MAX","COUNT"].first(where: { expr.hasPrefix($0 + "(") }), expr.hasSuffix(")") {
+            let ends = expr.dropFirst(function.count + 1).dropLast().components(separatedBy: ":")
             guard ends.count == 2, let a = Self.index(ends[0]), let b = Self.index(ends[1]),
                   a/8 <= b/8, a%8 <= b%8 else { throw OfficeIssue.formula }
-            var sum = 0.0
+            var numbers = [Double]()
             for row in a/8...b/8 {
                 for col in a%8...b%8 {
                     let target = row*8+col
                     let input = cells[target]
                     if literal.contains(target) { continue }
                     if input.hasPrefix("=") { throw OfficeIssue.formula }
-                    if let number = Double(input) { sum += number }
+                    if let number = Double(input) {
+                        guard number.isFinite else { throw OfficeIssue.formula }
+                        numbers.append(number)
+                    }
                 }
+            }
+            if function == "COUNT" { return Double(numbers.count) }
+            if function == "MIN" { return numbers.min() ?? 0 }
+            if function == "MAX" { return numbers.max() ?? 0 }
+            let sum = numbers.reduce(0, +)
+            if function == "AVERAGE" {
+                guard sum.isFinite, !numbers.isEmpty else { throw OfficeIssue.formula }
+                return sum / Double(numbers.count)
             }
             guard sum.isFinite else { throw OfficeIssue.formula }
             return sum

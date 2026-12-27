@@ -100,6 +100,7 @@ struct FinanceReview: View {
         let matches = recurring
         List {
             overview(weeks).listRowBackground(dashboardSurface)
+            NavigationLink("Payday forecast and savings scenarios") { CashPlanner() }
             NavigationLink("Monthly budget") { MonthlyBudget() }
             NavigationLink("Compare debt payoff strategies") { DebtComparison() }
             NavigationLink("Set bill reminders") { BillReview() }

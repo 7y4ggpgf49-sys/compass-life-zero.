@@ -369,7 +369,7 @@ private struct TaskRow: View {
     }
 }
 
-private struct AddTaskSheet: View {
+struct AddTaskSheet: View {
     var original: CompassTask? = nil
     var tomorrow = false
     var selectedDate: Date? = nil

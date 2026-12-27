@@ -65,7 +65,7 @@ import Foundation
             guard previous?.taskID == habit.id else { return "That habit changed. Ask again." }
             habit.days.append(key)
             try db.save()
-            return "Checked in for \(habit.title). Your streak is \(habit.streak()) days."
+            return "Checked in for \(habit.title). Your streak is \(habit.streak(asOf: .now)) days."
         case .finishGoal(let name):
             let goals = try db.fetch(FetchDescriptor<CompassGoal>()).filter { !$0.isComplete && $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame }
             guard goals.count == 1, let goal = goals.first else { return "Use the exact name of one open goal." }

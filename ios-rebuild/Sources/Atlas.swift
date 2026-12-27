@@ -121,60 +121,6 @@ struct WorkspaceCard: View {
     }
 }
 
-struct WorkspaceGrid: View {
-    @State private var query = ""
-    @Environment(\.dynamicTypeSize) private var type
-    var body: some View {
-        ScrollView {
-            LazyVGrid(columns:[GridItem(.adaptive(minimum:type.isAccessibilitySize ? 260 : 145),spacing:12)],spacing:12) {
-                tile("Life systems","square.grid.2x2",1) { LifeModules() }
-                tile("Insights and alerts","chart.bar",2) { WeeklyInsights() }
-                tile("Local specialists","person.3",3) { SpecialistDesk() }
-                tile("Tools","square.grid.3x3",4) { ToolLibrary() }
-                tile("Progress and habits","flag",5) { ProgressDesk() }
-                tile("Documents and spreadsheets","tablecells",6) { OfficeDesk() }
-                tile("Photos and PDF","photo",7) { MediaDesk() }
-                tile("Daily log","chart.bar",8) { DailyBook() }
-                tile("Studio","doc.text.viewfinder",9) { NativeStudio() }
-                tile("Agents","clock.arrow.circlepath",10) { AgentDesk() }
-                tile("Research and free AI","magnifyingglass",11) { ResearchDesk() }
-                tile("Mail","envelope",12) { MailDesk() }
-                tile("Compose text or email","square.and.pencil",13) { MessageDesk() }
-                tile("Import backup","square.and.arrow.down",14) { ArchiveImport() }
-                tile("Tasks","checklist",15) { TasksScreen() }
-                tile("Goals","scope",16) { GoalsScreen() }
-                tile("Calendar","calendar",17) { NativeCalendarScreen() }
-                tile("Reminders","bell.badge",18) { NativeReminderScreen() }
-                tile("Memory","brain",19) { NativeMemoryScreen() }
-                tile("Encrypted sync","lock.shield",20) { NativeVaultSettingsScreen() }
-                tile("Finances","chart.line.uptrend.xyaxis",21) { NativeFinanceScreen() }
-                #if !PERSONAL_BUILD
-                tile("Apple Health","heart.text.square",22) { NativeHealthScreen() }
-                tile("Apple Watch","applewatch",23) { NativeWatchScreen() }
-                #endif
-                tile("Routines","repeat",25) { RoutineDesk() }
-                tile("Profile","person.crop.circle",26) { ProfileInterview() }
-                tile("Health coach","heart.text.square",27) { HealthCoach() }
-                tile("Growth","leaf",28) { GrowthDesk() }
-                tile("Projects","folder",29) { ProjectDesk() }
-                tile("Milestones","target",30) { GoalDesk() }
-                tile("Practice","graduationcap",31) { PracticeDesk() }
-                tile("Documents","doc.text.magnifyingglass",32) { DocumentIndex() }
-                tile("Monitoring","antenna.radiowaves.left.and.right",33) { ResearchMonitor() }
-                tile("Google","link",34) { GoogleDesk() }
-            }.padding(16)
-            #if PERSONAL_BUILD
-            Text("HealthKit, Watch and widgets require the full signed build.").font(.footnote).foregroundStyle(.secondary).padding()
-            #endif
-        }.background(Color.black).searchable(text:$query,prompt:"Find a workspace")
-    }
-    @ViewBuilder private func tile<V: View>(_ title:String,_ icon:String,_ index:Int,@ViewBuilder destination: @escaping () -> V) -> some View {
-        if query.isEmpty || title.localizedCaseInsensitiveContains(query) {
-            NavigationLink(destination:destination) { WorkspaceCard(title:title,icon:icon,index:index) }.buttonStyle(.plain)
-        }
-    }
-}
-
 struct WeekRail: View {
     let tasks: [CompassTask]
     @Binding var day: Date?
