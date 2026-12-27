@@ -62,6 +62,10 @@ struct AssistantScreen: View {
                         if let last = lines.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                     }
                 }
+                if voice.listening {
+                    Text(voice.message).font(.caption).foregroundStyle(NativeFeatureStyle.gold).padding(.horizontal)
+                        .accessibilityLabel("Live transcription: " + voice.message)
+                }
                 if let errorMessage {
                     Text(errorMessage).font(.caption).foregroundStyle(.red).padding(.horizontal)
                 }
@@ -74,6 +78,9 @@ struct AssistantScreen: View {
                     .tint(NativeFeatureStyle.gold)
                     .padding(.horizontal)
                 HStack(alignment: .bottom, spacing: 8) {
+                    Button { voice.stopSpeaking() } label: {
+                        Image(systemName: "speaker.slash").frame(width: 36, height: 44)
+                    }.accessibilityLabel("Stop speaking")
                     TextField("Message Compass…", text: $draft, axis: .vertical)
                         .lineLimit(1...4)
                         .padding(12)
@@ -162,6 +169,7 @@ struct AssistantScreen: View {
             lines.append(ChatLine(role: "assistant", text: answer))
             if speakResponse { voice.speak(answer) }
         } catch {
+            draft = question
             errorMessage = error.localizedDescription
         }
     }
