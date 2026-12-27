@@ -42,14 +42,13 @@ struct AssistantScreen: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 12) {
-                            if lines.isEmpty {
+                            if lines.isEmpty || voice.listening || voice.isSpeaking {
                                 VStack(alignment: .leading, spacing: 8) {
                                     CompassGoldField(active: voice.listening || voice.isSpeaking || working, reduced: reduceMotion, amplitude: voice.listening ? voice.inputLevel : 0)
                                         .frame(height: 130)
                                         .accessibilityHidden(true)
-                                    Text("Talk to Compass").font(.title2.weight(.semibold))
-                                    Text("Try My day, Add task for tomorrow buy groceries, Add goal, or Remember. Turn off local mode for AI chat.")
-                                        .foregroundStyle(NativeFeatureStyle.muted)
+                                    if lines.isEmpty { Text("Talk to Compass").font(.title2.weight(.semibold)) }
+                                    if lines.isEmpty { Text("Try My day, Add task for tomorrow buy groceries, Add goal, or Remember. Turn off local mode for AI chat.").foregroundStyle(NativeFeatureStyle.muted) }
                                 }
                                 .padding(.vertical, 24)
                             }
@@ -156,7 +155,13 @@ struct AssistantScreen: View {
         Text(text)
             .padding(13)
             .foregroundStyle(.white)
-            .background(assistant ? NativeFeatureStyle.panel : Color(red: 0.20, green: 0.17, blue: 0.11), in: RoundedRectangle(cornerRadius: 16))
+            .background {
+                if assistant {
+                    CompassParticleSurface().allowsHitTesting(false).accessibilityHidden(true)
+                } else {
+                    RoundedRectangle(cornerRadius: 16).fill(Color(red: 0.20, green: 0.17, blue: 0.11))
+                }
+            }
             .overlay {
                 if assistant {
                     CompassParticleBorder().allowsHitTesting(false).accessibilityHidden(true)
@@ -885,5 +890,29 @@ private struct CompassHybridStudio: View {
                 }.buttonStyle(.plain)
             }.padding(20)
         }.background(Color.black).navigationTitle("Studio")
+    }
+}
+
+private struct CompassParticleSurface: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: reduced)) { timeline in
+            Canvas { context, size in
+                let t = reduced ? 0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 120)
+                let shape = Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 16)
+                var clipped = context
+                clipped.clip(to: shape)
+                let count = min(700, max(80, Int(size.width * size.height / 85)))
+                for i in 0..<count {
+                    let n = Double(i)
+                    let u = (n * 0.6180339887).truncatingRemainder(dividingBy: 1)
+                    let v = (n * 0.7548776662).truncatingRemainder(dividingBy: 1)
+                    let x = CGFloat(u) * size.width + CGFloat(sin(t * 0.7 + n) * 2)
+                    let y = CGFloat(v) * size.height + CGFloat(cos(t * 0.6 + n) * 2)
+                    let d: CGFloat = i % 5 == 0 ? 2 : 1
+                    clipped.fill(Path(ellipseIn: CGRect(x: x, y: y, width: d, height: d)), with: .color(NativeFeatureStyle.gold.opacity(0.14)))
+                }
+            }
+        }
     }
 }
