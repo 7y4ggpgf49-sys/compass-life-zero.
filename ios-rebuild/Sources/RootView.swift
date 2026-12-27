@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import UIKit
 
 @MainActor
@@ -66,10 +67,10 @@ extension View {
 import LocalAuthentication
 import SwiftData
 
-private enum CompassStyle {
+enum CompassStyle {
     static let gold = Color(red: 0.82, green: 0.68, blue: 0.39)
     static let panel = Color(red: 0.09, green: 0.09, blue: 0.10)
-    static let muted = Color.white.opacity(0.58)
+    static let muted = Color.white.opacity(0.72)
 }
 
 struct RootView: View {
@@ -91,6 +92,8 @@ struct RootView: View {
         }
         .preferredColorScheme(.dark)
         .tint(CompassStyle.gold)
+        .toolbarBackground(Color.black, for: .tabBar, .navigationBar)
+        .environment(\.defaultMinListRowHeight, 48)
         .environmentObject(backend)
         .environmentObject(voice)
         .environmentObject(watch)
@@ -250,6 +253,69 @@ private struct CompassIdleShowcase: View {
 }
 
 private struct HomeScreen: View {
+    @AppStorage("compass.home.order") private var order = ""
+    @AppStorage("compass.home.hidden") private var hidden = ""
+    @State private var editing = false
+    @State private var clock = Date.now
+    private var visibleModules: [HomeModule] {
+        let saved = HomeModule.decode(order)
+        let off = HomeModule.decode(hidden)
+        return (saved + HomeModule.allCases.filter { !saved.contains($0) }).filter { !off.contains($0) }
+    }
+
+    @ViewBuilder private func module(_ item: HomeModule) -> some View {
+        switch item {
+        case .today: dashboard
+        case .shortcuts: shortcuts
+        case .money: HomeFinance()
+        case .motion: HomeActivity()
+        case .agenda: HomeAgenda()
+        case .advice:
+            HomeAdvice(overdue: openTasks.filter { $0.dueDate < clock }.count,
+                       dueToday: today.filter { !$0.isComplete }.count,
+                       goalCount: goals.filter { !$0.isComplete }.count,
+                       nextTitle: openTasks.first?.title, goal: goals.first { !$0.isComplete }?.title, focus: focus)
+        case .progress:
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeading(title: "Life progression", subtitle: "Your recorded completion rates")
+            ProgressView(value: Double(tasks.filter(\.isComplete).count), total: Double(max(1, tasks.count))) {
+                Text("Tasks completed: \(tasks.filter(\.isComplete).count) / \(tasks.count)")
+            }.tint(CompassStyle.gold)
+            ProgressView(value: Double(goals.filter(\.isComplete).count), total: Double(max(1, goals.count))) {
+                Text("Goals completed: \(goals.filter(\.isComplete).count) / \(goals.count)")
+            }.tint(CompassStyle.gold)
+        }.padding(16).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+        case .tasks:
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeading(title: "Today's focus", subtitle: "Your next steps")
+            if openTasks.isEmpty {
+                EmptyPanel(symbol: "sun.max", title: "Clear runway", detail: "Add a task in Planner or Tasks to give today some direction.")
+            } else {
+                ForEach(Array(openTasks.prefix(4))) { task in
+                    TaskRow(task: task).buttonStyle(.plain)
+                        .padding(14).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+                }
+            }
+        }
+        case .goals:
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeading(title: "Your direction", subtitle: "Keep the bigger picture visible")
+            if let goal = goals.first(where: { !$0.isComplete }) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(goal.title).font(.headline)
+                    if !goal.detail.isEmpty {
+                        Text(goal.detail).font(.subheadline).foregroundStyle(CompassStyle.muted)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+            } else {
+                EmptyPanel(symbol: "scope", title: "Set a direction", detail: "Add a goal to keep your priorities visible.")
+            }
+        }
+        }
+    }
+
     @EnvironmentObject private var pages: CompassPageHistory
     @AppStorage("compass.profile.displayName") private var displayName = ""
     @AppStorage("compass.profile.focus") private var focus = ""
@@ -327,48 +393,25 @@ private struct HomeScreen: View {
                         Text(displayName.isEmpty ? greeting : String(greeting.dropLast()) + ", " + displayName).font(.system(size: 34, weight: .semibold, design: .rounded))
                         if !focus.isEmpty { Text(focus).foregroundStyle(CompassStyle.muted) }
                     }
-                    dashboard
-                    shortcuts
-                    VStack(alignment: .leading, spacing: 10) {
-                        SectionHeading(title: "Life progression", subtitle: "Your recorded completion rates")
-                        ProgressView(value: Double(tasks.filter(\.isComplete).count), total: Double(max(1, tasks.count))) {
-                            Text("Tasks completed: \(tasks.filter(\.isComplete).count) / \(tasks.count)")
-                        }.tint(CompassStyle.gold)
-                        ProgressView(value: Double(goals.filter(\.isComplete).count), total: Double(max(1, goals.count))) {
-                            Text("Goals completed: \(goals.filter(\.isComplete).count) / \(goals.count)")
-                        }.tint(CompassStyle.gold)
-                    }.padding(16).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
-                    VStack(alignment: .leading, spacing: 12) {
-                        SectionHeading(title: "Today's focus", subtitle: "Your next steps")
-                        if openTasks.isEmpty {
-                            EmptyPanel(symbol: "sun.max", title: "Clear runway", detail: "Add a task in Planner or Tasks to give today some direction.")
-                        } else {
-                            ForEach(Array(openTasks.prefix(4))) { task in
-                                TaskRow(task: task).buttonStyle(.plain)
-                                    .padding(14).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 14))
-                            }
-                        }
+                    ForEach(visibleModules) { item in
+                        module(item)
                     }
-                    VStack(alignment: .leading, spacing: 12) {
-                        SectionHeading(title: "Your direction", subtitle: "Keep the bigger picture visible")
-                        if let goal = goals.first(where: { !$0.isComplete }) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(goal.title).font(.headline)
-                                if !goal.detail.isEmpty {
-                                    Text(goal.detail).font(.subheadline).foregroundStyle(CompassStyle.muted)
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(16).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
-                        } else {
-                            EmptyPanel(symbol: "scope", title: "Set a direction", detail: "Add a goal to keep your priorities visible.")
-                        }
+                    if visibleModules.isEmpty {
+                        Button("Choose dashboard cards") { editing = true }.buttonStyle(.bordered)
                     }
                 }
                 .padding(20)
             }
             .background(Color.black)
             .navigationTitle("Compass")
+            .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { clock = $0 }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { editing = true } label: { Image(systemName: "slider.horizontal.3") }
+                        .accessibilityLabel("Customize Home")
+                }
+            }
+            .sheet(isPresented: $editing) { HomeLayoutEditor(order: $order, hidden: $hidden) }
             .compassPageControls()
             .sheet(isPresented: $addingTask) { AddTaskSheet() }
             .onAppear {
