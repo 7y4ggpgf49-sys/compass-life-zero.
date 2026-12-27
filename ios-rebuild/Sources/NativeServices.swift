@@ -233,6 +233,14 @@ final class CompassBackend: ObservableObject {
         throw URLError(.unknown)
     }
 
+    func analyzePublicTopic(_ topic: String, allowFallback: Bool) async throws -> CompassChatReply {
+        try await post("/agents/think", body: ["topic": topic, "confirm": "ANALYZE PUBLIC TOPIC", "allowFallback": allowFallback])
+    }
+
+    func researchScholarly(_ question: String) async throws -> CompassChatReply {
+        try await post("/research/scholarly", body: ["question": question])
+    }
+
     func askFreeBackup(_ question: String) async throws -> String {
         let reply: CompassChatReply = try await post("/chat/backup", body: ["question": question, "confirm": "SEND QUESTION TO FREE BACKUP"])
         return reply.answer
