@@ -694,7 +694,7 @@ private struct EmptyPanel: View {
     }
 }
 
-private struct CompassProfilePanel: View {
+struct CompassProfilePanel: View {
     @AppStorage("compass.profile.displayName") private var name = ""
     @AppStorage("compass.profile.focus") private var focus = ""
     @Query private var tasks: [CompassTask]
