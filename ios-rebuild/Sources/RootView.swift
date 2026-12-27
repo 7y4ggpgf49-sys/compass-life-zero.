@@ -1,35 +1,138 @@
 import SwiftUI
+import Charts
 import Combine
 import UIKit
 
 @MainActor
 final class CompassPageHistory: ObservableObject {
-    @Published private(set) var current = "home"
-    @Published private(set) var previous: [String] = []
-    @Published private(set) var upcoming: [String] = []
-
-    func open(_ page: String) {
-        guard page != current else { return }
-        previous = Array((previous + [current]).suffix(50))
+    struct Location: Equatable {
+        var tab: String
+        var path: [String] = []
+    }
+    @Published private(set) var here = Location(tab: "home")
+    @Published private(set) var previous: [Location] = []
+    @Published private(set) var upcoming: [Location] = []
+    @Published var pendingVoice: String?
+    @Published var voiceBusy = false
+    var current: String { here.tab }
+    private func visit(_ page: Location) {
+        guard page != here else { return }
+        previous = Array((previous + [here]).suffix(60))
         upcoming.removeAll()
-        switchPage(page)
+        move(page)
+    }
+    func open(_ page: String) { visit(Location(tab: page)) }
+    func show(_ name: String) {
+        guard here.path.last != name else { return }
+        visit(Location(tab: current, path: here.path + [name]))
+    }
+    func path(for tab: String) -> Binding<[String]> {
+        Binding(get: { self.current == tab ? self.here.path : [] }, set: { path in
+            guard self.current == tab, path != self.here.path else { return }
+            let next = Location(tab: tab, path: path)
+            if self.previous.last == next { self.back() }
+            else { self.visit(next) }
+        })
     }
     func back() {
         guard let page = previous.popLast() else { return }
-        upcoming.append(current)
-        switchPage(page)
+        upcoming.append(here)
+        move(page)
     }
     func forward() {
         guard let page = upcoming.popLast() else { return }
-        previous.append(current)
-        switchPage(page)
+        previous.append(here)
+        move(page)
     }
-    private func switchPage(_ page: String) {
+    private func move(_ page: Location) {
         dismissCompassKeyboard()
-        current = page
+        here = page
     }
 }
 
+struct CompassStack<Content: View>: View {
+    @EnvironmentObject private var pages: CompassPageHistory
+    let tab: String
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        NavigationStack(path: pages.path(for: tab)) {
+            content().navigationDestination(for: String.self) { name in
+                CompassDestination(name: name)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button(action: pages.forward) { Image(systemName: "chevron.right") }
+                                .disabled(pages.upcoming.isEmpty).accessibilityLabel("Forward")
+                        }
+                    }
+            }
+        }
+    }
+}
+
+struct CompassQuickVoice: View {
+    @EnvironmentObject private var pages: CompassPageHistory
+    @EnvironmentObject private var voice: CompassVoice
+    @Environment(\.scenePhase) private var phase
+    @State private var error = ""
+    @State private var recording = false
+    @State private var token = UUID()
+    private func cancel() {
+        guard recording else { return }
+        token = UUID()
+        recording = false
+        voice.stopListening()
+        voice.releaseIfIdle()
+    }
+    private func hear() async {
+        if recording { cancel(); return }
+        guard !voice.listening, !voice.privateActive, !pages.voiceBusy else { return }
+        let id = UUID()
+        token = id
+        error = ""
+        recording = true
+        dismissCompassKeyboard()
+        defer { if token == id { recording = false; voice.releaseIfIdle() } }
+        do {
+            let raw = try await voice.listenOnce(localOnly: true)
+            guard token == id, phase == .active else { return }
+            let name = raw.lowercased().trimmingCharacters(in: .punctuationCharacters)
+            let aliases = ["dashboard":"home", "tools":"more", "chat":"assistant", "finance":"finances", "schedule":"planner", "events":"calendar", "activity":"home"]
+            if name == "back" || name == "go back" { pages.back(); return }
+            if name == "forward" || name == "go forward" { pages.forward(); return }
+            if CompassVoice.stopCommand(raw) { return }
+            let target = ["go to ", "open ", "show "].first(where: { name.hasPrefix($0) }).map { String(name.dropFirst($0.count)) } ?? name
+            let route = aliases[target] ?? target
+            if ["home","assistant","planner","settings","more"].contains(route) { pages.open(route); return }
+            if CompassDestination.names.contains(route) { pages.show(route); return }
+            pages.pendingVoice = raw
+            pages.open("assistant")
+        } catch is CancellationError {} catch { self.error = error.localizedDescription }
+    }
+    var body: some View {
+        HStack(spacing: 10) {
+            if !error.isEmpty {
+                Text(error).font(.caption)
+                Button("Close") { error = "" }
+            } else if recording {
+                Text(voice.message).lineLimit(2).font(.subheadline)
+            } else {
+                Menu {
+                    ForEach(CompassDestination.names, id: \.self) { name in
+                        Button(name.capitalized) { pages.show(name) }
+                    }
+                } label: { Label("Jump to", systemImage: "square.grid.2x2").frame(minHeight: 44) }
+            }
+            Spacer()
+            Button { Task { await hear() } } label: {
+                Label(recording ? "Stop" : "Voice", systemImage: recording ? "stop.fill" : "mic.fill").frame(minHeight: 44)
+            }.disabled(pages.voiceBusy || (voice.listening && !recording))
+        }.padding(.horizontal).font(.subheadline.bold()).background(.ultraThinMaterial)
+        .onDisappear { cancel() }
+        .onChange(of: pages.here) { _, _ in cancel() }
+        .onChange(of: phase) { _, p in if p == .background { cancel() } }
+    }
+}
 @MainActor
 func dismissCompassKeyboard() {
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
@@ -41,10 +144,10 @@ struct CompassPageButtons: View {
         HStack(spacing: 0) {
             Button(action: pages.back) {
                 Image(systemName: "chevron.left").frame(width: 44, height: 44)
-            }.disabled(pages.previous.isEmpty).accessibilityLabel("Previous tab")
+            }.disabled(pages.previous.isEmpty).accessibilityLabel("Previous page")
             Button(action: pages.forward) {
                 Image(systemName: "chevron.right").frame(width: 44, height: 44)
-            }.disabled(pages.upcoming.isEmpty).accessibilityLabel("Next tab")
+            }.disabled(pages.upcoming.isEmpty).accessibilityLabel("Next page")
         }
     }
 }
@@ -208,14 +311,14 @@ private struct NativeCompassTabView: View {
             lastInteraction = .now
         }
         .simultaneousGesture(TapGesture().onEnded { lastInteraction = .now })
-        .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { _ in lastInteraction = .now })
+        .onChange(of: pages.here) { _, _ in lastInteraction = .now }
         .onChange(of: selection) { _, _ in lastInteraction = .now }
         .onChange(of: phase) { _, _ in lastInteraction = .now; preview = false }
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 5_000_000_000)
                 if Task.isCancelled { return }
-                if previewEnabled && !keyboardVisible && phase == .active && !voice.listening && !voice.isSpeaking && Date.now.timeIntervalSince(lastInteraction) >= 180 {
+                if previewEnabled && !voice.privateActive && !pages.voiceBusy && !keyboardVisible && phase == .active && !voice.listening && !voice.isSpeaking && Date.now.timeIntervalSince(lastInteraction) >= 180 {
                     preview = true
                 }
             }
@@ -224,11 +327,16 @@ private struct NativeCompassTabView: View {
             CompassIdleShowcase(pages: previewPages)
         }
         .safeAreaInset(edge: .bottom) {
-            if selection == "settings" && !keyboardVisible {
+            VStack(spacing: 0) {
+            if !keyboardVisible && !voice.privateActive && (selection != "assistant" || !pages.here.path.isEmpty) {
+                CompassQuickVoice()
+            }
+            if selection == "settings" && pages.here.path.isEmpty && !keyboardVisible {
                 HStack {
                     Toggle("Idle preview", isOn: $previewEnabled).font(.caption)
                     Button("Preview") { preview = true }.font(.caption)
                 }.padding(12).background(Color.black)
+            }
             }
         }
     }
@@ -271,6 +379,50 @@ private struct CompassIdleShowcase: View {
     }
 }
 
+private struct CompassWeekChart: View {
+    let tasks: [CompassTask]
+    @State private var selected: Date?
+    @State private var future = false
+    private struct Day: Identifiable {
+        var id: Date
+        var done: Int
+        var open: Int
+    }
+    private var days: [Day] {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date.now)
+        return (0..<7).compactMap { offset in
+            guard let date = cal.date(byAdding: .day, value: future ? offset : offset - 6, to: today) else { return nil }
+            let due = tasks.filter { cal.isDate($0.dueDate, inSameDayAs: date) }
+            let count = due.filter(\.isComplete).count
+            return Day(id: date, done: count, open: due.count - count)
+        }
+    }
+    var body: some View {
+        let week = days
+        VStack(alignment: .leading, spacing: 12) {
+            Picker("Week", selection: $future) {
+                Text("Last 7 days").tag(false)
+                Text("Next 7 days").tag(true)
+            }.pickerStyle(.segmented).onChange(of: future) { _, _ in selected = nil }
+            Chart(week) { d in
+                BarMark(x: .value("Day", d.id, unit: .day), y: .value("Done", d.done))
+                    .foregroundStyle(CompassStyle.gold)
+                BarMark(x: .value("Day", d.id, unit: .day), y: .value("Open", d.open))
+                    .foregroundStyle(Color.gray.opacity(0.6))
+                if let selected, Calendar.current.isDate(d.id, inSameDayAs: selected) {
+                    RuleMark(x: .value("Selected", d.id, unit: .day)).foregroundStyle(.white.opacity(0.5))
+                }
+            }.chartXSelection(value: $selected)
+            .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.weekday(.narrow)) } }
+            .frame(height: 124)
+            if let d = week.first(where: { Calendar.current.isDate($0.id, inSameDayAs: selected ?? .now) }) {
+                Text(d.id.formatted(date: .abbreviated, time: .omitted) + " · \(d.done) done · \(d.open) open").font(.caption.bold())
+            }
+        }
+    }
+}
+
 private struct HomeScreen: View {
     @AppStorage("compass.home.order") private var order = ""
     @AppStorage("compass.home.hidden") private var hidden = ""
@@ -296,7 +448,8 @@ private struct HomeScreen: View {
                        nextTitle: openTasks.first?.title, goal: goals.first { !$0.isComplete }?.title, focus: focus)
         case .progress:
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeading(title: "Life progression", subtitle: "Your recorded completion rates")
+            SectionHeading(title: "Progress", subtitle: "By task due date")
+            CompassWeekChart(tasks: tasks)
             ProgressView(value: Double(tasks.filter(\.isComplete).count), total: Double(max(1, tasks.count))) {
                 Text("Tasks completed: \(tasks.filter(\.isComplete).count) / \(tasks.count)")
             }.tint(CompassStyle.gold)
@@ -374,6 +527,13 @@ private struct HomeScreen: View {
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(CompassStyle.gold.opacity(0.24), lineWidth: 1).allowsHitTesting(false))
     }
 
+    private func shortcut(_ name: String, _ label: String, _ symbol: String) -> some View {
+        NavigationLink(value: name) {
+            Label(label, systemImage: symbol).font(.subheadline.bold())
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+        }
+    }
     private var shortcuts: some View {
         VStack(spacing: 12) {
             Button { pages.open("assistant") } label: {
@@ -388,16 +548,19 @@ private struct HomeScreen: View {
                     .background(CompassStyle.gold.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
             }
             HStack(spacing: 12) {
-                NavigationLink { TasksScreen() } label: {
+                NavigationLink(value: "tasks") {
                     MetricCard(title: "TO DO", value: "\(openTasks.count)", symbol: "checkmark.circle")
                 }
-                NavigationLink { GoalsScreen() } label: {
+                NavigationLink(value: "goals") {
                     MetricCard(title: "GOALS", value: "\(goals.filter { !$0.isComplete }.count)", symbol: "scope")
                 }
             }.buttonStyle(.plain)
-            NavigationLink { NativeDailyBriefingScreen() } label: {
-                Label("Daily briefing", systemImage: "sun.max").frame(maxWidth: .infinity, alignment: .leading)
-            }.buttonStyle(.bordered)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 128))], spacing: 10) {
+                shortcut("briefing", "Briefing", "sun.max")
+                shortcut("calendar", "Calendar", "calendar")
+                shortcut("reminders", "Reminders", "bell")
+                shortcut("finances", "Finances", "chart.bar")
+            }
         }
     }
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
@@ -405,7 +568,7 @@ private struct HomeScreen: View {
     private var openTasks: [CompassTask] { tasks.filter { !$0.isComplete } }
 
     var body: some View {
-        NavigationStack {
+        CompassStack(tab: "home") {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 7) {
@@ -465,7 +628,7 @@ private struct PlannerScreen: View {
     @State private var showingAdd = false
 
     var body: some View {
-        NavigationStack {
+        CompassStack(tab: "planner") {
             List {
                 Section("Daily timeline") {
                     ForEach(tasks.filter { Calendar.current.isDateInToday($0.dueDate) }) { task in
@@ -641,10 +804,10 @@ private struct AddGoalSheet: View {
 private struct SettingsScreen: View {
     let onLock: () -> Void
     var body: some View {
-        NavigationStack {
+        CompassStack(tab: "settings") {
             List {
                 Section("Personal workspace") {
-                    NavigationLink { CompassProfilePanel() } label: {
+                    NavigationLink(value: "profile") {
                         Label("Profile and preferences", systemImage: "person.crop.circle")
                     }
                     Label("Black and gold appearance", systemImage: "paintpalette")
