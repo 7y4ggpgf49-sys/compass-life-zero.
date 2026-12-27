@@ -30,6 +30,65 @@ struct AssistantScreen: View {
     @State private var includeMemory = false
     @State private var allowFreeFallback = false
     @State private var immersive = false
+    @State private var showOptions = false
+    @FocusState private var typing: Bool
+
+    private var options: some View {
+        DisclosureGroup(isExpanded: $showOptions) {
+                Toggle("Hands-free conversation", isOn: $handsFree)
+                    .font(.caption).padding(.horizontal)
+                Toggle("Listen when assistant opens", isOn: $autoListen)
+                    .font(.caption).padding(.horizontal)
+                Toggle("Local commands only", isOn: $localOnly)
+                    .padding(.horizontal).font(.caption)
+                    .onChange(of: localOnly) { _,_ in includeMemory = false }
+                Toggle("Allow free AI routing and question-only backup", isOn: $allowFreeFallback)
+                    .disabled(localOnly).font(.caption).padding(.horizontal)
+                Toggle("Include recent memories with AI requests", isOn: $includeMemory)
+                    .disabled(localOnly)
+                    .font(.caption)
+                    .tint(NativeFeatureStyle.gold)
+                    .padding(.horizontal)
+
+        } label: {
+            Label(localOnly ? "Local commands" : "AI chat", systemImage: "slider.horizontal.3")
+                .font(.subheadline)
+        }.padding(.horizontal)
+    }
+
+    private var composer: some View {
+                HStack(alignment: .bottom, spacing: 8) {
+                    Button { if typing { typing = false } else { voice.stopSpeaking() } } label: {
+                        Image(systemName: typing ? "keyboard.chevron.compact.down" : "speaker.slash").frame(width: 44, height: 44)
+                    }.accessibilityLabel(typing ? "Hide keyboard" : "Stop speaking")
+                    TextField("Message Compass…", text: $draft, axis: .vertical)
+                        .focused($typing)
+                        .lineLimit(1...4)
+                        .padding(12)
+                        .background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+                    Button {
+                        if voice.listening { handsFree = false; voice.stopListening() }
+                        else { typing = false; Task { await dictate() } }
+                    } label: {
+                        Image(systemName: voice.listening ? "waveform" : "mic.fill")
+                            .font(.title3).foregroundStyle(NativeFeatureStyle.gold)
+                            .frame(width: 42, height: 44)
+                    }
+                    .disabled(working && !voice.listening)
+                    .accessibilityLabel(voice.listening ? "Stop listening" : "Speak to Compass")
+                    Button {
+                        typing = false
+                        Task { await send(draft) }
+                    } label: {
+                        Image(systemName: "arrow.up.circle.fill")
+                            .font(.system(size: 30)).foregroundStyle(NativeFeatureStyle.gold)
+                    }
+                    .disabled(working || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityLabel("Send message")
+                    .sensoryFeedback(.selection, trigger: lines.count)
+                }
+                .padding()
+    }
     @AppStorage("compass.voice.autoListen") private var autoListen = false
     @State private var handsFree = false
     @Environment(\.scenePhase) private var scenePhase
@@ -42,6 +101,7 @@ struct AssistantScreen: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 12) {
+                            if !immersive { options }
                             if lines.isEmpty || voice.listening || voice.isSpeaking {
                                 VStack(alignment: .leading, spacing: 8) {
                                     CompassGoldField(active: voice.listening || voice.isSpeaking || working, reduced: reduceMotion, amplitude: voice.listening ? voice.inputLevel : voice.outputLevel)
@@ -63,6 +123,7 @@ struct AssistantScreen: View {
                         }
                         .padding()
                     }
+                    .scrollDismissesKeyboard(.interactively)
                     .onChange(of: lines.count) { _, _ in
                         if let last = lines.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                     }
@@ -74,52 +135,19 @@ struct AssistantScreen: View {
                 if let errorMessage {
                     Text(errorMessage).font(.caption).foregroundStyle(.red).padding(.horizontal)
                 }
-                Toggle("Hands-free conversation", isOn: $handsFree)
-                    .font(.caption).padding(.horizontal)
-                Toggle("Listen when assistant opens", isOn: $autoListen)
-                    .font(.caption).padding(.horizontal)
-                Toggle("Local commands only", isOn: $localOnly)
-                    .padding(.horizontal).font(.caption)
-                    .onChange(of: localOnly) { _,_ in includeMemory = false }
-                Toggle("Allow free AI routing and question-only backup", isOn: $allowFreeFallback)
-                    .disabled(localOnly).font(.caption).padding(.horizontal)
-                Toggle("Include recent memories with AI requests", isOn: $includeMemory)
-                    .disabled(localOnly)
-                    .font(.caption)
-                    .tint(NativeFeatureStyle.gold)
-                    .padding(.horizontal)
-                HStack(alignment: .bottom, spacing: 8) {
-                    Button { voice.stopSpeaking() } label: {
-                        Image(systemName: "speaker.slash").frame(width: 36, height: 44)
-                    }.accessibilityLabel("Stop speaking")
-                    TextField("Message Compass…", text: $draft, axis: .vertical)
-                        .lineLimit(1...4)
-                        .padding(12)
-                        .background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 16))
-                    Button {
-                        if voice.listening { handsFree = false; voice.stopListening() }
-                        else { Task { await dictate() } }
-                    } label: {
-                        Image(systemName: voice.listening ? "waveform" : "mic.fill")
-                            .font(.title3).foregroundStyle(NativeFeatureStyle.gold)
-                            .frame(width: 42, height: 44)
-                    }
-                    .disabled(working && !voice.listening)
-                    .accessibilityLabel(voice.listening ? "Stop listening" : "Speak to Compass")
-                    Button {
-                        Task { await send(draft) }
-                    } label: {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.system(size: 30)).foregroundStyle(NativeFeatureStyle.gold)
-                    }
-                    .disabled(working || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityLabel("Send message")
-                    .sensoryFeedback(.selection, trigger: lines.count)
-                }
-                .padding()
+                composer
+
             }
             .background(Color.black)
             .navigationTitle("Assistant")
+            .compassPageControls()
+            .onChange(of: typing) { _, focused in
+                if focused {
+                    showOptions = false
+                    handsFree = false
+                    if voice.listening { voice.stopListening() }
+                }
+            }
             .task(id: autoListen) {
                 if autoListen && !handsFree && scenePhase == .active && !working && !voice.listening {
                     await dictate()
@@ -145,9 +173,9 @@ struct AssistantScreen: View {
             .onChange(of: handsFree) { _, enabled in
                 if !enabled { voice.stopListening() }
             }
-            .onDisappear { handsFree = false; voice.stopListening(); voice.stopSpeaking() }
+            .onDisappear { typing = false; immersive = false; handsFree = false; voice.stopListening(); voice.stopSpeaking() }
             .toolbar(immersive ? .hidden : .visible, for: .tabBar)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { immersive.toggle() } label: { Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel(immersive ? "Exit fullscreen" : "Fullscreen conversation") } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { typing = false; immersive.toggle() } label: { Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel(immersive ? "Exit fullscreen" : "Fullscreen conversation") } }
         }
     }
 
@@ -181,6 +209,8 @@ struct AssistantScreen: View {
             handsFree = false
             voice.stopListening()
             voice.stopSpeaking()
+            typing = false
+            immersive = false
             navigate(destination)
             return
         }
@@ -281,7 +311,7 @@ struct AssistantScreen: View {
         do {
             let transcript = try await voice.listenOnce(localOnly: localOnly)
             try Task.checkCancellation()
-            guard scenePhase == .active else { return }
+            guard scenePhase == .active, !typing else { return }
             await send(transcript, speakResponse: true)
         } catch is CancellationError {
             return
@@ -328,7 +358,7 @@ struct MoreScreen: View {
             }
             .scrollContentBackground(.hidden)
             .background(Color.black)
-            .navigationTitle("More")
+            .navigationTitle("More").compassPageControls()
         }
     }
 }
