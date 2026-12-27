@@ -383,8 +383,16 @@ final class CompassVoice: ObservableObject {
 
     func speak(_ text: String) {
         synthesizer.stopSpeaking(at: .immediate)
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+            try session.setActive(true)
+        } catch {
+            message = error.localizedDescription
+        }
         let utterance = AVSpeechUtterance(string: text)
         utterance.rate = 0.49
+        utterance.pitchMultiplier = 0.94
         utterance.voice = AVSpeechSynthesisVoice(language: "en-IE") ?? AVSpeechSynthesisVoice(language: "en-US")
         synthesizer.speak(utterance)
     }
@@ -406,13 +414,21 @@ final class CompassVoice: ObservableObject {
         }
         guard microphone else { throw NSError(domain: "CompassVoice", code: 3, userInfo: [NSLocalizedDescriptionKey: "Allow microphone access in iPhone Settings."]) }
 
+        guard !listening else { throw NSError(domain: "CompassVoice", code: 6, userInfo: [NSLocalizedDescriptionKey: "Already listening."]) }
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+        try session.setActive(true)
+        let format = engine.inputNode.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            throw NSError(domain: "CompassVoice", code: 7, userInfo: [NSLocalizedDescriptionKey: "No usable microphone route. Reconnect your audio device and try again."])
+        }
         return try await withCheckedThrowingContinuation { continuation in
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.requiresOnDeviceRecognition = localOnly
             request.shouldReportPartialResults = false
             let input = engine.inputNode
             input.removeTap(onBus: 0)
-            input.installTap(onBus: 0, bufferSize: 2048, format: input.outputFormat(forBus: 0)) { buffer, _ in
+            input.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in
                 request.append(buffer)
             }
             engine.prepare()

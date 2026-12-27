@@ -26,6 +26,8 @@ struct AssistantScreen: View {
     @State private var working = false
     @State private var errorMessage: String?
     @State private var includeMemory = false
+    @State private var immersive = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var memories: [CompassMemory]
 
     var body: some View {
@@ -36,7 +38,9 @@ struct AssistantScreen: View {
                         LazyVStack(alignment: .leading, spacing: 12) {
                             if lines.isEmpty {
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(NativeFeatureStyle.gold)
+                                    CompassGoldField(active: voice.listening || working, reduced: reduceMotion)
+                                        .frame(height: 130)
+                                        .accessibilityHidden(true)
                                     Text("Talk to Compass").font(.title2.weight(.semibold))
                                     Text("Try My day, Add task for tomorrow buy groceries, Add goal, or Remember. Turn off local mode for AI chat.")
                                         .foregroundStyle(NativeFeatureStyle.muted)
@@ -82,6 +86,7 @@ struct AssistantScreen: View {
                             .frame(width: 42, height: 44)
                     }
                     .disabled(working)
+                    .accessibilityLabel("Speak to Compass")
                     Button {
                         Task { await send(draft) }
                     } label: {
@@ -89,11 +94,15 @@ struct AssistantScreen: View {
                             .font(.system(size: 30)).foregroundStyle(NativeFeatureStyle.gold)
                     }
                     .disabled(working || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityLabel("Send message")
+                    .sensoryFeedback(.selection, trigger: lines.count)
                 }
                 .padding()
             }
             .background(Color.black)
             .navigationTitle("Assistant")
+            .toolbar(immersive ? .hidden : .visible, for: .tabBar)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { immersive.toggle() } label: { Image(systemName: immersive ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }.accessibilityLabel(immersive ? "Exit fullscreen" : "Fullscreen conversation") } }
         }
     }
 
@@ -127,10 +136,26 @@ struct AssistantScreen: View {
         do {
             var outbound = question
             if includeMemory {
-                let context = memories.prefix(5).map { "\($0.title): \($0.content)" }.joined(separator: "\n")
+                let words = Set(question.lowercased().split { !$0.isLetter && !$0.isNumber }.filter { $0.count > 2 }.map(String.init))
+                var scores: [(index: Int, score: Int)] = []
+                for (index, memory) in memories.enumerated() {
+                    let combined = memory.title + " " + memory.content
+                    let tokens = Set(combined.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
+                    scores.append((index: index, score: words.intersection(tokens).count))
+                }
+                scores.sort {
+                    if $0.score == $1.score { return $0.index < $1.index }
+                    return $0.score > $1.score
+                }
+                var entries: [String] = []
+                for entry in scores.prefix(5) {
+                    let memory = memories[entry.index]
+                    entries.append(memory.title + ": " + memory.content)
+                }
+                let context = entries.joined(separator: "\n")
                 if !context.isEmpty {
                     let prefix = "\n\nUser-approved saved memory for this request:\n"
-                    outbound = String((question + prefix + context).prefix(1900))
+                    outbound = question + prefix + String(context.prefix(max(0, 1900 - question.count - prefix.count)))
                 }
             }
             let answer = try await backend.ask(outbound, history: Array(history))
@@ -168,6 +193,7 @@ struct MoreScreen: View {
                 Section("Personal systems") {
                     NavigationLink { ArchiveImport() } label: { Label("Import backup",systemImage:"square.and.arrow.down") }
                     NavigationLink { TasksScreen() } label: { Label("Tasks", systemImage: "checklist") }
+                    NavigationLink { NativeDailyBriefingScreen() } label: { Label("Daily briefing", systemImage: "sun.max") }
                     NavigationLink { GoalsScreen() } label: { Label("Goals", systemImage: "scope") }
                     NavigationLink { NativeCalendarScreen() } label: { Label("Calendar", systemImage: "calendar") }
                     NavigationLink { NativeReminderScreen() } label: { Label("Reminders", systemImage: "bell.badge") }
@@ -455,3 +481,61 @@ struct NativeSettingsLinks: View {
     }
 }
 
+
+
+struct NativeDailyBriefingScreen: View {
+    @Query private var tasks: [CompassTask]
+    @Query private var goals: [CompassGoal]
+    private var today: [CompassTask] {
+        tasks.filter { Calendar.current.isDateInToday($0.dueDate) }
+    }
+    private var overdue: [CompassTask] {
+        tasks.filter { !$0.isComplete && $0.dueDate < Calendar.current.startOfDay(for: .now) }
+    }
+    private var pending: [CompassTask] {
+        today.filter { !$0.isComplete }.sorted { $0.dueDate < $1.dueDate }
+    }
+    var body: some View {
+        List {
+            Section("Daily progress") {
+                LabeledContent("Completed today’s scheduled tasks", value: "\(today.filter { $0.isComplete }.count)/\(today.count)")
+                LabeledContent("Overdue tasks", value: "\(overdue.count)")
+                LabeledContent("Completed goals", value: "\(goals.filter { $0.isComplete }.count)/\(goals.count)")
+            }
+            Section("Suggested priorities") {
+                if overdue.isEmpty && pending.isEmpty { Text("No overdue or pending tasks scheduled today.") }
+                ForEach(Array(overdue.sorted { $0.dueDate < $1.dueDate }.prefix(5))) { task in
+                    Label(task.title, systemImage: "exclamationmark.circle")
+                }
+                ForEach(Array(pending.prefix(5))) { task in
+                    LabeledContent(task.title) { Text(task.dueDate, style: .time) }
+                }
+            }
+        }
+        .navigationTitle("Daily briefing")
+    }
+}
+
+
+private struct CompassGoldField: View {
+    let active: Bool
+    let reduced: Bool
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: reduced || !active)) { timeline in
+            Canvas { context, size in
+                let t = reduced || !active ? 0.0 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600)
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                for i in 0..<80 {
+                    let index = Double(i)
+                    let angle = index * 2.399963 + t * (0.25 + index.truncatingRemainder(dividingBy: 5) * 0.04)
+                    let radius = sqrt((index + 1) / 80) * Double(min(size.width, size.height)) * 0.45
+                    let wave = 1 + 0.14 * sin(t * 2 + index)
+                    let x = center.x + CGFloat(cos(angle) * radius * wave)
+                    let y = center.y + CGFloat(sin(angle) * radius * wave * 0.72)
+                    let d = CGFloat(1.5 + index.truncatingRemainder(dividingBy: 4))
+                    context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: d, height: d)), with: .color(NativeFeatureStyle.gold.opacity(0.35 + 0.6 * (1 + sin(index + t)) / 2)))
+                }
+            }
+        }
+    }
+}
