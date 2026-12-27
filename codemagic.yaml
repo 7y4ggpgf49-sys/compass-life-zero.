@@ -1,0 +1,78 @@
+workflows:
+  compass-personal:
+    name: Compass personal iPhone IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Test routing, context and task commands
+        script: |
+          set -euo pipefail
+          checks=$(mktemp -d)
+          cat > "$checks/main.swift" <<'SWIFT'
+          import Foundation
+          typealias P = CompassRequestPolicy
+          precondition(P.split("A and then B; C\nD") == ["A","B","C","D"])
+          precondition(P.split(" ; ").isEmpty)
+          precondition(P.requestNeedsServer("Latest weather"))
+          precondition(!P.requestNeedsServer("Draft a grocery list"))
+          precondition(P.transient(NSError(domain:"CompassBackend",code:503)))
+          precondition(!P.transient(NSError(domain:"CompassBackend",code:401)))
+          precondition(!P.transient(NSError(domain:"Other",code:500)))
+          precondition(P.transient(NSError(domain:NSURLErrorDomain,code:NSURLErrorTimedOut)))
+          var rows: [[String:String]] = []
+          for name in ["photography", "sleep", "work", "groceries", "budget", "calendar"] {
+              rows.append(["role":"user", "content":name])
+              rows.append(["role":"assistant", "content":"reply"])
+          }
+          let recent = P.context(rows,question:"unrelated",limit:4)
+          precondition(recent == Array(rows.suffix(4)))
+          let related = P.context(rows,question:"my photography plans",limit:4)
+          precondition(related == Array(rows.prefix(2)) + Array(rows.suffix(2)))
+          precondition(P.context([],question:"anything",limit:8).isEmpty)
+          precondition(LocalIntent.parse("Complete task edit") == .update("edit","complete"))
+          precondition(LocalIntent.parse("Add goal travel") == .goal("travel"))
+          precondition(LocalIntent.parse("Add task for tomorrow gym") == .tasks(["gym"],true))
+          print("14 assistant checks passed")
+          SWIFT
+          xcrun swiftc ios-rebuild/Sources/CompassRequestPolicy.swift ios-rebuild/Sources/LocalIntent.swift "$checks/main.swift" -o "$checks/checks"
+          "$checks/checks"
+      - name: Generate native project
+        script: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd ios-rebuild
+          xcodegen generate --spec personal.yml
+      - name: Compile unsigned iPhone application
+        script: |
+          set -euo pipefail
+          cd ios-rebuild
+          xcodebuild -project CompassPersonal.xcodeproj -scheme CompassPersonal -configuration Release -destination 'generic/platform=iOS' -derivedDataPath personal-build CODE_SIGNING_ALLOWED=NO build
+      - name: Package and verify IPA
+        script: |
+          set -euo pipefail
+          mkdir -p Payload
+          ditto ios-rebuild/personal-build/Build/Products/Release-iphoneos/Compass.app Payload/Compass.app
+          app=Payload/Compass.app
+          test -x "$app/Compass"
+          test ! -d "$app/Watch"
+          test ! -d "$app/PlugIns"
+          plutil -extract CFBundleIdentifier raw "$app/Info.plist" | grep -Fx com.compasslifezero.personal
+          plutil -extract DTPlatformName raw "$app/Info.plist" | grep -Fx iphoneos
+          xcrun lipo "$app/Compass" -verify_arch arm64
+          zip -qry Compass-Personal.ipa Payload
+          unzip -tq Compass-Personal.ipa
+          shasum -a 256 Compass-Personal.ipa > Compass-Personal.sha256
+      - name: Verify a ZIP download for iPhone Files
+        script: |
+          set -euo pipefail
+          zip -0q Compass-Download.zip Compass-Personal.ipa Compass-Personal.sha256
+          unzip -tq Compass-Download.zip
+          verify_dir=$(mktemp -d)
+          unzip -q Compass-Download.zip -d "$verify_dir"
+          (cd "$verify_dir" && shasum -a 256 -c Compass-Personal.sha256)
+          cmp Compass-Personal.ipa "$verify_dir/Compass-Personal.ipa"
+    artifacts:
+      - Compass-Personal.ipa
+      - Compass-Download.zip
