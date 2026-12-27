@@ -662,7 +662,7 @@ struct NativeDailyBriefingScreen: View {
 }
 
 
-private struct CompassGoldField: View {
+struct CompassGoldField: View {
     let active: Bool
     let reduced: Bool
     var amplitude: Double = 0
