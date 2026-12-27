@@ -178,6 +178,15 @@ private struct HomeScreen: View {
                         MetricCard(title: "TO DO", value: "\(openTasks.count)", symbol: "checkmark.circle")
                         MetricCard(title: "GOALS", value: "\(goals.filter { !$0.isComplete }.count)", symbol: "scope")
                     }
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionHeading(title: "Life progression", subtitle: "Your recorded completion rates")
+                        ProgressView(value: Double(tasks.filter(\.isComplete).count), total: Double(max(1, tasks.count))) {
+                            Text("Tasks completed: \(tasks.filter(\.isComplete).count) / \(tasks.count)")
+                        }.tint(CompassStyle.gold)
+                        ProgressView(value: Double(goals.filter(\.isComplete).count), total: Double(max(1, goals.count))) {
+                            Text("Goals completed: \(goals.filter(\.isComplete).count) / \(goals.count)")
+                        }.tint(CompassStyle.gold)
+                    }.padding(16).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeading(title: "Today's focus", subtitle: "Your next steps")
                         if openTasks.isEmpty {
@@ -188,7 +197,7 @@ private struct HomeScreen: View {
                                     Image(systemName: "circle").foregroundStyle(CompassStyle.gold)
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(task.title)
-                                        Text(task.dueDate.formatted(date: .abbreviated, time: .omitted))
+                                        Text(task.dueDate.formatted(date: .abbreviated, time: .shortened))
                                             .font(.caption).foregroundStyle(CompassStyle.muted)
                                     }
                                     Spacer()
