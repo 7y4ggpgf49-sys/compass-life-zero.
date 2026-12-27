@@ -138,17 +138,42 @@ private struct CompassIdleShowcase: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var index = 0
+    private let symbols = ["house","sparkles","calendar","circle.hexagongrid","brain","chart.bar","heart.text.square","scope","doc.text","square.grid.3x3","person.crop.circle","gearshape"]
     var body: some View {
-        VStack(spacing: 24) {
-            Text("COMPASS").tracking(6).foregroundStyle(CompassStyle.gold)
-            Spacer()
-            Image(systemName: "sparkles").font(.system(size: 72, weight: .ultraLight)).foregroundStyle(CompassStyle.gold)
-            Text(pages[index]).font(.largeTitle.weight(.light))
-            Text("Interface showcase").font(.caption).foregroundStyle(CompassStyle.muted)
-            Spacer()
-            Button("Exit preview") { dismiss() }.buttonStyle(.bordered)
+        VStack(spacing: 12) {
+            HStack {
+                Text("COMPASS").tracking(5).foregroundStyle(CompassStyle.gold)
+                Spacer()
+                Button("Exit") { dismiss() }
+            }.padding()
+            Text(pages[index]).font(.title.weight(.light))
+            Group {
+                switch pages[index] {
+                case "Home": HomeScreen()
+                case "Planner": PlannerScreen()
+                case "Finances": NavigationStack { NativeFinanceScreen() }
+                case "Goals": GoalsScreen()
+                case "Tools": MoreScreen()
+                case "Profile": NavigationStack { CompassProfilePanel() }
+                default:
+                    VStack(spacing: 20) {
+                        Image(systemName: symbols[index % symbols.count])
+                            .font(.system(size: 72, weight: .ultraLight)).foregroundStyle(CompassStyle.gold)
+                        Text("Workspace preview").foregroundStyle(CompassStyle.muted)
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }.allowsHitTesting(false).accessibilityHidden(true)
+            HStack {
+                Button { index = (index + pages.count - 1) % pages.count } label: { Image(systemName: "chevron.left") }
+                    .accessibilityLabel("Previous interface")
+                Spacer()
+                Text("\(index + 1) / \(pages.count)").font(.caption.monospacedDigit())
+                Spacer()
+                Button { index = (index + 1) % pages.count } label: { Image(systemName: "chevron.right") }
+                    .accessibilityLabel("Next interface")
+            }.padding()
         }
-        .padding(30).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black)
+        .background(Color.black)
         .task {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 4_000_000_000)
