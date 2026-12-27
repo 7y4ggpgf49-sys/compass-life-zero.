@@ -62,6 +62,7 @@ private struct HomePanel<Content: View>: View {
             content()
         }.frame(maxWidth: .infinity, alignment: .leading)
         .padding(16).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.08), lineWidth: 1).allowsHitTesting(false))
     }
 }
 
