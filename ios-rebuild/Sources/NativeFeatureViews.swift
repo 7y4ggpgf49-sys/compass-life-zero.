@@ -26,6 +26,7 @@ struct AssistantScreen: View {
     @State private var working = false
     @State private var errorMessage: String?
     @State private var includeMemory = false
+    @State private var allowFreeFallback = false
     @State private var immersive = false
     @AppStorage("compass.voice.autoListen") private var autoListen = false
     @State private var handsFree = false
@@ -79,6 +80,8 @@ struct AssistantScreen: View {
                 Toggle("Local commands only", isOn: $localOnly)
                     .padding(.horizontal).font(.caption)
                     .onChange(of: localOnly) { _,_ in includeMemory = false }
+                Toggle("Allow free backup (question only)", isOn: $allowFreeFallback)
+                    .disabled(localOnly).font(.caption).padding(.horizontal)
                 Toggle("Include recent memories with AI requests", isOn: $includeMemory)
                     .disabled(localOnly)
                     .font(.caption)
@@ -194,7 +197,15 @@ struct AssistantScreen: View {
                     outbound = question + prefix + String(context.prefix(max(0, 1900 - question.count - prefix.count)))
                 }
             }
-            let answer = try await backend.ask(outbound, history: Array(history))
+            let answer: String
+            do {
+                answer = try await backend.ask(outbound, history: Array(history))
+            } catch {
+                let failure = error as NSError
+                guard allowFreeFallback, !Task.isCancelled,
+                      failure.domain == "CompassBackend", [429, 502, 503, 504].contains(failure.code) else { throw error }
+                answer = try await backend.askFreeBackup(question)
+            }
             lines.append(ChatLine(role: "assistant", text: answer))
             if speakResponse { voice.speak(answer) }
         } catch {
