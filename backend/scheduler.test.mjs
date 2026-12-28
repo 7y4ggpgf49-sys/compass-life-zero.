@@ -21,3 +21,77 @@ test("successful public snapshots compare with last success; failed lookup is no
  const later=Date.parse(j.due),recovered=claimJob(jobs,later);finishJob(jobs,recovered,{ok:true,sources:[{title:"First revised",url:"https://example.org/a"},{title:"New",url:"https://example.org/c"}]},later);
  assert.deepEqual(j.runs.at(-1).changes,{baseline:false,added:["https://example.org/c"],absent:["https://example.org/b"],retained:1,changed:["https://example.org/a"]});
 });
+
+import {adjustSchedule,scheduleFailure} from "./scheduler.mjs";
+test("paused schedules cannot run and stale edits cannot reschedule them",()=>{
+ const j=createResearchJob(b,now);
+ const input={expectedStatus:j.status,expectedDue:j.due,confirm:"PAUSE PUBLIC SCHEDULE"};
+ assert.throws(()=>adjustSchedule(j,"pause",input,"AGENT",now),{status:403});
+ adjustSchedule(j,"pause",input,"SCHEDULE",now);
+ assert.equal(claimJob([j],now),null);
+ assert.throws(()=>adjustSchedule(j,"pause",input,"SCHEDULE",now),{status:409});
+ const due=new Date(now+60000).toISOString();
+ adjustSchedule(j,"reschedule",{...input,expectedStatus:"paused",confirm:"RESCHEDULE PUBLIC SCHEDULE",due},"SCHEDULE",now);
+ assert.equal(j.status,"paused");
+ adjustSchedule(j,"resume",{expectedStatus:"paused",expectedDue:due,confirm:"RESUME PUBLIC SCHEDULE"},"SCHEDULE",now);
+ assert.equal(claimJob([j],now),null);
+ assert.ok(claimJob([j],now+60000));
+});
+test("quota exhaustion defers to next UTC day and preserves original schedule time",()=>{
+ const j=createResearchJob(b,now);
+ const failure=scheduleFailure({status:429,message:"Daily request limit reached"});
+ finishJob([j],claimJob([j],now),failure,now);
+ assert.equal(j.due,"2027-01-02T00:01:00.000Z");
+ assert.equal(j.attempts,0);
+ const t=Date.parse(j.due);
+ finishJob([j],claimJob([j],t),{ok:true},t);
+ assert.equal(j.due,"2027-01-03T00:00:00.000Z");
+ assert.deepEqual(scheduleFailure({message:"secret details"}),{ok:false,reason:"lookup failed"});
+});
+test("last expired lease leaves a failure record and a reviewed retry can recover",()=>{
+ const j=createResearchJob(b,now);
+ j.attempts=2;
+ const stale=claimJob([j],now);
+ assert.equal(claimJob([j],now+130000),null);
+ assert.equal(j.status,"failed");
+ assert.equal(j.runs.at(-1).ok,false);
+ adjustSchedule(j,"retry",{expectedStatus:"failed",expectedDue:j.due,confirm:"RETRY PUBLIC SCHEDULE"},"SCHEDULE",now+131000);
+ assert.equal(j.attempts,0);
+ assert.equal(finishJob([j],stale,{ok:true},now+132000),false);
+});
+
+import {editMonitor, matchMonitor, acknowledgeRun} from "./scheduler.mjs";
+test("monitor revisions, baseline, pauses, acknowledgements and finite runs",()=>{
+ const j=createResearchJob(b,now), jobs=[j];
+ const body={confirm:"UPDATE PUBLIC SCHEDULE",expectedDue:j.due,expectedStatus:"queued",revision:0,mode:"appears",phrase:"sunrise",pauseOnMatch:true,remaining:3};
+ for(const patch of [{confirm:""},{remaining:91},{phrase:"private key"},{expectedDue:"stale"},{mode:"unknown"}])
+   assert.throws(()=>editMonitor(j,{...body,...patch},"SCHEDULE"));
+ assert.equal(editMonitor(j,body,"SCHEDULE").revision,1);
+ assert.throws(()=>editMonitor(j,body,"SCHEDULE"));
+ function run(answer){
+   const t=Date.parse(j.due);
+   assert.ok(finishJob(jobs,claimJob(jobs,t),{ok:true,answer,sources:[]},t));
+   return j.runs.at(-1);
+ }
+ const first=run("evening");
+ assert.equal(first.matched,false);
+ const second=run("Sunrise");
+ assert.equal(second.matched,true);
+ assert.equal(j.status,"paused");
+ assert.equal(claimJob(jobs,Date.parse(j.due)),null);
+ const ack={confirm:"MARK REPORT REVIEWED",runID:second.runID};
+ assert.throws(()=>acknowledgeRun(j,{...ack,confirm:""}));
+ assert.throws(()=>acknowledgeRun(j,{...ack,runID:first.runID}));
+ assert.deepEqual(acknowledgeRun(j,ack),acknowledgeRun(j,ack));
+ j.status="queued";
+ run("night");
+ assert.equal(j.status,"complete");
+ assert.equal(j.rule.remaining,0);
+});
+test("monitor reacts to retitled sources and lost phrases",()=>{
+ const previous={ok:true,sources:[{title:"sunrise"}],answer:""};
+ const current={ok:true,sources:[],answer:"night",changes:{changed:["a"],added:[],absent:[]}};
+ assert.ok(matchMonitor({mode:"retitled"},current,previous));
+ assert.ok(matchMonitor({mode:"disappears",phrase:"sunrise"},current,previous));
+ assert.equal(matchMonitor({mode:"added"},current,previous),false);
+});

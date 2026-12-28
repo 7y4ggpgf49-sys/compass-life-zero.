@@ -7,11 +7,12 @@ export function createResearchJob(b,now=Date.now()){
  if(b.confirm!=="SCHEDULE PUBLIC TOPIC"||q.length<3||q.length>120||!/^[\p{L}\p{N} .,'’&-]+$/u.test(q)||/\b(password|secret|ssn|token|private key|bank account)\b/i.test(q)||!Object.hasOwn(period,b.repeat)||!Number.isFinite(due)||due<now||due>now+31*86400000)throw fail("Choose an explicitly approved public topic and a future time within 31 days.");
  return {id:randomUUID(),question:q,repeat:b.repeat,due:iso(due),status:"queued",attempts:0,runs:[]};
 }
-export function nextDue(j,now){const p=period[j.repeat];if(!p)return null;const base=Date.parse(j.due);return iso(base+Math.max(1,Math.floor((now-base)/p)+1)*p)}
+export function nextDue(j,now){const p=period[j.repeat];if(!p)return null;const base=Date.parse(j.anchor||j.originalDue||j.due);return iso(base+Math.max(1,Math.floor((now-base)/p)+1)*p)}
 export function claimJob(jobs,now=Date.now()){
- for(const j of jobs)if(j.status==="running"&&Date.parse(j.leaseUntil)<=now&&j.attempts>=3){j.status="failed";delete j.lease;delete j.leaseUntil}
+ for(const j of jobs)if(j.status==="running"&&Date.parse(j.leaseUntil)<=now&&j.attempts>=3){j.status="failed";j.runs=[...(j.runs||[]),{at:iso(now),ok:false,answer:"Worker lease expired after three attempts",sources:[]}].slice(-10);delete j.lease;delete j.leaseUntil}
  const j=jobs.filter(j=>j.status==="queued"&&Date.parse(j.due)<=now||j.status==="running"&&Date.parse(j.leaseUntil)<=now).sort((a,b)=>a.due.localeCompare(b.due))[0];
  if(!j)return null;
+ j.anchor??=j.originalDue||j.due;
  j.status="running";j.attempts=(j.attempts||0)+1;j.lease=randomUUID();j.leaseUntil=iso(now+120000);
  return structuredClone(j);
 }
@@ -26,9 +27,25 @@ export function finishJob(jobs,claim,result,now=Date.now()){
  if(!j)return false;
  delete j.lease;delete j.leaseUntil;
  const safe=(result?.sources||[]).filter(s=>{try{const u=new URL(s.url);return u.protocol==="https:"&&!u.username&&!u.password&&u.href.length<=2000&&typeof s.title==="string"}catch{return false}}).slice(0,10).map(s=>({title:s.title.slice(0,200),url:s.url}));
+ const reason=["daily quota","rate limited","provider unavailable","lookup failed"].includes(result?.reason)?result.reason:null;
  const ok=result?.ok===true,prior=(j.runs||[]).filter(r=>r.ok).at(-1);
- j.runs=[...(j.runs||[]),{at:iso(now),ok,answer:ok?String(result.answer||"").slice(0,4000):"Public lookup failed",sources:ok?safe:[],...(ok?{changes:sourceChanges(prior?.sources??null,safe)}:{})}].slice(-10);
- if(ok){const next=nextDue(j,now);j.status=next?"queued":"complete";if(next)j.due=next;j.attempts=0}
+ j.runs=[...(j.runs||[]),{at:iso(now),ok,answer:ok?String(result.answer||"").slice(0,4000):reason?"Public lookup failed • "+reason:"Public lookup failed",sources:ok?safe:[],...(ok?{changes:sourceChanges(prior?.sources??null,safe)}:{})}].slice(-10);
+ if(ok){
+  const run=j.runs.at(-1);
+  run.runID=randomUUID();
+  run.matched=matchMonitor(j.rule,run,prior);
+  run.matchMode=j.rule?.mode??"always";
+  const exhausted=j.rule?.remaining>0&&--j.rule.remaining===0;
+  const next=exhausted?null:nextDue(j,now);
+  j.status=!next?"complete":run.matched&&j.rule?.pauseOnMatch?"paused":"queued";
+  if(next)j.due=next;
+  j.attempts=0;
+ }
+ else if(reason==="daily quota"){
+  j.attempts=Math.max(0,j.attempts-1);
+  j.status="queued";
+  j.due=iso((Math.floor(now/86400000)+1)*86400000+60000);
+ }
  else if(j.attempts>=3){j.status="failed"}
  else{j.status="queued";j.due=iso(now+Math.min(60,5*2**(j.attempts-1))*60000)}
  return true;
@@ -36,4 +53,70 @@ export function finishJob(jobs,claim,result,now=Date.now()){
 export function createMetrics(now=Date.now()){
  let total=0,errors=0,samples=[];
  return {record(ms,status){total++;if(status>=500)errors++;samples.push(Math.max(0,Math.round(ms)));if(samples.length>200)samples.shift()},snapshot(at=Date.now()){const a=samples.slice().sort((x,y)=>x-y);return {uptimeSeconds:Math.max(0,Math.floor((at-now)/1000)),requests:total,serverErrors:errors,recentSamples:a.length,p95Ms:a.length?a[Math.ceil(a.length*.95)-1]:null}}};
+}
+
+export function adjustSchedule(job, action, request, type, now=Date.now()){
+ if(!["pause","resume","reschedule","retry"].includes(action)||request.confirm!==action.toUpperCase()+" PUBLIC "+type)
+  throw fail("Explicit schedule approval required",403);
+ if(!job)throw fail("Schedule not found",404);
+ if(request.expectedStatus!==job.status||request.expectedDue!==job.due)
+  throw fail("Schedule changed. Refresh before continuing.",409);
+ const allowed={pause:["queued"],resume:["paused"],reschedule:["queued","paused"],retry:["failed"]};
+ if(!allowed[action].includes(job.status))throw fail("Action unavailable for current schedule status",409);
+ if(action==="pause"){job.status="paused";return}
+ if(action==="reschedule"){
+  const due=Date.parse(request.due);
+  if(!Number.isFinite(due)||due<=now||due>now+31*86400000)throw fail("Choose a future time within 31 days.");
+  job.due=iso(due);
+  job.anchor=job.due;
+  job.attempts=0;
+  return;
+ }
+ job.status="queued";
+ if(action==="retry"){job.attempts=0;job.due=iso(now)}
+}
+export function scheduleFailure(error){
+ if(error?.status===429)return {ok:false,reason:error.message==="Daily request limit reached"?"daily quota":"rate limited"};
+ return {ok:false,reason:error?.status===503?"provider unavailable":"lookup failed"};
+}
+
+const phrases=["contains","appears","disappears"];
+const modes=["always","changes","added","absent","retitled",...phrases];
+export function editMonitor(job,request,type){
+ if(request.confirm!=="UPDATE PUBLIC "+type)throw fail("Explicit monitor approval required",403);
+ if(!job)throw fail("Unknown schedule",404);
+ if(!["queued","paused"].includes(job.status)||request.expectedStatus!==job.status||
+    request.expectedDue!==job.due||request.revision!==(job.ruleRevision??0))
+  throw fail("Schedule changed. Refresh first.",409);
+ const {mode,pauseOnMatch,remaining}=request;
+ const phrase=phrases.includes(mode)&&typeof request.phrase==="string"?request.phrase.trim():"";
+ if(!modes.includes(mode)||typeof pauseOnMatch!=="boolean"||!Number.isInteger(remaining)||remaining<0||remaining>90||
+    phrases.includes(mode)&&(!/^[\p{L}\p{N} .,'’&-]{2,80}$/u.test(phrase)||/\b(password|secret|ssn|token|private key|bank account)\b/i.test(phrase)))
+  throw fail("Choose a safe public phrase and valid monitor settings.");
+ job.rule={mode,phrase,pauseOnMatch,remaining};
+ job.ruleRevision=(job.ruleRevision??0)+1;
+ return {id:job.id,revision:job.ruleRevision};
+}
+export function matchMonitor(rule,current,prior){
+ const mode=rule?.mode??"always";
+ if(!current?.ok)return false;
+ if(mode==="always")return true;
+ const changes=current.changes;
+ if(phrases.includes(mode)){
+  const phrase=rule.phrase.toLowerCase();
+  const contains=run=>[run.answer,...run.sources.map(s=>s.title)].some(s=>s.toLowerCase().includes(phrase));
+  if(mode==="contains")return contains(current);
+  if(!prior)return false;
+  return mode==="appears"?!contains(prior)&&contains(current):contains(prior)&&!contains(current);
+ }
+ if(!changes||changes.baseline)return false;
+ if(mode==="changes")return !!(changes.added.length||changes.absent.length||changes.changed.length);
+ return !!changes[mode==="retitled"?"changed":mode]?.length;
+}
+export function acknowledgeRun(job,body){
+ if(body.confirm!=="MARK REPORT REVIEWED")throw fail("Review confirmation required",403);
+ const run=job?.runs?.find(item=>item.runID===body.runID&&typeof body.runID==="string");
+ if(!run?.matched)throw fail("Matching report no longer available",404);
+ run.reviewedAt??=iso(Date.now());
+ return {id:job.id,reviewedAt:run.reviewedAt};
 }

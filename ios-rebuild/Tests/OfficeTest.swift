@@ -1,0 +1,70 @@
+import Foundation
+
+@main
+enum OfficeTest {
+    static func reject(_ block: () throws -> Void) {
+        do { try block(); preconditionFailure("Invalid input accepted") }
+        catch { }
+    }
+
+    static func main() throws {
+        let styled = [OfficeParagraph(alignment:"center",after:180,runs:[
+            OfficeRun(text:"One\t",bold:true,italic:true,halfPoints:36,color:"007766",font:"Arial"),
+            OfficeRun(text:"& two\nthree",underline:true,strike:true)])]
+        let rich = try OfficeXML.export(text:styled[0].text,sheets:[],word:true,styled:styled)
+        let decoded = OfficeReader()
+        try decoded.read(rich,word:true)
+        precondition(decoded.document == styled)
+        var first = OfficeSheet(name: "A & B")
+        first.cells[0] = "5"
+        first.cells[1] = "=A1*3"
+        var stats = OfficeSheet()
+        stats.cells[0] = "2"
+        stats.cells[8] = "8"
+        for (name, expected) in [("COUNT",2.0),("AVERAGE",5.0),("MIN",2.0),("MAX",8.0)] {
+            stats.cells[1] = "=\(name)(A1:A3)"
+            let answer = try stats.evaluate(1)
+            precondition(answer == expected)
+        }
+        stats.cells[1] = "=AVERAGE(C1:C2)"
+        reject { _ = try stats.evaluate(1) }
+        let titleBytes = try OfficeXML.export(text: "Title\nBody", sheets: [], word: true, formatTitle: true)
+        let document = try OfficePackage.member("word/document.xml", in: titleBytes)
+        precondition(String(decoding: document ?? Data(), as: UTF8.self).contains("<w:b/>"))
+        var second = OfficeSheet(name: "Notes")
+        second.cells[0] = "007"
+        second.cells[1] = "=A1+2"
+        second.literal = [0, 1]
+        let bytes = try OfficeXML.export(text: "", sheets: [first, second], word: false)
+        let reader = OfficeReader()
+        try reader.read(bytes, word: false)
+        precondition(reader.sheets.map(\.name) == [first.name, second.name])
+        let calculated = try reader.sheet.evaluate(1)
+        precondition(calculated == 15)
+        precondition(reader.sheets[1].cells[0] == "007" && reader.sheets[1].display(1) == "=A1+2")
+        let csv = try OfficeSheet.csv(Data("=A1*2,005".utf8))
+        let escaped = String(decoding: try csv.csv(), as: UTF8.self)
+        precondition(escaped.contains("'=A1*2") && escaped.contains("005"))
+        reject { _ = try OfficeXML.export(text: "", sheets: [first, first], word: false) }
+        reject { _ = try OfficeXML.export(text: "", sheets: (1...9).map { OfficeSheet(name: String($0)) }, word: false) }
+        var large = second
+        large.cells[5] = String(repeating: "x", count: 300_000)
+        reject { _ = try OfficeXML.export(text: "", sheets: [first, large], word: false) }
+
+        let book = #"<workbook xmlns:r="urn:rel"><sheets><sheet name="Only" r:id="rId7"/></sheets></workbook>"#
+        func workbook(_ target: String, xml: String = "<worksheet/>") -> Data {
+            let link = #"<Relationships><Relationship Type="urn:rel/worksheet" Id="rId7" Target="\#(target)"/></Relationships>"#
+            return OfficePackage.pack([("xl/workbook.xml", book), ("xl/_rels/workbook.xml.rels", link), ("xl/worksheets/sheet7.xml", xml)])
+        }
+        try reader.read(workbook("/xl/worksheets/sheet7.xml"), word: false)
+        precondition(reader.sheet.name == "Only")
+        reject { try reader.read(workbook("../worksheets/sheet7.xml"), word: false) }
+        reject { try reader.read(workbook("https://example.org/sheet7.xml"), word: false) }
+        reject { try reader.read(workbook("worksheets/sheet7.xml", xml: #"<worksheet><c r="A1"/><c r="A1"/></worksheet>"#), word: false) }
+        reject { try reader.read(workbook("worksheets/sheet7.xml", xml: #"<worksheet><c r="A51"/></worksheet>"#), word: false) }
+        let doc = try OfficeXML.export(text: "Text & data\nMore", sheet: first, word: true)
+        try reader.read(doc, word: true)
+        precondition(reader.text == "Text & data\nMore")
+        print("Office round trips, limits, literal-text protection and relationship checks passed")
+    }
+}

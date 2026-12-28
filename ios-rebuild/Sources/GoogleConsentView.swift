@@ -1,0 +1,113 @@
+import SwiftUI
+
+struct GoogleConsentView: View {
+    let service: String
+    @EnvironmentObject private var api: CompassBackend
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var phase
+    @State private var connection: Connection?
+    @State private var pending = ""
+    @State private var write = false
+    @State private var review: Review?
+    @State private var busy = false
+    @State private var removing = false
+    @State private var message = ""
+    private struct Connection: Decodable {
+        let ready, managed, canWrite, write: Bool
+        let email: String?
+    }
+    private struct Start: Decodable { let request: String; let url: URL }
+    private struct Review: Decodable { let stage: String; let email: String?; let write: Bool }
+    private struct Receipt: Decodable { let linked, closed: Bool? }
+    private var key: String { "compass.pending.google." + service + "." + api.baseURL }
+    private var title: String { service == "gmail" ? "Gmail" : "Google Calendar" }
+    var body: some View {
+        Form {
+            Section("Private server") {
+                Text(api.baseURL)
+                Text("Google handles sign-in. Compass keeps the approved connection on your private server. Grant only the access you need.")
+                Button("Check connection") { perform("connection") }
+            }
+            if let connection {
+                if let email = connection.email {
+                    Text(email)
+                    Text(connection.write ? "Read and write access" : "Read only")
+                    Button("Remove server link",role:.destructive) { removing = true }
+                } else if connection.managed {
+                    Text("This connection is managed through server credentials.")
+                } else if !connection.ready {
+                    Text("The server needs Google consent enabled and OAuth credentials configured.")
+                } else if pending.isEmpty {
+                    if connection.canWrite {
+                        Toggle(service == "gmail" ? "Also allow sending" : "Also allow event changes",isOn:$write)
+                    }
+                    Button("Continue to Google for " + title) { perform("start") }
+                } else {
+                    Text("Finish in Google and return within ten minutes to review the account.")
+                    Button("Review Google response") { perform("review") }
+                    if let review, let email = review.email, review.stage == "review" {
+                        Text("Account • " + email)
+                        Text(review.write ? "Read and write access" : "Read only")
+                        Button("Link reviewed account") { perform("approve") }
+                    }
+                    Button("Cancel sign-in",role:.destructive) { perform("cancel") }
+                }
+            }
+            if busy { ProgressView() }
+            Text(message)
+            Link("Manage or revoke access at Google",destination:URL(string:"https://myaccount.google.com/connections")!)
+        }.navigationTitle(title).disabled(busy)
+        .task(id:key) { pending = UserDefaults.standard.string(forKey:key) ?? ""; perform("connection") }
+        .onChange(of:phase) { _,value in if value == .active && !pending.isEmpty { perform("review") } }
+        .confirmationDialog("Remove the stored link? Revoke Google permissions separately in your Google account.",isPresented:$removing,titleVisibility:.visible) {
+            Button("Remove link",role:.destructive) { perform("disconnect") }
+        }
+    }
+    private func remember(_ request:String) {
+        pending = request
+        review = nil
+        if request.isEmpty { UserDefaults.standard.removeObject(forKey:key) }
+        else { UserDefaults.standard.set(request,forKey:key) }
+    }
+    private func perform(_ operation:String) {
+        guard !busy else { return }
+        busy = true; message = ""
+        let origin = key
+        Task {
+            defer { busy = false }
+            var body:[String:Any] = ["service":service,"request":pending]
+            let path = "/google/" + operation
+            do {
+                guard origin == key else { return }
+                switch operation {
+                case "start":
+                    body["write"] = write; body["confirm"] = "AUTHORIZE GOOGLE"
+                    let result: Start = try await api.post(path,body:body)
+                    guard result.url.scheme == "https", result.url.host == "accounts.google.com",
+                          result.url.path == "/o/oauth2/v2/auth", result.url.user == nil, result.url.password == nil,
+                          result.url.port == nil else { throw URLError(.badURL) }
+                    remember(result.request)
+                    openURL(result.url)
+                    return
+                case "review":
+                    let result: Review = try await api.post(path,body:body)
+                    review = result
+                    message = result.stage == "failed" ? "Sign-in failed. Cancel and try again." : result.stage
+                    return
+                case "approve","disconnect","cancel":
+                    if operation == "approve" { body["email"] = review?.email; body["confirm"] = "LINK REVIEWED ACCOUNT" }
+                    if operation == "disconnect" { body["email"] = connection?.email; body["confirm"] = "REMOVE GOOGLE LINK" }
+                    let receipt: Receipt = try await api.post(path,body:body)
+                    guard receipt.linked == true || receipt.closed == true else { throw URLError(.badServerResponse) }
+                    remember(""); connection = nil; write = false
+                default: break
+                }
+                connection = try await api.post("/google/connection",body:["service":service])
+                if connection?.email != nil { remember("") }
+            } catch {
+                if (error as NSError).code == 410 { remember("") }
+                message = error.localizedDescription
+            }
+        }
+    }
+}

@@ -20,9 +20,15 @@ struct RootView: View {
     var body: some View {
         Group {
             if unlocked {
-                NativeCompassTabView(onLock: lock)
+                NativeCompassTabView(onLock: lock).modifier(VaultForegroundRetry())
             } else {
                 unlockView
+            }
+        }
+        .privacySensitive()
+        .overlay {
+            if unlocked && scenePhase != .active {
+                Color.black.ignoresSafeArea().overlay { Text("COMPASS").tracking(5) }
             }
         }
         .environmentObject(backend)
@@ -55,6 +61,7 @@ struct RootView: View {
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { GoldTerrain().ignoresSafeArea().opacity(0.6) }
         .background(Color.black)
     }
 
@@ -81,6 +88,7 @@ struct RootView: View {
     }
 
     private func lock() {
+        voice.stop()
         unlocked = false
         status = "Compass locked."
     }
@@ -89,19 +97,47 @@ struct RootView: View {
 private struct NativeCompassTabView: View {
     let onLock: () -> Void
 
+    @Environment(\.modelContext) private var db
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var tab = 0
+    @State private var routineError = ""
+    @AppStorage("compass.motion") private var motion = true
+    @AppStorage("compass.shortcut") private var shortcut = -1
+
     var body: some View {
-        TabView {
-            HomeScreen().tabItem { Label("Home", systemImage: "square.grid.2x2") }
-            PlannerScreen().tabItem { Label("Planner", systemImage: "calendar") }
-            AssistantScreen().tabItem { Label("Assistant", systemImage: "sparkles") }
-            MoreScreen().tabItem { Label("More", systemImage: "square.grid.3x3") }
-            SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }
+        TabView(selection:$tab) {
+            HomeScreen(tab:$tab).tabItem { Label("Home", systemImage: "square.grid.2x2") }.tag(0)
+            PlannerScreen().tabItem { Label("Planner", systemImage: "calendar") }.tag(1)
+            AssistantScreen().tabItem { Label("Assistant", systemImage: "sparkles") }.tag(2)
+            MoreScreen().tabItem { Label("More", systemImage: "square.grid.3x3") }.tag(3)
+            SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
         }
-        .tint(CompassStyle.gold)
+        .tint(Atlas.gold)
+        .animation(reduce || !motion ? nil : .easeOut(duration:0.22),value:tab)
+        .onChange(of:shortcut,initial:true) { _, value in
+            if (0...4).contains(value) { tab = value; shortcut = -1 }
+        }
+        .task(id:phase) {
+            guard phase == .active else { return }
+            while !Task.isCancelled {
+                do { try CompassRoutine.process(db.container); try ReviewJournal.prepare(db.container); try ScheduledMissions.process(db.container); routineError = "" }
+                catch { routineError = "Routines will retry. " + error.localizedDescription }
+                do { try await Task.sleep(for:.seconds(60)) } catch { return }
+            }
+        }
+        .safeAreaInset(edge:.top) { if !routineError.isEmpty { Text(routineError).font(.caption) } }
     }
 }
 
 private struct HomeScreen: View {
+    @Binding var tab: Int
+    @AppStorage("home.focus") private var focus = true
+    @AppStorage("home.direction") private var direction = true
+    @AppStorage("home.totals") private var totals = true
+    @AppStorage("home.shortcuts") private var shortcuts = true
+    private var today: [CompassTask] { tasks.filter { Calendar.current.isDateInToday($0.dueDate) } }
+    @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var profile: [CompassMemory]
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Query(sort: \CompassGoal.createdAt, order: .reverse) private var goals: [CompassGoal]
     private var openTasks: [CompassTask] { tasks.filter { !$0.isComplete } }
@@ -114,12 +150,42 @@ private struct HomeScreen: View {
                         Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
                             .font(.caption.weight(.medium)).tracking(2).foregroundStyle(CompassStyle.gold)
                         Text(greeting).font(.system(size: 34, weight: .semibold, design: .rounded))
-                        Text("Let's make today count.").foregroundStyle(CompassStyle.muted)
+                        NavigationLink { ProfileInterview() } label: {
+                            Text(profile.first(where: { $0.title == ProfileInterview.name })?.content ?? "Personalize your day")
+                                .lineLimit(2)
+                        }
                     }
-                    HStack(spacing: 12) {
-                        MetricCard(title: "TO DO", value: "\(openTasks.count)", symbol: "checkmark.circle")
-                        MetricCard(title: "GOALS", value: "\(goals.filter { !$0.isComplete }.count)", symbol: "scope")
+                    Button { tab = 1 } label: {
+                        DayCompass(done:today.filter(\.isComplete).count,total:today.count)
+                    }.buttonStyle(.plain)
+                    Button { tab = 2 } label: {
+                        HStack {
+                            Image(systemName:"waveform").font(.title2)
+                            Text("Talk to Friday").font(.headline)
+                            Spacer()
+                            Image(systemName:"arrow.up.right")
+                        }.padding(16).foregroundStyle(.black).background(Atlas.metal,in:Capsule())
                     }
+                    if shortcuts {
+                        ScrollView(.horizontal,showsIndicators:false) {
+                            HStack(spacing:16) {
+                                NavigationLink("Tools") { ToolLibrary() }
+                                NavigationLink("Memory") { NativeMemoryScreen() }
+                                NavigationLink("Money") { NativeFinanceScreen() }
+                                NavigationLink("Routines") { RoutineDesk() }
+                                NavigationLink("Studio") { NativeStudio() }
+                                NavigationLink("Insights") { WeeklyInsights() }
+                            }.buttonStyle(.bordered)
+                        }
+                    }
+                    if totals {
+                        HStack(spacing:12) {
+                            NavigationLink { TasksScreen() } label: { MetricCard(title:"TO DO",value:String(openTasks.count),symbol:"checkmark.circle") }
+                            NavigationLink { GoalsScreen() } label: { MetricCard(title:"GOALS",value:String(goals.filter { !$0.isComplete }.count),symbol:"scope") }
+                        }.buttonStyle(.plain)
+                    }
+                    if focus {
+                        DailySuggestion()
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeading(title: "Today's focus", subtitle: "Your next steps")
                         if openTasks.isEmpty {
@@ -130,7 +196,7 @@ private struct HomeScreen: View {
                                     Image(systemName: "circle").foregroundStyle(CompassStyle.gold)
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(task.title)
-                                        Text(task.dueDate.formatted(date: .abbreviated, time: .omitted))
+                                        Text(task.dueDate.formatted(date: .abbreviated, time: .shortened))
                                             .font(.caption).foregroundStyle(CompassStyle.muted)
                                     }
                                     Spacer()
@@ -139,6 +205,8 @@ private struct HomeScreen: View {
                             }
                         }
                     }
+                    }
+                    if direction {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeading(title: "Your direction", subtitle: "Keep the bigger picture visible")
                         if let goal = goals.first(where: { !$0.isComplete }) {
@@ -154,6 +222,13 @@ private struct HomeScreen: View {
                             EmptyPanel(symbol: "scope", title: "Set a direction", detail: "Add a goal to keep your priorities visible.")
                         }
                     }
+                    }
+                    Menu {
+                        Toggle("Quick links",isOn:$shortcuts)
+                        Toggle("Totals",isOn:$totals)
+                        Toggle("Focus",isOn:$focus)
+                        Toggle("Goals",isOn:$direction)
+                    } label: { Label("Customize Home",systemImage:"slider.horizontal.3") }
                 }
                 .padding(20)
             }
@@ -187,24 +262,57 @@ private struct PlannerScreen: View {
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Environment(\.modelContext) private var modelContext
     @State private var showingAdd = false
+    @State private var period = 0
+    @State private var chosenDay: Date?
+    @State private var failure = ""
+    private var visible: [CompassTask] {
+        tasks.filter { item in
+            if let chosenDay { return Calendar.current.isDate(item.dueDate,inSameDayAs:chosenDay) }
+            switch period {
+            case 1: return Calendar.current.isDateInToday(item.dueDate)
+            case 2: return Calendar.current.isDateInTomorrow(item.dueDate)
+            case 3: return !item.isComplete && item.dueDate < Date()
+            default: return true
+            }
+        }
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                Section("Upcoming") {
-                    if tasks.isEmpty {
+                WeekRail(tasks:tasks, day:$chosenDay).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                if let chosenDay {
+                    Button(chosenDay.formatted(date:.long,time:.omitted) + " · Clear filter") { self.chosenDay = nil }
+                } else {
+                Picker("Show", selection: $period) {
+                    Text("All").tag(0)
+                    Text("Today").tag(1)
+                    Text("Tomorrow").tag(2)
+                    Text("Overdue").tag(3)
+                }.pickerStyle(.segmented)
+                }
+                NavigationLink("Week and month planner") { MonthPlan() }
+                NavigationLink("Plan around calendar events") { AdaptivePlanner() }
+                NavigationLink("Apple Calendar") { NativeCalendarScreen() }
+                NavigationLink("Reminders") { NativeReminderScreen() }
+                if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
+                Section("Timeline") {
+                    if visible.isEmpty {
                         ContentUnavailableView("Nothing scheduled", systemImage: "calendar", description: Text("Add a task to start planning."))
                     }
-                    ForEach(tasks) { TaskRow(task: $0) }
+                    ForEach(visible) { TaskRow(task: $0) }
                         .onDelete { offsets in
-                            for index in offsets { modelContext.delete(tasks[index]) }
+                            let snapshot = visible
+                            for index in offsets { modelContext.delete(snapshot[index]) }
+                            do { try modelContext.save(); failure = "" }
+                            catch { modelContext.rollback(); failure = error.localizedDescription }
                         }
                 }
             }
             .scrollContentBackground(.hidden).background(Color.black)
             .navigationTitle("Planner")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus") } } }
-            .sheet(isPresented: $showingAdd) { AddTaskSheet() }
+            .sheet(isPresented: $showingAdd) { AddTaskSheet(tomorrow: period == 2, selectedDate:chosenDay) }
         }
     }
 }
@@ -233,24 +341,41 @@ struct TasksScreen: View {
 
 private struct TaskRow: View {
     @Bindable var task: CompassTask
+    @Environment(\.modelContext) private var context
+    @State private var editing = false
+    @State private var failed = false
+    @State private var failureMessage = ""
     var body: some View {
-        Button { task.isComplete.toggle(); task.updatedAt = .now } label: {
+        Button {
+            do { try TaskProgress.toggle(task, context: context) }
+            catch { failureMessage = error.localizedDescription; failed = true }
+        } label: {
             HStack(spacing: 12) {
                 Image(systemName: task.isComplete ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(task.isComplete ? CompassStyle.gold : CompassStyle.muted)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(task.title).foregroundStyle(task.isComplete ? CompassStyle.muted : .white).strikethrough(task.isComplete)
-                    Text(task.dueDate.formatted(date: .abbreviated, time: .omitted))
+                    Text(task.dueDate.formatted(date: .abbreviated, time: .shortened))
                         .font(.caption).foregroundStyle(CompassStyle.muted)
                 }
                 Spacer()
             }
         }
         .buttonStyle(.plain)
+        .accessibilityValue(task.isComplete ? "Completed" : "Open")
+        .swipeActions(edge: .leading) {
+            Button("Edit") { editing = true }.tint(.blue)
+        }
+        .sheet(isPresented: $editing) { AddTaskSheet(original: task) }
+        .alert("Could not save the task", isPresented: $failed) { Button("OK") {} } message: { Text(failureMessage) }
     }
 }
 
-private struct AddTaskSheet: View {
+struct AddTaskSheet: View {
+    var original: CompassTask? = nil
+    var tomorrow = false
+    var selectedDate: Date? = nil
+    @State private var failure = ""
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
@@ -260,17 +385,30 @@ private struct AddTaskSheet: View {
         NavigationStack {
             Form {
                 TextField("What needs doing?", text: $title)
-                DatePicker("Due date", selection: $dueDate, displayedComponents: .date)
+                DatePicker("Due date", selection: $dueDate)
+                if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
             }
-            .navigationTitle("New task").navigationBarTitleDisplayMode(.inline)
+             .onAppear {
+                if let original { title = original.title; dueDate = original.dueDate }
+                else if let selectedDate { dueDate = Calendar.current.date(bySettingHour:9,minute:0,second:0,of:selectedDate) ?? selectedDate }
+                else if tomorrow { dueDate = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now }
+            }
+            .navigationTitle(original == nil ? "New task" : "Edit task").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !clean.isEmpty else { return }
-                        modelContext.insert(CompassTask(title: clean, dueDate: dueDate))
-                        dismiss()
+                        if let original {
+                            original.title = clean
+                            original.dueDate = dueDate
+                            original.updatedAt = .now
+                        } else {
+                            modelContext.insert(CompassTask(title: clean, dueDate: dueDate))
+                        }
+                        do { try modelContext.save(); dismiss() }
+                        catch { modelContext.rollback(); failure = error.localizedDescription }
                     }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
@@ -349,11 +487,13 @@ private struct AddGoalSheet: View {
 }
 
 private struct SettingsScreen: View {
+    @AppStorage("compass.motion") private var motion = true
     let onLock: () -> Void
     var body: some View {
         NavigationStack {
             List {
                 Section("Privacy") {
+                    NavigationLink("Permissions and diagnostics") { PermissionDesk() }
                     Label("Protected by Face ID or device passcode", systemImage: "faceid")
                     Text("Tasks and goals are stored locally on this iPhone.")
                         .font(.footnote).foregroundStyle(CompassStyle.muted)
@@ -362,7 +502,8 @@ private struct SettingsScreen: View {
                     NativeSettingsLinks()
                 }
                 Section("App") {
-                    LabeledContent("Interface", value: "Native SwiftUI")
+                    Toggle("Dashboard motion",isOn:$motion)
+                    LabeledContent("Version", value: "1.2 • 3")
                     LabeledContent("Browser dependency", value: "None")
                     LabeledContent("Data", value: "On-device")
                 }

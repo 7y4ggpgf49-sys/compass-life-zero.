@@ -13,7 +13,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Install project generator
         run: brew install xcodegen
       - name: Generate and build unsigned simulator app
@@ -23,7 +23,7 @@ jobs:
           xcodebuild -derivedDataPath build -project CompassCompanion.xcodeproj -scheme CompassCompanion -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
       - name: Package simulator build
         run: ditto -c -k --keepParent ios/build/Build/Products/Debug-iphonesimulator/CompassCompanion.app CompassSimulator.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: CompassSimulator
           path: CompassSimulator.zip

@@ -1,23 +1,32 @@
 name: Compass iPhone IPA for Windows
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac build host
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15-intel
   push:
     branches: [main]
     paths:
       - 'ios-rebuild/Sources/**'
       - 'ios-rebuild/personal.yml'
+      - 'ios-rebuild/PersonalPermissions.plist'
       - '.github/workflows/compass-personal.yml'
 permissions:
   contents: read
 concurrency:
-  group: compass-personal-${{ github.ref }}
+  group: compass-personal-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 jobs:
   package:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-26' }}
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Generate iPhone-only project
@@ -28,9 +37,13 @@ jobs:
       - name: Compile native arm64 device application
         run: |
           cd ios-rebuild
+          set -o pipefail
           xcodebuild -project CompassPersonal.xcodeproj -scheme CompassPersonal \
             -configuration Release -destination 'generic/platform=iOS' \
-            -derivedDataPath personal-build CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath personal-build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/build.log" || {
+              grep "error:" "$RUNNER_TEMP/build.log" | head -20 | sed 's/^/::error::/' || true
+              exit 1
+            }
       - name: Validate device bundle and package for personal signing
         run: |
           set -euo pipefail
@@ -46,11 +59,32 @@ jobs:
           zip -qry Compass-Personal.ipa Payload
           unzip -tq Compass-Personal.ipa
           shasum -a 256 Compass-Personal.ipa > Compass-Personal.sha256
-      - uses: actions/upload-artifact@v4
+          shasum -a 256 -c Compass-Personal.sha256
+          cp ios-rebuild/RELEASE-1.4.md RELEASE.md
+          cp ios-rebuild/README.md INSTALL.md
+          cp ios-rebuild/DEVICE-PASS.md DEVICE-PASS.md
+          cp ios-rebuild/NATIVE-PARITY.md NATIVE-PARITY.md
+          cp ios-rebuild/TOOL-AUDIT.md TOOL-AUDIT.md
+          cp ios-rebuild/WEB-ACTION-MAP.md WEB-ACTION-MAP.md
+          for permission in NSFaceIDUsageDescription NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription NSCalendarsFullAccessUsageDescription NSRemindersFullAccessUsageDescription NSLocationWhenInUseUsageDescription NSCameraUsageDescription; do
+            echo "Checking $permission"
+            value=$(plutil -extract "$permission" raw "$app/Info.plist") || {
+              echo "::error::Missing $permission in app bundle"
+              exit 1
+            }
+            test -n "$value" || { echo "::error::Empty $permission in app bundle"; exit 1; }
+          done
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: Compass-iPhone-Windows
           path: |
             Compass-Personal.ipa
             Compass-Personal.sha256
+            RELEASE.md
+            INSTALL.md
+            DEVICE-PASS.md
+            NATIVE-PARITY.md
+            TOOL-AUDIT.md
+            WEB-ACTION-MAP.md
           if-no-files-found: error
           retention-days: 14

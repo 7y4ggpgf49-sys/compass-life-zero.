@@ -1,0 +1,304 @@
+import SwiftUI
+import SwiftData
+
+private struct WorkspaceEntry: Identifiable {
+    let id: Int
+    let title, icon, group, terms: String
+    static var all: [Self] {
+        var result: [Self] = []
+        result.append(WorkspaceEntry(id:1,title:"Life systems",icon:"square.grid.2x2",group:"Wellness",terms:""))
+        result.append(WorkspaceEntry(id:2,title:"Insights and alerts",icon:"chart.bar",group:"Planning",terms:"analytics weekly notifications"))
+        result.append(WorkspaceEntry(id:3,title:"Local specialists",icon:"person.3",group:"Research & AI",terms:"agent mission report"))
+        result.append(WorkspaceEntry(id:4,title:"Tools",icon:"square.grid.3x3",group:"Utilities",terms:"calculator travel time zone"))
+        result.append(WorkspaceEntry(id:5,title:"Progress and habits",icon:"flag",group:"Planning",terms:"streak daily check in"))
+        result.append(WorkspaceEntry(id:6,title:"Documents and spreadsheets",icon:"tablecells",group:"Create",terms:"excel xlsx word docx sheet"))
+        result.append(WorkspaceEntry(id:7,title:"Photos and PDF",icon:"photo",group:"Create",terms:"pictures images annotate scan"))
+        result.append(WorkspaceEntry(id:8,title:"Daily log",icon:"chart.bar",group:"Wellness",terms:"water food journal expense"))
+        result.append(WorkspaceEntry(id:9,title:"Studio",icon:"doc.text.viewfinder",group:"Create",terms:"draft text OCR"))
+        result.append(WorkspaceEntry(id:10,title:"Agents",icon:"clock.arrow.circlepath",group:"Research & AI",terms:"job automation"))
+        result.append(WorkspaceEntry(id:11,title:"Research and free AI",icon:"magnifyingglass",group:"Research & AI",terms:"sources internet news weather"))
+        result.append(WorkspaceEntry(id:12,title:"Mail",icon:"envelope",group:"Connect",terms:"gmail inbox"))
+        result.append(WorkspaceEntry(id:13,title:"Compose text or email",icon:"square.and.pencil",group:"Connect",terms:"sms messages contact"))
+        result.append(WorkspaceEntry(id:14,title:"Import backup",icon:"square.and.arrow.down",group:"Utilities",terms:"web transfer"))
+        result.append(WorkspaceEntry(id:15,title:"Tasks",icon:"checklist",group:"Planning",terms:""))
+        result.append(WorkspaceEntry(id:16,title:"Goals",icon:"scope",group:"Planning",terms:""))
+        result.append(WorkspaceEntry(id:17,title:"Calendar",icon:"calendar",group:"Planning",terms:""))
+        result.append(WorkspaceEntry(id:18,title:"Reminders",icon:"bell.badge",group:"Planning",terms:"apple alerts"))
+        result.append(WorkspaceEntry(id:19,title:"Memory",icon:"brain",group:"Research & AI",terms:"remember constellation"))
+        result.append(WorkspaceEntry(id:20,title:"Encrypted sync",icon:"lock.shield",group:"Utilities",terms:"cloud vault"))
+        result.append(WorkspaceEntry(id:21,title:"Finances",icon:"chart.line.uptrend.xyaxis",group:"Money",terms:"budget income bank chime"))
+#if !PERSONAL_BUILD
+        result.append(WorkspaceEntry(id:22,title:"Apple Health",icon:"heart.text.square",group:"Wellness",terms:""))
+        result.append(WorkspaceEntry(id:23,title:"Apple Watch",icon:"applewatch",group:"Connect",terms:""))
+#endif
+        result.append(WorkspaceEntry(id:25,title:"Routines",icon:"repeat",group:"Planning",terms:"workflow automation"))
+        result.append(WorkspaceEntry(id:26,title:"Profile",icon:"person.crop.circle",group:"Utilities",terms:""))
+        result.append(WorkspaceEntry(id:27,title:"Health coach",icon:"heart.text.square",group:"Wellness",terms:"fitness workout training"))
+        result.append(WorkspaceEntry(id:28,title:"Growth",icon:"leaf",group:"Wellness",terms:"skills xp"))
+        result.append(WorkspaceEntry(id:29,title:"Projects",icon:"folder",group:"Planning",terms:""))
+        result.append(WorkspaceEntry(id:30,title:"Milestones",icon:"target",group:"Planning",terms:""))
+        result.append(WorkspaceEntry(id:31,title:"Practice",icon:"graduationcap",group:"Wellness",terms:"cards study"))
+        result.append(WorkspaceEntry(id:32,title:"Documents",icon:"doc.text.magnifyingglass",group:"Create",terms:"files search pdf"))
+        result.append(WorkspaceEntry(id:33,title:"Monitoring",icon:"antenna.radiowaves.left.and.right",group:"Research & AI",terms:"web changes"))
+        result.append(WorkspaceEntry(id:34,title:"Google",icon:"link",group:"Connect",terms:"gmail calendar"))
+        result.append(WorkspaceEntry(id:35,title:"Adaptive schedule",icon:"calendar.badge.clock",group:"Planning",terms:"time block"))
+        result.append(WorkspaceEntry(id:36,title:"Evidence notebook",icon:"books.vertical",group:"Research & AI",terms:"citations claims"))
+        result.append(WorkspaceEntry(id:37,title:"Bills",icon:"creditcard",group:"Money",terms:"subscriptions debt"))
+        result.append(WorkspaceEntry(id:38,title:"Offline recovery",icon:"lock.doc",group:"Utilities",terms:"backup restore export"))
+        result.append(WorkspaceEntry(id:39,title:"Saved chats",icon:"message",group:"Research & AI",terms:"friday conversations history"))
+        result.append(WorkspaceEntry(id:40,title:"Money history",icon:"chart.xyaxis.line",group:"Money",terms:"assets net worth category limits"))
+        result.append(WorkspaceEntry(id:41,title:"Guided programs",icon:"book",group:"Wellness",terms:"learning courses"))
+        result.append(WorkspaceEntry(id:42,title:"Calendar comparison",icon:"calendar.badge.plus",group:"Planning",terms:"conflicts availability meetings"))
+        result.append(WorkspaceEntry(id:43,title:"CSV transactions",icon:"tray.and.arrow.down",group:"Money",terms:"reconcile bank import"))
+        result.append(WorkspaceEntry(id:44,title:"Related memories",icon:"brain.head.profile",group:"Research & AI",terms:"semantic search"))
+        result.append(WorkspaceEntry(id:45,title:"Graphics",icon:"photo.artframe",group:"Utilities",terms:"studio vision photo png"))
+        result.append(WorkspaceEntry(id:46,title:"Saved shortcuts",icon:"command",group:"Connect",terms:"apple siri run"))
+        result.append(WorkspaceEntry(id:47,title:"Compass Cloud",icon:"cloud",group:"Connect",terms:"account jobs schedule inbox backup"))
+        result.append(WorkspaceEntry(id:48,title:"Daily review",icon:"sun.horizon",group:"Planning",terms:"report accountability reflections briefing"))
+        return result
+    }
+    @ViewBuilder var screen: some View {
+        switch id {
+        case 1: LifeModules()
+        case 2: WeeklyInsights()
+        case 3: SpecialistDesk()
+        case 4: ToolLibrary()
+        case 5: ProgressDesk()
+        case 6: OfficeDesk()
+        case 7: MediaDesk()
+        case 8: DailyBook()
+        case 9: NativeStudio()
+        case 10: AgentDesk()
+        case 11: ResearchDesk()
+        case 12: MailDesk()
+        case 13: MessageDesk()
+        case 14: ArchiveImport()
+        case 15: TasksScreen()
+        case 16: GoalsScreen()
+        case 17: NativeCalendarScreen()
+        case 18: NativeReminderScreen()
+        case 19: NativeMemoryScreen()
+        case 20: NativeVaultSettingsScreen()
+        case 21: NativeFinanceScreen()
+#if !PERSONAL_BUILD
+        case 22: NativeHealthScreen()
+        case 23: NativeWatchScreen()
+#endif
+        case 25: RoutineDesk()
+        case 26: ProfileInterview()
+        case 27: HealthCoach()
+        case 28: GrowthDesk()
+        case 29: ProjectDesk()
+        case 30: GoalDesk()
+        case 31: PracticeDesk()
+        case 32: DocumentIndex()
+        case 33: ResearchMonitor()
+        case 34: GoogleDesk()
+        case 35: AdaptivePlanner()
+        case 36: EvidenceDesk()
+        case 37: BillDesk()
+        case 38: LocalRecovery()
+        case 39: ConversationArchive()
+        case 40: MoneyHistory()
+        case 41: GuidedPractice()
+        case 42: CombinedPlanner()
+        case 43: LedgerImport()
+        case 44: LocalSemanticSearch()
+        case 45: CreativeTools()
+        case 46: SavedShortcuts()
+        case 47: CloudDesk()
+        case 48: ReviewJournal()
+        default: EmptyView()
+        }
+    }
+}
+
+struct WorkspaceGrid: View {
+    @Environment(\.dynamicTypeSize) private var type
+    @AppStorage("workspace.pins") private var pins = ""
+    @AppStorage("workspace.recent") private var recent = ""
+    @AppStorage("workspace.track") private var track = false
+    @AppStorage("workspace.compact") private var compact = false
+    @AppStorage("workspace.alpha") private var alpha = false
+    @State private var query = ""
+    @State private var group = "All"
+    @State private var customize = false
+    private let catalog = WorkspaceEntry.all
+    private func ids(_ raw: String) -> [Int] {
+        raw.split(separator:",").compactMap { Int($0) }
+    }
+    private func encode(_ values: [Int]) -> String {
+        values.map { String($0) }.joined(separator:",")
+    }
+    private var favorites: [Int] { ids(pins) }
+    private var groups: [String] {
+        ["All","Pinned"] + (track ? ["Recent"] : []) + Set(catalog.map(\.group)).sorted()
+    }
+    private var results: [WorkspaceEntry] {
+        let words = query.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        var entries = catalog.filter { entry in
+            let name = [entry.title,entry.group,entry.terms].joined(separator:" ")
+            return words.allSatisfy { name.localizedCaseInsensitiveContains($0) }
+        }
+        if group == "Recent" || group == "Pinned" {
+            let ordered = group == "Recent" ? ids(recent) : favorites
+            return ordered.compactMap { id in entries.first { $0.id == id } }
+        }
+        if group != "All" { entries.removeAll { $0.group != group } }
+        if alpha { entries.sort { $0.title.localizedStandardCompare($1.title) == .orderedAscending } }
+        return entries
+    }
+    private func toggle(_ id:Int) {
+        var selected = favorites
+        if selected.contains(id) { selected.removeAll { $0 == id } } else { selected.append(id) }
+        pins = encode(selected)
+    }
+    private func visit(_ id:Int) {
+        guard track else { return }
+        recent = encode([id] + Array(ids(recent).filter { $0 != id }.prefix(7)))
+    }
+    private func card(_ item:WorkspaceEntry) -> some View {
+        let pinned = favorites.contains(item.id)
+        return NavigationLink {
+            item.screen.onAppear { visit(item.id) }
+        } label: {
+            if compact || type.isAccessibilitySize {
+                HStack {
+                    Label(item.title,systemImage:item.icon)
+                    Spacer()
+                    if pinned { Image(systemName:"pin.fill") }
+                    Image(systemName:"chevron.right").font(.caption)
+                }.foregroundStyle(Atlas.gold).padding().background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:14))
+            } else {
+                WorkspaceCard(title:item.title,icon:item.icon,index:item.id)
+                    .overlay(alignment:.topTrailing) {
+                        if pinned { Image(systemName:"pin.fill").foregroundStyle(Atlas.gold).padding(10) }
+                    }
+            }
+        }.buttonStyle(.plain)
+        .contextMenu { Button(pinned ? "Unpin" : "Pin workspace") { toggle(item.id) } }
+        .accessibilityAction(named:Text(pinned ? "Unpin" : "Pin workspace")) { toggle(item.id) }
+    }
+    private var controls: some View {
+        Menu {
+            Button("Manage pinned workspaces") { customize = true }
+            Toggle("Compact rows",isOn:$compact)
+            Toggle("Alphabetical order",isOn:$alpha)
+            Toggle("Remember recent workspaces on device",isOn:$track)
+            if track { Button("Clear recent workspaces",role:.destructive) { recent = "" } }
+            NavigationLink("Search personal records") { RecordFinder() }
+        } label: { Label("Organize",systemImage:"slider.horizontal.3") }
+    }
+    private var editor: some View {
+        NavigationStack {
+            List {
+                Section("Pinned • drag to reorder") {
+                    ForEach(favorites,id:\.self) { id in
+                        if let item = catalog.first(where:{ $0.id == id }) { Text(item.title) }
+                    }
+                    .onMove { from,to in
+                        var list = favorites
+                        list.move(fromOffsets:from,toOffset:to)
+                        pins = encode(list)
+                    }.onDelete { offsets in
+                        var list = favorites
+                        list.remove(atOffsets:offsets)
+                        pins = encode(list)
+                    }
+                }
+                Section("Available") {
+                    ForEach(catalog.filter { !favorites.contains($0.id) }) { item in
+                        Button { toggle(item.id) } label: { Label(item.title,systemImage:"plus.circle") }
+                    }
+                }
+            }.environment(\.editMode,.constant(.active))
+                .navigationTitle("Pinned")
+                .toolbar { Button("Done") { customize = false } }
+        }
+    }
+    var body: some View {
+        let entries = results
+        let width: CGFloat = 145
+        ScrollView {
+            ScrollView(.horizontal,showsIndicators:false) {
+                HStack {
+                    ForEach(groups,id:\.self) { name in
+                        Button(name) { group = name }.buttonStyle(.borderedProminent)
+                            .tint(group == name ? Atlas.gold : Color(white:0.14))
+                            .foregroundStyle(group == name ? Color.black : Color.white)
+                    }
+                }.padding(.horizontal)
+            }
+            if entries.isEmpty {
+                ContentUnavailableView {
+                    Label("No workspaces here",systemImage:"square.grid.2x2")
+                } description: { Text("Try a different filter or search.") } actions: {
+                    if group == "Pinned" { Button("Choose pins") { customize = true } }
+                    Button("Show all") { query = ""; group = "All" }
+                }
+            }
+            LazyVGrid(columns:compact || type.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum:width),spacing:12)],spacing:12) {
+                ForEach(entries) { item in card(item) }
+            }.padding(16)
+            #if PERSONAL_BUILD
+            Text("HealthKit, Watch and widgets require the full signed build.").font(.footnote).foregroundStyle(.secondary).padding()
+            #endif
+        }.background(Color.black).searchable(text:$query,prompt:"Find a workspace or tool")
+            .toolbar { ToolbarItem(placement:.topBarTrailing) { controls } }
+            .sheet(isPresented:$customize) { editor }
+            .onChange(of:track) { _,enabled in
+                if !enabled { recent = ""; if group == "Recent" { group = "All" } }
+            }
+    }
+}
+
+private struct RecordFinder: View {
+    @Query(sort:\CompassTask.dueDate) private var tasks:[CompassTask]
+    @Query(sort:\CompassGoal.updatedAt,order:.reverse) private var goals:[CompassGoal]
+    @Query(sort:\CompassMemory.updatedAt,order:.reverse) private var memories:[CompassMemory]
+    @State private var term = ""
+    @State private var closed = false
+    @State private var showNotes = false
+    @State private var task: CompassTask?
+    @State private var memory: CompassMemory?
+    private var query: String { term.trimmingCharacters(in:.whitespacesAndNewlines) }
+    var body: some View {
+        List {
+            Section {
+                Toggle("Include completed",isOn:$closed)
+                Toggle("Search memory text",isOn:$showNotes)
+                Text("Local search only. Up to 50 results per section.").font(.caption)
+            }
+            if !query.isEmpty {
+                Section("Tasks") {
+                    ForEach(tasks.filter { (closed || !$0.isComplete) && $0.title.localizedCaseInsensitiveContains(query) }.prefix(50)) { item in
+                        Button { task = item } label: {
+                            VStack(alignment:.leading) {
+                                Text(item.title)
+                                Text(item.isComplete ? "Completed" : item.dueDate.formatted()).font(.caption)
+                            }
+                        }
+                    }
+                }
+                Section("Goals") {
+                    ForEach(goals.filter { (closed || !$0.isComplete) && ($0.title + " " + $0.detail).localizedCaseInsensitiveContains(query) }.prefix(50)) { item in
+                        DisclosureGroup(item.title) {
+                            Text(item.detail).textSelection(.enabled)
+                            Text(item.isComplete ? "Completed" : "Open").font(.caption)
+                        }
+                    }
+                }
+                if showNotes {
+                    Section("Memory") {
+                        ForEach(memories.filter { ($0.title + " " + $0.content).localizedCaseInsensitiveContains(query) }.prefix(50)) { item in
+                            Button(item.title) { memory = item }
+                        }
+                    }
+                }
+            }
+        }.searchable(text:$term,prompt:"Search titles and details")
+        .navigationTitle("Personal records")
+        .sheet(item:$task) { AddTaskSheet(original:$0) }
+        .sheet(item:$memory) { AddNativeMemorySheet(original:$0) }
+    }
+}

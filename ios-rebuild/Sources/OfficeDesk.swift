@@ -1,0 +1,340 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+private struct OfficeFile: FileDocument {
+    static let docx = UTType(filenameExtension: "docx") ?? .data
+    static let xlsx = UTType(filenameExtension: "xlsx") ?? .data
+    static var readableContentTypes: [UTType] { [docx, xlsx, .commaSeparatedText] }
+    let data: Data
+    init(_ data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws {
+        guard let bytes = configuration.file.regularFileContents else { throw OfficeIssue.incompatible }
+        data = bytes
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+struct OfficeDesk: View {
+    @State private var word = false
+    @State private var rich: [OfficeParagraph]?
+    @State private var flatten = false
+    @State private var formatTitle = false
+    @State private var find = ""
+    @State private var replacement = ""
+    @State private var replacing = false
+    @State private var previousText: String?
+    @State private var text = ""
+    @State private var sheets = [OfficeSheet()]
+    @State private var page = 0
+    @State private var newName = ""
+    @State private var rename = false
+    @State private var remove = false
+    @State private var selected = 0
+    @State private var asking = false
+    @State private var importing = false
+    @State private var exporting = false
+    @State private var file: OfficeFile?
+    @State private var type = OfficeFile.xlsx
+    @State private var status = ""
+    @State private var busy = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("Workspace", selection: $word) {
+                Text("Sheet").tag(false)
+                Text("Document").tag(true)
+            }.pickerStyle(.segmented)
+            HStack {
+                Button("Open copy") { asking = true }
+                Spacer()
+                Button(word ? "Save DOCX" : "Save XLSX") { save(csv: false) }
+                if !word { Button("Save CSV") { save(csv: true) } }
+            }
+            Text("Save a copy before leaving. Basic paragraph and text styles or up to 8 sheets of 50 × 8 cells. Complex layouts, tables in Word, graphics and macros are omitted.")
+                .font(.caption).foregroundStyle(.secondary)
+            if !status.isEmpty { Text(status).font(.caption) }
+            if word {
+                if rich != nil {
+                    Button("Convert to plain text") { flatten = true }
+                        .confirmationDialog("Discard text and paragraph styling?",isPresented:$flatten,titleVisibility:.visible) {
+                            Button("Remove styles",role:.destructive) { rich = nil; formatTitle = false }
+                        }
+                    ParagraphList(paragraphs:Binding(get:{ rich ?? [] },set:{ value in
+                        rich = value; text = value.map(\.text).joined(separator:"\n")
+                    }))
+                } else {
+                documentTools
+                TextEditor(text: Binding(get: { text }, set: { text = $0; previousText = nil })).accessibilityLabel("Document text")
+                }
+            } else {
+                worksheetControls
+                HStack {
+                    Text(OfficeSheet.address(selected)).foregroundStyle(.yellow)
+                    TextField("Value or formula", text: cellBinding(page, selected))
+                        .textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
+                }
+                Text("Try =A1+B1 or SUM, COUNT, AVERAGE, MIN, MAX over numeric ranges like =MAX(A1:A5). Use same-sheet references. CSV saves only the active sheet’s results and escapes formula-like text.")
+                    .font(.caption)
+                grid
+            }
+        }
+        .padding().navigationTitle("Office")
+        .disabled(busy)
+        .confirmationDialog("Opening a file replaces the current editor contents. Save first to keep edits.", isPresented: $asking, titleVisibility: .visible) {
+            Button("Choose file", role: .destructive) { importing = true }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: word ? [OfficeFile.docx] : [OfficeFile.xlsx, .commaSeparatedText]) { result in
+            do { open(try result.get()) } catch { status = error.localizedDescription }
+        }
+        .fileExporter(isPresented: $exporting, document: file, contentType: type, defaultFilename: "Compass") { result in
+            do { status = "Saved " + (try result.get()).lastPathComponent }
+            catch { status = error.localizedDescription }
+            file = nil
+        }
+    }
+
+    private var documentTools: some View {
+        HStack {
+            Menu("Document tools") {
+                Button("Format paragraphs and text") {
+                    guard text.utf8.count <= 300_000, text.filter({$0 == "\n"}).count < 5000 else {
+                        status = "Document too large."; return
+                    }
+                    rich = OfficeParagraph.plain(text,title:formatTitle); previousText = nil
+                }
+                Toggle("Bold 18 pt first line in DOCX", isOn: $formatTitle)
+                Button("Find and replace") { replacing = true }
+                Menu("Append template") {
+                    Button("Meeting minutes") { appendTemplate("Meeting minutes\nDate • " + Date.now.formatted() + "\nParticipants\n\nDiscussion\n\nDecisions\n\nActions • owner • due date\n") }
+                    Button("Research brief") { appendTemplate("Research brief\nQuestion\n\nSources and dates\n\nFindings\n\nLimitations\n\nNext steps\n") }
+                    Button("Project outline") { appendTemplate("Project outline\nObjective\n\nScope\n\nMilestones\n\nBudget\n\nRisks\n") }
+                }
+                if let previousText {
+                    Button("Undo last bulk edit") { text = previousText; self.previousText = nil }
+                }
+            }
+            Spacer()
+            Text("\(text.split(whereSeparator: { $0.isWhitespace }).count) words • \(text.count) characters")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .sheet(isPresented: $replacing) {
+            NavigationStack {
+                Form {
+                    TextField("Find exact text", text: $find)
+                    TextField("Replace with", text: $replacement)
+                    let count = find.isEmpty ? 0 : text.components(separatedBy: find).count - 1
+                    Text("\(count) matches • case sensitive")
+                    if count > 0, let first = text.range(of: find) {
+                        Text(String(text[..<first.lowerBound].suffix(60)) + replacement + String(text[first.upperBound...].prefix(60)))
+                    }
+                    Button("Replace all \(count) matches") {
+                        previousText = text
+                        text = text.replacingOccurrences(of: find, with: replacement)
+                        replacing = false
+                    }.disabled(count == 0 || replacement.utf8.count > 300_000 / max(1,count))
+                }
+                .navigationTitle("Find and replace")
+                .toolbar { Button("Cancel") { replacing = false } }
+            }
+        }
+    }
+
+    private func appendTemplate(_ value: String) {
+        previousText = text
+        text += (text.isEmpty ? "" : "\n\n") + value
+    }
+
+    private func addPage(_ template: String) {
+        guard sheets.count < OfficeSheet.maximumSheets else { return }
+        var tab = OfficeSheet()
+        if template == "Copy" { tab = sheets[page] }
+        if template == "Budget" {
+            tab.cells[0...3] = ["Category","Planned","Actual","Remaining"]
+            for row in 2...20 { tab.cells[(row-1)*8+3] = "=B\(row)-C\(row)" }
+            tab.cells[160...163] = ["Totals","=SUM(B2:B20)","=SUM(C2:C20)","=B21-C21"]
+        }
+        if template == "Project tracker" {
+            tab.cells[0...5] = ["Milestone","Owner","Due","Status","Estimated hours","Actual hours"]
+            tab.cells[392] = "Totals"
+            tab.cells[396] = "=SUM(E2:E49)"
+            tab.cells[397] = "=SUM(F2:F49)"
+        }
+        var index = 1
+        while sheets.contains(where: { $0.name.lowercased() == "\(template) \(index)".lowercased() }) { index += 1 }
+        tab.name = "\(template) \(index)"
+        sheets.append(tab)
+        page = sheets.count - 1
+        selected = 0
+    }
+
+    private func cellBinding(_ tab: Int, _ cell: Int) -> Binding<String> {
+        Binding(get: {
+            guard sheets.indices.contains(tab) else { return "" }
+            return sheets[tab].cells[cell]
+        }, set: { value in
+            guard sheets.indices.contains(tab) else { return }
+            if value.hasPrefix("0"), value.count > 1, !value.hasPrefix("0.") {
+                sheets[tab].literal.insert(cell)
+            } else { sheets[tab].literal.remove(cell) }
+            sheets[tab].cells[cell] = value
+        })
+    }
+
+    private var worksheetControls: some View {
+        HStack {
+            Picker("Worksheet", selection: $page) {
+                ForEach(sheets.indices, id: \.self) { index in
+                    Text(sheets[index].name).tag(index)
+                }
+            }.pickerStyle(.menu)
+            Spacer()
+            Button {
+                var number = 1
+                while sheets.contains(where: { $0.name.lowercased() == "sheet\(number)" }) { number += 1 }
+                sheets.append(OfficeSheet(name: "Sheet\(number)"))
+                page = sheets.count - 1
+                selected = 0
+            } label: { Image(systemName: "plus.rectangle.on.rectangle") }
+            .disabled(sheets.count >= OfficeSheet.maximumSheets)
+            .accessibilityLabel("Add sheet")
+            Menu {
+                Menu("Add worksheet") {
+                    Button("Duplicate active sheet") { addPage("Copy") }
+                    Button("Budget template") { addPage("Budget") }
+                    Button("Project tracker template") { addPage("Project tracker") }
+                }.disabled(sheets.count >= OfficeSheet.maximumSheets)
+                Button("Next formula error") {
+                    let indexes = Array((selected+1)..<400) + Array(0...selected)
+                    if let i = indexes.first(where: { sheets[page].display($0) == "#ERROR" }) {
+                        selected = i
+                        status = "Review " + OfficeSheet.address(i)
+                    } else { status = "No formula errors on this sheet." }
+                }
+                Button("Rename sheet") {
+                    newName = sheets[page].name
+                    rename = true
+                }
+                Button("Move earlier") {
+                    sheets.swapAt(page - 1, page)
+                    page -= 1
+                }.disabled(page == 0)
+                Button("Move later") {
+                    sheets.swapAt(page, page + 1)
+                    page += 1
+                }.disabled(page == sheets.count - 1)
+                Button("Remove sheet", role: .destructive) { remove = true }.disabled(sheets.count <= 1)
+            } label: { Label("Worksheet actions", systemImage: "ellipsis.circle") }
+        }
+        .onChange(of: page) { _, _ in selected = 0 }
+        .alert("Rename worksheet", isPresented: $rename) {
+            TextField("Worksheet name", text: $newName)
+            Button("Rename") {
+                let title = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard OfficeSheet.validName(title), !sheets.indices.contains(where: {
+                    $0 != page && sheets[$0].name.lowercased() == title.lowercased()
+                }) else {
+                    status = "Choose a unique worksheet name up to 31 characters without brackets, slashes, colon, * or ?."
+                    return
+                }
+                sheets[page].name = title
+                status = ""
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("Remove “\(sheets[page].name)” and its cells from this copy?", isPresented: $remove, titleVisibility: .visible) {
+            Button("Remove worksheet", role: .destructive) {
+                guard sheets.count > 1 else { return }
+                let old = page
+                page = max(0, page - 1)
+                selected = 0
+                sheets.remove(at: old)
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private var grid: some View {
+        ScrollView([.vertical, .horizontal]) {
+            LazyVStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 2) {
+                    Text("").frame(width: 32)
+                    ForEach(OfficeSheet.columns, id: \.self) { name in Text(name).frame(width: 100) }
+                }
+                ForEach(0..<50, id: \.self) { row in
+                    HStack(spacing: 2) {
+                        Text(String(row + 1)).frame(width: 32)
+                        ForEach(0..<8, id: \.self) { col in
+                            let index = row * 8 + col
+                            let value = sheets[page].display(index)
+                            Button { selected = index } label: {
+                                Text(value).lineLimit(1).frame(width: 100, height: 44)
+                                    .background(index == selected ? Color.yellow.opacity(0.4) : Color.gray.opacity(0.2))
+                            }.buttonStyle(.plain)
+                            .accessibilityLabel(OfficeSheet.address(index) + " " + value)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func save(csv: Bool) {
+        let source = text, values = sheets, active = page, document = word, styled = formatTitle, paragraphs = rich
+        busy = true
+        status = "Preparing file…"
+        Task {
+            defer { busy = false }
+            do {
+                let data = try await Task.detached {
+                    let byteCount = document ? source.utf8.count : values[active].cells.reduce(0, { $0 + $1.utf8.count })
+                    guard byteCount <= 300_000 else { throw OfficeIssue.tooLarge }
+                    if csv { return try values[active].csv() }
+                    return try OfficeXML.export(text: source, sheets: values, word: document, formatTitle: styled, styled: paragraphs)
+                }.value
+                type = document ? OfficeFile.docx : csv ? .commaSeparatedText : OfficeFile.xlsx
+                file = OfficeFile(data)
+                status = ""
+                exporting = true
+            } catch { status = error.localizedDescription }
+        }
+    }
+
+    private func open(_ url: URL) {
+        let document = word
+        busy = true
+        status = "Reading copy…"
+        Task {
+            defer { busy = false }
+            do {
+                let result = try await Task.detached { () throws -> (String, [OfficeSheet], [OfficeParagraph]) in
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    let handle = try FileHandle(forReadingFrom: url)
+                    defer { try? handle.close() }
+                    guard let bytes = try handle.read(upToCount: 5_000_001), bytes.count <= 5_000_000 else { throw OfficeIssue.tooLarge }
+                    if !document && url.pathExtension.lowercased() == "csv" {
+                        guard bytes.count <= 300_000 else { throw OfficeIssue.tooLarge }
+                        return ("", [try OfficeSheet.csv(bytes)], [])
+                    }
+                    let reader = OfficeReader()
+                    try reader.read(bytes, word: document)
+                    guard reader.text.utf8.count <= 300_000 else { throw OfficeIssue.tooLarge }
+                    return (reader.text, reader.sheets, reader.document)
+                }.value
+                if document {
+                    previousText = nil; formatTitle = false
+                    text = result.0
+                    rich = result.2
+                    status = "Opened editable paragraphs. Save as a new copy."
+                } else {
+                    guard !result.1.isEmpty else { throw OfficeIssue.incompatible }
+                    page = 0
+                    selected = 0
+                    sheets = result.1
+                    status = "Opened \(sheets.count) worksheet(s). Fix #ERROR formulas before saving XLSX."
+                }
+            } catch { status = error.localizedDescription }
+        }
+    }
+}

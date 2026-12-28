@@ -1,0 +1,155 @@
+import SwiftUI
+import SwiftData
+
+// Applied to the authenticated tab view only. There is no background task.
+struct VaultForegroundRetry: ViewModifier {
+    @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var phase
+    @EnvironmentObject private var backend: CompassBackend
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { update(phase == .active) }
+            .onChange(of: phase) { _, current in update(current == .active) }
+            .onDisappear { update(false) }
+            .onChange(of: backend.baseURL) { _, _ in
+                update(false)
+                update(phase == .active)
+            }
+    }
+
+    @MainActor private func update(_ active: Bool) {
+        CompassNativeVaultSync.shared.setForeground(active, context: context, backend: backend)
+    }
+}
+
+struct VaultDecisions: View {
+    let review: VaultReview
+    @ObservedObject var sync: CompassNativeVaultSync
+    @EnvironmentObject private var backend: CompassBackend
+    @Environment(\.modelContext) private var context
+    @State private var choices: [String: VaultReview.Choice] = [:]
+    @State private var allowRemoval = false
+    @State private var confirming = false
+
+    private var removals: Int {
+        review.conflicts.filter { row in
+            switch choices[row.id] {
+            case .phone: return row.phone == nil
+            case .cloud: return row.cloud == nil
+            case nil: return false
+            }
+        }.count
+    }
+
+    var body: some View {
+        Section("Review cloud revision \(review.revision)") {
+            Text("Choose the version to keep on both sides. Compass saves encrypted copies of the conflicting records here before applying your choices.")
+            if review.conflicts.contains(where: { $0.isDeletion }) {
+                Toggle("Allow removing missing records on both sides for this sync", isOn: $allowRemoval)
+                Text("Deletion markers travel inside the encrypted vault. Older clients may restore deleted records.").font(.caption)
+            }
+            ForEach(review.conflicts) { row in
+                VStack(alignment: .leading, spacing: 10) {
+                    side(row, .phone, "This iPhone", row.phone)
+                    Divider()
+                    side(row, .cloud, "Cloud", row.cloud)
+                }.buttonStyle(.borderless)
+            }
+            Button("Review and apply \(choices.count) of \(review.conflicts.count)") { confirming = true }
+                .disabled(choices.count != review.conflicts.count || (removals > 0 && !allowRemoval))
+            Button("Discard choices", role: .cancel) { sync.cancelReview() }
+        }
+        .confirmationDialog("Apply selected versions on this iPhone and in the cloud? \(removals) records will be removed.",
+                            isPresented: $confirming, titleVisibility: .visible) {
+            Button("Apply and sync", role: .destructive) {
+                sync.start(context: context, backend: backend, choices: choices, allowRemoval: allowRemoval)
+            }
+        }
+    }
+
+    private func side(_ row: VaultConflict, _ choice: VaultReview.Choice, _ source: String, _ item: VaultItem?) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(source).font(.caption.bold())
+            Text(item?.summary ?? "Record missing").textSelection(.enabled)
+            Button {
+                choices[row.id] = choice
+            } label: {
+                Label(item == nil ? "Remove from both" : "Keep this version",
+                      systemImage: choices[row.id] == choice ? "checkmark.circle.fill" : "circle")
+            }.disabled(item == nil && !allowRemoval)
+        }
+    }
+}
+
+struct VaultCheckpoints: View {
+    @ObservedObject var sync: CompassNativeVaultSync
+    @Environment(\.modelContext) private var context
+    @State private var names = [String]()
+    @State private var loaded: VaultDisk.Checkpoint?
+    @State private var selected = ""
+    @State private var message = ""
+    @State private var confirm = false
+
+    var body: some View {
+        List {
+            Section("On this device") {
+                Text("Conflict copies open with the recovery key used at sync time. Restoring creates a separate record with a new ID. Task dependencies are not duplicated.")
+                if names.isEmpty { Text("No saved conflicts for this key.") }
+                ForEach(names, id: \.self) { name in
+                    Button(dateLabel(name)) {
+                        selected = name
+                        loaded = nil
+                        do {
+                            loaded = try VaultDisk.recovery().read(VaultDisk.Checkpoint.self, name: name)
+                            message = ""
+                        } catch { message = error.localizedDescription }
+                    }
+                }
+                if !message.isEmpty { Text(message) }
+            }
+            if let loaded {
+                Section("Before cloud revision \(loaded.revision) was reconciled • \(loaded.date.formatted())") {
+                    ForEach(loaded.conflicts) { row in
+                        if let phone = row.phone { version("iPhone", phone) }
+                        if let cloud = row.cloud { version("Cloud", cloud) }
+                    }
+                    Button("Delete encrypted checkpoint", role: .destructive) { confirm = true }
+                }
+            }
+        }
+        .navigationTitle("Conflict copies")
+        .onAppear { refresh() }
+        .confirmationDialog("Permanently remove this local checkpoint?", isPresented: $confirm, titleVisibility: .visible) {
+            Button("Delete checkpoint", role: .destructive) {
+                do {
+                    try VaultDisk.recovery().removeCheckpoint(selected)
+                    loaded = nil
+                    refresh()
+                } catch { message = error.localizedDescription }
+            }
+        }
+    }
+
+    private func version(_ source: String, _ item: VaultItem) -> some View {
+        VStack(alignment: .leading) {
+            Text(source).font(.caption.bold())
+            Text(item.summary).textSelection(.enabled)
+            Button("Restore as a new copy") {
+                do { try item.restoreCopy(to: context.container); message = "Restored a separate copy." }
+                catch { message = error.localizedDescription }
+            }.disabled(sync.syncing)
+        }
+    }
+
+    private func refresh() {
+        do { names = try VaultDisk.recovery().checkpoints(); message = "" }
+        catch { message = error.localizedDescription }
+    }
+
+    private func dateLabel(_ name: String) -> String {
+        let parts = name.split(separator: "-")
+        guard parts.count >= 2, let seconds = Double(parts[1]) else { return "View saved conflict" }
+        return Date(timeIntervalSince1970: seconds).formatted(date: .abbreviated, time: .standard)
+    }
+}

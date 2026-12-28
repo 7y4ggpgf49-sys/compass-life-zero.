@@ -10,6 +10,14 @@ on:
       - 'ios-rebuild/**'
       - '.github/workflows/compass-native-rebuild.yml'
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac build host
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15-intel
 permissions:
   contents: read
 concurrency:
@@ -19,29 +27,42 @@ jobs:
   commands:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Check Swift syntax and offline commands
         run: |
           set -euo pipefail
           cd ios-rebuild
+          python3 Tests/web_parity.py --check
           for dir in Sources WatchSources WidgetSources; do
             swiftc -frontend -parse "$dir"/*.swift
           done
-          swiftc Sources/LocalIntent.swift Tests/main.swift -o "$RUNNER_TEMP/commands"
+          swiftc -parse-as-library Sources/LedgerCSV.swift Sources/BudgetMonth.swift Tests/BudgetTest.swift -o "$RUNNER_TEMP/budget"
+          "$RUNNER_TEMP/budget"
+          swiftc -parse-as-library Sources/LedgerCSV.swift Tests/LedgerTest.swift -o "$RUNNER_TEMP/ledger"
+          "$RUNNER_TEMP/ledger"
+          swiftc Sources/LocalIntent.swift Sources/SpokenAction.swift Sources/VoiceJournal.swift Sources/TaskDependencies.swift Sources/RoutinePolicy.swift Sources/LedgerCSV.swift Sources/BudgetMonth.swift Tests/main.swift -o "$RUNNER_TEMP/commands"
           "$RUNNER_TEMP/commands"
+          swiftc Sources/VoiceEndpoint.swift Tests/VoiceEndpointTest.swift -o "$RUNNER_TEMP/voice-endpoint"
+          "$RUNNER_TEMP/voice-endpoint"
           if grep -RE 'WKWebView|SFSafariViewController|import WebKit' Sources WatchSources WidgetSources; then exit 1; fi
   simulator:
-    runs-on: macos-15
-    timeout-minutes: 20
+    runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-26' }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Verify backup import in memory on macOS
         run: |
           cd ios-rebuild
+          xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" Sources/LedgerCSV.swift Sources/BankReconcile.swift Tests/BankTest.swift -o "$RUNNER_TEMP/bank"
+          "$RUNNER_TEMP/bank"
+          xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" Sources/StudioDocument.swift Tests/StudioTest.swift -o "$RUNNER_TEMP/studio"
+          "$RUNNER_TEMP/studio"
+          xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" Sources/OfficeSheet.swift Sources/OfficeXML.swift Sources/OfficePackage.swift Tests/OfficeTest.swift -o "$RUNNER_TEMP/office"
+          "$RUNNER_TEMP/office"
           node Tests/fixture.mjs > "$RUNNER_TEMP/sample.json"
           xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" Sources/NativeModels.swift Sources/Archive.swift Tests/ArchiveTest.swift -o "$RUNNER_TEMP/import-test"
           "$RUNNER_TEMP/import-test" "$RUNNER_TEMP/sample.json"
@@ -61,8 +82,11 @@ jobs:
             -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath ios-rebuild/build \
-            CODE_SIGNING_ALLOWED=NO \
-            build
+            CODE_SIGN_IDENTITY="-" \
+            build 2>&1 | tee "$RUNNER_TEMP/compile.log" || {
+              grep "error:" "$RUNNER_TEMP/compile.log" | head -20 | sed 's/^/::error::/' || true
+              exit 1
+            }
       - name: Compile Home Screen and Lock Screen widget
         run: |
           set -o pipefail
@@ -73,7 +97,10 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath ios-rebuild/widget-build \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            build 2>&1 | tee "$RUNNER_TEMP/compile.log" || {
+              grep "error:" "$RUNNER_TEMP/compile.log" | head -20 | sed 's/^/::error::/' || true
+              exit 1
+            }
       - name: Compile Apple Watch companion
         run: |
           set -o pipefail
@@ -84,17 +111,54 @@ jobs:
             -destination 'generic/platform=watchOS Simulator' \
             -derivedDataPath ios-rebuild/watch-build \
             CODE_SIGNING_ALLOWED=NO \
-            build
-      - name: Boot simulator, install, and launch Compass
+            build 2>&1 | tee "$RUNNER_TEMP/compile.log" || {
+              grep "error:" "$RUNNER_TEMP/compile.log" | head -20 | sed 's/^/::error::/' || true
+              exit 1
+            }
+      - name: Check release compilation for physical iPhone without signing
+        run: |
+          set -o pipefail
+          xcodebuild -project ios-rebuild/CompassRebuilt.xcodeproj -scheme CompassRebuilt \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath ios-rebuild/device-build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee "$RUNNER_TEMP/compile.log" || {
+              grep "error:" "$RUNNER_TEMP/compile.log" | head -20 | sed 's/^/::error::/' || true
+              exit 1
+            }
+          test -x ios-rebuild/device-build/Build/Products/Release-iphoneos/Compass.app/Compass
+
+      - name: Validate embedded widget metadata
         run: |
           set -euo pipefail
-          APP='ios-rebuild/build/Build/Products/Debug-iphonesimulator/Compass.app'
-          DEVICE_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for k,ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in k for d in ds if d["name"].startswith("iPhone")))')"
-          test -n "$DEVICE_ID"
-          xcrun simctl boot "$DEVICE_ID" || true
+          APP=ios-rebuild/build/Build/Products/Debug-iphonesimulator/Compass.app
+          INFO="$APP/PlugIns/CompassWidget.appex/Info.plist"
+          plutil -extract NSExtension.NSExtensionPointIdentifier raw "$INFO" | grep -Fx com.apple.widgetkit-extension
+          plutil -extract CFBundleIdentifier raw "$INFO" | grep -Fx com.compasslifezero.rebuilt.widget
+          plutil -extract CFBundlePackageType raw "$INFO" | grep -Fx 'XPC!'
+          test -x "$APP/PlugIns/CompassWidget.appex/$(plutil -extract CFBundleExecutable raw "$INFO")"
+          for field in CFBundleVersion CFBundleShortVersionString; do
+            test "$(plutil -extract "$field" raw "$INFO")" = "$(plutil -extract "$field" raw "$APP/Info.plist")"
+          done
+      - name: Boot a fresh iPhone simulator
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print(max((r for r in json.load(sys.stdin)["runtimes"] if r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-") and r["isAvailable"]), key=lambda r: tuple(map(int,r["version"].split("."))))["identifier"])')
+          DEVICE_ID=$(xcrun simctl create CompassCI com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro-Max "$RUNTIME")
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$DEVICE_ID" -b
-          xcrun simctl install "$DEVICE_ID" "$APP"
-          PID="$(xcrun simctl launch "$DEVICE_ID" com.compasslifezero.rebuilt | awk '{print $NF}')"
+      - name: Install simulator bundle
+        run: |
+          set -euo pipefail
+          if ! xcrun simctl install "$DEVICE_ID" ios-rebuild/build/Build/Products/Debug-iphonesimulator/Compass.app 2> /tmp/install.err; then
+            cat /tmp/install.err >&2
+            echo "::error::$(tail -c 800 /tmp/install.err | tr '\n' ' ')"
+            exit 1
+          fi
+          xcrun simctl get_app_container "$DEVICE_ID" com.compasslifezero.rebuilt app
+      - name: Launch Compass and confirm the process survives
+        run: |
+          set -euo pipefail
+          PID=$(xcrun simctl launch "$DEVICE_ID" com.compasslifezero.rebuilt | awk '{print $NF}')
           sleep 5
           test -n "$PID"
           ps -p "$PID" -o command= | grep -F 'Compass.app/Compass'
@@ -106,7 +170,7 @@ jobs:
           test -x "$APP/Compass"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" | grep -Fx 'com.compasslifezero.rebuilt'
           ditto -c -k --keepParent "$APP" Compass-Rebuilt-Simulator.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: Compass-Rebuilt-Simulator
           path: |
@@ -114,10 +178,3 @@ jobs:
             Compass-Rebuilt-Simulator.png
           retention-days: 7
           if-no-files-found: error
-
-      - name: Check release compilation for physical iPhone without signing
-        run: |
-          xcodebuild -project ios-rebuild/CompassRebuilt.xcodeproj -scheme CompassRebuilt \
-            -configuration Release -destination 'generic/platform=iOS' \
-            -derivedDataPath ios-rebuild/device-build CODE_SIGNING_ALLOWED=NO build
-          test -x ios-rebuild/device-build/Build/Products/Release-iphoneos/Compass.app/Compass

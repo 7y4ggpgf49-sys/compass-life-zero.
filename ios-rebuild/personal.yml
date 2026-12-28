@@ -19,16 +19,13 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.personal
         PRODUCT_NAME: Compass
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) PERSONAL_BUILD"
-        MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.4"
+        CURRENT_PROJECT_VERSION: "5"
         TARGETED_DEVICE_FAMILY: "1,2"
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: PersonalPermissions.plist
         INFOPLIST_KEY_CFBundleDisplayName: Compass
-        INFOPLIST_KEY_NSFaceIDUsageDescription: Authenticate before opening Compass.
-        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Compass reads your calendar events to show your schedule.
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: Compass uses the microphone when you start voice input.
-        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Compass transcribes your voice request after you start listening.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
 schemes:
   CompassPersonal:
