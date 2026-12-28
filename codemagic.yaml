@@ -1,0 +1,93 @@
+workflows:
+  compass-personal:
+    name: Compass iPhone - unsigned IPA and ZIP
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - &prepare
+        name: Check commands and generate the native project
+        script: |
+          set -euo pipefail
+          cd ios-rebuild
+          checks=$(mktemp -d)
+          xcrun swiftc Sources/LocalIntent.swift Sources/SpokenAction.swift Sources/VoiceJournal.swift Sources/TaskDependencies.swift Sources/RoutinePolicy.swift Sources/LedgerCSV.swift Sources/BudgetMonth.swift Tests/main.swift -o "$checks/commands"
+          "$checks/commands"
+          for suite in FridayPlanning VaultSyncPolicy; do
+            xcrun swiftc -parse-as-library "Sources/$suite.swift" "Tests/${suite}Test.swift" -o "$checks/$suite"
+            "$checks/$suite"
+          done
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate --spec personal.yml
+      - name: Compile unsigned iPhone application
+        script: |
+          set -euo pipefail
+          cd ios-rebuild
+          xcodebuild -project CompassPersonal.xcodeproj -scheme CompassPersonal -configuration Release -destination 'generic/platform=iOS' -derivedDataPath personal-build CODE_SIGNING_ALLOWED=NO build
+      - name: Package and verify IPA
+        script: |
+          set -euo pipefail
+          mkdir -p Payload
+          ditto ios-rebuild/personal-build/Build/Products/Release-iphoneos/Compass.app Payload/Compass.app
+          app=Payload/Compass.app
+          test -x "$app/Compass"
+          test ! -d "$app/Watch"
+          test ! -d "$app/PlugIns"
+          plutil -extract CFBundleIdentifier raw "$app/Info.plist" | grep -Fx com.compasslifezero.personal
+          plutil -extract DTPlatformName raw "$app/Info.plist" | grep -Fx iphoneos
+          xcrun lipo "$app/Compass" -verify_arch arm64
+          zip -qry Compass-Personal.ipa Payload
+          unzip -tq Compass-Personal.ipa
+          shasum -a 256 Compass-Personal.ipa > Compass-Personal.sha256
+      - &download
+        name: Verify a ZIP download for iPhone Files
+        script: |
+          set -euo pipefail
+          zip -0q Compass-Download.zip Compass-Personal.ipa Compass-Personal.sha256
+          unzip -tq Compass-Download.zip
+          verify_dir=$(mktemp -d)
+          unzip -q Compass-Download.zip -d "$verify_dir"
+          (cd "$verify_dir" && shasum -a 256 -c Compass-Personal.sha256)
+          cmp Compass-Personal.ipa "$verify_dir/Compass-Personal.ipa"
+    artifacts: &downloads
+      - Compass-Personal.ipa
+      - Compass-Download.zip
+      - Compass-Personal.sha256
+
+  compass-personal-signed:
+    name: Compass iPhone - signed for registered devices
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: ad_hoc
+        bundle_identifier: com.compasslifezero.personal
+    scripts:
+      - *prepare
+      - name: Apply existing signing assets and export the native app
+        script: |
+          set -euo pipefail
+          cd ios-rebuild
+          xcode-project use-profiles
+          xcode-project build-ipa --project CompassPersonal.xcodeproj --scheme CompassPersonal
+      - name: Verify signature and registered-device provisioning
+        script: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(ios-rebuild/build/ios/ipa/*.ipa build/ios/ipa/*.ipa)
+          test "${#packages[@]}" -eq 1
+          cp "${packages[0]}" Compass-Personal.ipa
+          check=$(mktemp -d)
+          unzip -q Compass-Personal.ipa -d "$check"
+          app="$check/Payload/Compass.app"
+          codesign --verify --deep --strict "$app"
+          security cms -D -i "$app/embedded.mobileprovision" > "$check/profile.plist"
+          plutil -extract ProvisionedDevices.0 raw "$check/profile.plist" >/dev/null
+          plutil -extract CFBundleIdentifier raw "$app/Info.plist" | grep -Fx com.compasslifezero.personal
+          plutil -extract DTPlatformName raw "$app/Info.plist" | grep -Fx iphoneos
+          xcrun lipo "$app/Compass" -verify_arch arm64
+          shasum -a 256 Compass-Personal.ipa > Compass-Personal.sha256
+      - *download
+    artifacts: *downloads
