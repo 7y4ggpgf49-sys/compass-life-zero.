@@ -22,7 +22,9 @@ In Signing & Capabilities select your team for all three targets. Register uniqu
 
 CI checks Swift syntax, offline command routing, synthetic encrypted import and repeat imports, simulator compilation, launch, and unsigned device compilation. A device test is still required for authentication, microphone, notification delivery, Apple Health, Calendar, widgets and Watch connectivity. Never commit credentials. Connected tools require your own HTTPS backend, valid owner token in Keychain, and enabled services. Research schedules depend on server uptime.
 
-## Personal edition 1.3 (build 4)
+## Personal edition 1.4 (build 5)
+
+See [release setup](RELEASE-1.4.md) and the [control checklist](WEB-ACTION-MAP.md). If using Codemagic, select compass-native-recovery and preserve your existing Apple team, app identifier and distribution profile. Build the existing target using XcodeGen and the same project spec as the installed app. The alternative GitHub workflow below produces an unsigned package.
 
 Use [PR 12](https://github.com/7y4ggpgf49-sys/compass-life-zero./pull/12) for the candidate. In Actions select **Compass iPhone IPA for Windows**, Run workflow, branch **compass-native-recovery**. Verify the run commit before downloading **Compass-iPhone-Windows**. Extract the ZIP containing Compass-Personal.ipa and Compass-Personal.sha256. From that folder in PowerShell run
 
@@ -33,7 +35,7 @@ if ((Get-FileHash .\Compass-Personal.ipa -Algorithm SHA256).Hash -ne $expected) 
 
 Keep your prior signed package and back up the phone before updating. Preserve the original Apple ID, team and bundle identifier in Sideloadly. Do not uninstall the existing app. Connect and trust the iPhone, select the verified IPA and device, sign locally, and trust the profile or enable Developer Mode if prompted by iOS. Personal signing may expire. Re-sign before expiry. HealthKit, widgets and Watch require the separate full build. If Compass opens with unexpectedly empty data, stop before syncing. Verify the signing identity and container first.
 
-For rollback, re-sign the previous known-good IPA with the same settings and install over the candidate where permitted. Restore your device backup if needed. Local Daily log entries and drafts are outside cloud sync. Use Offline backup and recovery for these. The new recovery format also covers bill schedules, habits and task plans. Keep a device backup for attachments and settings. Do not overwrite the remote vault to troubleshoot. Revert the PR on the server if deployed. No database migration is required.
+For rollback, re-sign the previous known-good IPA with the same settings and install over the candidate where permitted. Restore your device backup if needed. Local Daily log entries and drafts are outside the backend task sync but included in optional native recovery slots. Use Offline backup and recovery for these. The new recovery format also covers bill schedules, habits and task plans. Keep a device backup for attachments and settings. Do not overwrite the remote vault to troubleshoot. Revert the PR on the server if deployed. Supabase recovery slots require the separate migration in the release setup.
 
 ## One device acceptance pass
 

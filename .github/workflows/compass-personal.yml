@@ -1,6 +1,14 @@
 name: Compass iPhone IPA for Windows
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac build host
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15-intel
   push:
     branches: [main]
     paths:
@@ -14,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   package:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-26' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7.0.1

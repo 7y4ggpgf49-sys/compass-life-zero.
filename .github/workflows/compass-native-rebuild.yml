@@ -10,6 +10,14 @@ on:
       - 'ios-rebuild/**'
       - '.github/workflows/compass-native-rebuild.yml'
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Mac build host
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15-intel
 permissions:
   contents: read
 concurrency:
@@ -26,6 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           cd ios-rebuild
+          python3 Tests/web_parity.py --check
           for dir in Sources WatchSources WidgetSources; do
             swiftc -frontend -parse "$dir"/*.swift
           done
@@ -39,7 +48,7 @@ jobs:
           "$RUNNER_TEMP/voice-endpoint"
           if grep -RE 'WKWebView|SFSafariViewController|import WebKit' Sources WatchSources WidgetSources; then exit 1; fi
   simulator:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-26' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
