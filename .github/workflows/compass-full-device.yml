@@ -1,0 +1,54 @@
+name: Compass full device signing candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/compass-full-device.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build full native device targets
+        run: |
+          brew install xcodegen
+          cd ios-rebuild
+          xcodegen generate --spec project.yml
+          set -o pipefail
+          xcodebuild -project CompassRebuilt.xcodeproj -scheme CompassRebuilt -configuration Release -destination 'generic/platform=iOS' -derivedDataPath full-build CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/full-build.log"
+      - name: Validate embedded targets and package unsigned candidate
+        run: |
+          set -euo pipefail
+          mkdir Payload
+          ditto ios-rebuild/full-build/Build/Products/Release-iphoneos/Compass.app Payload/Compass.app
+          app=Payload/Compass.app
+          test -x "$app/Compass"
+          watch=$(find "$app/Watch" -maxdepth 1 -name '*.app' -print -quit)
+          widget=$(find "$app/PlugIns" -maxdepth 1 -name '*.appex' -print -quit)
+          test -n "$watch"
+          test -n "$widget"
+          parent=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
+          test "$(plutil -extract WKCompanionAppBundleIdentifier raw "$watch/Info.plist")" = "$parent"
+          xcrun lipo "$app/Compass" -verify_arch arm64
+          zip -qry Compass-Full-Unsigned.ipa Payload
+          unzip -tq Compass-Full-Unsigned.ipa
+          shasum -a 256 Compass-Full-Unsigned.ipa > Compass-Full-Unsigned.sha256
+          cp ios-rebuild/CompassRebuilt.entitlements iPhone-requested.entitlements
+          cp ios-rebuild/CompassWidget.entitlements Widget-requested.entitlements
+          printf '%s\n' 'Unsigned test candidate only. Requires valid provisioning for each embedded target and matching entitlements. Free Apple ID compatibility is not established. Full bundle ID differs from personal edition; do not delete your existing installation. Export a backup first.' > SIGNING.txt
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Compass-Full-Unsigned
+          path: |
+            Compass-Full-Unsigned.ipa
+            Compass-Full-Unsigned.sha256
+            iPhone-requested.entitlements
+            Widget-requested.entitlements
+            SIGNING.txt
+          if-no-files-found: error
