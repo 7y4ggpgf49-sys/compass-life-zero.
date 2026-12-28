@@ -49,6 +49,7 @@ struct RemoteMission: View {
     @State private var unsaved = ""
     @State private var status = ""
     @State private var retry = false
+    @State private var reconnect = false
     @State private var work: Task<Void, Never>?
     @State private var runID = UUID()
     @State private var requestID = UUID()
@@ -162,6 +163,9 @@ struct RemoteMission: View {
                 .font(.caption).foregroundStyle(text.utf16.count > 2000 ? Color.orange : Color.secondary)
             Text("This sends the question to your server and its configured AI provider. Each completed answer is saved locally in Report history. Cancellation cannot retract a sent request.").font(.caption)
             Text("Before sending, Compass saves the objective and team in Daily log for recovery. Reports and checkpoints may enter backups. Unsent edits and separate context fields are temporary.").font(.caption)
+            Toggle("Retry temporary failures before the first reply",isOn:$reconnect)
+                .disabled(work != nil)
+            if reconnect { Text("Up to two additional requests per step to the same provider. Usage may be billed again.").font(.caption) }
             Button("Save objective and team for later") {
                 if prepare() { status = "Checkpoint saved. Reopen it in Specialists." }
             }.disabled(!validObjective || work != nil)
@@ -217,7 +221,7 @@ struct RemoteMission: View {
                         status = "Mission paused. Review the next question and provider."
                         return
                     }
-                    let response = try await backend.ask(prompt, history: [], allowBackup: false, specialist: current.focus) { text in
+                    let response = try await backend.ask(prompt, history: [], allowBackup: false, specialist: current.focus, recover: reconnect) { text in
                         if token == requestID { partial = text }
                     }
                     try Task.checkCancellation()

@@ -191,6 +191,8 @@ struct FridayMemoryDesk: View {
 }
 
 private struct FridayMemoryLinks: View {
+    @State private var related:[UUID] = []
+    @State private var state = ""
     let note: CompassMemory
     let notes: [CompassMemory]
     var body: some View {
@@ -198,6 +200,14 @@ private struct FridayMemoryLinks: View {
         let matches = MemoryRelevance.ranked(candidates.map { ($0.title,$0.content) },for:note.title + " " + note.content)
         List {
             Text(verbatim:note.content)
+            Section("Related by meaning") {
+                Text(state).font(.caption)
+                ForEach(related,id: \.self) { id in
+                    if let row = candidates.first(where:{ $0.id == id }) {
+                        DisclosureGroup(row.title) { Text(verbatim:row.content) }
+                    }
+                }
+            }
             Section("Related by shared words") {
                 if matches.isEmpty { Text("No shared terms found.") }
                 ForEach(matches.prefix(12),id:\.self) { index in
@@ -205,5 +215,14 @@ private struct FridayMemoryLinks: View {
                 }
             }
         }.navigationTitle(note.title)
+        .task(id:note.updatedAt) {
+            state = "Searching permitted memories on this device…"
+            let query = String((note.title + " " + note.content).prefix(350))
+            let input = candidates.map { ($0.id,String(($0.title + " " + $0.content).prefix(350))) }
+            let result = await LocalSemanticSearch.rank(query,input)
+            guard !Task.isCancelled else { return }
+            related = result.1 ? result.0 : []
+            state = result.1 ? "Top local matches • " + String(related.count) : "English language model unavailable. See shared words below."
+        }
     }
 }

@@ -9,7 +9,7 @@ struct VitalBudget: View {
     @AppStorage("compass.monthlyBudgetCents") private var month = 0
     @AppStorage("vital.week") private var week = 0
     @AppStorage("vital.alerts") private var alerts = false
-    @AppStorage("vital.warned") private var warned = ""
+    @AppStorage("vital.background") private var background = false
     @State private var weekly = ""
     @State private var monthly = ""
     @State private var subscription = ""
@@ -24,27 +24,10 @@ struct VitalBudget: View {
     private func spent(_ component:Calendar.Component) -> Int {
         Vital.total(expenses,"Expense",from:cal.dateInterval(of:component,for:Date())?.start ?? .now)
     }
-    private var alertKey:String {
-        var items = [String]()
-        for (period,cap) in [(Calendar.Component.weekOfYear,week),(.month,month)] where cap > 0 {
-            if spent(period) * 10 >= cap * 9, let start = cal.dateInterval(of:period,for:.now)?.start {
-                items.append("\(period)-\(DailyHabit.key(start))-\(cap)")
-            }
-        }
-        return items.joined(separator:"/")
-    }
+    private var alertKey:String { VitalAlerts.key(expenses,weekly:week,monthly:month) }
     private func notify() async {
-        let key = alertKey
-        guard alerts, !key.isEmpty, warned != key else { return }
-        let center = UNUserNotificationCenter.current()
-        let notice = UNMutableNotificationContent()
-        notice.title = "Compass"
-        notice.body = "Recorded spending has reached 90% of a budget. Review your spending plan."
-        do {
-            try await center.add(UNNotificationRequest(identifier:"vital.budget",content:notice,trigger:UNTimeIntervalNotificationTrigger(timeInterval:5,repeats:false)))
-            if alerts { warned = key }
-            else { center.removePendingNotificationRequests(withIdentifiers:["vital.budget"]) }
-        } catch { status = error.localizedDescription }
+        do { try await VitalAlerts.check(db.container) }
+        catch { status = error.localizedDescription }
     }
     var body: some View {
         Form {
@@ -67,6 +50,7 @@ struct VitalBudget: View {
                 Button(alerts ? "Turn off budget alerts" : "Enable 90% spending alerts") {
                     if alerts {
                         alerts = false
+                        background = false
                         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers:["vital.budget"])
                     } else {
                         Task {
@@ -78,7 +62,10 @@ struct VitalBudget: View {
                         }
                     }
                 }
-                Text("Thresholds are checked when this screen opens or its expense totals change while open.").font(.caption)
+                Text("Compass checks while open. Optional background checks depend on iOS scheduling and device protection.").font(.caption)
+                if alerts {
+                    Toggle("Allow background spending checks",isOn:$background)
+                }
                 NavigationLink("Monthly history") { MonthlyBudget() }
                 NavigationLink("Expense entry") { DailyBook(category:"Expense") }
             }
@@ -284,5 +271,41 @@ struct VitalGoals: View {
                 Button("Add contribution") { selected = row; contribution = "" }
             }
         }
+    }
+}
+
+@MainActor enum VitalAlerts {
+    static var background:Bool {
+        UserDefaults.standard.bool(forKey:"vital.alerts") && UserDefaults.standard.bool(forKey:"vital.background")
+    }
+    static func key(_ expenses:[DailyRecord],weekly:Int,monthly:Int) -> String {
+        let cal = Calendar.current
+        var hits = [String]()
+        for (period,cap) in [(Calendar.Component.weekOfYear,weekly),(.month,monthly)] where cap > 0 {
+            guard let start = cal.dateInterval(of:period,for:.now)?.start else { continue }
+            let spent = expenses.lazy.filter { $0.created >= start && $0.created <= Date.now }.reduce(Decimal.zero) { $0 + Decimal($1.amount) }
+            if spent * 10 >= Decimal(cap) * 9 { hits.append("\(period)-\(DailyHabit.key(start))-\(cap)") }
+        }
+        return hits.joined(separator:"/")
+    }
+    private static var checking = false
+    static func check(_ container:ModelContainer) async throws {
+        let prefs = UserDefaults.standard
+        guard !checking, prefs.bool(forKey:"vital.alerts"), !Task.isCancelled else { return }
+        checking = true
+        defer { checking = false }
+        let db = ModelContext(container)
+        let start = Vital.start(32)
+        let query = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.category == "Expense" && $0.created >= start })
+        let value = key(try db.fetch(query),weekly:prefs.integer(forKey:"vital.week"),monthly:prefs.integer(forKey:"compass.monthlyBudgetCents"))
+        guard !value.isEmpty, prefs.string(forKey:"vital.warned") != value else { return }
+        let center = UNUserNotificationCenter.current()
+        let notice = UNMutableNotificationContent()
+        notice.title = "Compass"
+        notice.body = "Recorded spending has reached 90% of a budget. Review your spending plan."
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval:5,repeats:false)
+        try await center.add(UNNotificationRequest(identifier:"vital.budget",content:notice,trigger:trigger))
+        if prefs.bool(forKey:"vital.alerts") { prefs.set(value,forKey:"vital.warned") }
+        else { center.removePendingNotificationRequests(withIdentifiers:["vital.budget"]) }
     }
 }

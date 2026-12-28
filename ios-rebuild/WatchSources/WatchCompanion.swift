@@ -79,9 +79,9 @@ struct WatchCompanion: View {
         .alert("Ask iPhone to complete this task?", isPresented: Binding(
             get: { approval != nil }, set: { if !$0 { approval = nil } }
         ), presenting: approval) { task in
-            Button("Request review") { bridge.request(task) }
+            Button("Confirm completion") { bridge.request(task) }
             Button("Cancel", role: .cancel) {}
-        } message: { task in Text(task.title) }
+        } message: { task in Text(task.title + ". Preapproved tasks complete while Compass is unlocked. Others need review on iPhone.") }
     }
 
     @ViewBuilder private func briefing(_ now: Date) -> some View {

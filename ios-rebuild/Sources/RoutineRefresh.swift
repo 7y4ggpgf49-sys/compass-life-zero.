@@ -26,7 +26,7 @@ import UIKit
     static func schedule() {
         let scheduler = BGTaskScheduler.shared
         scheduler.cancel(taskRequestWithIdentifier: identifier)
-        guard routinesEnabled || CompassNativeVaultSync.shared.backgroundEnabled else { return }
+        guard routinesEnabled || FridayPulse.background || VitalAlerts.background || CompassNativeVaultSync.shared.backgroundEnabled else { return }
         let request = BGAppRefreshTaskRequest(identifier:identifier)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 900)
         do {
@@ -50,6 +50,8 @@ import UIKit
                 UserDefaults.standard.set("Check incomplete. Compass will retry when open.", forKey:status)
             }
         }
+        if !Task.isCancelled && FridayPulse.background { try? FridayPulse.process(container) }
+        if !Task.isCancelled && VitalAlerts.background { try? await VitalAlerts.check(container) }
         // Run independently of the pause-routines switch. Only explicitly
         // approved vault sync may use the backend during this refresh.
         await CompassNativeVaultSync.shared.backgroundRefresh(container)

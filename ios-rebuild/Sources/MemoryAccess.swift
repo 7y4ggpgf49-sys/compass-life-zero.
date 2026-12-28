@@ -111,7 +111,7 @@ struct LocalSemanticSearch: View {
         }
     }
 
-    nonisolated private static func rank(_ query:String,_ candidates:[(UUID,String)]) async -> ([UUID],Bool) {
+    nonisolated static func rank(_ query:String,_ candidates:[(UUID,String)]) async -> ([UUID],Bool) {
         let model = NLEmbedding.sentenceEmbedding(for:.english)
         let words = Set(query.lowercased().split { !$0.isLetter && !$0.isNumber })
         var hits: [(UUID,Double)] = []

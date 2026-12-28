@@ -760,7 +760,12 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         for key in requests {
             guard let stamp = authorized[key], let id = taskID(for:key),
                   let item = items.first(where:{ $0.id == id && !$0.isComplete && $0.updatedAt == stamp }) else { continue }
-            try TaskProgress.toggle(item,context:db)
+            do { try TaskProgress.toggle(item,context:db) }
+            catch {
+                authorized.removeValue(forKey:key)
+                lastMessage = "Review this task on iPhone. " + error.localizedDescription
+                continue
+            }
             resolve(key,openTasks:items.filter { !$0.isComplete }.count,goals:goals)
         }
     }

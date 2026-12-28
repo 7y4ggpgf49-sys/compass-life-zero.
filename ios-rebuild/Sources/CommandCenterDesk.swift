@@ -11,6 +11,7 @@ struct CommandCenterDesk: View {
     @Query(sort: \DailyRecord.created, order: .reverse) private var records: [DailyRecord]
     @Query(sort: \CompassBill.due) private var bills: [CompassBill]
     @AppStorage("friday.evening") private var automatic = false
+    @AppStorage("friday.backgroundReviews") private var duringRefresh = false
     @AppStorage("friday.monitor") private var monitor = false
     @State private var status = ""
     @State private var playback: Task<Void, Never>?
@@ -56,6 +57,10 @@ struct CommandCenterDesk: View {
                             } catch { status = error.localizedDescription }
                         }
                     }
+                }
+                if automatic || monitor {
+                    Toggle("Allow reviews during background refresh",isOn:$duringRefresh)
+                    Text("iOS decides when to run. Reviews can use your stored tasks, bills, goals and expenses when device protection allows.").font(.caption)
                 }
                 Text("Checks while unlocked for overdue tasks, upcoming bills, inactive goals and increased expenses. Notifications use generic text.").font(.caption)
                 Button(playback == nil ? "Read delivered Compass notifications aloud" : "Stop reading") {
@@ -106,6 +111,10 @@ struct CommandCenterDesk: View {
         return rows.joined(separator:"\n")
     }
 
+    static var background:Bool {
+        let prefs = UserDefaults.standard
+        return prefs.bool(forKey:"friday.backgroundReviews") && (prefs.bool(forKey:"friday.monitor") || prefs.bool(forKey:"friday.evening"))
+    }
     static func process(_ container:ModelContainer) throws {
         let prefs = UserDefaults.standard
         let date = DailyHabit.key(.now)

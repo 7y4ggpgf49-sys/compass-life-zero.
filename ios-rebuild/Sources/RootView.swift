@@ -139,6 +139,8 @@ private struct NativeCompassTabView: View {
                     #endif
                     try CompassRoutine.process(db.container); try ReviewJournal.prepare(db.container); try ScheduledMissions.process(db.container); routineError = "" }
                 catch { routineError = "Routines will retry. " + error.localizedDescription }
+                do { try await VitalAlerts.check(db.container) }
+                catch { routineError = "Budget alert check will retry. " + error.localizedDescription }
                 do { try await Task.sleep(for:.seconds(60)) } catch { return }
             }
         }
