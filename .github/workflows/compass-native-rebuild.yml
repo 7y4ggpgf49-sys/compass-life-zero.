@@ -35,6 +35,7 @@ jobs:
           set -euo pipefail
           cd ios-rebuild
           python3 Tests/web_parity.py --check
+          bash Tests/alerts.sh
           for dir in Sources WatchSources WidgetSources WristWidget; do
             swiftc -frontend -parse "$dir"/*.swift
           done

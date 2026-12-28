@@ -1,0 +1,105 @@
+import Foundation
+
+enum AlertKind:String,Codable,CaseIterable,Identifiable {
+    case reminder, focus, task, overdue, bill, finance, calendar, morning, evening, location, test
+    var id:String { rawValue }
+    var label:String {
+        switch self {
+        case .reminder: return "Reminders"
+        case .focus: return "Focus sessions"
+        case .task: return "Task deadlines"
+        case .overdue: return "Overdue tasks"
+        case .bill: return "Bills"
+        case .finance: return "Spending"
+        case .calendar: return "Calendar"
+        case .morning: return "Morning briefing"
+        case .evening: return "Evening briefing"
+        case .location: return "Location"
+        case .test: return "Test"
+        }
+    }
+}
+enum AlertRepeat:String,Codable,CaseIterable { case once, daily, weekly }
+struct AlertPlan:Identifiable,Codable,Equatable {
+    let id:String
+    let title:String
+    var date:Date
+    let kind:AlertKind
+    var repeatRule:AlertRepeat = .once
+    var original:String? = nil
+}
+struct AlertReceipt:Identifiable,Codable {
+    let id:String
+    let plan:AlertPlan
+    let date:Date
+    var read:Bool
+    var action:String
+}
+struct AlertPreferences:Codable {
+    var enabled:Set<AlertKind> = [.reminder,.focus,.location,.test]
+    var quiet = false
+    var start = 22*60
+    var end = 7*60
+    var sound = true
+    var haptics = true
+    var previews = false
+    var snooze = 10
+    var badge = false
+}
+struct AlertRegion:Identifiable,Codable {
+    let id:String
+    let title:String
+    let latitude,longitude,radius:Double
+    let arrival,recurring:Bool
+    var registered = false
+}
+struct AlertArchive:Codable {
+    var places:[AlertRegion] = []
+    var reminders:[AlertPlan] = []
+    var history:[AlertReceipt] = []
+    var approvals:[String] = []
+    var prefs = AlertPreferences()
+    var ignored:[String:Date] = [:]
+    mutating func record(_ plan:AlertPlan, delivered:Date, action:String = "") {
+        let key = plan.id + "/" + String(Int(delivered.timeIntervalSince1970))
+        if let i = history.firstIndex(where:{ $0.id == key }) {
+            if !action.isEmpty { history[i].read = true; history[i].action = action }
+        } else {
+            history.insert(AlertReceipt(id:key,plan:plan,date:delivered,read:!action.isEmpty,action:action),at:0)
+        }
+        history.sort { $0.date > $1.date }
+        history = Array(history.prefix(150))
+    }
+}
+enum AlertPolicy {
+    static func authorized(_ status:Int) -> Bool { [2,3,4].contains(status) }
+    static func adjusted(_ date:Date,_ prefs:AlertPreferences,calendar:Calendar = .current) -> Date {
+        guard prefs.quiet, prefs.start != prefs.end else { return date }
+        let minute = calendar.component(.hour,from:date)*60 + calendar.component(.minute,from:date)
+        let within = prefs.start < prefs.end ? minute >= prefs.start && minute < prefs.end : minute >= prefs.start || minute < prefs.end
+        guard within else { return date }
+        return calendar.nextDate(after:date,matching:DateComponents(hour:prefs.end/60,minute:prefs.end%60,second:0),matchingPolicy:.nextTime) ?? date
+    }
+    static func plans(_ entries:[AlertPlan],archive:AlertArchive,now:Date,capacity:Int,calendar:Calendar = .current) -> [AlertPlan] {
+        guard capacity > 0 else { return [] }
+        var result = [String:AlertPlan]()
+        for entry in entries where archive.prefs.enabled.contains(entry.kind) {
+            var date = entry.date
+            let step = entry.repeatRule == .weekly ? 7 : 1
+            if entry.repeatRule != .once && date < now {
+                let age = calendar.dateComponents([.day],from:date,to:now).day ?? 0
+                date = calendar.date(byAdding:.day,value:max(0,age/step-1)*step,to:date) ?? date
+            }
+            for _ in 0..<(entry.repeatRule == .once ? 1 : min(68,capacity+4)) {
+                let due = adjusted(date,archive.prefs,calendar:calendar)
+                let key = entry.repeatRule == .once ? entry.id : entry.id + "." + String(Int(date.timeIntervalSince1970))
+                if due > now, archive.ignored[key] == nil {
+                    result[key] = AlertPlan(id:key,title:entry.title,date:due,kind:entry.kind,original:entry.original ?? entry.id)
+                }
+                guard entry.repeatRule != .once, let next = calendar.date(byAdding:.day,value:step,to:date) else { break }
+                date = next
+            }
+        }
+        return Array(result.values.sorted { $0.date == $1.date ? $0.id < $1.id : $0.date < $1.date }.prefix(capacity))
+    }
+}

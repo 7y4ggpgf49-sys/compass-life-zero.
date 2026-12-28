@@ -105,6 +105,7 @@ struct RootView: View {
 }
 
 private struct NativeCompassTabView: View {
+    @ObservedObject private var alerts = AlertHub.shared
     @EnvironmentObject private var wrist:CompassWatchBridge
     let onLock: () -> Void
 
@@ -125,6 +126,11 @@ private struct NativeCompassTabView: View {
             SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
         }
         .tint(Atlas.gold)
+        .sheet(isPresented:$alerts.openDashboard) {
+            NavigationStack {
+                NativeAlerts().toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { alerts.openDashboard = false } } }
+            }
+        }
         .animation(reduce || !motion ? nil : .easeOut(duration:0.22),value:tab)
         .onChange(of:shortcut,initial:true) { _, value in
             if (0...4).contains(value) { tab = value; shortcut = -1 }
@@ -132,6 +138,7 @@ private struct NativeCompassTabView: View {
         .task(id:phase) {
             guard phase == .active else { return }
             while !Task.isCancelled {
+                await alerts.refresh()
                 RecoveryRotation.check(db.container)
                 do {
                     #if !PERSONAL_BUILD
@@ -192,6 +199,7 @@ private struct HomeScreen: View {
                         NavigationLink { CompassShowcase() } label: {
                             Label("Day in focus",systemImage:"circle.hexagongrid").font(.headline)
                         }
+                        NavigationLink { NativeAlerts() } label: { Label("Focus and alerts",systemImage:"bell.badge") }
                         quickLinks
                     }
                     if totals {
@@ -332,6 +340,7 @@ private struct PlannerScreen: View {
                     Text("Overdue").tag(3)
                 }.pickerStyle(.menu)
                 }
+                NavigationLink("Focus and alerts") { NativeAlerts() }
                 NavigationLink("Week and month planner") { MonthPlan() }
                 NavigationLink("Plan around calendar events") { AdaptivePlanner() }
                 NavigationLink("Apple Calendar") { NativeCalendarScreen() }
@@ -553,6 +562,7 @@ private struct SettingsScreen: View {
                     NativeSettingsLinks()
                 }
                 Section("App") {
+                    NavigationLink("Focus and alerts") { NativeAlerts() }
                     Toggle("Dashboard motion",isOn:$motion).disabled(reduce)
                     if reduce { Text("Reduce Motion is enabled in iOS. Dashboard animations are paused.").font(.footnote) }
                     LabeledContent("Version", value: version)

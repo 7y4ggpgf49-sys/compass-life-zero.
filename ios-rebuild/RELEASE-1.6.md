@@ -1,6 +1,12 @@
-# Compass native 1.6 · Build 9
+# Compass native 1.6 · Build 10
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
+
+## Focus and alerts
+
+Home, Planner, More, Settings, Bills and Spending lead to the native dashboard. Personal requires no new signing capability. Grant notifications, enable the desired sources, check Lock Screen permissions and schedule a test. Alert text defaults to a generic message. Review pending completions after unlocking. Alert settings and schedules are local to this phone. Existing alerts keep their original delivery rules.
+
+Try “Start a 15 minute focus timer”, “Start a Pomodoro” and “Set a local reminder to stretch in 30 minutes” with Friday. Confirm each action. Compare pause and resume across a restart and check session history. Test denied permissions, Settings recovery, notification actions and recurring reminders through a quiet period. Check location entry and exit on a real device. Calendar alerts cover timed events. The nearest notifications are scheduled within the shared iOS limit of 64. Reopen periodically for refreshed source snapshots and rolling repeats. Background refresh is opportunistic. Notification history reflects deliveries the app can observe. Quiet hours delay timed dashboard alerts and silence location sounds. System Focus, sounds and previews remain under iOS control.
 
 ## Choose the package
 

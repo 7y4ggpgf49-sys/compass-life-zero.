@@ -57,6 +57,7 @@ struct MonthlyBudget: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
+            NavigationLink("Manage spending alerts") { NativeAlerts() }
             Section("Monthly spending limit • this device") {
                 LabeledContent("Each month", value: limit > 0 ? usd(limit) : "No limit")
                 TextField("New limit in USD", text: $input).keyboardType(.decimalPad)
@@ -101,6 +102,9 @@ struct MonthlyBudget: View {
         }
         .scrollContentBackground(.hidden).background(Color.black).tint(dashboardGold)
         .navigationTitle("Monthly budget")
+        .onChange(of:limit) { _,_ in
+            if AlertHub.shared.isEnabled(.finance) { Task { await AlertHub.shared.refresh() } }
+        }
         .onAppear { now = Date() }
         .onChange(of: phase) { _, current in if current == .active { now = Date() } }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in now = Date() }

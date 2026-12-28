@@ -560,17 +560,14 @@ final class CompassNotifications: ObservableObject {
     }
 
     func schedule(title: String, at date: Date, frequency: String) async throws {
-        guard authorized else { throw NSError(domain: "Compass", code: 10, userInfo: [NSLocalizedDescriptionKey: "Enable notifications first."]) }
-        guard frequency != "Once" || date > .now else { throw NSError(domain: "Compass", code: 11, userInfo: [NSLocalizedDescriptionKey: "Choose a future time."]) }
-        let content = UNMutableNotificationContent()
-        content.title = "Compass"
-        content.body = title
-        content.sound = .default
-        let fields: Set<Calendar.Component> = frequency == "Daily" ? [.hour,.minute] : frequency == "Weekly" ? [.weekday,.hour,.minute] : [.year,.month,.day,.hour,.minute,.second]
-        let components = Calendar.current.dateComponents(fields,from:date)
-        let trigger = UNCalendarNotificationTrigger(dateMatching: components,repeats:frequency != "Once")
-        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: trigger)
-        try await UNUserNotificationCenter.current().add(request)
+        let repeatRule:AlertRepeat = frequency == "Daily" ? .daily : frequency == "Weekly" ? .weekly : .once
+        var when = date
+        if repeatRule != .once {
+            let fields:Set<Calendar.Component> = repeatRule == .daily ? [.hour,.minute] : [.weekday,.hour,.minute]
+            let match = Calendar.current.dateComponents(fields,from:date)
+            when = Calendar.current.nextDate(after:.now,matching:match,matchingPolicy:.nextTime) ?? date
+        }
+        try await AlertHub.shared.remind(title:title,date:when,repeatRule:repeatRule)
     }
 }
 

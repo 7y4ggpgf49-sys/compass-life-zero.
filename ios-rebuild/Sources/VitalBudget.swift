@@ -45,6 +45,7 @@ struct VitalBudget: View {
                     if !weekly.isEmpty { week = w }
                     if !monthly.isEmpty { month = m }
                     weekly = ""; monthly = ""; status = "Updated."
+                    if AlertHub.shared.isEnabled(.finance) { Task { await AlertHub.shared.refresh() } }
                 }.disabled(weekly.isEmpty && monthly.isEmpty)
                 Text("Blank leaves a limit unchanged. Enter 0 to disable it.").font(.caption)
                 Button(alerts ? "Turn off budget alerts" : "Enable 90% spending alerts") {

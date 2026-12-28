@@ -49,6 +49,28 @@ struct AssistantScreen: View {
     @State private var allowOnlineSpeech = false
     @FocusState private var composerFocused: Bool
     @StateObject private var actions = FridayActions()
+    @State private var alertProposal: FridayAlertProposal?
+    private var awaitingConfirmation: Bool { actions.waiting || alertProposal != nil }
+
+    private func cancelProposals() {
+        alertProposal = nil
+        actions.cancel()
+    }
+
+    @MainActor private func localReply(_ question: String) async throws -> String? {
+        if let proposal = alertProposal {
+            alertProposal = nil
+            guard voicePhase == .active, assistantVisible else { throw CancellationError() }
+            return try await proposal.answer(question)
+        }
+        if let command = FridayAlertCommand.parse(question) {
+            actions.cancel()
+            if case .clarify = command { return command.preview }
+            alertProposal = FridayAlertProposal(command:command)
+            return command.preview
+        }
+        return try await actions.respond(question,context:db,calendar:calendar,backend:localOnly ? nil : backend)
+    }
     @State private var draft = ""
     @State private var lines: [ChatLine] = []
     @State private var working = false
@@ -143,7 +165,7 @@ struct AssistantScreen: View {
                         }
                     }.font(.caption)
                 }
-                if actions.waiting && !working && voiceSession == nil {
+                if awaitingConfirmation && !working && voiceSession == nil {
                     HStack {
                         Button("Confirm") { messageJob = Task { await send("Confirm") } }.buttonStyle(.borderedProminent).foregroundStyle(.black)
                         Button("Cancel") { messageJob = Task { await send("Cancel") } }.buttonStyle(.bordered)
@@ -194,7 +216,7 @@ struct AssistantScreen: View {
                 assistantVisible = true
                 configured = backend.isConfigured
                 processShortcut()
-                if autoListen && voicePhase == .active && voiceSession == nil && !working && !actions.waiting
+                if autoListen && voicePhase == .active && voiceSession == nil && !working && !awaitingConfirmation
                     && !preferencesOpen && !contextReview && !recallPicker && draft.isEmpty {
                     voiceSession = Task { await dictate() }
                 }
@@ -241,7 +263,7 @@ struct AssistantScreen: View {
                     Button("Draft an example action sequence") {
                         draft = "Run actions log 8 ounces of water then add task Stretch then prioritize task Stretch"
                         composerFocused = true
-                    }.disabled(!draft.isEmpty || actions.waiting || working || voiceSession != nil)
+                    }.disabled(!draft.isEmpty || awaitingConfirmation || working || voiceSession != nil)
                     Button("Recall from saved chats") { composerFocused = false; recallPicker = true }
                         .disabled(localOnly || working || voiceSession != nil)
                     NavigationLink("Saved chats") { ConversationArchive() }
@@ -386,6 +408,7 @@ struct AssistantScreen: View {
                 Section {
                     Toggle("Listen for one confirmation after Siri proposals",isOn:$spokenConfirmation).disabled(reviewDictation)
                     Text("Friday can listen on device after unlocking unless dictation review is on. Siri confirms water directly before it is logged. For tasks, include a due time or review the one-hour default. Read-only requests speak results aloud.").font(.caption)
+                    Text("Try “Start a 15 minute timer”, “Start a Pomodoro”, or “Set a local reminder to stretch every day at 4 PM”. Review the details, then say confirm or cancel. A plain “Remind me” request uses Apple Reminders.").font(.caption)
                     Text("Try Siri with “Run actions in Compass”, then “Log 8 ounces of water then add task Stretch then prioritize task Stretch”. Use 2–20 actions. You can also ask to check in for a habit, prioritize a task or log water in Compass.").font(.caption)
                     Toggle("Review dictation before sending", isOn: $reviewDictation)
                     Picker("End speech after silence",selection:$silence) {
@@ -487,7 +510,7 @@ struct AssistantScreen: View {
     private func resetConversation() {
         failedPrompt = nil
         responseStatus = ""
-        actions.cancel()
+        cancelProposals()
         recall = ""
         lines.removeAll()
         deviceHistory = []
@@ -530,7 +553,7 @@ struct AssistantScreen: View {
         if !speakResponse { draft = "" }
         errorMessage = nil
         do {
-            if let answer = try await actions.respond(question,context:db,calendar:calendar,backend:localOnly ? nil : backend) {
+            if let answer = try await localReply(question) {
                 lines.append(ChatLine(local:true,role:"user",text:question))
                 lines.append(ChatLine(local:true,role:"assistant",text:answer))
                 if speakResponse {
@@ -540,7 +563,7 @@ struct AssistantScreen: View {
                 return
             }
         } catch {
-            guard !Task.isCancelled else { actions.cancel(); return }
+            guard !Task.isCancelled else { cancelProposals(); return }
             let failure = "Couldn’t complete the action. " + error.localizedDescription
             lines.append(ChatLine(local:true,role:"assistant",text:failure))
             if speakResponse { try? await voice.speak(failure) }
@@ -676,7 +699,7 @@ struct AssistantScreen: View {
             errorMessage = "Finish the current conversation and ask Siri again."
             return
         }
-        actions.cancel()
+        cancelProposals()
         errorMessage = nil
         composerFocused = false
         do {
@@ -729,7 +752,7 @@ struct AssistantScreen: View {
                 defer { voiceSession = nil }
                 do {
                     try await voice.speak(result)
-                    guard spokenConfirmation, !reviewDictation, actions.waiting, voicePhase == .active else { return }
+                    guard spokenConfirmation, !reviewDictation, awaitingConfirmation, voicePhase == .active else { return }
                     try Task.checkCancellation()
                     let words = try await voice.listenOnce(localOnly:true,allowRecovery:false)
                     try Task.checkCancellation()
@@ -752,7 +775,7 @@ struct AssistantScreen: View {
     }
 
     private func stopVoice() {
-        actions.cancel()
+        cancelProposals()
         voiceSession?.cancel()
         voice.stop()
     }
@@ -768,19 +791,19 @@ struct AssistantScreen: View {
             repeat {
                 try Task.checkCancellation()
                 guard voicePhase == .active else { return }
-                let transcript = try await voice.listenOnce(localOnly: localOnly || !allowOnlineSpeech, allowRecovery: !actions.waiting)
+                let transcript = try await voice.listenOnce(localOnly: alertProposal != nil || localOnly || !allowOnlineSpeech, allowRecovery: !awaitingConfirmation)
                 try Task.checkCancellation()
                 guard voicePhase == .active else { return }
                 let command = wakeWord ? transcript.replacingOccurrences(of: #"(?i)^(?:hey[ ,]+)?friday\b[ ,.!?]*"#, with: "", options: .regularExpression) : transcript
                 let control = SpokenAction.normalized(command).lowercased()
-                if ["go to sleep", "stop listening", "end conversation", "stop compass", "end voice session"].contains(control) { actions.cancel(); return }
-                if wakeWord && !actions.waiting && command == transcript {
+                if ["go to sleep", "stop listening", "end conversation", "stop compass", "end voice session"].contains(control) { cancelProposals(); return }
+                if wakeWord && !awaitingConfirmation && command == transcript {
                     errorMessage = "Start your request with Friday."
                     return
                 }
                 if command.isEmpty && !handsFree { errorMessage = "Say Friday followed by your request."; return }
-                if voice.needsReview && actions.waiting {
-                    actions.cancel()
+                if voice.needsReview && awaitingConfirmation {
+                    cancelProposals()
                     errorMessage = "Speech did not finalize. The pending action was cancelled."
                     return
                 }
@@ -797,10 +820,10 @@ struct AssistantScreen: View {
                     try await voice.speak("Voice speed adjusted.")
                 } else if ["turn off hands free", "turn off hands-free"].contains(control) {
                     handsFree = false
-                    actions.cancel()
+                    cancelProposals()
                     return
                 } else if !command.isEmpty { await send(command, speakResponse: true) }
-            } while (handsFree || actions.waiting) && errorMessage == nil
+            } while (handsFree || awaitingConfirmation) && errorMessage == nil
         } catch is CancellationError {
             return
         } catch {
@@ -832,6 +855,7 @@ struct NativeCalendarScreen: View {
                 Text(calendar.message).font(.caption).foregroundStyle(NativeFeatureStyle.muted)
                 Button("Allow access and refresh") { Task { await calendar.requestAndLoad() } }
             }
+            NavigationLink("Timers and Compass alerts") { NativeAlerts() }
             Section("New Apple Calendar event") {
                 TextField("Title", text:$title)
                 DatePicker("Start",selection:$start)
@@ -880,12 +904,13 @@ struct NativeReminderScreen: View {
     @State private var frequency = "Once"
     @State private var pending: [UNNotificationRequest] = []
     private func reload() async {
-        pending = await UNUserNotificationCenter.current().pendingNotificationRequests().filter { $0.content.title == "Compass" }
+        pending = await UNUserNotificationCenter.current().pendingNotificationRequests().filter { $0.content.title == "Compass" && !$0.identifier.hasPrefix(AlertHub.prefix) }
     }
     @State private var result = ""
 
     var body: some View {
         Form {
+            NavigationLink("Timers and Compass alerts") { NativeAlerts() }
             Section("Permission") {
                 Text(notifications.message).font(.caption)
                 Link("Manage or disable alerts in Settings", destination: URL(string:UIApplication.openNotificationSettingsURLString)!)
@@ -913,7 +938,8 @@ struct NativeReminderScreen: View {
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             AppleRemindersSection()
-            Section("Scheduled on this iPhone") {
+            NavigationLink("Manage Compass schedules") { AlertSchedule() }
+            Section("Earlier alerts on this iPhone") {
                 ForEach(pending,id: \.identifier) { item in
                     VStack(alignment: .leading) {
                         Text(item.content.body)
@@ -977,6 +1003,7 @@ struct NativeFinanceScreen: View {
     var body: some View {
         List {
             Section("On this device") {
+                NavigationLink("Timers and bill alerts") { NativeAlerts() }
                 NavigationLink("Monthly budget") { MonthlyBudget() }
                 NavigationLink("Category limits and net worth") { MoneyHistory() }
                 NavigationLink("Income, debt and recurring expenses") { FinanceReview() }

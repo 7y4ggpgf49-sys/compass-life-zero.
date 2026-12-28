@@ -33,6 +33,7 @@ jobs:
         run: |
           brew install xcodegen
           cd ios-rebuild
+          bash Tests/alerts.sh
           xcodegen generate --spec personal.yml
       - name: Compile native arm64 device application
         run: |
@@ -89,3 +90,9 @@ jobs:
             WEB-ACTION-MAP.md
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          path: Compass-Personal.ipa
+          archive: false
+          retention-days: 14
+          if-no-files-found: error

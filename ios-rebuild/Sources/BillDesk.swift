@@ -62,6 +62,7 @@ struct BillDesk: View {
                 Text("Recording a payment never transfers money. Recurring bills advance one period when marked paid.")
                     .font(.footnote)
                 if !message.isEmpty { Text(message).foregroundStyle(.red) }
+                NavigationLink("Manage bill alerts") { NativeAlerts() }
                 Button("Add a bill") { adding = true }
             }
             ForEach(open) { bill in

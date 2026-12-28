@@ -59,7 +59,7 @@ private struct WorkspaceEntry: Identifiable {
         result.append(WorkspaceEntry(id:50,title:"Friday command center",icon:"sparkles",group:"Research & AI",terms:"decision time audit planning memory specialist"))
         result.append(WorkspaceEntry(id:51,title:"Life projects",icon:"suitcase",group:"Planning",terms:"people travel housing relationships career research vehicle creative"))
         result.append(WorkspaceEntry(id:52,title:"Money and wellness",icon:"heart.text.square",group:"Wellness",terms:"budget meal training 365 habits mood"))
-        result.append(WorkspaceEntry(id:53,title:"Apple alerts",icon:"bell",group:"Connect",terms:"push live activity timer"))
+        result.append(WorkspaceEntry(id:53,title:"Focus and alerts",icon:"bell",group:"Planning",terms:"push live activity timer pomodoro quiet notifications reminders"))
         result.append(WorkspaceEntry(id:54,title:"Day in focus",icon:"circle.hexagongrid",group:"Planning",terms:"tour timeline biometric studio"))
         return result
     }

@@ -1,6 +1,13 @@
 workflows:
   compass-personal:
     name: Compass iPhone - unsigned IPA and ZIP
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: compass-1-6-native
+          include: true
+          source: true
     instance_type: mac_mini_m2
     max_build_duration: 30
     environment:
@@ -11,6 +18,7 @@ workflows:
         script: |
           set -euo pipefail
           cd ios-rebuild
+          bash Tests/alerts.sh
           checks=$(mktemp -d)
           xcrun swiftc Sources/LocalIntent.swift Sources/SpokenAction.swift Sources/VoiceJournal.swift Sources/TaskDependencies.swift Sources/RoutinePolicy.swift Sources/LedgerCSV.swift Sources/BudgetMonth.swift Tests/main.swift -o "$checks/commands"
           "$checks/commands"

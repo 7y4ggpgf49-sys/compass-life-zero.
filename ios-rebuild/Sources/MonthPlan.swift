@@ -63,6 +63,7 @@ struct MonthPlan: View {
                 calendarGrid
                 Button("Today") { focus = Date() }
             }
+            NavigationLink("Task and event alerts") { NativeAlerts() }
             settings
             selectedDay
             if !search.isEmpty { matchingDays }
