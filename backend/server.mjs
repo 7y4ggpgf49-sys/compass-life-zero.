@@ -95,8 +95,13 @@ async function syncCredit(){if(!credit)throw err("Authorized credit feed not con
 function pushHost(h){return h==="fcm.googleapis.com"||h==="web.push.apple.com"||h.endsWith(".push.apple.com")||h==="updates.push.services.mozilla.com"||h.endsWith(".notify.windows.com")}
 function validSub(s){try{const u=new URL(s.endpoint);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&pushHost(u.hostname)&&typeof s.keys?.p256dh==="string"&&s.keys.p256dh.length<200&&typeof s.keys?.auth==="string"&&s.keys.auth.length<100}catch{return false}}
 function dueOK(d,now=Date.now()){const t=Date.parse(d);return Number.isFinite(t)&&t>now&&t<=now+31*86400000}
-async function dispatch(){return mutate(async s=>{for(const j of s.jobs.filter(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()).slice(0,10)){const a=s.subs.find(a=>a.id===j.sub);if(!a){j.status="cancelled";continue}
- if(a.apple?!apnsReady(E):!push)continue;
+function readyToDeliver(s,j){
+ if(j.status!=="queued"||Date.parse(j.due)>Date.now())return false;
+ const device=s.subs.find(a=>a.id===j.sub);
+ return !device||(device.apple?apnsReady(E):push);
+}
+async function dispatch(){return mutate(async s=>{for(const j of s.jobs.filter(j=>readyToDeliver(s,j)).slice(0,10)){const a=s.subs.find(a=>a.id===j.sub);if(!a){j.status="cancelled";continue}
+
  try{if(a.apple)await sendApple(E,a.apple);else await webpush.sendNotification(a.value,JSON.stringify({title:"Compass",body:"A scheduled Compass reminder is ready."}),{TTL:3600,timeout:10000});j.status="sent"}catch(e){j.attempts++;if([404,410].includes(e.statusCode)){s.subs=s.subs.filter(x=>x.id!==a.id);j.status="expired"}else if(j.attempts>=3)j.status="failed";else j.due=new Date(Date.now()+60000*j.attempts).toISOString()}}s.jobs=s.jobs.filter(j=>j.status==="queued"||Date.parse(j.due)>Date.now()-7*86400000).slice(-200)})}
 const tickets=new Map(),metrics=createMetrics();
 const schedulerEnabled=flag("ENABLE_BACKGROUND_RESEARCH")&&world.publicResearch;
@@ -327,7 +332,7 @@ server.requestTimeout=60000;server.headersTimeout=15000;server.listen(Number(E.P
 let busy=false;setInterval(async()=>{if(busy)return;busy=true;try{
  if(schedulerEnabled)await runResearchJob();
  if(agentJobsEnabled)await runAgentJob();
- if((push||apnsReady(E))&&state.jobs.some(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()))await dispatch();
+ if(state.jobs.some(j=>readyToDeliver(state,j)))await dispatch();
  if(bank&&flag("ENABLE_BANK_AUTO_SYNC")&&state.items.length&&Date.now()-Date.parse(state.bankLast||"1970-01-01")>3600000)await syncBank();
  if(credit&&flag("ENABLE_CREDIT_AUTO_SYNC")&&Date.now()-Date.parse(state.creditLast||"1970-01-01")>86400000)await syncCredit();
  }catch{console.warn("Scheduled provider operation failed")}finally{busy=false}},60000);

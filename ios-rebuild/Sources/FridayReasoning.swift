@@ -114,7 +114,11 @@ struct FridayDecisionDesk: View {
 struct FridayMemoryDesk: View {
     @Environment(\.modelContext) private var db
     @Query(sort:\CompassMemory.updatedAt,order:.reverse) private var notes:[CompassMemory]
-    @Query(filter:#Predicate<DailyRecord> { $0.category == "Memory revision" || $0.category == "Chat archive" || $0.category == "Decision lesson" },sort:\DailyRecord.created,order:.reverse) private var history:[DailyRecord]
+    @Query(sort:\DailyRecord.created,order:.reverse) private var savedRows:[DailyRecord]
+    private var history:[DailyRecord] {
+        let categories:Set<String> = ["Memory revision", "Chat archive", "Decision lesson"]
+        return savedRows.filter { categories.contains($0.category) }
+    }
     @State private var name = ""
     @State private var relation = ""
     @State private var detail = ""
