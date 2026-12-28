@@ -16,6 +16,8 @@ struct PermissionDesk: View {
     @State private var reminders = ""
     @State private var authentication = false
     @State private var offline = false
+    @State private var backupResult = ""
+    @State private var testing = false
     @State private var irish = false
     @Environment(\.openURL) private var open
     var body: some View {
@@ -44,6 +46,8 @@ struct PermissionDesk: View {
                 ShareLink("Export technical readiness report",item:report)
                 Button("Check backend now") { Task { await backend.refreshStatus() } }.disabled(!backend.isConfigured)
                 Text(backend.connectionMessage)
+                Button("Send test greeting to free backup") { Task { await testBackup() } }.disabled(testing || backend.status?.freeBackup != true)
+                Text(backupResult)
                 Text("Capability checks do not verify a recording, cloud backup or model reply.").font(.caption)
             }
         }.navigationTitle("Permissions")
@@ -69,6 +73,15 @@ struct PermissionDesk: View {
         }
     }
 
+    private func testBackup() async {
+        guard !testing else { return }
+        testing = true
+        defer { testing = false }
+        do {
+            let reply: CompassChatReply = try await backend.post("/chat/backup",body:["question":"Reply hello.","confirm":"SEND QUESTION TO FREE BACKUP"])
+            backupResult = "Provider reply • " + String(reply.answer.prefix(160))
+        } catch { backupResult = error.localizedDescription }
+    }
     private var report: String {
         let version = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "?"
         return """

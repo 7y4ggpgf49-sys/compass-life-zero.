@@ -119,6 +119,7 @@ struct SpecialistDesk: View {
                         }
                         Text(verbatim: row.note).textSelection(.enabled)
                         ShareLink(item: row.note)
+                        NavigationLink("Create follow-up task") { FollowUpEditor(seed:String(row.note.prefix(90))) }
                         Button("Delete report", role: .destructive) {
                             db.delete(row)
                             do {

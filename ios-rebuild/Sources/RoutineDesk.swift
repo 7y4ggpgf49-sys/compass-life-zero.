@@ -9,6 +9,7 @@ import SwiftUI
     var interval: Int
     var paused: Bool
     var history: [Date]
+    var manualOnly: Bool?
     var policyData: Data?
     var requiredTaskID: UUID?
     var requiredLogCategory: String?
@@ -29,7 +30,7 @@ import SwiftUI
         history = []
     }
 
-    @MainActor static func process(_ container: ModelContainer, now: Date = .now) throws {
+    @MainActor static func process(_ container: ModelContainer, now: Date = .now, approved: UUID? = nil) throws {
         let db = ModelContext(container)
         db.autosaveEnabled = false
         let due = try db.fetch(FetchDescriptor<CompassRoutine>(predicate: #Predicate { !$0.paused && $0.next <= now }))
@@ -48,6 +49,8 @@ import SwiftUI
         // Leave next and history untouched on a failed prerequisite so the
         // next foreground check can run the same occurrence.
         for routine in due where routine.canRun(completed: completed, categories: categories) {
+            if let approved { guard routine.id == approved else { continue } }
+            else if routine.manualOnly == true || UserDefaults.standard.bool(forKey:"compass.pauseRoutines") { continue }
             var policy = try RoutinePolicy.read(routine.policyData)
             guard try RoutineCheck.waiting(routine,policy:policy,db:db,now:now,completed:completed) == nil else { continue }
             policy.previous = []
@@ -84,6 +87,7 @@ struct RoutineDesk: View {
     @State private var next = Date()
     @State private var interval = 1
     @State private var startPaused = false
+    @AppStorage("compass.pauseRoutines") private var pauseAll = false
     @State private var confirm = false
     @State private var message = ""
     private var items: [String] {
@@ -98,6 +102,7 @@ struct RoutineDesk: View {
     var body: some View {
         Form {
             Section("Create an ordered task list") {
+                Toggle("Pause all automatic runs",isOn:$pauseAll)
                 Menu("Use a template") {
                     Button("Morning") { title = "Morning"; steps = "Review today’s events\nChoose one priority\nBlock focus time" }
                     Button("Weekly review") { title = "Weekly review"; interval = 7; steps = "Review open tasks\nCheck upcoming bills\nPlan next week" }
@@ -106,6 +111,11 @@ struct RoutineDesk: View {
                 TextField("Routine name",text:$title)
                 TextField("One task per line",text:$steps,axis:.vertical).lineLimit(3...10)
                 DatePicker("Start",selection:$next)
+                Menu("Assign routine period") {
+                    ForEach([8,12,18,21],id:\.self) { hour in
+                        Button("\(hour):00") { next = Calendar.current.date(bySettingHour:hour,minute:0,second:0,of:next) ?? next }
+                    }
+                }
                 Picker("Repeat",selection:$interval) {
                     Text("Once").tag(0)
                     Text("Daily").tag(1)
@@ -131,6 +141,7 @@ struct RoutineDesk: View {
                         let logged = records.contains { $0.category == category && $0.created <= Date() && Calendar.current.isDateInToday($0.created) }
                         Label("Today • " + category, systemImage: logged ? "checkmark.circle" : "circle")
                     }
+                    NavigationLink("Preview dates, run or repair") { RoutineReview(routine:routine) }
                     NavigationLink("Run rules and conditions") { RoutineRules(routine:routine) }
                     Button("Change requirements") { editing = routine }
                     DisclosureGroup("Recent runs · \(routine.history.count)") {

@@ -31,6 +31,7 @@ struct RemoteMission: View {
     @EnvironmentObject private var backend: CompassBackend
     @Environment(\.modelContext) private var db
     @Environment(\.scenePhase) private var phase
+    @State private var paused = false
     @State private var objective = ""
     @State private var context = ""
     @State private var handoff = ""
@@ -73,13 +74,14 @@ struct RemoteMission: View {
                     }
                 }
             }
+            Button(paused ? "Resume mission" : "Pause mission") { if !paused { cancel() }; paused.toggle() }
             if !status.isEmpty { Text(verbatim: status).font(.callout) }
             if !unsaved.isEmpty {
                 Section("Output not saved") {
                     Text(verbatim: unsaved).textSelection(.enabled)
                     Button("Retry local save only") { save(unsaved) }
                 }
-            } else if let role = step {
+            } else if paused { Text("Paused. Stay here to keep the current handoff.") } else if let role = step {
                 if work == nil {
                     editor
                     approval(role)

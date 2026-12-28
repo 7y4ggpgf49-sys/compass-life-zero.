@@ -56,6 +56,7 @@ struct AssistantScreen: View {
     @State private var messageJob: Task<Void,Never>?
     private var approvedNotes: [CompassMemory] { MemoryAllowance.selected(grantData,notes:memories) }
     @State private var shareHistory = true
+    @AppStorage("compass.assistant.style") private var responseStyle = "Default"
     @State private var specialist = "General"
     @State private var failedPrompt: String?
     @State private var responseStatus = ""
@@ -297,6 +298,9 @@ struct AssistantScreen: View {
             Form {
                 Section {
                     Toggle("Local commands only", isOn: $forceLocal).disabled(!configured)
+                    Picker("Response preference",selection:$responseStyle) {
+                        ForEach(["Default","Concise","Analytical","Supportive"],id:\.self) { Text($0) }
+                    }
                     NavigationLink("Choose AI memories (\(approvedNotes.count))") { MemoryAccess() }
                     Toggle("Include selected memories in next AI chat", isOn: $includeMemory).disabled(localOnly || approvedNotes.isEmpty)
                     Toggle("Automatically save new messages on this device",isOn:$archiveEnabled)
@@ -453,6 +457,7 @@ struct AssistantScreen: View {
             return
         }
         let intent = LocalIntent.parse(SpokenAction.normalized(question))
+        if intent == .online { PreferenceCapture.saveIfEnabled(question,in:db.container) }
         if intent != .online || localOnly {
             lines.append(ChatLine(local:true,role:"user",text:question))
             do {
@@ -505,6 +510,8 @@ struct AssistantScreen: View {
                     outbound += prefix + excerpt
                 }
             }
+            let hint = "\nResponse style: " + responseStyle
+            if responseStyle != "Default", outbound.utf16.count + hint.utf16.count <= 2000 { outbound += hint }
             let answer = try await backend.ask(outbound, history: history, allowBackup: !privateContext,
                                                specialist: specialist) { partial in
                 guard backend.baseURL == origin, lines.contains(where: { $0.id == request.id }) else { return }

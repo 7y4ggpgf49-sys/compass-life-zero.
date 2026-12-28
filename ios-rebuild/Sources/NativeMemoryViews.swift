@@ -10,12 +10,15 @@ struct NativeMemoryScreen: View {
     @State private var search = ""
     @State private var editing: CompassMemory?
     @State private var message = ""
+    @AppStorage("compass.preferences.capture") private var capture = false
     private var results: [CompassMemory] {
         memories.filter { search.isEmpty || ($0.title + " " + $0.content).localizedCaseInsensitiveContains(search) }
     }
 
     var body: some View {
         List {
+            Toggle("Save preference statements",isOn:$capture)
+            Text("When enabled, Friday stores short statements beginning with I prefer or I like on this device. These notes are included in memory backups.").font(.caption)
             NavigationLink("Organize and review preferences") { MemoryLearning() }
             NavigationLink("Search related ideas") { LocalSemanticSearch() }
             NavigationLink("Manage AI memory access") { MemoryAccess() }

@@ -43,6 +43,8 @@ struct GoogleDesk: View {
         List {
             Section {
                 NavigationLink("Configure private backend") { NativeBackendSettingsScreen() }
+                NavigationLink("Manage Gmail account") { GoogleConsentView(service:"gmail") }
+                NavigationLink("Manage Calendar account") { GoogleConsentView(service:"calendar") }
                 Button("Verify Gmail authorization") { Task { await verify(mailbox: true) } }
                 if mail?.authorized == true {
                     Label("Gmail read access verified", systemImage: "checkmark.shield")
@@ -66,6 +68,7 @@ struct GoogleDesk: View {
             if calendar?.authorized == true {
                 Section("Timed events • past week and next 90 days") {
                     Button("Refresh Google Calendar") { Task { await refresh() } }
+                    Button("Clear displayed calendar copy") { events = []; loaded = false; status = "Removed from this screen. Google Calendar is unchanged." }
                     if loaded {
                         TextField("Filter by title", text: $query)
                         if events.isEmpty { Text("No timed events returned.") }

@@ -38,6 +38,7 @@ struct RecoveryExtras: Codable {
         let next: Date
         let interval: Int
         let paused: Bool
+        let manualOnly: Bool?
         let history: [Date]
         let requiredTaskID: UUID?
         let requiredLogCategory: String?
@@ -98,7 +99,7 @@ struct RecoveryExtras: Codable {
         }
         routines = try db.fetch(FetchDescriptor<CompassRoutine>()).map {
             Routine(id: $0.id, title: $0.title, steps: $0.steps, next: $0.next, interval: $0.interval,
-                    paused: $0.paused, history: $0.history,
+                    paused: $0.paused, manualOnly: $0.manualOnly, history: $0.history,
                     requiredTaskID: $0.requiredTaskID, requiredLogCategory: $0.requiredLogCategory, policyData: $0.policyData)
         }
     }
@@ -188,6 +189,7 @@ struct RecoveryExtras: Codable {
             item.id = routine.id
             item.history = routine.history
             item.paused = !resume || routine.paused
+            item.manualOnly = routine.manualOnly
             // Preserve unresolved IDs so missing tasks cannot silently enable a run.
             item.requiredTaskID = routine.requiredTaskID
             item.requiredLogCategory = routine.requiredLogCategory

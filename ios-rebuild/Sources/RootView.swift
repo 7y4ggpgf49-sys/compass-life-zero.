@@ -121,7 +121,7 @@ private struct NativeCompassTabView: View {
         .task(id:phase) {
             guard phase == .active else { return }
             while !Task.isCancelled {
-                do { try CompassRoutine.process(db.container); routineError = "" }
+                do { try ReviewJournal.prepare(db.container); try CompassRoutine.process(db.container); routineError = "" }
                 catch { routineError = "Routines will retry. " + error.localizedDescription }
                 do { try await Task.sleep(for:.seconds(60)) } catch { return }
             }
@@ -185,6 +185,7 @@ private struct HomeScreen: View {
                         }.buttonStyle(.plain)
                     }
                     if focus {
+                        DailySuggestion()
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeading(title: "Today's focus", subtitle: "Your next steps")
                         if openTasks.isEmpty {
