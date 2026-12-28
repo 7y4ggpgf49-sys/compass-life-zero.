@@ -3,6 +3,9 @@ import UserNotifications
 
 struct WatchCompanion: View {
     @EnvironmentObject private var bridge: WatchDataBridge
+    @State private var ounces = 8
+    @State private var minutes = 30
+    @State private var workout = ""
     @State private var phrase = ""
     @State private var answer = ""
     @State private var approval: WatchDataBridge.Offer?
@@ -28,7 +31,18 @@ struct WatchCompanion: View {
                         briefing(tick.date)
                     }
                     TextField("Quick command", text: $phrase)
-                    Button("Run command") { command() }.disabled(phrase.isEmpty)
+                    Button("Run command") { command() }
+                    Button("Send draft to Friday") {
+                        if bridge.capture("Friday",amount:1,note:phrase) { phrase = "" }
+                    }.disabled(phrase.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                    Stepper("Water • \(ounces) oz",value:$ounces,in:1...128)
+                    Button("Send water entry") { _ = bridge.capture("Water (oz)",amount:ounces,note:"Watch") }
+                    TextField("Workout",text:$workout)
+                    Stepper("\(minutes) min",value:$minutes,in:1...720)
+                    Button("Send workout") {
+                        if bridge.capture("Training (min)",amount:minutes,note:workout) { workout = "" }
+                    }.disabled(workout.isEmpty)
+                    Text("Approve entries on your iPhone in Apple Watch.").font(.caption2)
                     Text("Type or dictate “next”, “goals”, “due”, or “complete 1”.").font(.caption2)
                     if !answer.isEmpty { Text(answer).font(.footnote) }
                     ForEach(Array(bridge.offers.enumerated()), id: \.element.id) { index, item in
@@ -77,6 +91,12 @@ struct WatchCompanion: View {
             if let today = data["today"], let late = data["late"] { Text("\(today) due today • \(late) overdue") }
             if let finished = data["finished"], let total = data["total"], total > 0 {
                 ProgressView("Goals \(finished)/\(total)", value: Double(finished), total: Double(total)).tint(.yellow)
+            }
+            ForEach(bridge.appointments.indices,id:\.self) { i in Text(bridge.appointments[i]) }
+            ForEach(["Income","Expense"],id:\.self) { name in
+                if let cents = data[name] {
+                    Text(name + " " + (Double(cents)/100).formatted(.currency(code:"USD")))
+                }
             }
             ForEach(["Water (oz)", "Protein (g)", "Training (min)", "Sleep (min)"], id: \.self) { kind in
                 if let amount = data[kind] { Text("\(kind) • \(amount)").font(.caption) }

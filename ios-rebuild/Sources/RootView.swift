@@ -96,12 +96,16 @@ struct RootView: View {
 
     private func lock() {
         voice.stop()
+        #if !PERSONAL_BUILD
+        watch.stopApproval()
+        #endif
         unlocked = false
         status = "Compass locked."
     }
 }
 
 private struct NativeCompassTabView: View {
+    @EnvironmentObject private var wrist:CompassWatchBridge
     let onLock: () -> Void
 
     @Environment(\.modelContext) private var db
@@ -128,7 +132,12 @@ private struct NativeCompassTabView: View {
         .task(id:phase) {
             guard phase == .active else { return }
             while !Task.isCancelled {
-                do { try CompassRoutine.process(db.container); try ReviewJournal.prepare(db.container); try ScheduledMissions.process(db.container); routineError = "" }
+                RecoveryRotation.check(db.container)
+                do {
+                    #if !PERSONAL_BUILD
+                    try wrist.processApproved(db)
+                    #endif
+                    try CompassRoutine.process(db.container); try ReviewJournal.prepare(db.container); try ScheduledMissions.process(db.container); routineError = "" }
                 catch { routineError = "Routines will retry. " + error.localizedDescription }
                 do { try await Task.sleep(for:.seconds(60)) } catch { return }
             }
@@ -177,7 +186,12 @@ private struct HomeScreen: View {
                             .background(Atlas.gold,in:RoundedRectangle(cornerRadius:20))
                             .multilineTextAlignment(.leading)
                     }
-                    if shortcuts { quickLinks }
+                    if shortcuts {
+                        NavigationLink { CompassShowcase() } label: {
+                            Label("Day in focus",systemImage:"circle.hexagongrid").font(.headline)
+                        }
+                        quickLinks
+                    }
                     if totals {
                         NavigationLink { TrendsDashboard() } label: {
                             Label("Explore daily trends", systemImage:"chart.xyaxis.line").font(.headline)

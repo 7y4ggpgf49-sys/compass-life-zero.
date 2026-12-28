@@ -1,11 +1,11 @@
-# Compass native 1.6 · Build 8
+# Compass native 1.6 · Build 9
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
 ## Choose the package
 
 - Personal is the iPhone-only build for the existing workflow. It omits Apple Health, Watch and widgets.
-- Personal Plus uses the same com.compasslifezero.personal identifier and adds HealthKit read access, a Watch companion and widgets. Choose one edition. Installing with the same identifier and signing identity can replace the current app. Use the signed Personal Plus Codemagic workflow only with matching Apple ad hoc profiles, registered phone and Watch, and the required capabilities. Provision com.compasslifezero.personal.watchkitapp and com.compasslifezero.personal.widget. Enable group.com.compasslifezero.rebuilt on the phone and widget profiles and HealthKit on the phone profile.
+- Personal Plus uses the same com.compasslifezero.personal identifier and adds HealthKit read access, a Watch companion and widgets. Choose one edition. Installing with the same identifier and signing identity can replace the current app. Use the signed Personal Plus Codemagic workflow only with matching Apple ad hoc profiles, registered phone and Watch, and the required capabilities. Provision com.compasslifezero.personal.watchkitapp and com.compasslifezero.personal.widget. Enable group.com.compasslifezero.rebuilt on the phone and widget profiles and HealthKit and Push Notifications on the phone profile. Also provision com.compasslifezero.personal.watchkitapp.day for the Watch complication.
 - Test on a signed device before relying on any automation. Roll back using your prior signed build and verified backup with sync paused. Do not replace a newer vault with an older client.
 
 ## Changes and acceptance checks
@@ -20,3 +20,10 @@ Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup a
 8. Review new routine conditions. Background calendar checks and encrypted vault sync are opt-in. iOS controls refresh timing. Sync requires protected data, stops for conflicts and does not approve deletions in background.
 9. Verify Apple permissions, companion pairing and widget updates in Personal Plus.
 10. Check large text, VoiceOver, contrast, Reduce Motion and small displays in Home, Planner, unlock and workspace navigation.
+
+## Build 9 checks
+
+- Open Day in focus on Home. Check the tour, motion settings, timeline, creative studio, Friday command center, Life projects and Money and wellness. Test suggestions against your own records before acting.
+- In Recovery, test a sealed note and three checkpoint rotations with a spare data set. Keep the original recovery key separately. Restoring requires your review. Files outside the database need separate backups.
+- On Personal Plus, test Health authorization, Watch transfers and revocation, the year complication, and focus Live Activities. Verify Watch completion defaults to review. Optional preapproval expires on app lock or after one hour.
+- To enable generic APNs reminders, deploy the matching backend and set ENABLE_APNS=true, APNS_TEAM_ID, APNS_KEY_ID, APNS_PRIVATE_KEY and APNS_BUNDLE_ID=com.compasslifezero.personal in server secrets. Set APNS_SANDBOX=true only for development tokens. Test registration, scheduling and removal on a signed phone. No service credentials ship in the app.

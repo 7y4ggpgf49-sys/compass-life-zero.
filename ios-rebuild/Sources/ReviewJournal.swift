@@ -52,6 +52,7 @@ struct ReviewJournal: View {
                 active.prefix(10).map { "• " + $0.title }.joined(separator:"\n")].joined(separator:"\n")
     }
     @MainActor static func prepare(_ container:ModelContainer) throws {
+        try FridayPulse.process(container)
         guard UserDefaults.standard.bool(forKey:"compass.review.automatic") else { return }
         let key = "daily-report:" + DailyHabit.key(.now)
         let context = ModelContext(container)

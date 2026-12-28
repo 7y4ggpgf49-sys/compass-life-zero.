@@ -56,6 +56,11 @@ private struct WorkspaceEntry: Identifiable {
         result.append(WorkspaceEntry(id:47,title:"Compass Cloud",icon:"cloud",group:"Connect",terms:"account jobs schedule inbox backup"))
         result.append(WorkspaceEntry(id:48,title:"Daily review",icon:"sun.horizon",group:"Planning",terms:"report accountability reflections briefing"))
         result.append(WorkspaceEntry(id:49,title:"Daily trends",icon:"chart.xyaxis.line",group:"Planning",terms:"dashboard insights analytics charts wellness spending"))
+        result.append(WorkspaceEntry(id:50,title:"Friday command center",icon:"sparkles",group:"Research & AI",terms:"decision time audit planning memory specialist"))
+        result.append(WorkspaceEntry(id:51,title:"Life projects",icon:"suitcase",group:"Planning",terms:"people travel housing relationships career research vehicle creative"))
+        result.append(WorkspaceEntry(id:52,title:"Money and wellness",icon:"heart.text.square",group:"Wellness",terms:"budget meal training 365 habits mood"))
+        result.append(WorkspaceEntry(id:53,title:"Apple alerts",icon:"bell",group:"Connect",terms:"push live activity timer"))
+        result.append(WorkspaceEntry(id:54,title:"Day in focus",icon:"circle.hexagongrid",group:"Planning",terms:"tour timeline biometric studio"))
         return result
     }
     @ViewBuilder var screen: some View {
@@ -110,6 +115,11 @@ private struct WorkspaceEntry: Identifiable {
         case 47: CloudDesk()
         case 48: ReviewJournal()
         case 49: TrendsDashboard()
+        case 50: CommandCenterDesk()
+        case 51: LifeProjectsDesk()
+        case 52: VitalityDesk()
+        case 53: NativeAlerts()
+        case 54: CompassShowcase()
         default: EmptyView()
         }
     }

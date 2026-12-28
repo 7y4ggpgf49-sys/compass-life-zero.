@@ -12,6 +12,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.personal.watchkitapp
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.compasslifezero.personal
+  CompassWristWidget:
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.personal.watchkitapp.day
   CompassWidget:
     settings:
       base:

@@ -147,6 +147,8 @@ struct LocalRecovery: View {
     @State private var message = ""
     var body: some View {
         Form {
+            NavigationLink("Sealed personal notes") { SealedNotebook() }
+            RecoveryRotationPanel(preview:$preview)
             Section("Offline encrypted copy") {
                 Text("Includes tasks, goals, memories, daily log, saved chats and Studio drafts. Also includes bills, habits, task plans, routines, goal metrics, learning cards and projects. Excludes file attachments, credentials and preferences. Limit 20 MB.")
                 Text("Keep a separate copy of your recovery key before changing phones. Both export and restore use the key in Encrypted sync.")

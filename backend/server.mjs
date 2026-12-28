@@ -13,6 +13,7 @@ import {providerFlags,publicSearch,scholarlySearch,createGmail,mailFingerprint} 
 import {readFileSync,writeFileSync,renameSync,mkdirSync} from "node:fs";
 import {resolve,dirname} from "node:path";
 import {createHash,randomBytes,createCipheriv,createDecipheriv,timingSafeEqual,randomUUID} from "node:crypto";
+import {sendApple,apnsReady,validDevice} from "./apple-push.mjs";
 import webpush from "web-push";
 import {openVaultDB} from "./vault-db.mjs";
 import {googleConsent} from "./google-consent.mjs";
@@ -94,7 +95,9 @@ async function syncCredit(){if(!credit)throw err("Authorized credit feed not con
 function pushHost(h){return h==="fcm.googleapis.com"||h==="web.push.apple.com"||h.endsWith(".push.apple.com")||h==="updates.push.services.mozilla.com"||h.endsWith(".notify.windows.com")}
 function validSub(s){try{const u=new URL(s.endpoint);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&pushHost(u.hostname)&&typeof s.keys?.p256dh==="string"&&s.keys.p256dh.length<200&&typeof s.keys?.auth==="string"&&s.keys.auth.length<100}catch{return false}}
 function dueOK(d,now=Date.now()){const t=Date.parse(d);return Number.isFinite(t)&&t>now&&t<=now+31*86400000}
-async function dispatch(){return mutate(async s=>{for(const j of s.jobs.filter(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()).slice(0,10)){const a=s.subs.find(a=>a.id===j.sub);if(!a){j.status="cancelled";continue}try{await webpush.sendNotification(a.value,JSON.stringify({title:"Compass",body:"A scheduled Compass reminder is ready."}),{TTL:3600,timeout:10000});j.status="sent"}catch(e){j.attempts++;if([404,410].includes(e.statusCode)){s.subs=s.subs.filter(x=>x.id!==a.id);j.status="expired"}else if(j.attempts>=3)j.status="failed";else j.due=new Date(Date.now()+60000*j.attempts).toISOString()}}s.jobs=s.jobs.filter(j=>j.status==="queued"||Date.parse(j.due)>Date.now()-7*86400000).slice(-200)})}
+async function dispatch(){return mutate(async s=>{for(const j of s.jobs.filter(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()).slice(0,10)){const a=s.subs.find(a=>a.id===j.sub);if(!a){j.status="cancelled";continue}
+ if(a.apple?!apnsReady(E):!push)continue;
+ try{if(a.apple)await sendApple(E,a.apple);else await webpush.sendNotification(a.value,JSON.stringify({title:"Compass",body:"A scheduled Compass reminder is ready."}),{TTL:3600,timeout:10000});j.status="sent"}catch(e){j.attempts++;if([404,410].includes(e.statusCode)){s.subs=s.subs.filter(x=>x.id!==a.id);j.status="expired"}else if(j.attempts>=3)j.status="failed";else j.due=new Date(Date.now()+60000*j.attempts).toISOString()}}s.jobs=s.jobs.filter(j=>j.status==="queued"||Date.parse(j.due)>Date.now()-7*86400000).slice(-200)})}
 const tickets=new Map(),metrics=createMetrics();
 const schedulerEnabled=flag("ENABLE_BACKGROUND_RESEARCH")&&world.publicResearch;
 const agentJobsEnabled=flag("ENABLE_AGENT_JOBS"),agentBrowser=agentJobsEnabled&&browserEnabled(E),agentNews=agentJobsEnabled&&flag("ENABLE_PUBLIC_NEWS"),agentFallback=flag("ENABLE_AGENT_FREE_FALLBACK");
@@ -224,6 +227,37 @@ async function route(path,b){switch(path){
  case "/bank/sync":if(b.expectedMode!==undefined&&b.expectedMode!==mode)throw err("Bank mode changed. Refresh first.",409);await use("bank-sync",10);return syncBank();case "/bank/records":return bankView(state);
  case "/bank/remove":if(b.expectedMode!==undefined&&b.expectedMode!==mode)throw err("Bank mode changed. Refresh first.",409);return mutate(async s=>{const i=s.items.find(a=>a.id===b.id);if(!i)throw err("Not found",404);await plaid("/item/remove",{access_token:i.token});s.items=s.items.filter(a=>a.id!==i.id);return {removed:true}});
  case "/credit/refresh":await use("credit",3);return syncCredit();case "/credit/records":return {last:state.creditLast,records:state.credit};
+ case "/apple/remind":{
+   await use("apple-reminders",30);
+   if(!apnsReady(E)||E.APNS_BUNDLE_ID!==b.bundle)throw err("Configure Apple push for this app on the server.",503);
+   if(!validDevice(b.device)||!dueOK(b.due))throw err("Choose a time within 31 days and register your iPhone.");
+   return mutate(s=>{
+     let device=s.subs.find(a=>a.apple===b.device);
+     if(!device){
+       if(s.subs.length>=5)throw err("Device limit reached");
+       device={id:randomUUID(),apple:b.device,value:{}};
+       s.subs.push(device);
+     }
+     const due=new Date(b.due).toISOString();
+     const prior=s.jobs.find(j=>j.sub===device.id&&j.originalDue===due&&j.status==="queued");
+     if(prior)return {id:prior.id,due};
+     if(s.jobs.filter(j=>j.status==="queued").length>=50)throw err("Reminder queue full");
+     const job={id:randomUUID(),sub:device.id,due,originalDue:due,status:"queued",attempts:0};
+     s.jobs.push(job);
+     return {id:job.id,due};
+   });
+ }
+ case "/apple/remove":{
+   if(!validDevice(b.device))throw err("Invalid device");
+   return mutate(s=>{
+     const device=s.subs.find(a=>a.apple===b.device);
+     if(device){
+       s.subs=s.subs.filter(a=>a.id!==device.id);
+       for(const job of s.jobs)if(job.sub===device.id&&job.status==="queued")job.status="cancelled";
+     }
+     return {removed:true};
+   });
+ }
  case "/push/subscribe":if(!push||!validSub(b.subscription))throw err("Push disabled or invalid subscription");return mutate(s=>{let a=s.subs.find(a=>a.value.endpoint===b.subscription.endpoint);if(!a){if(s.subs.length>=5)throw err("Device limit reached");a={id:randomUUID(),value:b.subscription};s.subs.push(a)}else a.value=b.subscription;return {id:a.id}});
  case "/push/schedule":if(!push||!dueOK(b.due))throw err("Choose a future time within 31 days");return mutate(s=>{const due=new Date(b.due).toISOString(),requestId=typeof b.requestId==="string"&&/^[a-zA-Z0-9-]{1,100}$/.test(b.requestId)?b.requestId:null;if(requestId){const prior=s.jobs.find(j=>j.sub===b.sub&&j.requestId===requestId);if(prior){if(prior.originalDue!==due)throw err("Reminder already scheduled with a different time",409);return {id:prior.id,due:prior.originalDue,status:prior.status}}}if(!s.subs.some(a=>a.id===b.sub)||s.jobs.filter(j=>j.status==="queued").length>=50)throw err("Subscribe first or cancel an existing reminder");const j={id:randomUUID(),sub:b.sub,due,originalDue:due,requestId,status:"queued",attempts:0};s.jobs.push(j);return {id:j.id,due:j.due}});
  case "/push/batch":if(!push)throw err("Background push disabled",503);if(b.confirm!=="SCHEDULE EXACT DATES"||!Array.isArray(b.dates)||b.dates.length<1||b.dates.length>14||typeof b.series!=="string"||!/^[a-zA-Z0-9-]{1,100}$/.test(b.series))throw err("Explicit reminder dates required");return mutate(s=>{
@@ -293,7 +327,7 @@ server.requestTimeout=60000;server.headersTimeout=15000;server.listen(Number(E.P
 let busy=false;setInterval(async()=>{if(busy)return;busy=true;try{
  if(schedulerEnabled)await runResearchJob();
  if(agentJobsEnabled)await runAgentJob();
- if(push&&state.jobs.some(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()))await dispatch();
+ if((push||apnsReady(E))&&state.jobs.some(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()))await dispatch();
  if(bank&&flag("ENABLE_BANK_AUTO_SYNC")&&state.items.length&&Date.now()-Date.parse(state.bankLast||"1970-01-01")>3600000)await syncBank();
  if(credit&&flag("ENABLE_CREDIT_AUTO_SYNC")&&Date.now()-Date.parse(state.creditLast||"1970-01-01")>86400000)await syncCredit();
  }catch{console.warn("Scheduled provider operation failed")}finally{busy=false}},60000);

@@ -31,6 +31,15 @@ enum FridayPlanningTest {
         precondition(!CompassRequestPolicy.transient(NSError(domain:"CompassBackend",code:401)))
         precondition(CompassRequestPolicy.transient(URLError(.timedOut) as NSError))
         precondition(CompassRequestPolicy.requestNeedsServer("Latest weather"))
+        precondition(FridayStrategy.model(for:"Compare plans", catalog:["fast-8b","versatile-70b"]) == "versatile-70b")
+        precondition(FridayStrategy.model(for:"Hello", catalog:["fast-8b","versatile-70b"]) == "fast-8b")
+        precondition(FridayStrategy.estimatedMinutes("Email client", samples:[]) == 15)
+        precondition(FridayStrategy.estimatedMinutes("Email client", samples:[("Client notes",45)]) == 45)
+        let start = Date(timeIntervalSince1970:1000)
+        let busy = [DateInterval(start:start.addingTimeInterval(300), duration:600)]
+        precondition(FridayStrategy.slot(from:start,minutes:10,end:start.addingTimeInterval(1800),busy:busy)?.start == start.addingTimeInterval(900))
+        precondition(FridayStrategy.slot(from:start,minutes:20,end:start.addingTimeInterval(1800),busy:busy) == nil)
+        precondition(FridayStrategy.score(benefit:3, urgency:2, cost:2, risk:1, cautious:true) == 8)
         print("Friday sequence validation and role handoff limits passed")
     }
 }

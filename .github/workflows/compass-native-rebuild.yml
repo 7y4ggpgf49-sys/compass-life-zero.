@@ -35,7 +35,7 @@ jobs:
           set -euo pipefail
           cd ios-rebuild
           python3 Tests/web_parity.py --check
-          for dir in Sources WatchSources WidgetSources; do
+          for dir in Sources WatchSources WidgetSources WristWidget; do
             swiftc -frontend -parse "$dir"/*.swift
           done
           swiftc -parse-as-library Sources/LedgerCSV.swift Sources/BudgetMonth.swift Tests/BudgetTest.swift -o "$RUNNER_TEMP/budget"
@@ -50,7 +50,7 @@ jobs:
           "$RUNNER_TEMP/friday-planning"
           swiftc -parse-as-library Sources/VaultSyncPolicy.swift Tests/VaultSyncPolicyTest.swift -o "$RUNNER_TEMP/vault-policy"
           "$RUNNER_TEMP/vault-policy"
-          if grep -RE 'WKWebView|SFSafariViewController|import WebKit' Sources WatchSources WidgetSources; then exit 1; fi
+          if grep -RE 'WKWebView|SFSafariViewController|import WebKit' Sources WatchSources WidgetSources WristWidget; then exit 1; fi
   simulator:
     runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-26' }}
     timeout-minutes: 30

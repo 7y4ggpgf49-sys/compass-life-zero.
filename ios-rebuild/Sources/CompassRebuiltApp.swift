@@ -4,6 +4,7 @@ import SwiftData
 
 @main
 struct CompassRebuiltApp: App {
+    @UIApplicationDelegateAdaptor(CompassNotificationsDelegate.self) private var notificationDelegate
     static let store: Result<ModelContainer, Error> = Result { try ModelContainer(for: CompassTask.self, CompassGoal.self, CompassMemory.self, DailyRecord.self, TaskPlan.self, DailyHabit.self, CompassBill.self, CompassRoutine.self, GoalMetric.self, LearningCard.self, CompassProject.self) }
     var body: some Scene {
         WindowGroup {

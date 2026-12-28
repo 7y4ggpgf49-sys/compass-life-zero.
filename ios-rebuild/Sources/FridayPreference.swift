@@ -30,6 +30,7 @@ import SwiftData
             throw TaskProgress.Problem("Memory changed or confirmation expired. Ask again.")
         }
         if let note = notes.first {
+            if UserDefaults.standard.bool(forKey:"friday.revisions") { db.insert(DailyRecord("Memory revision", note.title + "\n" + note.content, 0)) }
             note.content = value
             note.updatedAt = Date()
         } else {

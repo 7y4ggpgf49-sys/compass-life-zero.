@@ -39,6 +39,15 @@ final class WatchDataBridge: NSObject, ObservableObject, WCSessionDelegate {
     @Published private(set) var offers: [Offer] = []
     @Published private(set) var queued = Set(UserDefaults.standard.stringArray(forKey: "watch.queued") ?? [])
 
+    @Published private(set) var appointments:[String] = []
+    func capture(_ kind:String, amount:Int, note:String) -> Bool {
+        guard WCSession.default.activationState == .activated else { status = "Connect your Watch and retry."; return false }
+        guard note.utf8.count <= 2000 else { status = "Shorten your note."; return false }
+        WCSession.default.transferUserInfo(["capture":UUID().uuidString,"kind":kind,"amount":amount,
+                                            "note":note,"sent":Date().timeIntervalSince1970])
+        status = "Queued for iPhone review."
+        return true
+    }
     func request(_ item: Offer) {
         guard !queued.contains(item.id), offers.contains(where: { $0.id == item.id }) else { return }
         queued.insert(item.id)
@@ -78,11 +87,13 @@ final class WatchDataBridge: NSObject, ObservableObject, WCSessionDelegate {
         guard let tasks = message["openTasks"] as? Int, let goals = message["goals"] as? Int,
               tasks >= 0, goals >= 0 else { return }
         let options = message["offers"] as? [[String: String]] ?? []
+        let appointments = message["appointments"] as? [String] ?? []
         let details = message["briefing"] as? [String: Int] ?? [:]
         let stamp = message["updatedAt"] as? Double
         Task { @MainActor [weak self] in
             guard let self else { return }
             if let previous = self.updatedAt, (stamp ?? 0) < previous { return }
+            self.appointments = appointments
             self.briefing = details
             self.offers = options.compactMap { row in
                 guard let key = row["key"], let title = row["title"] else { return nil }

@@ -12,6 +12,8 @@ private struct AudioDestination: UIViewRepresentable {
 
 struct VoiceControls: View {
     @EnvironmentObject private var voice: CompassVoice
+    @AppStorage("friday.expression") private var expression = 0.5
+    @AppStorage("compass.friday.voice") private var voiceID = ""
     @AppStorage("compass.audio.recover") private var recover = false
     @AppStorage("compass.audio.input") private var input = ""
     @AppStorage("compass.audio.language") private var language = ""
@@ -19,6 +21,14 @@ struct VoiceControls: View {
 
     var body: some View {
         Section {
+            if let irish = CompassVoice.irishVoice {
+                Button("Use \(irish.name) • Irish English") { voiceID = irish.identifier }
+            } else {
+                Text("For an Irish female voice, install an available Ireland voice in iPhone Accessibility speech settings. Friday uses an installed fallback until available.").font(.caption)
+            }
+            Text("Expression • \(Int(expression * 100))%")
+            Slider(value:$expression,in:0...1,step:0.05).accessibilityLabel("Sentence pitch, speed and pauses")
+            Text("In Shortcuts, add Ask Friday on this iPhone for general Apple Intelligence questions without opening Compass. Pass a previous answer to ask follow-ups. No always-on microphone or Compass data.").font(.caption)
             Picker("Dictation language", selection: $language) {
                 Text("Device default").tag("")
                 ForEach(voice.languages, id: \.self) { code in

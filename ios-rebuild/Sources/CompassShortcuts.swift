@@ -25,7 +25,7 @@ struct ShowFridayIntent: AppIntent {
 @MainActor final class FridayShortcutInbox: ObservableObject {
     static let shared = FridayShortcutInbox()
     enum Command {
-        case nextTask, habits, review, task(String)
+        case nextTask, habits, review, task(String), wrist(String)
         case habit(String), priority(String), sequence(String), approvedWater(Int, Date)
     }
     private var command: Command?
@@ -151,5 +151,26 @@ struct CompassShortcuts: AppShortcutsProvider {
         AppShortcut(intent: FridayWaterIntent(), phrases: ["Log water in \(.applicationName)"], shortTitle: "Log water", systemImageName: "drop")
         AppShortcut(intent: ShowPlannerIntent(), phrases:["Open my planner in \(.applicationName)"], shortTitle:"Planner", systemImageName:"calendar")
         AppShortcut(intent: ShowFridayIntent(), phrases:["Talk to Friday in \(.applicationName)"], shortTitle:"Friday", systemImageName:"waveform")
+    }
+}
+
+/// Can be repeated by Shortcuts without launching Compass. Deliberately has
+/// no container, voice session, provider credentials or tool dispatch.
+struct FridayDeviceQuestionIntent: AppIntent {
+    static var title: LocalizedStringResource = "Ask Friday on this iPhone"
+    static var description = IntentDescription("Answer a general question with Apple Intelligence. Optionally pass the previous reply for a follow-up. Does not access your Compass records.")
+    static var openAppWhenRun: Bool { false }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresLocalDeviceAuthentication }
+    @Parameter(title:"Question") var question: String
+    @Parameter(title:"Previous reply") var prior: String?
+
+    func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
+        guard CompassIntelligence.available, CompassIntelligence.localFirst(question) else {
+            return .result(value: "Unavailable", dialog: "This shortcut needs Apple Intelligence and a question that does not require live information.")
+        }
+        let history = prior.map { [["role":"assistant","content":String($0.prefix(350))]] } ?? []
+        let answer = try await CompassIntelligence.reply(question, history:history)
+        try Task.checkCancellation()
+        return .result(value:answer,dialog:"\(answer)")
     }
 }

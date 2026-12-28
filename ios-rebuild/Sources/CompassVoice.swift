@@ -1,4 +1,5 @@
 import AVFoundation
+import NaturalLanguage
 import Combine
 import Speech
 import UIKit
@@ -21,12 +22,16 @@ final class CompassVoice: NSObject, ObservableObject {
             .map { VoiceChoice(id: $0.identifier, name: $0.name + " • " + $0.language) }
     }
 
+    static var irishVoice: AVSpeechSynthesisVoice? {
+        AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language == "en-IE" && $0.gender == .female && !$0.voiceTraits.contains(.isPersonalVoice) }
+            .max { $0.quality.rawValue < $1.quality.rawValue }
+    }
+
     private func fridayVoice() -> AVSpeechSynthesisVoice? {
         let selected = UserDefaults.standard.string(forKey: "compass.friday.voice") ?? ""
         if !selected.isEmpty, let installed = AVSpeechSynthesisVoice(identifier: selected) { return installed }
-        return AVSpeechSynthesisVoice.speechVoices()
-            .filter { $0.language == "en-IE" && $0.gender == .female && !$0.voiceTraits.contains(.isPersonalVoice) }
-            .max { $0.quality.rawValue < $1.quality.rawValue }
+        return Self.irishVoice
             ?? AVSpeechSynthesisVoice(language: "en-IE") ?? AVSpeechSynthesisVoice(language: "en-US")
     }
 
@@ -156,12 +161,29 @@ final class CompassVoice: NSObject, ObservableObject {
         let pitch = (prefs.object(forKey: "compass.friday.pitch") as? NSNumber)?.floatValue ?? 0.94
         let speed = (prefs.object(forKey: "compass.friday.speed") as? NSNumber)?.floatValue ?? 1
         let cleaned = text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
-        let utterance = AVSpeechUtterance(string: cleaned)
-        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * min(1.3, max(0.7, speed))
-        utterance.pitchMultiplier = min(1.2, max(0.8, pitch))
-        utterance.voice = fridayVoice()
+        let expression = (prefs.object(forKey:"friday.expression") as? NSNumber)?.floatValue ?? 0.5
+        let tokenizer = NLTokenizer(unit:.sentence)
+        tokenizer.string = cleaned
+        var sentences: [String] = []
+        if expression > 0 {
+            tokenizer.enumerateTokens(in:cleaned.startIndex..<cleaned.endIndex) { range,_ in
+                sentences.append(String(cleaned[range]).trimmingCharacters(in:.whitespacesAndNewlines))
+                return sentences.count < 80
+            }
+        }
+        if sentences.isEmpty || sentences.count >= 80 { sentences = [cleaned] }
+        let chosen = fridayVoice()
         speaking = true
-        synthesizer.speak(utterance)
+        for (index,text) in sentences.enumerated() {
+            let utterance = AVSpeechUtterance(string:text)
+            let inflection: Float = text.hasSuffix("?") ? 0.1 : (index.isMultiple(of:2) ? 0.025 : -0.025)
+            let cadence: Float = text.count > 90 ? -0.045 : 0.02
+            utterance.rate = AVSpeechUtteranceDefaultSpeechRate * min(1.3, max(0.7, speed + expression * cadence))
+            utterance.pitchMultiplier = min(1.2, max(0.8, pitch + expression * inflection))
+            utterance.postUtteranceDelay = Double(expression) * 0.16
+            utterance.voice = chosen
+            synthesizer.speak(utterance)
+        }
         repeat {
             try await Task.sleep(for: .milliseconds(120))
             guard generation == id else {

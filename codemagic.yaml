@@ -125,7 +125,10 @@ workflows:
           widget="$app/PlugIns/CompassWidget.appex"
           codesign -d --entitlements :- "$app" > "$check/app.plist"
           /usr/libexec/PlistBuddy -c "Print :com.apple.developer.healthkit" "$check/app.plist" | grep -Fx true
-          for target in "$app" "$watch" "$widget"; do
+          complication="$watch/PlugIns/CompassWristWidget.appex"
+          plutil -extract CFBundleIdentifier raw "$complication/Info.plist" | grep -Fx com.compasslifezero.personal.watchkitapp.day
+          /usr/libexec/PlistBuddy -c "Print :aps-environment" "$check/app.plist" | grep -Fx production
+          for target in "$app" "$watch" "$widget" "$complication"; do
             security cms -D -i "$target/embedded.mobileprovision" > "$check/profile.plist"
             plutil -extract ProvisionedDevices.0 raw "$check/profile.plist" >/dev/null
           done

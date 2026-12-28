@@ -342,11 +342,16 @@ final class CompassBackend: ObservableObject {
     }
 
     func ask(_ question: String, history: [[String: String]], allowBackup: Bool = false,
-             specialist: String = "General", recover: Bool = false, partial: (String) -> Void = { _ in }) async throws -> String {
+             specialist: String = "General", recover: Bool = false, automaticModel: Bool = false, partial: (String) -> Void = { _ in }) async throws -> String {
         let id = connectionID
         var body: [String: Any] = ["question": question, "history": Array(history.suffix(8))]
         body["specialist"] = specialist
-        if status?.chatProvider == "Groq", !selectedModel.isEmpty { body["groqModel"] = selectedModel }
+        if status?.chatProvider == "Groq" {
+            if !selectedModel.isEmpty { body["groqModel"] = selectedModel }
+            else if automaticModel, let choice = FridayStrategy.model(for: question, catalog: chatModels) {
+                body["groqModel"] = choice
+            }
+        }
         let backupAllowed = allowBackup && useFreeBackup && status?.freeBackup == true
         do {
             var started = false
@@ -368,7 +373,7 @@ final class CompassBackend: ObservableObject {
             throw URLError(.unknown)
         } catch let error as NSError {
             guard id == connectionID, backupAllowed, useFreeBackup, !Task.isCancelled,
-                  error.domain == "CompassBackend", [429, 502, 503, 504].contains(error.code)
+                  error.domain == "CompassBackend", [408, 429, 500, 502, 503, 504].contains(error.code)
             else { throw error }
             let reply: CompassChatReply = try await post("/chat/backup", body: [
                 "question": question, "confirm": "SEND QUESTION TO FREE BACKUP"
@@ -715,8 +720,9 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     private var outgoing: [[String: String]]?
 
     private var briefing: [String: Int]?
+    private var appointmentNames: [String]?
 
-    func sendBriefing(_ tasks: [CompassTask], goals: [CompassGoal], logs: [DailyRecord], includeHealth: Bool) {
+    func sendBriefing(_ tasks: [CompassTask], goals: [CompassGoal], logs: [DailyRecord], includeHealth: Bool, finance:Bool, appointments:[String]) {
         let now = Date()
         let calendar = Calendar.current
         let open = tasks.filter { !$0.isComplete }
@@ -732,18 +738,46 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
                 if !rows.isEmpty { values[kind] = rows.reduce(0) { $0 + $1.amount } }
             }
         }
+        if finance {
+            for name in ["Income","Expense"] {
+                values[name] = logs.filter { $0.category == name && calendar.isDateInToday($0.created) }.reduce(0) { $0 + $1.amount }
+            }
+        }
+        appointmentNames = appointments
         briefing = values
         sendSummary(openTasks: open.count, goals: goals.filter { !$0.isComplete }.count)
     }
 
-    func share(_ tasks: [CompassTask], goals: Int) {
+    // Preapproval is scoped to this exact share and expires when Compass locks or exits.
+    private var authorized = [String:Date]()
+    private var expires = Date.distantPast
+    func stopApproval() { authorized.removeAll() }
+    func processApproved(_ db:ModelContext) throws {
+        guard !authorized.isEmpty, !requests.isEmpty, UIApplication.shared.isProtectedDataAvailable,
+              UIApplication.shared.applicationState == .active, Date() < expires else { return }
+        let items = try db.fetch(FetchDescriptor<CompassTask>())
+        let goals = try db.fetch(FetchDescriptor<CompassGoal>()).filter { !$0.isComplete }.count
+        for key in requests {
+            guard let stamp = authorized[key], let id = taskID(for:key),
+                  let item = items.first(where:{ $0.id == id && !$0.isComplete && $0.updatedAt == stamp }) else { continue }
+            try TaskProgress.toggle(item,context:db)
+            resolve(key,openTasks:items.filter { !$0.isComplete }.count,goals:goals)
+        }
+    }
+
+    func share(_ tasks: [CompassTask], goals: Int, approve:Bool = false) {
+        stopApproval()
+        expires = Date().addingTimeInterval(3600)
         let open = tasks.filter { !$0.isComplete }.sorted { $0.dueDate < $1.dueDate }
         outgoing = open.prefix(10).map { task in
             ["id": task.id.uuidString, "key": UUID().uuidString, "title": String(task.title.prefix(80)), "due": task.dueDate.ISO8601Format()]
         }
         grants = [:]
         for item in outgoing ?? [] {
-            if let key = item["key"], let id = item["id"] { grants[key] = id }
+            if let key = item["key"], let id = item["id"] {
+                grants[key] = id
+                if approve { authorized[key] = open.first { $0.id.uuidString == id }?.updatedAt }
+            }
         }
         requests = []
         persistWatchAccess()
@@ -751,6 +785,7 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     func resolve(_ key: String, openTasks: Int, goals: Int) {
+        authorized.removeValue(forKey:key)
         grants.removeValue(forKey: key)
         requests.removeAll { $0 == key }
         persistWatchAccess()
@@ -758,9 +793,11 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     func revoke(openTasks: Int, goals: Int) {
+        stopApproval()
         grants = [:]
         requests = []
         outgoing = []
+        appointmentNames = []
         briefing = [:]
         persistWatchAccess()
         sendSummary(openTasks: openTasks, goals: goals)
@@ -776,6 +813,13 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        if let id = userInfo["capture"] as? String, let uuid = UUID(uuidString:id),
+           let sent = userInfo["sent"] as? Double, let kind = userInfo["kind"] as? String,
+           let value = userInfo["amount"] as? Int, let text = userInfo["note"] as? String {
+            let message = WristMessage(id:uuid,sent:Date(timeIntervalSince1970:sent),kind:kind,value:value,text:text)
+            Task { @MainActor in WristInbox.shared.receive(message) }
+            return
+        }
         guard let key = userInfo["completeTask"] as? String, UUID(uuidString: key) != nil else { return }
         Task { @MainActor [weak self] in
             guard let self, self.grants[key] != nil, !self.requests.contains(key) else { return }
@@ -815,10 +859,12 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
             let detail = briefing ?? (session.applicationContext["briefing"] as? [String: Int] ?? [:])
             if let stamp = detail["asOf"], Date().timeIntervalSince1970 - Double(stamp) < 86400 {
                 packet["briefing"] = detail
+                packet["appointments"] = appointmentNames ?? (session.applicationContext["appointments"] as? [String] ?? [])
             }
             #endif
             try session.updateApplicationContext(packet)
             #if !PERSONAL_BUILD
+            appointmentNames = nil
             outgoing = nil
             briefing = nil
             #endif

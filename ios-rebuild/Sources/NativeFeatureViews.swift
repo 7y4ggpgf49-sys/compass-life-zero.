@@ -24,6 +24,7 @@ struct AssistantScreen: View {
     @AppStorage("compass.assistant.forceLocal") private var forceLocal = false
     @StateObject private var calendar = CompassCalendar()
     @State private var configured = false
+    @AppStorage("friday.chooseModel") private var automaticModel = false
     @AppStorage("friday.device.ai") private var deviceAI = false
     @AppStorage("friday.recover.chat") private var recoverChat = false
     @AppStorage("friday.listen.open") private var autoListen = false
@@ -353,6 +354,11 @@ struct AssistantScreen: View {
                         .disabled(!deviceAI && !CompassIntelligence.available)
                         .onChange(of: deviceAI) { _, _ in deviceHistory = []; includeMemory = false; recall = "" }
                     Text("Requires Apple Intelligence on a supported iPhone. Device replies stay out of server history. Live queries and custom AI plans need a server.").font(.caption)
+                    Toggle("Match model to the question", isOn: $automaticModel).disabled(localOnly)
+                    if automaticModel && backend.status?.chatProvider == "Groq" && backend.chatModels.isEmpty {
+                        Button("Load model catalog") { Task { await backend.discoverModels() } }.disabled(localOnly)
+                    }
+                    Text("Uses the loaded Groq catalog for short or complex questions. A manual model choice takes priority.").font(.caption)
                     Toggle("Recover interrupted AI chats", isOn: $recoverChat).disabled(localOnly)
                     Text("Retry transient connection errors twice before a reply starts. Excludes private context, rate limits and action requests.").font(.caption)
                     Toggle("Find relevant earlier exchanges", isOn: $relevantHistory).disabled(!shareHistory)
@@ -624,7 +630,7 @@ struct AssistantScreen: View {
             let hint = "\nResponse style: " + responseStyle
             if responseStyle != "Default", outbound.utf16.count + hint.utf16.count <= 2000 { outbound += hint }
             let answer = try await backend.ask(outbound, history: history, allowBackup: !privateContext,
-                                               specialist: specialist, recover: recoverChat && !privateContext) { partial in
+                                               specialist: specialist, recover: recoverChat && !privateContext, automaticModel: automaticModel) { partial in
                 guard backend.baseURL == origin, lines.contains(where: { $0.id == request.id }) else { return }
                 if let i = lines.firstIndex(where: { $0.id == preview.id }) {
                     lines[i].text = partial
@@ -691,6 +697,11 @@ struct AssistantScreen: View {
                 command = "Siri • Run actions"
                 let commands = VoiceJournal.batch("Run actions " + steps) ?? []
                 result = try actions.proposeLocal(commands, in: db.container, listen: listen)
+            case .wrist(let text):
+                guard draft.isEmpty else { errorMessage = "Save your draft first. Your Watch message is still in the inbox."; return }
+                draft = text
+                composerFocused = true
+                return
             case .approvedWater(let amount, let date):
                 command = "Siri • Approved water log"
                 guard (1...128).contains(amount), Calendar.current.isDateInToday(date), Date().timeIntervalSince(date) < 120 else {
@@ -1044,12 +1055,10 @@ struct NativeWatchScreen: View {
             Section("Apple Watch") {
                 Text(watch.lastMessage)
                 Button("Send current counts") { watch.sendSummary(openTasks: open, goals: activeGoals) }
-                Text("Home updates counts. Optionally share up to ten open task titles, earliest due first. Watch requests require approval here.")
+                Text("Home updates counts. Optionally share up to ten open task titles, earliest due first. Review requests here or allow completion for this share until lock or one hour, whichever comes first.")
                 Toggle("Include today's wellness totals", isOn: $includeWellness)
                 Text("Briefings include due counts and goal progress. Optional totals use logged sleep, training, water and protein. Re-send without totals to replace them.").font(.caption)
-                Button("Send one-day briefing") {
-                    watch.sendBriefing(tasks, goals: goals, logs: watchLogs, includeHealth: includeWellness)
-                }
+                WristReview(tasks:tasks,goals:goals,logs:watchLogs,health:includeWellness)
                 Button("Share task titles and due dates") { sharing = true }
                 Button("Stop sharing and discard requests", role: .destructive) {
                     watch.revoke(openTasks: open, goals: activeGoals)
@@ -1057,7 +1066,8 @@ struct NativeWatchScreen: View {
                 Text("Clearing titles and briefings requires reconnection. Counts continue to sync.").font(.caption)
             }
             .confirmationDialog("Share titles and due dates with your Watch and replace prior requests?", isPresented: $sharing, titleVisibility: .visible) {
-                Button("Share tasks") { watch.share(tasks, goals: activeGoals) }
+                Button("Share and review each request") { watch.share(tasks, goals: activeGoals) }
+                Button("Share and allow Watch completion until lock (max 1 hour)") { watch.share(tasks, goals: activeGoals, approve:true) }
             }
             Section("Completion requests") {
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }

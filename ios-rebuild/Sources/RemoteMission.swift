@@ -8,7 +8,8 @@ private extension Specialist {
         case .finance: return "Budget coach"
         case .research: return "Researcher"
         case .chief: return "Editor"
-        case .career, .wellness: return "General"
+        case .creative: return "Editor"
+        case .career, .wellness, .fitness: return "General"
         }
     }
 
@@ -19,6 +20,8 @@ private extension Specialist {
         case .finance: return "Check figures, separate estimates and show assumptions."
         case .career: return "Connect the user's stated goal to concrete learning and career steps."
         case .projects: return "Break the objective into milestones with dependencies and acceptance criteria."
+        case .fitness: return "Prepare a gradual training plan with recovery days, adaptations and a safe stopping rule. Avoid medical advice."
+        case .creative: return "Draft three contrasting concepts for the intended audience and develop one into a sample with revision notes."
         case .wellness: return "Summarize recorded patterns and suggest low-risk habits. Avoid diagnoses or treatment advice."
         case .research: return "Distinguish supplied evidence from open questions. Do not claim live search."
         }

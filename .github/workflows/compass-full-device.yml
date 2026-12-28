@@ -37,6 +37,8 @@ jobs:
           watch=$(find "$app/Watch" -maxdepth 1 -name '*.app' -print -quit)
           widget=$(find "$app/PlugIns" -maxdepth 1 -name '*.appex' -print -quit)
           test -n "$watch"
+          complication="$watch/PlugIns/CompassWristWidget.appex"
+          test "$(plutil -extract CFBundleIdentifier raw "$complication/Info.plist")" = "$(plutil -extract CFBundleIdentifier raw "$watch/Info.plist").day"
           test -n "$widget"
           parent=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
           test "$(plutil -extract WKCompanionAppBundleIdentifier raw "$watch/Info.plist")" = "$parent"

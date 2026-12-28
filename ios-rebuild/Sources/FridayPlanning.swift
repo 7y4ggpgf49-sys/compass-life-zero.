@@ -115,3 +115,38 @@ extension MemoryRelevance {
         return (prefix == "correct memory:" ? name : "Preference: " + name, value, !prefix.hasPrefix("remember"))
     }
 }
+
+enum FridayStrategy {
+    static func estimatedMinutes(_ title: String, samples: [(String, Int)]) -> Int {
+        let tokens = MemoryRelevance.tokens(title)
+        let times = samples.filter { (1...480).contains($0.1) && !MemoryRelevance.tokens($0.0).isDisjoint(with: tokens) }.map(\.1).sorted()
+        if !times.isEmpty { return times[times.count / 2] }
+        if !tokens.isDisjoint(with: ["email", "reply", "call", "book", "pay"]) { return 15 }
+        return tokens.isDisjoint(with: ["prepare", "draft", "study", "design", "write", "workout"]) ? 30 : 60
+    }
+
+    static func slot(from start: Date, minutes: Int, end: Date, busy: [DateInterval]) -> DateInterval? {
+        guard (1...480).contains(minutes) else { return nil }
+        let duration = Double(minutes * 60)
+        var cursor = start
+        for event in busy.sorted(by: { $0.start < $1.start }) where event.end > cursor {
+            if cursor.addingTimeInterval(duration) <= event.start { break }
+            cursor = event.end
+        }
+        guard cursor.addingTimeInterval(duration) <= end else { return nil }
+        return DateInterval(start: cursor, duration: duration)
+    }
+
+    static func model(for prompt: String, catalog: [String]) -> String? {
+        let complex = prompt.count > 280 || ["compare", "tradeoff", "analyze", "plan", "reason", "evaluate", "explain"].contains { prompt.localizedCaseInsensitiveContains($0) }
+        let preferred = complex ? ["70b", "120b", "reason", "versatile", "32b"] : ["instant", "8b", "mini", "20b"]
+        for key in preferred {
+            if let result = catalog.first(where: { $0.localizedCaseInsensitiveContains(key) }) { return result }
+        }
+        return nil
+    }
+
+    static func score(benefit: Int, urgency: Int, cost: Int, risk: Int, cautious: Bool) -> Int {
+        3 * benefit + 2 * urgency - cost - (cautious ? 3 : 1) * risk
+    }
+}
