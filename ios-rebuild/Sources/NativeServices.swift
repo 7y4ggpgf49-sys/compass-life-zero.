@@ -191,6 +191,8 @@ final class CompassBackend: ObservableObject {
     private static let transport = URLSession(configuration: .ephemeral, delegate: BackendRedirectPolicy(), delegateQueue: nil)
 
     private func resetConnection() {
+        FridayReplyMonitor.shared.reset()
+        UserDefaults.standard.removeObject(forKey:"friday.reply.origin")
         CompassNativeVaultSync.shared.resetConsent()
         connectionID = UUID()
         chatModels = []

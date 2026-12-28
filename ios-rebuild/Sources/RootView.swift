@@ -122,6 +122,7 @@ struct RootView: View {
 
 private struct NativeCompassTabView: View {
     @ObservedObject private var alerts = AlertHub.shared
+    @EnvironmentObject private var linkedAPI:CompassBackend
     @EnvironmentObject private var wrist:CompassWatchBridge
     let onLock: () -> Void
 
@@ -163,6 +164,7 @@ private struct NativeCompassTabView: View {
                 WorkflowRecovery.shared.process(db,watch:wrist)
                 routineError = WorkflowRecovery.shared.delays.isEmpty ? "" : "Workflow retry pending. See Settings → Workflow recovery."
                 await VitalMonitor.check(db.container,background:false)
+                await FridayReplyMonitor.shared.check(db.container,api:linkedAPI)
                 #if !PERSONAL_BUILD
                 await WatchWorkoutSync.refresh(db.container)
                 #endif

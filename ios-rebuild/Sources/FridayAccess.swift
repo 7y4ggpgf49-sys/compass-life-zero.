@@ -65,6 +65,7 @@ struct FridayAccess:ViewModifier {
     @ObservedObject private var area = FridayLocation.shared
     @State private var show = false
     @State private var code = false
+    @State private var nestedCode = false
     private var location:String {
         switch tab {
         case 1: return "Planner"
@@ -90,19 +91,19 @@ struct FridayAccess:ViewModifier {
         .sheet(isPresented:$show) {
             VStack(spacing:0) {
                 HStack {
-                    Button("Code") { code = true }
+                    Button("Code") { nestedCode = true }
                     Spacer()
                     Button("Done") { show = false }
                 }.padding(.horizontal).frame(minHeight:44)
                 AssistantScreen(startContext:location)
             }.tint(Atlas.gold)
-            .sheet(isPresented:Binding(get:{ show && code },set:{ code = $0 })) { editor }
+            .sheet(isPresented:$nestedCode) { editor }
         }
-        .sheet(isPresented:Binding(get:{ !show && code },set:{ code = $0 })) { editor }
+        .sheet(isPresented:$code) { editor }
     }
     private var editor:some View {
         NavigationStack {
-            FridayCodeDesk().toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { code = false } } }
+            FridayCodeDesk().toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { nestedCode = false; code = false } } }
         }.tint(Atlas.gold)
     }
 }

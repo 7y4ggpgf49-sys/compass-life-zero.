@@ -4,7 +4,11 @@ import SwiftData
 struct FridayMemoryAudit: View {
     @Environment(\.modelContext) private var db
     @Query(sort:\CompassMemory.updatedAt,order:.reverse) private var notes:[CompassMemory]
-    @Query(filter:#Predicate<DailyRecord> { $0.category == "Memory snapshot" || $0.category == "Memory revision" || $0.category == "Chat archive" },sort:\DailyRecord.created,order:.reverse) private var history:[DailyRecord]
+    @Query(sort:\DailyRecord.created,order:.reverse) private var records:[DailyRecord]
+    private var history:[DailyRecord] {
+        let kinds:Set<String> = ["Memory snapshot","Memory revision","Chat archive"]
+        return records.filter { kinds.contains($0.category) }
+    }
     @AppStorage("friday.memory.timeline") private var enabled = false
     @State private var search = ""
     @State private var status = ""

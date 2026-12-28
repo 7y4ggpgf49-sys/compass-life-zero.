@@ -1,9 +1,19 @@
 import SwiftUI
 import SwiftData
 
-private struct WorkspaceEntry: Identifiable {
+struct WorkspaceEntry: Identifiable {
     let id: Int
     let title, icon, group, terms: String
+    static func requested(_ phrase:String) -> Self? {
+        let text = SpokenAction.normalized(phrase).lowercased()
+        guard let prefix = ["open ", "go to ", "take me to ", "show my "].first(where:{ text.hasPrefix($0) }) else { return nil }
+        let name = text == "show my code" ? "code" : String(text.dropFirst(prefix.count))
+            .replacingOccurrences(of:"^my ",with:"",options:.regularExpression)
+        let aliases = ["code":"compass code","friday code":"compass code","alerts":"focus and alerts",
+                       "focus":"focus and alerts","money":"finances","email":"mail",
+                       "spreadsheets":"documents and spreadsheets","command center":"friday command center"]
+        return all.first { $0.title.lowercased() == (aliases[name] ?? name) }
+    }
     static var all: [Self] {
         var result: [Self] = []
         result.append(WorkspaceEntry(id:1,title:"Life systems",icon:"square.grid.2x2",group:"Wellness",terms:""))

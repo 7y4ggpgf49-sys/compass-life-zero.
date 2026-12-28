@@ -20,6 +20,7 @@ private struct ChatLine: Identifiable {
 struct AssistantScreen: View {
     var startContext: String? = nil
     @AppStorage("friday.lastChat") private var lastChat = ""
+    @State private var destination:WorkspaceEntry?
     @State private var restoredChat = ""
     private var draftURL: URL { DeviceEnvelope.file("FridayDraft") }
     private func saveDraft() {
@@ -88,6 +89,10 @@ struct AssistantScreen: View {
             return try await proposal.answer(question)
         }
         let expanded = actions.waiting ? question : FridayRules.expand(question)
+        if !actions.waiting, let entry = WorkspaceEntry.requested(expanded) {
+            destination = entry
+            return "Opened " + entry.title + "."
+        }
         let alias = expanded != question
         if alias && ["confirm","yes","cancel","do it","go ahead"].contains(SpokenAction.normalized(expanded).lowercased()) {
             return "Aliases cannot approve actions."
@@ -243,6 +248,13 @@ struct AssistantScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar(immersive ? .hidden : .visible, for: .tabBar)
+            .sheet(item:$destination) { entry in
+                NavigationStack {
+                    entry.screen.toolbar {
+                        ToolbarItem(placement:.confirmationAction) { Button("Done") { destination = nil } }
+                    }
+                }.tint(Atlas.gold)
+            }
             .sheet(isPresented: $preferencesOpen) { preferences }
             .onChange(of: preferencesOpen) { _, open in if !open { configured = backend.isConfigured } }
             .onAppear {

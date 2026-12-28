@@ -6,24 +6,29 @@ struct FridayReplyDesk: View {
     @Environment(\.modelContext) private var db
     @Query(sort:\CompassTask.dueDate) private var tasks:[CompassTask]
     @Query(filter:#Predicate<DailyRecord> { $0.category == "Reply tracker" }) private var metadata:[DailyRecord]
-    @State private var candidates = Set<UUID>()
+    @ObservedObject private var scanner = FridayReplyMonitor.shared
+    @AppStorage("friday.reply.origin") private var origin = ""
     @State private var status = ""
-    @State private var busy = false
-    private struct Inbox: Decodable {
-        struct Header: Decodable { let subject,from:String; let date:String? }
-        let messages:[Header]
-    }
     private var pending:[CompassTask] { tasks.filter { !$0.isComplete && $0.title.hasPrefix("Awaiting reply • ") } }
     var body: some View {
         List {
             Text("Enable tracking in the Compass message composer. After submission Friday creates a task. Confirm replies yourself for Messages or Apple Mail.").font(.caption)
-            Button("Compare with latest five linked Gmail messages") { Task { await scan() } }.disabled(busy || !api.isConfigured || metadata.isEmpty)
+            Toggle("Check linked Gmail while unlocked",isOn:Binding(get:{
+                !origin.isEmpty && origin == api.baseURL
+            },set:{ enabled in
+                origin = enabled ? api.baseURL : ""
+                scanner.reset()
+                if enabled { Task { await scanner.check(db.container,api:api) } }
+            })).disabled(!api.isConfigured)
+            Text("Checks the five latest inbox headers every 15 minutes while Compass is open and has pending tracked email. Matches are suggestions only.").font(.caption)
+            Button("Compare latest Gmail messages now") { Task { await scanner.check(db.container,api:api,manual:true) } }.disabled(scanner.busy || !api.isConfigured || metadata.isEmpty)
+            Text(scanner.status)
             Text("Matches sender, subject and a newer timestamp on this device. Verify possible replies before closing. No sent details are uploaded.").font(.caption)
             Text(status)
             ForEach(pending) { task in
                 VStack(alignment:.leading) {
                     Text(task.title)
-                    Text(candidates.contains(task.id) ? "Possible Gmail reply" : task.dueDate < Date() ? "Follow up now" : "Check by " + task.dueDate.formatted())
+                    Text(scanner.candidates.contains(task.id) ? "Possible Gmail reply" : task.dueDate < Date() ? "Follow up now" : "Check by " + task.dueDate.formatted())
                     Button("Mark answered") {
                         do {
                             try TaskProgress.toggle(task,context:db)
@@ -34,14 +39,45 @@ struct FridayReplyDesk: View {
                 }
             }
         }.navigationTitle("Replies")
-        .onChange(of:api.baseURL) { _,_ in candidates.removeAll() }
+        .onChange(of:api.baseURL) { _,_ in scanner.reset() }
     }
-    @MainActor private func scan() async {
+}
+
+@MainActor final class FridayReplyMonitor:ObservableObject {
+    static let shared = FridayReplyMonitor()
+    @Published var candidates = Set<UUID>()
+    @Published var status = ""
+    @Published var busy = false
+    private var last = Date.distantPast
+    private var generation = UUID()
+    private struct Inbox: Decodable {
+        struct Header: Decodable { let subject,from:String; let date:String? }
+        let messages:[Header]
+    }
+    func reset() {
+        generation = UUID()
+        last = .distantPast
+        candidates.removeAll()
+        status = ""
+    }
+    func check(_ container:ModelContainer,api:CompassBackend,manual:Bool = false) async {
+        guard !busy, !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
+        let origin = api.baseURL
+        guard manual || (!origin.isEmpty && UserDefaults.standard.string(forKey:"friday.reply.origin") == origin && Date().timeIntervalSince(last) >= 900) else { return }
+        let token = generation
         busy = true
         defer { busy = false }
-        candidates.removeAll()
         do {
+            let db = ModelContext(container)
+            let metadata = try db.fetch(FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.category == "Reply tracker" }))
+            guard !metadata.isEmpty else { candidates = []; return }
+            let ids = Set(metadata.compactMap(\.sourceID))
+            let pending = try db.fetch(FetchDescriptor<CompassTask>(predicate:#Predicate { !$0.isComplete })).filter { ids.contains("reply:" + $0.id.uuidString) }
+            guard !pending.isEmpty else { candidates = []; return }
+            last = Date()
             let inbox:Inbox = try await api.post("/gmail/inbox")
+            guard token == generation, origin == api.baseURL, !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
+            candidates.removeAll()
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier:"en_US_POSIX")
             formatter.dateFormat = "EEE, d MMM yyyy HH:mm:ss Z"
