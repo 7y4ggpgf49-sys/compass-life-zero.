@@ -673,6 +673,8 @@ struct NativeReminderScreen: View {
         Form {
             Section("Permission") {
                 Text(notifications.message).font(.caption)
+                Link("Manage or disable alerts in Settings", destination: URL(string:UIApplication.openNotificationSettingsURLString)!)
+                NavigationLink("Preview and schedule a series") { AlertSeries() }
                 Button("Enable notifications") { Task { await notifications.requestPermission() } }
             }
             Section("New reminder") {
@@ -795,6 +797,7 @@ struct NativeFinanceScreen: View {
                 }
             }
             Section("Credit history") {
+                NavigationLink("Personal credit log and provider history") { CreditLog() }
                 ForEach(backend.creditRecords.suffix(12)) { record in
                     LabeledContent(record.date, value: "\(record.score)")
                 }

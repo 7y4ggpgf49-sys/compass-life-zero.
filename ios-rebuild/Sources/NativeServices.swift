@@ -359,6 +359,29 @@ final class CompassBackend: ObservableObject {
         }
     }
 
+    func disconnectBank(_ link: String, mode: String) async throws {
+        struct Reply: Decodable { let removed: Bool }
+        guard !busy else { throw URLError(.resourceUnavailable) }
+        busy = true
+        defer { busy = false }
+        accounts = []
+        transactions = []
+        financeMessage = "Reload to check the current bank connections."
+        let response: Reply = try await post("/bank/remove",body:["id":link,"expectedMode":mode])
+        guard response.removed else { throw URLError(.badServerResponse) }
+    }
+
+    func loadScores(refresh: Bool) async {
+        guard !busy, isConfigured else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            let result: CompassCreditResponse = try await post(refresh ? "/credit/refresh" : "/credit/records")
+            creditRecords = result.records
+            financeMessage = refresh ? "Credit feed refreshed." : "Loaded stored credit history."
+        } catch { financeMessage = error.localizedDescription }
+    }
+
     func refreshFinance(sync: Bool = false) async {
         guard isConfigured, !busy else { return }
         let id = connectionID

@@ -1,6 +1,6 @@
 import {securityReview} from "./security-review.mjs";
 import http from "node:http";
-import {adjustSchedule,scheduleFailure,createResearchJob,claimJob,finishJob,createMetrics} from "./scheduler.mjs";
+import {editMonitor,acknowledgeRun,adjustSchedule,scheduleFailure,createResearchJob,claimJob,finishJob,createMetrics} from "./scheduler.mjs";
 import {browserDomains,browserEnabled,publicTopic,readPublicPage,createAgentJob,sameAgentJob,retryAgentJob,publicJobView} from "./agent-platform.mjs";
 import {createLimiter,validOrigin,takeDailyQuota,readJsonObject} from "./guard.mjs";
 import {groqChat,groqModels} from "./groq.mjs";
@@ -106,7 +106,7 @@ async function runAgentJob(){
  }catch(error){result=scheduleFailure(error)}
  const committed=await mutate(s=>finishJob(s.agentJobs??=[],claim,result));
  // An approved notification is generic. Failure does not change report completion.
- if(committed&&result.ok&&claim.notifySub){
+ if(committed&&result.ok&&claim.notifySub&&state.agentJobs?.find(j=>j.id===claim.id)?.runs?.at(-1)?.matched){
   let notification="not available";
   const sub=state.subs.find(x=>x.id===claim.notifySub),job=state.agentJobs.find(x=>x.id===claim.id);
   if(push&&sub&&job&&job.status!=="cancelled")try{await webpush.sendNotification(sub.value,JSON.stringify({kind:"agent",title:"Compass",body:"An agent report is ready."}),{TTL:3600,timeout:10000});notification="sent"}catch{notification="failed"}
@@ -124,6 +124,14 @@ async function route(path,b){switch(path){
  case "/status":return {release:"5.0",...privateModelFlags(E),agentJobs:agentJobsEnabled,agentSearch:agentJobsEnabled&&world.publicResearch,agentBrowser,agentNews,agentFallback,agentReasoning:local||groq||backup,browserDomains:agentBrowser?browserDomains:[],backgroundResearch:schedulerEnabled,publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarEnabled&&flag("ENABLE_CALENDAR_WRITE")};
  case "/diagnostics/health":return {...metrics.snapshot(),agentJobs:agentJobsEnabled,pendingAgentJobs:(state.agentJobs||[]).filter(j=>["queued","running"].includes(j.status)).length,backgroundResearch:schedulerEnabled,pendingResearch:(state.researchJobs||[]).filter(j=>j.status==="queued"||j.status==="running").length};
  case "/agents/jobs":return {enabled:agentJobsEnabled,search:agentJobsEnabled&&world.publicResearch,browser:agentBrowser,news:agentNews,domains:agentBrowser?browserDomains:[],jobs:(state.agentJobs||[]).map(publicJobView)};
+ case "/agents/monitor":case "/research/monitor":case "/agents/reviewed":case "/research/reviewed":{
+  const agent=path.startsWith("/agents/");
+  return mutate(s=>{
+   const job=(agent?s.agentJobs:s.researchJobs)?.find(item=>item.id===b.id);
+   if(path.endsWith("/reviewed"))return acknowledgeRun(job,b);
+   return editMonitor(job,b,agent?"AGENT":"SCHEDULE");
+  });
+ }
  case "/agents/pause":case "/agents/resume":case "/agents/reschedule":
  case "/research/pause":case "/research/resume":case "/research/reschedule":case "/research/retry":{
   const [,group,action]=path.split("/"),agent=group==="agents";
@@ -200,7 +208,7 @@ async function route(path,b){switch(path){
  case "/bank/link":if(b.expectedMode!==undefined&&b.expectedMode!==mode)throw err("Bank mode changed. Refresh first.",409);await use("bank-link",5);{if(!E.BACKEND_ORIGIN)throw err("Configure BACKEND_ORIGIN",503);const a=await plaid("/link/token/create",{user:{client_user_id:owner},client_name:"Compass",products:["transactions"],country_codes:["US"],language:"en",transactions:{days_requested:90}});for(const [k,v] of tickets)if(v<Date.now())tickets.delete(k);const ticket=randomBytes(32).toString("hex");tickets.set(ticket,Date.now()+600000);return {linkToken:a.link_token,ticket}}
  case "/bank/exchange":if(typeof b.publicToken!=="string"||!b.publicToken.startsWith("public-")||b.publicToken.length>500)throw err("Invalid public token");return mutate(async s=>{if(s.items.length>=5)throw err("Connection limit reached");const a=await plaid("/item/public_token/exchange",{public_token:b.publicToken});if(!s.items.some(i=>i.id===a.item_id))s.items.push({id:a.item_id,token:a.access_token,cursor:"",transactions:[]});return {connected:true}});
  case "/bank/sync":if(b.expectedMode!==undefined&&b.expectedMode!==mode)throw err("Bank mode changed. Refresh first.",409);await use("bank-sync",10);return syncBank();case "/bank/records":return bankView(state);
- case "/bank/remove":return mutate(async s=>{const i=s.items.find(a=>a.id===b.id);if(!i)throw err("Not found",404);await plaid("/item/remove",{access_token:i.token});s.items=s.items.filter(a=>a.id!==i.id);return {removed:true}});
+ case "/bank/remove":if(b.expectedMode!==undefined&&b.expectedMode!==mode)throw err("Bank mode changed. Refresh first.",409);return mutate(async s=>{const i=s.items.find(a=>a.id===b.id);if(!i)throw err("Not found",404);await plaid("/item/remove",{access_token:i.token});s.items=s.items.filter(a=>a.id!==i.id);return {removed:true}});
  case "/credit/refresh":await use("credit",3);return syncCredit();case "/credit/records":return {last:state.creditLast,records:state.credit};
  case "/push/subscribe":if(!push||!validSub(b.subscription))throw err("Push disabled or invalid subscription");return mutate(s=>{let a=s.subs.find(a=>a.value.endpoint===b.subscription.endpoint);if(!a){if(s.subs.length>=5)throw err("Device limit reached");a={id:randomUUID(),value:b.subscription};s.subs.push(a)}else a.value=b.subscription;return {id:a.id}});
  case "/push/schedule":if(!push||!dueOK(b.due))throw err("Choose a future time within 31 days");return mutate(s=>{const due=new Date(b.due).toISOString(),requestId=typeof b.requestId==="string"&&/^[a-zA-Z0-9-]{1,100}$/.test(b.requestId)?b.requestId:null;if(requestId){const prior=s.jobs.find(j=>j.sub===b.sub&&j.requestId===requestId);if(prior){if(prior.originalDue!==due)throw err("Reminder already scheduled with a different time",409);return {id:prior.id,due:prior.originalDue,status:prior.status}}}if(!s.subs.some(a=>a.id===b.sub)||s.jobs.filter(j=>j.status==="queued").length>=50)throw err("Subscribe first or cancel an existing reminder");const j={id:randomUUID(),sub:b.sub,due,originalDue:due,requestId,status:"queued",attempts:0};s.jobs.push(j);return {id:j.id,due:j.due}});

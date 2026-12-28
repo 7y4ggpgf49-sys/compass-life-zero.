@@ -41,6 +41,7 @@ struct PermissionDesk: View {
                 LabeledContent("Device authentication",value: authentication ? "Available" : "Unavailable")
                 LabeledContent("Vault recovery key",value: CompassKeychain.readRecoveryKey() == nil ? "Missing" : "Stored")
                 LabeledContent("Backend credentials",value: backend.isConfigured ? "Stored" : "Missing")
+                ShareLink("Export technical readiness report",item:report)
                 Button("Check backend now") { Task { await backend.refreshStatus() } }.disabled(!backend.isConfigured)
                 Text(backend.connectionMessage)
                 Text("Capability checks do not verify a recording, cloud backup or model reply.").font(.caption)
@@ -68,6 +69,19 @@ struct PermissionDesk: View {
         }
     }
 
+    private var report: String {
+        let version = Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "?"
+        return """
+        Compass \(version) • \(Date.now.formatted())
+        iOS \(UIDevice.current.systemVersion)
+        Microphone \(microphone) • Speech \(speech) • Local dictation \(offline)
+        Calendar \(events) • Reminders \(reminders) • Notifications \(notifications)
+        Device authentication available \(authentication)
+        Backend credentials stored \(backend.isConfigured)
+        Recovery key stored \(CompassKeychain.readRecoveryKey() != nil)
+        Permission snapshot only. Service access and backup validity are separate checks.
+        """
+    }
     private func access(_ entity: EKEntityType) -> String {
         switch EKEventStore.authorizationStatus(for: entity) {
         case .fullAccess: return "Full"

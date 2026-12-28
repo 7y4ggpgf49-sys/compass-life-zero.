@@ -38,6 +38,7 @@ struct BankDesk: View {
     @State private var origin = ""
     @State private var autoRefresh = false
     @State private var generation = UUID()
+    @State private var removing: BankSnapshot.Link?
     private var live: Bool { snapshot?.mode == "production" }
     private var chosen: [BankLine] { rows.filter { selected.contains($0.id) } }
     private var visible: [BankLine] {
@@ -66,6 +67,9 @@ struct BankDesk: View {
                     Text("Last sync • " + (snapshot.last ?? "Never"))
                     Text("\(snapshot.items.count) links · \(snapshot.transactions.count) most recent records")
                     Text("Check your institution in Plaid. Chime availability depends on your provider. Never enter banking credentials in Compass.").font(.caption)
+                    ForEach(snapshot.items) { link in
+                        Button("Disconnect link …\(link.id.suffix(8)) • \(link.count) records",role:.destructive) { removing = link }
+                    }
                     Button("Authorize a bank in Plaid") { approveLink = true }
                     Button("Sync linked accounts") { approveSync = true }
                     Toggle("Refresh cached records when this app becomes active",isOn:$autoRefresh)
@@ -103,6 +107,12 @@ struct BankDesk: View {
                 }
             }
             .onDisappear { clear() }
+            .alert("Disconnect this bank?",isPresented:Binding(get:{removing != nil},set:{if !$0 {removing=nil}}),presenting:removing) { link in
+                Button("Revoke access",role:.destructive) { Task { await revoke(link) } }
+                Button("Cancel",role:.cancel) {}
+            } message: { link in
+                Text("Revoke Plaid access for \(link.id) and delete its server snapshot of \(link.count) transactions. Entries imported into Daily log stay on this phone.")
+            }
             .confirmationDialog("Open Plaid authorization through \(origin)? \(live ? "Live services may charge fees." : "Use test credentials only.")",isPresented:$approveLink,titleVisibility:.visible) {
                 Button("Continue to authorization") { Task { await authorize() } }
             }
@@ -138,7 +148,24 @@ struct BankDesk: View {
     private func allowed(_ row: BankLine) -> Bool {
         !row.pending && !known.contains(row.id) && !matches.contains(row.entry)
     }
+    private func revoke(_ link: BankSnapshot.Link) async {
+        guard !busy, origin == backend.baseURL, let current = snapshot,
+              current.items.contains(where: { $0.id == link.id && $0.count == link.count }) else { return }
+        let id = generation
+        busy = true
+        do {
+            try await backend.disconnectBank(link.id, mode: current.mode)
+            guard generation == id else { return }
+            clear()
+            message = "Link removed. Reload cached transactions to see remaining accounts."
+        } catch {
+            guard generation == id else { return }
+            clear()
+            message = "Could not confirm removal. Reload before retrying. " + error.localizedDescription
+        }
+    }
     private func clear() {
+        removing = nil
         generation = UUID()
         snapshot = nil
         origin = ""

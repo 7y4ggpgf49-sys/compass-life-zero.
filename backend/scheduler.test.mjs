@@ -59,3 +59,39 @@ test("last expired lease leaves a failure record and a reviewed retry can recove
  assert.equal(j.attempts,0);
  assert.equal(finishJob([j],stale,{ok:true},now+132000),false);
 });
+
+import {editMonitor, matchMonitor, acknowledgeRun} from "./scheduler.mjs";
+test("monitor revisions, baseline, pauses, acknowledgements and finite runs",()=>{
+ const j=createResearchJob(b,now), jobs=[j];
+ const body={confirm:"UPDATE PUBLIC SCHEDULE",expectedDue:j.due,expectedStatus:"queued",revision:0,mode:"appears",phrase:"sunrise",pauseOnMatch:true,remaining:3};
+ for(const patch of [{confirm:""},{remaining:91},{phrase:"private key"},{expectedDue:"stale"},{mode:"unknown"}])
+   assert.throws(()=>editMonitor(j,{...body,...patch},"SCHEDULE"));
+ assert.equal(editMonitor(j,body,"SCHEDULE").revision,1);
+ assert.throws(()=>editMonitor(j,body,"SCHEDULE"));
+ function run(answer){
+   const t=Date.parse(j.due);
+   assert.ok(finishJob(jobs,claimJob(jobs,t),{ok:true,answer,sources:[]},t));
+   return j.runs.at(-1);
+ }
+ const first=run("evening");
+ assert.equal(first.matched,false);
+ const second=run("Sunrise");
+ assert.equal(second.matched,true);
+ assert.equal(j.status,"paused");
+ assert.equal(claimJob(jobs,Date.parse(j.due)),null);
+ const ack={confirm:"MARK REPORT REVIEWED",runID:second.runID};
+ assert.throws(()=>acknowledgeRun(j,{...ack,confirm:""}));
+ assert.throws(()=>acknowledgeRun(j,{...ack,runID:first.runID}));
+ assert.deepEqual(acknowledgeRun(j,ack),acknowledgeRun(j,ack));
+ j.status="queued";
+ run("night");
+ assert.equal(j.status,"complete");
+ assert.equal(j.rule.remaining,0);
+});
+test("monitor reacts to retitled sources and lost phrases",()=>{
+ const previous={ok:true,sources:[{title:"sunrise"}],answer:""};
+ const current={ok:true,sources:[],answer:"night",changes:{changed:["a"],added:[],absent:[]}};
+ assert.ok(matchMonitor({mode:"retitled"},current,previous));
+ assert.ok(matchMonitor({mode:"disappears",phrase:"sunrise"},current,previous));
+ assert.equal(matchMonitor({mode:"added"},current,previous),false);
+});

@@ -29,8 +29,18 @@ export function finishJob(jobs,claim,result,now=Date.now()){
  const safe=(result?.sources||[]).filter(s=>{try{const u=new URL(s.url);return u.protocol==="https:"&&!u.username&&!u.password&&u.href.length<=2000&&typeof s.title==="string"}catch{return false}}).slice(0,10).map(s=>({title:s.title.slice(0,200),url:s.url}));
  const reason=["daily quota","rate limited","provider unavailable","lookup failed"].includes(result?.reason)?result.reason:null;
  const ok=result?.ok===true,prior=(j.runs||[]).filter(r=>r.ok).at(-1);
- j.runs=[...(j.runs||[]),{at:iso(now),ok,answer:ok?String(result.answer||"").slice(0,4000):"Public lookup failed",sources:ok?safe:[],...(ok?{changes:sourceChanges(prior?.sources??null,safe)}:{})}].slice(-10);
- if(ok){const next=nextDue(j,now);j.status=next?"queued":"complete";if(next)j.due=next;j.attempts=0}
+ j.runs=[...(j.runs||[]),{at:iso(now),ok,answer:ok?String(result.answer||"").slice(0,4000):reason?"Public lookup failed • "+reason:"Public lookup failed",sources:ok?safe:[],...(ok?{changes:sourceChanges(prior?.sources??null,safe)}:{})}].slice(-10);
+ if(ok){
+  const run=j.runs.at(-1);
+  run.runID=randomUUID();
+  run.matched=matchMonitor(j.rule,run,prior);
+  run.matchMode=j.rule?.mode??"always";
+  const exhausted=j.rule?.remaining>0&&--j.rule.remaining===0;
+  const next=exhausted?null:nextDue(j,now);
+  j.status=!next?"complete":run.matched&&j.rule?.pauseOnMatch?"paused":"queued";
+  if(next)j.due=next;
+  j.attempts=0;
+ }
  else if(reason==="daily quota"){
   j.attempts=Math.max(0,j.attempts-1);
   j.status="queued";
@@ -68,4 +78,45 @@ export function adjustSchedule(job, action, request, type, now=Date.now()){
 export function scheduleFailure(error){
  if(error?.status===429)return {ok:false,reason:error.message==="Daily request limit reached"?"daily quota":"rate limited"};
  return {ok:false,reason:error?.status===503?"provider unavailable":"lookup failed"};
+}
+
+const phrases=["contains","appears","disappears"];
+const modes=["always","changes","added","absent","retitled",...phrases];
+export function editMonitor(job,request,type){
+ if(request.confirm!=="UPDATE PUBLIC "+type)throw fail("Explicit monitor approval required",403);
+ if(!job)throw fail("Unknown schedule",404);
+ if(!["queued","paused"].includes(job.status)||request.expectedStatus!==job.status||
+    request.expectedDue!==job.due||request.revision!==(job.ruleRevision??0))
+  throw fail("Schedule changed. Refresh first.",409);
+ const {mode,pauseOnMatch,remaining}=request;
+ const phrase=phrases.includes(mode)&&typeof request.phrase==="string"?request.phrase.trim():"";
+ if(!modes.includes(mode)||typeof pauseOnMatch!=="boolean"||!Number.isInteger(remaining)||remaining<0||remaining>90||
+    phrases.includes(mode)&&(!/^[\p{L}\p{N} .,'’&-]{2,80}$/u.test(phrase)||/\b(password|secret|ssn|token|private key|bank account)\b/i.test(phrase)))
+  throw fail("Choose a safe public phrase and valid monitor settings.");
+ job.rule={mode,phrase,pauseOnMatch,remaining};
+ job.ruleRevision=(job.ruleRevision??0)+1;
+ return {id:job.id,revision:job.ruleRevision};
+}
+export function matchMonitor(rule,current,prior){
+ const mode=rule?.mode??"always";
+ if(!current?.ok)return false;
+ if(mode==="always")return true;
+ const changes=current.changes;
+ if(phrases.includes(mode)){
+  const phrase=rule.phrase.toLowerCase();
+  const contains=run=>[run.answer,...run.sources.map(s=>s.title)].some(s=>s.toLowerCase().includes(phrase));
+  if(mode==="contains")return contains(current);
+  if(!prior)return false;
+  return mode==="appears"?!contains(prior)&&contains(current):contains(prior)&&!contains(current);
+ }
+ if(!changes||changes.baseline)return false;
+ if(mode==="changes")return !!(changes.added.length||changes.absent.length||changes.changed.length);
+ return !!changes[mode==="retitled"?"changed":mode]?.length;
+}
+export function acknowledgeRun(job,body){
+ if(body.confirm!=="MARK REPORT REVIEWED")throw fail("Review confirmation required",403);
+ const run=job?.runs?.find(item=>item.runID===body.runID&&typeof body.runID==="string");
+ if(!run?.matched)throw fail("Matching report no longer available",404);
+ run.reviewedAt??=iso(Date.now());
+ return {id:job.id,reviewedAt:run.reviewedAt};
 }

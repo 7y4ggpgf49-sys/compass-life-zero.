@@ -9,11 +9,13 @@ struct AutomationControls: View {
         struct Run: Decodable {
             let at, answer: String
             let ok: Bool
-            let notification: String?
+            let notification, runID, matchMode, reviewedAt: String?
+            let matched: Bool?
         }
         let id, status, due, `repeat`: String
         let question, input, kind: String?
-        let attempts: Int?
+        let attempts, ruleRevision: Int?
+        let rule: MonitorRule?
         let runs: [Run]
         var title: String { question ?? input ?? "Public lookup" }
         var actions: [String] {
@@ -52,6 +54,8 @@ struct AutomationControls: View {
     @State private var group = "agents"
     @State private var jobs: [Job] = []
     @State private var selection = "All"
+    @State private var editing: Job?
+    @State private var unread = false
     @State private var search = ""
     @State private var status = ""
     @State private var busy = false
@@ -61,6 +65,7 @@ struct AutomationControls: View {
         jobs.filter { job in
             let matches = search.isEmpty || job.title.localizedCaseInsensitiveContains(search) ||
                 job.runs.contains { $0.answer.localizedCaseInsensitiveContains(search) }
+            if unread && !job.runs.contains(where: { $0.matched == true && $0.reviewedAt == nil }) { return false }
             return matches && (selection == "All" || selection.lowercased() == job.status)
         }.sorted { $0.due < $1.due }
     }
@@ -75,6 +80,7 @@ struct AutomationControls: View {
                 Picker("Status",selection:$selection) {
                     ForEach(["All","Queued","Running","Paused","Failed","Complete","Cancelled"],id:\.self) { Text($0) }
                 }
+                Toggle("Only jobs with unread matches",isOn:$unread)
                 Button("Refresh queue") { Task { await load(nil) } }
                 Text(status).font(.caption)
                 if busy { ProgressView() }
@@ -86,11 +92,25 @@ struct AutomationControls: View {
                     Text([job.kind ?? "research",job.repeat,job.status].joined(separator:" • "))
                     Text("Scheduled time • " + job.due).font(.caption)
                     if let attempts = job.attempts { Text("Current attempt count • \(attempts)") }
+                    Text((job.rule ?? MonitorRule()).description).font(.caption)
+                    if ["queued","paused"].contains(job.status) {
+                        Button("Edit monitor rule") { editing = job }
+                    }
                     DisclosureGroup("Recent history • \(job.runs.count)") {
                         ForEach(job.runs.reversed(), id:\.at) { run in
                             VStack(alignment:.leading) {
                                 Text((run.ok ? "Success" : "Failed") + " • " + run.at)
                                 Text(verbatim:run.answer).textSelection(.enabled)
+                                if run.matched == true, let runID = run.runID {
+                                    Text("Match • " + MonitorRule.label(run.matchMode ?? "always")).font(.caption.bold())
+                                    if let reviewed = run.reviewedAt { Text("Reviewed " + reviewed).font(.caption) }
+                                    else {
+                                        Button("Mark reviewed on server") {
+                                            Task { await mark(job.id, runID) }
+                                        }.buttonStyle(.borderless)
+                                    }
+                                    MonitorFollowUp(title:job.title,runID:runID,answer:run.answer,at:run.at)
+                                }
                                 if let receipt = run.notification { Text("Notification • " + receipt) }
                             }
                         }
@@ -112,12 +132,28 @@ struct AutomationControls: View {
         }.navigationTitle("Manage schedules")
         .disabled(busy)
         .searchable(text:$search,prompt:"Find a topic or run")
+        .sheet(item:$editing,onDismiss:{ Task { await load(nil) } }) { job in
+            MonitorRuleEditor(group:group,id:job.id,title:job.title,status:job.status,due:job.due,
+                              revision:job.ruleRevision ?? 0,rule:job.rule ?? MonitorRule())
+        }
         .task(id:group) { jobs = []; selection = "All"; pending = nil; await load(nil) }
         .onChange(of:backend.baseURL) { _,_ in jobs = []; pending = nil; status = "" }
         .confirmationDialog(pending?.label ?? "",isPresented:Binding(get:{pending != nil},set:{if !$0 { pending = nil }}),
                             titleVisibility:.visible,presenting:pending) { change in
             Button("Confirm " + change.action) { Task { await load(change) } }
         }
+    }
+
+    private func mark(_ id: String, _ run: String) async {
+        guard !busy else { return }
+        busy = true
+        do {
+            let receipt: Receipt = try await backend.post("/" + group + "/reviewed",
+                body:["id":id,"runID":run,"confirm":"MARK REPORT REVIEWED"])
+            guard receipt.id == id else { throw URLError(.badServerResponse) }
+            busy = false
+            await load(nil)
+        } catch { busy = false; status = error.localizedDescription }
     }
 
     private func load(_ change: Change?) async {
