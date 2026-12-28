@@ -14,6 +14,7 @@ on:
     paths:
       - 'ios-rebuild/Sources/**'
       - 'ios-rebuild/personal.yml'
+      - 'ios-rebuild/PersonalPermissions.plist'
       - '.github/workflows/compass-personal.yml'
 permissions:
   contents: read
@@ -65,8 +66,13 @@ jobs:
           cp ios-rebuild/NATIVE-PARITY.md NATIVE-PARITY.md
           cp ios-rebuild/TOOL-AUDIT.md TOOL-AUDIT.md
           cp ios-rebuild/WEB-ACTION-MAP.md WEB-ACTION-MAP.md
-          for permission in NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription NSCalendarsFullAccessUsageDescription NSRemindersFullAccessUsageDescription NSLocationWhenInUseUsageDescription NSCameraUsageDescription; do
-            plutil -extract "$permission" raw "$app/Info.plist" | grep -q .
+          for permission in NSFaceIDUsageDescription NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription NSCalendarsFullAccessUsageDescription NSRemindersFullAccessUsageDescription NSLocationWhenInUseUsageDescription NSCameraUsageDescription; do
+            echo "Checking $permission"
+            value=$(plutil -extract "$permission" raw "$app/Info.plist") || {
+              echo "::error::Missing $permission in app bundle"
+              exit 1
+            }
+            test -n "$value" || { echo "::error::Empty $permission in app bundle"; exit 1; }
           done
       - uses: actions/upload-artifact@v7.0.2
         with:

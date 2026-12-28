@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Compass reads your agenda and saves calendar changes you request.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Compass captures a still photo only when you open the camera for editing.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Authenticate before opening Compass.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Compass reads daily activity summaries you choose to share.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Compass uses your location to set arrival and departure reminders you choose.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Compass uses the microphone when you start voice input.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Compass lists upcoming reminders and saves reminders you create or complete.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Compass transcribes your voice request after you start listening.</string>
+</dict>
+</plist>

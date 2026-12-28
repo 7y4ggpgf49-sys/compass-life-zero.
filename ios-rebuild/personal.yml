@@ -24,14 +24,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: PersonalPermissions.plist
         INFOPLIST_KEY_CFBundleDisplayName: Compass
-        INFOPLIST_KEY_NSFaceIDUsageDescription: Authenticate before opening Compass.
-        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Compass reads your agenda and saves calendar changes you request.
-        INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: Compass lists upcoming reminders and saves reminders you create or complete.
-        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Compass uses your location to set arrival and departure reminders you choose.
-        INFOPLIST_KEY_NSCameraUsageDescription: Compass captures a still photo only when you open the camera for editing.
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: Compass uses the microphone when you start voice input.
-        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Compass transcribes your voice request after you start listening.
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
 schemes:
   CompassPersonal:
