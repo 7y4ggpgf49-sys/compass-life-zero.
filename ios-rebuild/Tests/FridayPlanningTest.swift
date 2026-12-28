@@ -40,6 +40,14 @@ enum FridayPlanningTest {
         precondition(FridayStrategy.slot(from:start,minutes:10,end:start.addingTimeInterval(1800),busy:busy)?.start == start.addingTimeInterval(900))
         precondition(FridayStrategy.slot(from:start,minutes:20,end:start.addingTimeInterval(1800),busy:busy) == nil)
         precondition(FridayStrategy.score(benefit:3, urgency:2, cost:2, risk:1, cautious:true) == 8)
+        let prep = FridayAdvisor.Candidate(id:UUID(),title:"Outline",due:start.addingTimeInterval(3600),priority:1,requirements:[],minutes:10)
+        let write = FridayAdvisor.Candidate(id:UUID(),title:"Draft",due:start.addingTimeInterval(900),priority:2,requirements:[prep.id],minutes:20)
+        let plan = FridayAdvisor.schedule([write,prep],start:start,budget:35,pause:5,focus:"Draft",shortFirst:false)
+        precondition(plan.timeline.map { $0.id } == [prep.id,write.id] && plan.remaining == 0 && plan.warnings.count == 1)
+        precondition(FridayAdvisor.schedule([write],start:start,budget:35,pause:5,focus:"",shortFirst:true).timeline.isEmpty)
+        precondition(FridayAdvisor.clauses("Review invoices then pay bills; check receipts") == ["Review invoices","pay bills","check receipts"])
+        precondition(FridayAdvisor.matchesReply(sender:"Ann <a@test.com>",subject:"Re: Update",expected:"a@test.com",original:"Update"))
+        precondition(!FridayAdvisor.matchesReply(sender:"bad@test.com",subject:"Re: Update",expected:"a@test.com",original:"Update"))
         print("Friday sequence validation and role handoff limits passed")
     }
 }

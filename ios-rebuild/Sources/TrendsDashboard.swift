@@ -47,7 +47,7 @@ struct TrendsDashboard: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var phase
-    @State private var length = 7
+    @AppStorage("saved.TrendsDashboard.length") private var length = 7
     @State private var money = TrendMetric.spending
     @State private var wellness = TrendMetric.training
     @State private var selected: Date?

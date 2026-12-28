@@ -154,8 +154,8 @@ struct FridayTimeAudit: View {
     @Query(sort:\DailyRecord.created,order:.reverse) private var logs:[DailyRecord]
     @Query private var routines:[CompassRoutine]
     @State private var activity = ""
-    @State private var minutes = 30
-    @State private var cost = 25
+    @AppStorage("saved.FridayDayDesk.minutes") private var minutes = 30
+    @AppStorage("saved.FridayDayDesk.cost") private var cost = 25
     @State private var kind = "Time lost"
     @State private var status = ""
     private func recent(_ start:Int, _ end:Int) -> [DailyRecord] {

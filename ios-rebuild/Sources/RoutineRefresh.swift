@@ -26,7 +26,12 @@ import UIKit
     static func schedule() {
         let scheduler = BGTaskScheduler.shared
         scheduler.cancel(taskRequestWithIdentifier: identifier)
-        guard AlertHub.shared.background || routinesEnabled || FridayPulse.background || VitalAlerts.background || CompassNativeVaultSync.shared.backgroundEnabled else { return }
+        #if !PERSONAL_BUILD
+        let workouts = WatchWorkoutSync.enabled
+        #else
+        let workouts = false
+        #endif
+        guard workouts || VitalMonitor.background || AlertHub.shared.background || routinesEnabled || FridayPulse.background || VitalAlerts.background || CompassNativeVaultSync.shared.backgroundEnabled else { return }
         let request = BGAppRefreshTaskRequest(identifier:identifier)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 900)
         do {
@@ -42,6 +47,10 @@ import UIKit
         guard !Task.isCancelled, UIApplication.shared.applicationState == .background,
               UIApplication.shared.isProtectedDataAvailable else { return }
         guard let container = try? CompassRebuiltApp.store.get() else { return }
+        if VitalMonitor.background { await VitalMonitor.check(container,background:true) }
+        #if !PERSONAL_BUILD
+        await WatchWorkoutSync.refresh(container)
+        #endif
         if AlertHub.shared.background { await AlertHub.shared.refresh() }
         if routinesEnabled {
             do {

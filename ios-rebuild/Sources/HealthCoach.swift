@@ -204,7 +204,7 @@ private struct SmokingPlan: View {
 }
 
 private struct BoxingPlan: View {
-    @State private var minutes = 30
+    @AppStorage("saved.HealthCoach.minutes") private var minutes = 30
     @State private var focus = "Footwork"
     @State private var began: Date?
     @State private var elapsed = 0

@@ -143,7 +143,7 @@ private struct GoogleEventEditor: View {
     @StateObject private var apple = CompassCalendar()
     @State private var title = ""
     @State private var start = Date().addingTimeInterval(3600)
-    @State private var minutes = 30
+    @AppStorage("saved.GoogleDesk.minutes") private var minutes = 30
     @State private var allDay = false
     @State private var days = 1
     @State private var compareApple = true

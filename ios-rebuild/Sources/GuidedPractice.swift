@@ -11,7 +11,7 @@ struct GuidedPractice: View {
     @State private var topic = ""
     @State private var start = Date().addingTimeInterval(3600)
     @State private var weeks = 2
-    @State private var minutes = 20
+    @AppStorage("saved.GuidedPractice.minutes") private var minutes = 20
     @State private var message = ""
     @State private var shift: CompassGoal?
 

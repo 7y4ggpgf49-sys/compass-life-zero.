@@ -12,11 +12,23 @@ import ActivityKit
     private var wake: Task<Void,Never>?
     private var revision = 0
 
-    private init() {
-        guard let data = UserDefaults.standard.data(forKey:storage) else { return }
-        if let saved = try? JSONDecoder().decode(FocusClockModel.self,from:data), saved.valid {
-            model = saved
-        } else { message = FocusClockError.corrupt.localizedDescription }
+    private let file = DeviceEnvelope.file("timer")
+    private var readable = false
+    private init() { load() }
+    private func load() {
+        do {
+            if let current = try DeviceEnvelope.load(FocusClockModel.self,from:file) {
+                guard current.valid else { throw FocusClockError.corrupt }
+                model = current
+            } else if let data = UserDefaults.standard.data(forKey:storage) {
+                let old = try JSONDecoder().decode(FocusClockModel.self,from:data)
+                guard old.valid else { throw FocusClockError.corrupt }
+                try DeviceEnvelope.save(old,to:file)
+                model = old
+            }
+            UserDefaults.standard.removeObject(forKey:storage)
+            readable = true
+        } catch { message = "Unlock iPhone to retry loading the saved timer." }
     }
 
     func requests(now:Date) -> [AlertPlan] {
@@ -25,9 +37,11 @@ import ActivityKit
 
     func start(minutes:Int,pomodoro:Bool) async throws {
         var next = model
+        guard readable else { throw FocusClockError.corrupt }
         try next.start(minutes:minutes,pomodoro:pomodoro,now:.now)
         message = ""
         await apply(next,interactive:true)
+        if model != next { throw CocoaError(.fileWriteUnknown) }
     }
 
     func togglePause() async {
@@ -49,6 +63,8 @@ import ActivityKit
     }
 
     func recover() async {
+        if !readable { load() }
+        guard readable else { return }
         var next = model
         next.advance(.now)
         await apply(next,interactive:false,refresh:false)
@@ -58,9 +74,8 @@ import ActivityKit
         if interactive { AlertHub.shared.feedback() }
         if model != next {
             do {
-                let data = try JSONEncoder().encode(next)
-                UserDefaults.standard.set(data,forKey:storage)
-            } catch { message = "Timer changes could not be saved." }
+                try DeviceEnvelope.save(next,to:file)
+            } catch { message = "Timer changes could not be saved."; return }
             if model.session != nil && next.session == nil {
                 message = interactive ? "Timer stopped. Completed rounds kept." : "Focus complete. Take a moment to reset."
             }

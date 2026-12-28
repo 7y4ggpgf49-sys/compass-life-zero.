@@ -11,7 +11,7 @@ struct CompassShowcase: View {
     @State private var seconds = 0
     @State private var running = false
     @State private var visible = false
-    @State private var swirl = 3.0
+    @AppStorage("saved.CompassShowcase.swirl") private var swirl = 3.0
     #if !PERSONAL_BUILD
     @StateObject private var health = CompassHealth()
     #endif

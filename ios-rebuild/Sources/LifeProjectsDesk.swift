@@ -19,6 +19,7 @@ struct LifeProjectsDesk: View {
                     }
                 }
             }
+            LifeWatchPanel()
             Section(search.isEmpty ? "Coming up" : "Matching records") {
                 ForEach(entries.filter { item in
                     search.isEmpty ? item.scheduled >= .now && !["Closed","Done","Archive","Settled"].contains(item.state) : item.summary.localizedCaseInsensitiveContains(search)
@@ -289,6 +290,7 @@ private struct LifeEdit: View {
             }
             if entry.kind.locationSearch { LifePlaceSearch(entry:$entry) }
             notes
+            LifeAssist(entry:$entry,draft:$draft)
             actions
             if !status.isEmpty { Section { Text(verbatim:status) } }
             if !creating { Button("Delete record",role:.destructive) { removing = true } }

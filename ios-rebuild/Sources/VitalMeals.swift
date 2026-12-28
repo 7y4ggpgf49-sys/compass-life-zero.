@@ -21,9 +21,13 @@ struct VitalMeals: View {
     @AppStorage("vital.carbs") private var carbTarget = 0
     @AppStorage("vital.fat") private var fatTarget = 0
     @AppStorage("vital.groceryBudget") private var budget = 0
-    @State private var vegan = false
-    @State private var maxPrep = 10
-    @State private var cap = ""
+    @AppStorage("vital.plant") private var vegan = false
+    @AppStorage("vital.pantryOnly") private var pantryOnly = false
+    @AppStorage("vital.excludedIngredients") private var exclusions = ""
+    @State private var ingredient = ""
+    @State private var quantity = 1
+    @AppStorage("vital.maxPrep") private var maxPrep = 10
+    @AppStorage("saved.VitalMeals.cap") private var cap = ""
     @State private var name = ""
     @State private var ingredients = ""
     @State private var cost = ""
@@ -33,10 +37,75 @@ struct VitalMeals: View {
     @State private var status = ""
     private let labels = ["Calories","Protein (g)","Carbohydrates (g)","Fat (g)"]
     private var plans:[DailyRecord] { rows.filter { $0.category == "Planned meal" } }
+    private var pantry:[DailyRecord] { rows.filter { $0.category == "Pantry portion" && $0.amount > 0 } }
+    private var stock:[String:Int] {
+        Dictionary(grouping:pantry) { VitalAnalysis.merchant($0.note) }.mapValues { $0.reduce(0) { $0 + $1.amount } }
+    }
+    private func ingredientsFor(_ idea:Meal) -> [String] {
+        idea.ingredients.components(separatedBy:", ").map(Vital.clean)
+    }
     private var suggestions:[Meal] {
         let needed = max(0,proteinTarget - Vital.total(rows,"Protein (g)",from:Vital.start(1)))
-        return ideas.filter { (!vegan || $0.vegan) && $0.prep <= maxPrep && (cap.isEmpty || $0.cost <= (Vital.amount(cap) ?? 0)) }
-            .sorted { min(needed,$0.protein) == min(needed,$1.protein) ? $0.cost < $1.cost : min(needed,$0.protein) > min(needed,$1.protein) }
+        let calories = energyTarget - Vital.total(rows,"Calories",from:Vital.start(1))
+        let omitted = exclusions.split(separator:",").map { Vital.clean(String($0)).lowercased() }.filter { !$0.isEmpty }
+        let inventory = stock
+        let free = budget - plans.reduce(0) { $0 + $1.amount }
+        var ranked = [(Meal,Int)]()
+        for idea in ideas {
+            guard (!vegan || idea.vegan), idea.prep <= maxPrep,
+                  cap.isEmpty || idea.cost <= (Vital.amount(cap) ?? 0),
+                  budget == 0 || idea.cost * portions <= free,
+                  !omitted.contains(where:{ idea.ingredients.lowercased().contains($0) }) else { continue }
+            let items = ingredientsFor(idea)
+            let matches = items.filter { inventory[VitalAnalysis.merchant($0),default:0] >= portions }.count
+            guard !pantryOnly || matches == items.count else { continue }
+            let energyBonus = energyTarget > 0 && idea.energy <= calories ? 10 : 0
+            ranked.append((idea,matches*20 + min(needed,idea.protein) + energyBonus))
+        }
+        return ranked.sorted { $0.1 == $1.1 ? $0.0.cost < $1.0.cost : $0.1 > $1.1 }.map { $0.0 }
+    }
+    private var pantryEditor:some View {
+        Section("Available ingredients") {
+            let items = Set(ideas.flatMap { ingredientsFor($0) }).sorted()
+            Menu("Choose a recipe portion") {
+                ForEach(items,id:\.self) { item in Button(item) { ingredient = item } }
+            }
+            TextField("Ingredient and amount per portion",text:$ingredient)
+            Stepper("\(quantity) portions in stock",value:$quantity,in:1...100)
+            Button("Add to pantry") {
+                let name = Vital.clean(ingredient)
+                guard !name.isEmpty else { return }
+                if let row = pantry.first(where:{ VitalAnalysis.merchant($0.note) == VitalAnalysis.merchant(name) }) {
+                    row.amount = min(10000,row.amount+quantity)
+                    _ = Vital.save(db,status:&status)
+                } else { _ = Vital.save(db,[DailyRecord("Pantry portion",name,quantity)],status:&status) }
+                ingredient = ""
+            }.disabled(Vital.clean(ingredient).isEmpty)
+            ForEach(pantry) { row in
+                Stepper(row.note + " × \(row.amount)",onIncrement:{
+                    row.amount = min(10000,row.amount+1)
+                    _ = Vital.save(db,status:&status)
+                },onDecrement:{
+                    row.amount -= 1
+                    _ = Vital.save(db,status:&status)
+                })
+            }
+            Text("Match the exact ingredient and amount shown in recipes. Planning reserves complete pantry portions immediately and checks them off the grocery list. Cost estimates include pantry items.").font(.caption)
+        }
+    }
+
+    private func reserve(_ items:[String]) -> [String] {
+        let marked = VitalAnalysis.pantry(items,stock:stock,servings:portions)
+        for (name,item) in zip(items,marked) where item != name {
+            var needed = portions
+            for row in pantry where VitalAnalysis.merchant(row.note) == VitalAnalysis.merchant(name) {
+                let used = min(needed,row.amount)
+                row.amount -= used
+                needed -= used
+                if needed == 0 { break }
+            }
+        }
+        return marked
     }
     var body:some View {
         Form {
@@ -51,6 +120,7 @@ struct VitalMeals: View {
                 Stepper("Fat target · \(fatTarget) g",value:$fatTarget,in:0...500,step:5)
                 NavigationLink("Energy and protein targets") { HealthCoach() }
             }
+            pantryEditor
             recommendations
             editor
             shopping
@@ -59,12 +129,16 @@ struct VitalMeals: View {
     private var recommendations:some View {
         Section("Ideas for your time and budget") {
             Toggle("Plant based only",isOn:$vegan)
+            Toggle("Use only available ingredients",isOn:$pantryOnly)
+            TextField("Exclude ingredient words, comma separated",text:$exclusions)
+            Stepper("Plan for \(portions) servings",value:$portions,in:1...20)
             Stepper("Up to \(maxPrep) minutes",value:$maxPrep,in:3...60)
             VitalMoneyField("Maximum per serving",$cap)
-            Text("Sorted by fit to your remaining protein goal, then price. Estimates assume cooked ingredients. Check allergies, labels and local prices before using.").font(.caption)
-            if suggestions.isEmpty { Text("No ideas match these limits. Add your own meal below.") }
-            ForEach(suggestions,id:\.name) { idea in
-                Button(idea.name + " · " + Vital.usd(idea.cost) + " · \(idea.prep) min") {
+            Text("Uses available ingredients, remaining protein and energy targets, and your remaining grocery budget. Ingredient word filters do not guarantee allergy safety. Estimates assume cooked ingredients. Check allergies, labels and local prices before using.").font(.caption)
+            let matches = suggestions
+            if matches.isEmpty { Text("No ideas match these limits. Add your own meal below.") }
+            ForEach(matches,id:\.name) { idea in
+                Button(idea.name + " · " + Vital.usd(idea.cost) + " · \(idea.prep) min" + "\n" + idea.ingredients) {
                     name = idea.name; ingredients = idea.ingredients
                     cost = NSDecimalNumber(decimal:Decimal(idea.cost)/100).stringValue
                     nutrients = [idea.energy,idea.protein,idea.carbs,idea.fat]
@@ -91,10 +165,10 @@ struct VitalMeals: View {
             }
             DatePicker("Plan for",selection:$day,displayedComponents:.date)
             Stepper("\(portions) servings",value:$portions,in:1...20)
-            Button("Plan and add groceries") {
+            Button("Reserve portions and plan groceries") {
                 let items = ingredients.split(separator:",").map { Vital.clean(String($0)) }.filter { !$0.isEmpty }
                 guard valid, !items.isEmpty, let cents = Vital.amount(cost), cents <= 100_000 else { status = "Check name, ingredients, nutrients and cost up to $1,000 per serving."; return }
-                let row = Vital.tagged("Planned meal",name,cents*portions,[String(portions)] + nutrients.map { String($0) } + items)
+                let row = Vital.tagged("Planned meal",name,cents*portions,[String(portions)] + nutrients.map { String($0) } + reserve(items))
                 row.created = day
                 if Vital.save(db,[row],status:&status) { name = ""; ingredients = ""; cost = ""; nutrients = [0,0,0,0] }
             }

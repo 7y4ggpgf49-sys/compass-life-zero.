@@ -49,11 +49,15 @@ import UIKit
         }
         // Leave next and history untouched on a failed prerequisite so the
         // next foreground check can run the same occurrence.
+        let engine = WorkflowRecovery.shared
         for routine in due where routine.canRun(completed: completed, categories: categories) {
             try Task.checkCancellation()
             if let backgroundIDs, !backgroundIDs.contains(routine.id.uuidString) { continue }
             if let approved { guard routine.id == approved else { continue } }
             else if routine.manualOnly == true || UserDefaults.standard.bool(forKey:"compass.pauseRoutines") { continue }
+            let job = routine.id.uuidString
+            guard approved != nil || engine.eligible(job,now) else { continue }
+            do {
             var policy = try RoutinePolicy.read(routine.policyData)
             guard backgroundIDs == nil || policy.eventName.isEmpty ||
                 RoutineRefresh.calendarAllowed.contains(routine.id.uuidString) else { continue }
@@ -74,13 +78,20 @@ import UIKit
             routine.history = Array((routine.history + [now]).suffix(30))
             if routine.interval == 0 { routine.paused = true }
             else { routine.next = try TaskProgress.nextDue(from:routine.next,every:routine.interval,now:now) }
+            try Task.checkCancellation()
+            if backgroundIDs != nil {
+                guard UIApplication.shared.isProtectedDataAvailable, UIApplication.shared.applicationState == .background,
+                      !UserDefaults.standard.bool(forKey:"compass.pauseRoutines") else { db.rollback(); return }
+            }
+            if db.hasChanges { try db.save() }
+            if engine.delays[job] != nil { engine.reset(job) }
+            } catch {
+                db.rollback()
+                if error is CancellationError { throw error }
+                engine.failed(job,now)
+                if approved != nil { throw error }
+            }
         }
-        try Task.checkCancellation()
-        if backgroundIDs != nil {
-            guard UIApplication.shared.isProtectedDataAvailable, UIApplication.shared.applicationState == .background,
-                  !UserDefaults.standard.bool(forKey:"compass.pauseRoutines") else { return }
-        }
-        if db.hasChanges { try db.save() }
     }
 }
 
@@ -113,6 +124,7 @@ struct RoutineDesk: View {
 
     var body: some View {
         Form {
+            NavigationLink("Failed runs and retries") { WorkflowRecoveryDesk() }
             Section("Create an ordered task list") {
                 Toggle("Pause all automatic runs",isOn:$pauseAll)
                 Menu("Use a template") {

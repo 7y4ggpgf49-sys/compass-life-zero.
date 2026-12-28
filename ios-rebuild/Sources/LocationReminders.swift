@@ -75,8 +75,8 @@ struct LocationReminders: View {
     @Environment(\.openURL) private var open
     @State private var notifications = UNAuthorizationStatus.notDetermined
     @State private var title = ""
-    @State private var radius = 250
-    @State private var arrival = true
+    @AppStorage("saved.LocationReminders.radius") private var radius = 250
+    @AppStorage("saved.LocationReminders.arrival") private var arrival = true
     @State private var recurring = false
     @State private var pending = [UNNotificationRequest]()
     @State private var busy = false

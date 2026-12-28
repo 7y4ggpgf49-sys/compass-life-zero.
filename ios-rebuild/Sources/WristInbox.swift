@@ -15,23 +15,24 @@ struct WristMessage: Codable, Identifiable {
     @Published private(set) var messages: [WristMessage] = []
     @Published var status = ""
     private let url = URL.applicationSupportDirectory.appending(path:"WatchInbox.json")
+    private var readable = false
     private init() { reload() }
     func reload() {
         do {
-            if FileManager.default.fileExists(atPath:url.path) {
-                messages = try JSONDecoder().decode([WristMessage].self,from:Data(contentsOf:url))
-            }
-        } catch { status = "Unable to read protected Watch messages." }
+            messages = try DeviceEnvelope.load([WristMessage].self,from:url,legacy:true) ?? []
+            readable = true
+        } catch { readable = false; status = "Unable to read protected Watch messages." }
     }
     private func store(_ list:[WristMessage]) {
         do {
-            try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
-            try JSONEncoder().encode(list).write(to:url,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
+            guard readable else { throw CocoaError(.fileReadNoPermission) }
+            try DeviceEnvelope.save(list,to:url)
             messages = list
         } catch { status = "Could not save Watch requests. Retry on Watch." }
     }
     func receive(_ item: WristMessage) {
-        guard item.sent <= Date().addingTimeInterval(300), item.sent > Date().addingTimeInterval(-604800),
+        if !readable { reload() }
+        guard readable, item.sent <= Date().addingTimeInterval(300), item.sent > Date().addingTimeInterval(-604800),
               ["Water (oz)","Training (min)","Friday"].contains(item.kind), (1...720).contains(item.value),
               item.text.utf8.count <= 2000, !messages.contains(where:{ $0.id == item.id }) else { return }
         guard messages.count < 100 else { status = "Review the Watch inbox before sending more."; return }
@@ -63,6 +64,7 @@ struct WristReview: View {
     @Environment(\.modelContext) private var db
     @EnvironmentObject private var watch: CompassWatchBridge
     @StateObject private var calendar = CompassCalendar()
+    @AppStorage("watch.friday.questions") private var questions = false
     @State private var appointments = false
     @State private var money = false
     @State private var sending = false
@@ -72,6 +74,8 @@ struct WristReview: View {
     let health:Bool
     var body: some View {
         Group {
+            Toggle("Allow Friday questions while iPhone is unlocked",isOn:$questions)
+            Text("Share task counts and timer status on request. Other questions use available on-device intelligence only.").font(.caption)
             Toggle("Include today’s income and expenses",isOn:$money)
             Toggle("Include next three appointment titles and times",isOn:$appointments)
             Button("Send one-day briefing") {

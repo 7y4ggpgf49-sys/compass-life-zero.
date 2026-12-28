@@ -174,3 +174,60 @@ struct FridayDeviceQuestionIntent: AppIntent {
         return .result(value:answer,dialog:"\(answer)")
     }
 }
+
+/// A short-lived conversation for repeated authenticated Shortcut calls.
+/// It never reads app records and is discarded when iOS evicts the process.
+private actor FridayShortcutContext {
+    static let shared = FridayShortcutContext()
+    private var rows: [[String:String]] = []
+    private var generation = UUID()
+    private var expiry: Task<Void,Never>?
+    private var expiresAt = Date.distantPast
+    private var busy = false
+
+    func clear() {
+        generation = UUID()
+        expiry?.cancel()
+        expiry = nil
+        rows.removeAll()
+    }
+
+    func reply(_ question:String) async throws -> String {
+        if ["end conversation","clear conversation","stop listening"].contains(question.lowercased().trimmingCharacters(in:.punctuationCharacters)) {
+            clear()
+            return "Conversation cleared."
+        }
+        guard !busy else { return "Wait for the last reply before asking again." }
+        if expiresAt <= Date() { clear() }
+        guard CompassIntelligence.available, CompassIntelligence.localFirst(question) else {
+            return "Ask a general question on an iPhone with Apple Intelligence. Live information is unavailable."
+        }
+        let ticket = generation
+        busy = true
+        defer { busy = false }
+        let answer = try await CompassIntelligence.reply(question,history:rows)
+        try Task.checkCancellation()
+        guard generation == ticket else { throw CancellationError() }
+        rows += [["role":"user","content":question],["role":"assistant","content":answer]]
+        rows = Array(rows.suffix(4))
+        expiresAt = Date().addingTimeInterval(120)
+        expiry?.cancel()
+        expiry = Task {
+            do { try await Task.sleep(for:.seconds(120)) } catch { return }
+            if !Task.isCancelled { clear() }
+        }
+        return answer
+    }
+}
+
+struct FridayConversationIntent: AppIntent {
+    static var title: LocalizedStringResource = "Continue Friday on device"
+    static var description = IntentDescription("Use repeatedly in Shortcuts. Keeps two previous general Q&A turns in memory for up to two minutes of inactivity. Say end conversation to clear them. Requires Apple Intelligence.")
+    static var openAppWhenRun: Bool { false }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresLocalDeviceAuthentication }
+    @Parameter(title:"Question or end conversation") var question: String
+    func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
+        let response = try await FridayShortcutContext.shared.reply(question)
+        return .result(value:response, dialog:"\(response)")
+    }
+}

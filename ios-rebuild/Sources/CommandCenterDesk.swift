@@ -31,6 +31,10 @@ struct CommandCenterDesk: View {
                 }
             }
             Section("Work with Friday") {
+                NavigationLink("Offline coach and corrections") { FridayCoaching() }
+                NavigationLink("Memory audit and history") { FridayMemoryAudit() }
+                NavigationLink("Read alerts aloud") { FridayAlertReader() }
+                NavigationLink("Unanswered messages") { FridayReplyDesk() }
                 NavigationLink("Plan my day and projects") { FridayDayDesk() }
                 NavigationLink("Replies, dates and follow-ups") { FridayFollowUps() }
                 NavigationLink("Compare decisions and learn from results") { FridayDecisionDesk() }
@@ -102,6 +106,12 @@ struct CommandCenterDesk: View {
         }
         let finished = tasks.filter { $0.isComplete && calendar.isDateInToday($0.updatedAt) }
         var rows = ["\(finished.count) completed tasks updated today • \(pending.count) overdue"]
+        let upcoming = tasks.filter { !$0.isComplete && $0.dueDate >= now && $0.dueDate < now.addingTimeInterval(86400) }
+        let effort = upcoming.reduce(0) { $0 + FridayStrategy.estimatedMinutes($1.title,samples:[]) }
+        if effort > 360 { rows.append("Capacity warning • roughly \(effort) minutes due in 24 hours. Move lower-priority work.") }
+        if let first = upcoming.min(by: { $0.dueDate < $1.dueDate }), first.dueDate.timeIntervalSince(now) < Double(FridayStrategy.estimatedMinutes(first.title,samples:[]) * 60) {
+            rows.append("Deadline at risk • \(first.title). Check the estimate or reschedule.")
+        }
         if let first = pending.min(by: { $0.dueDate < $1.dueDate }) { rows.append("Start with the oldest overdue task • " + first.title) }
         if let bill = unpaid.min(by: { $0.due < $1.due }) { rows.append("\(unpaid.count) unpaid through the next two days • Check " + bill.title) }
         if let goal = inactive.first { rows.append("\(inactive.count) goals unchanged for a week • Add a milestone for " + goal.title) }
@@ -116,6 +126,7 @@ struct CommandCenterDesk: View {
         return prefs.bool(forKey:"friday.backgroundReviews") && (prefs.bool(forKey:"friday.monitor") || prefs.bool(forKey:"friday.evening"))
     }
     static func process(_ container:ModelContainer) throws {
+        if UIApplication.shared.applicationState == .active { try FridayMemoryAudit.capture(container) }
         let prefs = UserDefaults.standard
         let date = DailyHabit.key(.now)
         let evening = prefs.bool(forKey:"friday.evening") && Calendar.current.component(.hour,from:.now) >= 18

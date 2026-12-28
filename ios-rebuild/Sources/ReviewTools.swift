@@ -15,10 +15,10 @@ struct TrainingReview: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \DailyRecord.created) private var logs: [DailyRecord]
     @Query private var tasks: [CompassTask]
-    @State private var minutes = 45
+    @AppStorage("saved.ReviewTools.minutes") private var minutes = 45
     @State private var effort = 5
     @State private var sessions = 4
-    @State private var limit = 45
+    @AppStorage("saved.ReviewTools.limit") private var limit = 45
     @State private var start = Date().addingTimeInterval(3600)
     @State private var exercise = ""
     @State private var weight = 0.0

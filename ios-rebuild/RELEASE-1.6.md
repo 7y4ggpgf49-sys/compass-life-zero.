@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 10
+# Compass native 1.6 · Build 11
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -33,3 +33,12 @@ Try “Start a 15 minute focus timer”, “Start a Pomodoro” and “Set a loc
 - In Recovery, test a sealed note and three checkpoint rotations with a spare data set. Keep the original recovery key separately. Restoring requires your review. Files outside the database need separate backups.
 - On Personal Plus, test Health authorization, Watch transfers and revocation, the year complication, and focus Live Activities. Verify Watch completion defaults to review. Optional preapproval expires on app lock or after one hour.
 - To enable generic APNs reminders, deploy the matching backend and set ENABLE_APNS=true, APNS_TEAM_ID, APNS_KEY_ID, APNS_PRIVATE_KEY and APNS_BUNDLE_ID=com.compasslifezero.personal in server secrets. Set APNS_SANDBOX=true only for development tokens. Test registration, scheduling and removal on a signed phone. No service credentials ship in the app.
+
+## Build 11
+
+- Open Settings → Remember this device. This opts into automatic Face ID or passcode prompts on this installation for a chosen period. Forgetting the device removes the reminder. Disconnect accounts separately.
+- Use Ask Friday across tabs and the code button to edit live command aliases or encrypted working copies of native sources. Existing action confirmations remain in effect. Export edits and rebuild to run changed Swift. The app does not execute arbitrary code.
+- Turn on chat archiving for draft and history recovery. The planner, local alerts, goals, Daily log and code editor keep unfinished drafts on this device. Cancel a new task or goal to discard it. Temporary permissions and action approvals are intentionally separate from durable preferences.
+- In Money and wellness, set monitoring, planning and pantry preferences. Check trends with synthetic data before relying on suggestions. Automatic adjustments are opt-in. In Life projects review public topics before enabling searches. Source comparisons are evidence aids. Remote answers require configured services.
+- Settings → Workflow recovery lists retries. Device-only files use Keychain-backed authenticated encryption and automatic mirror repair. Keep independent exports of saved records. Recovery after database loss still requires an authenticated backup and review.
+- In Personal Plus, opt into HealthKit workout synchronization and Watch questions. Verify import and deletion with test workouts, check paired-device connectivity and revoke access. Personal retains phone-only signing.

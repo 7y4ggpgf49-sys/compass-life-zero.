@@ -185,7 +185,7 @@ private struct AlertEditor:View {
     @FocusState private var editing:Bool
     @State private var title = ""
     @State private var date = Date().addingTimeInterval(3600)
-    @State private var rule = AlertRepeat.once
+    @AppStorage("saved.local.repeat") private var rule = AlertRepeat.once
     @State private var error = ""
     @State private var saving = false
     var body:some View {
@@ -203,7 +203,7 @@ private struct AlertEditor:View {
                     saving = true
                     Task {
                         defer { saving = false }
-                        do { try await hub.remind(title:title,date:date,repeatRule:rule); dismiss() }
+                        do { try await hub.remind(title:title,date:date,repeatRule:rule); title = ""; dismiss() }
                         catch { self.error = error.localizedDescription }
                     }
                 }.disabled(saving || title.isEmpty)
@@ -213,7 +213,10 @@ private struct AlertEditor:View {
                 NavigationLink("Apple Reminders and existing alerts") { NativeReminderScreen() }
                 Text("Apple Reminders and older alerts keep their own notification settings.").font(.footnote)
             }
-        }.navigationTitle("New reminder").scrollDismissesKeyboard(.interactively)
+        }.modifier(RememberEntry(key:"new-alert",active:true,value:Binding(get:{
+            SavedEntry(name:title,details:"",date:date)
+        },set:{ saved in title = saved.name; date = max(.now,saved.date ?? date) })))
+        .navigationTitle("New reminder").scrollDismissesKeyboard(.interactively)
         .toolbar { ToolbarItemGroup(placement:.keyboard) { Spacer(); Button("Done") { editing = false } } }
     }
 }

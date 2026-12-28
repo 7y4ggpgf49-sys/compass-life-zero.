@@ -61,6 +61,7 @@ private struct WorkspaceEntry: Identifiable {
         result.append(WorkspaceEntry(id:52,title:"Money and wellness",icon:"heart.text.square",group:"Wellness",terms:"budget meal training 365 habits mood"))
         result.append(WorkspaceEntry(id:53,title:"Focus and alerts",icon:"bell",group:"Planning",terms:"push live activity timer pomodoro quiet notifications reminders"))
         result.append(WorkspaceEntry(id:54,title:"Day in focus",icon:"circle.hexagongrid",group:"Planning",terms:"tour timeline biometric studio"))
+        result.append(WorkspaceEntry(id:55,title:"Compass code",icon:"chevron.left.forwardslash.chevron.right",group:"Utilities",terms:"friday rules code editor source"))
         return result
     }
     @ViewBuilder var screen: some View {
@@ -120,6 +121,7 @@ private struct WorkspaceEntry: Identifiable {
         case 52: VitalityDesk()
         case 53: NativeAlerts()
         case 54: CompassShowcase()
+        case 55: FridayCodeDesk()
         default: EmptyView()
         }
     }
@@ -134,7 +136,7 @@ struct WorkspaceGrid: View {
     @AppStorage("workspace.compact") private var compact = false
     @AppStorage("workspace.alpha") private var alpha = false
     @State private var query = ""
-    @State private var group = "All"
+    @AppStorage("saved.WorkspaceGrid.group") private var group = "All"
     @State private var customize = false
     private let catalog = WorkspaceEntry.all
     private func ids(_ raw: String) -> [Int] {
@@ -173,7 +175,8 @@ struct WorkspaceGrid: View {
     private func card(_ item:WorkspaceEntry) -> some View {
         let pinned = favorites.contains(item.id)
         return NavigationLink {
-            item.screen.onAppear { visit(item.id) }
+            item.screen.onAppear { visit(item.id); FridayLocation.shared.area = item.title }
+                .onDisappear { if FridayLocation.shared.area == item.title { FridayLocation.shared.area = nil } }
         } label: {
             if compact || type.isAccessibilitySize {
                 VStack(alignment:.leading,spacing:8) {

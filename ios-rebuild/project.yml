@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.6"
-    CURRENT_PROJECT_VERSION: "10"
+    CURRENT_PROJECT_VERSION: "11"
     SWIFT_STRICT_CONCURRENCY: complete
 targets:
   CompassRebuilt:
@@ -16,6 +16,18 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+    preBuildScripts:
+      - name: Bundle editable Swift source copies
+        inputFiles:
+          - "$(SRCROOT)/Sources"
+        outputFiles:
+          - "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/CompassSources"
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          dest="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/CompassSources"
+          mkdir -p "$dest"
+          cp "$SRCROOT"/Sources/*.swift "$dest/"
     dependencies:
       - target: CompassWatch
         embed: true

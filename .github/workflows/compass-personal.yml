@@ -52,6 +52,7 @@ jobs:
           ditto ios-rebuild/personal-build/Build/Products/Release-iphoneos/Compass.app Payload/Compass.app
           app=Payload/Compass.app
           test -x "$app/Compass"
+          test -s "$app/CompassSources/FridayCodeDesk.swift"
           test ! -d "$app/Watch"
           test ! -d "$app/PlugIns"
           plutil -extract CFBundleIdentifier raw "$app/Info.plist" | grep -Fx com.compasslifezero.personal

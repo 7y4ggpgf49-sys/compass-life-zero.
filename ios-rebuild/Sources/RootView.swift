@@ -6,6 +6,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var unlocked = false
     @State private var authenticating = false
+    @State private var returning = false
     @State private var status = "Your day, in focus."
     @StateObject private var backend = CompassBackend()
     @StateObject private var voice = CompassVoice()
@@ -26,11 +27,26 @@ struct RootView: View {
                 Color.black.ignoresSafeArea().overlay { Text("COMPASS").tracking(5) }
             }
         }
+        .task {
+            if RememberedDevice.active && !unlocked { await authenticate() }
+        }
+        .onChange(of:unlocked) { _,value in
+            #if !PERSONAL_BUILD
+            WristQuestions.setUnlocked(value)
+            #endif
+        }
         .environmentObject(backend)
         .environmentObject(voice)
         .environmentObject(watch)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { RoutineRefresh.schedule(); lock() }
+            if phase == .background {
+                returning = unlocked
+                RoutineRefresh.schedule()
+                lock()
+            } else if phase == .active && returning {
+                returning = false
+                if RememberedDevice.active { Task { await authenticate() } }
+            }
         }
     }
 
@@ -112,7 +128,7 @@ private struct NativeCompassTabView: View {
     @Environment(\.modelContext) private var db
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var tab = 0
+    @AppStorage("home.activeTab") private var tab = 0
     @State private var routineError = ""
     @AppStorage("compass.motion") private var motion = true
     @AppStorage("compass.shortcut") private var shortcut = -1
@@ -125,6 +141,7 @@ private struct NativeCompassTabView: View {
             MoreScreen().tabItem { Label("More", systemImage: "square.grid.3x3") }.tag(3)
             SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
         }
+        .modifier(FridayAccess(tab:tab))
         .tint(Atlas.gold)
         .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { _ in
             if phase == .active && alerts.background { Task { await alerts.refresh() } }
@@ -143,12 +160,12 @@ private struct NativeCompassTabView: View {
             while !Task.isCancelled {
                 await alerts.refresh()
                 RecoveryRotation.check(db.container)
-                do {
-                    #if !PERSONAL_BUILD
-                    try wrist.processApproved(db)
-                    #endif
-                    try CompassRoutine.process(db.container); try ReviewJournal.prepare(db.container); try ScheduledMissions.process(db.container); routineError = "" }
-                catch { routineError = "Routines will retry. " + error.localizedDescription }
+                WorkflowRecovery.shared.process(db,watch:wrist)
+                routineError = WorkflowRecovery.shared.delays.isEmpty ? "" : "Workflow retry pending. See Settings → Workflow recovery."
+                await VitalMonitor.check(db.container,background:false)
+                #if !PERSONAL_BUILD
+                await WatchWorkoutSync.refresh(db.container)
+                #endif
                 do { try await VitalAlerts.check(db.container) }
                 catch { routineError = "Budget alert check will retry. " + error.localizedDescription }
                 do { try await Task.sleep(for:.seconds(60)) } catch { return }
@@ -314,7 +331,7 @@ private struct PlannerScreen: View {
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Environment(\.modelContext) private var modelContext
     @State private var showingAdd = false
-    @State private var period = 0
+    @AppStorage("planner.period") private var period = 0
     @State private var chosenDay: Date?
     @State private var failure = ""
     private var visible: [CompassTask] {
@@ -449,9 +466,12 @@ struct AddTaskSheet: View {
                 else if let selectedDate { dueDate = Calendar.current.date(bySettingHour:9,minute:0,second:0,of:selectedDate) ?? selectedDate }
                 else if tomorrow { dueDate = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now }
             }
+            .modifier(RememberEntry(key:"new-task",active:original == nil,value:Binding(get:{
+                SavedEntry(name:title,details:"",date:dueDate)
+            },set:{ saved in title = saved.name; dueDate = saved.date ?? dueDate })))
             .navigationTitle(original == nil ? "New task" : "Edit task").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { title = ""; dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -463,7 +483,7 @@ struct AddTaskSheet: View {
                         } else {
                             modelContext.insert(CompassTask(title: clean, dueDate: dueDate))
                         }
-                        do { try modelContext.save(); dismiss() }
+                        do { try modelContext.save(); title = ""; dismiss() }
                         catch { modelContext.rollback(); failure = error.localizedDescription }
                     }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -517,22 +537,28 @@ private struct AddGoalSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var detail = ""
+    @State private var saveError = ""
 
     var body: some View {
         NavigationStack {
             Form {
+                if !saveError.isEmpty { Text(saveError) }
                 TextField("Goal", text: $title)
                 TextField("Why does this matter?", text: $detail, axis: .vertical).lineLimit(2...4)
             }
+            .modifier(RememberEntry(key:"new-goal",active:true,value:Binding(get:{
+                SavedEntry(name:title,details:detail)
+            },set:{ saved in title = saved.name; detail = saved.details })))
             .navigationTitle("New goal").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { title = ""; detail = ""; dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !clean.isEmpty else { return }
                         modelContext.insert(CompassGoal(title: clean, detail: detail))
-                        dismiss()
+                        do { try modelContext.save(); title = ""; detail = ""; dismiss() }
+                        catch { modelContext.rollback(); saveError = error.localizedDescription }
                     }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
@@ -543,6 +569,7 @@ private struct AddGoalSheet: View {
 }
 
 private struct SettingsScreen: View {
+    @AppStorage("friday.bar") private var fridayBar = true
     @Environment(\.accessibilityReduceMotion) private var reduce
     private var version: String {
         let info = Bundle.main.infoDictionary
@@ -556,6 +583,8 @@ private struct SettingsScreen: View {
         NavigationStack {
             List {
                 Section("Privacy") {
+                    RememberDevicePanel()
+                    NavigationLink("Workflow recovery") { WorkflowRecoveryDesk() }
                     NavigationLink("Permissions and diagnostics") { PermissionDesk() }
                     Label("Protected by Face ID or device passcode", systemImage: "faceid")
                     Text("Tasks and goals are stored on this device. You can enable encrypted sync in Connections.")
@@ -565,6 +594,8 @@ private struct SettingsScreen: View {
                     NativeSettingsLinks()
                 }
                 Section("App") {
+                    Toggle("Show Friday across tabs",isOn:$fridayBar)
+                    NavigationLink("Friday commands and source code") { FridayCodeDesk() }
                     NavigationLink("Focus and alerts") { NativeAlerts() }
                     Toggle("Dashboard motion",isOn:$motion).disabled(reduce)
                     if reduce { Text("Reduce Motion is enabled in iOS. Dashboard animations are paused.").font(.footnote) }

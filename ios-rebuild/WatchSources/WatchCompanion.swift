@@ -1,5 +1,6 @@
 import SwiftUI
 import UserNotifications
+import WatchConnectivity
 
 struct WatchCompanion: View {
     @EnvironmentObject private var bridge: WatchDataBridge
@@ -7,6 +8,7 @@ struct WatchCompanion: View {
     @State private var minutes = 30
     @State private var workout = ""
     @State private var phrase = ""
+    @State private var requestID = UUID()
     @State private var answer = ""
     @State private var approval: WatchDataBridge.Offer?
     @State private var alerts = Set<String>()
@@ -31,6 +33,7 @@ struct WatchCompanion: View {
                         briefing(tick.date)
                     }
                     TextField("Quick command", text: $phrase)
+                    Button("Ask Friday on iPhone") { ask() }.disabled(phrase.isEmpty)
                     Button("Run command") { command() }
                     Button("Send draft to Friday") {
                         if bridge.capture("Friday",amount:1,note:phrase) { phrase = "" }
@@ -70,7 +73,7 @@ struct WatchCompanion: View {
         }.privacySensitive()
         .onChange(of: dimmed) { _, dim in if dim { revealed = false } }
         .onChange(of: phase) { _, state in
-            if state != .active { revealed = false; phrase = ""; answer = ""; approval = nil }
+            if state != .active { requestID = UUID(); revealed = false; phrase = ""; answer = ""; approval = nil }
         }
         .task(id: bridge.offers.map(\.id)) {
             let requests = await center.pendingNotificationRequests()
@@ -104,7 +107,27 @@ struct WatchCompanion: View {
         } else { Text("Send today’s briefing from iPhone.").font(.caption) }
     }
 
+    private func ask() {
+        guard WCSession.default.isReachable else { answer = "Open Compass on iPhone or send a draft."; return }
+        let token = UUID()
+        requestID = token
+        answer = "Asking Friday…"
+        WCSession.default.sendMessage(["question":String(phrase.prefix(600))],replyHandler:{ reply in
+            let value = reply["answer"] as? String ?? "Try again."
+            Task { @MainActor in
+                guard requestID == token, phase == .active else { return }
+                answer = value
+                phrase = ""
+            }
+        },errorHandler:{ _ in
+            Task { @MainActor in
+                if requestID == token { answer = "No response. Check your iPhone." }
+            }
+        })
+    }
+
     private func command() {
+        requestID = UUID()
         let words = phrase.lowercased().trimmingCharacters(in: .punctuationCharacters).split(separator: " ")
         phrase = ""
         answer = ""

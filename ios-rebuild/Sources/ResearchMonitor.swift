@@ -34,6 +34,9 @@ private struct MonitorReceipt: Decodable { let id: String?; let cancelled, remov
 struct ResearchMonitor: View {
     @EnvironmentObject private var api: CompassBackend
     @State private var topic = ""
+    init(initialTopic:String = "") {
+        _topic = State(initialValue:initialTopic)
+    }
     @State private var cadence = "weekly"
     @State private var due = Date().addingTimeInterval(3600)
     @State private var jobs = [MonitorJob]()
@@ -41,7 +44,7 @@ struct ResearchMonitor: View {
     @State private var busy = false
     @State private var action: Action?
     @State private var filter = ""
-    @State private var mode = "All"
+    @AppStorage("saved.ResearchMonitor.mode") private var mode = "All"
     private var visibleJobs: [MonitorJob] {
         jobs.filter { job in
             let matches = filter.isEmpty || job.question.localizedCaseInsensitiveContains(filter) ||
@@ -75,7 +78,7 @@ struct ResearchMonitor: View {
                     action = Action(route: "schedule", label: "Schedule \(cadence) search for “\(topic)” from \(due.formatted())?", target: topic, frequency: cadence, firstRun: due)
                 }.disabled(!(3...120).contains(topic.utf16.count) || due <= .now)
             } footer: {
-                Text("The private backend saves the topic and searches public sources while it runs. Use public information only. Daily and weekly repeat intervals are fixed hours.")
+                Text("The backend saves this topic and searches Wikipedia while it runs. Use a news agent for current events. Use public information only. Daily and weekly repeat intervals are fixed hours.")
             }
             Section {
                 Button("Refresh monitors") { Task { await perform(nil) } }

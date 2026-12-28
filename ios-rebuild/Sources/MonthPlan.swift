@@ -13,7 +13,7 @@ struct MonthPlan: View {
     @State private var editingTask: CompassTask?
     @State private var adding = false
     @State private var week = false
-    @State private var showCompleted = false
+    @AppStorage("saved.MonthPlan.showCompleted") private var showCompleted = false
     @State private var connected = false
     @State private var loading = false
     @State private var refresh = UUID()

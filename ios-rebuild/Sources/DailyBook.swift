@@ -35,7 +35,8 @@ struct DailyBook: View {
     static let notes = ["Journal","Draft","Faith","Relationships","Grooming","Projects","Knowledge","Decisions","Emergency plan","Health notes","Housing"]
     private var money: Bool { ["Expense","Income","Vehicle","Travel","Inventory"].contains(kind) }
     @State private var entryDate = Date()
-    init(category: String = "Expense") { _kind = State(initialValue: category) }
+    let initialCategory:String
+    init(category: String = "Expense") { initialCategory = category; _kind = State(initialValue: category) }
     private var written: Bool { Self.notes.contains(kind) }
     private var week: [DailyRecord] {
         let cal = Calendar.current
@@ -64,9 +65,9 @@ struct DailyBook: View {
             }
             Section("New entry • stored on this device") {
                 DatePicker("Recorded", selection: $entryDate, in: ...Date.now)
-                Picker("Category", selection: $kind) {
+                Picker("Category", selection: Binding(get:{ kind },set:{ kind = $0; value = ""; error = "" })) {
                     ForEach(kinds,id: \.self) { Text($0) }
-                }.onChange(of: kind) { _,_ in value = ""; error = "" }
+                }
                 if !written { TextField(money ? "USD" : kind,text: $value).keyboardType(.decimalPad) }
                 TextField("Notes",text: $note,axis: .vertical).lineLimit(2...10)
                 Button("Save entry") { save() }
@@ -84,7 +85,14 @@ struct DailyBook: View {
                     } }
                 }
             }
-        }.navigationTitle("Daily log").searchable(text: $search)
+        }.modifier(RememberEntry(key:"daily-"+initialCategory.replacingOccurrences(of:"/",with:"-"),active:true,value:Binding(get:{
+            SavedEntry(name:note,details:value,date:entryDate,category:kind)
+        },set:{ saved in
+            note = saved.name; entryDate = min(.now,saved.date ?? entryDate)
+            if let selected = saved.category, kinds.contains(selected) { kind = selected }
+            value = saved.details
+        })))
+        .navigationTitle("Daily log").searchable(text: $search)
     }
     private func save() {
         let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)

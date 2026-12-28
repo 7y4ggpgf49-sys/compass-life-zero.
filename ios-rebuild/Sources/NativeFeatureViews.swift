@@ -18,6 +18,30 @@ private struct ChatLine: Identifiable {
 }
 
 struct AssistantScreen: View {
+    var startContext: String? = nil
+    @AppStorage("friday.lastChat") private var lastChat = ""
+    @State private var restoredChat = ""
+    private var draftURL: URL { DeviceEnvelope.file("FridayDraft") }
+    private func saveDraft() {
+        guard archiveEnabled else { return }
+        do {
+            if draft.isEmpty { try DeviceEnvelope.remove(draftURL) } else { try DeviceEnvelope.save(draft,to:draftURL) }
+        } catch { errorMessage = "Draft not saved. " + error.localizedDescription }
+    }
+    private func restoreSession() {
+        guard archiveEnabled else { return }
+        if draft.isEmpty, let stored = try? DeviceEnvelope.load(String.self,from:draftURL) { draft = stored }
+        let key = lastChat
+        guard !key.isEmpty, key != restoredChat, key != "chat:" + archiveID.uuidString else { return }
+        let query = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.sourceID == key && $0.category == "Chat archive" })
+        if let record = try? ModelContext(db.container).fetch(query).first {
+            lines = [ChatLine(local:true,role:"assistant",text:"Previous saved chat • local only\n" + record.note)]
+            archiveStart = lines.count
+            archiveID = UUID()
+            hasCheckpoint = false
+            restoredChat = key
+        }
+    }
     @EnvironmentObject private var backend: CompassBackend
     @EnvironmentObject private var voice: CompassVoice
     @Environment(\.modelContext) private var db
@@ -28,7 +52,7 @@ struct AssistantScreen: View {
     @AppStorage("friday.device.ai") private var deviceAI = false
     @AppStorage("friday.recover.chat") private var recoverChat = false
     @AppStorage("friday.listen.open") private var autoListen = false
-    @State private var relevantHistory = false
+    @AppStorage("friday.relevantHistory") private var relevantHistory = false
     @State private var deviceHistory: [[String:String]] = []
     private var localOnly: Bool { forceLocal || !configured || deviceAI }
     @Environment(\.scenePhase) private var voicePhase
@@ -63,13 +87,21 @@ struct AssistantScreen: View {
             guard voicePhase == .active, assistantVisible else { throw CancellationError() }
             return try await proposal.answer(question)
         }
-        if let command = FridayAlertCommand.parse(question) {
+        let expanded = actions.waiting ? question : FridayRules.expand(question)
+        let alias = expanded != question
+        if alias && ["confirm","yes","cancel","do it","go ahead"].contains(SpokenAction.normalized(expanded).lowercased()) {
+            return "Aliases cannot approve actions."
+        }
+        if !actions.waiting, let result = try FridayCoach.spoken(expanded,db:db) { return result }
+        if let command = FridayAlertCommand.parse(expanded) {
             actions.cancel()
             if case .clarify = command { return command.preview }
             alertProposal = FridayAlertProposal(command:command)
             return command.preview
         }
-        return try await actions.respond(question,context:db,calendar:calendar,backend:localOnly ? nil : backend)
+        let result = try await actions.respond(expanded,context:db,calendar:calendar,backend:localOnly || alias ? nil : backend)
+        if alias && result == nil { return "This alias needs a supported local action." }
+        return result
     }
     @State private var draft = ""
     @State private var lines: [ChatLine] = []
@@ -83,9 +115,9 @@ struct AssistantScreen: View {
     @State private var archiveStart = 0
     @State private var messageJob: Task<Void,Never>?
     private var approvedNotes: [CompassMemory] { MemoryAllowance.selected(grantData,notes:memories) }
-    @State private var shareHistory = true
+    @AppStorage("friday.shareHistory") private var shareHistory = true
     @AppStorage("compass.assistant.style") private var responseStyle = "Default"
-    @State private var specialist = "General"
+    @AppStorage("friday.specialist") private var specialist = "General"
     @State private var failedPrompt: String?
     @State private var responseStatus = ""
     @State private var contextReview = false
@@ -100,6 +132,7 @@ struct AssistantScreen: View {
         NavigationStack {
             VStack(spacing: 0) {
                 modeStrip
+                if let startContext { Text(verbatim:"Opened from " + startContext).font(.caption).foregroundStyle(.secondary) }
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 12) {
@@ -214,6 +247,7 @@ struct AssistantScreen: View {
             .onChange(of: preferencesOpen) { _, open in if !open { configured = backend.isConfigured } }
             .onAppear {
                 assistantVisible = true
+                restoreSession()
                 configured = backend.isConfigured
                 processShortcut()
                 if autoListen && voicePhase == .active && voiceSession == nil && !working && !awaitingConfirmation
@@ -221,6 +255,7 @@ struct AssistantScreen: View {
                     voiceSession = Task { await dictate() }
                 }
             }
+            .onChange(of:draft) { _,_ in if assistantVisible { saveDraft() } }
             .onChange(of:shortcuts.version) { _,_ in processShortcut() }
             .sheet(isPresented:$recallPicker) {
                 ConversationRecall { edited in
@@ -251,6 +286,8 @@ struct AssistantScreen: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    NavigationLink("Command center") { CommandCenterDesk() }
+                    NavigationLink("Offline coaching") { FridayCoaching() }
                     Picker("AI focus", selection: $specialist) {
                         ForEach(["General", "Planner", "Researcher", "Editor", "Budget coach"], id: \.self) { Text($0) }
                     }.disabled(working || voiceSession != nil)
@@ -391,9 +428,11 @@ struct AssistantScreen: View {
                     }
                     NavigationLink("Choose AI memories (\(approvedNotes.count))") { MemoryAccess() }
                     Toggle("Include relevant selected memories in next AI chat", isOn: $includeMemory).disabled(localOnly || approvedNotes.isEmpty)
-                    Toggle("Automatically save new messages on this device",isOn:$archiveEnabled)
+                    Toggle("Save new messages and resume my draft on this device",isOn:$archiveEnabled)
                         .disabled(working || voiceSession != nil)
                         .onChange(of:archiveEnabled) { _, _ in
+                            if archiveEnabled { saveDraft() }
+                            else { try? DeviceEnvelope.remove(draftURL); lastChat = "" }
                             archiveStart = lines.count
                             archiveID = UUID()
                             hasCheckpoint = false
@@ -513,6 +552,9 @@ struct AssistantScreen: View {
         cancelProposals()
         recall = ""
         lines.removeAll()
+        lastChat = ""
+        draft = ""
+        saveDraft()
         deviceHistory = []
         includeMemory = false
         errorMessage = nil
@@ -541,6 +583,8 @@ struct AssistantScreen: View {
             }
             try store.save()
             hasCheckpoint = true
+            lastChat = key
+            restoredChat = key
         } catch { errorMessage = "Chat backup failed. " + error.localizedDescription }
     }
 
@@ -846,7 +890,7 @@ struct NativeCalendarScreen: View {
     @StateObject private var calendar = CompassCalendar()
     @State private var title = ""
     @State private var start = Date().addingTimeInterval(3600)
-    @State private var length = 30
+    @AppStorage("saved.NativeFeatureViews.length") private var length = 30
     @State private var saving = false
 
     var body: some View {
@@ -901,7 +945,7 @@ struct NativeReminderScreen: View {
     @StateObject private var notifications = CompassNotifications()
     @State private var title = ""
     @State private var date = Calendar.current.date(byAdding: .hour, value: 1, to: .now) ?? .now
-    @State private var frequency = "Once"
+    @AppStorage("saved.NativeFeatureViews.frequency") private var frequency = "Once"
     @State private var pending: [UNNotificationRequest] = []
     private func reload() async {
         pending = await UNUserNotificationCenter.current().pendingNotificationRequests().filter { $0.content.title == "Compass" && !$0.identifier.hasPrefix(AlertHub.prefix) }
@@ -967,6 +1011,9 @@ struct NativeHealthScreen: View {
 
     var body: some View {
         List {
+            #if !PERSONAL_BUILD
+            WatchWorkoutPanel()
+            #endif
             Section("Apple Health") {
                 Text(health.message).font(.caption).foregroundStyle(NativeFeatureStyle.muted)
                 ForEach(CompassHealth.Group.allCases, id: \.self) { group in
@@ -1079,6 +1126,7 @@ struct NativeWatchScreen: View {
     var body: some View {
         Form {
             #if !PERSONAL_BUILD
+            WatchWorkoutPanel()
             Section("Apple Watch") {
                 Text(watch.lastMessage)
                 Button("Send current counts") { watch.sendSummary(openTasks: open, goals: activeGoals) }

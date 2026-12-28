@@ -181,8 +181,12 @@ final class CompassBackend: ObservableObject {
 
     @Published private(set) var chatModels: [String] = []
     @Published private(set) var modelMessage = ""
-    @Published var selectedModel = ""
-    @Published var useFreeBackup = false
+    @Published var selectedModel = UserDefaults.standard.string(forKey:"compass.model.selection") ?? "" {
+        didSet { UserDefaults.standard.set(selectedModel,forKey:"compass.model.selection") }
+    }
+    @Published var useFreeBackup = UserDefaults.standard.bool(forKey:"compass.model.backup") {
+        didSet { UserDefaults.standard.set(useFreeBackup,forKey:"compass.model.backup") }
+    }
     private var connectionID = UUID()
     private static let transport = URLSession(configuration: .ephemeral, delegate: BackendRedirectPolicy(), delegateQueue: nil)
 
@@ -274,7 +278,6 @@ final class CompassBackend: ObservableObject {
         } catch {
             guard id == connectionID else { return }
             status = nil
-            useFreeBackup = false
             connectionMessage = error.localizedDescription
         }
     }
@@ -812,6 +815,14 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
 
     func taskID(for key: String) -> UUID? {
         grants[key].flatMap { UUID(uuidString: $0) }
+    }
+
+    nonisolated func session(_ session:WCSession,didReceiveMessage message:[String:Any],replyHandler:@escaping ([String:Any])->Void) {
+        let text = message["question"] as? String ?? ""
+        Task { @MainActor in
+            let answer = await WristQuestions.answer(text)
+            replyHandler(["answer":answer])
+        }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {

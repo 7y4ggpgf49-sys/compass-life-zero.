@@ -150,3 +150,84 @@ enum FridayStrategy {
         3 * benefit + 2 * urgency - cost - (cautious ? 3 : 1) * risk
     }
 }
+
+/// The offline scheduler treats every clause as a task title. It cannot dispatch
+/// tools or turn generated text into an approved action.
+enum FridayAdvisor {
+    struct Candidate: Identifiable, Equatable {
+        let id: UUID
+        let title: String
+        let due: Date
+        let priority: Int
+        let requirements: [UUID]
+        let minutes: Int
+    }
+    struct Allocation: Identifiable {
+        let task: Candidate
+        let end: Date
+        let reason: String
+        var id: UUID { task.id }
+    }
+    struct Schedule {
+        var timeline: [Allocation] = []
+        var warnings: [String] = []
+        var remaining = 0
+    }
+    static func clauses(_ request: String) -> [String] {
+        guard request.utf16.count <= 1800 else { return [] }
+        let rows = request.replacingOccurrences(of:#"(?i)\s*,?\s+\b(?:and )?then\b\s+|[;\n]"#,with:"\n",options:.regularExpression)
+            .components(separatedBy:"\n").map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard (1...15).contains(rows.count), rows.allSatisfy({ $0.count <= 100 && !$0.contains("://") }),
+              Set(rows.map { $0.lowercased() }).count == rows.count else { return [] }
+        return rows
+    }
+
+    static func schedule(_ input:[Candidate], start:Date, budget:Int, pause:Int, focus:String, shortFirst:Bool) -> Schedule {
+        var result = Schedule(remaining:budget)
+        var waiting = input
+        var finished = Set<UUID>()
+        let topic = MemoryRelevance.tokens(focus)
+        func rank(_ task:Candidate) -> Int {
+            let urgent = task.due.timeIntervalSince(start) < Double(budget * 60)
+            let match = !topic.isDisjoint(with:MemoryRelevance.tokens(task.title))
+            return (urgent ? 100 : 0) + (match ? 50 : 0) + 10 * task.priority + (shortFirst && task.minutes <= 20 ? 25 : 0)
+        }
+        waiting.sort {
+            let a = rank($0), b = rank($1)
+            return a == b ? $0.due < $1.due : a > b
+        }
+        while !waiting.isEmpty {
+            guard let next = waiting.firstIndex(where:{ finished.isSuperset(of:$0.requirements) }) else {
+                result.warnings += waiting.map { "Prerequisite unavailable • " + $0.title }
+                break
+            }
+            let item = waiting.remove(at:next)
+            let needed = item.minutes + (result.timeline.isEmpty ? 0 : pause)
+            guard item.minutes > 0, needed <= result.remaining else {
+                result.warnings.append("Defer \(item.title) • needs \(item.minutes) min")
+                continue
+            }
+            result.remaining -= needed
+            let end = start.addingTimeInterval(Double((budget - result.remaining) * 60))
+            if end > item.due { result.warnings.append("At risk • \(item.title) would finish after its deadline") }
+            var reasons = [item.requirements.isEmpty ? "ready" : "prerequisites scheduled"]
+            if !topic.isDisjoint(with:MemoryRelevance.tokens(item.title)) { reasons.append("matches focus") }
+            if item.priority == 2 { reasons.append("high priority") }
+            if shortFirst && item.minutes <= 20 { reasons.append("quick win") }
+            result.timeline.append(Allocation(task:item,end:end,reason:reasons.joined(separator:", ")))
+            finished.insert(item.id)
+        }
+        return result
+    }
+
+    static func matchesReply(sender:String, subject:String, expected:String, original:String) -> Bool {
+        let strip = CharacterSet.whitespacesAndNewlines
+        let address = sender.components(separatedBy:"<").last?.components(separatedBy:">").first ?? ""
+        let recipient = expected.trimmingCharacters(in:strip).lowercased()
+        guard recipient.contains("@"), address.trimmingCharacters(in:strip).lowercased() == recipient else { return false }
+        func clean(_ value:String) -> String {
+            value.lowercased().replacingOccurrences(of:#"^\s*(?:re:\s*)+"#,with:"",options:.regularExpression).trimmingCharacters(in:strip)
+        }
+        return !clean(original).isEmpty && clean(subject) == clean(original)
+    }
+}

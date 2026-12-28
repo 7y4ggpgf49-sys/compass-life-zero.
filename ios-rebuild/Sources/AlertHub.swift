@@ -26,16 +26,13 @@ import CoreLocation
     private init() { load() }
     private func load() {
         do {
-            if FileManager.default.fileExists(atPath:file.path) {
-                archive = try JSONDecoder().decode(AlertArchive.self,from:Data(contentsOf:file))
-            }
+            archive = try DeviceEnvelope.load(AlertArchive.self,from:file,legacy:true) ?? AlertArchive()
             readable = true
         } catch { message = "Unlock iPhone to reload alerts. Unreadable data will be preserved." }
     }
     func save() throws {
         guard readable else { throw VaultProblem("Alert storage is unavailable. Unlock and refresh.") }
-        try FileManager.default.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)
-        try JSONEncoder().encode(archive).write(to:file,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
+        try DeviceEnvelope.save(archive,to:file)
     }
     func persist() {
         do { try save() } catch { message = error.localizedDescription }

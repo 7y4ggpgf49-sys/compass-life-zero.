@@ -143,8 +143,8 @@ struct PracticeDesk: View {
     @State private var subject = ""
     @State private var reflection = ""
     @State private var next = ""
-    @State private var minutes = 20
-    @State private var mode = "Learning"
+    @AppStorage("saved.GrowthDesk.minutes") private var minutes = 20
+    @AppStorage("saved.GrowthDesk.mode") private var mode = "Learning"
     @State private var status = ""
     @State private var removing: LearningCard?
     private var clean: CharacterSet { .whitespacesAndNewlines }

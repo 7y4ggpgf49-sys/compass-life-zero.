@@ -12,7 +12,7 @@ struct WellnessHistory: View {
     @State private var note = ""
     @State private var message = ""
     @State private var metric = "Sleep (min)"
-    @State private var length = 30
+    @AppStorage("saved.WellnessHistory.length") private var length = 30
     @State private var remove = false
     @State private var trigger = "Stress"
     @AppStorage("health.goal.metric") private var goal = "Training (min)"

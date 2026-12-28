@@ -4,7 +4,7 @@ import SwiftData
 struct SportCoach: View {
     @Query(sort: \DailyRecord.created, order: .reverse) private var logs: [DailyRecord]
     @State private var distance = 5
-    @State private var minutes = 30
+    @AppStorage("saved.SportCoach.minutes") private var minutes = 30
     @State private var rounds = 6
     @State private var work = 60
     @State private var rest = 30

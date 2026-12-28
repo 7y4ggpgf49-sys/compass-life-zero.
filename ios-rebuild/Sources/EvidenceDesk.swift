@@ -82,7 +82,7 @@ struct EvidenceDesk: View {
            sort: \DailyRecord.created, order: .reverse) private var rows: [DailyRecord]
     @Environment(\.modelContext) private var db
     @State private var search = ""
-    @State private var mode = "All"
+    @AppStorage("saved.EvidenceDesk.mode") private var mode = "All"
     @State private var status = ""
     private var notes: [EvidenceNote] { rows.compactMap(EvidenceNote.read) }
     private var groups: [String: [EvidenceNote]] {

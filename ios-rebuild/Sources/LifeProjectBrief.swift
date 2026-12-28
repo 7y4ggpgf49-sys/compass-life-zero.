@@ -127,7 +127,7 @@ struct LifeFile {
             text = reader.text
         } else if ["txt","html","htm","md","csv"].contains(ext) {
             guard let raw = String(data:data,encoding:.utf8) else { throw CocoaError(.fileReadInapplicableStringEncoding) }
-            text = ["html","htm"].contains(ext) ? LifeBrief.readable(raw) : raw
+            text = ["html","htm"].contains(ext) ? LifeWorkflows.extraction(String(raw.prefix(100_000)),readable:LifeBrief.readable(raw)) + "\n\n" + LifeBrief.readable(raw) : raw
         } else if UTType(filenameExtension:ext)?.conforms(to:.image) != true { throw CocoaError(.fileReadUnsupportedScheme) }
         return Self(name:url.lastPathComponent,bytes:data,extracted:String(decoding:text.utf8.prefix(95_000),as:UTF8.self))
     }

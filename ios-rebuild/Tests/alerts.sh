@@ -9,3 +9,4 @@ swiftc -parse-as-library Sources/FocusClockModel.swift Tests/FocusClockTest.swif
 "$checks/timer"
 swiftc -parse-as-library Sources/SpokenAction.swift Sources/FridayAlertCommand.swift Tests/FridayAlertTest.swift -o "$checks/voice"
 "$checks/voice"
+bash Tests/build11.sh

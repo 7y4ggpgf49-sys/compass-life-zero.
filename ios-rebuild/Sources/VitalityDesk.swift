@@ -4,6 +4,11 @@ import SwiftData
 struct VitalityDesk: View {
     var body: some View {
         List {
+            Section("Coaching") {
+                NavigationLink { VitalCoach() } label: { Label("Progress coach and alerts",systemImage:"target") }
+                NavigationLink("Behavior patterns") { VitalPatterns() }
+                NavigationLink("Spending review") { VitalSignals() }
+            }
             Section("Money") {
                 NavigationLink { VitalBudget() } label: { Label("Spending and subscriptions",systemImage:"creditcard") }
                 NavigationLink { VitalGoals() } label: { Label("Savings, trips and splits",systemImage:"person.2") }

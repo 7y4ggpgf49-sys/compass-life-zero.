@@ -14,13 +14,25 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+    preBuildScripts:
+      - name: Bundle editable Swift source copies
+        inputFiles:
+          - "$(SRCROOT)/Sources"
+        outputFiles:
+          - "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/CompassSources"
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          dest="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/CompassSources"
+          mkdir -p "$dest"
+          cp "$SRCROOT"/Sources/*.swift "$dest/"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.personal
         PRODUCT_NAME: Compass
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) PERSONAL_BUILD"
         MARKETING_VERSION: "1.6"
-        CURRENT_PROJECT_VERSION: "10"
+        CURRENT_PROJECT_VERSION: "11"
         TARGETED_DEVICE_FAMILY: "1,2"
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         GENERATE_INFOPLIST_FILE: YES
