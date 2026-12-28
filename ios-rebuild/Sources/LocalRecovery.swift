@@ -107,7 +107,7 @@ struct LocalSnapshot: Codable {
             let row = DailyRecord(r.category,r.note,r.amount)
             row.created = r.created
             row.documentTags = r.tags
-            if !resume, row.category == "Specialist schedule", [0,1,7].contains(row.amount) { row.amount = -1 - row.amount }
+            if row.category == "Specialist schedule", [0,1,7].contains(row.amount) { row.amount = -1 - row.amount }
             row.sourceID = r.sourceID
             db.insert(row)
             count += 1

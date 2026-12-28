@@ -48,6 +48,7 @@ struct ResearchDesk: View {
                 Text(heading).font(.headline)
                 if let provider = report.provider { Text("Provider • " + provider) }
                 ResearchFiling(content: reportText(report))
+                ShareLink("Export latest report and citations",item:reportText(report))
                 Button(saved ? "Saved to Studio drafts" : "Save report and sources to Studio") {
                     saveReport(report)
                 }.disabled(saved)

@@ -91,7 +91,7 @@ struct ReviewJournal: View {
                 Button("Save reflection") { save("Reflection",reflection) }
                     .disabled(reflection.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 NavigationLink("Set a measurable next action") { FollowUpEditor(seed:"") }
-                NavigationLink("Complete or reopen actions") { ProgressDesk() }
+                NavigationLink("Complete or reopen actions") { TasksScreen() }
                 Text(status)
             }
             Section("History") {

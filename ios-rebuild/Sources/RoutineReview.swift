@@ -6,6 +6,7 @@ struct RoutineReview: View {
     @Environment(\.modelContext) private var db
     @Query private var tasks: [CompassTask]
     @State private var confirm = false
+    @State private var proposal = [Date]()
     @State private var repair = false
     @State private var status = ""
     private var policy: RoutinePolicy? { try? RoutinePolicy.read(routine.policyData) }
@@ -21,6 +22,13 @@ struct RoutineReview: View {
             return calendar.date(byAdding:.day,value:distance,to:routine.next)
         }
     }
+    private var canGenerate: Bool {
+        guard let policy, !routine.paused, routine.interval > 0, routine.steps.count == 1,
+              routine.requiredLogCategory == nil, routine.requiredTaskID == nil else { return false }
+        return policy.allowedDays.count == 7 && policy.goal == nil && policy.after == nil &&
+            policy.habit == nil && policy.billWindow == nil && policy.eventName.isEmpty &&
+            !policy.waitForPrevious && policy.sequential != true
+    }
     private var missing: [Int] {
         guard let policy = try? RoutinePolicy.read(routine.policyData) else { return [] }
         return policy.previous.indices.filter { i in
@@ -32,6 +40,9 @@ struct RoutineReview: View {
             Section("Next 14 days • nominal schedule") {
                 Text("Paused routines and unmet conditions do not create tasks. Missed dates combine into one run.")
                 ForEach(dates,id:\.self) { day in Text(day.formatted()) }
+                if canGenerate && !dates.isEmpty {
+                    Button("Create displayed occurrences") { proposal = dates }
+                }
                 if policy?.sequential != true {
                 Toggle("Automatic runs while active",isOn:Binding(get:{routine.manualOnly != true},set:{routine.manualOnly = !$0; save()}))
                 }
@@ -55,6 +66,9 @@ struct RoutineReview: View {
             }
             Text(status)
         }.navigationTitle(routine.title)
+        .confirmationDialog("Generate \(proposal.count) tasks and advance this schedule? Existing tasks with the same name and date will be skipped.",isPresented:Binding(get:{!proposal.isEmpty},set:{if !$0 {proposal = []}}),titleVisibility:.visible) {
+            Button("Create reviewed dates") { generate() }
+        }
         .confirmationDialog("Create the displayed steps if due and all conditions pass?",isPresented:$confirm,titleVisibility:.visible) {
             Button("Run now") {
                 do {
@@ -70,6 +84,30 @@ struct RoutineReview: View {
         .confirmationDialog("Recreate the listed tasks, including any deliberately deleted ones?",isPresented:$repair,titleVisibility:.visible) {
             Button("Restore missing steps") { restore() }
         }
+    }
+    private func generate() {
+        guard canGenerate, proposal == dates, let title = routine.steps.first,
+              let last = proposal.last, var settings = policy,
+              let next = Calendar.current.date(byAdding:.day,value:routine.interval,to:last) else {
+            status = "Dates or conditions changed. Review again."; return
+        }
+        do {
+            let current = try db.fetch(FetchDescriptor<CompassTask>())
+            var added = 0
+            for date in proposal {
+                if current.contains(where:{ $0.title == title && Calendar.current.isDate($0.dueDate,inSameDayAs:date) }) { continue }
+                let task = CompassTask(title:title,dueDate:date)
+                let plan = TaskPlan(taskID:task.id,priority:settings.highPriority ? 2 : 1)
+                db.insert(task); db.insert(plan)
+                settings.previous = [task.id]
+                added += 1
+            }
+            routine.next = next
+            routine.history = Array((routine.history + [Date.now]).suffix(30))
+            routine.policyData = try JSONEncoder().encode(settings)
+            try db.save()
+            status = "Created \(added) tasks. Next run • \(next.formatted())"
+        } catch { db.rollback(); status = error.localizedDescription }
     }
     private func advance(_ reviewed:RoutinePolicy) {
         do {

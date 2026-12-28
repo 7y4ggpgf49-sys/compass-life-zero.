@@ -15,6 +15,7 @@ struct PermissionDesk: View {
     @State private var events = ""
     @State private var reminders = ""
     @State private var authentication = false
+    @State private var refreshID = UUID()
     @State private var offline = false
     @State private var backupResult = ""
     @State private var testing = false
@@ -23,6 +24,8 @@ struct PermissionDesk: View {
     var body: some View {
         Form {
             NavigationLink("Account security and privacy") { AccountSecurity() }
+            Button("Reload device capabilities") { refreshID = UUID() }
+            Text("App updates require installing a new signed build.").font(.caption)
             NavigationLink("Daily briefing") { NativeDailyBriefingScreen() }
             Section("Device permissions") {
                 LabeledContent("Microphone",value: microphone)
@@ -51,7 +54,8 @@ struct PermissionDesk: View {
                 Text("Capability checks do not verify a recording, cloud backup or model reply.").font(.caption)
             }
         }.navigationTitle("Permissions")
-        .task(id: phase) {
+        .onChange(of:phase) { _,new in if new == .active { refreshID = UUID() } }
+        .task(id: refreshID) {
             guard phase == .active else { return }
             location.refresh()
             authentication = LAContext().canEvaluatePolicy(.deviceOwnerAuthentication,error: nil)

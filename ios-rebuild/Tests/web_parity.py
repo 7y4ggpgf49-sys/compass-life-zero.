@@ -77,13 +77,13 @@ add('PhotoAdjustments','Image adjustments only','clearPhoto')
 add('ToolLibrary','Maps handoff requires compatible device','Navigation handoff|navigate|maps|Prepare Maps destination')
 
 # Read literal registrations in script order, including later push/unshift extensions.
-add('CompassShortcuts','Two Siri launch actions. No custom web shortcut editor found.','Saved shortcuts')
+add('SavedShortcuts CompassShortcuts','Launch a named Apple Shortcut after confirmation.','Saved shortcuts')
 add('DocumentIndex LocalRecovery','Local text index and encrypted backups. Per-document encryption unverified.','Encrypted text library')
 add('CashPlanner BillDesk FinanceReview','Manual savings targets and recurring cost review','Savings and recurring costs')
 add('PermissionDesk AccountSecurity','Manual checks only. No equivalent release test suite established.','Release verification')
 add('AssistantScreen','Native composer. Check keyboard dismissal on device.','chat-form')
-add('GoogleDesk','Existing server credentials required. No in-app Google linking flow found.','Google authorization|Google activation')
-add('OfficeDesk OfficeXML','Basic DOCX and bounded XLSX. Advanced styles are not connected to the editor.','Word and Excel')
+add('GoogleConsentView GoogleDesk','Requires server configuration, review and Google consent.','Google authorization|Google activation')
+add('OfficeDesk OfficeXML','Editable DOCX text runs and paragraphs. Complex layouts remain unsupported.','Word and Excel')
 rows={}
 def register(group,key,label,file,number,info=None):
     identity=(group,key,label)
@@ -117,6 +117,27 @@ for (group,key,label),value in rows.items():
     if key.startswith('cc-') or label.startswith('push') or label in ('bankRemove','graphic','downloadGraphic','vision'):
         value[0] = None
 
+# Keep this cohort distinct from general keyword-based candidates. A pair may
+# only be assigned once. Fail if the cohort or any cited Swift declaration drifts.
+cohort = {f'{key}:{label}': value for (group,key,label),value in rows.items()
+          if group=='Control' and not value[0]}
+assert len(cohort)==138, "Review changes to the original control cohort"
+checklist = []
+seen = set()
+for line in read('ios-rebuild/Tests/native_controls.tsv').splitlines():
+    if not line or line.startswith('#'): continue
+    status, names, symbols, note = line.split('|')
+    assert status in ('Added','Existing','Service','iOS')
+    for symbol in symbols.split():
+        assert len(swift.get(symbol,[]))==1, symbol
+    for name in names.split():
+        assert name in cohort and name not in seen, name
+        seen.add(name)
+        cohort[name][0] = (symbols, status + ' — ' + note)
+        checklist.append((name,status,symbols,note))
+assert seen == set(cohort), sorted(set(cohort)-seen)
+totals = Counter(item[1] for item in checklist)
+
 tools=[]
 for n,line in enumerate(read('ios-rebuild/Sources/ToolLibrary.swift').splitlines(),1):
     section=re.search(r'Section\("([^"]+)"',line)
@@ -139,20 +160,24 @@ assert set(counts)==set(groups)
 directory=sum(counts[k] for k in ['Workspace','Shortcut','Log'])
 unmapped=sum(not info for (g,k,l),(info,refs) in rows.items() if g=='Control')
 findings=[
-('Bank access','The web bankRemove action revokes a connection and deletes its server snapshot. BankDesk clears selections but has no matching revoke action.'),
-('Google sign-in','Gmail and Calendar can check existing server credentials. The draft consent code is not connected to the server routes or the phone UI.'),
-('Word and Excel','The editor loads plain text and exports with an optional bold first line. Imported rich formatting can be lost on save. Use a copy. Spreadsheet formulas and sheet sizes are limited.'),
+('Bank access','BankDesk can request revocation. Verify in a test environment before using a real link.'),
+('Google sign-in','The native flow requires backend OAuth configuration and explicit account review.'),
+('Word and Excel','The editor supports paragraph spacing, alignment and styled runs. Images, complex layouts and macros are omitted. Save copies.'),
 ('Automation','Local routines check conditions while Compass is active. Scheduled public research needs a running backend. New monitor rules still need end-to-end testing.'),
-('Shortcuts and voice','Siri opens Planner or Friday. No custom web shortcut editor was located. Test speech, keyboard dismissal and task creation on the iPhone.'),
+('Shortcuts and voice','Siri opens Planner or Friday. Saved shortcuts launches an existing Apple Shortcut by name. Test speech, keyboard dismissal and task creation on the iPhone.'),
 ('Cloud and privacy','The native vault and web cloud account are separate. The phone syncs selected records. Encrypted backups do not establish encryption of individual indexed texts.'),
 ('Personal build','HealthKit, the Watch app and widgets require the full build. Live AI, banking, Google and cloud access remain unverified.')]
 summary=f'{directory} web entries across {len(sources)} scripts. The native Tools menu has {len(tools)} entries, including {areas["Conversions"]} directional conversions. The two lists overlap and have different scopes.'
-scope=f'{unmapped} of {counts["Control"]} distinct literal control pairs have no assigned Swift candidate. These are review leads. Repeated actions, navigation and generic labels can occur across screens. Dynamic values, generated forms and runtime behavior require separate verification.'
+scope=f'The 138 previously unassigned controls are grouped by primary review need. {totals["Added"]} map to added app code, {totals["Existing"]} to prior code, {totals["Service"]} need configured services and {totals["iOS"]} have platform-specific behavior. These are source associations, not test results. Multiple controls may share an implementation.'
 def render():
     lines=['# Compass feature inventory','',summary,'',scope,'',
            'Generated by python3 ios-rebuild/Tests/web_parity.py. The directory follows the literal registrations used by [c15SearchEntries](../compact.js#L71). The controls section scans selected data attributes in the linked JavaScript files. A Swift link identifies related source only. It does not prove equivalent behavior, device availability or authorization.','',
            '## Review findings','']
     lines.extend(f'- **{title}** — {detail}' for title,detail in findings)
+    lines.extend(['','## Original 138 controls','', 'Control | Group | Native implementation | Device check or limitation','---|---|---|---'])
+    for pair,status,symbols,note in checklist:
+        links=', '.join(f'[{name}]({swift[name][0]})' for name in symbols.split())
+        lines.append(f'{pair} | {status} | {links} | {note}')
     for area,total in areas.items():
         lines.extend(['',f'## Native Tools · {area} ({total})',''])
         lines.extend(f'- [{name}]({ref})' for a,name,ref in tools if a==area)
