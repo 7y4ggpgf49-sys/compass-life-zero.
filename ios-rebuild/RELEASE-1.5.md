@@ -1,4 +1,4 @@
-# Compass 1.5 · Build 6
+# Compass 1.5 · Build 7
 
 Native iPhone review candidate. The existing web service and web interface are unchanged. Keep the installed copy and verify an offline backup before upgrading. Use the same Codemagic signing team, bundle ID and provisioning profile on branch compass-native-1-5. GitHub packages are unsigned and cannot be installed directly. See README.md and the 1.4 setup notes for installation, backend settings and the Supabase recovery slot migration.
 
@@ -30,3 +30,12 @@ Native iPhone review candidate. The existing web service and web interface are u
 Use copies of documents. Complex Office features such as merged or nested tables, linked media, OLE objects and arbitrary Excel functions are outside this editor’s supported subset. The PDF editor preserves the original file. Background refresh cannot promise exact timing or uninterrupted operation. Specialist calls require a configured provider and approval.
 
 Upgrade all clients before syncing Studio drafts. A vault containing synced drafts uses version 2 and older clients cannot read it. For rollback, pause automatic sync, preserve the newer vault and use your pre-upgrade backup with the previous signed build. Do not overwrite a remote vault from an older client. Apple may require a higher build number for a rollback distribution. Keep the existing app until a signed replacement and verified backup are available.
+
+## Build 7 additions
+
+- Tell Friday “Run actions log 8 ounces of water then add task Stretch then prioritize task Stretch”. Review up to five local actions together. Changing a target or waiting over two minutes can invalidate a proposal. Calendar and Reminders use separate permissions and actions.
+- Try Siri shortcuts for habit check-ins, task priority, multiple actions and water logging. Confirm water with Siri and unlock Compass. Review other changes in Friday.
+- In PDF Markup choose Markup → Rewrite page text. Verify the extracted text, replacements and preview before committing. This rebuilds one unrestricted, selectable page as text, dropping its visual layout and annotations. Use Undo to restore it. Update individual comment and text annotations separately.
+- Use Word headers, footers, page numbers, row sorting, shading and CSV mail merge. Verify names and merged rows in the new DOCX.
+- Use IF, SUMIF, COUNTIF and AVERAGEIF with numeric conditions. Both IF branches must be valid calculations. Blank and nonnumeric range cells are excluded. Use Format → Fill rectangular range to propagate styles or copy into empty cells with relative and fixed references.
+- Optional daily sync covers 14 categories grouped into journal, notes, work and study, money, and wellness. Source-linked imports are excluded. Review conflicts on both devices and preserve encrypted backups. Existing separate IDs remain distinct. Syncing daily records upgrades the vault to version 3. Update all devices first. Old builds cannot read this vault. Disable scheduled sync before a rollback.

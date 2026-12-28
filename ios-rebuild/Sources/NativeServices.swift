@@ -873,10 +873,11 @@ struct NativeVaultSnapshot: Codable {
     var memories: [NativeMemoryRecord]
     var removed: Set<String>? = nil
     var drafts: [NativeDraftRecord]? = nil
+    var logs: [VaultLogEntry]? = nil
 
     func items() throws -> [String: VaultItem] {
-        // Older clients reject v2 and cannot accidentally discard encrypted drafts.
-        guard (version == 1 && drafts == nil) || (version == 2 && drafts != nil),
+        // Older clients reject versions they cannot preserve.
+        guard VaultLogEntry.validSnapshot(version:version,hasDrafts:drafts != nil,logs:logs),
               (drafts?.count ?? 0) <= 5000, tasks.count <= 50000, goals.count <= 50000, memories.count <= 50000 else {
             throw VaultProblem("Unsupported snapshot or record count.")
         }
@@ -893,6 +894,7 @@ struct NativeVaultSnapshot: Codable {
             try draft.validate()
             try insert(.draft(draft))
         }
+        for entry in logs ?? [] { try insert(.log(entry)) }
         return result
     }
 }
@@ -950,6 +952,7 @@ final class CompassNativeVaultSync: ObservableObject {
     @Published private(set) var queued = UserDefaults.standard.string(forKey: "compass.sync.queue") != nil
     @Published private(set) var retryEnabled = UserDefaults.standard.bool(forKey: "compass.sync.foregroundRetry")
     @Published private(set) var autoMinutes = UserDefaults.standard.integer(forKey:"compass.sync.minutes")
+    @Published private(set) var logGroups = Set((UserDefaults.standard.stringArray(forKey:"compass.sync.logs") ?? []).compactMap(VaultLogGroup.init(rawValue:)))
     @Published private(set) var includeDrafts = UserDefaults.standard.bool(forKey:"compass.sync.drafts")
     @Published private(set) var lastSync = UserDefaults.standard.object(forKey:"compass.sync.last") as? Date
     private var lastAttempt: Date?
@@ -964,16 +967,17 @@ final class CompassNativeVaultSync: ObservableObject {
         operation?.cancel()
         clearQueue()
         review = nil
+        logGroups = []
         includeDrafts = false
         autoMinutes = 0
         lastSync = nil
         lastAttempt = nil
-        for name in ["minutes","drafts","binding","last"] {
+        for name in ["minutes","drafts","logs","binding","last"] {
             UserDefaults.standard.removeObject(forKey:"compass.sync." + name)
         }
     }
 
-    func configure(minutes:Int, drafts:Bool, backend:CompassBackend) throws {
+    func configure(minutes:Int, drafts:Bool, groups:Set<VaultLogGroup>, backend:CompassBackend) throws {
         guard !syncing, review == nil, VaultSyncPolicy.intervals.contains(minutes) else {
             throw VaultProblem("Finish the current sync review first.")
         }
@@ -982,6 +986,8 @@ final class CompassNativeVaultSync: ObservableObject {
         lastAttempt = nil
         autoMinutes = minutes
         includeDrafts = drafts
+        logGroups = groups
+        UserDefaults.standard.set(groups.map(\.rawValue).sorted(),forKey:"compass.sync.logs")
         UserDefaults.standard.set(binding,forKey:"compass.sync.binding")
         UserDefaults.standard.set(minutes,forKey:"compass.sync.minutes")
         UserDefaults.standard.set(drafts,forKey:"compass.sync.drafts")
@@ -1093,7 +1099,7 @@ final class CompassNativeVaultSync: ObservableObject {
         guard !syncing, foreground else { return }
         let storage: VaultDisk
         do { storage = try disk(backend) } catch { message = error.localizedDescription; return }
-        if (includeDrafts || autoMinutes > 0) && storage.binding != UserDefaults.standard.string(forKey:"compass.sync.binding") {
+        if (!logGroups.isEmpty || includeDrafts || autoMinutes > 0) && storage.binding != UserDefaults.standard.string(forKey:"compass.sync.binding") {
             resetConsent()
             message = "The account or recovery key changed. Review sync settings before continuing."
             return
@@ -1158,7 +1164,8 @@ final class CompassNativeVaultSync: ObservableObject {
         }
     }
 
-    private func localItems(_ context: ModelContext, allocate: Bool = false) throws -> [String: VaultItem] {
+    private func localItems(_ context: ModelContext, allocate: Bool = false,
+                            matching: [VaultLogEntry] = [], known: Set<String> = []) throws -> [String: VaultItem] {
         let tasks = try context.fetch(FetchDescriptor<CompassTask>()).map {
             NativeTaskRecord(id: $0.id, title: $0.title, dueDate: $0.dueDate, isComplete: $0.isComplete, createdAt: $0.createdAt, updatedAt: $0.updatedAt)
         }
@@ -1173,6 +1180,10 @@ final class CompassNativeVaultSync: ObservableObject {
             local.version = 2
             local.drafts = try VaultDrafts.local(context,allocate:allocate)
         }
+        if !logGroups.isEmpty {
+            local.version = 3
+            local.logs = try VaultDailyLogs.local(context,groups:logGroups,allocate:allocate,cloud:matching,known:known)
+        }
         // Match v1's ISO-8601 second precision without modifying stored dates.
         let encoded = try JSONEncoder.compassVault.encode(local)
         return try JSONDecoder.compassVault.decode(NativeVaultSnapshot.self, from: encoded).items()
@@ -1186,19 +1197,29 @@ final class CompassNativeVaultSync: ObservableObject {
         guard remote.revision >= 0, remote.revision < Int.max,
               (remote.revision == 0) == (remote.envelope == nil) else { throw VaultProblem("Invalid cloud revision.") }
         var preserved = [NativeDraftRecord]()
+        var preservedLogs = [VaultLogEntry]()
+        var matching = [VaultLogEntry]()
         if let envelope = remote.envelope {
             let snapshot = try open(envelope,key:storage.key)
             cloud = try snapshot.items()
             removed = snapshot.removed ?? []
             guard removed.isDisjoint(with:cloud.keys) else { throw VaultProblem("Conflicting cloud deletion markers.") }
+            for entry in snapshot.logs ?? [] {
+                if entry.included(in:logGroups) { matching.append(entry); continue }
+                preservedLogs.append(entry)
+                cloud.removeValue(forKey:entry.key)
+            }
             if !includeDrafts {
                 preserved = snapshot.drafts ?? []
                 cloud = cloud.filter { !$0.key.hasPrefix("draft:") }
             }
         }
-        let plan = try VaultReview(binding: storage.binding, revision: remote.revision, phone: localItems(context,allocate:true),
-                                   cloud: cloud, removed: removed, known: storage.known(),
-                                   includesDrafts:includeDrafts,preservedDrafts:preserved)
+        let known = try storage.known()
+        let phone = try localItems(context,allocate:true,matching:matching,known:known)
+        let plan = VaultReview(binding: storage.binding, revision: remote.revision, phone: phone,
+                                   cloud: cloud, removed: removed, known: known,
+                                   includesDrafts:includeDrafts,preservedDrafts:preserved,
+                                   logGroups:logGroups,preservedLogs:preservedLogs)
         if !plan.conflicts.isEmpty {
             stopAutomatic()
             review = plan
@@ -1211,24 +1232,30 @@ final class CompassNativeVaultSync: ObservableObject {
     private func commit(_ plan: VaultReview, choices: [String: VaultReview.Choice], allowRemoval: Bool,
                         storage: VaultDisk, context: ModelContext, backend: CompassBackend) async throws {
         try check(storage, backend)
-        guard plan.includesDrafts == includeDrafts, plan.binding == storage.binding, try localItems(context) == plan.phone else {
+        guard plan.includesDrafts == includeDrafts, plan.logGroups == logGroups, plan.binding == storage.binding, try localItems(context) == plan.phone else {
             throw VaultProblem("Local records or connection changed. Review fresh versions.")
         }
         let (items, removed) = try plan.resolve(choices, allowRemoval: allowRemoval)
         var snapshot = NativeVaultSnapshot(version: 1, exportedAt: .now, tasks: [], goals: [], memories: [])
         snapshot.removed = removed.isEmpty ? nil : removed
         var drafts = plan.preservedDrafts
+        var logs = plan.preservedLogs
         for row in items.values {
             switch row {
             case .task(let task): snapshot.tasks.append(task)
             case .goal(let goal): snapshot.goals.append(goal)
             case .memory(let memory): snapshot.memories.append(memory)
             case .draft(let draft): drafts.append(draft)
+            case .log(let entry): logs.append(entry)
             }
         }
         if !drafts.isEmpty || removed.contains(where: { $0.hasPrefix("draft:") }) {
             snapshot.version = 2
             snapshot.drafts = drafts
+        }
+        if !logs.isEmpty || removed.contains(where: { $0.hasPrefix("log:") }) {
+            snapshot.version = 3
+            snapshot.logs = logs
         }
         _ = try snapshot.items()
         var revision = plan.revision
@@ -1263,10 +1290,10 @@ final class CompassNativeVaultSync: ObservableObject {
             }
         }
         var known = Set(items.keys).union(removed)
-        if !includeDrafts {
-            let previous = try storage.known()
-            known.formUnion(previous.filter { $0.hasPrefix("draft:") })
-        }
+        let previous = try storage.known()
+        known.formUnion(previous.filter { key in
+            (!includeDrafts && key.hasPrefix("draft:")) || VaultLogGroup.preserve(key,enabled:logGroups)
+        })
         try storage.save(known, name:"baseline")
         lastSync = Date()
         UserDefaults.standard.set(lastSync,forKey:"compass.sync.last")
@@ -1327,6 +1354,9 @@ final class CompassNativeVaultSync: ObservableObject {
             } else {
                 context.insert(CompassMemory(id: record.id, title: record.title, content: record.content, createdAt: record.createdAt, updatedAt: record.updatedAt))
             }
+        }
+        if !logGroups.isEmpty {
+            try VaultDailyLogs.apply(snapshot,groups:logGroups,context:context,unchanged:unchanged)
         }
         if includeDrafts { try VaultDrafts.apply(snapshot,context:context,unchanged:unchanged) }
         try VaultDisk.invalidateGrants(changedMemoryIDs)

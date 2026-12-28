@@ -103,7 +103,7 @@ struct VaultCheckpoints: View {
     var body: some View {
         List {
             Section("On this device") {
-                Text("Conflict copies open with the recovery key used at sync time. Restoring creates a separate record with a new ID. Task dependencies are not duplicated.")
+                Text("Conflict copies open with the recovery key used at sync time. Restoring creates a separate record with a new ID. Restored daily amounts count toward totals again. Check for an existing copy first. Task dependencies are not duplicated.")
                 if names.isEmpty { Text("No saved conflicts for this key.") }
                 ForEach(names, id: \.self) { name in
                     Button(dateLabel(name)) {
@@ -167,6 +167,7 @@ struct VaultSyncOptions: View {
     @ObservedObject var sync: CompassNativeVaultSync
     @EnvironmentObject private var backend: CompassBackend
     @State private var drafts = false
+    @State private var groups = Set<VaultLogGroup>()
     @State private var minutes = 0
     @State private var confirm = false
     @State private var status = ""
@@ -183,28 +184,54 @@ struct VaultSyncOptions: View {
                 }
             }
             Toggle("Include Studio drafts and tags", isOn: $drafts)
-            Text("Includes all saved Draft records, even private notes. The encrypted vault has a 1.5 MB limit. Update your other devices before adding drafts. Older apps cannot open the expanded vault. Turning this off leaves existing cloud copies in place.")
+            Text("All saved drafts, including private notes.").font(.footnote)
+            DisclosureGroup("Daily log groups (\(groups.count) selected)") {
+                ForEach(VaultLogGroup.allCases, id: \.self) { group in
+                    Toggle(group.categories.joined(separator:", "), isOn: Binding(
+                        get: { groups.contains(group) },
+                        set: { enabled in
+                            if enabled { groups.insert(group) }
+                            else { groups.remove(group) }
+                        }
+                    ))
+                }
+                Text("Includes existing and future entries with their dates, amounts and notes. Includes CSV imports and recorded bill expenses. Entries linked to external source IDs are excluded. Independent copies may count twice.")
+                    .font(.footnote)
+            }
+            Text("Update all devices before adding drafts or daily logs. Older apps cannot open expanded vaults. Disabling a group leaves cloud copies in place. The encrypted vault has a 1.5 MB limit.")
                 .font(.footnote)
+            if minutes != sync.autoMinutes || drafts != sync.includeDrafts || groups != sync.logGroups {
+                Text("Until you apply these changes, manual and scheduled sync use your previous settings.").font(.footnote)
+            }
             Button("Apply sync preferences") { confirm = true }
-                .disabled(minutes == sync.autoMinutes && drafts == sync.includeDrafts)
+                .disabled(minutes == sync.autoMinutes && drafts == sync.includeDrafts && groups == sync.logGroups)
             if !status.isEmpty { Text(status).font(.caption) }
         }
         .disabled(sync.syncing || sync.review != nil || !sync.hasRecoveryKey || !backend.isConfigured)
         .onAppear { load() }
         .onChange(of: sync.autoMinutes) { _,_ in load() }
+        .onChange(of: sync.logGroups) { _,_ in load() }
         .onChange(of: sync.includeDrafts) { _,_ in load() }
         .onChange(of: backend.baseURL) { _,_ in load() }
         .confirmationDialog("Apply these sync preferences?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Apply") {
-                do { try sync.configure(minutes:minutes,drafts:drafts,backend:backend); status = "" }
+                do { try sync.configure(minutes:minutes,drafts:drafts,groups:groups,backend:backend); status = "" }
                 catch { status = error.localizedDescription }
             }
         } message: {
-            Text("Sync merges new records with \(backend.baseURL). Changes and deletions require review. Automatic checks only run while Compass is open and unlocked.")
+            Text("Selected data includes \(selectionSummary). Sync merges new records with \(backend.baseURL). Changes and deletions require review. Automatic checks only run while Compass is open and unlocked.")
         }
     }
+    private var selectionSummary: String {
+        var names = ["tasks", "goals", "saved memory"]
+        if drafts { names.append("drafts and tags") }
+        for group in VaultLogGroup.allCases where groups.contains(group) { names.append(contentsOf:group.categories) }
+        return names.joined(separator:", ")
+    }
+
     private func load() {
         confirm = false
+        groups = sync.logGroups
         minutes = sync.autoMinutes
         drafts = sync.includeDrafts
     }

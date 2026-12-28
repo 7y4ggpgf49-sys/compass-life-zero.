@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private struct OfficeFile: FileDocument {
+struct OfficeFile: FileDocument {
     static let docx = UTType(filenameExtension: "docx") ?? .data
     static let xlsx = UTType(filenameExtension: "xlsx") ?? .data
     static var readableContentTypes: [UTType] { [docx, xlsx, .commaSeparatedText] }
@@ -33,6 +33,8 @@ struct OfficeDesk: View {
     @State private var rename = false
     @State private var remove = false
     @State private var selected = 0
+    @State private var filling = false
+    @State private var rangeEnd = ""
     @State private var asking = false
     @State private var importing = false
     @State private var exporting = false
@@ -192,6 +194,7 @@ struct OfficeDesk: View {
                         else { sheets[page].formats[selected] = f }
                     }
                 }
+                Button("Fill rectangular range…") { rangeEnd = ""; filling = true }
                 Button("Copy format down column") {
                     let style = sheets[page].formats[selected], strong = sheets[page].bold.contains(selected)
                     for i in stride(from:selected+8,to:400,by:8) {
@@ -213,9 +216,31 @@ struct OfficeDesk: View {
                         cellBinding(page,selected).wrappedValue = "=\(name)(\(start):\(end))"
                     }.disabled(selected < 8 || !sheets[page].cells[selected].isEmpty)
                 }
+                Menu("Conditional examples") {
+                    ForEach(["=IF(A1>=10,1,0)","=SUMIF(A1:A5,\">0\",B1:B5)","=COUNTIF(A1:A5,\"<5\")","=AVERAGEIF(A1:A5,\">0\")"],id:\.self) { formula in
+                        Button(formula) { cellBinding(page,selected).wrappedValue = formula }
+                            .disabled(!sheets[page].cells[selected].isEmpty)
+                    }
+                }
                 Text("Also available • ABS, INT, POWER, SQRT, ROUND and MOD")
             }
         }.font(.subheadline)
+        .alert("Fill from \(OfficeSheet.address(selected))",isPresented:$filling) {
+            TextField("Bottom-right cell, e.g. D10",text:$rangeEnd)
+            Button("Fill empty cells and format") { fill(style:false) }
+            Button("Format only") { fill(style:true) }
+            Button("Cancel",role:.cancel) {}
+        } message: {
+            Text("Relative formula references shift. Use $A$1 for a fixed address. Formatting replaces styles across the rectangle.")
+        }
+    }
+
+    private func fill(style:Bool) {
+        do {
+            guard let end = OfficeSheet.index(rangeEnd.uppercased()) else { throw OfficeIssue.formula }
+            try sheets[page].fill(from:selected,through:end,onlyStyle:style)
+            status = "Range filled."
+        } catch { status = "Nothing changed. Use a valid range through H50, empty destinations and valid formula references." }
     }
 
     private var worksheetControls: some View {

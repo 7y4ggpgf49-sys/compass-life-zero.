@@ -197,7 +197,7 @@ struct NativeVaultSettingsScreen: View {
                 if sync.syncing {
                     ProgressView("Syncing…")
                 } else if sync.review == nil {
-                    Button(sync.includeDrafts ? "Sync tasks, goals, memory and drafts" : "Sync tasks, goals and memory") {
+                    Button("Sync saved selection now") {
                         errorMessage = ""
                         sync.start(context: modelContext, backend: backend)
                     }.disabled(!backend.isConfigured || !sync.hasRecoveryKey)
@@ -211,7 +211,7 @@ struct NativeVaultSettingsScreen: View {
                 VaultDecisions(review: review, sync: sync)
             }
             Section("What sync does") {
-                Text("Tasks, goals and saved memories are encrypted on this iPhone. New IDs merge automatically. Different versions of an existing ID require review. Deletions are offered only for previously synced records or cloud deletion markers.")
+                Text("Tasks, goals, saved memories and any enabled groups are encrypted on this iPhone. New IDs merge automatically. Different versions of an existing ID require review. Deletions are offered only for previously synced records or cloud deletion markers.")
                 Text("Bills, habits, plans and routines stay local. Use Offline backup to transfer these. Conflict copies stay on this device and open offline with the same recovery key.")
             }.font(.footnote)
             if !errorMessage.isEmpty {

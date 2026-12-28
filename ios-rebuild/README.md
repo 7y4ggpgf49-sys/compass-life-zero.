@@ -4,7 +4,7 @@ The iOS 17 app uses SwiftUI and SwiftData. Device commands are handled locally. 
 
 ## Transfer from the encrypted web backup
 
-Choose More → Import backup and select a version 1 Compass JSON backup up to 4.5 MB. Verify on device with the original passphrase. Confirm the preview to insert missing task, goal and memory IDs. Existing records are skipped. Keep the original backup. The import also reads supported daily logs, bills and a read-only chat transcript. Review the preview first. Original attachments, credentials, preferences and nested web-only records stay in the backup. Native sync uses its own recovery key. Studio draft text and tags can optionally sync via the encrypted vault. Other daily entries remain local unless exported or backed up. Review conflicts and deletion choices before syncing. Older clients may restore removed records.
+Choose More → Import backup and select a version 1 Compass JSON backup up to 4.5 MB. Verify on device with the original passphrase. Confirm the preview to insert missing task, goal and memory IDs. Existing records are skipped. Keep the original backup. The import also reads supported daily logs, bills and a read-only chat transcript. Review the preview first. Original attachments, credentials, preferences and nested web-only records stay in the backup. Native sync uses its own recovery key. Studio draft text and tags can optionally sync via the encrypted vault. Five daily log groups can also sync by opt-in. Update all clients before enabling log sync, which uses vault version 3. Review conflicts and deletion choices before syncing. Older clients may restore removed records.
 
 ## Install from a Mac
 
@@ -22,7 +22,7 @@ In Signing & Capabilities select your team for all three targets. Register uniqu
 
 CI checks Swift syntax, offline command routing, synthetic encrypted import and repeat imports, simulator compilation, launch, and unsigned device compilation. A device test is still required for authentication, microphone, notification delivery, Apple Health, Calendar, widgets and Watch connectivity. Never commit credentials. Connected tools require your own HTTPS backend, valid owner token in Keychain, and enabled services. Research schedules depend on server uptime.
 
-## Native edition 1.5 (build 6)
+## Native edition 1.5 (build 7)
 
 See [release setup](RELEASE-1.5.md) and the [control checklist](WEB-ACTION-MAP.md). If using Codemagic, select compass-native-1-5 and preserve your existing Apple team, app identifier and distribution profile. Build the existing target using XcodeGen and the same project spec as the installed app. The alternative GitHub workflow below produces an unsigned package.
 

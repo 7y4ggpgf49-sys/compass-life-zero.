@@ -27,9 +27,13 @@ struct PDFMarkupDesk: View {
         case rotation(PDFPage, Int)
         case moved(PDFPage, Int)
         case removed(PDFPage, Int)
+        case rewritten(PDFPage, PDFPage)
+        case changedText(PDFAnnotation, String?)
     }
     @State private var edits: [Edit] = []
     @State private var removeIndex: Int?
+    @State private var editingPage: PDFPage?
+    @State private var choosingAnnotation = false
     @State private var placing = false
     @State private var fontSize: CGFloat = 16
     private enum Field: Hashable { case search, page, note }
@@ -69,6 +73,8 @@ struct PDFMarkupDesk: View {
                         .onSubmit { find() }
                     Button("Next") { find() }
                     Menu("Markup") {
+                        Button("Rewrite page text") { beginRewrite() }
+                        Button("Update existing annotation") { choosingAnnotation = true }
                         Button("Highlight") { highlight(.highlight) }
                         Button("Underline") { highlight(.underline) }
                         Button("Strike through") { highlight(.strikeOut) }
@@ -126,6 +132,29 @@ struct PDFMarkupDesk: View {
             }
         }
         .navigationTitle("PDF markup")
+        .sheet(isPresented:Binding(get:{ editingPage != nil },set:{ if !$0 { editingPage = nil } })) {
+            if let original = editingPage {
+                PDFTextEditor(page:original) { updated in
+                    guard let doc = viewer.document, canRewrite(doc, original) else { return false }
+                    let index = doc.index(for:original)
+                    guard index < doc.pageCount else { return false }
+                    preparePageEdit()
+                    doc.removePage(at:index)
+                    doc.insert(updated,at:index)
+                    edits.append(.rewritten(original, updated))
+                    refresh(doc,at:updated,message:"Text page replaced.")
+                    return true
+                }
+            }
+        }
+        .confirmationDialog("Choose text or comment to replace with the comment field",isPresented:$choosingAnnotation,titleVisibility:.visible) {
+            ForEach(viewer.currentPage?.annotations ?? [],id:\.self) { mark in
+                if [PDFAnnotationSubtype.text.rawValue,PDFAnnotationSubtype.freeText.rawValue].contains(mark.type ?? "") {
+                    Button(String((mark.contents ?? "Untitled").prefix(60))) { updateAnnotation(mark) }
+                }
+            }
+            Button("Cancel",role:.cancel) {}
+        }
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Replace this document and edits?", isPresented: $confirmReplace, titleVisibility: .visible) {
             Button("Choose another PDF", role: .destructive) { picking = true }
@@ -349,10 +378,47 @@ struct PDFMarkupDesk: View {
         status = "Text added. Undo to place it again."
     }
 
+    private func canRewrite(_ doc:PDFDocument, _ page:PDFPage) -> Bool {
+        !doc.isEncrypted && doc.allowsCopying && doc.allowsDocumentAssembly &&
+        doc.allowsDocumentChanges && doc.allowsPrinting && doc.allowsFormFieldEntry &&
+        !page.annotations.contains(where:{ $0.type == PDFAnnotationSubtype.widget.rawValue })
+    }
+
+    private func beginRewrite() {
+        guard let (doc,current,_) = editablePage() else { return }
+        guard canRewrite(doc,current) else {
+            status = "Choose a page without form fields in an unrestricted, unencrypted PDF."; return
+        }
+        guard let source = current.string, !source.isEmpty, source.utf8.count <= 120_000 else {
+            status = "Choose a page with selectable text up to 120 KB."; return
+        }
+        editingPage = current
+    }
+
+    private func updateAnnotation(_ mark:PDFAnnotation) {
+        guard viewer.document?.allowsCommenting == true, mark.page === viewer.currentPage else { return }
+        guard !note.isEmpty, note.count <= 1000 else { status = "Enter new text in the comment field."; return }
+        edits.append(.changedText(mark,mark.contents))
+        mark.contents = note
+        note = ""
+        viewer.setNeedsDisplay()
+        status = "Annotation updated."
+    }
+
     private func undo() {
         guard let doc = viewer.document, let edit = edits.last else { return }
         preparePageEdit()
         switch edit {
+        case .rewritten(let old,let new):
+            let index = doc.index(for:new)
+            guard index < doc.pageCount else { status = "Page unavailable."; return }
+            doc.removePage(at:index)
+            doc.insert(old,at:index)
+            refresh(doc,at:old,message:"Original page restored.")
+        case .changedText(let mark,let old):
+            mark.contents = old
+            viewer.setNeedsDisplay()
+            status = "Annotation restored."
         case .markup(let marks):
             let target = marks.first?.page
             for mark in marks { mark.page?.removeAnnotation(mark) }

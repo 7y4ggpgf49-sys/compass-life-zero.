@@ -9,10 +9,19 @@ import Foundation
         let expires: Date
     }
     private var pending: Pending?
+    private var batch: FridayBatch?
     private var draftPlan: (plan:ActionPlan,expires:Date)?
     @Published private(set) var waiting = false
 
-    func cancel() { pending = nil; draftPlan = nil; waiting = false }
+    func cancel() { batch = nil; pending = nil; draftPlan = nil; waiting = false }
+
+    func proposeLocal(_ commands: [SpokenAction], in container: ModelContainer, listen: Bool) throws -> String {
+        cancel()
+        let proposal = try FridayBatch(commands: commands, in: container)
+        batch = proposal
+        waiting = true
+        return proposal.preview(listen: listen)
+    }
 
     func proposeTask(_ raw:String, listen:Bool) -> String {
         cancel()
@@ -36,12 +45,18 @@ import Foundation
         let reply = input.lowercased()
         let previous = pending
         let plan = draftPlan
+        let reviewed = batch
         cancel()
         if ["no","cancel","never mind","nevermind","stop"].contains(reply) {
             return "Cancelled. No changes made."
         }
         let confirmed = ["yes","confirm","yes please","do it","go ahead","yes confirm"].contains(reply)
         let db = ModelContext(context.container)
+        if let reviewed {
+            guard reply == "confirm" else { return "Batch cancelled. Say confirm after reviewing the changes to save them." }
+            try Task.checkCancellation()
+            return try reviewed.apply(in: context.container)
+        }
         if confirmed, let plan {
             try Task.checkCancellation()
             guard plan.expires > Date() else { return "That plan expired. Ask for another." }
@@ -60,6 +75,9 @@ import Foundation
                 draftPlan = (proposal,start.addingTimeInterval(120))
                 waiting = true
                 return proposal.preview + " Say confirm or cancel."
+            }
+            if let commands = VoiceJournal.batch(input) {
+                return try proposeLocal(commands, in: context.container, listen: true)
             }
             if let local = try LocalBrief.answer(reply,db:db) { return local }
             if let prefix = ["make a plan to ","create a plan to ","break down ","plan a project to "].first(where:reply.hasPrefix) {

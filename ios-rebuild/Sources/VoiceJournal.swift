@@ -30,3 +30,36 @@ enum VoiceJournal {
         return nil
     }
 }
+
+// Parse only the owner's words. A recognized but invalid sequence returns []
+// so no fragment of a failed command is ever executed or sent to a provider.
+extension VoiceJournal {
+    static func batch(_ raw: String, now: Date = Date(), calendar: Calendar = .current) -> [SpokenAction]? {
+        let input = SpokenAction.normalized(raw)
+        let prefix = input.range(of: #"(?i)^(?:run(?: these)? actions|do these actions|run a sequence)\b[:, ]*"#, options: .regularExpression)
+        let text = prefix.map { String(input[$0.upperBound...]) } ?? input
+        if prefix == nil && text.range(of: #"(?i)\bthen\b"#, options: .regularExpression) == nil { return nil }
+        guard text.utf16.count <= 900, !text.contains(where: \.isNewline), !text.contains("://") else { return [] }
+        let parts = text.replacingOccurrences(of: #"(?i)\s*,?\s+\b(?:and )?then\b\s+|\s*;\s*"#,
+                                              with: "\n", options: .regularExpression)
+            .components(separatedBy: "\n").map { SpokenAction.normalized($0) }
+        func parseStep(_ line: String) -> SpokenAction? {
+            let action = parse(line) ?? SpokenAction.parse(line, now: now, calendar: calendar)
+            if case .task(let name, let due)? = action, due == now {
+                return .task(name, now.addingTimeInterval(3600))
+            }
+            return action
+        }
+        if prefix == nil, let first = parts.first, parseStep(first) == nil { return nil }
+        guard (2...5).contains(parts.count), parts.allSatisfy({ (1...150).contains($0.count) }) else { return [] }
+        var actions: [SpokenAction] = []
+        for part in parts {
+            guard let action = parseStep(part), !actions.contains(action) else { return [] }
+            switch action {
+            case .event, .reminder, .clarify: return []
+            case .record, .task, .checkIn, .prioritize, .move, .finish, .finishGoal: actions.append(action)
+            }
+        }
+        return actions
+    }
+}

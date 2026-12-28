@@ -24,9 +24,11 @@ struct LocalSnapshot: Codable {
         let sourceID: String?
         let tags: [String]?
         var draftSyncID: UUID?
+        var logSyncID: UUID?
         var legacyEntry: Entry {
             var copy = self
             copy.draftSyncID = nil
+            copy.logSyncID = nil
             return copy
         }
         init(_ row: DailyRecord) {
@@ -37,6 +39,7 @@ struct LocalSnapshot: Codable {
             sourceID = row.sourceID
             tags = row.documentTags
             draftSyncID = row.draftSyncID
+            logSyncID = row.logSyncID
         }
     }
     let vault: NativeVaultSnapshot
@@ -93,6 +96,7 @@ struct LocalSnapshot: Codable {
         let rows = try db.fetch(FetchDescriptor<DailyRecord>())
         var history = Dictionary(grouping: rows, by: { Entry($0).legacyEntry }).mapValues { $0.count }
         let existingSources = Set(rows.compactMap(\.sourceID))
+        var restoredLogs = Set(rows.compactMap(\.logSyncID))
         var restoredDrafts = Set(rows.compactMap(\.draftSyncID))
         var count = 0
         for t in vault.tasks where tasks.insert(t.id).inserted {
@@ -110,10 +114,14 @@ struct LocalSnapshot: Codable {
             count += 1
         }
         for r in entries {
-            if r.draftSyncID == nil, history[r, default: 0] > 0 { history[r, default: 0] -= 1; continue }
+            if r.draftSyncID == nil, r.logSyncID == nil, history[r, default: 0] > 0 { history[r, default: 0] -= 1; continue }
             if let key = r.sourceID, existingSources.contains(key) { continue }
             if r.category == "Draft", let id = r.draftSyncID, !restoredDrafts.insert(id).inserted { continue }
             let row = DailyRecord(r.category,r.note,r.amount)
+            if let id = r.logSyncID, VaultLogGroup.group(for:r.category,sourceID:r.sourceID) != nil {
+                guard restoredLogs.insert(id).inserted else { continue }
+                row.logSyncID = id
+            }
             if r.category == "Draft" { row.draftSyncID = r.draftSyncID }
             row.created = r.created
             row.documentTags = r.tags

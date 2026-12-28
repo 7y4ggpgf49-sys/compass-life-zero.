@@ -224,6 +224,10 @@ struct AssistantScreen: View {
                         .disabled(working || voiceSession != nil)
                     Button("Read last reply aloud") { readLastReply() }
                         .disabled(working || voiceSession != nil || !lines.contains { $0.role == "assistant" })
+                    Button("Draft an example action sequence") {
+                        draft = "Run actions log 8 ounces of water then add task Stretch then prioritize task Stretch"
+                        composerFocused = true
+                    }.disabled(!draft.isEmpty || actions.waiting || working || voiceSession != nil)
                     Button("Recall from saved chats") { composerFocused = false; recallPicker = true }
                         .disabled(localOnly || working || voiceSession != nil)
                     NavigationLink("Saved chats") { ConversationArchive() }
@@ -345,8 +349,9 @@ struct AssistantScreen: View {
                 }
                 VoiceControls()
                 Section {
-                    Toggle("Listen for confirmation after a Siri task proposal",isOn:$spokenConfirmation).disabled(reviewDictation)
-                    Text("After unlocking Compass, Siri can listen on device for one confirmation unless dictation review is on. Include a due time or review the default of one hour. Read-only Siri requests speak results aloud.").font(.caption)
+                    Toggle("Listen for one confirmation after Siri proposals",isOn:$spokenConfirmation).disabled(reviewDictation)
+                    Text("Friday can listen on device after unlocking unless dictation review is on. Siri confirms water directly before it is logged. For tasks, include a due time or review the one-hour default. Read-only requests speak results aloud.").font(.caption)
+                    Text("Try Siri with “Run actions in Compass”, then “Log 8 ounces of water then add task Stretch then prioritize task Stretch”. Use 2–5 actions. You can also ask to check in for a habit, prioritize a task or log water in Compass.").font(.caption)
                     Toggle("Review dictation before sending", isOn: $reviewDictation)
                     Picker("End speech after silence",selection:$silence) {
                         Text("1 second").tag(1.0)
@@ -604,21 +609,44 @@ struct AssistantScreen: View {
             return
         }
         actions.cancel()
+        errorMessage = nil
         composerFocused = false
         do {
             let command: String
             let result: String
+            let listen = spokenConfirmation && !reviewDictation
             switch intent {
             case .task(let title):
                 command = "Siri • Propose task"
-                result = actions.proposeTask(title, listen:spokenConfirmation && !reviewDictation)
-            case .nextTask, .habits, .review:
-                switch intent {
-                case .nextTask: command = "next task"
-                case .habits: command = "show my habits"
-                case .review: command = "review my day"
-                case .task: return
+                result = actions.proposeTask(title, listen: listen)
+            case .habit(let name):
+                command = "Siri • Check in"
+                result = try actions.proposeLocal([.checkIn(name.trimmingCharacters(in: .whitespacesAndNewlines))], in: db.container, listen: listen)
+            case .priority(let name):
+                command = "Siri • Prioritize task"
+                result = try actions.proposeLocal([.prioritize(name.trimmingCharacters(in: .whitespacesAndNewlines))], in: db.container, listen: listen)
+            case .sequence(let steps):
+                command = "Siri • Run actions"
+                let commands = VoiceJournal.batch("Run actions " + steps) ?? []
+                result = try actions.proposeLocal(commands, in: db.container, listen: listen)
+            case .approvedWater(let amount, let date):
+                command = "Siri • Approved water log"
+                guard (1...128).contains(amount), Calendar.current.isDateInToday(date), Date().timeIntervalSince(date) < 120 else {
+                    throw TaskProgress.Problem("Water confirmation expired. Ask Siri again.")
                 }
+                let transaction = ModelContext(db.container)
+                transaction.autosaveEnabled = false
+                transaction.insert(DailyRecord("Water (oz)", "", amount))
+                try transaction.save()
+                result = "Logged \(amount) ounces of water today."
+            case .nextTask:
+                command = "next task"
+                result = try LocalBrief.answer(command,db:db) ?? "No report available."
+            case .habits:
+                command = "show my habits"
+                result = try LocalBrief.answer(command,db:db) ?? "No report available."
+            case .review:
+                command = "review my day"
                 result = try LocalBrief.answer(command,db:db) ?? "No report available."
             }
             lines.append(ChatLine(local:true,role:"user",text:command))
@@ -640,7 +668,14 @@ struct AssistantScreen: View {
                     await send(reply,speakResponse:true)
                 } catch { if !Task.isCancelled { errorMessage = error.localizedDescription } }
             }
-        } catch { errorMessage = error.localizedDescription }
+        } catch {
+            let message = "No changes saved. " + error.localizedDescription
+            errorMessage = message
+            voiceSession = Task { @MainActor in
+                defer { voiceSession = nil }
+                try? await voice.speak(message)
+            }
+        }
     }
 
     private func stopVoice() {

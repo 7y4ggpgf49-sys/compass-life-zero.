@@ -22,6 +22,52 @@ struct OfficeSheet {
         return (row-1)*8+col
     }
 
+    static func reference(_ token:String) -> Int? {
+        let plain = token.replacingOccurrences(of:"$",with:"")
+        guard let i = index(plain) else { return nil }
+        let fixedRow = String(plain.prefix(1)) + "$" + String(plain.dropFirst())
+        return [plain, "$"+plain, fixedRow, "$"+fixedRow].contains(token) ? i : nil
+    }
+
+    mutating func fill(from start:Int, through end:Int, onlyStyle:Bool) throws {
+        guard cells.indices.contains(start),cells.indices.contains(end),
+              start/8 <= end/8,start%8 <= end%8 else { throw OfficeIssue.formula }
+        let formula = cells[start].hasPrefix("=") && !literal.contains(start)
+        if formula && !onlyStyle { _ = try evaluate(start) }
+        var copy = self
+        for row in start/8...end/8 {
+            for col in start%8...end%8 {
+                let i = row*8 + col
+                if i == start { continue }
+                copy.formats[i] = formats[start]
+                if bold.contains(start) { copy.bold.insert(i) } else { copy.bold.remove(i) }
+                if onlyStyle { continue }
+                guard cells[i].isEmpty, !cells[start].isEmpty else { throw OfficeIssue.formula }
+                if literal.contains(start) { copy.literal.insert(i) } else { copy.literal.remove(i) }
+                if !formula { copy.cells[i] = cells[start]; continue }
+                var result = "", word = ""
+                for ch in cells[start].uppercased() + " " {
+                    if ch.isLetter || ch.isNumber || ch == "$" || ch == "." { word.append(ch); continue }
+                    if let source = Self.reference(word) {
+                        let xFixed = word.hasPrefix("$")
+                        let yFixed = word.dropFirst(xFixed ? 2 : 1).hasPrefix("$")
+                        let x = source%8 + (xFixed ? 0 : col-start%8)
+                        let y = source/8 + (yFixed ? 0 : row-start/8)
+                        guard x < 8, y < 50 else { throw OfficeIssue.formula }
+                        result += (xFixed ? "$" : "") + Self.columns[x] + (yFixed ? "$" : "") + String(y+1)
+                    } else { result += word }
+                    word = ""
+                    if ch != " " { result.append(ch) }
+                }
+                copy.cells[i] = result
+            }
+        }
+        if formula && !onlyStyle {
+            for i in cells.indices where cells[i] != copy.cells[i] { _ = try copy.evaluate(i) }
+        }
+        self = copy
+    }
+
     enum Format: Int, CaseIterable {
         case general, decimal, percent, dollars, thousands
         var title: String { ["General","Decimal","Percent","USD","Thousands"][rawValue] }
@@ -87,7 +133,7 @@ struct OfficeSheet {
         }
         mutating func token() -> String {
             let start = cursor
-            while let c = peek, c.isASCII && (c.isNumber || c.isLetter || c == ".") { cursor += 1 }
+            while let c = peek, c.isASCII && (c.isNumber || c.isLetter || c == "." || c == "$") { cursor += 1 }
             return String(source[start..<cursor])
         }
         mutating func expression(_ depth:Int, minimum:Int = 0) throws -> Double {
@@ -101,7 +147,7 @@ struct OfficeSheet {
             } else {
                 let word = token()
                 if let number = Double(word), number.isFinite { value = number }
-                else if let address = OfficeSheet.index(word) { value = try calc.cell(address,path) }
+                else if let address = OfficeSheet.reference(word) { value = try calc.cell(address,path) }
                 else if take("(") { value = try function(word,depth+1) }
                 else { throw OfficeIssue.formula }
             }
@@ -124,14 +170,82 @@ struct OfficeSheet {
         }
         static let precedence:[Character:Int] = ["+":1,"-":1,"*":2,"/":2,"^":3]
 
+        mutating func comparison() -> String {
+            if take("<") { return take("=") ? "<=" : take(">") ? "<>" : "<" }
+            if take(">") { return take("=") ? ">=" : ">" }
+            return take("=") ? "=" : ""
+        }
+        static func matches(_ x:Double,_ op:String,_ y:Double) -> Bool {
+            switch op {
+            case "<": return x < y
+            case ">": return x > y
+            case "<=": return x <= y
+            case ">=": return x >= y
+            case "<>": return x != y
+            default: return x == y
+            }
+        }
+        mutating func conditional(_ name:String,_ depth:Int) throws -> Double {
+            if name == "IF" {
+                let left = try expression(depth)
+                let op = comparison()
+                let right = op.isEmpty ? 0 : try expression(depth)
+                guard take(",") else { throw OfficeIssue.formula }
+                let yes = try expression(depth)
+                guard take(",") else { throw OfficeIssue.formula }
+                let no = try expression(depth)
+                guard take(")") else { throw OfficeIssue.formula }
+                return Self.matches(left,op.isEmpty ? "<>" : op,right) ? yes : no
+            }
+            guard let start = OfficeSheet.reference(token()), take(":"),
+                  let end = OfficeSheet.reference(token()), start/8 <= end/8, start%8 <= end%8, take(",") else { throw OfficeIssue.formula }
+            let op: String, threshold: Double
+            if take("\"") {
+                op = comparison()
+                let sign = take("-") ? -1.0 : 1.0
+                guard let number = Double(token()), number.isFinite, take("\"") else { throw OfficeIssue.formula }
+                threshold = sign * number
+            } else {
+                op = "="
+                threshold = try expression(depth)
+            }
+            var offset = 0
+            if name != "COUNTIF", take(",") {
+                guard let a = OfficeSheet.reference(token()),take(":"),let b = OfficeSheet.reference(token()),
+                      b/8-a/8 == end/8-start/8,b%8-a%8 == end%8-start%8 else { throw OfficeIssue.formula }
+                offset = a - start
+            }
+            guard take(")") else { throw OfficeIssue.formula }
+            var sum = 0.0, count = 0.0
+            for row in start/8...end/8 {
+                for col in start%8...end%8 {
+                    let i = row*8+col, j = i+offset
+                    let raw = calc.sheet.cells[i]
+                    guard !calc.sheet.literal.contains(i), !raw.isEmpty,
+                          Double(raw) != nil || raw.hasPrefix("="),
+                          Self.matches(try calc.cell(i,path),op,threshold) else { continue }
+                    if name != "COUNTIF" {
+                        let input = calc.sheet.cells[j]
+                        guard !calc.sheet.literal.contains(j), !input.isEmpty,
+                              Double(input) != nil || input.hasPrefix("=") else { continue }
+                        sum += try calc.cell(j,path)
+                    }
+                    count += 1
+                }
+            }
+            if name == "COUNTIF" { return count }
+            return name == "SUMIF" ? sum : sum/count
+        }
+
         mutating func function(_ name:String,_ depth:Int) throws -> Double {
+            if ["IF","COUNTIF","SUMIF","AVERAGEIF"].contains(name) { return try conditional(name,depth) }
             guard ["SUM","COUNT","MIN","MAX","PRODUCT","AVERAGE","MEDIAN","ABS","ROUND","SQRT","MOD","POWER","INT"].contains(name) else { throw OfficeIssue.formula }
             var values = [Double]()
             repeat {
                 let start = cursor
-                if let first = OfficeSheet.index(token()), take(":") {
+                if let first = OfficeSheet.reference(token()), take(":") {
                     guard !["ROUND","ABS","SQRT","MOD","POWER","INT"].contains(name),
-                          let last = OfficeSheet.index(token()), first/8 <= last/8, first%8 <= last%8 else { throw OfficeIssue.formula }
+                          let last = OfficeSheet.reference(token()), first/8 <= last/8, first%8 <= last%8 else { throw OfficeIssue.formula }
                     for row in first/8...last/8 {
                         for column in first%8...last%8 {
                             let i = row*8+column, raw = calc.sheet.cells[i]

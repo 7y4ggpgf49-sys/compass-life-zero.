@@ -12,11 +12,13 @@ enum VaultItem: Codable, Equatable {
     case goal(NativeGoalRecord)
     case memory(NativeMemoryRecord)
     case draft(NativeDraftRecord)
+    case log(VaultLogEntry)
 
     var key: String {
         switch self {
         case .task(let row): return "task:" + row.id.uuidString
         case .goal(let row): return "goal:" + row.id.uuidString
+        case .log(let entry): return entry.key
         case .draft(let row): return "draft:" + row.id.uuidString
         case .memory(let row): return "memory:" + row.id.uuidString
         }
@@ -24,6 +26,11 @@ enum VaultItem: Codable, Equatable {
 
     var summary: String {
         switch self {
+        case .log(let entry):
+            let amount = entry.group == .cash
+                ? (Decimal(entry.amount) / 100).formatted(.currency(code:"USD"))
+                : (entry.amount == 0 ? "" : entry.amount.formatted())
+            return entry.category + " • " + entry.created.formatted() + "\n" + amount + "\n" + entry.note
         case .draft(let row):
             return "Studio draft • " + row.created.formatted() + "\n" + (row.tags ?? []).joined(separator:", ") + "\n" + row.text
         case .task(let row):
@@ -45,6 +52,11 @@ enum VaultItem: Codable, Equatable {
             context.insert(CompassTask(title: prefix + row.title, dueDate: row.dueDate, isComplete: row.isComplete))
         case .goal(let row):
             context.insert(CompassGoal(title: prefix + row.title, detail: row.detail, isComplete: row.isComplete))
+        case .log(let entry):
+            guard entry.valid else { throw VaultProblem("Invalid daily log copy.") }
+            let copy = DailyRecord(entry.category,prefix + entry.note,entry.amount)
+            copy.created = entry.created
+            context.insert(copy)
         case .draft(let row):
             let copy = DailyRecord("Draft",prefix + row.text,0)
             copy.documentTags = row.tags
@@ -72,10 +84,15 @@ struct VaultReview {
     let conflicts: [VaultConflict]
     let includesDrafts: Bool
     let preservedDrafts: [NativeDraftRecord]
+    let logGroups: Set<VaultLogGroup>
+    let preservedLogs: [VaultLogEntry]
 
     init(binding: String, revision: Int, phone: [String: VaultItem], cloud: [String: VaultItem],
          removed: Set<String>, known: Set<String>, includesDrafts: Bool = false,
-         preservedDrafts: [NativeDraftRecord] = []) {
+         preservedDrafts: [NativeDraftRecord] = [], logGroups: Set<VaultLogGroup> = [],
+         preservedLogs: [VaultLogEntry] = []) {
+        self.logGroups = logGroups
+        self.preservedLogs = preservedLogs
         self.includesDrafts = includesDrafts
         self.preservedDrafts = preservedDrafts
         self.binding = binding
@@ -86,10 +103,10 @@ struct VaultReview {
         let keys = Set(phone.keys).union(cloud.keys)
         conflicts = keys.sorted().compactMap { key -> VaultConflict? in
             let lhs = phone[key], rhs = cloud[key]
-            guard lhs != rhs else { return nil }
             // A first-seen record is additive. Never infer a deletion from an
             // empty store on a new device without a prior baseline or marker.
-            guard (lhs != nil && rhs != nil) || known.contains(key) || removed.contains(key) else { return nil }
+            guard VaultSyncPolicy.requiresReview(phone:lhs, cloud:rhs, known:known.contains(key),
+                                                  removed:removed.contains(key)) else { return nil }
             return VaultConflict(id: key, phone: lhs, cloud: rhs)
         }
     }

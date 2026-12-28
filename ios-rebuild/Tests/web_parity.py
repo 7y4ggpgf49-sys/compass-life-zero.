@@ -34,7 +34,7 @@ add('CompassBackend','Provider configuration and error behavior unverified','Fre
 add('PermissionDesk','Capability checks only','Permissions center|permission|diagnostics|diag|Integration readiness|capabilities|checks')
 add('AccountSecurity LocalPrivacyDesk','Separate native vault and security model','Security readiness|settings|Change vault passphrase|rotate|audit|recover|Recover vault|recovery')
 add('LocalRecovery ArchiveImport','Different formats and coverage','Import & export|imports|Create offline recovery kit|restoreArchive|Backup recovery drill|Verify encrypted backup|Local recovery verification|backupCheck|checkpoint|checkpointExport|checkpointNow|checkpointRestore|checkpointToggle|checkpointDelete|restore')
-add('NativeVaultSettingsScreen VaultDecisions','Native encrypted sync covers core records and optional Studio drafts','Cloud sync|cloud|syncInspect')
+add('NativeVaultSettingsScreen VaultDecisions','Native encrypted sync covers core records, optional Studio drafts and selected daily logs','Cloud sync|cloud|syncInspect')
 add('NativeBackendSettingsScreen','Requires owner token and HTTPS origin','token|New owner token')
 add('ProfileInterview GuidedInterview','Different question and sharing model','profile|Communication preferences|prefs')
 add('NativeMemoryScreen MemoryReview','Review merge and deletion manually','Memory|Consolidate memory|Memory conflict review|Extended memory review|memorySearch|memory|consolidate|resolve|recall|recallAll|remember|rememberCurrent|forget|fact|factRemove|note|noteDelete|rememberReview|Find matching memory|Recall memory and lessons|Search local memory')

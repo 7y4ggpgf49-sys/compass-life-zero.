@@ -45,6 +45,28 @@ struct WordLayout: Equatable, Sendable {
     var landscape = false
     var margin = 1440
     var columns = 1
+    var header = ""
+    var footer = ""
+    var pageNumbers = false
+
+    var runningParts: [String] {
+        (header.isEmpty ? [] : ["header"]) + (footer.isEmpty && !pageNumbers ? [] : ["footer"])
+    }
+
+    func runningXML(_ kind: String) throws -> String {
+        let isTop = kind == "header"
+        let tag = isTop ? "hdr" : "ftr"
+        let label = isTop ? header : footer
+        guard label.utf8.count <= 1024 else { throw OfficeIssue.tooLarge }
+        let text = try OfficeRun(text:label, bold:isTop, halfPoints:20, color:"344761").xml()
+        let field = !isTop && pageNumbers
+            ? #"<w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple>"# : ""
+        let gap = !field.isEmpty ? "<w:r><w:tab/></w:r>" : ""
+        return """
+        <w:\(tag) xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="\(page.width-2*margin)"/></w:tabs></w:pPr>\(text)\(gap)\(field)</w:p></w:\(tag)>
+        """
+    }
     var page: (width:Int,height:Int) {
         let dimensions = paper == "A4" ? (11906,16838) : (12240,15840)
         return landscape ? (dimensions.1,dimensions.0) : dimensions
@@ -53,8 +75,11 @@ struct WordLayout: Equatable, Sendable {
     func xml() throws -> String {
         guard ["Letter","A4"].contains(paper), [1,2].contains(columns), (360...2880).contains(margin)
         else { throw OfficeIssue.incompatible }
+        let references = runningParts.map {
+            "<w:\($0)Reference w:type=\"default\" r:id=\"rId\($0)\"/>"
+        }.joined()
         return """
-        <w:sectPr><w:pgSz w:w="\(page.width)" w:h="\(page.height)" w:orient="\(landscape ? "landscape" : "portrait")"/>
+        <w:sectPr>\(references)<w:pgSz w:w="\(page.width)" w:h="\(page.height)" w:orient="\(landscape ? "landscape" : "portrait")"/>
         <w:pgMar w:top="\(margin)" w:bottom="\(margin)" w:left="\(margin)" w:right="\(margin)" w:header="360" w:footer="360" w:gutter="0"/>
         <w:cols w:num="\(columns)" w:space="720"/></w:sectPr>
         """
@@ -104,7 +129,43 @@ struct WordImage: Equatable, Sendable {
     }
 }
 
-// Resolve only local, named JPEG/PNG parts. External links are never fetched.
+// Only local package parts are resolved. External links are never fetched.
+private final class RunningPartReader: NSObject, XMLParserDelegate {
+    var text = ""
+    var hasPageNumber = false
+    private var inText = false
+    private var inField = false
+
+    func read(_ data: Data) throws {
+        guard data.count <= 100_000, let raw = String(data:data,encoding:.utf8),
+              !raw.contains("<!"), !raw.contains("\u{0}") else { throw OfficeIssue.incompatible }
+        let parser = XMLParser(data:data)
+        parser.shouldProcessNamespaces = true
+        parser.shouldResolveExternalEntities = false
+        parser.delegate = self
+        guard parser.parse(), parser.parserError == nil else { throw OfficeIssue.incompatible }
+    }
+
+    func parser(_ parser:XMLParser,didStartElement name:String,namespaceURI:String?,qualifiedName:String?,attributes:[String:String]) {
+        switch name {
+        case "fldSimple":
+            inField = true
+            let instruction = attributes["w:instr"] ?? attributes["instr"] ?? ""
+            if instruction.split(whereSeparator: { $0.isWhitespace }).first?.uppercased() == "PAGE" { hasPageNumber = true }
+        case "t": inText = !inField
+        case "br": if !inField { text.append("\n") }
+        default: break
+        }
+    }
+    func parser(_ parser:XMLParser,foundCharacters string:String) {
+        if inText { text += string }
+    }
+    func parser(_ parser:XMLParser,didEndElement name:String,namespaceURI:String?,qualifiedName:String?) {
+        if name == "t" { inText = false }
+        if name == "fldSimple" { inField = false }
+    }
+}
+
 private final class WordMedia: NSObject, XMLParserDelegate {
     private var paths = [String:String]()
     private var package = Data()
@@ -122,12 +183,26 @@ private final class WordMedia: NSObject, XMLParserDelegate {
     }
     func parser(_ parser:XMLParser,didStartElement name:String,namespaceURI:String?,qualifiedName:String?,attributes:[String:String]) {
         guard name.split(separator:":").last == "Relationship",
-              attributes["Type"]?.hasSuffix("/image") == true, (attributes["TargetMode"] ?? "Internal") == "Internal",
-              let id = attributes["Id"], let path = attributes["Target"],
-              path.range(of:#"^(/word/)?media/[a-zA-Z0-9_-]+\.(jpeg|jpg|png)$"#,options:[.regularExpression,.caseInsensitive]) != nil
+              let kind = attributes["Type"]?.split(separator:"/").last, ["header","footer","image"].contains(String(kind)),
+              (attributes["TargetMode"] ?? "Internal") == "Internal",
+              let id = attributes["Id"], let path = attributes["Target"] else { return }
+        if kind != "image" {
+            guard path.range(of:"^(/word/)?\(kind)[0-9]+\\.xml$",options:.regularExpression) != nil,
+                  paths[id] == nil else { return }
+            paths[id] = path.hasPrefix("/") ? String(path.dropFirst()) : "word/" + path
+            return
+        }
+        guard path.range(of:#"^(/word/)?media/[a-zA-Z0-9_-]+\.(jpeg|jpg|png)$"#,options:[.regularExpression,.caseInsensitive]) != nil
         else { return }
         guard paths[id] == nil else { parser.abortParsing(); return }
         paths[id] = path.hasPrefix("/") ? String(path.dropFirst()) : "word/" + path
+    }
+    func running(_ id:String,kind:String) throws -> RunningPartReader {
+        guard let path = paths[id], path.hasPrefix("word/" + kind),
+              let data = try OfficePackage.member(path,in:package) else { throw OfficeIssue.incompatible }
+        let result = RunningPartReader()
+        try result.read(data)
+        return result
     }
     func image(_ id:String,caption:String,width:Int,height:Int) throws -> WordImage {
         count += 1
@@ -149,6 +224,8 @@ struct OfficeParagraph: Equatable, Sendable {
     var keepNext = false
     var table: [[String]]?
     var headerRow = false
+    var banded = false
+    var keepRows = false
     var image: WordImage?
     var text: String {
         if let table { return table.map { $0.joined(separator:"\t") }.joined(separator:"\n") }
@@ -182,6 +259,46 @@ struct OfficeParagraph: Equatable, Sendable {
         return (result,count)
     }
 
+    // A combined document keeps the template intact. CSV cells are data, never formulas or new tokens.
+    static func letters(_ template:[Self],csv:Data) throws -> (blocks:[Self],count:Int) {
+        guard !template.isEmpty, csv.count <= 300_000,
+              template.map(\.text).joined(separator:"\n").utf8.count <= 300_000 else { throw OfficeIssue.tooLarge }
+        let sheet = try OfficeSheet.csv(csv)
+        let fields = sheet.cells.prefix(8).map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }
+        let names = fields.filter { !$0.isEmpty }
+        guard !names.isEmpty, Set(names).count == names.count else { throw OfficeIssue.incompatible }
+        var result = [Self](), letters = 0, size = 0
+        for row in 1..<50 {
+            let values = Array(sheet.cells[(row*8)..<(row*8+8)])
+            if values.allSatisfy(\.isEmpty) { continue }
+            var body = template
+            var substitutions = 0
+            for (column,key) in fields.enumerated() {
+                let value = values[column]
+                guard !value.contains("{"), !value.contains("}"), !value.contains("\r") else { throw OfficeIssue.incompatible }
+                if key.isEmpty {
+                    guard value.isEmpty else { throw OfficeIssue.incompatible }
+                    continue
+                }
+                let (updated,count) = try merge(body,field:key,value:value)
+                body = updated
+                substitutions += count
+            }
+            guard substitutions > 0, !body.contains(where:{ $0.text.contains("{{") || $0.text.contains("}}") })
+            else { throw OfficeIssue.incompatible }
+            if letters > 0 {
+                if body[0].table != nil { body.insert(Self(runs:[OfficeRun()],pageBreakBefore:true),at:0) }
+                else { body[0].pageBreakBefore = true }
+            }
+            size += body.map(\.text).joined(separator:"\n").utf8.count + (letters == 0 ? 0 : 1)
+            guard size <= 300_000, result.count + body.count <= 5000 else { throw OfficeIssue.tooLarge }
+            result.append(contentsOf:body)
+            letters += 1
+        }
+        guard letters > 0 else { throw OfficeIssue.incompatible }
+        return (result,letters)
+    }
+
     private func tableXML(_ rows:[[String]],width:Int) throws -> String {
         guard !rows.isEmpty, rows.count <= 50, let columns = rows.first?.count, (1...8).contains(columns),
               rows.allSatisfy({$0.count == columns}), image == nil, runs.isEmpty else { throw OfficeIssue.incompatible }
@@ -190,12 +307,15 @@ struct OfficeParagraph: Equatable, Sendable {
             "<w:\($0) w:val=\"single\" w:sz=\"6\" w:color=\"8494A8\"/>"
         }.joined()
         let grid = String(repeating:"<w:gridCol w:w=\"\(colWidth)\"/>",count:columns)
-        var xml = "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>\(edges)</w:tblBorders></w:tblPr><w:tblGrid>\(grid)</w:tblGrid>"
+        let look = banded ? #"<w:tblLook w:noHBand="0" w:noVBand="1"/>"# : ""
+        var xml = "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>\(edges)</w:tblBorders>\(look)</w:tblPr><w:tblGrid>\(grid)</w:tblGrid>"
         for (i,row) in rows.enumerated() {
             let header = i == 0 && headerRow
-            xml += header ? "<w:tr><w:trPr><w:tblHeader/></w:trPr>" : "<w:tr>"
+            let rowProperties = (keepRows ? "<w:cantSplit/>" : "") + (header ? "<w:tblHeader/>" : "")
+            xml += "<w:tr><w:trPr>\(rowProperties)</w:trPr>"
             for cell in row {
-                let shade = header ? "<w:shd w:val=\"clear\" w:fill=\"183650\"/>" : ""
+                let stripe = banded && i % 2 == 1 ? #"<w:shd w:val="clear" w:fill="E6EFF8"/>"# : ""
+                let shade = header ? "<w:shd w:val=\"clear\" w:fill=\"183650\"/>" : stripe
                 let run = OfficeRun(text:cell,bold:header,color:header ? "FFFFFF" : nil)
                 xml += "<w:tc><w:tcPr><w:tcW w:w=\"\(colWidth)\" w:type=\"dxa\"/>\(shade)</w:tcPr><w:p>\(try run.xml())</w:p></w:tc>"
             }
@@ -268,11 +388,14 @@ enum OfficeXML {
             #"<Override PartName="/xl/worksheets/sheet\#(index + 1).xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#
         }.joined()
         let stylesType = word ? "" : #"<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>"#
+        let runningTypes = word ? layout.runningParts.map {
+            "<Override PartName=\"/word/\($0)1.xml\" ContentType=\"\(mime)wordprocessingml.\($0)+xml\"/>"
+        }.joined() : ""
         let types = """
         <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
         \(word ? #"<Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/>"# : "")
         <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-        <Override PartName="/\(main)" ContentType="\(mime)\(family).main+xml"/>\(sheetType)\(stylesType)</Types>
+        <Override PartName="/\(main)" ContentType="\(mime)\(family).main+xml"/>\(sheetType)\(stylesType)\(runningTypes)</Types>
         """
         func relationships(_ type: String, _ path: String) -> String {
             """
@@ -303,7 +426,11 @@ enum OfficeXML {
                 paragraphs += try expected[index].xml(width:layout.bodyWidth,imageID:media.count)
                 guard paragraphs.utf8.count < 2_000_000 else { throw OfficeIssue.tooLarge }
             }
-            if !media.isEmpty {
+            for kind in layout.runningParts {
+                files.append(("word/\(kind)1.xml", try layout.runningXML(kind)))
+                links += "<Relationship Id=\"rId\(kind)\" Type=\"\(rel)/\(kind)\" Target=\"\(kind)1.xml\"/>"
+            }
+            if !links.isEmpty {
                 files.append(("word/_rels/document.xml.rels","<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\(links)</Relationships>"))
             }
             files.append((main, """
@@ -390,7 +517,8 @@ final class OfficeReader: NSObject, XMLParserDelegate {
     private(set) var layout = WordLayout()
     private var media = WordMedia()
     private var drawing = false, imageWidth = 0, imageHeight = 0, alt = ""
-    private var inTable = false, headerRow = false
+    private var inTable = false, headerRow = false, banded = false, keepRows = false
+    private var runningIDs = [String:String]()
     private var tableRows = [[String]](), tableRow = [String](), cellParts = [String]()
     private var paragraph = OfficeParagraph()
     private var run = OfficeRun()
@@ -407,10 +535,16 @@ final class OfficeReader: NSObject, XMLParserDelegate {
         sheets = []; strings = []; text = ""; bytes = 0; paragraphs = 0; shared = false
         if word {
             layout = WordLayout(); media = WordMedia(); drawing = false; inTable = false
+            runningIDs = [:]
             try media.prepare(data)
             guard let xml = try OfficePackage.member("word/document.xml", in: data) else { throw OfficeIssue.incompatible }
             try parse(xml)
             guard !document.isEmpty else { throw OfficeIssue.incompatible }
+            for (kind,id) in runningIDs {
+                let part = try media.running(id,kind:kind)
+                if kind == "header" { layout.header = part.text }
+                else { layout.footer = part.text; layout.pageNumbers = part.hasPageNumber }
+            }
             text = document.map(\.text).joined(separator: "\n")
             guard text.utf8.count <= 300_000 else { throw OfficeIssue.tooLarge }
             return
@@ -449,6 +583,11 @@ final class OfficeReader: NSObject, XMLParserDelegate {
                 paragraphs += 1
                 guard paragraphs <= 5000 else { parser.abortParsing(); return }
                 paragraph = OfficeParagraph()
+            case "headerReference","footerReference":
+                if (attributes["w:type"] ?? attributes["type"]) == "default",
+                   let id = attributes["r:id"] ?? attributes["id"] {
+                    runningIDs[name == "headerReference" ? "header" : "footer"] = id
+                }
             case "pgSz":
                 if let width = Int(attributes["w:w"] ?? attributes["w"] ?? ""), let height = Int(attributes["w:h"] ?? attributes["h"] ?? "") {
                     layout.landscape = width > height
@@ -465,7 +604,10 @@ final class OfficeReader: NSObject, XMLParserDelegate {
             case "pageBreakBefore": paragraph.pageBreakBefore = enabled
             case "tbl":
                 guard !inTable else { parser.abortParsing(); return }
-                inTable = true; tableRows = []; headerRow = false
+                inTable = true; tableRows = []; headerRow = false; banded = false; keepRows = false
+            case "tblLook":
+                if inTable { banded = (attributes["w:noHBand"] ?? attributes["noHBand"]) == "0" }
+            case "cantSplit": if inTable && tableRows.isEmpty { keepRows = enabled }
             case "tr": tableRow = []
             case "tblHeader": if inTable && tableRows.isEmpty { headerRow = enabled }
             case "tc": cellParts = []
@@ -564,7 +706,7 @@ final class OfficeReader: NSObject, XMLParserDelegate {
             case "tbl":
                 guard inTable, !tableRows.isEmpty else { parser.abortParsing(); return }
                 inTable = false
-                document.append(OfficeParagraph(table:tableRows,headerRow:headerRow))
+                document.append(OfficeParagraph(table:tableRows,headerRow:headerRow,banded:banded,keepRows:keepRows))
             default: break
             }
             return

@@ -17,9 +17,9 @@ enum OfficeTest {
         precondition(decoded.document == styled)
         let photoBytes = Data(base64Encoded:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgSPkPAAHLAWRRDtICAAAAAElFTkSuQmCC")!
         let photo = try WordImage(bytes:photoBytes,caption:"Example & test",width:127000,height:127000)
-        let layout = WordLayout(paper:"A4",landscape:true,margin:720,columns:2)
+        let layout = WordLayout(paper:"A4",landscape:true,margin:720,columns:2,header:"A & B",footer:"Draft <1>",pageNumbers:true)
         let blocks = [OfficeParagraph(runs:[OfficeRun(text:"{{name}}")],heading:1,lineHeight:360,indent:180,pageBreakBefore:true,keepNext:true),
-                      OfficeParagraph(table:[["Name","Hours"],["{{name}}","2\n3"]],headerRow:true),
+                      OfficeParagraph(table:[["Name","Hours"],["{{name}}","2\n3"]],headerRow:true,banded:true,keepRows:true),
                       OfficeParagraph(alignment:"center",image:photo)]
         let (filled,replaced) = try OfficeParagraph.merge(blocks,field:"name",value:"A & B")
         precondition(replaced == 2 && filled[1].table?[1][0] == "A & B")
@@ -28,7 +28,39 @@ enum OfficeTest {
         precondition(decoded.document == filled && decoded.layout == layout)
         let mediaBytes = try OfficePackage.member("word/media/image1.png",in:designed)
         precondition(mediaBytes == photoBytes)
+        let template = [OfficeParagraph(runs:[OfficeRun(text:"Hello {{name}}")]),
+                        OfficeParagraph(table:[["{{name}}","{{hours}}"]])]
+        let letters = try OfficeParagraph.letters(template,csv:Data("name,hours\n\"Smith, Jo\",2\nLee,4".utf8))
+        precondition(letters.count == 2 && letters.blocks.count == 4)
+        precondition(letters.blocks[0].text == "Hello Smith, Jo")
+        precondition(letters.blocks[2].pageBreakBefore && letters.blocks[3].table == [["Lee","4"]])
+        let batch = try OfficeXML.export(text:letters.blocks.map(\.text).joined(separator:"\n"),sheets:[],word:true,
+                                         styled:letters.blocks,layout:WordLayout(pageNumbers:true))
+        try decoded.read(batch,word:true)
+        precondition(decoded.document == letters.blocks && decoded.layout == WordLayout(pageNumbers:true))
+        reject { _ = try OfficeParagraph.letters(template,csv:Data("name,name\nA,B".utf8)) }
+        reject { _ = try OfficeParagraph.letters(template,csv:Data("unknown\nA".utf8)) }
+        reject { _ = try OfficeParagraph.letters(template,csv:Data("name\nA".utf8)) }
+        reject { _ = try OfficeParagraph.letters(template,csv:Data("name,hours\n{{hours}},1".utf8)) }
         reject { _ = try OfficeXML.export(text:"x",sheets:[],word:true,styled:[OfficeParagraph(table:[["x"],["y","z"]])]) }
+        var series = OfficeSheet()
+        series.cells[0] = "10"
+        series.cells[8] = "20"
+        series.cells[1] = "=IF(A1>10,A1+$A$1,0)"
+        series.bold.insert(1)
+        series.formats[1] = .dollars
+        try series.fill(from:1,through:9,onlyStyle:false)
+        precondition(series.cells[9] == "=IF(A2>10,A2+$A$1,0)" && series.bold.contains(9) && series.formats[9] == .dollars)
+        series.cells[2] = "=SUMIF(A1:A2,\">=20\",B1:B2)"
+        series.cells[3] = "=AVERAGEIF(A1:A2,\"<>10\")"
+        series.cells[4] = "=COUNTIF(A1:A2,\"<20\")"
+        let sampleBook = try OfficeXML.export(text:"",sheets:[series],word:false)
+        let sampleReader = OfficeReader()
+        try sampleReader.read(sampleBook,word:false)
+        let check = try [1,9,2,3,4].map { try sampleReader.sheet.evaluate($0) }
+        precondition(check == [0,30,30,20,1])
+        reject { try series.fill(from:1,through:17,onlyStyle:false) }
+        precondition(series.cells[17].isEmpty)
         var maths = OfficeSheet()
         maths.cells[0] = "10"
         maths.cells[8] = "=A1*2+3"

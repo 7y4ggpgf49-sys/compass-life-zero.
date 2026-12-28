@@ -26,6 +26,7 @@ struct ShowFridayIntent: AppIntent {
     static let shared = FridayShortcutInbox()
     enum Command {
         case nextTask, habits, review, task(String)
+        case habit(String), priority(String), sequence(String), approvedWater(Int, Date)
     }
     private var command: Command?
     private var expires = Date.distantPast
@@ -84,12 +85,70 @@ struct FridayTaskIntent: AppIntent {
     }
 }
 
+struct FridayCheckInIntent: AppIntent {
+    static var title: LocalizedStringResource = "Check in for a Compass habit"
+    static var openAppWhenRun: Bool { true }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresLocalDeviceAuthentication }
+    @Parameter(title: "Habit name") var habit: String
+    @MainActor func perform() async throws -> some IntentResult {
+        FridayShortcutInbox.shared.offer(.habit(habit))
+        return .result()
+    }
+}
+
+struct FridayPriorityIntent: AppIntent {
+    static var title: LocalizedStringResource = "Set high priority for a Compass task"
+    static var openAppWhenRun: Bool { true }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresLocalDeviceAuthentication }
+    @Parameter(title: "Task name") var taskName: String
+    @MainActor func perform() async throws -> some IntentResult {
+        FridayShortcutInbox.shared.offer(.priority(taskName))
+        return .result()
+    }
+}
+
+struct FridaySequenceIntent: AppIntent {
+    static var title: LocalizedStringResource = "Review multiple Compass actions"
+    static var openAppWhenRun: Bool { true }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresLocalDeviceAuthentication }
+    @Parameter(title: "Actions separated by then") var steps: String
+    @MainActor func perform() async throws -> some IntentResult {
+        FridayShortcutInbox.shared.offer(.sequence(steps))
+        return .result()
+    }
+}
+
+struct FridayWaterIntent: AppIntent {
+    static var title: LocalizedStringResource = "Log water in Compass"
+    static var openAppWhenRun: Bool { true }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresLocalDeviceAuthentication }
+    @Parameter(title: "Ounces of water") var ounces: Int
+
+    private struct InvalidAmount: LocalizedError {
+        var errorDescription: String? { "Use between 1 and 128 ounces." }
+    }
+
+    @MainActor func perform() async throws -> some IntentResult {
+        let amount = ounces
+        guard (1...128).contains(amount) else { throw InvalidAmount() }
+        let date = Date()
+        try await requestConfirmation(result: .result(dialog: "Log \(amount) ounces of water for today after you unlock Compass?"))
+        try Task.checkCancellation()
+        FridayShortcutInbox.shared.offer(.approvedWater(amount, date))
+        return .result()
+    }
+}
+
 struct CompassShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: FridayNextTaskIntent(), phrases:["Read my next task in \(.applicationName)"], shortTitle:"Next task", systemImageName:"checklist")
         AppShortcut(intent: FridayHabitIntent(), phrases:["Read my open habits in \(.applicationName)"], shortTitle:"Open habits", systemImageName:"list.bullet")
         AppShortcut(intent: FridayDayIntent(), phrases:["Read my day review in \(.applicationName)"], shortTitle:"Day review", systemImageName:"sun.horizon")
         AppShortcut(intent: FridayTaskIntent(), phrases:["Add a task in \(.applicationName)"], shortTitle:"Add task", systemImageName:"plus.circle")
+        AppShortcut(intent: FridayCheckInIntent(), phrases: ["Check in for a habit in \(.applicationName)"], shortTitle: "Check in", systemImageName: "checkmark.circle")
+        AppShortcut(intent: FridayPriorityIntent(), phrases: ["Prioritize a task in \(.applicationName)"], shortTitle: "Prioritize task", systemImageName: "flag")
+        AppShortcut(intent: FridaySequenceIntent(), phrases: ["Run actions in \(.applicationName)"], shortTitle: "Run actions", systemImageName: "list.number")
+        AppShortcut(intent: FridayWaterIntent(), phrases: ["Log water in \(.applicationName)"], shortTitle: "Log water", systemImageName: "drop")
         AppShortcut(intent: ShowPlannerIntent(), phrases:["Open my planner in \(.applicationName)"], shortTitle:"Planner", systemImageName:"calendar")
         AppShortcut(intent: ShowFridayIntent(), phrases:["Talk to Friday in \(.applicationName)"], shortTitle:"Friday", systemImageName:"waveform")
     }

@@ -123,7 +123,7 @@ struct ActionPlan: Equatable {
             guard let next else { return "No open tasks are ready." }
             return "By priority then deadline, \(next.title) is next. Due \(next.dueDate.formatted())."
         case "what can you do","voice commands","help":
-            return "Try queue tasks outline then draft then review, add a task, mark a task done, remind me, schedule an event, log water, record income, review my day, next task, show blocked tasks, prioritize task, complete goal, show my habits, log habit, show bills, or make a plan to reach a goal. Calendar and reminder writes need confirmation."
+            return "Try run actions log 8 ounces of water then add task Stretch then prioritize task Stretch. You can also queue tasks outline then draft then review, add a task, mark a task done, remind me, schedule an event, log water, record income, review my day, next task, show blocked tasks, prioritize task, complete goal, show my habits, log habit, show bills, or make a plan to reach a goal. Calendar and reminder writes need confirmation."
         case "show bills","what bills are due","upcoming bills","my bills","what bills are coming up":
             let bills = try db.fetch(FetchDescriptor<CompassBill>(predicate:#Predicate { !$0.paid && $0.due < end },sortBy:[SortDescriptor(\CompassBill.due)]))
             return bills.isEmpty ? "No open bills recorded through the next seven days." :
