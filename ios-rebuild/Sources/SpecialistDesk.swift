@@ -73,6 +73,7 @@ struct SpecialistDesk: View {
     var body: some View {
         Form {
             MissionSchedules(inputs:inputs)
+            MissionRecoveryList(records: records.filter { $0.category == "Mission progress" })
             if !templates.isEmpty { templateList }
             Section {
                 TextField("Mission title (optional)", text: $title)
@@ -98,7 +99,7 @@ struct SpecialistDesk: View {
                     Label("Review an AI mission", systemImage: "arrow.triangle.branch")
                 }.disabled(selected.isEmpty)
             } footer: {
-                Text("Uses the selected roles in order, with Chief of Staff last. Approve each step separately. Local reports are optional and stay private until you add and send them.")
+                Text("Uses the selected roles in order, with Chief of Staff last. Approve individual questions or authorize one sequence. Local reports are optional and stay private until you add and send them.")
             }
             if !result.isEmpty {
                 Section("Latest report") { Text(result).textSelection(.enabled) }
@@ -120,6 +121,7 @@ struct SpecialistDesk: View {
                         }
                         Text(verbatim: row.note).textSelection(.enabled)
                         ShareLink(item: row.note)
+                        NavigationLink("Build linked tasks from report") { MissionTaskBuilder(reports: [row.note]) }
                         NavigationLink("Create follow-up task") { FollowUpEditor(seed:String(row.note.prefix(90))) }
                         Button("Delete report", role: .destructive) {
                             db.delete(row)

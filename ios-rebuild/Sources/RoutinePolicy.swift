@@ -1,6 +1,8 @@
 import Foundation
 
 struct RoutinePolicy: Codable, Equatable {
+    var trigger: RoutineEvent?
+    var threshold: Int?
     var sequential: Bool?
     var spacing = 15
     var allowedDays = Set(1...7)
@@ -16,7 +18,7 @@ struct RoutinePolicy: Codable, Equatable {
     static func read(_ bytes: Data?) throws -> Self {
         guard let bytes else { return Self() }
         let rule = try JSONDecoder().decode(Self.self,from:bytes)
-        guard !rule.allowedDays.isEmpty, rule.allowedDays.isSubset(of:Set(1...7)),
+        guard (1...100000).contains(rule.threshold ?? 1), !rule.allowedDays.isEmpty, rule.allowedDays.isSubset(of:Set(1...7)),
               (5...180).contains(rule.spacing), rule.previous.count <= 12,
               (0...30).contains(rule.billWindow ?? 0), rule.eventName.count <= 100
         else { throw CocoaError(.fileReadCorruptFile) }
@@ -35,5 +37,14 @@ struct RoutinePolicy: Codable, Equatable {
             return "Previous steps are unfinished or missing."
         }
         return nil
+    }
+}
+
+enum RoutineEvent: String, Codable, CaseIterable {
+    case done = "Completed tasks", expenses = "Expense", income = "Income", water = "Water (oz)"
+    case exercise = "Training (min)", work = "Work (min)", study = "Learning (min)"
+    var money: Bool { self == .income || self == .expenses }
+    func reached(_ amount: Double, threshold: Int) -> Bool {
+        amount >= Double(threshold) * (money ? 100 : 1)
     }
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private struct OfficeFile: FileDocument {
+struct OfficeFile: FileDocument {
     static let docx = UTType(filenameExtension: "docx") ?? .data
     static let xlsx = UTType(filenameExtension: "xlsx") ?? .data
     static var readableContentTypes: [UTType] { [docx, xlsx, .commaSeparatedText] }
@@ -19,6 +19,7 @@ private struct OfficeFile: FileDocument {
 struct OfficeDesk: View {
     @State private var word = false
     @State private var rich: [OfficeParagraph]?
+    @State private var layout = WordLayout()
     @State private var flatten = false
     @State private var formatTitle = false
     @State private var find = ""
@@ -32,6 +33,8 @@ struct OfficeDesk: View {
     @State private var rename = false
     @State private var remove = false
     @State private var selected = 0
+    @State private var filling = false
+    @State private var rangeEnd = ""
     @State private var asking = false
     @State private var importing = false
     @State private var exporting = false
@@ -51,30 +54,31 @@ struct OfficeDesk: View {
                 Button(word ? "Save DOCX" : "Save XLSX") { save(csv: false) }
                 if !word { Button("Save CSV") { save(csv: true) } }
             }
-            Text("Save a copy before leaving. Basic paragraph and text styles or up to 8 sheets of 50 × 8 cells. Complex layouts, tables in Word, graphics and macros are omitted.")
+            Text("Save a copy before leaving. Word supports one page layout, rectangular tables and inline JPEG/PNG. Unsupported objects, linked media, complex styles and macros may be lost.")
                 .font(.caption).foregroundStyle(.secondary)
             if !status.isEmpty { Text(status).font(.caption) }
             if word {
                 if rich != nil {
                     Button("Convert to plain text") { flatten = true }
-                        .confirmationDialog("Discard text and paragraph styling?",isPresented:$flatten,titleVisibility:.visible) {
-                            Button("Remove styles",role:.destructive) { rich = nil; formatTitle = false }
+                        .confirmationDialog("Flatten tables to text and discard pictures, layout and styles?",isPresented:$flatten,titleVisibility:.visible) {
+                            Button("Remove styles",role:.destructive) { rich = nil; formatTitle = false; layout = WordLayout() }
                         }
                     ParagraphList(paragraphs:Binding(get:{ rich ?? [] },set:{ value in
                         rich = value; text = value.map(\.text).joined(separator:"\n")
-                    }))
+                    }),layout:$layout)
                 } else {
                 documentTools
                 TextEditor(text: Binding(get: { text }, set: { text = $0; previousText = nil })).accessibilityLabel("Document text")
                 }
             } else {
                 worksheetControls
+                formatBar
                 HStack {
                     Text(OfficeSheet.address(selected)).foregroundStyle(.yellow)
                     TextField("Value or formula", text: cellBinding(page, selected))
                         .textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
                 }
-                Text("Try =A1+B1 or SUM, COUNT, AVERAGE, MIN, MAX over numeric ranges like =MAX(A1:A5). Use same-sheet references. CSV saves only the active sheet’s results and escapes formula-like text.")
+                Text("Try =ROUND(SUM(A1:A5)*1.08,2). Use same-sheet references without spaces. CSV exports values only.")
                     .font(.caption)
                 grid
             }
@@ -97,7 +101,7 @@ struct OfficeDesk: View {
     private var documentTools: some View {
         HStack {
             Menu("Document tools") {
-                Button("Format paragraphs and text") {
+                Button("Layout, tables, pictures and fields") {
                     guard text.utf8.count <= 300_000, text.filter({$0 == "\n"}).count < 5000 else {
                         status = "Document too large."; return
                     }
@@ -179,6 +183,64 @@ struct OfficeDesk: View {
             } else { sheets[tab].literal.remove(cell) }
             sheets[tab].cells[cell] = value
         })
+    }
+
+    private var formatBar: some View {
+        HStack {
+            Menu("Format • " + (sheets[page].formats[selected] ?? .general).title) {
+                ForEach(OfficeSheet.Format.allCases,id:\.rawValue) { f in
+                    Button(f.title) {
+                        if f == .general { sheets[page].formats.removeValue(forKey:selected) }
+                        else { sheets[page].formats[selected] = f }
+                    }
+                }
+                Button("Fill rectangular range…") { rangeEnd = ""; filling = true }
+                Button("Copy format down column") {
+                    let style = sheets[page].formats[selected], strong = sheets[page].bold.contains(selected)
+                    for i in stride(from:selected+8,to:400,by:8) {
+                        sheets[page].formats[i] = style
+                        if strong { sheets[page].bold.insert(i) } else { sheets[page].bold.remove(i) }
+                    }
+                }
+            }
+            Button {
+                if !sheets[page].bold.insert(selected).inserted { sheets[page].bold.remove(selected) }
+            } label: { Image(systemName:"bold") }
+                .accessibilityLabel("Bold cell")
+                .accessibilityValue(sheets[page].bold.contains(selected) ? "On" : "Off")
+            Spacer()
+            Menu("Functions") {
+                ForEach(["SUM","AVERAGE","COUNT","MIN","MAX","PRODUCT","MEDIAN"],id:\.self) { name in
+                    Button(name + " above") {
+                        let start = OfficeSheet.address(selected % 8), end = OfficeSheet.address(selected-8)
+                        cellBinding(page,selected).wrappedValue = "=\(name)(\(start):\(end))"
+                    }.disabled(selected < 8 || !sheets[page].cells[selected].isEmpty)
+                }
+                Menu("Conditional examples") {
+                    ForEach(["=IF(A1>=10,1,0)","=SUMIF(A1:A5,\">0\",B1:B5)","=COUNTIF(A1:A5,\"<5\")","=AVERAGEIF(A1:A5,\">0\")"],id:\.self) { formula in
+                        Button(formula) { cellBinding(page,selected).wrappedValue = formula }
+                            .disabled(!sheets[page].cells[selected].isEmpty)
+                    }
+                }
+                Text("Also available • ABS, INT, POWER, SQRT, ROUND and MOD")
+            }
+        }.font(.subheadline)
+        .alert("Fill from \(OfficeSheet.address(selected))",isPresented:$filling) {
+            TextField("Bottom-right cell, e.g. D10",text:$rangeEnd)
+            Button("Fill empty cells and format") { fill(style:false) }
+            Button("Format only") { fill(style:true) }
+            Button("Cancel",role:.cancel) {}
+        } message: {
+            Text("Relative formula references shift. Use $A$1 for a fixed address. Formatting replaces styles across the rectangle.")
+        }
+    }
+
+    private func fill(style:Bool) {
+        do {
+            guard let end = OfficeSheet.index(rangeEnd.uppercased()) else { throw OfficeIssue.formula }
+            try sheets[page].fill(from:selected,through:end,onlyStyle:style)
+            status = "Range filled."
+        } catch { status = "Nothing changed. Use a valid range through H50, empty destinations and valid formula references." }
     }
 
     private var worksheetControls: some View {
@@ -266,9 +328,9 @@ struct OfficeDesk: View {
                         Text(String(row + 1)).frame(width: 32)
                         ForEach(0..<8, id: \.self) { col in
                             let index = row * 8 + col
-                            let value = sheets[page].display(index)
+                            let value = sheets[page].formatted(index)
                             Button { selected = index } label: {
-                                Text(value).lineLimit(1).frame(width: 100, height: 44)
+                                Text(value).bold(sheets[page].bold.contains(index)).lineLimit(1).frame(width: 100, height: 44)
                                     .background(index == selected ? Color.yellow.opacity(0.4) : Color.gray.opacity(0.2))
                             }.buttonStyle(.plain)
                             .accessibilityLabel(OfficeSheet.address(index) + " " + value)
@@ -280,7 +342,7 @@ struct OfficeDesk: View {
     }
 
     private func save(csv: Bool) {
-        let source = text, values = sheets, active = page, document = word, styled = formatTitle, paragraphs = rich
+        let source = text, values = sheets, active = page, document = word, styled = formatTitle, paragraphs = rich, paper = layout
         busy = true
         status = "Preparing file…"
         Task {
@@ -290,7 +352,7 @@ struct OfficeDesk: View {
                     let byteCount = document ? source.utf8.count : values[active].cells.reduce(0, { $0 + $1.utf8.count })
                     guard byteCount <= 300_000 else { throw OfficeIssue.tooLarge }
                     if csv { return try values[active].csv() }
-                    return try OfficeXML.export(text: source, sheets: values, word: document, formatTitle: styled, styled: paragraphs)
+                    return try OfficeXML.export(text: source, sheets: values, word: document, formatTitle: styled, styled: paragraphs, layout: paper)
                 }.value
                 type = document ? OfficeFile.docx : csv ? .commaSeparatedText : OfficeFile.xlsx
                 file = OfficeFile(data)
@@ -307,7 +369,7 @@ struct OfficeDesk: View {
         Task {
             defer { busy = false }
             do {
-                let result = try await Task.detached { () throws -> (String, [OfficeSheet], [OfficeParagraph]) in
+                let result = try await Task.detached { () throws -> (String, [OfficeSheet], [OfficeParagraph], WordLayout) in
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
                     let handle = try FileHandle(forReadingFrom: url)
@@ -315,18 +377,19 @@ struct OfficeDesk: View {
                     guard let bytes = try handle.read(upToCount: 5_000_001), bytes.count <= 5_000_000 else { throw OfficeIssue.tooLarge }
                     if !document && url.pathExtension.lowercased() == "csv" {
                         guard bytes.count <= 300_000 else { throw OfficeIssue.tooLarge }
-                        return ("", [try OfficeSheet.csv(bytes)], [])
+                        return ("", [try OfficeSheet.csv(bytes)], [], WordLayout())
                     }
                     let reader = OfficeReader()
                     try reader.read(bytes, word: document)
                     guard reader.text.utf8.count <= 300_000 else { throw OfficeIssue.tooLarge }
-                    return (reader.text, reader.sheets, reader.document)
+                    return (reader.text, reader.sheets, reader.document, reader.layout)
                 }.value
                 if document {
                     previousText = nil; formatTitle = false
                     text = result.0
                     rich = result.2
-                    status = "Opened editable paragraphs. Save as a new copy."
+                    layout = result.3
+                    status = "Opened editable blocks. Save as a new copy."
                 } else {
                     guard !result.1.isEmpty else { throw OfficeIssue.incompatible }
                     page = 0

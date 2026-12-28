@@ -26,7 +26,7 @@ private final class CloudAccount: ObservableObject {
         let ciphertext: String?
     }
     private struct Login: Decodable {
-        struct User: Decodable { let id: UUID }
+        struct User: Decodable { let id: UUID; let email: String? }
         let user: User?
         let access_token: String?
     }
@@ -71,13 +71,15 @@ private final class CloudAccount: ObservableObject {
     }
 
     @discardableResult
-    private func request(_ path:String,_ method:String = "GET",_ body:[String:Any]? = nil,login:Bool = false) async throws -> Data {
+    private func request(_ path:String,_ method:String = "GET",_ body:[String:Any]? = nil,login:Bool = false, recoveryToken: String? = nil) async throws -> Data {
         let id = epoch
         guard let url = URL(string:root + path), login || user != nil else { throw CloudFailure("Sign in again.") }
         var r = URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:30)
         r.httpMethod = method
         r.setValue(publishable,forHTTPHeaderField:"apikey")
-        if !login {
+        if let recoveryToken {
+            r.setValue("Bearer " + recoveryToken,forHTTPHeaderField:"Authorization")
+        } else if !login {
             r.setValue("Bearer " + token,forHTTPHeaderField:"Authorization")
             r.setValue("return=representation",forHTTPHeaderField:"Prefer")
         }
@@ -92,6 +94,37 @@ private final class CloudAccount: ObservableObject {
             throw CloudFailure("Cloud request failed (\(http.statusCode)). Check sign-in and server setup. Refresh before retrying changes.")
         }
         return data
+    }
+
+    func sendRecovery(_ email: String) async throws -> String {
+        guard user == nil, email.contains("@") else { throw CloudFailure("Enter your account email.") }
+        try await request("/auth/v1/recover","POST",["email":email],login:true)
+        return "If the account exists, check your email for a recovery code."
+    }
+
+    func recoverPassword(email: String, code: String, password: String) async throws -> String {
+        guard user == nil, email.contains("@"), VaultSyncPolicy.validCode(code), password.count >= 8 else {
+            throw CloudFailure("Enter your email, recovery code and a new password of at least eight characters.")
+        }
+        let data = try await request("/auth/v1/verify","POST",
+            ["type":"recovery","email":email,"token":code],login:true)
+        let reset = try JSONDecoder().decode(Login.self,from:data)
+        guard let access = reset.access_token, !access.isEmpty,
+              reset.user?.email?.lowercased() == email.lowercased() else {
+            throw CloudFailure("Recovery verification failed. Request a fresh code.")
+        }
+        // Keep the recovery session separate from the signed-in cloud session.
+        let attempt = epoch
+        do {
+            try await request("/auth/v1/user","PUT",["password":password],login:true,recoveryToken:access)
+        } catch {
+            if attempt == epoch {
+                _ = try? await request("/auth/v1/logout?scope=local","POST",login:true,recoveryToken:access)
+            }
+            throw error
+        }
+        _ = try? await request("/auth/v1/logout?scope=local","POST",login:true,recoveryToken:access)
+        return "Password changed. Sign in with the new password. Your native encryption key is unchanged."
     }
 
     func signIn(_ email:String,_ password:String,signup:Bool) async throws -> String {
@@ -257,6 +290,7 @@ struct CloudDesk: View {
             SecureField("Password",text:$password)
             Button("Sign in") { authenticate(false) }
             Button("Create account") { action = "Create a cloud account for \(email)?" }
+            PasswordRecovery(cloud:cloud,email:email.trimmingCharacters(in:.whitespacesAndNewlines))
             NavigationLink("Manage native recovery key") { NativeVaultSettingsScreen() }
         }
     }
@@ -367,5 +401,48 @@ struct CloudDesk: View {
             cloud.run { try await cloud.schedule(selected,kind:kind,time:when,minutes:minutes,priority:priority,remove:label.hasPrefix("Cancel")) }
         default: break
         }
+    }
+}
+
+private struct PasswordRecovery: View {
+    @ObservedObject var cloud: CloudAccount
+    let email: String
+    @Environment(\.scenePhase) private var phase
+    @State private var code = ""
+    @State private var password = ""
+    @State private var confirmation = ""
+    @State private var expanded = false
+
+    var body: some View {
+        DisclosureGroup("Forgot cloud password?", isExpanded: $expanded) {
+            Text("Enter your email above. This requires a recovery email with a numeric code. Resetting your cloud password cannot restore a lost vault key.")
+                .font(.footnote)
+            Button("Email recovery code") {
+                clear()
+                cloud.run { try await cloud.sendRecovery(email) }
+            }.disabled(!email.contains("@"))
+            SecureField("Recovery code",text:$code)
+                .keyboardType(.numberPad).textContentType(.oneTimeCode)
+            SecureField("New password (8+ characters)",text:$password).textContentType(.newPassword)
+            SecureField("Confirm new password",text:$confirmation).textContentType(.newPassword)
+            if !confirmation.isEmpty && confirmation != password {
+                Text("Passwords do not match.").font(.caption)
+            }
+            Button("Reset cloud password") {
+                let secret = password, otp = code
+                clear()
+                cloud.run { try await cloud.recoverPassword(email:email,code:otp,password:secret) }
+            }.disabled(!email.contains("@") || !VaultSyncPolicy.validCode(code) ||
+                       password.count < 8 || password != confirmation)
+        }
+        .onChange(of: phase) { _,phase in if phase == .background { clear() } }
+        .onChange(of: expanded) { _,_ in clear() }
+        .onChange(of: email) { _,_ in clear() }
+        .onDisappear { clear() }
+    }
+    private func clear() {
+        code = ""
+        password = ""
+        confirmation = ""
     }
 }

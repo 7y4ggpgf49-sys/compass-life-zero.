@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import PDFKit
 import UniformTypeIdentifiers
 
@@ -21,7 +22,22 @@ struct PDFMarkupDesk: View {
     @State private var status = ""
     @State private var loaded = false
     @State private var busy = false
-    @State private var edits: [[PDFAnnotation]] = []
+    private enum Edit {
+        case markup([PDFAnnotation])
+        case rotation(PDFPage, Int)
+        case moved(PDFPage, Int)
+        case removed(PDFPage, Int)
+        case rewritten(PDFPage, PDFPage)
+        case changedText(PDFAnnotation, String?)
+    }
+    @State private var edits: [Edit] = []
+    @State private var removeIndex: Int?
+    @State private var editingPage: PDFPage?
+    @State private var choosingAnnotation = false
+    @State private var placing = false
+    @State private var fontSize: CGFloat = 16
+    private enum Field: Hashable { case search, page, note }
+    @FocusState private var typing: Field?
     @State private var confirmReplace = false
     @State private var search = ""
     @State private var lastMatch: PDFSelection?
@@ -44,12 +60,21 @@ struct PDFMarkupDesk: View {
             if !status.isEmpty { Text(status).font(.caption).padding(.horizontal) }
             if loaded {
                 PDFSurface(viewer: viewer)
+                    .simultaneousGesture(SpatialTapGesture().onEnded { tap in
+                        if placing { placeText(tap.location) }
+                    })
+                    .accessibilityAction(named: "Place text in center") {
+                        placeText(CGPoint(x: viewer.bounds.width / 2, y: viewer.bounds.height / 2))
+                    }
+                    .disabled(busy)
                 HStack {
-                    TextField("Find text", text: $search)
+                    TextField("Find text", text: $search).focused($typing, equals: .search)
                         .onChange(of: search) { _, _ in lastMatch = nil }
                         .onSubmit { find() }
                     Button("Next") { find() }
                     Menu("Markup") {
+                        Button("Rewrite page text") { beginRewrite() }
+                        Button("Update existing annotation") { choosingAnnotation = true }
                         Button("Highlight") { highlight(.highlight) }
                         Button("Underline") { highlight(.underline) }
                         Button("Strike through") { highlight(.strikeOut) }
@@ -57,8 +82,9 @@ struct PDFMarkupDesk: View {
                 }.padding(.horizontal)
                 HStack {
                     Button("Previous page") { viewer.goToPreviousPage(nil) }
-                    TextField("Page", text: $page).keyboardType(.numberPad).frame(maxWidth: 58)
+                    TextField("Page", text: $page).focused($typing, equals: .page).keyboardType(.numberPad).frame(maxWidth: 58)
                     Button("Go") {
+                        typing = nil
                         guard let document = viewer.document, let number = Int(page),
                               number > 0, number <= document.pageCount, let target = document.page(at: number - 1) else {
                             status = "Enter a page from 1 to \(viewer.document?.pageCount ?? 0)."; return
@@ -67,20 +93,68 @@ struct PDFMarkupDesk: View {
                         status = "Page \(number) of \(document.pageCount)"
                     }
                     Button("Next page") { viewer.goToNextPage(nil) }
-                }.font(.caption)
+                    pageMenu
+                }.font(.caption).padding(.horizontal)
                 HStack {
-                    TextField("Note on current page", text: $note)
+                    TextField("Comment or text", text: $note).focused($typing, equals: .note)
                         .textFieldStyle(.roundedBorder)
-                    Button("Add note", action: annotate)
+                    Button("Comment", action: annotate)
                         .disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Menu(placing ? "Placing…" : "Text") {
+                        Picker("Size", selection: $fontSize) {
+                            ForEach([12, 16, 20, 24, 32], id: \.self) { size in
+                                Text("\(size) pt").tag(CGFloat(size))
+                            }
+                        }
+                        Button("Tap to place") {
+                            typing = nil
+                            placing = true
+                            status = "Tap the page to center this text there."
+                        }.disabled(note.isEmpty)
+                        Button("Center on visible page") {
+                            typing = nil
+                            placeText(CGPoint(x: viewer.bounds.width / 2, y: viewer.bounds.height / 2))
+                        }.disabled(note.isEmpty)
+                        if placing { Button("Cancel placement") { placing = false; status = "" } }
+                    }
                 }.padding(.horizontal)
-                Text("Notes are attached as PDF comments. Export before leaving. Copies may retain original metadata and invalidate digital signatures.")
+                Text("Text overlays leave the original content visible and searchable. They cannot redact information. Export before leaving. Copies may retain original metadata and invalidate digital signatures.")
                     .font(.caption).foregroundStyle(.secondary).padding(.horizontal)
             } else {
                 ContentUnavailableView("Open a PDF from Files", systemImage: "doc.richtext", description: Text("Choose an unlocked PDF up to 25 MB and 250 pages that permits annotation."))
             }
         }
+        .disabled(busy)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { typing = nil }
+            }
+        }
         .navigationTitle("PDF markup")
+        .sheet(isPresented:Binding(get:{ editingPage != nil },set:{ if !$0 { editingPage = nil } })) {
+            if let original = editingPage {
+                PDFTextEditor(page:original) { updated in
+                    guard let doc = viewer.document, canRewrite(doc, original) else { return false }
+                    let index = doc.index(for:original)
+                    guard index < doc.pageCount else { return false }
+                    preparePageEdit()
+                    doc.removePage(at:index)
+                    doc.insert(updated,at:index)
+                    edits.append(.rewritten(original, updated))
+                    refresh(doc,at:updated,message:"Text page replaced.")
+                    return true
+                }
+            }
+        }
+        .confirmationDialog("Choose text or comment to replace with the comment field",isPresented:$choosingAnnotation,titleVisibility:.visible) {
+            ForEach(viewer.currentPage?.annotations ?? [],id:\.self) { mark in
+                if [PDFAnnotationSubtype.text.rawValue,PDFAnnotationSubtype.freeText.rawValue].contains(mark.type ?? "") {
+                    Button(String((mark.contents ?? "Untitled").prefix(60))) { updateAnnotation(mark) }
+                }
+            }
+            Button("Cancel",role:.cancel) {}
+        }
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Replace this document and edits?", isPresented: $confirmReplace, titleVisibility: .visible) {
             Button("Choose another PDF", role: .destructive) { picking = true }
@@ -120,6 +194,8 @@ struct PDFMarkupDesk: View {
             viewer.document = document
             viewer.autoScales = true
             edits = []
+            removeIndex = nil
+            placing = false
             note = ""
             loaded = true
             status = "Long-press text to select it, or add a note."
@@ -143,7 +219,7 @@ struct PDFMarkupDesk: View {
     }
 
     private func highlight(_ kind: PDFAnnotationSubtype) {
-        guard let selection = viewer.currentSelection else {
+        guard viewer.document?.allowsCommenting == true, let selection = viewer.currentSelection else {
             status = "Select text first. Scanned images may have no text."
             return
         }
@@ -159,13 +235,13 @@ struct PDFMarkupDesk: View {
             }
         }
         guard !additions.isEmpty else { status = "No selectable text found."; return }
-        edits.append(additions)
+        edits.append(.markup(additions))
         viewer.clearSelection()
         status = "Markup added."
     }
 
     private func annotate() {
-        guard let page = viewer.currentPage else { status = "Scroll to a page first."; return }
+        guard viewer.document?.allowsCommenting == true, let page = viewer.currentPage else { status = "Scroll to a page first."; return }
         let visible = viewer.convert(viewer.bounds, to: page).intersection(page.bounds(for: .cropBox))
         guard !visible.isEmpty else { status = "Scroll to a visible page first."; return }
         let side = min(26, visible.width, visible.height)
@@ -175,28 +251,219 @@ struct PDFMarkupDesk: View {
         mark.contents = note
         mark.color = .systemYellow
         page.addAnnotation(mark)
-        edits.append([mark])
+        edits.append(.markup([mark]))
+        typing = nil; placing = false
         note = ""
         status = "Comment added."
     }
 
+    private var pageMenu: some View {
+        Menu("Pages") {
+            Button("Rotate left") { rotate(-90) }
+            Button("Rotate right") { rotate(90) }
+            Button("Move one page earlier") { move(offset: -1) }
+            Button("Move one page later") { move(offset: 1) }
+            Button("Move to page number entered") { move(offset: nil) }
+            Button("Remove current page", role: .destructive) {
+                guard let (doc, _, index) = editablePage(), doc.pageCount > 1 else { return }
+                removeIndex = index
+            }.disabled((viewer.document?.pageCount ?? 0) <= 1)
+        }
+        .confirmationDialog("Remove page \((removeIndex ?? 0) + 1) from this copy?",
+                            isPresented: Binding(get: { removeIndex != nil }, set: { if !$0 { removeIndex = nil } }),
+                            titleVisibility: .visible) {
+            if let index = removeIndex {
+                Button("Remove page", role: .destructive) { remove(at: index) }
+            }
+        }
+    }
+
+    private func editablePage() -> (PDFDocument, PDFPage, Int)? {
+        typing = nil
+        guard let doc = viewer.document, doc.allowsDocumentAssembly, doc.allowsDocumentChanges else {
+            status = "This PDF does not allow page changes and assembly."
+            return nil
+        }
+        guard let current = viewer.currentPage, doc.index(for: current) < doc.pageCount else {
+            status = "Scroll to a page first."
+            return nil
+        }
+        return (doc, current, doc.index(for: current))
+    }
+
+    private func preparePageEdit() {
+        viewer.clearSelection()
+        lastMatch = nil
+        placing = false
+        typing = nil
+    }
+
+    private func refresh(_ doc: PDFDocument, at target: PDFPage, message: String) {
+        viewer.document = nil
+        viewer.document = doc
+        viewer.autoScales = true
+        viewer.go(to: target)
+        page = String(doc.index(for: target) + 1)
+        status = "\(message) Page \(page) of \(doc.pageCount)."
+    }
+
+    private func rotate(_ delta: Int) {
+        guard let (doc, current, _) = editablePage() else { return }
+        preparePageEdit()
+        edits.append(.rotation(current, current.rotation))
+        current.rotation = (current.rotation + delta + 360) % 360
+        refresh(doc, at: current, message: "Rotated.")
+    }
+
+    private func move(offset: Int?) {
+        guard let (doc, current, index) = editablePage() else { return }
+        guard let number = offset.map({ index + 1 + $0 }) ?? Int(page),
+              (1...doc.pageCount).contains(number), number != index + 1 else {
+            status = "Choose a different position from 1 to \(doc.pageCount)."
+            return
+        }
+        preparePageEdit()
+        edits.append(.moved(current, index))
+        doc.removePage(at: index)
+        doc.insert(current, at: number - 1)
+        refresh(doc, at: current, message: "Moved.")
+    }
+
+    private func remove(at index: Int) {
+        guard let (doc, current, active) = editablePage(), index == active, doc.pageCount > 1,
+              let next = doc.page(at: index + 1 < doc.pageCount ? index + 1 : index - 1) else { return }
+        preparePageEdit()
+        edits.append(.removed(current, index))
+        doc.removePage(at: index)
+        refresh(doc, at: next, message: "Removed page \(index + 1).")
+    }
+
+    private func placeText(_ point: CGPoint) {
+        let text = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text.count <= 1000 else {
+            status = "Enter 1–1,000 characters for the overlay."
+            return
+        }
+        let location = CGPoint(x: point.x + viewer.bounds.minX, y: point.y + viewer.bounds.minY)
+        guard viewer.document?.allowsCommenting == true,
+              let target = viewer.page(for: location, nearest: false) else {
+            status = "Choose a point inside a page."
+            return
+        }
+        let center = viewer.convert(location, to: target)
+        let area = target.bounds(for: .cropBox).insetBy(dx: 4, dy: 4)
+        let font = UIFont.systemFont(ofSize: fontSize)
+        let width = min(320, area.width)
+        guard width > 32 else { status = "Page too narrow for text."; return }
+        let measured = (text as NSString).boundingRect(
+            with: CGSize(width: width - 16, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil)
+        let height = ceil(measured.height) + 14
+        guard height <= area.height else { status = "Use shorter text or a smaller size."; return }
+        let box = CGRect(x: max(area.minX, min(center.x - width / 2, area.maxX - width)),
+                         y: max(area.minY, min(center.y - height / 2, area.maxY - height)),
+                         width: width, height: height)
+        let label = PDFAnnotation(bounds: box, forType: .freeText, withProperties: nil)
+        label.font = font
+        label.fontColor = .black
+        label.alignment = .center
+        label.color = .clear
+        label.contents = text
+        label.shouldPrint = true
+        target.addAnnotation(label)
+        edits.append(.markup([label]))
+        note = ""
+        typing = nil
+        placing = false
+        status = "Text added. Undo to place it again."
+    }
+
+    private func canRewrite(_ doc:PDFDocument, _ page:PDFPage) -> Bool {
+        !doc.isEncrypted && doc.allowsCopying && doc.allowsDocumentAssembly &&
+        doc.allowsDocumentChanges && doc.allowsPrinting && doc.allowsFormFieldEntry &&
+        !page.annotations.contains(where:{ $0.type == PDFAnnotationSubtype.widget.rawValue })
+    }
+
+    private func beginRewrite() {
+        guard let (doc,current,_) = editablePage() else { return }
+        guard canRewrite(doc,current) else {
+            status = "Choose a page without form fields in an unrestricted, unencrypted PDF."; return
+        }
+        guard let source = current.string, !source.isEmpty, source.utf8.count <= 120_000 else {
+            status = "Choose a page with selectable text up to 120 KB."; return
+        }
+        editingPage = current
+    }
+
+    private func updateAnnotation(_ mark:PDFAnnotation) {
+        guard viewer.document?.allowsCommenting == true, mark.page === viewer.currentPage else { return }
+        guard !note.isEmpty, note.count <= 1000 else { status = "Enter new text in the comment field."; return }
+        edits.append(.changedText(mark,mark.contents))
+        mark.contents = note
+        note = ""
+        viewer.setNeedsDisplay()
+        status = "Annotation updated."
+    }
+
     private func undo() {
-        guard let group = edits.popLast() else { return }
-        for mark in group { mark.page?.removeAnnotation(mark) }
-        status = "Last markup removed."
+        guard let doc = viewer.document, let edit = edits.last else { return }
+        preparePageEdit()
+        switch edit {
+        case .rewritten(let old,let new):
+            let index = doc.index(for:new)
+            guard index < doc.pageCount else { status = "Page unavailable."; return }
+            doc.removePage(at:index)
+            doc.insert(old,at:index)
+            refresh(doc,at:old,message:"Original page restored.")
+        case .changedText(let mark,let old):
+            mark.contents = old
+            viewer.setNeedsDisplay()
+            status = "Annotation restored."
+        case .markup(let marks):
+            let target = marks.first?.page
+            for mark in marks { mark.page?.removeAnnotation(mark) }
+            if let target { viewer.go(to: target) }
+            if note.isEmpty, marks.count == 1, marks.first?.type == PDFAnnotationSubtype.freeText.rawValue {
+                note = marks.first?.contents ?? ""
+            }
+            status = "Last markup removed."
+        case .rotation(let target, let angle):
+            target.rotation = angle
+            refresh(doc, at: target, message: "Rotation undone.")
+        case .moved(let target, let index):
+            let current = doc.index(for: target)
+            guard current < doc.pageCount, index < doc.pageCount else { status = "Unable to restore page order."; return }
+            doc.removePage(at: current)
+            doc.insert(target, at: index)
+            refresh(doc, at: target, message: "Move undone.")
+        case .removed(let target, let index):
+            doc.insert(target, at: index)
+            refresh(doc, at: target, message: "Page restored.")
+        }
+        edits.removeLast()
     }
 
     private func save() {
         guard note.isEmpty else { status = "Add or clear the pending note before export."; return }
-        guard let original = viewer.document, let data = original.dataRepresentation(),
-              let copy = PDFDocument(data: data), copy.pageCount == original.pageCount else {
+        guard let original = viewer.document, !original.isLocked, original.allowsCommenting,
+              let data = original.dataRepresentation(), !data.isEmpty,
+              let copy = PDFDocument(data: data), !copy.isLocked, copy.pageCount == original.pageCount,
+              !original.isEncrypted || copy.isEncrypted,
+              original.allowsCopying || !copy.allowsCopying,
+              original.allowsPrinting || !copy.allowsPrinting,
+              original.allowsDocumentAssembly || !copy.allowsDocumentAssembly,
+              original.allowsDocumentChanges || !copy.allowsDocumentChanges,
+              original.allowsFormFieldEntry || !copy.allowsFormFieldEntry else {
             status = "Could not verify the PDF copy."
             return
         }
         for index in 0..<original.pageCount {
             guard let sourcePage = original.page(at: index), let outputPage = copy.page(at: index),
-                  sourcePage.annotations.count == outputPage.annotations.count else {
-                status = "Page or annotation count changed during export."
+                  (sourcePage.rotation + 360) % 360 == (outputPage.rotation + 360) % 360,
+                  sourcePage.annotations.count == outputPage.annotations.count,
+                  sourcePage.annotations.compactMap({ $0.type }).sorted() == outputPage.annotations.compactMap({ $0.type }).sorted(),
+                  sourcePage.annotations.compactMap({ $0.contents }).sorted() == outputPage.annotations.compactMap({ $0.contents }).sorted() else {
+                status = "Page rotation or annotation data changed during export."
                 return
             }
         }

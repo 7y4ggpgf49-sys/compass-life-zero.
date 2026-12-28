@@ -68,3 +68,31 @@ precondition(rules.waiting(now:saturday,last:previousRun,priorRun:prerequisiteRu
 rules.spacing = 0
 let invalidPolicy = try JSONEncoder().encode(rules)
 precondition((try? RoutinePolicy.read(invalidPolicy)) == nil)
+rules.spacing = 15
+rules.trigger = .expenses
+rules.threshold = 25
+let activityRule = try RoutinePolicy.read(JSONEncoder().encode(rules))
+precondition(activityRule == rules)
+precondition(!RoutineEvent.expenses.reached(2499, threshold:25))
+precondition(RoutineEvent.expenses.reached(2500, threshold:25))
+precondition(RoutineEvent.done.reached(2, threshold:2))
+rules.threshold = 0
+precondition((try? RoutinePolicy.read(JSONEncoder().encode(rules))) == nil)
+
+func spokenBatch(_ input: String) -> [SpokenAction]? {
+    VoiceJournal.batch(input, now: saturday, calendar: calendar)
+}
+precondition(spokenBatch("Friday, run actions log 12 ounces of water, then check in for habit Walk and then add a task to buy milk tomorrow at 5 PM.") == [
+    .record("Water (oz)", 12, ""), .checkIn("Walk"), .task("buy milk", tomorrowFive)
+])
+precondition(spokenBatch("Add task Review then prioritize task Review") == [.task("Review", saturday.addingTimeInterval(3600)), .prioritize("Review")])
+precondition(spokenBatch("Run actions complete goal Read; move task buy milk to tomorrow at 5 PM") == [.finishGoal("Read"), .move("buy milk", tomorrowFive)])
+precondition(spokenBatch("Run actions log 8 oz water then confirm") == [])
+precondition(spokenBatch("Run actions add task Laundry then schedule dentist tomorrow at 5 PM") == [])
+precondition(spokenBatch("Run actions complete task Laundry then remind me to call in 30 minutes") == [])
+precondition(spokenBatch("Run actions log 8 oz water then log 8 oz water") == [])
+precondition(spokenBatch("Run actions log 8 oz water then send mail") == [])
+precondition(spokenBatch("Run actions add task a; add task b; add task c; add task d; add task e; add task f") == [])
+precondition(spokenBatch("Explain what happens then") == nil)
+precondition(spokenBatch("Add task Review") == nil)
+print("Passed mixed Friday command parsing and rejection checks")

@@ -7,6 +7,8 @@ import Vision
 import UIKit
 
 @Model final class DailyRecord {
+    var draftSyncID: UUID?
+    var logSyncID: UUID?
     var documentTags: [String]?
     var sourceID: String?
     var created: Date

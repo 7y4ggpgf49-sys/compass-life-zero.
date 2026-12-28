@@ -35,7 +35,7 @@ struct RootView: View {
         .environmentObject(voice)
         .environmentObject(watch)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { lock() }
+            if phase == .background { RoutineRefresh.schedule(); lock() }
         }
     }
 
@@ -132,6 +132,7 @@ private struct NativeCompassTabView: View {
 
 private struct HomeScreen: View {
     @Binding var tab: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("home.focus") private var focus = true
     @AppStorage("home.direction") private var direction = true
     @AppStorage("home.totals") private var totals = true
@@ -149,7 +150,7 @@ private struct HomeScreen: View {
                     VStack(alignment: .leading, spacing: 7) {
                         Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
                             .font(.caption.weight(.medium)).tracking(2).foregroundStyle(CompassStyle.gold)
-                        Text(greeting).font(.system(size: 34, weight: .semibold, design: .rounded))
+                        Text(greeting).font(.largeTitle.weight(.semibold)).fontDesign(.rounded)
                         NavigationLink { ProfileInterview() } label: {
                             Text(profile.first(where: { $0.title == ProfileInterview.name })?.content ?? "Personalize your day")
                                 .lineLimit(2)
@@ -179,7 +180,13 @@ private struct HomeScreen: View {
                         }
                     }
                     if totals {
-                        HStack(spacing:12) {
+                        NavigationLink { TrendsDashboard() } label: {
+                            Label("Explore daily trends", systemImage:"chart.xyaxis.line").font(.headline)
+                                .frame(maxWidth:.infinity, alignment:.leading).padding(14)
+                                .background(Atlas.gold.opacity(0.12), in:RoundedRectangle(cornerRadius:16))
+                        }.tint(Atlas.gold)
+                        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:12)) : AnyLayout(HStackLayout(spacing:12))
+                        layout {
                             NavigationLink { TasksScreen() } label: { MetricCard(title:"TO DO",value:String(openTasks.count),symbol:"checkmark.circle") }
                             NavigationLink { GoalsScreen() } label: { MetricCard(title:"GOALS",value:String(goals.filter { !$0.isComplete }.count),symbol:"scope") }
                         }.buttonStyle(.plain)

@@ -23,6 +23,14 @@ struct LocalSnapshot: Codable {
         let amount: Int
         let sourceID: String?
         let tags: [String]?
+        var draftSyncID: UUID?
+        var logSyncID: UUID?
+        var legacyEntry: Entry {
+            var copy = self
+            copy.draftSyncID = nil
+            copy.logSyncID = nil
+            return copy
+        }
         init(_ row: DailyRecord) {
             created = row.created
             category = row.category
@@ -30,6 +38,8 @@ struct LocalSnapshot: Codable {
             amount = row.amount
             sourceID = row.sourceID
             tags = row.documentTags
+            draftSyncID = row.draftSyncID
+            logSyncID = row.logSyncID
         }
     }
     let vault: NativeVaultSnapshot
@@ -84,8 +94,10 @@ struct LocalSnapshot: Codable {
         var goals = Set(try db.fetch(FetchDescriptor<CompassGoal>()).map(\.id))
         var memories = Set(try db.fetch(FetchDescriptor<CompassMemory>()).map(\.id))
         let rows = try db.fetch(FetchDescriptor<DailyRecord>())
-        var history = Dictionary(grouping: rows, by: Entry.init).mapValues { $0.count }
+        var history = Dictionary(grouping: rows, by: { Entry($0).legacyEntry }).mapValues { $0.count }
         let existingSources = Set(rows.compactMap(\.sourceID))
+        var restoredLogs = Set(rows.compactMap(\.logSyncID))
+        var restoredDrafts = Set(rows.compactMap(\.draftSyncID))
         var count = 0
         for t in vault.tasks where tasks.insert(t.id).inserted {
             db.insert(CompassTask(id:t.id,title:t.title,dueDate:t.dueDate,isComplete:t.isComplete,createdAt:t.createdAt,updatedAt:t.updatedAt))
@@ -102,9 +114,15 @@ struct LocalSnapshot: Codable {
             count += 1
         }
         for r in entries {
-            if history[r, default: 0] > 0 { history[r, default: 0] -= 1; continue }
+            if r.draftSyncID == nil, r.logSyncID == nil, history[r, default: 0] > 0 { history[r, default: 0] -= 1; continue }
             if let key = r.sourceID, existingSources.contains(key) { continue }
+            if r.category == "Draft", let id = r.draftSyncID, !restoredDrafts.insert(id).inserted { continue }
             let row = DailyRecord(r.category,r.note,r.amount)
+            if let id = r.logSyncID, VaultLogGroup.group(for:r.category,sourceID:r.sourceID) != nil {
+                guard restoredLogs.insert(id).inserted else { continue }
+                row.logSyncID = id
+            }
+            if r.category == "Draft" { row.draftSyncID = r.draftSyncID }
             row.created = r.created
             row.documentTags = r.tags
             if row.category == "Specialist schedule", [0,1,7].contains(row.amount) { row.amount = -1 - row.amount }
