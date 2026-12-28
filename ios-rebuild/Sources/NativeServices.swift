@@ -158,7 +158,7 @@ struct CompassCreditResponse: Decodable {
 }
 
 // Retain POST bodies and bearer credentials at the configured origin only.
-private final class BackendRedirectPolicy: NSObject, URLSessionTaskDelegate {
+final class BackendRedirectPolicy: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest,

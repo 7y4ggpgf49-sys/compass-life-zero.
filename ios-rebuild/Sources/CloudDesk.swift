@@ -1,0 +1,371 @@
+import SwiftUI
+import SwiftData
+
+private struct CloudFailure: LocalizedError {
+    let errorDescription: String?
+    init(_ text:String) { errorDescription = text }
+}
+
+@MainActor
+private final class CloudAccount: ObservableObject {
+    struct Job: Decodable, Identifiable {
+        let id: UUID
+        let kind, run_at, status: String
+        let repeat_minutes, priority: Int
+        let zone: String?
+    }
+    struct Delivery: Decodable, Identifiable {
+        let job_id: UUID
+        let kind, created_at: String
+        let read_at: String?
+        var id: UUID { job_id }
+    }
+    struct Slot: Decodable {
+        let slot: Int
+        let revision: UUID
+        let ciphertext: String?
+    }
+    private struct Login: Decodable {
+        struct User: Decodable { let id: UUID }
+        let user: User?
+        let access_token: String?
+    }
+    private var token = ""
+    private var epoch = UUID()
+    @Published private(set) var user: UUID?
+    @Published var jobs = [Job]()
+    @Published var inbox = [Delivery]()
+    @Published var slots: [Slot]?
+    @Published var status = ""
+    @Published var busy = false
+    @Published var automatic = false
+    @Published var delivery = false
+    @Published var slot = 1
+    @Published var checked = ""
+    private let session = URLSession(configuration:.ephemeral,delegate:BackendRedirectPolicy(),delegateQueue:nil)
+    private let root = "https://pnpmgmmblohrsxgpkazn.supabase.co"
+    private let publishable = "sb_publishable_JFLOJw8hdMEuIMGS16M5uA_dNyzfuN_"
+    private let table = "/rest/v1/compass_native_slots"
+    var current: Slot? { slots?.first { $0.slot == slot } }
+
+    func lock() {
+        epoch = UUID(); token = ""; user = nil
+        automatic = false; delivery = false; busy = false
+        slots = nil; checked = ""; jobs = []; inbox = []; status = ""
+    }
+    func run(_ operation:@escaping @MainActor () async throws -> String) {
+        guard !busy else { return }
+        let id = epoch
+        busy = true
+        status = "Working…"
+        Task {
+            guard epoch == id else { return }
+            defer { if epoch == id { busy = false } }
+            do {
+                let result = try await operation()
+                if id == epoch { status = result }
+            } catch {
+                if id == epoch { automatic = false; delivery = false; status = error.localizedDescription }
+            }
+        }
+    }
+
+    @discardableResult
+    private func request(_ path:String,_ method:String = "GET",_ body:[String:Any]? = nil,login:Bool = false) async throws -> Data {
+        let id = epoch
+        guard let url = URL(string:root + path), login || user != nil else { throw CloudFailure("Sign in again.") }
+        var r = URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:30)
+        r.httpMethod = method
+        r.setValue(publishable,forHTTPHeaderField:"apikey")
+        if !login {
+            r.setValue("Bearer " + token,forHTTPHeaderField:"Authorization")
+            r.setValue("return=representation",forHTTPHeaderField:"Prefer")
+        }
+        if let body {
+            r.setValue("application/json",forHTTPHeaderField:"Content-Type")
+            r.httpBody = try JSONSerialization.data(withJSONObject:body)
+        }
+        let (data,response) = try await session.data(for:r)
+        guard epoch == id else { throw CancellationError() }
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        guard (200...299).contains(http.statusCode) else {
+            throw CloudFailure("Cloud request failed (\(http.statusCode)). Check sign-in and server setup. Refresh before retrying changes.")
+        }
+        return data
+    }
+
+    func signIn(_ email:String,_ password:String,signup:Bool) async throws -> String {
+        let data = try await request(signup ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password","POST",["email":email,"password":password],login:true)
+        let login = try JSONDecoder().decode(Login.self,from:data)
+        guard let access = login.access_token, let account = login.user else { return "Check your email for confirmation, then sign in." }
+        token = access; user = account.id
+        return "Signed in for this screen."
+    }
+    func logout() async throws -> String {
+        defer { lock() }
+        do { try await request("/auth/v1/logout?scope=local","POST") }
+        catch { throw error }
+        return "Signed out."
+    }
+    func review() async throws -> String {
+        let data = try await request(table + "?select=slot,revision&order=slot.asc")
+        slots = try JSONDecoder().decode([Slot].self,from:data)
+        return "Reviewed \(slots?.count ?? 0) of 3 recovery slots."
+    }
+    func read() async throws -> LocalSnapshot {
+        guard let current else { throw CloudFailure("Review a saved slot first.") }
+        let bytes = try await request(table + "?slot=eq.\(slot)&revision=eq.\(current.revision)&select=slot,revision,ciphertext")
+        guard let row = try JSONDecoder().decode([Slot].self,from:bytes).first, let cipher = row.ciphertext,
+              let sealed = Data(base64Encoded:cipher) else { throw CloudFailure("Remote copy changed. Review slots again.") }
+        return try LocalSnapshot.open(sealed)
+    }
+    func upload(_ db:ModelContext) async throws -> String {
+        guard let user, slots != nil else { throw CloudFailure("Review the remote slots first.") }
+        let previous = current
+        if previous != nil { _ = try await read() }
+        let cipher = try LocalSnapshot.export(db).base64EncodedString()
+        guard cipher.count <= 8000000 else { throw CloudFailure("Backup exceeds 6 MB. Use offline recovery.") }
+        let revision = UUID()
+        var body:[String:Any] = ["ciphertext":cipher,"revision":revision.uuidString]
+        let data: Data
+        if let previous {
+            data = try await request(table+"?slot=eq.\(slot)&revision=eq.\(previous.revision)&select=slot,revision","PATCH",body)
+        } else {
+            body["slot"] = slot; body["user_id"] = user.uuidString
+            data = try await request(table+"?select=slot,revision","POST",body)
+        }
+        guard try JSONDecoder().decode([Slot].self,from:data).first?.revision == revision else {
+            throw CloudFailure("The remote slot changed. Review it before retrying.")
+        }
+        slots?.removeAll { $0.slot == slot }
+        slots?.append(Slot(slot:slot,revision:revision,ciphertext:nil))
+        _ = try await read()
+        checked = Date.now.formatted()
+        return "Uploaded and verified slot \(slot)."
+    }
+    func remove() async throws -> String {
+        guard let current else { throw CloudFailure("Review slots first.") }
+        automatic = false
+        let result = try await request(table+"?slot=eq.\(slot)&revision=eq.\(current.revision)&select=slot,revision","DELETE")
+        guard try JSONDecoder().decode([Slot].self,from:result).first?.revision == current.revision else { throw CloudFailure("Copy changed. Review again.") }
+        checked = ""
+        return try await review()
+    }
+    func refresh() async throws -> String {
+        let data = try await request("/rest/v1/compass_jobs?select=id,kind,run_at,status,repeat_minutes,priority,zone&order=status.desc,run_at.asc&limit=100")
+        jobs = try JSONDecoder().decode([Job].self,from:data)
+        let mail = try await request("/rest/v1/compass_inbox?select=job_id,kind,created_at,read_at&order=created_at.desc&limit=100")
+        inbox = try JSONDecoder().decode([Delivery].self,from:mail)
+        return "\(jobs.count) jobs • \(inbox.filter{$0.read_at == nil}.count) unread"
+    }
+    func acknowledge(_ item:Delivery) async throws -> String {
+        try await request("/rest/v1/compass_inbox?job_id=eq.\(item.id)&read_at=is.null","PATCH",["read_at":Date.now.ISO8601Format()])
+        return try await refresh()
+    }
+    func schedule(_ job:Job?,kind:String,time:Date,minutes:Int,priority:Int,remove:Bool) async throws -> String {
+        guard let user, remove || time > Date.now else { throw CloudFailure("Choose a future time.") }
+        var body:[String:Any] = ["run_at":time.ISO8601Format(),"repeat_minutes":minutes,"priority":priority,"zone":NSNull()]
+        if minutes > 0 { body["zone"] = TimeZone.current.identifier }
+        let path = "/rest/v1/compass_jobs"
+        if let job {
+            func escaped(_ value:String) -> String { value.addingPercentEncoding(withAllowedCharacters:.alphanumerics) ?? "" }
+            let zone = job.zone.map { "eq." + escaped($0) } ?? "is.null"
+            let filter = "?id=eq.\(job.id)&status=eq.queued&run_at=eq.\(escaped(job.run_at))&priority=eq.\(job.priority)&repeat_minutes=eq.\(job.repeat_minutes)&zone=\(zone)"
+            let result = try await request(path+filter,remove ? "DELETE" : "PATCH",remove ? nil : body)
+            guard let rows = try JSONSerialization.jsonObject(with:result) as? [[String:Any]], !rows.isEmpty else { throw CloudFailure("Schedule changed. Refresh first.") }
+        } else {
+            body["user_id"] = user.uuidString; body["kind"] = kind
+            try await request(path,"POST",body)
+        }
+        return try await refresh()
+    }
+}
+
+struct CloudDesk: View {
+    @StateObject private var cloud = CloudAccount()
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.modelContext) private var db
+    @EnvironmentObject private var voice: CompassVoice
+    @State private var email = ""
+    @State private var password = ""
+    @State private var action = ""
+    @State private var selected: CloudAccount.Job?
+    @State private var kind = "briefing"
+    @State private var priority = 1
+    @State private var minutes = 0
+    @State private var when = Date().addingTimeInterval(3600)
+    @State private var verifyDaily = false
+    @State private var lastCheck: Date?
+    @State private var preview: LocalSnapshot?
+    @Query(sort:\CompassTask.dueDate) private var tasks: [CompassTask]
+    @Query private var goals: [CompassGoal]
+    private func report(_ kind:String) -> String {
+        let due = tasks.filter { !$0.isComplete && $0.dueDate < Calendar.current.startOfDay(for:Date.now).addingTimeInterval(86400) }
+        if kind == "review" { return "Open goals\n" + goals.filter { !$0.isComplete }.prefix(10).map(\.title).joined(separator:"\n") }
+        let titles = due.prefix(10).map(\.title).joined(separator:"\n")
+        return (kind == "briefing" ? "\(goals.filter{!$0.isComplete}.count) open goals. " : "") + "\(due.count) tasks due through today.\n" + titles
+    }
+    var body: some View {
+        Form {
+            Text(cloud.status).accessibilityLabel("Cloud status " + cloud.status)
+            if cloud.user == nil { login } else {
+                Section("Signed in • " + email) {
+                    Button("Sign out") { cloud.run { try await cloud.logout() } }
+                    Button("Lock this session") { lock() }
+                    Button("Run diagnostics") {
+                        cloud.run {
+                            let start = Date()
+                            let summary = try await cloud.refresh()
+                            let result = try await cloud.review()
+                            return "\(summary). \(result) Queue, inbox and recovery reachable in \(Int(-start.timeIntervalSinceNow*1000)) ms."
+                        }
+                    }
+                }
+                backup
+                schedules
+                inbox
+            }
+        }.disabled(cloud.busy).navigationTitle("Compass Cloud")
+        .confirmationDialog(action,isPresented:Binding(get:{!action.isEmpty},set:{if !$0 {action = ""}}),titleVisibility:.visible) {
+            Button("Confirm",role:action.hasPrefix("Delete") || action.hasPrefix("Cancel") ? .destructive : nil) { perform(action) }
+        }.onDisappear { lock() }
+        .onChange(of:phase) { _,value in if value == .background { lock() } }
+        .onChange(of:cloud.user) { _,value in if value == nil { reset() } }
+        .task {
+            var ticks = 0
+            while !Task.isCancelled {
+                do { try await Task.sleep(for:.seconds(60)) } catch { return }
+                guard phase == .active, cloud.user != nil, !cloud.busy else { continue }
+                ticks += 1
+                let upload = cloud.automatic && ticks % 5 == 0
+                let check = verifyDaily && !(lastCheck.map { Calendar.current.isDateInToday($0) } ?? false)
+                guard cloud.delivery || upload || check else { continue }
+                cloud.run {
+                    var results = [String]()
+                    if cloud.delivery { results.append(try await cloud.refresh()) }
+                    if upload { results.append(try await cloud.upload(db)) }
+                    if check { results.append(try await verify()) }
+                    return results.joined(separator:" • ")
+                }
+            }
+        }
+    }
+    private var login: some View {
+        Section("Compass Cloud account") {
+            Text("Uses the Compass Supabase project. Credentials are sent only to its sign-in service. The session locks when you leave this screen or background the app.")
+            TextField("Email",text:$email).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+            SecureField("Password",text:$password)
+            Button("Sign in") { authenticate(false) }
+            Button("Create account") { action = "Create a cloud account for \(email)?" }
+            NavigationLink("Manage native recovery key") { NativeVaultSettingsScreen() }
+        }
+    }
+    private func authenticate(_ create:Bool) {
+        let secret = password
+        password = ""
+        cloud.run { try await cloud.signIn(email,secret,signup:create) }
+    }
+    private func reset() {
+        password = ""; preview = nil; verifyDaily = false; lastCheck = nil
+        action = ""; selected = nil; cloud.slot = 1
+    }
+    private func lock() { if cloud.busy && voice.speaking { voice.stop() }; cloud.lock(); reset() }
+    private var backup: some View {
+        Section("Encrypted native recovery") {
+            Text("Includes tasks, goals, memories, daily records, documents and recovery extras. Keep your native recovery key separately. Browser snapshots and backend sync are independent.")
+            Button("Review revisions and slots") {
+                preview = nil; cloud.automatic = false; cloud.checked = ""
+                cloud.run { try await cloud.review() }
+            }
+            if cloud.slots != nil {
+                Picker("Slot",selection:$cloud.slot) {
+                    ForEach(1...3,id:\.self) { n in Text("Slot \(n)").tag(n) }
+                }.onChange(of:cloud.slot) { _,_ in
+                    preview = nil; cloud.automatic = false; cloud.checked = ""; lastCheck = nil; verifyDaily = false
+                }
+                Text(cloud.current?.revision.uuidString ?? "Empty")
+                Button("Upload encrypted snapshot") { action = "Upload all recovery records to slot \(cloud.slot), replacing any reviewed copy?" }
+                if cloud.current != nil {
+                    Button("Verify copy and preview restore") { cloud.run { try await verify() } }
+                    if !cloud.checked.isEmpty { Text("Verified " + cloud.checked) }
+                    if let preview {
+                        Text("\(preview.vault.tasks.count) tasks, \(preview.vault.goals.count) goals, \(preview.vault.memories.count) memories and \(preview.entries.count) entries, plus recovery extras.")
+                        Button("Restore missing records") { action = "Restore this verified copy locally with routines paused?" }
+                    }
+                    Toggle("Verify daily while open",isOn:$verifyDaily)
+                    if cloud.automatic { Button("Stop automatic uploads") { cloud.automatic = false } }
+                    else { Button("Enable automatic uploads") { action = "Automatically replace this slot every five minutes while this screen is active? Includes all recovery records." } }
+                    Button("Delete snapshot",role:.destructive) { action = "Delete the reviewed remote copy in slot \(cloud.slot)?" }
+                }
+            }
+        }
+    }
+    private func verify() async throws -> String {
+        preview = try await cloud.read()
+        lastCheck = .now; cloud.checked = Date.now.formatted()
+        return "Verified with the native recovery key."
+    }
+    private var schedules: some View {
+        Section("Cloud schedules") {
+            Button("Refresh queue and inbox") { cloud.run { try await cloud.refresh() } }
+            Picker("Report",selection:$kind) {
+                ForEach(["briefing","review","reminder"],id:\.self) { Text($0) }
+            }
+            DatePicker("Run at",selection:$when,in:Date.now...)
+            Picker("Repeat",selection:$minutes) {
+                Text("Once").tag(0); Text("Daily").tag(1440); Text("Weekly").tag(10080)
+            }
+            Picker("Priority",selection:$priority) {
+                Text("Low").tag(0); Text("Normal").tag(1); Text("High").tag(2)
+            }
+            Text("Only type, time, priority and recurrence go to the scheduler. Reports use local data when opened.")
+            Button("Schedule") { selected = nil; action = "Schedule \(kind) at \(when.formatted())?" }
+            ForEach(cloud.jobs) { job in
+                VStack(alignment:.leading) {
+                    Text(job.kind + " • " + job.status)
+                    Text(job.run_at).font(.caption)
+                    if job.status == "queued" {
+                        Button("Apply time, priority and repeat") { selected = job; action = "Move \(job.kind) to \(when.formatted()) with the selected repeat and priority?" }
+                        Button("Cancel schedule",role:.destructive) { selected = job; action = "Cancel \(job.kind) scheduled for \(job.run_at)?" }
+                    }
+                }.buttonStyle(.borderless)
+            }
+        }
+    }
+    private var inbox: some View {
+        Section("Private inbox") {
+            Toggle("Refresh every minute while open",isOn:$cloud.delivery)
+            if let latest = cloud.inbox.first {
+                Button("Read latest report aloud") {
+                    let text = report(latest.kind)
+                    cloud.run { try await voice.speak(text); return "Finished reading." }
+                }
+            }
+            ForEach(cloud.inbox) { item in
+                DisclosureGroup(item.kind + " • " + item.created_at) {
+                    Text(report(item.kind))
+                    if item.read_at == nil { Button("Mark read") { cloud.run { try await cloud.acknowledge(item) } } }
+                }
+            }
+        }
+    }
+    private func perform(_ label:String) {
+        switch label.split(separator:" ").first {
+        case "Create": authenticate(true)
+        case "Upload": preview = nil; cloud.run { try await cloud.upload(db) }
+        case "Automatically": preview = nil; cloud.automatic = true
+        case "Delete": preview = nil; verifyDaily = false; cloud.run { try await cloud.remove() }
+        case "Restore":
+            if let preview {
+                cloud.automatic = false
+                cloud.run {
+                    let added = try preview.restore(db.container,resume:false)
+                    return "Restored \(added) missing records."
+                }
+            }
+        case "Move","Cancel","Schedule":
+            cloud.run { try await cloud.schedule(selected,kind:kind,time:when,minutes:minutes,priority:priority,remove:label.hasPrefix("Cancel")) }
+        default: break
+        }
+    }
+}

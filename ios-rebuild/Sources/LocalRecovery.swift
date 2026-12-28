@@ -16,18 +16,20 @@ private struct RecoveryFile: FileDocument {
     }
 }
 
-private struct LocalSnapshot: Codable {
+struct LocalSnapshot: Codable {
     struct Entry: Codable, Hashable {
         let created: Date
         let category, note: String
         let amount: Int
         let sourceID: String?
+        let tags: [String]?
         init(_ row: DailyRecord) {
             created = row.created
             category = row.category
             note = row.note
             amount = row.amount
             sourceID = row.sourceID
+            tags = row.documentTags
         }
     }
     let vault: NativeVaultSnapshot
@@ -104,6 +106,7 @@ private struct LocalSnapshot: Codable {
             if let key = r.sourceID, existingSources.contains(key) { continue }
             let row = DailyRecord(r.category,r.note,r.amount)
             row.created = r.created
+            row.documentTags = r.tags
             row.sourceID = r.sourceID
             db.insert(row)
             count += 1

@@ -53,6 +53,7 @@ private struct WorkspaceEntry: Identifiable {
         result.append(WorkspaceEntry(id:44,title:"Related memories",icon:"brain.head.profile",group:"Research & AI",terms:"semantic search"))
         result.append(WorkspaceEntry(id:45,title:"Graphics",icon:"photo.artframe",group:"Utilities",terms:"studio vision photo png"))
         result.append(WorkspaceEntry(id:46,title:"Saved shortcuts",icon:"command",group:"Connect",terms:"apple siri run"))
+        result.append(WorkspaceEntry(id:47,title:"Compass Cloud",icon:"cloud",group:"Connect",terms:"account jobs schedule inbox backup"))
         return result
     }
     @ViewBuilder var screen: some View {
@@ -104,6 +105,7 @@ private struct WorkspaceEntry: Identifiable {
         case 44: LocalSemanticSearch()
         case 45: CreativeTools()
         case 46: SavedShortcuts()
+        case 47: CloudDesk()
         default: EmptyView()
         }
     }
