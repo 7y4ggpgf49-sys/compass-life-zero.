@@ -165,6 +165,7 @@ struct AssistantScreen: View {
             }
             .modifier(AssistantGoldField(level: voice.levels.last ?? 0, listening: voice.listening,
                                          speaking: voice.speaking, turn: lines.count))
+            .sensoryFeedback(.selection, trigger: lines.count)
             .navigationTitle("Friday")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)
@@ -952,3 +953,35 @@ struct NativeSettingsLinks: View {
     }
 }
 
+struct NativeDailyBriefingScreen: View {
+    @Query private var tasks: [CompassTask]
+    @Query private var goals: [CompassGoal]
+    private var today: [CompassTask] {
+        tasks.filter { Calendar.current.isDateInToday($0.dueDate) }
+    }
+    private var overdue: [CompassTask] {
+        tasks.filter { !$0.isComplete && $0.dueDate < Calendar.current.startOfDay(for: .now) }
+    }
+    private var pending: [CompassTask] {
+        today.filter { !$0.isComplete }.sorted { $0.dueDate < $1.dueDate }
+    }
+    var body: some View {
+        List {
+            Section("Daily progress") {
+                LabeledContent("Completed today’s scheduled tasks", value: "\(today.filter { $0.isComplete }.count)/\(today.count)")
+                LabeledContent("Overdue tasks", value: "\(overdue.count)")
+                LabeledContent("Completed goals", value: "\(goals.filter { $0.isComplete }.count)/\(goals.count)")
+            }
+            Section("Suggested priorities") {
+                if overdue.isEmpty && pending.isEmpty { Text("No overdue or pending tasks scheduled today.") }
+                ForEach(Array(overdue.sorted { $0.dueDate < $1.dueDate }.prefix(5))) { task in
+                    Label(task.title, systemImage: "exclamationmark.circle")
+                }
+                ForEach(Array(pending.prefix(5))) { task in
+                    LabeledContent(task.title) { Text(task.dueDate, style: .time) }
+                }
+            }
+        }
+        .navigationTitle("Daily briefing")
+    }
+}

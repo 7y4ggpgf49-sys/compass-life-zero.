@@ -21,6 +21,7 @@ struct PermissionDesk: View {
     var body: some View {
         Form {
             NavigationLink("Account security and privacy") { AccountSecurity() }
+            NavigationLink("Daily briefing") { NativeDailyBriefingScreen() }
             Section("Device permissions") {
                 LabeledContent("Microphone",value: microphone)
                 LabeledContent("Speech recognition",value: speech)
