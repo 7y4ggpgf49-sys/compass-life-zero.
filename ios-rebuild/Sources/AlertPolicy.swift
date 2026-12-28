@@ -59,7 +59,7 @@ struct AlertArchive:Codable {
     var history:[AlertReceipt] = []
     var approvals:[String] = []
     var prefs = AlertPreferences()
-    var ignored:[String:Date] = [:]
+    var scheduled:[AlertPlan] = []
     mutating func record(_ plan:AlertPlan, delivered:Date, action:String = "") {
         let key = plan.id + "/" + String(Int(delivered.timeIntervalSince1970))
         if let i = history.firstIndex(where:{ $0.id == key }) {
@@ -80,7 +80,31 @@ enum AlertPolicy {
         guard within else { return date }
         return calendar.nextDate(after:date,matching:DateComponents(hour:prefs.end/60,minute:prefs.end%60,second:0),matchingPolicy:.nextTime) ?? date
     }
-    static func plans(_ entries:[AlertPlan],archive:AlertArchive,now:Date,capacity:Int,calendar:Calendar = .current) -> [AlertPlan] {
+    // Retain a delayed boundary when its source rolls to tomorrow during quiet hours.
+    static func reconcileSources(_ fresh:[AlertPlan], archive:AlertArchive, now:Date, calendar:Calendar = .current) -> [AlertPlan] {
+        var entries = Dictionary(fresh.map { ($0.id,$0) },uniquingKeysWith:{ first,_ in first })
+        let quietEnd = adjusted(now,archive.prefs,calendar:calendar)
+        if quietEnd > now {
+            for previous in archive.scheduled where previous.date == quietEnd && previous.original == previous.id {
+                guard [.focus,.morning,.evening].contains(previous.kind) else { continue }
+                if entries[previous.id] == nil { entries[previous.id] = previous }
+            }
+        }
+        return Array(entries.values)
+    }
+
+    // Use a single system repeat when the next matching wall time equals the selected
+    // start. Future starts and quiet-hour shifts use dated requests until eligible.
+    static func systemRepeat(_ plan:AlertPlan,now:Date,calendar:Calendar = .current) -> DateComponents? {
+        guard plan.repeatRule != .once else { return nil }
+        let fields:Set<Calendar.Component> = plan.repeatRule == .daily ? [.hour,.minute,.second] : [.weekday,.hour,.minute,.second]
+        let match = calendar.dateComponents(fields,from:plan.date)
+        guard let next = calendar.nextDate(after:now,matching:match,matchingPolicy:.nextTime),
+              abs(next.timeIntervalSince(plan.date)) < 1 else { return nil }
+        return match
+    }
+
+    static func plans(_ entries:[AlertPlan],archive:AlertArchive,now:Date,capacity:Int,calendar:Calendar = .current,nativeRepeats:Bool = false) -> [AlertPlan] {
         guard capacity > 0 else { return [] }
         var result = [String:AlertPlan]()
         for entry in entries where archive.prefs.enabled.contains(entry.kind) {
@@ -93,7 +117,16 @@ enum AlertPolicy {
             for _ in 0..<(entry.repeatRule == .once ? 1 : min(68,capacity+4)) {
                 let due = adjusted(date,archive.prefs,calendar:calendar)
                 let key = entry.repeatRule == .once ? entry.id : entry.id + "." + String(Int(date.timeIntervalSince1970))
-                if due > now, archive.ignored[key] == nil {
+                if due > now {
+                    if nativeRepeats && !archive.prefs.quiet && entry.repeatRule != .once {
+                        var next = entry
+                        next.date = due
+                        next.original = entry.id
+                        if systemRepeat(next,now:now,calendar:calendar) != nil {
+                            result[entry.id] = next
+                            break
+                        }
+                    }
                     result[key] = AlertPlan(id:key,title:entry.title,date:due,kind:entry.kind,original:entry.original ?? entry.id)
                 }
                 guard entry.repeatRule != .once, let next = calendar.date(byAdding:.day,value:step,to:date) else { break }

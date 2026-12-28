@@ -46,10 +46,18 @@ private struct SourceTiming: Codable, Equatable {
         guard let end = cal.date(byAdding:.day,value:8,to:start) else { return [] }
         let days = (0...7).compactMap { cal.date(byAdding:.day,value:$0,to:start) }
         var output = [AlertPlan]()
-        let cutoff = now.addingTimeInterval(5)
+        var cutoff = now
+        let prefs = hub.archive.prefs
+        if AlertPolicy.adjusted(now,prefs) > now {
+            let match = DateComponents(hour:prefs.start/60,minute:prefs.start%60,second:0)
+            if let since = cal.nextDate(after:now.addingTimeInterval(1),matching:match,matchingPolicy:.nextTime,direction:.backward) {
+                cutoff = since.addingTimeInterval(-1)
+            }
+        }
         var ids = Set<String>()
         func add(_ id:String, _ title:String, _ date:Date, _ kind:AlertKind) {
             guard date > cutoff, date < end, ids.insert(id).inserted else { return }
+            if (kind == .task || kind == .calendar) && hub.archive.history.contains(where:{ $0.plan.id == id }) { return }
             output.append(AlertPlan(id:id,title:String(title.prefix(170)),date:date,kind:kind))
         }
         let kinds:[AlertKind] = [.task,.overdue,.bill,.calendar,.finance,.morning,.evening]
@@ -123,7 +131,7 @@ private struct SourceTiming: Codable, Equatable {
         // Authorization is only requested by the explicit action in the source panel.
         if hub.isEnabled(.calendar), EKEventStore.authorizationStatus(for:.event) == .fullAccess {
             let store = EKEventStore()
-            let predicate = store.predicateForEvents(withStart:now,end:end.addingTimeInterval(86400),calendars:nil)
+            let predicate = store.predicateForEvents(withStart:cutoff,end:end.addingTimeInterval(86400),calendars:nil)
             for event in store.events(matching:predicate) where event.status != .canceled && !event.isAllDay {
                 guard let date = event.startDate, date > cutoff else { continue }
                 let identity = event.calendarItemIdentifier + "." + String(date.timeIntervalSince1970.bitPattern)

@@ -30,6 +30,16 @@ import Foundation
         precondition(AlertPolicy.plans([daily,daily],archive:restored,now:at(10,14),capacity:1,calendar:cal).first?.date == at(11,12))
         precondition(AlertPolicy.plans([weekly],archive:restored,now:at(9,15),capacity:1,calendar:cal).first?.date == at(14,15))
         precondition(AlertPolicy.plans([weekly],archive:restored,now:at(9,15),capacity:0,calendar:cal).isEmpty)
+        let delayed = AlertPlan(id:"focus.1",title:"Round",date:at(7,12),kind:.focus,original:"focus.1")
+        restored.scheduled = [delayed]
+        precondition(AlertPolicy.reconcileSources([],archive:restored,now:at(7,11),calendar:cal) == [delayed])
+        precondition(AlertPolicy.reconcileSources([],archive:restored,now:at(7,13),calendar:cal).isEmpty)
+        restored.prefs.quiet = false
+        let native = AlertPolicy.plans([weekly,daily],archive:restored,now:at(7,10),capacity:64,calendar:cal,nativeRepeats:true)
+        precondition(native.count == 2 && native.first?.repeatRule == .daily && native.last?.repeatRule == .weekly)
+        var future = daily
+        future.date = at(10,11)
+        precondition(AlertPolicy.systemRepeat(future,now:at(7,10),calendar:cal) == nil)
         restored.prefs.enabled.remove(.reminder)
         precondition(AlertPolicy.plans(restored.reminders,archive:restored,now:at(7,9),capacity:64,calendar:cal).isEmpty)
         restored.record(daily,delivered:at(7,12))

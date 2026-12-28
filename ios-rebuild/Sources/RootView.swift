@@ -126,6 +126,9 @@ private struct NativeCompassTabView: View {
             SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
         }
         .tint(Atlas.gold)
+        .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { _ in
+            if phase == .active && alerts.background { Task { await alerts.refresh() } }
+        }
         .sheet(isPresented:$alerts.openDashboard) {
             NavigationStack {
                 NativeAlerts().toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { alerts.openDashboard = false } } }

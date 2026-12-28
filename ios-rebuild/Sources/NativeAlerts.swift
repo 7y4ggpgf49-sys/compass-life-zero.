@@ -233,7 +233,7 @@ struct AlertSchedule:View {
             }
             Section("Upcoming on this device") {
                 ForEach(hub.upcoming) { AlertRow(plan:$0) }
-                Text("Recurring reminders use a rolling schedule. iOS allows up to 64 pending notifications per app. Opening Compass refreshes the next dates.").font(.caption)
+                Text("Daily and weekly reminders use iOS repeats when possible. Later starts and quiet hours use a rolling schedule. iOS allows up to 64 pending notifications per app. Opening Compass refreshes the next dates.").font(.caption)
             }
         }.navigationTitle("Schedules")
     }

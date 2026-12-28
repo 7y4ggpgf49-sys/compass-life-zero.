@@ -164,6 +164,7 @@ import CoreLocation
             archive.places.removeAll { !$0.recurring && $0.registered && existing[Self.prefix+$0.id] == nil }
         }
         guard allowed else {
+            archive.scheduled = []
             upcoming = []
             for i in archive.places.indices { archive.places[i].registered = false }
             center.removePendingNotificationRequests(withIdentifiers:Array(existing.keys))
@@ -177,14 +178,20 @@ import CoreLocation
         let capacity = max(0,64-pending.count+owned.count)
         let regions = isEnabled(.location) ? Array(archive.places.prefix(capacity)) : []
         let slots = capacity - regions.count
-        let plans = AlertPolicy.plans(entries,archive:archive,now:now,capacity:slots+1)
+        let merged = AlertPolicy.reconcileSources(entries,archive:archive,now:now)
+        let plans = AlertPolicy.plans(merged,archive:archive,now:now,capacity:slots+1,nativeRepeats:true)
         let wanted = Array(plans.prefix(slots))
         deferred = plans.count > slots || (isEnabled(.location) && archive.places.count > regions.count)
         let targets = Set((wanted.map(\.id)+regions.map(\.id)).map { Self.prefix + $0 })
         center.removePendingNotificationRequests(withIdentifiers:existing.keys.filter { !targets.contains($0) })
         var accepted:[AlertPlan] = []
         for plan in wanted {
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval:max(1,plan.date.timeIntervalSinceNow),repeats:false)
+            let trigger:UNNotificationTrigger
+            if let match = AlertPolicy.systemRepeat(plan,now:now) {
+                trigger = UNCalendarNotificationTrigger(dateMatching:match,repeats:true)
+            } else {
+                trigger = UNTimeIntervalNotificationTrigger(timeInterval:max(1,plan.date.timeIntervalSinceNow),repeats:false)
+            }
             if await install(plan,trigger:trigger,prior:existing[Self.prefix+plan.id]) { accepted.append(plan) }
         }
         for row in regions {
@@ -196,6 +203,7 @@ import CoreLocation
             if await install(plan,trigger:trigger,prior:existing[Self.prefix+row.id]),
                let i = archive.places.firstIndex(where:{ $0.id == row.id }) { archive.places[i].registered = true }
         }
+        archive.scheduled = accepted
         upcoming = accepted
         persist()
     }
@@ -209,7 +217,7 @@ import CoreLocation
         let time = Int(plan.date.timeIntervalSince1970)
         let original = plan.original ?? plan.id
         content.userInfo = ["origin":original,"scheduled":time]
-        if let old = prior?.content, old.body == content.body, (old.sound == nil) == (content.sound == nil),
+        if let old = prior?.content, prior?.trigger?.repeats == trigger.repeats, old.body == content.body, (old.sound == nil) == (content.sound == nil),
            old.userInfo["scheduled"] as? Int == time,old.userInfo["origin"] as? String == original { return true }
         do {
             try await center.add(UNNotificationRequest(identifier:Self.prefix+plan.id,content:content,trigger:trigger))
@@ -221,7 +229,10 @@ import CoreLocation
         guard request.identifier.hasPrefix(Self.prefix), let kind = AlertKind(rawValue:content.threadIdentifier),
               let origin = content.userInfo["origin"] as? String else { return nil }
         let key = String(request.identifier.dropFirst(Self.prefix.count))
-        let title = upcoming.first { $0.id == key }?.title ?? archive.reminders.first { $0.id == origin }?.title ?? archive.places.first { $0.id == origin }?.title ?? content.body
+        let saved = archive.scheduled.first { $0.id == key }?.title
+        let custom = archive.reminders.first { $0.id == origin }?.title
+        let place = archive.places.first { $0.id == origin }?.title
+        let title = saved ?? custom ?? place ?? content.body
         return AlertPlan(id:key,title:title,date:notification.date,kind:kind,original:origin)
     }
     static func category(_ kind:AlertKind) -> String { "compass.local." + kind.rawValue }
