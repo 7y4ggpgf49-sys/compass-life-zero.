@@ -95,6 +95,26 @@ struct WorkspaceCard: View {
     let title: String
     let icon: String
     let index: Int
+    private func drawArcs(_ context: inout GraphicsContext, _ size: CGSize) {
+        let center = CGPoint(x:size.width * 0.91, y:size.height * 0.70)
+        let angle = Double(index) * 32
+        let baseRadius = CGFloat(index % 4) * 5 + 16
+        let gold = GraphicsContext.Shading.color(Atlas.gold.opacity(0.12))
+        for i in 0..<10 {
+            var path = Path()
+            let radius = baseRadius + CGFloat(i) * 7
+            path.addArc(center:center,radius:radius,startAngle:.degrees(angle),
+                        endAngle:.degrees(angle + 235),clockwise:false)
+            context.stroke(path,with:gold,lineWidth:0.65)
+        }
+    }
+
+    private var backdrop: some View {
+        Canvas { context, size in drawArcs(&context,size) }
+            .background(LinearGradient(colors:[Color(white:0.095),Color(white:0.035)],
+                                       startPoint:.topLeading,endPoint:.bottomTrailing))
+    }
+
     var body: some View {
         VStack(alignment:.leading,spacing:20) {
             HStack {
@@ -105,19 +125,9 @@ struct WorkspaceCard: View {
             Text(title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
         }
         .padding(15).frame(maxWidth:.infinity,minHeight:110,alignment:.leading)
-        .background {
-            Canvas { c,s in
-                for i in 0..<10 {
-                    let radius = CGFloat(i * 7 + index % 4 * 5 + 16)
-                    let mid = CGPoint(x:s.width * 0.91,y:s.height * 0.70)
-                    var p = Path()
-                    p.addArc(center:mid,radius:radius,startAngle:.degrees(Double(index * 32)),endAngle:.degrees(Double(index * 32 + 235)),clockwise:false)
-                    c.stroke(p,with:.color(Atlas.gold.opacity(0.12)),lineWidth:0.65)
-                }
-            }
-            .background(LinearGradient(colors:[Color(white:0.095),Color(white:0.035)],startPoint:.topLeading,endPoint:.bottomTrailing))
-        }.clipShape(RoundedRectangle(cornerRadius:19))
-        .overlay(RoundedRectangle(cornerRadius:19).stroke(.white.opacity(0.09)))
+        .background { backdrop }
+        .clipShape(RoundedRectangle(cornerRadius:19))
+        .overlay(RoundedRectangle(cornerRadius:19).stroke(Color.white.opacity(0.09)))
     }
 }
 
