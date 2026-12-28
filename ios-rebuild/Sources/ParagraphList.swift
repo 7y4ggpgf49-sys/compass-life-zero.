@@ -1,9 +1,12 @@
 import SwiftUI
+import UIKit
 
 struct ParagraphList: View {
     @Binding var paragraphs: [OfficeParagraph]
+    @Binding var layout: WordLayout
     var body: some View {
         List {
+            WordTools(paragraphs:$paragraphs,layout:$layout)
             ForEach(paragraphs.indices,id:\.self) { index in
                 let item = paragraphs[index]
                 NavigationLink {
@@ -14,10 +17,15 @@ struct ParagraphList: View {
                 } label: {
                     VStack(alignment:.leading) {
                         Text("Paragraph \(index+1) · \(item.alignment)").font(.caption)
-                        Text(item.text.isEmpty ? "Blank" : item.text).lineLimit(3)
+                        if let image = item.image, let preview = WordTools.thumbnail(image.bytes,edge:280) {
+                            Image(uiImage:UIImage(cgImage:preview)).resizable().scaledToFit().frame(maxHeight:100).accessibilityLabel(image.caption)
+                        }
+                        if let table = item.table { Text("Table • " + String(table.count) + " rows") }
+                        if !item.text.isEmpty || item.image == nil { Text(verbatim:item.text.isEmpty ? "Blank" : item.text).lineLimit(3) }
                     }
                 }
             }.onDelete { offsets in if offsets.count < paragraphs.count { paragraphs.remove(atOffsets:offsets) } }
+            .onMove { indices,target in paragraphs.move(fromOffsets:indices,toOffset:target) }
             Button("Add paragraph") { paragraphs.append(OfficeParagraph(runs:[OfficeRun()])) }.disabled(paragraphs.count >= 5000)
         }
     }
@@ -29,6 +37,9 @@ private struct EditParagraph: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         Form {
+            if draft.table != nil { WordTableEditor(draft:$draft) }
+            else {
+            WordParagraphSettings(draft:$draft)
             Picker("Alignment",selection:$draft.alignment) {
                 Text("Left").tag("left"); Text("Right").tag("right")
                 Text("Center").tag("center"); Text("Justified").tag("both")
@@ -38,7 +49,8 @@ private struct EditParagraph: View {
                 Section("Text segment \(i+1)") { RunControls(run:$draft.runs[i]) }
             }.onDelete { offsets in if offsets.count < draft.runs.count { draft.runs.remove(atOffsets:offsets) } }
             Button("Add text segment") { draft.runs.append(OfficeRun()) }
-        }.navigationTitle("Format paragraph")
+            }
+        }.navigationTitle(draft.table == nil ? "Format block" : "Edit table")
         .toolbar { Button("Save") { save(draft); dismiss() } }
     }
 }

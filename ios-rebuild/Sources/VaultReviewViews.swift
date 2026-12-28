@@ -9,6 +9,14 @@ struct VaultForegroundRetry: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .task(id: phase) {
+                guard phase == .active else { return }
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                    guard phase == .active else { return }
+                    CompassNativeVaultSync.shared.checkWhenDue(context: context, backend: backend)
+                }
+            }
             .onAppear { update(phase == .active) }
             .onChange(of: phase) { _, current in update(current == .active) }
             .onDisappear { update(false) }
@@ -20,6 +28,7 @@ struct VaultForegroundRetry: ViewModifier {
 
     @MainActor private func update(_ active: Bool) {
         CompassNativeVaultSync.shared.setForeground(active, context: context, backend: backend)
+        if active { CompassNativeVaultSync.shared.checkWhenDue(context: context, backend: backend) }
     }
 }
 
@@ -151,5 +160,52 @@ struct VaultCheckpoints: View {
         let parts = name.split(separator: "-")
         guard parts.count >= 2, let seconds = Double(parts[1]) else { return "View saved conflict" }
         return Date(timeIntervalSince1970: seconds).formatted(date: .abbreviated, time: .standard)
+    }
+}
+
+struct VaultSyncOptions: View {
+    @ObservedObject var sync: CompassNativeVaultSync
+    @EnvironmentObject private var backend: CompassBackend
+    @State private var drafts = false
+    @State private var minutes = 0
+    @State private var confirm = false
+    @State private var status = ""
+
+    var body: some View {
+        Section("Sync preferences") {
+            Text(backend.baseURL).font(.caption)
+            if let date = sync.lastSync {
+                Text("Last successful sync \(date.formatted())").font(.caption)
+            }
+            Picker("While unlocked", selection: $minutes) {
+                ForEach(VaultSyncPolicy.intervals, id: \.self) { value in
+                    Text(value == 0 ? "Manual" : "Every \(value) minutes").tag(value)
+                }
+            }
+            Toggle("Include Studio drafts and tags", isOn: $drafts)
+            Text("Includes all saved Draft records, even private notes. The encrypted vault has a 1.5 MB limit. Update your other devices before adding drafts. Older apps cannot open the expanded vault. Turning this off leaves existing cloud copies in place.")
+                .font(.footnote)
+            Button("Apply sync preferences") { confirm = true }
+                .disabled(minutes == sync.autoMinutes && drafts == sync.includeDrafts)
+            if !status.isEmpty { Text(status).font(.caption) }
+        }
+        .disabled(sync.syncing || sync.review != nil || !sync.hasRecoveryKey || !backend.isConfigured)
+        .onAppear { load() }
+        .onChange(of: sync.autoMinutes) { _,_ in load() }
+        .onChange(of: sync.includeDrafts) { _,_ in load() }
+        .onChange(of: backend.baseURL) { _,_ in load() }
+        .confirmationDialog("Apply these sync preferences?", isPresented: $confirm, titleVisibility: .visible) {
+            Button("Apply") {
+                do { try sync.configure(minutes:minutes,drafts:drafts,backend:backend); status = "" }
+                catch { status = error.localizedDescription }
+            }
+        } message: {
+            Text("Sync merges new records with \(backend.baseURL). Changes and deletions require review. Automatic checks only run while Compass is open and unlocked.")
+        }
+    }
+    private func load() {
+        confirm = false
+        minutes = sync.autoMinutes
+        drafts = sync.includeDrafts
     }
 }

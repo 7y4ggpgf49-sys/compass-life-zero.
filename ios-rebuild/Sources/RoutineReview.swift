@@ -25,7 +25,7 @@ struct RoutineReview: View {
     private var canGenerate: Bool {
         guard let policy, !routine.paused, routine.interval > 0, routine.steps.count == 1,
               routine.requiredLogCategory == nil, routine.requiredTaskID == nil else { return false }
-        return policy.allowedDays.count == 7 && policy.goal == nil && policy.after == nil &&
+        return policy.trigger == nil && policy.allowedDays.count == 7 && policy.goal == nil && policy.after == nil &&
             policy.habit == nil && policy.billWindow == nil && policy.eventName.isEmpty &&
             !policy.waitForPrevious && policy.sequential != true
     }

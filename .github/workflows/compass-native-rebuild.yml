@@ -46,6 +46,10 @@ jobs:
           "$RUNNER_TEMP/commands"
           swiftc Sources/VoiceEndpoint.swift Tests/VoiceEndpointTest.swift -o "$RUNNER_TEMP/voice-endpoint"
           "$RUNNER_TEMP/voice-endpoint"
+          swiftc -parse-as-library Sources/FridayPlanning.swift Tests/FridayPlanningTest.swift -o "$RUNNER_TEMP/friday-planning"
+          "$RUNNER_TEMP/friday-planning"
+          swiftc -parse-as-library Sources/VaultSyncPolicy.swift Tests/VaultSyncPolicyTest.swift -o "$RUNNER_TEMP/vault-policy"
+          "$RUNNER_TEMP/vault-policy"
           if grep -RE 'WKWebView|SFSafariViewController|import WebKit' Sources WatchSources WidgetSources; then exit 1; fi
   simulator:
     runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-26' }}

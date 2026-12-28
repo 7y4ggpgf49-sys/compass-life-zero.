@@ -30,3 +30,62 @@ struct ConversationArchive: View {
         }.navigationTitle("Saved chats").searchable(text: $search)
     }
 }
+
+// Saved transcripts may contain local-only commands. Show them as text and
+// require a separate review of the exact excerpt before any network request.
+struct ConversationRecall: View {
+    let attach: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Query(filter:#Predicate<DailyRecord> { $0.category == "Chat archive" },
+           sort:\DailyRecord.created,order:.reverse) private var chats:[DailyRecord]
+    @State private var query = ""
+    @State private var excerpt = ""
+    @State private var showReview = false
+    private var results: [DailyRecord] {
+        chats.filter { query.isEmpty || $0.note.localizedCaseInsensitiveContains(query) }
+    }
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Collect passages") {
+                    Text("Add passages from one or more chats, then edit the excerpt. Local commands, personal details and AI replies can all appear in saved chats.").font(.caption)
+                    if results.isEmpty { Text("No saved chats match.") }
+                    ForEach(results.prefix(40)) { chat in
+                        DisclosureGroup(chat.created.formatted() + " • " + String(chat.note.prefix(40))) {
+                            let passages = chat.note.components(separatedBy:"\n\n")
+                                .filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
+                            ForEach(Array(passages.suffix(25).enumerated()),id:\.offset) { _,text in
+                                VStack(alignment:.leading) {
+                                    Text(verbatim:text).lineLimit(5)
+                                    Button("Add passage") {
+                                        excerpt = FridayPlanning.clip(excerpt + (excerpt.isEmpty ? "" : "\n") + text,units:1000)
+                                    }.disabled(excerpt.utf16.count >= 1000)
+                                }.buttonStyle(.borderless)
+                            }
+                        }
+                    }
+                }
+            }.searchable(text:$query,prompt:"Search saved conversations")
+            .navigationTitle("Recall a chat")
+            .toolbar {
+                ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement:.confirmationAction) { Button("Review") { showReview = true }.disabled(excerpt.isEmpty) }
+            }
+            .sheet(isPresented:$showReview) {
+                NavigationStack {
+                    Form {
+                        Text("Sending your next AI chat will include this edited excerpt. It will be excluded from subsequent AI history, and the free backup route will be disabled for this request.")
+                        TextEditor(text:$excerpt).frame(minHeight:170)
+                        Text("\(excerpt.utf16.count) / 1,000 • Long passages were trimmed to fit.").font(.caption)
+                        Button("Attach to next AI chat") {
+                            showReview = false
+                            attach(excerpt)
+                        }.disabled(excerpt.utf16.count > 1000 || excerpt.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                        Button("Clear text") { excerpt = "" }
+                    }.navigationTitle("Review exact text")
+                    .toolbar { Button("Back") { showReview = false } }
+                }
+            }
+        }
+    }
+}

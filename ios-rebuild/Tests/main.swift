@@ -68,3 +68,13 @@ precondition(rules.waiting(now:saturday,last:previousRun,priorRun:prerequisiteRu
 rules.spacing = 0
 let invalidPolicy = try JSONEncoder().encode(rules)
 precondition((try? RoutinePolicy.read(invalidPolicy)) == nil)
+rules.spacing = 15
+rules.trigger = .expenses
+rules.threshold = 25
+let activityRule = try RoutinePolicy.read(JSONEncoder().encode(rules))
+precondition(activityRule == rules)
+precondition(!RoutineEvent.expenses.reached(2499, threshold:25))
+precondition(RoutineEvent.expenses.reached(2500, threshold:25))
+precondition(RoutineEvent.done.reached(2, threshold:2))
+rules.threshold = 0
+precondition((try? RoutinePolicy.read(JSONEncoder().encode(rules))) == nil)

@@ -186,6 +186,7 @@ final class CompassBackend: ObservableObject {
     private static let transport = URLSession(configuration: .ephemeral, delegate: BackendRedirectPolicy(), delegateQueue: nil)
 
     private func resetConnection() {
+        CompassNativeVaultSync.shared.resetConsent()
         connectionID = UUID()
         chatModels = []
         selectedModel = ""
@@ -871,9 +872,12 @@ struct NativeVaultSnapshot: Codable {
     var goals: [NativeGoalRecord]
     var memories: [NativeMemoryRecord]
     var removed: Set<String>? = nil
+    var drafts: [NativeDraftRecord]? = nil
 
     func items() throws -> [String: VaultItem] {
-        guard version == 1, tasks.count <= 50000, goals.count <= 50000, memories.count <= 50000 else {
+        // Older clients reject v2 and cannot accidentally discard encrypted drafts.
+        guard (version == 1 && drafts == nil) || (version == 2 && drafts != nil),
+              (drafts?.count ?? 0) <= 5000, tasks.count <= 50000, goals.count <= 50000, memories.count <= 50000 else {
             throw VaultProblem("Unsupported snapshot or record count.")
         }
         var result = [String: VaultItem]()
@@ -885,6 +889,10 @@ struct NativeVaultSnapshot: Codable {
         for task in tasks { try insert(.task(task)) }
         for goal in goals { try insert(.goal(goal)) }
         for memory in memories { try insert(.memory(memory)) }
+        for draft in drafts ?? [] {
+            try draft.validate()
+            try insert(.draft(draft))
+        }
         return result
     }
 }
@@ -932,8 +940,7 @@ final class CompassNativeVaultSync: ObservableObject {
         }
         guard !syncing else { throw VaultProblem("Wait for sync to finish before changing the key.") }
         try CompassKeychain.saveRecoveryKey(data.base64EncodedString(), replacing: hasRecoveryKey)
-        clearQueue()
-        review = nil
+        resetConsent()
         recoveryKeyForDisplay = nil
         message = "Recovery key saved securely."
     }
@@ -942,12 +949,83 @@ final class CompassNativeVaultSync: ObservableObject {
     @Published private(set) var review: VaultReview?
     @Published private(set) var queued = UserDefaults.standard.string(forKey: "compass.sync.queue") != nil
     @Published private(set) var retryEnabled = UserDefaults.standard.bool(forKey: "compass.sync.foregroundRetry")
+    @Published private(set) var autoMinutes = UserDefaults.standard.integer(forKey:"compass.sync.minutes")
+    @Published private(set) var includeDrafts = UserDefaults.standard.bool(forKey:"compass.sync.drafts")
+    @Published private(set) var lastSync = UserDefaults.standard.object(forKey:"compass.sync.last") as? Date
+    private var lastAttempt: Date?
     private var foreground = false
     private var operation: Task<Void, Never>?
     private var retryTimer: Task<Void, Never>?
     private var retryCount = 0
 
     func hideKey() { recoveryKeyForDisplay = nil }
+
+    func resetConsent() {
+        operation?.cancel()
+        clearQueue()
+        review = nil
+        includeDrafts = false
+        autoMinutes = 0
+        lastSync = nil
+        lastAttempt = nil
+        for name in ["minutes","drafts","binding","last"] {
+            UserDefaults.standard.removeObject(forKey:"compass.sync." + name)
+        }
+    }
+
+    func configure(minutes:Int, drafts:Bool, backend:CompassBackend) throws {
+        guard !syncing, review == nil, VaultSyncPolicy.intervals.contains(minutes) else {
+            throw VaultProblem("Finish the current sync review first.")
+        }
+        let binding = try disk(backend).binding
+        clearQueue()
+        lastAttempt = nil
+        autoMinutes = minutes
+        includeDrafts = drafts
+        UserDefaults.standard.set(binding,forKey:"compass.sync.binding")
+        UserDefaults.standard.set(minutes,forKey:"compass.sync.minutes")
+        UserDefaults.standard.set(drafts,forKey:"compass.sync.drafts")
+        message = minutes == 0 ? "Scheduled sync off." : "Scheduled while unlocked every \(minutes) minutes."
+    }
+
+    // Only runs in the unlocked, active scene. Automatic checks never replay
+    // deletion decisions, wake a locked app, or replace a pending review.
+    func checkWhenDue(context:ModelContext, backend:CompassBackend) {
+        guard foreground, !syncing, !queued, review == nil, autoMinutes > 0,
+              let current = try? disk(backend).binding else { return }
+        guard current == UserDefaults.standard.string(forKey:"compass.sync.binding") else {
+            resetConsent()
+            message = "Connection changed. Re-enable automatic sync to use this account."
+            return
+        }
+        guard VaultSyncPolicy.due(minutes:autoMinutes,lastSync:lastSync,lastAttempt:lastAttempt,now:.now) else { return }
+        lastAttempt = Date()
+        start(context:context,backend:backend)
+    }
+
+    func verifyCandidate(_ encoded:String, backend:CompassBackend) async throws -> String {
+        guard let bytes = Data(base64Encoded:encoded.trimmingCharacters(in:.whitespacesAndNewlines)),
+              bytes.count == 32 else { throw VaultProblem("Enter the 32-byte Base64 recovery key.") }
+        let remote: NativeVaultRemote = try await backend.post("/native-vault/read")
+        guard remote.revision > 0, let envelope = remote.envelope else {
+            throw VaultProblem("No current backend vault to verify against.")
+        }
+        let snapshot = try open(envelope, key:SymmetricKey(data:bytes))
+        let count = try snapshot.items().count
+        return "Key authenticated revision \(remote.revision) with \(count) records. No key was saved."
+    }
+
+    private func open(_ envelope:NativeVaultEnvelope, key:SymmetricKey) throws -> NativeVaultSnapshot {
+        guard envelope.version == 1, envelope.combined.utf8.count <= 2_000_000,
+              let combined = Data(base64Encoded: envelope.combined) else {
+            throw VaultProblem("Cloud snapshot format is invalid.")
+        }
+        let box = try AES.GCM.SealedBox(combined: combined)
+        let clear: Data
+        do { clear = try AES.GCM.open(box, using:key, authenticating:aad) }
+        catch { throw VaultProblem("Cloud authentication failed. Check the recovery key. No records changed.") }
+        return try JSONDecoder.compassVault.decode(NativeVaultSnapshot.self, from: clear)
+    }
 
     func setRetry(_ enabled: Bool) {
         retryEnabled = enabled
@@ -1015,6 +1093,11 @@ final class CompassNativeVaultSync: ObservableObject {
         guard !syncing, foreground else { return }
         let storage: VaultDisk
         do { storage = try disk(backend) } catch { message = error.localizedDescription; return }
+        if (includeDrafts || autoMinutes > 0) && storage.binding != UserDefaults.standard.string(forKey:"compass.sync.binding") {
+            resetConsent()
+            message = "The account or recovery key changed. Review sync settings before continuing."
+            return
+        }
         let approved = review
         if choices != nil && approved == nil { return }
         review = nil
@@ -1048,7 +1131,10 @@ final class CompassNativeVaultSync: ObservableObject {
                 let failure = error as NSError
                 let transient = failure.domain == NSURLErrorDomain ||
                     (failure.domain == "CompassBackend" && [408,429,500,502,503,504].contains(failure.code))
-                if !transient && !Task.isCancelled { self.clearQueue() }
+                if !transient && !Task.isCancelled {
+                    self.clearQueue()
+                    self.stopAutomatic()
+                }
                 if failure.domain == "CompassBackend" && failure.code == 409 {
                     self.message = "Cloud changed during sync. Local records were kept. Check again to review."
                 } else if Task.isCancelled {
@@ -1060,6 +1146,11 @@ final class CompassNativeVaultSync: ObservableObject {
         }
     }
 
+    private func stopAutomatic() {
+        autoMinutes = 0
+        UserDefaults.standard.removeObject(forKey:"compass.sync.minutes")
+    }
+
     private func check(_ storage: VaultDisk, _ backend: CompassBackend) throws {
         try Task.checkCancellation()
         guard foreground, try disk(backend).binding == storage.binding else {
@@ -1067,7 +1158,7 @@ final class CompassNativeVaultSync: ObservableObject {
         }
     }
 
-    private func localItems(_ context: ModelContext) throws -> [String: VaultItem] {
+    private func localItems(_ context: ModelContext, allocate: Bool = false) throws -> [String: VaultItem] {
         let tasks = try context.fetch(FetchDescriptor<CompassTask>()).map {
             NativeTaskRecord(id: $0.id, title: $0.title, dueDate: $0.dueDate, isComplete: $0.isComplete, createdAt: $0.createdAt, updatedAt: $0.updatedAt)
         }
@@ -1077,7 +1168,11 @@ final class CompassNativeVaultSync: ObservableObject {
         let memories = try context.fetch(FetchDescriptor<CompassMemory>()).map {
             NativeMemoryRecord(id: $0.id, title: $0.title, content: $0.content, createdAt: $0.createdAt, updatedAt: $0.updatedAt)
         }
-        let local = NativeVaultSnapshot(version: 1, exportedAt: .now, tasks: tasks, goals: goals, memories: memories)
+        var local = NativeVaultSnapshot(version: 1, exportedAt: .now, tasks: tasks, goals: goals, memories: memories)
+        if includeDrafts {
+            local.version = 2
+            local.drafts = try VaultDrafts.local(context,allocate:allocate)
+        }
         // Match v1's ISO-8601 second precision without modifying stored dates.
         let encoded = try JSONEncoder.compassVault.encode(local)
         return try JSONDecoder.compassVault.decode(NativeVaultSnapshot.self, from: encoded).items()
@@ -1090,25 +1185,24 @@ final class CompassNativeVaultSync: ObservableObject {
         var removed = Set<String>()
         guard remote.revision >= 0, remote.revision < Int.max,
               (remote.revision == 0) == (remote.envelope == nil) else { throw VaultProblem("Invalid cloud revision.") }
+        var preserved = [NativeDraftRecord]()
         if let envelope = remote.envelope {
-            guard envelope.version == 1, envelope.combined.utf8.count <= 2_000_000,
-                  let combined = Data(base64Encoded: envelope.combined) else {
-                throw VaultProblem("Cloud snapshot format is invalid.")
-            }
-            let box = try AES.GCM.SealedBox(combined: combined)
-            let clear: Data
-            do { clear = try AES.GCM.open(box, using: storage.key, authenticating: aad) }
-            catch { throw VaultProblem("Cloud authentication failed. Check the recovery key. No records changed.") }
-            let snapshot = try JSONDecoder.compassVault.decode(NativeVaultSnapshot.self, from: clear)
+            let snapshot = try open(envelope,key:storage.key)
             cloud = try snapshot.items()
             removed = snapshot.removed ?? []
-            guard removed.isDisjoint(with: cloud.keys) else { throw VaultProblem("Conflicting cloud deletion markers.") }
+            guard removed.isDisjoint(with:cloud.keys) else { throw VaultProblem("Conflicting cloud deletion markers.") }
+            if !includeDrafts {
+                preserved = snapshot.drafts ?? []
+                cloud = cloud.filter { !$0.key.hasPrefix("draft:") }
+            }
         }
-        let plan = try VaultReview(binding: storage.binding, revision: remote.revision, phone: localItems(context),
-                                   cloud: cloud, removed: removed, known: storage.known())
+        let plan = try VaultReview(binding: storage.binding, revision: remote.revision, phone: localItems(context,allocate:true),
+                                   cloud: cloud, removed: removed, known: storage.known(),
+                                   includesDrafts:includeDrafts,preservedDrafts:preserved)
         if !plan.conflicts.isEmpty {
+            stopAutomatic()
             review = plan
-            message = "Cloud revision \(plan.revision). Review \(plan.conflicts.count) differences before syncing."
+            message = "Cloud revision \(plan.revision). Review \(plan.conflicts.count) differences before syncing. Automatic checks paused."
             return
         }
         try await commit(plan, choices: [:], allowRemoval: false, storage: storage, context: context, backend: backend)
@@ -1117,19 +1211,26 @@ final class CompassNativeVaultSync: ObservableObject {
     private func commit(_ plan: VaultReview, choices: [String: VaultReview.Choice], allowRemoval: Bool,
                         storage: VaultDisk, context: ModelContext, backend: CompassBackend) async throws {
         try check(storage, backend)
-        guard plan.binding == storage.binding, try localItems(context) == plan.phone else {
+        guard plan.includesDrafts == includeDrafts, plan.binding == storage.binding, try localItems(context) == plan.phone else {
             throw VaultProblem("Local records or connection changed. Review fresh versions.")
         }
         let (items, removed) = try plan.resolve(choices, allowRemoval: allowRemoval)
         var snapshot = NativeVaultSnapshot(version: 1, exportedAt: .now, tasks: [], goals: [], memories: [])
         snapshot.removed = removed.isEmpty ? nil : removed
+        var drafts = plan.preservedDrafts
         for row in items.values {
             switch row {
             case .task(let task): snapshot.tasks.append(task)
             case .goal(let goal): snapshot.goals.append(goal)
             case .memory(let memory): snapshot.memories.append(memory)
+            case .draft(let draft): drafts.append(draft)
             }
         }
+        if !drafts.isEmpty || removed.contains(where: { $0.hasPrefix("draft:") }) {
+            snapshot.version = 2
+            snapshot.drafts = drafts
+        }
+        _ = try snapshot.items()
         var revision = plan.revision
         if !plan.conflicts.isEmpty {
             let checkpoint = VaultDisk.Checkpoint(date: .now, revision: revision, conflicts: plan.conflicts)
@@ -1161,7 +1262,14 @@ final class CompassNativeVaultSync: ObservableObject {
                 throw VaultProblem("Cloud revision \(revision). Local save failed. Sync again. " + error.localizedDescription)
             }
         }
-        try storage.save(Set(items.keys).union(removed), name: "baseline")
+        var known = Set(items.keys).union(removed)
+        if !includeDrafts {
+            let previous = try storage.known()
+            known.formUnion(previous.filter { $0.hasPrefix("draft:") })
+        }
+        try storage.save(known, name:"baseline")
+        lastSync = Date()
+        UserDefaults.standard.set(lastSync,forKey:"compass.sync.last")
         message = "Encrypted sync complete. Cloud revision \(revision)."
     }
 
@@ -1220,6 +1328,7 @@ final class CompassNativeVaultSync: ObservableObject {
                 context.insert(CompassMemory(id: record.id, title: record.title, content: record.content, createdAt: record.createdAt, updatedAt: record.updatedAt))
             }
         }
+        if includeDrafts { try VaultDrafts.apply(snapshot,context:context,unchanged:unchanged) }
         try VaultDisk.invalidateGrants(changedMemoryIDs)
         try context.save()
     }

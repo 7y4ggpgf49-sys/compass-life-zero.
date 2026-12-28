@@ -37,12 +37,13 @@ private extension Data {
     }
 }
 
-// A small ZIP subset. Read only named XML members in memory, never unpack paths.
+// A small ZIP subset. Read only named XML and media members in memory, never unpack paths.
 enum OfficePackage {
-    static func pack(_ files: [(String, String)]) -> Data {
+    static func pack(_ files: [(String, String)], media: [(String,Data)] = []) -> Data {
         var zip = Data(), directory = Data()
-        for (name, xml) in files {
-            let filename = Data(name.utf8), payload = Data(xml.utf8)
+        let members = files.map { ($0.0,Data($0.1.utf8)) } + media
+        for (name, payload) in members {
+            let filename = Data(name.utf8)
             var header = Data()
             header.word(20); header.word(0); header.word(0)
             header.word(0); header.word(33)
@@ -57,7 +58,7 @@ enum OfficePackage {
         let start = zip.count
         zip.append(directory)
         zip.long(0x06054b50); zip.word(0); zip.word(0)
-        zip.word(files.count); zip.word(files.count)
+        zip.word(members.count); zip.word(members.count)
         zip.long(directory.count); zip.long(start); zip.word(0)
         return zip
     }

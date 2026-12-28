@@ -11,17 +11,21 @@ enum VaultItem: Codable, Equatable {
     case task(NativeTaskRecord)
     case goal(NativeGoalRecord)
     case memory(NativeMemoryRecord)
+    case draft(NativeDraftRecord)
 
     var key: String {
         switch self {
         case .task(let row): return "task:" + row.id.uuidString
         case .goal(let row): return "goal:" + row.id.uuidString
+        case .draft(let row): return "draft:" + row.id.uuidString
         case .memory(let row): return "memory:" + row.id.uuidString
         }
     }
 
     var summary: String {
         switch self {
+        case .draft(let row):
+            return "Studio draft • " + row.created.formatted() + "\n" + (row.tags ?? []).joined(separator:", ") + "\n" + row.text
         case .task(let row):
             return "Task • " + row.title + "\n" + (row.isComplete ? "Complete" : "Open") +
                 " • Due " + row.dueDate.formatted() + "\nUpdated " + row.updatedAt.formatted()
@@ -41,6 +45,10 @@ enum VaultItem: Codable, Equatable {
             context.insert(CompassTask(title: prefix + row.title, dueDate: row.dueDate, isComplete: row.isComplete))
         case .goal(let row):
             context.insert(CompassGoal(title: prefix + row.title, detail: row.detail, isComplete: row.isComplete))
+        case .draft(let row):
+            let copy = DailyRecord("Draft",prefix + row.text,0)
+            copy.documentTags = row.tags
+            context.insert(copy)
         case .memory(let row):
             context.insert(CompassMemory(title: prefix + row.title, content: row.content))
         }
@@ -62,9 +70,14 @@ struct VaultReview {
     let cloud: [String: VaultItem]
     let removed: Set<String>
     let conflicts: [VaultConflict]
+    let includesDrafts: Bool
+    let preservedDrafts: [NativeDraftRecord]
 
     init(binding: String, revision: Int, phone: [String: VaultItem], cloud: [String: VaultItem],
-         removed: Set<String>, known: Set<String>) {
+         removed: Set<String>, known: Set<String>, includesDrafts: Bool = false,
+         preservedDrafts: [NativeDraftRecord] = []) {
+        self.includesDrafts = includesDrafts
+        self.preservedDrafts = preservedDrafts
         self.binding = binding
         self.revision = revision
         self.phone = phone

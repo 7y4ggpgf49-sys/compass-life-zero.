@@ -133,6 +133,9 @@ struct NativeVaultSettingsScreen: View {
     @State private var recoveryKeyInput = ""
     @State private var errorMessage = ""
     @State private var confirmImport = false
+    @Environment(\.scenePhase) private var phase
+    @State private var checking = false
+    @State private var result = ""
 
     var body: some View {
         Form {
@@ -164,11 +167,25 @@ struct NativeVaultSettingsScreen: View {
                 SecureField("Import recovery key", text: $recoveryKeyInput)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .onChange(of: recoveryKeyInput) { _,_ in result = "" }
+                Button(checking ? "Checking…" : "Check key against cloud vault without saving") {
+                    let input = recoveryKeyInput, url = backend.baseURL
+                    checking = true
+                    result = ""
+                    Task {
+                        defer { checking = false }
+                        let detail: String
+                        do { detail = try await sync.verifyCandidate(input,backend:backend) }
+                        catch { detail = error.localizedDescription }
+                        if recoveryKeyInput == input && backend.baseURL == url { result = detail }
+                    }
+                }.disabled(checking || sync.syncing || recoveryKeyInput.isEmpty || !backend.isConfigured)
+                if !result.isEmpty { Text(result).font(.caption) }
                 Button("Save imported recovery key") {
                     if sync.hasRecoveryKey { confirmImport = true }
                     else { saveImportedKey() }
                 }
-                .disabled(sync.syncing || recoveryKeyInput.isEmpty)
+                .disabled(checking || sync.syncing || recoveryKeyInput.isEmpty)
                 Toggle("Retry interrupted sync while unlocked", isOn: Binding(
                     get: { sync.retryEnabled }, set: { sync.setRetry($0) }
                 )).disabled(sync.syncing)
@@ -180,7 +197,7 @@ struct NativeVaultSettingsScreen: View {
                 if sync.syncing {
                     ProgressView("Syncing…")
                 } else if sync.review == nil {
-                    Button("Sync tasks, goals and memory") {
+                    Button(sync.includeDrafts ? "Sync tasks, goals, memory and drafts" : "Sync tasks, goals and memory") {
                         errorMessage = ""
                         sync.start(context: modelContext, backend: backend)
                     }.disabled(!backend.isConfigured || !sync.hasRecoveryKey)
@@ -189,6 +206,7 @@ struct NativeVaultSettingsScreen: View {
                     VaultCheckpoints(sync: sync)
                 }.disabled(!sync.hasRecoveryKey)
             }
+            VaultSyncOptions(sync:sync)
             if let review = sync.review {
                 VaultDecisions(review: review, sync: sync)
             }
@@ -204,6 +222,10 @@ struct NativeVaultSettingsScreen: View {
         .background(Color.black)
         .navigationTitle("Encrypted sync")
         .onDisappear { sync.hideKey(); recoveryKeyInput = "" }
+        .onChange(of: phase) { _,value in
+            if value == .background { sync.hideKey(); recoveryKeyInput = ""; confirmImport = false }
+        }
+        .onChange(of: backend.baseURL) { _,_ in result = "" }
         .confirmationDialog("Replace the recovery key stored on this iPhone?", isPresented: $confirmImport, titleVisibility: .visible) {
             Button("Replace saved key", role: .destructive) { saveImportedKey() }
             Button("Cancel", role: .cancel) {}

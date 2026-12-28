@@ -30,7 +30,7 @@ import SwiftUI
         history = []
     }
 
-    @MainActor static func process(_ container: ModelContainer, now: Date = .now, approved: UUID? = nil) throws {
+    @MainActor static func process(_ container: ModelContainer, now: Date = .now, approved: UUID? = nil, backgroundIDs: Set<String>? = nil) throws {
         let db = ModelContext(container)
         db.autosaveEnabled = false
         let due = try db.fetch(FetchDescriptor<CompassRoutine>(predicate: #Predicate { !$0.paused && $0.next <= now }))
@@ -49,9 +49,12 @@ import SwiftUI
         // Leave next and history untouched on a failed prerequisite so the
         // next foreground check can run the same occurrence.
         for routine in due where routine.canRun(completed: completed, categories: categories) {
+            try Task.checkCancellation()
+            if let backgroundIDs, !backgroundIDs.contains(routine.id.uuidString) { continue }
             if let approved { guard routine.id == approved else { continue } }
             else if routine.manualOnly == true || UserDefaults.standard.bool(forKey:"compass.pauseRoutines") { continue }
             var policy = try RoutinePolicy.read(routine.policyData)
+            guard backgroundIDs == nil || policy.eventName.isEmpty else { continue }
             guard policy.sequential != true else { continue }
             guard try RoutineCheck.waiting(routine,policy:policy,db:db,now:now,completed:completed) == nil else { continue }
             policy.previous = []
@@ -70,6 +73,7 @@ import SwiftUI
             if routine.interval == 0 { routine.paused = true }
             else { routine.next = try TaskProgress.nextDue(from:routine.next,every:routine.interval,now:now) }
         }
+        try Task.checkCancellation()
         if db.hasChanges { try db.save() }
     }
 }
@@ -170,7 +174,7 @@ struct RoutineDesk: View {
             }
         }.navigationTitle("Routines")
         .alert("Remove this routine?",isPresented:Binding(get:{ removing != nil },set:{ if !$0 { removing = nil } }),presenting:removing) { item in
-            Button("Remove",role:.destructive) { db.delete(item); save() }
+            Button("Remove",role:.destructive) { let id = item.id; db.delete(item); if save() { RoutineRefresh.set(id,enabled:false) } }
             Button("Cancel",role:.cancel) {}
         } message: { _ in
             Text("Created tasks stay. Other routines that require this one will wait until their rules change.")

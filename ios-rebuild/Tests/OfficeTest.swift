@@ -15,6 +15,41 @@ enum OfficeTest {
         let decoded = OfficeReader()
         try decoded.read(rich,word:true)
         precondition(decoded.document == styled)
+        let photoBytes = Data(base64Encoded:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgSPkPAAHLAWRRDtICAAAAAElFTkSuQmCC")!
+        let photo = try WordImage(bytes:photoBytes,caption:"Example & test",width:127000,height:127000)
+        let layout = WordLayout(paper:"A4",landscape:true,margin:720,columns:2)
+        let blocks = [OfficeParagraph(runs:[OfficeRun(text:"{{name}}")],heading:1,lineHeight:360,indent:180,pageBreakBefore:true,keepNext:true),
+                      OfficeParagraph(table:[["Name","Hours"],["{{name}}","2\n3"]],headerRow:true),
+                      OfficeParagraph(alignment:"center",image:photo)]
+        let (filled,replaced) = try OfficeParagraph.merge(blocks,field:"name",value:"A & B")
+        precondition(replaced == 2 && filled[1].table?[1][0] == "A & B")
+        let designed = try OfficeXML.export(text:filled.map(\.text).joined(separator:"\n"),sheets:[],word:true,styled:filled,layout:layout)
+        try decoded.read(designed,word:true)
+        precondition(decoded.document == filled && decoded.layout == layout)
+        let mediaBytes = try OfficePackage.member("word/media/image1.png",in:designed)
+        precondition(mediaBytes == photoBytes)
+        reject { _ = try OfficeXML.export(text:"x",sheets:[],word:true,styled:[OfficeParagraph(table:[["x"],["y","z"]])]) }
+        var maths = OfficeSheet()
+        maths.cells[0] = "10"
+        maths.cells[8] = "=A1*2+3"
+        maths.cells[16] = "=ROUND(SUM(A1:A2)*1.08,2)"
+        maths.cells[17] = "=MEDIAN(A1:A3)"
+        maths.cells[18] = "=POWER(2,3)+MOD(9,4)+INT(-1.5)"
+        maths.cells[19] = "=SQRT(81)+PRODUCT(2,3)+ABS(-4)"
+        maths.formats[16] = .dollars
+        maths.formats[17] = .percent
+        maths.bold = [0,16,32]
+        let workbookBytes = try OfficeXML.export(text:"",sheets:[maths],word:false)
+        let workbookReader = OfficeReader()
+        try workbookReader.read(workbookBytes,word:false)
+        let roundtrip = workbookReader.sheet
+        let results = try [16,17,18,19].map { try roundtrip.evaluate($0) }
+        precondition(results == [35.64,23,7,19])
+        precondition(roundtrip.formats == maths.formats && roundtrip.bold == maths.bold)
+        for invalid in ["=SUM(A1:A5)","=1/0","=1+","=INDIRECT(A1)","=A1!B3","=SUM(A1:B2)junk"] {
+            maths.cells[0] = invalid
+            reject { _ = try maths.evaluate(0) }
+        }
         var first = OfficeSheet(name: "A & B")
         first.cells[0] = "5"
         first.cells[1] = "=A1*3"

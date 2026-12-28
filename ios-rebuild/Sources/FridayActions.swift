@@ -14,6 +14,23 @@ import Foundation
 
     func cancel() { pending = nil; draftPlan = nil; waiting = false }
 
+    func proposeTask(_ raw:String, listen:Bool) -> String {
+        cancel()
+        let title = raw.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard (1...120).contains(title.count), !title.contains(where:\.isNewline) else {
+            return "Use a single short task title."
+        }
+        let now = Date()
+        let parsed = SpokenAction.parse("Add a task named " + title, now:now)
+        if case .clarify(let message)? = parsed { return message }
+        guard case .task(let name, let time)? = parsed else { return "Try one task with a clear title." }
+        let due = time == now ? now.addingTimeInterval(3600) : time
+        pending = Pending(action:.task(name,due),taskID:nil,expires:now.addingTimeInterval(90))
+        waiting = true
+        let prompt = listen ? "Say confirm or cancel." : "Tap confirm or cancel."
+        return "Add \(name) to Compass for \(due.formatted())? " + prompt
+    }
+
     func respond(_ question: String, context: ModelContext, calendar: CompassCalendar, backend: CompassBackend?) async throws -> String? {
         let input = SpokenAction.normalized(question)
         let reply = input.lowercased()
@@ -36,6 +53,14 @@ import Foundation
             guard previous.expires > Date() else { return "That confirmation expired. Please ask again." }
             command = previous.action
         } else {
+            if let titles = FridayPlanning.sequence(input) {
+                guard !titles.isEmpty else { return "Say queue tasks followed by two to six distinct short titles separated by then." }
+                let start = Date()
+                let proposal = ActionPlan.chain(titles, start: start)
+                draftPlan = (proposal,start.addingTimeInterval(120))
+                waiting = true
+                return proposal.preview + " Say confirm or cancel."
+            }
             if let local = try LocalBrief.answer(reply,db:db) { return local }
             if let prefix = ["make a plan to ","create a plan to ","break down ","plan a project to "].first(where:reply.hasPrefix) {
                 let topic = String(input.dropFirst(prefix.count))

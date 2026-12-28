@@ -10,6 +10,12 @@ struct ActionPlan: Equatable {
     }
     let steps: [Step]
 
+    static func chain(_ titles: [String], minutes: Int = 30, start: Date = Date()) -> Self {
+        Self(steps: titles.enumerated().map { index, title in
+            Step(title: title, due: start.addingTimeInterval(Double((index + 1) * minutes * 60)), depends: index > 0)
+        })
+    }
+
     private struct Output: Decodable {
         struct Row: Decodable {
             let title: String
@@ -117,7 +123,7 @@ struct ActionPlan: Equatable {
             guard let next else { return "No open tasks are ready." }
             return "By priority then deadline, \(next.title) is next. Due \(next.dueDate.formatted())."
         case "what can you do","voice commands","help":
-            return "Try add a task, mark a task done, remind me, schedule an event, log water, record income, review my day, next task, show blocked tasks, prioritize task, complete goal, show my habits, log habit, show bills, or make a plan to reach a goal. Calendar and reminder writes need confirmation."
+            return "Try queue tasks outline then draft then review, add a task, mark a task done, remind me, schedule an event, log water, record income, review my day, next task, show blocked tasks, prioritize task, complete goal, show my habits, log habit, show bills, or make a plan to reach a goal. Calendar and reminder writes need confirmation."
         case "show bills","what bills are due","upcoming bills","my bills","what bills are coming up":
             let bills = try db.fetch(FetchDescriptor<CompassBill>(predicate:#Predicate { !$0.paid && $0.due < end },sortBy:[SortDescriptor(\CompassBill.due)]))
             return bills.isEmpty ? "No open bills recorded through the next seven days." :

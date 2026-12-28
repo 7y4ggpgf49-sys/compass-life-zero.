@@ -4,7 +4,7 @@ The iOS 17 app uses SwiftUI and SwiftData. Device commands are handled locally. 
 
 ## Transfer from the encrypted web backup
 
-Choose More → Import backup and select a version 1 Compass JSON backup up to 4.5 MB. Verify on device with the original passphrase. Confirm the preview to insert missing task, goal and memory IDs. Existing records are skipped. Keep the original backup. The import also reads supported daily logs, bills and a read-only chat transcript. Review the preview first. Original attachments, credentials, preferences and nested web-only records stay in the backup. Native sync uses its own recovery key. The daily log and Studio drafts stay local unless exported through Offline backup and recovery. Review conflicts and deletion choices before syncing. Older clients may restore removed records.
+Choose More → Import backup and select a version 1 Compass JSON backup up to 4.5 MB. Verify on device with the original passphrase. Confirm the preview to insert missing task, goal and memory IDs. Existing records are skipped. Keep the original backup. The import also reads supported daily logs, bills and a read-only chat transcript. Review the preview first. Original attachments, credentials, preferences and nested web-only records stay in the backup. Native sync uses its own recovery key. Studio draft text and tags can optionally sync via the encrypted vault. Other daily entries remain local unless exported or backed up. Review conflicts and deletion choices before syncing. Older clients may restore removed records.
 
 ## Install from a Mac
 
@@ -22,9 +22,9 @@ In Signing & Capabilities select your team for all three targets. Register uniqu
 
 CI checks Swift syntax, offline command routing, synthetic encrypted import and repeat imports, simulator compilation, launch, and unsigned device compilation. A device test is still required for authentication, microphone, notification delivery, Apple Health, Calendar, widgets and Watch connectivity. Never commit credentials. Connected tools require your own HTTPS backend, valid owner token in Keychain, and enabled services. Research schedules depend on server uptime.
 
-## Personal edition 1.4 (build 5)
+## Native edition 1.5 (build 6)
 
-See [release setup](RELEASE-1.4.md) and the [control checklist](WEB-ACTION-MAP.md). If using Codemagic, select compass-native-recovery and preserve your existing Apple team, app identifier and distribution profile. Build the existing target using XcodeGen and the same project spec as the installed app. The alternative GitHub workflow below produces an unsigned package.
+See [release setup](RELEASE-1.5.md) and the [control checklist](WEB-ACTION-MAP.md). If using Codemagic, select compass-native-1-5 and preserve your existing Apple team, app identifier and distribution profile. Build the existing target using XcodeGen and the same project spec as the installed app. The alternative GitHub workflow below produces an unsigned package.
 
 Use [PR 12](https://github.com/7y4ggpgf49-sys/compass-life-zero./pull/12) for the candidate. In Actions select **Compass iPhone IPA for Windows**, Run workflow, branch **compass-native-recovery**. Verify the run commit before downloading **Compass-iPhone-Windows**. Extract the ZIP containing Compass-Personal.ipa and Compass-Personal.sha256. From that folder in PowerShell run
 
@@ -35,7 +35,7 @@ if ((Get-FileHash .\Compass-Personal.ipa -Algorithm SHA256).Hash -ne $expected) 
 
 Keep your prior signed package and back up the phone before updating. Preserve the original Apple ID, team and bundle identifier in Sideloadly. Do not uninstall the existing app. Connect and trust the iPhone, select the verified IPA and device, sign locally, and trust the profile or enable Developer Mode if prompted by iOS. Personal signing may expire. Re-sign before expiry. HealthKit, widgets and Watch require the separate full build. If Compass opens with unexpectedly empty data, stop before syncing. Verify the signing identity and container first.
 
-For rollback, re-sign the previous known-good IPA with the same settings and install over the candidate where permitted. Restore your device backup if needed. Local Daily log entries and drafts are outside the backend task sync but included in optional native recovery slots. Use Offline backup and recovery for these. The new recovery format also covers bill schedules, habits and task plans. Keep a device backup for attachments and settings. Do not overwrite the remote vault to troubleshoot. Revert the PR on the server if deployed. Supabase recovery slots require the separate migration in the release setup.
+For rollback, re-sign the previous known-good IPA with the same settings and install over the candidate where permitted. Restore your device backup if needed. Local Daily log entries and drafts are included in optional native recovery slots. Enabling draft sync upgrades the vault format when drafts are uploaded. Older clients cannot read the upgraded vault. Use Offline backup and recovery for these. The new recovery format also covers bill schedules, habits and task plans. Keep a device backup for attachments and settings. Do not overwrite the remote vault to troubleshoot. Revert the PR on the server if deployed. Supabase recovery slots require the separate migration in the release setup.
 
 ## One device acceptance pass
 

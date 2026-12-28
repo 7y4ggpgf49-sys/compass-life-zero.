@@ -22,57 +22,151 @@ struct OfficeSheet {
         return (row-1)*8+col
     }
 
-    // No arbitrary functions, links or scripts. Each expression has one operator.
-    func evaluate(_ index: Int, visited: Set<Int> = []) throws -> Double {
-        guard !visited.contains(index), visited.count < 12 else { throw OfficeIssue.formula }
-        let raw = cells[index].trimmingCharacters(in: .whitespaces)
-        if raw.isEmpty { return 0 }
-        if let value = Double(raw), value.isFinite { return value }
-        guard !literal.contains(index), raw.hasPrefix("="), raw.count <= 32 else { throw OfficeIssue.formula }
-        let expr = String(raw.dropFirst()).uppercased()
-        let path = visited.union([index])
-        func operand(_ value: String) throws -> Double {
-            if let literal = Double(value), literal.isFinite { return literal }
-            guard let target = Self.index(value) else { throw OfficeIssue.formula }
-            return try evaluate(target, visited: path)
-        }
-        if let function = ["SUM","AVERAGE","MIN","MAX","COUNT"].first(where: { expr.hasPrefix($0 + "(") }), expr.hasSuffix(")") {
-            let ends = expr.dropFirst(function.count + 1).dropLast().components(separatedBy: ":")
-            guard ends.count == 2, let a = Self.index(ends[0]), let b = Self.index(ends[1]),
-                  a/8 <= b/8, a%8 <= b%8 else { throw OfficeIssue.formula }
-            var numbers = [Double]()
-            for row in a/8...b/8 {
-                for col in a%8...b%8 {
-                    let target = row*8+col
-                    let input = cells[target]
-                    if literal.contains(target) { continue }
-                    if input.hasPrefix("=") { throw OfficeIssue.formula }
-                    if let number = Double(input) {
-                        guard number.isFinite else { throw OfficeIssue.formula }
-                        numbers.append(number)
-                    }
-                }
+    enum Format: Int, CaseIterable {
+        case general, decimal, percent, dollars, thousands
+        var title: String { ["General","Decimal","Percent","USD","Thousands"][rawValue] }
+        var numberID: Int { [0,2,10,164,3][rawValue] }
+        func render(_ value: Double) -> String {
+            switch self {
+            case .general: return String(value)
+            case .decimal: return value.formatted(.number.precision(.fractionLength(2)))
+            case .percent: return value.formatted(.percent.precision(.fractionLength(2)))
+            case .dollars: return value.formatted(.currency(code:"USD"))
+            case .thousands: return value.formatted(.number.precision(.fractionLength(0)))
             }
-            if function == "COUNT" { return Double(numbers.count) }
-            if function == "MIN" { return numbers.min() ?? 0 }
-            if function == "MAX" { return numbers.max() ?? 0 }
-            let sum = numbers.reduce(0, +)
-            if function == "AVERAGE" {
-                guard sum.isFinite, !numbers.isEmpty else { throw OfficeIssue.formula }
-                return sum / Double(numbers.count)
-            }
-            guard sum.isFinite else { throw OfficeIssue.formula }
-            return sum
         }
-        for symbol in ["+", "-", "*", "/"] {
-            let parts = expr.components(separatedBy: symbol)
-            guard parts.count == 2 else { continue }
-            let a = try operand(parts[0]), b = try operand(parts[1])
-            let result = symbol == "+" ? a+b : symbol == "-" ? a-b : symbol == "*" ? a*b : a/b
-            guard result.isFinite else { throw OfficeIssue.formula }
+    }
+    var formats = [Int:Format]()
+    var bold = Set<Int>()
+    func style(_ i:Int) -> Int {
+        (formats[i] ?? .general).rawValue + (bold.contains(i) ? Format.allCases.count : 0)
+    }
+    func formatted(_ i:Int) -> String {
+        guard let format = formats[i], format != .general, !literal.contains(i),
+              !cells[i].isEmpty, let value = try? evaluate(i) else { return display(i) }
+        return format.render(value)
+    }
+
+    func evaluate(_ index:Int, visited:Set<Int> = []) throws -> Double {
+        try Calculation(sheet:self).cell(index,visited)
+    }
+
+    // Per-evaluation cache bounds repeated references, including overlapping ranges.
+    private final class Calculation {
+        let sheet: OfficeSheet
+        var cache = [Int:Double]()
+        var budget = 20000
+        init(sheet:OfficeSheet) { self.sheet = sheet }
+        func cell(_ index:Int,_ path:Set<Int>) throws -> Double {
+            budget -= 1
+            guard budget >= 0, sheet.cells.indices.contains(index), path.count < 24, !path.contains(index) else { throw OfficeIssue.formula }
+            if let value = cache[index] { return value }
+            let raw = sheet.cells[index]
+            if raw.isEmpty { return 0 }
+            if let n = Double(raw), n.isFinite { return n }
+            guard raw.hasPrefix("="), !sheet.literal.contains(index), raw.utf8.count <= 256 else { throw OfficeIssue.formula }
+            let input = Array(raw.dropFirst().uppercased())
+            var parser = Expression(source:input, calc:self, path:path.union([index]))
+            let result = try parser.expression(0)
+            guard parser.peek == nil, result.isFinite else { throw OfficeIssue.formula }
+            cache[index] = result
             return result
         }
-        return try operand(expr)
+    }
+
+    private struct Expression {
+        let source:[Character]
+        let calc:Calculation
+        let path:Set<Int>
+        var cursor = 0
+        var peek:Character? { cursor < source.count ? source[cursor] : nil }
+        mutating func take(_ ch:Character) -> Bool {
+            guard peek == ch else { return false }
+            cursor += 1
+            return true
+        }
+        mutating func token() -> String {
+            let start = cursor
+            while let c = peek, c.isASCII && (c.isNumber || c.isLetter || c == ".") { cursor += 1 }
+            return String(source[start..<cursor])
+        }
+        mutating func expression(_ depth:Int, minimum:Int = 0) throws -> Double {
+            guard depth < 16 else { throw OfficeIssue.formula }
+            var value:Double
+            if take("(") {
+                value = try expression(depth+1)
+                guard take(")") else { throw OfficeIssue.formula }
+            } else if take("-") {
+                value = try -expression(depth+1,minimum:3)
+            } else {
+                let word = token()
+                if let number = Double(word), number.isFinite { value = number }
+                else if let address = OfficeSheet.index(word) { value = try calc.cell(address,path) }
+                else if take("(") { value = try function(word,depth+1) }
+                else { throw OfficeIssue.formula }
+            }
+            if take("%") { value /= 100 }
+            while let op = peek, let priority = Self.precedence[op], priority >= minimum {
+                cursor += 1
+                let rhs = try expression(depth+1,minimum:priority+1)
+                switch op {
+                case "+": value += rhs
+                case "-": value -= rhs
+                case "*": value *= rhs
+                case "/": value /= rhs
+                case "^": value = pow(value,rhs)
+                default: throw OfficeIssue.formula
+                }
+                guard value.isFinite else { throw OfficeIssue.formula }
+            }
+            guard value.isFinite else { throw OfficeIssue.formula }
+            return value
+        }
+        static let precedence:[Character:Int] = ["+":1,"-":1,"*":2,"/":2,"^":3]
+
+        mutating func function(_ name:String,_ depth:Int) throws -> Double {
+            guard ["SUM","COUNT","MIN","MAX","PRODUCT","AVERAGE","MEDIAN","ABS","ROUND","SQRT","MOD","POWER","INT"].contains(name) else { throw OfficeIssue.formula }
+            var values = [Double]()
+            repeat {
+                let start = cursor
+                if let first = OfficeSheet.index(token()), take(":") {
+                    guard !["ROUND","ABS","SQRT","MOD","POWER","INT"].contains(name),
+                          let last = OfficeSheet.index(token()), first/8 <= last/8, first%8 <= last%8 else { throw OfficeIssue.formula }
+                    for row in first/8...last/8 {
+                        for column in first%8...last%8 {
+                            let i = row*8+column, raw = calc.sheet.cells[i]
+                            guard !calc.sheet.literal.contains(i), !raw.isEmpty,
+                                  Double(raw) != nil || raw.hasPrefix("=") else { continue }
+                            values.append(try calc.cell(i,path))
+                        }
+                    }
+                } else {
+                    cursor = start
+                    values.append(try expression(depth))
+                }
+            } while take(",")
+            guard take(")") else { throw OfficeIssue.formula }
+            switch name {
+            case "COUNT": return Double(values.count)
+            case "MIN": return values.min() ?? 0
+            case "MAX": return values.max() ?? 0
+            case "SUM": return values.reduce(0,+)
+            case "PRODUCT": return values.isEmpty ? 0 : values.reduce(1,*)
+            case "AVERAGE" where !values.isEmpty: return values.reduce(0,+)/Double(values.count)
+            case "MEDIAN" where !values.isEmpty:
+                let sorted = values.sorted()
+                return (sorted[(sorted.count-1)/2]+sorted[sorted.count/2])/2
+            case "ABS" where values.count == 1: return abs(values[0])
+            case "INT" where values.count == 1: return floor(values[0])
+            case "SQRT" where values.count == 1: return sqrt(values[0])
+            case "MOD" where values.count == 2: return values[0] - values[1] * floor(values[0]/values[1])
+            case "POWER" where values.count == 2: return pow(values[0],values[1])
+            case "ROUND" where values.count == 2 && abs(values[1]) <= 12 && values[1].rounded() == values[1]:
+                let scale = pow(10.0,values[1])
+                return (values[0]*scale).rounded()/scale
+            default: throw OfficeIssue.formula
+            }
+        }
     }
 
     func display(_ i: Int) -> String {
