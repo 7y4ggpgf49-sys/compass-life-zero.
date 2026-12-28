@@ -54,7 +54,7 @@ struct OfficeDesk: View {
                 Button(word ? "Save DOCX" : "Save XLSX") { save(csv: false) }
                 if !word { Button("Save CSV") { save(csv: true) } }
             }
-            Text("Save a copy before leaving. Word supports one page layout, rectangular tables and inline JPEG/PNG. Unsupported objects, linked media, complex styles and macros may be lost.")
+            Text("Save a copy before leaving. Word supports one page layout, merged cells and inline pictures. Unsupported objects, linked media, complex styles and macros may be lost.")
                 .font(.caption).foregroundStyle(.secondary)
             if !status.isEmpty { Text(status).font(.caption) }
             if word {
@@ -78,7 +78,7 @@ struct OfficeDesk: View {
                     TextField("Value or formula", text: cellBinding(page, selected))
                         .textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
                 }
-                Text("Try =ROUND(SUM(A1:A5)*1.08,2). Use same-sheet references without spaces. CSV exports values only.")
+                Text("Try =ROUND(SUM(A1:A5)*1.08,2). Link tabs with =SUM('My Sheet'!A1:A5). CSV exports values only.")
                     .font(.caption)
                 grid
             }
@@ -197,7 +197,7 @@ struct OfficeDesk: View {
                 Button("Fill rectangular range…") { rangeEnd = ""; filling = true }
                 Button("Copy format down column") {
                     let style = sheets[page].formats[selected], strong = sheets[page].bold.contains(selected)
-                    for i in stride(from:selected+8,to:400,by:8) {
+                    for i in stride(from:selected+8,to:OfficeSheet.capacity,by:8) {
                         sheets[page].formats[i] = style
                         if strong { sheets[page].bold.insert(i) } else { sheets[page].bold.remove(i) }
                     }
@@ -210,12 +210,22 @@ struct OfficeDesk: View {
                 .accessibilityValue(sheets[page].bold.contains(selected) ? "On" : "Off")
             Spacer()
             Menu("Functions") {
-                ForEach(["SUM","AVERAGE","COUNT","MIN","MAX","PRODUCT","MEDIAN"],id:\.self) { name in
+                ForEach(["SUM","AVERAGE","COUNT","MIN","MAX","PRODUCT","MEDIAN","SUMSQ","STDEV","STDEVP","VAR","VARP"],id:\.self) { name in
                     Button(name + " above") {
                         let start = OfficeSheet.address(selected % 8), end = OfficeSheet.address(selected-8)
                         cellBinding(page,selected).wrappedValue = "=\(name)(\(start):\(end))"
                     }.disabled(selected < 8 || !sheets[page].cells[selected].isEmpty)
                 }
+                Menu("Reference another sheet") {
+                    ForEach(sheets.indices,id:\.self) { i in
+                        if i != page {
+                            Button(sheets[i].name + " • " + OfficeSheet.address(selected)) {
+                                let name = sheets[i].name.replacingOccurrences(of:"'",with:"''")
+                                cellBinding(page,selected).wrappedValue = "='\(name)'!" + OfficeSheet.address(selected)
+                            }.disabled(!sheets[page].cells[selected].isEmpty)
+                        }
+                    }
+                }.disabled(sheets.count < 2)
                 Menu("Conditional examples") {
                     ForEach(["=IF(A1>=10,1,0)","=SUMIF(A1:A5,\">0\",B1:B5)","=COUNTIF(A1:A5,\"<5\")","=AVERAGEIF(A1:A5,\">0\")"],id:\.self) { formula in
                         Button(formula) { cellBinding(page,selected).wrappedValue = formula }
@@ -238,9 +248,10 @@ struct OfficeDesk: View {
     private func fill(style:Bool) {
         do {
             guard let end = OfficeSheet.index(rangeEnd.uppercased()) else { throw OfficeIssue.formula }
-            try sheets[page].fill(from:selected,through:end,onlyStyle:style)
+            let source = sheets
+            try sheets[page].fill(from:selected,through:end,onlyStyle:style,workbook:source)
             status = "Range filled."
-        } catch { status = "Nothing changed. Use a valid range through H50, empty destinations and valid formula references." }
+        } catch { status = "Nothing changed. Use a valid range through H1000, empty destinations and valid formula references." }
     }
 
     private var worksheetControls: some View {
@@ -267,8 +278,8 @@ struct OfficeDesk: View {
                     Button("Project tracker template") { addPage("Project tracker") }
                 }.disabled(sheets.count >= OfficeSheet.maximumSheets)
                 Button("Next formula error") {
-                    let indexes = Array((selected+1)..<400) + Array(0...selected)
-                    if let i = indexes.first(where: { sheets[page].display($0) == "#ERROR" }) {
+                    let indexes = Array((selected+1)..<OfficeSheet.capacity) + Array(0...selected)
+                    if let i = indexes.first(where: { sheets[page].display($0,workbook:sheets) == "#ERROR" }) {
                         selected = i
                         status = "Review " + OfficeSheet.address(i)
                     } else { status = "No formula errors on this sheet." }
@@ -299,6 +310,10 @@ struct OfficeDesk: View {
                     status = "Choose a unique worksheet name up to 31 characters without brackets, slashes, colon, * or ?."
                     return
                 }
+                guard !isReferenced(sheets[page].name) else {
+                    status = "Update formulas referencing this sheet before renaming it."
+                    return
+                }
                 sheets[page].name = title
                 status = ""
             }
@@ -307,12 +322,28 @@ struct OfficeDesk: View {
         .confirmationDialog("Remove “\(sheets[page].name)” and its cells from this copy?", isPresented: $remove, titleVisibility: .visible) {
             Button("Remove worksheet", role: .destructive) {
                 guard sheets.count > 1 else { return }
+                guard !isReferenced(sheets[page].name) else {
+                    status = "Update formulas referencing this sheet before removing it."
+                    return
+                }
                 let old = page
                 page = max(0, page - 1)
                 selected = 0
                 sheets.remove(at: old)
             }
             Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func isReferenced(_ title:String) -> Bool {
+        let plain = title.uppercased() + "!"
+        let quoted = "'" + title.uppercased().replacingOccurrences(of:"'",with:"''") + "'!"
+        return sheets.contains { sheet in
+            sheet.cells.indices.contains { index in
+                guard !sheet.literal.contains(index), sheet.cells[index].hasPrefix("=") else { return false }
+                let formula = sheet.cells[index].uppercased()
+                return formula.contains(quoted) || formula.contains(plain)
+            }
         }
     }
 
@@ -323,12 +354,12 @@ struct OfficeDesk: View {
                     Text("").frame(width: 32)
                     ForEach(OfficeSheet.columns, id: \.self) { name in Text(name).frame(width: 100) }
                 }
-                ForEach(0..<50, id: \.self) { row in
+                ForEach(0..<OfficeSheet.rows, id: \.self) { row in
                     HStack(spacing: 2) {
                         Text(String(row + 1)).frame(width: 32)
                         ForEach(0..<8, id: \.self) { col in
                             let index = row * 8 + col
-                            let value = sheets[page].formatted(index)
+                            let value = sheets[page].formatted(index,workbook:sheets)
                             Button { selected = index } label: {
                                 Text(value).bold(sheets[page].bold.contains(index)).lineLimit(1).frame(width: 100, height: 44)
                                     .background(index == selected ? Color.yellow.opacity(0.4) : Color.gray.opacity(0.2))
@@ -351,7 +382,7 @@ struct OfficeDesk: View {
                 let data = try await Task.detached {
                     let byteCount = document ? source.utf8.count : values[active].cells.reduce(0, { $0 + $1.utf8.count })
                     guard byteCount <= 300_000 else { throw OfficeIssue.tooLarge }
-                    if csv { return try values[active].csv() }
+                    if csv { return try values[active].csv(workbook:values) }
                     return try OfficeXML.export(text: source, sheets: values, word: document, formatTitle: styled, styled: paragraphs, layout: paper)
                 }.value
                 type = document ? OfficeFile.docx : csv ? .commaSeparatedText : OfficeFile.xlsx

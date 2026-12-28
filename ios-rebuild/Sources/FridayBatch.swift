@@ -18,19 +18,21 @@ import SwiftData
     private var changes: [Change] = []
 
     init(commands: [SpokenAction], in container: ModelContainer) throws {
-        guard (1...5).contains(commands.count) else {
-            throw TaskProgress.Problem("Use two to five local actions separated by then. Try log 8 ounces of water then add task Stretch. Run Apple reminders and events separately.")
+        guard (1...20).contains(commands.count) else {
+            throw TaskProgress.Problem("Use two to twenty local actions separated by then. Try log 8 ounces of water then add task Stretch. Run Apple reminders and events separately.")
         }
         self.commands = commands
         insertIDs = commands.map { _ in UUID() }
         let now = Date()
         day = DailyHabit.key(now)
-        expires = now.addingTimeInterval(120)
+        expires = now.addingTimeInterval(300)
         let preview = ModelContext(container)
         preview.autosaveEnabled = false
         defer { preview.rollback() }
         changes = try stage(in: preview, now: now)
     }
+
+    func droppingLast() -> [SpokenAction] { Array(commands.dropLast()) }
 
     func preview(listen: Bool) -> String {
         let rows = changes.enumerated().map { "\($0.offset + 1). \($0.element.line)" }.joined(separator: "\n")

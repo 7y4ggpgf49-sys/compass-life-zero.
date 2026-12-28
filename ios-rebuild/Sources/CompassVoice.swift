@@ -247,7 +247,7 @@ final class CompassVoice: NSObject, ObservableObject {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = localOnly
         request.shouldReportPartialResults = true
-        request.contextualStrings = ["Friday", "Compass", "my schedule tomorrow", "show my reminders"]
+        request.contextualStrings = ["Friday", "Compass", "my schedule tomorrow", "show my reminders", "run actions", "stop listening", "repeat proposal", "remove last action", "prioritize it", "repeat that", "speak slower", "speak faster", "confirm", "cancel"]
         route = audio.currentRoute.inputs.map { $0.portType.rawValue }.joined(separator: ", ")
         lastCapture = "Last input • " + route + " • " + String(format: "%.0f Hz", format.sampleRate)
         self.request = request

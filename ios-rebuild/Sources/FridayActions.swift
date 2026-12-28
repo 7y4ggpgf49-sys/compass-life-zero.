@@ -9,11 +9,12 @@ import Foundation
         let expires: Date
     }
     private var pending: Pending?
+    private var preference: FridayPreference?
     private var batch: FridayBatch?
     private var draftPlan: (plan:ActionPlan,expires:Date)?
     @Published private(set) var waiting = false
 
-    func cancel() { batch = nil; pending = nil; draftPlan = nil; waiting = false }
+    func cancel() { preference = nil; batch = nil; pending = nil; draftPlan = nil; waiting = false }
 
     func proposeLocal(_ commands: [SpokenAction], in container: ModelContainer, listen: Bool) throws -> String {
         cancel()
@@ -45,13 +46,23 @@ import Foundation
         let reply = input.lowercased()
         let previous = pending
         let plan = draftPlan
+        let edit = preference
         let reviewed = batch
+        if let reviewed, reply == "repeat proposal" { return reviewed.preview(listen: true) }
+        if let reviewed, reply == "remove last action" {
+            return try proposeLocal(reviewed.droppingLast(), in: context.container, listen: true)
+        }
         cancel()
         if ["no","cancel","never mind","nevermind","stop"].contains(reply) {
             return "Cancelled. No changes made."
         }
         let confirmed = ["yes","confirm","yes please","do it","go ahead","yes confirm"].contains(reply)
         let db = ModelContext(context.container)
+        if let edit {
+            guard reply == "confirm" else { return "Memory change cancelled." }
+            try Task.checkCancellation()
+            return try edit.apply(in: db)
+        }
         if let reviewed {
             guard reply == "confirm" else { return "Batch cancelled. Say confirm after reviewing the changes to save them." }
             try Task.checkCancellation()
@@ -68,11 +79,17 @@ import Foundation
             guard previous.expires > Date() else { return "That confirmation expired. Please ask again." }
             command = previous.action
         } else {
+            if let change = try FridayPreference.prepare(input, in: db) {
+                preference = change
+                waiting = true
+                let verb = change.existingID == nil ? "Save" : "Replace"
+                return "\(verb) \(change.title) with “\(change.value)” in Memory? This can sync with your vault. Say confirm or cancel."
+            }
             if let titles = FridayPlanning.sequence(input) {
-                guard !titles.isEmpty else { return "Say queue tasks followed by two to six distinct short titles separated by then." }
+                guard !titles.isEmpty else { return "Say queue tasks followed by two to twenty distinct short titles separated by then." }
                 let start = Date()
                 let proposal = ActionPlan.chain(titles, start: start)
-                draftPlan = (proposal,start.addingTimeInterval(120))
+                draftPlan = (proposal,start.addingTimeInterval(300))
                 waiting = true
                 return proposal.preview + " Say confirm or cancel."
             }
@@ -85,7 +102,7 @@ import Foundation
                 guard let backend else { return "Connect AI for a custom plan, or choose a template in Routines." }
                 let proposal = try await ActionPlan.generate(topic,backend:backend)
                 try Task.checkCancellation()
-                draftPlan = (proposal,Date().addingTimeInterval(120))
+                draftPlan = (proposal,Date().addingTimeInterval(300))
                 waiting = true
                 return proposal.preview + " Say confirm or cancel."
             }

@@ -61,7 +61,7 @@ jobs:
           unzip -tq Compass-Personal.ipa
           shasum -a 256 Compass-Personal.ipa > Compass-Personal.sha256
           shasum -a 256 -c Compass-Personal.sha256
-          cp ios-rebuild/RELEASE-1.5.md RELEASE.md
+          cp ios-rebuild/RELEASE-1.6.md RELEASE.md
           cp ios-rebuild/README.md INSTALL.md
           cp ios-rebuild/DEVICE-PASS.md DEVICE-PASS.md
           cp ios-rebuild/NATIVE-PARITY.md NATIVE-PARITY.md

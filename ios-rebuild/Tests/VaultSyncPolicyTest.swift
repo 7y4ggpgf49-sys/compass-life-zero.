@@ -4,6 +4,17 @@ import Foundation
 enum VaultSyncPolicyTest {
     static func main() throws {
         let now = Date(timeIntervalSince1970:1_800_000_000)
+        func refresh(_ flags: [Bool]) -> Bool {
+            VaultSyncPolicy.mayRefresh(enabled:flags[0],inBackground:flags[1],protectedData:flags[2],
+                                       unlockedView:flags[3],pendingReview:flags[4],queued:flags[5])
+        }
+        let permitted = [true,true,true,false,false,false]
+        precondition(refresh(permitted))
+        for index in permitted.indices {
+            var disabled = permitted
+            disabled[index].toggle()
+            precondition(!refresh(disabled))
+        }
         func due(_ minutes: Int, _ last: Date?, _ attempted: Date?) -> Bool {
             VaultSyncPolicy.due(minutes: minutes, lastSync: last, lastAttempt: attempted, now: now)
         }

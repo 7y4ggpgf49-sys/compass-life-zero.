@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 @Model final class CompassRoutine {
     var id: UUID
@@ -54,7 +55,8 @@ import SwiftUI
             if let approved { guard routine.id == approved else { continue } }
             else if routine.manualOnly == true || UserDefaults.standard.bool(forKey:"compass.pauseRoutines") { continue }
             var policy = try RoutinePolicy.read(routine.policyData)
-            guard backgroundIDs == nil || policy.eventName.isEmpty else { continue }
+            guard backgroundIDs == nil || policy.eventName.isEmpty ||
+                RoutineRefresh.calendarAllowed.contains(routine.id.uuidString) else { continue }
             guard policy.sequential != true else { continue }
             guard try RoutineCheck.waiting(routine,policy:policy,db:db,now:now,completed:completed) == nil else { continue }
             policy.previous = []
@@ -74,6 +76,10 @@ import SwiftUI
             else { routine.next = try TaskProgress.nextDue(from:routine.next,every:routine.interval,now:now) }
         }
         try Task.checkCancellation()
+        if backgroundIDs != nil {
+            guard UIApplication.shared.isProtectedDataAvailable, UIApplication.shared.applicationState == .background,
+                  !UserDefaults.standard.bool(forKey:"compass.pauseRoutines") else { return }
+        }
         if db.hasChanges { try db.save() }
     }
 }
@@ -173,6 +179,7 @@ struct RoutineDesk: View {
                 }
             }
         }.navigationTitle("Routines")
+        .onChange(of: pauseAll) { _,_ in RoutineRefresh.schedule() }
         .alert("Remove this routine?",isPresented:Binding(get:{ removing != nil },set:{ if !$0 { removing = nil } }),presenting:removing) { item in
             Button("Remove",role:.destructive) { let id = item.id; db.delete(item); if save() { RoutineRefresh.set(id,enabled:false) } }
             Button("Cancel",role:.cancel) {}

@@ -3,6 +3,11 @@ import Foundation
 enum VaultSyncPolicy {
     static let intervals = [0, 2, 5, 15, 30]
 
+    static func mayRefresh(enabled:Bool, inBackground:Bool, protectedData:Bool,
+                           unlockedView:Bool, pendingReview:Bool, queued:Bool) -> Bool {
+        enabled && inBackground && protectedData && !unlockedView && !pendingReview && !queued
+    }
+
     static func due(minutes: Int, lastSync: Date?, lastAttempt: Date?, now: Date) -> Bool {
         guard minutes > 0, intervals.contains(minutes) else { return false }
         return [lastSync, lastAttempt].compactMap { $0 }.allSatisfy {

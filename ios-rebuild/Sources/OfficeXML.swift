@@ -226,6 +226,11 @@ struct OfficeParagraph: Equatable, Sendable {
     var headerRow = false
     var banded = false
     var keepRows = false
+    // Eight slots per row, including the blank cells covered by a merged area.
+    var spans = [Int:Int]()
+    var down = Set<Int>()
+    static let fills = ["E6EFF8","FFF2CC","DCFCE7","FFE5E5"]
+    var callout = ""
     var image: WordImage?
     var text: String {
         if let table { return table.map { $0.joined(separator:"\t") }.joined(separator:"\n") }
@@ -264,6 +269,7 @@ struct OfficeParagraph: Equatable, Sendable {
         guard !template.isEmpty, csv.count <= 300_000,
               template.map(\.text).joined(separator:"\n").utf8.count <= 300_000 else { throw OfficeIssue.tooLarge }
         let sheet = try OfficeSheet.csv(csv)
+        guard sheet.cells.dropFirst(400).allSatisfy(\.isEmpty) else { throw OfficeIssue.tooLarge }
         let fields = sheet.cells.prefix(8).map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }
         let names = fields.filter { !$0.isEmpty }
         guard !names.isEmpty, Set(names).count == names.count else { throw OfficeIssue.incompatible }
@@ -299,9 +305,44 @@ struct OfficeParagraph: Equatable, Sendable {
         return (result,letters)
     }
 
+    var merged: Bool { !spans.isEmpty || !down.isEmpty }
+
+    func covered(_ key:Int) -> Bool {
+        if down.contains(key) { return true }
+        for previous in (key / 8 * 8)..<key where previous + (spans[previous] ?? 1) > key { return true }
+        return false
+    }
+
+    func canMerge(_ key:Int, vertically:Bool) -> Bool {
+        guard let table, key >= 0, key < table.count*8, !covered(key) else { return false }
+        let target = key + (vertically ? 8 : spans[key] ?? 1)
+        guard table.indices.contains(target/8), table[target/8].indices.contains(target%8),
+              table[target/8][target%8].isEmpty, !covered(target), spans[target] == nil,
+              !down.contains(target+8), !down.contains(key+8) else { return false }
+        if vertically { return spans[key] == nil && (!headerRow || key >= 8) }
+        return key/8 == target/8
+    }
+
+    mutating func mergeCell(_ key:Int, vertically:Bool) {
+        guard canMerge(key,vertically:vertically) else { return }
+        if vertically { down.insert(key+8) }
+        else { spans[key] = (spans[key] ?? 1) + 1 }
+    }
+
     private func tableXML(_ rows:[[String]],width:Int) throws -> String {
         guard !rows.isEmpty, rows.count <= 50, let columns = rows.first?.count, (1...8).contains(columns),
               rows.allSatisfy({$0.count == columns}), image == nil, runs.isEmpty else { throw OfficeIssue.incompatible }
+        for key in Set(spans.keys).union(down) {
+            guard key >= 0, key < rows.count*8, key%8 < columns else { throw OfficeIssue.incompatible }
+            if let span = spans[key] {
+                guard (2...8).contains(span), key%8 + span <= columns else { throw OfficeIssue.incompatible }
+                for k in (key+1)..<(key+span) where spans[k] != nil || down.contains(k) { throw OfficeIssue.incompatible }
+            }
+            if down.contains(key) {
+                guard key >= 8, (spans[key] ?? 1) == (spans[key-8] ?? 1),
+                      !covered(key-8) || down.contains(key-8) else { throw OfficeIssue.incompatible }
+            }
+        }
         let colWidth = width / columns
         let edges = ["top","left","bottom","right","insideH","insideV"].map {
             "<w:\($0) w:val=\"single\" w:sz=\"6\" w:color=\"8494A8\"/>"
@@ -313,11 +354,20 @@ struct OfficeParagraph: Equatable, Sendable {
             let header = i == 0 && headerRow
             let rowProperties = (keepRows ? "<w:cantSplit/>" : "") + (header ? "<w:tblHeader/>" : "")
             xml += "<w:tr><w:trPr>\(rowProperties)</w:trPr>"
-            for cell in row {
+            for (j,cell) in row.enumerated() {
+                let key = i*8+j
+                if covered(key) {
+                    guard cell.isEmpty else { throw OfficeIssue.incompatible }
+                    if !down.contains(key) { continue }
+                }
+                let size = spans[key] ?? 1
+                var joins = size > 1 ? "<w:gridSpan w:val=\"\(size)\"/>" : ""
+                if down.contains(key) { joins += "<w:vMerge/>" }
+                else if down.contains(key+8) { joins += "<w:vMerge w:val=\"restart\"/>" }
                 let stripe = banded && i % 2 == 1 ? #"<w:shd w:val="clear" w:fill="E6EFF8"/>"# : ""
                 let shade = header ? "<w:shd w:val=\"clear\" w:fill=\"183650\"/>" : stripe
                 let run = OfficeRun(text:cell,bold:header,color:header ? "FFFFFF" : nil)
-                xml += "<w:tc><w:tcPr><w:tcW w:w=\"\(colWidth)\" w:type=\"dxa\"/>\(shade)</w:tcPr><w:p>\(try run.xml())</w:p></w:tc>"
+                xml += "<w:tc><w:tcPr><w:tcW w:w=\"\(colWidth * size)\" w:type=\"dxa\"/>\(joins)\(shade)</w:tcPr><w:p>\(try run.xml())</w:p></w:tc>"
             }
             xml += "</w:tr>"
         }
@@ -339,6 +389,11 @@ struct OfficeParagraph: Equatable, Sendable {
         var properties = ""
         if keepNext { properties += "<w:keepNext/>" }
         if pageBreakBefore { properties += "<w:pageBreakBefore/>" }
+        if !callout.isEmpty {
+            guard Self.fills.contains(callout) else { throw OfficeIssue.incompatible }
+            properties += #"<w:pBdr><w:left w:val="single" w:sz="20" w:space="6" w:color="39557A"/></w:pBdr>"#
+            properties += "<w:shd w:val=\"clear\" w:fill=\"\(callout)\"/>"
+        }
         if lineHeight != nil || after != nil {
             var spacing = ""
             if let after {
@@ -377,7 +432,7 @@ enum OfficeXML {
             guard !sheets.isEmpty, sheets.count <= OfficeSheet.maximumSheets,
                   sheets.reduce(0, { total, page in total + page.cells.reduce(0, { $0 + $1.utf8.count }) }) <= 300_000
             else { throw OfficeIssue.tooLarge }
-            guard sheets.allSatisfy({ OfficeSheet.validName($0.name) && $0.cells.count == 400 }),
+            guard sheets.allSatisfy({ OfficeSheet.validName($0.name) && $0.cells.count == OfficeSheet.capacity }),
                   Set(sheets.map { $0.name.lowercased() }).count == sheets.count else { throw OfficeIssue.incompatible }
         }
         let rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -457,13 +512,13 @@ enum OfficeXML {
             files.append(("xl/styles.xml", WorkbookStyles.xml))
             for (index, sheet) in sheets.enumerated() {
                 var xml = "<worksheet xmlns=\"\(ns)\"><sheetData>"
-                for row in 0..<50 {
+                for row in 0..<OfficeSheet.rows {
                     xml += "<row r=\"\(row+1)\">"
                     for i in row*8..<(row*8+8) where !sheet.cells[i].isEmpty || sheet.style(i) != 0 {
                         let raw = sheet.cells[i]
                         xml += "<c r=\"\(OfficeSheet.address(i))\" s=\"\(sheet.style(i))\""
                         if !sheet.literal.contains(i), raw.hasPrefix("=") {
-                            let result = try sheet.evaluate(i)
+                            let result = try sheet.evaluate(i,workbook:sheets)
                             xml += "><f>\(escape(String(raw.dropFirst()).uppercased()))</f><v>\(result)</v></c>"
                         } else if !sheet.literal.contains(i), let n = Double(raw), n.isFinite,
                                   !(raw.hasPrefix("0") && raw.count > 1 && !raw.hasPrefix("0.")) {
@@ -519,6 +574,8 @@ final class OfficeReader: NSObject, XMLParserDelegate {
     private var drawing = false, imageWidth = 0, imageHeight = 0, alt = ""
     private var inTable = false, headerRow = false, banded = false, keepRows = false
     private var runningIDs = [String:String]()
+    private var span = 1, vertical = ""
+    private var tableSpans = [Int:Int](), continuations = Set<Int>(), restarts = Set<Int>()
     private var tableRows = [[String]](), tableRow = [String](), cellParts = [String]()
     private var paragraph = OfficeParagraph()
     private var run = OfficeRun()
@@ -604,15 +661,23 @@ final class OfficeReader: NSObject, XMLParserDelegate {
             case "pageBreakBefore": paragraph.pageBreakBefore = enabled
             case "tbl":
                 guard !inTable else { parser.abortParsing(); return }
+                tableSpans = [:]; continuations = []; restarts = []
                 inTable = true; tableRows = []; headerRow = false; banded = false; keepRows = false
             case "tblLook":
                 if inTable { banded = (attributes["w:noHBand"] ?? attributes["noHBand"]) == "0" }
             case "cantSplit": if inTable && tableRows.isEmpty { keepRows = enabled }
             case "tr": tableRow = []
             case "tblHeader": if inTable && tableRows.isEmpty { headerRow = enabled }
-            case "tc": cellParts = []
-            case "gridSpan","vMerge","hMerge":
-                if inTable && !(name == "gridSpan" && value == "1") { parser.abortParsing(); return }
+            case "tc": cellParts = []; span = 1; vertical = ""
+            case "gridSpan":
+                guard let width = Int(value), (1...8).contains(width) else { parser.abortParsing(); return }
+                span = width
+            case "vMerge": vertical = value.isEmpty ? "continue" : value
+            case "hMerge": parser.abortParsing(); return
+            case "shd":
+                if !inTable, !hasRun, let fill = attributes["w:fill"] ?? attributes["fill"], OfficeParagraph.fills.contains(fill) {
+                    paragraph.callout = fill
+                }
             case "drawing":
                 guard !inTable, !drawing, paragraph.image == nil, run.text.isEmpty else { parser.abortParsing(); return }
                 drawing = true; imageWidth = 0; imageHeight = 0; alt = ""
@@ -697,8 +762,18 @@ final class OfficeReader: NSObject, XMLParserDelegate {
                     document.append(paragraph)
                 }
             case "tc":
-                guard tableRow.count < 8 else { parser.abortParsing(); return }
-                tableRow.append(cellParts.joined(separator:"\n"))
+                guard tableRow.count + span <= 8 else { parser.abortParsing(); return }
+                let key = tableRows.count*8 + tableRow.count
+                if span > 1 { tableSpans[key] = span }
+                let cell = cellParts.joined(separator:"\n")
+                if vertical == "restart" { restarts.insert(key) }
+                else if vertical == "continue" {
+                    guard cell.isEmpty, restarts.contains(key-8) || continuations.contains(key-8),
+                          (tableSpans[key-8] ?? 1) == span else { parser.abortParsing(); return }
+                    continuations.insert(key)
+                } else if !vertical.isEmpty { parser.abortParsing(); return }
+                tableRow.append(cell)
+                tableRow += Array(repeating:"",count:span-1)
             case "tr":
                 guard tableRows.count < 50, !tableRow.isEmpty,
                       tableRows.isEmpty || tableRows.first?.count == tableRow.count else { parser.abortParsing(); return }
@@ -706,7 +781,7 @@ final class OfficeReader: NSObject, XMLParserDelegate {
             case "tbl":
                 guard inTable, !tableRows.isEmpty else { parser.abortParsing(); return }
                 inTable = false
-                document.append(OfficeParagraph(table:tableRows,headerRow:headerRow,banded:banded,keepRows:keepRows))
+                document.append(OfficeParagraph(table:tableRows,headerRow:headerRow,banded:banded,keepRows:keepRows,spans:tableSpans,down:continuations))
             default: break
             }
             return

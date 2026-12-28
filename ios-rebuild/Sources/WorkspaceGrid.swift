@@ -117,6 +117,7 @@ private struct WorkspaceEntry: Identifiable {
 
 struct WorkspaceGrid: View {
     @Environment(\.dynamicTypeSize) private var type
+    @ScaledMetric(relativeTo:.subheadline) private var minimumWidth: CGFloat = 145
     @AppStorage("workspace.pins") private var pins = ""
     @AppStorage("workspace.recent") private var recent = ""
     @AppStorage("workspace.track") private var track = false
@@ -165,21 +166,48 @@ struct WorkspaceGrid: View {
             item.screen.onAppear { visit(item.id) }
         } label: {
             if compact || type.isAccessibilitySize {
-                HStack {
-                    Label(item.title,systemImage:item.icon)
-                    Spacer()
-                    if pinned { Image(systemName:"pin.fill") }
-                    Image(systemName:"chevron.right").font(.caption)
-                }.foregroundStyle(Atlas.gold).padding().background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:14))
-            } else {
-                WorkspaceCard(title:item.title,icon:item.icon,index:item.id)
-                    .overlay(alignment:.topTrailing) {
-                        if pinned { Image(systemName:"pin.fill").foregroundStyle(Atlas.gold).padding(10) }
+                VStack(alignment:.leading,spacing:8) {
+                    HStack {
+                        Image(systemName:item.icon)
+                        if !type.isAccessibilitySize { Text(item.title) }
+                        Spacer(minLength:4)
+                        if pinned { Image(systemName:"pin.fill") }
+                        Image(systemName:"chevron.right").font(.caption)
                     }
+                    if type.isAccessibilitySize { Text(item.title).fixedSize(horizontal:false,vertical:true) }
+                }.multilineTextAlignment(.leading).foregroundStyle(Atlas.gold)
+                    .padding().background(Atlas.panel,in:RoundedRectangle(cornerRadius:14))
+            } else {
+                WorkspaceCard(title:item.title,icon:item.icon,index:item.id,pinned:pinned)
             }
         }.buttonStyle(.plain)
+        .accessibilityLabel(item.title)
+        .accessibilityValue(pinned ? "Pinned" : "")
         .contextMenu { Button(pinned ? "Unpin" : "Pin workspace") { toggle(item.id) } }
         .accessibilityAction(named:Text(pinned ? "Unpin" : "Pin workspace")) { toggle(item.id) }
+    }
+    @ViewBuilder private var filters: some View {
+        if type.isAccessibilitySize {
+            Picker("Workspace category",selection:$group) {
+                ForEach(groups,id:\.self) { name in Text(name).tag(name) }
+            }.pickerStyle(.menu).padding(.horizontal)
+        } else {
+            ScrollView(.horizontal,showsIndicators:false) {
+                HStack {
+                    ForEach(groups,id:\.self) { name in
+                        Button { group = name } label: {
+                            HStack {
+                                if group == name { Image(systemName:"checkmark").accessibilityHidden(true) }
+                                Text(name)
+                            }.padding(.horizontal,14).frame(minHeight:44)
+                                .foregroundStyle(group == name ? Color.black : Color.white)
+                                .background(group == name ? Atlas.gold : Atlas.panel,in:Capsule())
+                        }.buttonStyle(.plain)
+                            .accessibilityAddTraits(group == name ? .isSelected : [])
+                    }
+                }.padding(.horizontal)
+            }
+        }
     }
     private var controls: some View {
         Menu {
@@ -220,17 +248,11 @@ struct WorkspaceGrid: View {
     }
     var body: some View {
         let entries = results
-        let width: CGFloat = 145
+        let width = max(145, minimumWidth)
         ScrollView {
-            ScrollView(.horizontal,showsIndicators:false) {
-                HStack {
-                    ForEach(groups,id:\.self) { name in
-                        Button(name) { group = name }.buttonStyle(.borderedProminent)
-                            .tint(group == name ? Atlas.gold : Color(white:0.14))
-                            .foregroundStyle(group == name ? Color.black : Color.white)
-                    }
-                }.padding(.horizontal)
-            }
+            filters
+            Text("\(entries.count) workspaces").font(.footnote).foregroundStyle(Atlas.muted)
+                .frame(maxWidth:.infinity, alignment:.leading).padding(.horizontal)
             if entries.isEmpty {
                 ContentUnavailableView {
                     Label("No workspaces here",systemImage:"square.grid.2x2")
@@ -245,7 +267,7 @@ struct WorkspaceGrid: View {
             #if PERSONAL_BUILD
             Text("HealthKit, Watch and widgets require the full signed build.").font(.footnote).foregroundStyle(.secondary).padding()
             #endif
-        }.background(Color.black).searchable(text:$query,prompt:"Find a workspace or tool")
+        }.scrollDismissesKeyboard(.interactively).background(Color.black).searchable(text:$query,prompt:"Find a workspace or tool")
             .toolbar { ToolbarItem(placement:.topBarTrailing) { controls } }
             .sheet(isPresented:$customize) { editor }
             .onChange(of:track) { _,enabled in

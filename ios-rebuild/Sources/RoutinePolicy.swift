@@ -43,6 +43,16 @@ struct RoutinePolicy: Codable, Equatable {
 enum RoutineEvent: String, Codable, CaseIterable {
     case done = "Completed tasks", expenses = "Expense", income = "Income", water = "Water (oz)"
     case exercise = "Training (min)", work = "Work (min)", study = "Learning (min)"
+    case sleep = "Sleep (min)", protein = "Protein (g)", calories = "Calories"
+    case journal = "Journal", draft = "Draft", knowledge = "Knowledge", decisions = "Decisions"
+    case created = "Tasks created", goals = "Completed goals"
+
+    var countsEntries: Bool {
+        switch self {
+        case .journal, .draft, .knowledge, .decisions: return true
+        default: return false
+        }
+    }
     var money: Bool { self == .income || self == .expenses }
     func reached(_ amount: Double, threshold: Int) -> Bool {
         amount >= Double(threshold) * (money ? 100 : 1)

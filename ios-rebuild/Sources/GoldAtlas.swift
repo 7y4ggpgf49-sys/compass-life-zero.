@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-private let amber = Color(red: 0.93, green: 0.78, blue: 0.49)
+private let amber = Atlas.gold
 
 private struct NightSky: View {
     var body: some View {
@@ -22,10 +22,31 @@ private struct NightSky: View {
 struct ToolOrbit: View {
     @Binding var active: Int?
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @AppStorage("compass.motion") private var motion = true
+    @Environment(\.dynamicTypeSize) private var type
     private let names = ["Plan", "Money", "Create", "Research", "Travel", "Calculate"]
     private let symbols = ["calendar", "banknote", "pencil.and.outline", "sparkle.magnifyingglass", "airplane", "function"]
 
     var body: some View {
+        if type >= .xLarge { categories }
+        else {
+            ViewThatFits(in:.horizontal) {
+                orbit.frame(minWidth:300)
+                categories
+            }
+        }
+    }
+
+    private var categories: some View {
+        Picker("Tool category",selection:$active) {
+            Text("All tools").tag(nil as Int?)
+            ForEach(names.indices,id:\.self) { i in
+                Label(names[i],systemImage:symbols[i]).tag(Optional(i))
+            }
+        }.pickerStyle(.menu).padding()
+    }
+
+    private var orbit: some View {
         GeometryReader { geo in
             let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
             let xRadius = max(1, min(145, center.x - 40))
@@ -47,7 +68,7 @@ struct ToolOrbit: View {
                     .background(.black, in: Circle())
                     .overlay(Circle().stroke(amber.opacity(0.6)))
                     .foregroundStyle(active == nil ? amber : .white)
-                }.position(center)
+                }.accessibilityAddTraits(active == nil ? .isSelected : []).position(center)
                 ForEach(names.indices, id: \.self) { i in
                     let angle = Double(i) * .pi / 3 - .pi / 2
                     Button { active = active == i ? nil : i } label: {
@@ -67,7 +88,7 @@ struct ToolOrbit: View {
                 }
             }
             .buttonStyle(.plain)
-            .animation(reduced ? nil : .easeInOut(duration: 0.25), value: active)
+            .animation(reduced || !motion ? nil : .easeInOut(duration: 0.25), value: active)
         }.frame(height: 274)
     }
 }
@@ -77,6 +98,8 @@ struct MemoryMap: View {
     let edit: (CompassMemory) -> Void
     @State private var selected: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @AppStorage("compass.motion") private var motion = true
+    @Environment(\.dynamicTypeSize) private var type
     private let points: [CGPoint] = [
         .init(x: 0.13, y: 0.55), .init(x: 0.25, y: 0.17), .init(x: 0.44, y: 0.42),
         .init(x: 0.34, y: 0.82), .init(x: 0.65, y: 0.73), .init(x: 0.71, y: 0.16),
@@ -121,13 +144,13 @@ struct MemoryMap: View {
                         .accessibilityAddTraits(active == i ? .isSelected : [])
                         .position(locations[i])
                     }
-                }.animation(reduced ? nil : .easeInOut(duration: 0.22), value: selected)
+                }.animation(reduced || !motion ? nil : .easeInOut(duration: 0.22), value: selected)
             }.frame(height: 174)
             if nodes.indices.contains(active) {
                 Button { edit(nodes[active]) } label: {
                     Label(nodes[active].title, systemImage: "pencil").font(.headline).foregroundStyle(amber)
                 }.buttonStyle(.plain)
-                Text(nodes[active].content).lineLimit(3)
+                Text(nodes[active].content).lineLimit(type.isAccessibilitySize ? nil : 3)
                 Text("Select a star to read it. Lines connect shared words.").font(.caption).foregroundStyle(.secondary)
             }
         }.padding(.vertical, 6)

@@ -8,8 +8,22 @@ private struct GoogleAccess: Decodable {
 }
 
 struct GoogleAgenda: Decodable {
+    let includesAllDay: Bool?
+    static var day: DateFormatter {
+        let format = DateFormatter()
+        format.locale = Locale(identifier:"en_US_POSIX")
+        format.calendar = Calendar(identifier:.gregorian)
+        format.timeZone = .current
+        format.dateFormat = "yyyy-MM-dd"
+        format.isLenient = false
+        return format
+    }
+    @MainActor static func fetch(_ api:CompassBackend) async throws -> Self {
+        try await api.post("/calendar/refresh",body:["includeAllDay":true])
+    }
     struct Appointment: Identifiable, Decodable {
         let id, title, start, end: String
+        let allDay, free: Bool?
         static func parse(_ value: String) -> Date? {
             let format = ISO8601DateFormatter()
             if let date = format.date(from: value) { return date }
@@ -17,6 +31,11 @@ struct GoogleAgenda: Decodable {
             return format.date(from: value)
         }
         var range: DateInterval? {
+            if allDay == true {
+                let formatter = GoogleAgenda.day
+                guard let a = formatter.date(from:start), let b = formatter.date(from:end), b > a else { return nil }
+                return DateInterval(start:a,end:b)
+            }
             guard let a = Self.parse(start), let b = Self.parse(end), b > a else { return nil }
             return DateInterval(start: a, end: b)
         }
@@ -66,16 +85,17 @@ struct GoogleDesk: View {
                 Text("Uses the Google accounts authorized by your backend. Configure OAuth consent and refresh credentials there. Compass does not request a Google password. A read check cannot verify write permissions.")
             }
             if calendar?.authorized == true {
-                Section("Timed events • past week and next 90 days") {
+                Section("Calendar events • past week and next 90 days") {
                     Button("Refresh Google Calendar") { Task { await refresh() } }
                     Button("Clear displayed calendar copy") { events = []; loaded = false; status = "Removed from this screen. Google Calendar is unchanged." }
                     if loaded {
                         TextField("Filter by title", text: $query)
-                        if events.isEmpty { Text("No timed events returned.") }
+                        if events.isEmpty { Text("No events returned.") }
                         ForEach(events.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }) { event in
                             VStack(alignment: .leading) {
                                 Text(event.title)
-                                if let range = event.range {
+                                if event.allDay == true { Text("All day • " + event.start + " until " + event.end + " (exclusive)").font(.caption) }
+                                else if let range = event.range {
                                     Text(range.start.formatted() + " – " + range.end.formatted()).font(.caption)
                                 } else { Text(event.start + " – " + event.end).font(.caption) }
                             }
@@ -109,7 +129,8 @@ struct GoogleDesk: View {
         defer { checking = false }
         events = []; loaded = false; status = ""
         do {
-            let agenda: GoogleAgenda = try await api.post("/calendar/refresh")
+            let agenda: GoogleAgenda = try await GoogleAgenda.fetch(api)
+            if agenda.includesAllDay != true { status = "Older backend • only timed events available." }
             let dated = agenda.events.map { ($0.range?.start ?? Date.distantPast, $0) }
             events = dated.sorted { $0.0 < $1.0 }.map { $0.1 }
             loaded = true
@@ -119,55 +140,109 @@ struct GoogleDesk: View {
 
 private struct GoogleEventEditor: View {
     @EnvironmentObject private var api: CompassBackend
+    @StateObject private var apple = CompassCalendar()
     @State private var title = ""
     @State private var start = Date().addingTimeInterval(3600)
     @State private var minutes = 30
+    @State private var allDay = false
+    @State private var days = 1
+    @State private var compareApple = true
     @State private var id = UUID()
     @State private var confirm = false
     @State private var busy = false
     @State private var status = ""
-    private var end: Date { start.addingTimeInterval(TimeInterval(minutes * 60)) }
+    @State private var alternatives = [Date]()
+    private var first: Date { allDay ? Calendar.current.startOfDay(for:start) : start }
+    private func finish(_ date:Date) -> Date {
+        allDay ? (Calendar.current.date(byAdding:.day,value:days,to:date) ?? date) : date.addingTimeInterval(Double(minutes * 60))
+    }
+    private func description(_ date:Date) -> String {
+        if allDay { return date.formatted(date:.abbreviated,time:.omitted) + " • \(days) day(s)" }
+        return date.formatted() + " – " + finish(date).formatted()
+    }
+    private var signature: String {
+        [title,first.ISO8601Format(),finish(first).ISO8601Format(),String(allDay),String(compareApple),api.baseURL].joined(separator:"|")
+    }
 
     var body: some View {
         Form {
             TextField("Event title", text: $title)
-            DatePicker("Starts", selection: $start, in: Date.now...Date.now.addingTimeInterval(89*86400))
-            Stepper("Duration • \(minutes) min", value: $minutes, in: 15...480, step: 15)
-            Text("Compass checks timed events on the server’s configured Google calendar. All-day and other calendars are excluded. Calendar participants may see the title.")
-                .font(.caption)
+            Toggle("All day",isOn:$allDay)
+            DatePicker("Starts", selection:$start, in:Calendar.current.startOfDay(for:.now)...Date.now.addingTimeInterval(89*86400),
+                       displayedComponents:allDay ? [.date] : [.date,.hourAndMinute])
+            if allDay { Stepper("Days • \(days)",value:$days,in:1...31) }
+            else { Stepper("Duration • \(minutes) min", value:$minutes,in:15...480,step:15) }
+            Toggle("Check Apple calendars too",isOn:$compareApple)
+            Text("Checks busy events on the linked Google calendar. Apple events stay on your device. Participants may see your event title.").font(.caption)
             Button("Review event") { confirm = true }
-                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || title.utf16.count > 140)
+                .disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || title.utf16.count > 140)
             if busy { ProgressView() }
             Text(status)
+            if !alternatives.isEmpty {
+                Section("Choose an alternative, then review again") {
+                    ForEach(alternatives,id:\.self) { date in
+                        Button(description(date)) { start = date }
+                    }
+                }
+            }
         }
         .navigationTitle("Google event")
         .disabled(busy)
-        .onChange(of: title) { _, _ in id = UUID() }
-        .onChange(of: start) { _, _ in id = UUID() }
-        .onChange(of: minutes) { _, _ in id = UUID() }
-        .alert("Publish to Google Calendar?", isPresented: $confirm) {
+        .onChange(of:signature) { _,_ in id = UUID(); alternatives = []; status = "" }
+        .alert("Publish to Google Calendar?", isPresented:$confirm) {
             Button("Publish event") { Task { await publish() } }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text(title + "\n" + start.formatted() + " – " + end.formatted() + "\n" + api.baseURL) }
+            Button("Cancel",role:.cancel) {}
+        } message: { Text(title + "\n" + description(first) + "\n" + api.baseURL) }
     }
 
     private func publish() async {
         guard !busy else { return }
+        let snapshot = signature, from = first, until = finish(first)
+        let horizon = Date.now.addingTimeInterval(89*86400)
+        guard from >= (allDay ? Calendar.current.startOfDay(for:.now) : Date.now), until > from, until <= horizon else {
+            status = "Choose a future time or an all-day event starting today or later and ending within 89 days."; return
+        }
         busy = true
         defer { busy = false }
+        alternatives = []
         status = ""
         do {
-            let agenda: GoogleAgenda = try await api.post("/calendar/refresh")
-            guard start > Date.now, !agenda.events.contains(where: {
-                guard let range = $0.range else { return true }
-                return range.start < end && range.end > start
-            }) else { status = "Choose a future slot free of conflicting or unreadable events."; return }
-            let receipt: GoogleReceipt = try await api.post("/calendar/publish", body: [
-                "id": id.uuidString, "title": title, "start": start.ISO8601Format(), "end": end.ISO8601Format()
+            let agenda = try await GoogleAgenda.fetch(api)
+            guard agenda.includesAllDay == true else {
+                status = "Update the Compass backend for all-day conflict checks before publishing."; return
+            }
+            var spans = try agenda.events.filter { $0.free != true }.map { event -> DateInterval in
+                guard let range = event.range else { throw URLError(.cannotParseResponse) }
+                return range
+            }
+            if compareApple {
+                let events = try await apple.events(in:DateInterval(start:from,end:horizon))
+                spans += events.filter { $0.availability != .free && $0.endDate > $0.startDate }
+                    .map { DateInterval(start:$0.startDate,end:$0.endDate) }
+            }
+            try Task.checkCancellation()
+            guard snapshot == signature else { status = "Details changed. Review again."; return }
+            func available(_ date:Date) -> Bool {
+                let end = finish(date)
+                return end <= horizon && !spans.contains { $0.start < end && $0.end > date }
+            }
+            guard available(from) else {
+                for step in 1...(allDay ? 89 : 672) {
+                    guard let next = Calendar.current.date(byAdding:allDay ? .day : .minute,value:allDay ? step : 15*step,to:from),
+                          available(next) else { continue }
+                    alternatives.append(next)
+                    if alternatives.count == 3 { break }
+                }
+                status = "Conflict found. Nothing saved. Choose a free time."
+                return
+            }
+            let receipt: GoogleReceipt = try await api.post("/calendar/publish",body:[
+                "id":id.uuidString,"title":title,"allDay":allDay,
+                "start":allDay ? GoogleAgenda.day.string(from:from) : from.ISO8601Format(),
+                "end":allDay ? GoogleAgenda.day.string(from:until) : until.ISO8601Format()
             ])
             guard receipt.created == true, !receipt.id.isEmpty else { throw URLError(.badServerResponse) }
             status = "Google Calendar confirmed creation. Refresh to see the event."
-            title = ""
         } catch { status = error.localizedDescription + " Check Google Calendar before retrying." }
     }
 }

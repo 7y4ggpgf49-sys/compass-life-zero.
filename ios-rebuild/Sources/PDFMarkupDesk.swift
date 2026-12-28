@@ -32,6 +32,7 @@ struct PDFMarkupDesk: View {
     }
     @State private var edits: [Edit] = []
     @State private var removeIndex: Int?
+    @State private var lineEdit: PDFLineEdit?
     @State private var editingPage: PDFPage?
     @State private var choosingAnnotation = false
     @State private var placing = false
@@ -73,6 +74,13 @@ struct PDFMarkupDesk: View {
                         .onSubmit { find() }
                     Button("Next") { find() }
                     Menu("Markup") {
+                        Button("Replace selection in place") {
+                            guard let (doc,current,_) = editablePage(), canRewrite(doc,current),
+                                  let edit = PDFLineEdit(viewer.currentSelection,page:current) else {
+                                status = "Select one line on an unrotated, unrestricted text page without form fields."; return
+                            }
+                            lineEdit = edit
+                        }
                         Button("Rewrite page text") { beginRewrite() }
                         Button("Update existing annotation") { choosingAnnotation = true }
                         Button("Highlight") { highlight(.highlight) }
@@ -134,18 +142,11 @@ struct PDFMarkupDesk: View {
         .navigationTitle("PDF markup")
         .sheet(isPresented:Binding(get:{ editingPage != nil },set:{ if !$0 { editingPage = nil } })) {
             if let original = editingPage {
-                PDFTextEditor(page:original) { updated in
-                    guard let doc = viewer.document, canRewrite(doc, original) else { return false }
-                    let index = doc.index(for:original)
-                    guard index < doc.pageCount else { return false }
-                    preparePageEdit()
-                    doc.removePage(at:index)
-                    doc.insert(updated,at:index)
-                    edits.append(.rewritten(original, updated))
-                    refresh(doc,at:updated,message:"Text page replaced.")
-                    return true
-                }
+                PDFTextEditor(page:original) { replace(original,with:$0) }
             }
+        }
+        .sheet(item:$lineEdit) { edit in
+            PDFLineEditor(edit:edit) { replace(edit.page,with:$0) }
         }
         .confirmationDialog("Choose text or comment to replace with the comment field",isPresented:$choosingAnnotation,titleVisibility:.visible) {
             ForEach(viewer.currentPage?.annotations ?? [],id:\.self) { mark in
@@ -376,6 +377,18 @@ struct PDFMarkupDesk: View {
         typing = nil
         placing = false
         status = "Text added. Undo to place it again."
+    }
+
+    private func replace(_ original:PDFPage,with updated:PDFPage) -> Bool {
+        guard let doc = viewer.document, canRewrite(doc,original) else { return false }
+        let index = doc.index(for:original)
+        guard index < doc.pageCount else { return false }
+        preparePageEdit()
+        doc.removePage(at:index)
+        doc.insert(updated,at:index)
+        edits.append(.rewritten(original,updated))
+        refresh(doc,at:updated,message:"Page replaced in copy.")
+        return true
     }
 
     private func canRewrite(_ doc:PDFDocument, _ page:PDFPage) -> Bool {

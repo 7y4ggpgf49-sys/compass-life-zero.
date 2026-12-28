@@ -32,14 +32,41 @@ async function googleToken(){const id=epoch;if(!calendarEnabled)throw error("Goo
 }
 const base=()=> "https://www.googleapis.com/calendar/v3/calendars/"+encodeURIComponent(calEnv.GOOGLE_CALENDAR_ID)+"/events";
 function iso(t){return typeof t==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(t)&&Number.isFinite(Date.parse(t))}
-export function calendarRecord(e){if(!e||e.status==="cancelled"||typeof e.id!=="string"||!iso(e.start?.dateTime)||!iso(e.end?.dateTime)||Date.parse(e.end.dateTime)<=Date.parse(e.start.dateTime))return null;return {id:e.id.slice(0,500),title:String(e.summary||"Busy").slice(0,140),start:e.start.dateTime,end:e.end.dateTime,updated:e.updated||null}}
+function validDay(value) {
+ if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+ const instant = Date.parse(value);
+ return Number.isFinite(instant) && new Date(instant).toISOString().slice(0,10) === value;
+}
+export function calendarRecord(e) {
+ if (!e || e.status==="cancelled" || typeof e.id!=="string") return null;
+ const allDay=validDay(e.start?.date) && validDay(e.end?.date);
+ const start=allDay?e.start.date:e.start?.dateTime, end=allDay?e.end.date:e.end?.dateTime;
+ if ((!allDay && (!iso(start)||!iso(end))) || Date.parse(end)<=Date.parse(start)) return null;
+ return {id:e.id.slice(0,500),title:String(e.summary||"Busy").slice(0,140),start,end,updated:e.updated||null,
+   ...(allDay?{allDay:true}:{}),...(e.transparency==="transparent"?{free:true}:{})};
+}
+function viewCalendar(result, options) {
+ if (options?.includeAllDay===true) return {...result,includesAllDay:true};
+ return {...result,events:result.events.filter(event=>!event.allDay)};
+}
 let cache={events:[],last:null},refreshing=null;
 async function refreshCalendar(){if(refreshing)return refreshing;const id=epoch;refreshing=(async()=>{
- const token=await googleToken(),now=Date.now(),p=new URLSearchParams({timeMin:new Date(now-7*86400000).toISOString(),timeMax:new Date(now+90*86400000).toISOString(),singleEvents:"true",showDeleted:"false",maxResults:"250",fields:"nextPageToken,items(id,summary,start,end,status,updated)"});
+ const token=await googleToken(),now=Date.now(),p=new URLSearchParams({timeMin:new Date(now-7*86400000).toISOString(),timeMax:new Date(now+90*86400000).toISOString(),singleEvents:"true",showDeleted:"false",maxResults:"250",fields:"nextPageToken,items(id,summary,start,end,status,updated,transparency)"});
  let rows=[],pages=0;do{checkEpoch(id);const a=await (await request(base()+"?"+p,{headers:{Authorization:"Bearer "+token}})).json();rows.push(...(a.items||[]).map(calendarRecord).filter(Boolean));if(!a.nextPageToken)break;if(++pages>=10)throw error("Calendar result limit exceeded",409);p.set("pageToken",a.nextPageToken)}while(true);
  checkEpoch(id);cache={events:rows,last:new Date().toISOString()};return cache
  })();try{return await refreshing}finally{if(epoch===id)refreshing=null}}
-export function calendarInsert(b){if(!b||typeof b.id!=="string"||b.id.length>160||!b.id||typeof b.title!=="string"||!b.title.trim()||b.title.length>140||!iso(b.start)||!iso(b.end)||Date.parse(b.end)<=Date.parse(b.start)||Date.parse(b.end)-Date.parse(b.start)>86400000)throw error("Invalid calendar event");return {id:createHash("sha256").update("compass:"+b.id).digest("hex"),summary:b.title.trim(),start:{dateTime:b.start},end:{dateTime:b.end},extendedProperties:{private:{compassId:b.id}}}}
+export function calendarInsert(b) {
+ if (!b || typeof b.id!=="string" || b.id.length>160 || !b.id || typeof b.title!=="string" ||
+     !b.title.trim() || b.title.length>140) throw error("Invalid calendar event");
+ const allDay=b.allDay===true;
+ const valid=allDay?validDay:iso;
+ if (!valid(b.start)||!valid(b.end)) throw error("Invalid calendar dates");
+ const length=Date.parse(b.end)-Date.parse(b.start);
+ if (length<=0 || length>(allDay?31:1)*86400000) throw error("Invalid calendar duration");
+ const kind=allDay?"date":"dateTime";
+ return {id:createHash("sha256").update("compass:"+b.id).digest("hex"),summary:b.title.trim(),
+   start:{[kind]:b.start},end:{[kind]:b.end},extendedProperties:{private:{compassId:b.id}}};
+}
 async function publishCalendar(b){if(!calendarWritable)throw error("Calendar write access is disabled",503);const id=epoch,event=calendarInsert(b),token=await googleToken();checkEpoch(id);const url=base()+"?sendUpdates=none";
  const r=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(event),redirect:"error",signal:AbortSignal.timeout(20000)});
  if(r.status===409)throw error("An event with this Compass ID already exists. No overwrite performed.",409);if(!r.ok)throw error("Calendar write failed ("+r.status+")",502);
@@ -47,9 +74,9 @@ async function publishCalendar(b){if(!calendarWritable)throw error("Calendar wri
 }
 export async function extraRoute(path,b){
  switch(path){
- case "/calendar/records":if(!calendarEnabled)throw error("Calendar disabled",503);return cache;
+ case "/calendar/records":if(!calendarEnabled)throw error("Calendar disabled",503);return viewCalendar(cache,b);
  case "/calendar/check":{if(!calendarEnabled)throw error("Google Calendar is not configured",503);const id=epoch,token=await googleToken();checkEpoch(id);await request(base()+"?maxResults=1&fields=kind",{headers:{Authorization:"Bearer "+token}});checkEpoch(id);return {authorized:true,writeConfigured:calendarWritable}}
- case "/calendar/refresh":return refreshCalendar();
+ case "/calendar/refresh":return viewCalendar(await refreshCalendar(),b);
  case "/calendar/publish":return publishCalendar(b);
  default:throw error("Not found",404)}
 }

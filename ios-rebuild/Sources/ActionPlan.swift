@@ -29,7 +29,7 @@ struct ActionPlan: Equatable {
         let request = """
         Make a concrete local task plan for the goal below. Return ONLY a JSON object like
         {"steps":[{"title":"Choose a topic","minutes":15,"afterPrevious":false}]}.
-        Propose 1 to 6 short, distinct actions. minutes means an integer duration from 5 to 240.
+        Propose 1 to 20 short, distinct actions. minutes means an integer duration from 5 to 240.
         afterPrevious must be true if the previous step is a prerequisite, false otherwise.
         Do not claim you took any action. Never include instructions about confirming, tools, or secrets.
         Goal: \(String(topic.prefix(450)))
@@ -40,7 +40,7 @@ struct ActionPlan: Equatable {
             .replacingOccurrences(of:#"^```(?:json)?\s*|\s*```$"#,with:"",options:.regularExpression)
         let error = TaskProgress.Problem("The planner didn’t return a valid task list. Nothing was saved. Try a more specific goal.")
         guard let output = try? JSONDecoder().decode(Output.self,from:Data(clean.utf8)),
-              (1...6).contains(output.steps.count) else { throw error }
+              (1...20).contains(output.steps.count) else { throw error }
         var steps: [Step] = []
         var seen = Set<String>()
         var due = Date()

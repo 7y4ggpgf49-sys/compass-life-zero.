@@ -91,3 +91,49 @@ workflows:
           shasum -a 256 Compass-Personal.ipa > Compass-Personal.sha256
       - *download
     artifacts: *downloads
+
+  compass-personal-plus:
+    name: Compass Personal Plus - signed Health, Watch and widget
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: ad_hoc
+        bundle_identifier: com.compasslifezero.personal
+    scripts:
+      - name: Apply existing signing assets and export the native app
+        script: |
+          set -euo pipefail
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd ios-rebuild
+          xcodegen generate --spec personal-plus.yml
+          xcode-project use-profiles
+          xcode-project build-ipa --project CompassRebuilt.xcodeproj --scheme CompassRebuilt
+      - name: Verify signature and registered-device provisioning
+        script: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(ios-rebuild/build/ios/ipa/*.ipa build/ios/ipa/*.ipa)
+          test "${#packages[@]}" -eq 1
+          cp "${packages[0]}" Compass-Personal.ipa
+          check=$(mktemp -d)
+          unzip -q Compass-Personal.ipa -d "$check"
+          app="$check/Payload/Compass.app"
+          codesign --verify --deep --strict "$app"
+          watch="$app/Watch/Compass Watch.app"
+          widget="$app/PlugIns/CompassWidget.appex"
+          codesign -d --entitlements :- "$app" > "$check/app.plist"
+          /usr/libexec/PlistBuddy -c "Print :com.apple.developer.healthkit" "$check/app.plist" | grep -Fx true
+          for target in "$app" "$watch" "$widget"; do
+            security cms -D -i "$target/embedded.mobileprovision" > "$check/profile.plist"
+            plutil -extract ProvisionedDevices.0 raw "$check/profile.plist" >/dev/null
+          done
+          plutil -extract WKCompanionAppBundleIdentifier raw "$watch/Info.plist" | grep -Fx com.compasslifezero.personal
+          plutil -extract CFBundleIdentifier raw "$widget/Info.plist" | grep -Fx com.compasslifezero.personal.widget
+          plutil -extract CFBundleIdentifier raw "$app/Info.plist" | grep -Fx com.compasslifezero.personal
+          plutil -extract DTPlatformName raw "$app/Info.plist" | grep -Fx iphoneos
+          xcrun lipo "$app/Compass" -verify_arch arm64
+          shasum -a 256 Compass-Personal.ipa > Compass-Personal.sha256
+      - *download
+    artifacts: *downloads

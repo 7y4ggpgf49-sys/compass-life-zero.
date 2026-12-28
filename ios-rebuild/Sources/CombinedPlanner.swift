@@ -101,7 +101,7 @@ struct CombinedPlanner: View {
                 if busy { ProgressView() }
                 if !status.isEmpty { Text(status).font(.callout) }
             } footer: {
-                Text("Reads authorized Apple calendars and the linked Google calendar. Google returns timed events only. Apple records are compared locally. Times use " + zone + ".")
+                Text("Reads authorized Apple calendars and the linked Google calendar. Includes Google all-day dates and skips free events when finding conflicts. Apple records are compared locally. Times use " + zone + ".")
             }
             if loaded {
                 Picker("View", selection: $view) {
@@ -182,11 +182,45 @@ struct CombinedPlanner: View {
                         Text(item.source + " • " + item.title).bold()
                         Text(item.label).font(.caption)
                         actions(item)
+                        if let event = item.apple, !event.isAllDay, !item.mirrored,
+                           !event.hasRecurrenceRules, event.calendar?.allowsContentModifications == true {
+                            moves(item)
+                        }
                     }
                     Button("Find alternatives") { view = 2 }.buttonStyle(.borderless)
                 }
             }
         }
+    }
+
+    private func moves(_ item: CombinedEntry) -> some View {
+        var search = window
+        search.minutes = max(1,Int(ceil(item.span.duration/60)))
+        let slots = search.openings(in:entries,calendar:.current,now:.now)
+        return DisclosureGroup("Reschedule in Apple Calendar") {
+            if slots.isEmpty { Text("Expand the date range or adjust working hours under Free time.") }
+            ForEach(Array(slots.prefix(4)),id:\.start) { slot in
+                Button(describe(slot)) { Task { await move(item,to:slot) } }.buttonStyle(.borderless)
+            }
+            Text("Choose a free time, then review the move in Apple’s editor. Saving may notify attendees.").font(.footnote)
+        }
+    }
+
+    private func move(_ item:CombinedEntry,to slot:DateInterval) async {
+        guard !busy, let key = item.apple?.eventIdentifier, zone == TimeZone.current.identifier else { return }
+        await refresh()
+        guard loaded else { return }
+        let padding = Double(window.gap)*60
+        let buffered = DateInterval(start:slot.start.addingTimeInterval(-padding),end:slot.end.addingTimeInterval(padding))
+        guard let source = entries.first(where:{ $0.apple?.eventIdentifier == key && $0.span == item.span && $0.title == item.title }),
+              let event = source.apple, !source.mirrored, !event.isAllDay, !event.hasRecurrenceRules,
+              event.calendar?.allowsContentModifications == true, slot.start > Date.now,
+              !entries.contains(where:{ $0.busy && $0.overlaps(buffered) }) else {
+            status = "The meeting or availability changed. Compare again."; return
+        }
+        event.startDate = slot.start
+        event.endDate = slot.start.addingTimeInterval(item.span.duration)
+        editing = CalendarEditor.Selection(event:event)
     }
 
     private var availability: some View {
@@ -232,7 +266,10 @@ struct CombinedPlanner: View {
         zone = TimeZone.current.identifier
         do {
             let local = try await apple.events(in: period).filter { $0.endDate > $0.startDate }
-            let remote: GoogleAgenda = try await api.post("/calendar/refresh")
+            let remote = try await GoogleAgenda.fetch(api)
+            guard remote.includesAllDay == true else {
+                status = "Update the Compass backend before checking all-day availability."; return
+            }
             var combined = local.map { event in
                 CombinedEntry(title: event.title ?? "Busy", span: DateInterval(start: event.startDate, end: event.endDate),
                               source: event.calendar?.title ?? "Apple", apple: event, busy: event.availability != .free)
@@ -245,9 +282,9 @@ struct CombinedPlanner: View {
                     $0.title.localizedCaseInsensitiveCompare(event.title) == .orderedSame
                 }) {
                     combined[mirror].mirrored = true
-                    combined[mirror].busy = true
+                    combined[mirror].busy = combined[mirror].busy || event.free != true
                 } else {
-                    combined.append(CombinedEntry(title: event.title, span: span, source: "Google", apple: nil, busy: true))
+                    combined.append(CombinedEntry(title: event.title, span: span, source: event.allDay == true ? "Google • all day" : "Google", apple: nil, busy: event.free != true))
                 }
             }
             entries = combined.sorted { $0.span.start < $1.span.start }

@@ -43,6 +43,30 @@ enum OfficeTest {
         reject { _ = try OfficeParagraph.letters(template,csv:Data("name\nA".utf8)) }
         reject { _ = try OfficeParagraph.letters(template,csv:Data("name,hours\n{{hours}},1".utf8)) }
         reject { _ = try OfficeXML.export(text:"x",sheets:[],word:true,styled:[OfficeParagraph(table:[["x"],["y","z"]])]) }
+        var combined = OfficeParagraph(table:[["Heading","","Value"],["A","B","10"],["","C","20"]],headerRow:true)
+        combined.mergeCell(0,vertically:false)
+        combined.mergeCell(8,vertically:true)
+        precondition(combined.spans[0] == 2 && combined.down.contains(16))
+        precondition(!combined.canMerge(8,vertically:false) && !combined.canMerge(1,vertically:true))
+        let decorated = [OfficeParagraph(runs:[OfficeRun(text:"Reminder")],callout:"FFF2CC"),combined]
+        let mergedDoc = try OfficeXML.export(text:decorated.map(\.text).joined(separator:"\n"),sheets:[],word:true,styled:decorated)
+        try decoded.read(mergedDoc,word:true)
+        precondition(decoded.document == decorated)
+        combined.table?[0][1] = "Hidden data"
+        reject { _ = try combined.xml(width:8000,imageID:0) }
+        var sales = OfficeSheet(name:"Sam's sales"), totals = OfficeSheet(name:"Totals")
+        sales.cells[7992] = "2"
+        sales.cells[7993] = "4"
+        totals.cells[0] = "=SUM('Sam''s sales'!A1000:B1000)"
+        totals.cells[1] = "=ROUNDUP('Sam''s sales'!A1000/3,1)"
+        totals.cells[2] = "=VARP('Sam''s sales'!A1000:B1000)+SUMSQ(2,3)"
+        sales.cells[0] = "=Totals!A1*2"
+        let linked = try OfficeXML.export(text:"",sheets:[sales,totals],word:false)
+        try decoded.read(linked,word:false)
+        let linkedResults = try (0...2).map { try decoded.sheets[1].evaluate($0,workbook:decoded.sheets) }
+        precondition(linkedResults == [6,0.7,14])
+        totals.cells[0] = "='Sam''s sales'!A1"
+        reject { _ = try sales.evaluate(0,workbook:[sales,totals]) }
         var series = OfficeSheet()
         series.cells[0] = "10"
         series.cells[8] = "20"
@@ -128,7 +152,7 @@ enum OfficeTest {
         reject { try reader.read(workbook("../worksheets/sheet7.xml"), word: false) }
         reject { try reader.read(workbook("https://example.org/sheet7.xml"), word: false) }
         reject { try reader.read(workbook("worksheets/sheet7.xml", xml: #"<worksheet><c r="A1"/><c r="A1"/></worksheet>"#), word: false) }
-        reject { try reader.read(workbook("worksheets/sheet7.xml", xml: #"<worksheet><c r="A51"/></worksheet>"#), word: false) }
+        reject { try reader.read(workbook("worksheets/sheet7.xml", xml: #"<worksheet><c r="A1001"/></worksheet>"#), word: false) }
         let doc = try OfficeXML.export(text: "Text & data\nMore", sheet: first, word: true)
         try reader.read(doc, word: true)
         precondition(reader.text == "Text & data\nMore")

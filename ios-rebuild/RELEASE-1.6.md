@@ -1,0 +1,22 @@
+# Compass native 1.6 · Build 8
+
+Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
+
+## Choose the package
+
+- Personal is the iPhone-only build for the existing workflow. It omits Apple Health, Watch and widgets.
+- Personal Plus uses the same com.compasslifezero.personal identifier and adds HealthKit read access, a Watch companion and widgets. Choose one edition. Installing with the same identifier and signing identity can replace the current app. Use the signed Personal Plus Codemagic workflow only with matching Apple ad hoc profiles, registered phone and Watch, and the required capabilities. Provision com.compasslifezero.personal.watchkitapp and com.compasslifezero.personal.widget. Enable group.com.compasslifezero.rebuilt on the phone and widget profiles and HealthKit on the phone profile.
+- Test on a signed device before relying on any automation. Roll back using your prior signed build and verified backup with sync paused. Do not replace a newer vault with an older client.
+
+## Changes and acceptance checks
+
+1. Run a mixed local action sequence or a linked task chain of up to 20 steps. Review before saving. Confirm changes are rejected if reviewed targets have changed. Calendar and reminder writes remain separate.
+2. Test relevant conversation recall, confirmed preference corrections and connection recovery. Optional on-device responses require supported hardware and an available Apple Intelligence model on iOS 26 or newer.
+3. Try repeat that, speak slower, repeat proposal, remove last action and stop listening. Voice mode requires the foreground and an unlocked app.
+4. Select one line on an unrestricted, unrotated PDF page and choose Markup → Replace selection in place. Preview and undo before export. This preserves appearance by flattening the rest of the page into an image. Searchability outside the new text on that page is lost. Use the original for archival or accessibility needs. This is not secure redaction.
+5. Try Word merged cells, shaded callouts and PDF page insertion as a picture. Export a copy and reopen it. Embedded PDF pictures are static.
+6. Try 1,000 rows per sheet, columns A–H, cross-sheet formulas, statistical and rounding functions. Cross-sheet formula autofill is excluded.
+7. Deploy the matching backend before checking Google all-day dates and publishing events. Calendar write access is required. Compare linked Google and authorized Apple events, including free events. Recheck a proposed time for a writable, nonrecurring Apple event in a conflict and confirm the change in Apple's editor.
+8. Review new routine conditions. Background calendar checks and encrypted vault sync are opt-in. iOS controls refresh timing. Sync requires protected data, stops for conflicts and does not approve deletions in background.
+9. Verify Apple permissions, companion pairing and widget updates in Personal Plus.
+10. Check large text, VoiceOver, contrast, Reduce Motion and small displays in Home, Planner, unlock and workspace navigation.

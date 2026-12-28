@@ -446,14 +446,14 @@ struct MissionTaskBuilder: View {
                                 Button {
                                     titles += (titles.isEmpty || titles.hasSuffix("\n") ? "" : "\n") + rows[i]
                                 } label: { Text(verbatim: rows[i]) }
-                                .buttonStyle(.borderless).disabled(selected.count >= 6)
+                                .buttonStyle(.borderless).disabled(selected.count >= 20)
                             }
                         }
                     }
                 }
                 Section("Linked tasks") {
                     TextEditor(text: $titles).frame(minHeight: 140).accessibilityLabel("Task titles")
-                    Text("Enter 2–6 distinct titles, up to 100 characters each, without links. Tasks depend on the one above.").font(.caption)
+                    Text("Enter 2–20 distinct titles, up to 100 characters each, without links. Tasks depend on the one above.").font(.caption)
                     Stepper("\(minutes) minutes per task", value: $minutes, in: 5...240, step: 5)
                     Button("Preview schedule") {
                         let names = FridayPlanning.validatedChain(selected)

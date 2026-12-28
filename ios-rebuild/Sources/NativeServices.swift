@@ -11,6 +11,7 @@ import Speech
 import AVFoundation
 import WatchConnectivity
 import WidgetKit
+import UIKit
 
 enum CompassKeychain {
     private static let service = "com.compasslifezero.native"
@@ -334,18 +335,37 @@ final class CompassBackend: ObservableObject {
                 return answer
             }
         }
+        guard (200..<300).contains(http.statusCode) else {
+            throw NSError(domain: "CompassBackend", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "Chat failed (HTTP \(http.statusCode))."])
+        }
         throw URLError(.networkConnectionLost)
     }
 
     func ask(_ question: String, history: [[String: String]], allowBackup: Bool = false,
-             specialist: String = "General", partial: (String) -> Void = { _ in }) async throws -> String {
+             specialist: String = "General", recover: Bool = false, partial: (String) -> Void = { _ in }) async throws -> String {
         let id = connectionID
         var body: [String: Any] = ["question": question, "history": Array(history.suffix(8))]
         body["specialist"] = specialist
         if status?.chatProvider == "Groq", !selectedModel.isEmpty { body["groqModel"] = selectedModel }
         let backupAllowed = allowBackup && useFreeBackup && status?.freeBackup == true
         do {
-            return try await streamChat(body, partial: partial)
+            var started = false
+            for attempt in 0...2 {
+                try Task.checkCancellation()
+                guard id == connectionID else { throw CancellationError() }
+                do {
+                    return try await streamChat(body) { text in
+                        started = true
+                        partial(text)
+                    }
+                } catch {
+                    let failure = error as NSError
+                    guard recover, !started, attempt < 2, id == connectionID,
+                          CompassRequestPolicy.transient(failure), failure.code != 429 else { throw error }
+                    try await Task.sleep(nanoseconds: UInt64(attempt + 1) * 1_000_000_000)
+                }
+            }
+            throw URLError(.unknown)
         } catch let error as NSError {
             guard id == connectionID, backupAllowed, useFreeBackup, !Task.isCancelled,
                   error.domain == "CompassBackend", [429, 502, 503, 504].contains(error.code)
@@ -955,6 +975,9 @@ final class CompassNativeVaultSync: ObservableObject {
     @Published private(set) var logGroups = Set((UserDefaults.standard.stringArray(forKey:"compass.sync.logs") ?? []).compactMap(VaultLogGroup.init(rawValue:)))
     @Published private(set) var includeDrafts = UserDefaults.standard.bool(forKey:"compass.sync.drafts")
     @Published private(set) var lastSync = UserDefaults.standard.object(forKey:"compass.sync.last") as? Date
+    @Published private(set) var backgroundEnabled = UserDefaults.standard.bool(forKey:"compass.sync.background")
+    private var backgroundRunning = false
+    private var backgroundInterrupted = false
     private var lastAttempt: Date?
     private var foreground = false
     private var operation: Task<Void, Never>?
@@ -969,15 +992,17 @@ final class CompassNativeVaultSync: ObservableObject {
         review = nil
         logGroups = []
         includeDrafts = false
+        backgroundEnabled = false
+        RoutineRefresh.schedule()
         autoMinutes = 0
         lastSync = nil
         lastAttempt = nil
-        for name in ["minutes","drafts","logs","binding","last"] {
+        for name in ["minutes","drafts","logs","binding","last","background","backgroundStatus"] {
             UserDefaults.standard.removeObject(forKey:"compass.sync." + name)
         }
     }
 
-    func configure(minutes:Int, drafts:Bool, groups:Set<VaultLogGroup>, backend:CompassBackend) throws {
+    func configure(minutes:Int, drafts:Bool, groups:Set<VaultLogGroup>, background:Bool, backend:CompassBackend) throws {
         guard !syncing, review == nil, VaultSyncPolicy.intervals.contains(minutes) else {
             throw VaultProblem("Finish the current sync review first.")
         }
@@ -991,7 +1016,12 @@ final class CompassNativeVaultSync: ObservableObject {
         UserDefaults.standard.set(binding,forKey:"compass.sync.binding")
         UserDefaults.standard.set(minutes,forKey:"compass.sync.minutes")
         UserDefaults.standard.set(drafts,forKey:"compass.sync.drafts")
-        message = minutes == 0 ? "Scheduled sync off." : "Scheduled while unlocked every \(minutes) minutes."
+        backgroundEnabled = background
+        UserDefaults.standard.set(background,forKey:"compass.sync.background")
+        UserDefaults.standard.removeObject(forKey:"compass.sync.backgroundStatus")
+        RoutineRefresh.schedule()
+        message = minutes == 0 ? "Foreground sync is manual." : "Scheduled while unlocked every \(minutes) minutes."
+        if background { message += " Background refresh requested." }
     }
 
     // Only runs in the unlocked, active scene. Automatic checks never replay
@@ -1007,6 +1037,48 @@ final class CompassNativeVaultSync: ObservableObject {
         guard VaultSyncPolicy.due(minutes:autoMinutes,lastSync:lastSync,lastAttempt:lastAttempt,now:.now) else { return }
         lastAttempt = Date()
         start(context:context,backend:backend)
+    }
+
+    private var backgroundAvailable: Bool {
+        VaultSyncPolicy.mayRefresh(enabled:backgroundEnabled, inBackground:UIApplication.shared.applicationState == .background,
+                                   protectedData: UIApplication.shared.isProtectedDataAvailable,
+                                   unlockedView:foreground || backgroundInterrupted, pendingReview:review != nil, queued:queued)
+    }
+
+    // Called only from the registered app refresh handler. Stay in its task so
+    // expiration cancels URLSession work. A background pass never commits choices.
+    func backgroundRefresh(_ container: ModelContainer) async {
+        guard !Task.isCancelled, !syncing, backgroundAvailable,
+              VaultSyncPolicy.due(minutes:15,lastSync:lastSync,lastAttempt:lastAttempt,now:.now) else { return }
+        let backend = CompassBackend()
+        guard let storage = try? disk(backend) else { return }
+        guard storage.binding == UserDefaults.standard.string(forKey:"compass.sync.binding") else {
+            resetConsent()
+            return
+        }
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        backgroundRunning = true
+        syncing = true
+        lastAttempt = Date()
+        defer { backgroundRunning = false; backgroundInterrupted = false; syncing = false }
+        do {
+            try check(storage,backend)
+            try await prepare(storage,context,backend)
+            let detail = backgroundEnabled ? "Background sync completed " + Date.now.formatted()
+                : "Automatic sync stopped. Open encrypted sync and check for differences."
+            UserDefaults.standard.set(detail,forKey:"compass.sync.backgroundStatus")
+        } catch {
+            guard !Task.isCancelled, backgroundAvailable else { return }
+            let failure = error as NSError
+            let transient = failure.domain == NSURLErrorDomain ||
+                (failure.domain == "CompassBackend" && [408,429,500,502,503,504].contains(failure.code))
+            if !transient { stopAutomatic() }
+            let detail = transient ? "Background sync interrupted. Will retry at a later refresh."
+                : "Automatic sync stopped. Check the cloud vault manually."
+            UserDefaults.standard.set(detail,forKey:"compass.sync.backgroundStatus")
+            message = detail
+        }
     }
 
     func verifyCandidate(_ encoded:String, backend:CompassBackend) async throws -> String {
@@ -1054,6 +1126,7 @@ final class CompassNativeVaultSync: ObservableObject {
 
     func setForeground(_ active: Bool, context: ModelContext, backend: CompassBackend) {
         foreground = active
+        if active && backgroundRunning { backgroundInterrupted = true }
         if !active {
             hideKey()
             operation?.cancel()
@@ -1153,13 +1226,20 @@ final class CompassNativeVaultSync: ObservableObject {
     }
 
     private func stopAutomatic() {
+        if backgroundEnabled {
+            backgroundEnabled = false
+            UserDefaults.standard.removeObject(forKey:"compass.sync.background")
+            UserDefaults.standard.removeObject(forKey:"compass.sync.backgroundStatus")
+            RoutineRefresh.schedule()
+        }
         autoMinutes = 0
         UserDefaults.standard.removeObject(forKey:"compass.sync.minutes")
     }
 
     private func check(_ storage: VaultDisk, _ backend: CompassBackend) throws {
         try Task.checkCancellation()
-        guard foreground, try disk(backend).binding == storage.binding else {
+        guard (backgroundRunning ? backgroundAvailable : foreground),
+              try disk(backend).binding == storage.binding else {
             throw VaultProblem("Connection or key changed. Check the cloud vault again.")
         }
     }
@@ -1222,7 +1302,7 @@ final class CompassNativeVaultSync: ObservableObject {
                                    logGroups:logGroups,preservedLogs:preservedLogs)
         if !plan.conflicts.isEmpty {
             stopAutomatic()
-            review = plan
+            if !backgroundRunning { review = plan }
             message = "Cloud revision \(plan.revision). Review \(plan.conflicts.count) differences before syncing. Automatic checks paused."
             return
         }

@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import PhotosUI
+import PDFKit
 import UniformTypeIdentifiers
 import ImageIO
 
@@ -37,6 +38,10 @@ struct WordTools: View {
             NavigationLink("Mail merge from CSV") {
                 WordMailMerge(template:paragraphs,layout:layout)
             }
+            NavigationLink("Insert PDF page as picture") {
+                WordPageObject { picture in append(OfficeParagraph(alignment:"center",image:picture)) }
+            }.disabled(paragraphs.compactMap(\.image).count >= 12)
+            Button("Insert callout") { append(OfficeParagraph(runs:[OfficeRun(text:"Note",bold:true),OfficeRun(text:" Add details here.")],callout:"E6EFF8")) }
             Button("Insert table") { append(OfficeParagraph(table:[["Item","Value"],["",""]],headerRow:true)) }
             PhotosPicker("Insert photo",selection:$pending,matching:.images)
                 .disabled(paragraphs.compactMap(\.image).count >= 12)
@@ -105,6 +110,10 @@ struct WordTableEditor: View {
             Toggle("Repeat header row",isOn:$draft.headerRow)
             Toggle("Shade alternate rows",isOn:$draft.banded)
             Toggle("Keep each row together",isOn:$draft.keepRows)
+            if draft.merged {
+                Button("Unmerge all cells") { draft.spans = [:]; draft.down = [] }
+            }
+            Text("Merge into empty cells to the right or below. Unmerge before sorting or removing rows and columns.").font(.caption)
             Menu("Sort rows by column") {
                 ForEach(0..<count,id:\.self) { column in
                     Menu("Column \(column + 1)") {
@@ -113,14 +122,17 @@ struct WordTableEditor: View {
                     }
                 }
             }
-            .disabled(rows.count <= (draft.headerRow ? 2 : 1))
+            .disabled(draft.merged || rows.count <= (draft.headerRow ? 2 : 1))
             Button("Add row") { let cells = Array(repeating:"",count:count); draft.table?.append(cells) }.disabled(rows.count >= 50)
             Button("Add column") { draft.table = rows.map { $0 + [""] } }.disabled(count >= 8)
-            Button("Remove last column",role:.destructive) { draft.table = rows.map { Array($0.dropLast()) } }.disabled(count <= 1)
+            Button("Remove last column",role:.destructive) { draft.table = rows.map { Array($0.dropLast()) } }.disabled(draft.merged || count <= 1)
         }
         ForEach(rows.indices,id:\.self) { i in
             Section("Row \(i+1)") {
                 ForEach(0..<count,id:\.self) { j in
+                    let key = 8*i+j
+                    if !draft.covered(key) {
+                    HStack {
                     TextField("Column \(j+1)",text:Binding(get:{
                         guard rows.indices.contains(i), rows[i].indices.contains(j) else { return "" }
                         return rows[i][j]
@@ -128,15 +140,32 @@ struct WordTableEditor: View {
                         guard rows.indices.contains(i), rows[i].indices.contains(j) else { return }
                         draft.table?[i][j] = text
                     }),axis:.vertical)
+                    WordCellMerge(draft:$draft,key:key)
+                    }
+                    }
                 }
                 Button("Duplicate row") {
                     let copy = rows[i]
                     draft.table?.insert(copy,at:i+1)
-                }.disabled(rows.count >= 50)
-                Button("Move row up") { draft.table?.swapAt(i,i-1) }.disabled(i == 0)
-                Button("Remove this row",role:.destructive) { draft.table?.remove(at:i) }.disabled(rows.count <= 1)
+                }.disabled(draft.merged || rows.count >= 50)
+                Button("Move row up") { draft.table?.swapAt(i,i-1) }.disabled(draft.merged || i == 0)
+                Button("Remove this row",role:.destructive) { draft.table?.remove(at:i) }.disabled(draft.merged || rows.count <= 1)
             }
         }
+    }
+}
+
+private struct WordCellMerge: View {
+    @Binding var draft: OfficeParagraph
+    let key: Int
+    var body: some View {
+        Menu {
+            Button("Merge right") { draft.mergeCell(key,vertically:false) }
+                .disabled(!draft.canMerge(key,vertically:false))
+            Button("Merge down") { draft.mergeCell(key,vertically:true) }
+                .disabled(!draft.canMerge(key,vertically:true))
+        } label: { Image(systemName:"rectangle.split.2x1") }
+        .accessibilityLabel("Merge cell in column \(key%8+1)")
     }
 }
 
@@ -154,6 +183,13 @@ struct WordParagraphSettings: View {
                     draft.image?.width = newWidth
                 }),in:228600...7315200,step:228600)
             }
+        }
+        Picker("Callout background",selection:$draft.callout) {
+            Text("None").tag("")
+            Text("Blue").tag("E6EFF8")
+            Text("Gold").tag("FFF2CC")
+            Text("Green").tag("DCFCE7")
+            Text("Rose").tag("FFE5E5")
         }
         Stepper("Heading level • \(draft.heading == 0 ? "Body" : String(draft.heading))",value:$draft.heading,in:0...9)
         Toggle("Keep with next paragraph",isOn:$draft.keepNext)
@@ -246,6 +282,58 @@ private struct WordMailMerge: View {
             } catch {
                 status = "Check for unique column names matching your fields and at least one recipient. Try fewer rows if the document includes images or large tables."
             }
+        }
+    }
+}
+
+private struct WordPageObject: View {
+    let insert: (WordImage) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var pdf: PDFDocument?
+    @State private var number = 1
+    @State private var choosing = false
+    @State private var caption = ""
+    @State private var error = ""
+    var body: some View {
+        Form {
+            Button("Open PDF") { choosing = true }
+            Text("Insert a picture of one page. Text, links and other pages stay in the original PDF.").font(.caption)
+            if let pdf, let page = pdf.page(at:number-1) {
+                Stepper("Page \(number) of \(pdf.pageCount)",value:$number,in:1...pdf.pageCount)
+                Image(uiImage:page.thumbnail(of:CGSize(width:260,height:340),for:.cropBox))
+                    .resizable().scaledToFit().accessibilityLabel("PDF page preview")
+                TextField("Alternative text",text:$caption)
+                Button("Insert page") {
+                    let image = page.thumbnail(of:CGSize(width:600,height:800),for:.cropBox)
+                    do {
+                        guard let bytes = image.jpegData(compressionQuality:0.75), image.size.width > 0 else { throw OfficeIssue.incompatible }
+                        let width = 4572000
+                        let ratio = image.size.height / image.size.width
+                        guard ratio.isFinite, ratio > 0, ratio < 7 else { throw OfficeIssue.incompatible }
+                        let picture = try WordImage(bytes:bytes,caption:String(caption.prefix(100)),width:width,height:Int(CGFloat(width)*ratio))
+                        insert(picture)
+                        dismiss()
+                    } catch { self.error = "Page too large to insert. Try a smaller PDF." }
+                }
+            }
+            if !error.isEmpty { Text(error) }
+        }
+        .navigationTitle("PDF page")
+        .fileImporter(isPresented:$choosing,allowedContentTypes:[.pdf]) { result in
+            do {
+                let url = try result.get()
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                let handle = try FileHandle(forReadingFrom:url)
+                defer { try? handle.close() }
+                guard let bytes = try handle.read(upToCount:25_000_001), bytes.count <= 25_000_000,
+                      let document = PDFDocument(data:bytes), !document.isLocked, document.allowsCopying,
+                      (1...250).contains(document.pageCount) else { throw OfficeIssue.incompatible }
+                number = 1
+                pdf = document
+                caption = ""
+                error = ""
+            } catch { self.error = "Choose an unlocked PDF that permits copying, up to 25 MB and 250 pages." }
         }
     }
 }

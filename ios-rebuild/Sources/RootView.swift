@@ -2,12 +2,6 @@ import SwiftUI
 import LocalAuthentication
 import SwiftData
 
-private enum CompassStyle {
-    static let gold = Color(red: 0.82, green: 0.68, blue: 0.39)
-    static let panel = Color(red: 0.09, green: 0.09, blue: 0.10)
-    static let muted = Color.white.opacity(0.58)
-}
-
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var unlocked = false
@@ -26,6 +20,7 @@ struct RootView: View {
             }
         }
         .privacySensitive()
+        .accessibilityHidden(unlocked && scenePhase != .active)
         .overlay {
             if unlocked && scenePhase != .active {
                 Color.black.ignoresSafeArea().overlay { Text("COMPASS").tracking(5) }
@@ -40,14 +35,29 @@ struct RootView: View {
     }
 
     private var unlockView: some View {
+        GeometryReader { proxy in
+            ScrollView {
+                unlockContent
+                    .frame(maxWidth:480)
+                    .padding(24)
+                    .frame(maxWidth:.infinity,minHeight:proxy.size.height)
+            }
+        }
+        .background { GoldTerrain().ignoresSafeArea().opacity(0.34) }
+        .background(Color.black)
+    }
+
+    private var unlockContent: some View {
         VStack(spacing: 22) {
             Image(systemName: "location.north.circle")
+                .accessibilityHidden(true)
                 .font(.system(size: 58, weight: .ultraLight))
-                .foregroundStyle(CompassStyle.gold)
+                .foregroundStyle(Atlas.gold)
             Text("COMPASS")
-                .font(.system(size: 27, weight: .medium, design: .rounded))
-                .tracking(6)
-            Text(status).font(.callout).foregroundStyle(CompassStyle.muted)
+                .font(.system(.title,design:.rounded,weight:.medium))
+                .tracking(4).lineLimit(1).minimumScaleFactor(0.45)
+                .accessibilityAddTraits(.isHeader)
+            Text(status).font(.callout).foregroundStyle(Atlas.muted)
             Button {
                 Task { await authenticate() }
             } label: {
@@ -55,14 +65,11 @@ struct RootView: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 5)
             }
             .buttonStyle(.borderedProminent)
-            .tint(CompassStyle.gold)
+            .tint(Atlas.gold)
             .foregroundStyle(.black)
             .disabled(authenticating)
         }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { GoldTerrain().ignoresSafeArea().opacity(0.6) }
-        .background(Color.black)
+        .multilineTextAlignment(.center)
     }
 
     @MainActor
@@ -149,11 +156,12 @@ private struct HomeScreen: View {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 7) {
                         Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
-                            .font(.caption.weight(.medium)).tracking(2).foregroundStyle(CompassStyle.gold)
+                            .font(.caption.weight(.medium)).tracking(2).foregroundStyle(Atlas.gold)
                         Text(greeting).font(.largeTitle.weight(.semibold)).fontDesign(.rounded)
+                            .accessibilityAddTraits(.isHeader)
                         NavigationLink { ProfileInterview() } label: {
                             Text(profile.first(where: { $0.title == ProfileInterview.name })?.content ?? "Personalize your day")
-                                .lineLimit(2)
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         }
                     }
                     Button { tab = 1 } label: {
@@ -161,24 +169,15 @@ private struct HomeScreen: View {
                     }.buttonStyle(.plain)
                     Button { tab = 2 } label: {
                         HStack {
-                            Image(systemName:"waveform").font(.title2)
+                            Image(systemName:"waveform").font(.title2).accessibilityHidden(true)
                             Text("Talk to Friday").font(.headline)
                             Spacer()
-                            Image(systemName:"arrow.up.right")
-                        }.padding(16).foregroundStyle(.black).background(Atlas.metal,in:Capsule())
+                            if !typeSize.isAccessibilitySize { Image(systemName:"arrow.up.right").accessibilityHidden(true) }
+                        }.padding(16).foregroundStyle(.black)
+                            .background(Atlas.gold,in:RoundedRectangle(cornerRadius:20))
+                            .multilineTextAlignment(.leading)
                     }
-                    if shortcuts {
-                        ScrollView(.horizontal,showsIndicators:false) {
-                            HStack(spacing:16) {
-                                NavigationLink("Tools") { ToolLibrary() }
-                                NavigationLink("Memory") { NativeMemoryScreen() }
-                                NavigationLink("Money") { NativeFinanceScreen() }
-                                NavigationLink("Routines") { RoutineDesk() }
-                                NavigationLink("Studio") { NativeStudio() }
-                                NavigationLink("Insights") { WeeklyInsights() }
-                            }.buttonStyle(.bordered)
-                        }
-                    }
+                    if shortcuts { quickLinks }
                     if totals {
                         NavigationLink { TrendsDashboard() } label: {
                             Label("Explore daily trends", systemImage:"chart.xyaxis.line").font(.headline)
@@ -200,15 +199,15 @@ private struct HomeScreen: View {
                         } else {
                             ForEach(Array(openTasks.prefix(4))) { task in
                                 HStack(spacing: 12) {
-                                    Image(systemName: "circle").foregroundStyle(CompassStyle.gold)
+                                    Image(systemName: "circle").foregroundStyle(Atlas.gold)
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(task.title)
                                         Text(task.dueDate.formatted(date: .abbreviated, time: .shortened))
-                                            .font(.caption).foregroundStyle(CompassStyle.muted)
+                                            .font(.caption).foregroundStyle(Atlas.muted)
                                     }
                                     Spacer()
                                 }
-                                .padding(14).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+                                .padding(14).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 14))
                             }
                         }
                     }
@@ -220,11 +219,11 @@ private struct HomeScreen: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(goal.title).font(.headline)
                                 if !goal.detail.isEmpty {
-                                    Text(goal.detail).font(.subheadline).foregroundStyle(CompassStyle.muted)
+                                    Text(goal.detail).font(.subheadline).foregroundStyle(Atlas.muted)
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(16).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+                            .padding(16).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 16))
                         } else {
                             EmptyPanel(symbol: "scope", title: "Set a direction", detail: "Add a goal to keep your priorities visible.")
                         }
@@ -237,7 +236,7 @@ private struct HomeScreen: View {
                         Toggle("Goals",isOn:$direction)
                     } label: { Label("Customize Home",systemImage:"slider.horizontal.3") }
                 }
-                .padding(20)
+                .padding(20).frame(maxWidth:760)
             }
             .background(Color.black)
             .toolbar(.hidden, for: .navigationBar)
@@ -255,6 +254,25 @@ private struct HomeScreen: View {
 
     private func watchBridgeSend(open: Int, goals: Int) {
         watchBridge.sendSummary(openTasks: open, goals: goals)
+    }
+
+    private var quickLinks: some View {
+        LazyVGrid(columns:[GridItem(.adaptive(minimum:typeSize.isAccessibilitySize ? 260 : 128),spacing:10)],spacing:10) {
+            NavigationLink { ToolLibrary() } label: { quickLink("Tools","wrench.and.screwdriver") }
+            NavigationLink { NativeMemoryScreen() } label: { quickLink("Memory","brain") }
+            NavigationLink { NativeFinanceScreen() } label: { quickLink("Money","banknote") }
+            NavigationLink { RoutineDesk() } label: { quickLink("Routines","repeat") }
+            NavigationLink { NativeStudio() } label: { quickLink("Studio","pencil.and.outline") }
+            NavigationLink { WeeklyInsights() } label: { quickLink("Insights","chart.bar") }
+        }.buttonStyle(.plain)
+    }
+
+    private func quickLink(_ title:String, _ symbol:String) -> some View {
+        Label(title,systemImage:symbol).font(.subheadline.weight(.medium))
+            .multilineTextAlignment(.leading).foregroundStyle(Atlas.gold)
+            .padding(.horizontal,10).padding(.vertical,6)
+            .frame(maxWidth:.infinity,minHeight:48,alignment:.leading)
+            .background(Atlas.panel,in:RoundedRectangle(cornerRadius:14))
     }
 
     private var greeting: String {
@@ -296,7 +314,7 @@ private struct PlannerScreen: View {
                     Text("Today").tag(1)
                     Text("Tomorrow").tag(2)
                     Text("Overdue").tag(3)
-                }.pickerStyle(.segmented)
+                }.pickerStyle(.menu)
                 }
                 NavigationLink("Week and month planner") { MonthPlan() }
                 NavigationLink("Plan around calendar events") { AdaptivePlanner() }
@@ -318,7 +336,7 @@ private struct PlannerScreen: View {
             }
             .scrollContentBackground(.hidden).background(Color.black)
             .navigationTitle("Planner")
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus") } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus").accessibilityLabel("Add task") } } }
             .sheet(isPresented: $showingAdd) { AddTaskSheet(tomorrow: period == 2, selectedDate:chosenDay) }
         }
     }
@@ -340,7 +358,7 @@ struct TasksScreen: View {
             }
             .scrollContentBackground(.hidden).background(Color.black)
             .navigationTitle("Tasks")
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus") } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus").accessibilityLabel("Add task") } } }
             .sheet(isPresented: $showingAdd) { AddTaskSheet() }
         }
     }
@@ -359,17 +377,20 @@ private struct TaskRow: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: task.isComplete ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(task.isComplete ? CompassStyle.gold : CompassStyle.muted)
+                    .foregroundStyle(task.isComplete ? Atlas.gold : Atlas.muted)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(task.title).foregroundStyle(task.isComplete ? CompassStyle.muted : .white).strikethrough(task.isComplete)
+                    Text(task.title).foregroundStyle(task.isComplete ? Atlas.muted : .white).strikethrough(task.isComplete)
                     Text(task.dueDate.formatted(date: .abbreviated, time: .shortened))
-                        .font(.caption).foregroundStyle(CompassStyle.muted)
+                        .font(.caption).foregroundStyle(Atlas.muted)
                 }
                 Spacer()
             }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(task.title + ", due " + task.dueDate.formatted(date:.abbreviated,time:.shortened))
         .accessibilityValue(task.isComplete ? "Completed" : "Open")
+        .accessibilityHint(task.isComplete ? "Marks this task open" : "Marks this task complete")
+        .accessibilityAction(named: Text("Edit task")) { editing = true }
         .swipeActions(edge: .leading) {
             Button("Edit") { editing = true }.tint(.blue)
         }
@@ -439,11 +460,11 @@ struct GoalsScreen: View {
                 ForEach(goals) { goal in
                     Button { goal.isComplete.toggle(); goal.updatedAt = .now } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: goal.isComplete ? "checkmark.circle.fill" : "circle").foregroundStyle(CompassStyle.gold)
+                            Image(systemName: goal.isComplete ? "checkmark.circle.fill" : "circle").foregroundStyle(Atlas.gold)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(goal.title).foregroundStyle(.primary)
                                 if !goal.detail.isEmpty {
-                                    Text(goal.detail).font(.caption).foregroundStyle(CompassStyle.muted)
+                                    Text(goal.detail).font(.caption).foregroundStyle(Atlas.muted)
                                 }
                             }
                             Spacer()
@@ -457,7 +478,7 @@ struct GoalsScreen: View {
             }
             .scrollContentBackground(.hidden).background(Color.black)
             .navigationTitle("Goals")
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus") } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus").accessibilityLabel("Add goal") } } }
             .sheet(isPresented: $showingAdd) { AddGoalSheet() }
         }
     }
@@ -494,6 +515,13 @@ private struct AddGoalSheet: View {
 }
 
 private struct SettingsScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        let release = info?["CFBundleShortVersionString"] as? String ?? "—"
+        let build = info?["CFBundleVersion"] as? String ?? "—"
+        return release + " • " + build
+    }
     @AppStorage("compass.motion") private var motion = true
     let onLock: () -> Void
     var body: some View {
@@ -502,17 +530,18 @@ private struct SettingsScreen: View {
                 Section("Privacy") {
                     NavigationLink("Permissions and diagnostics") { PermissionDesk() }
                     Label("Protected by Face ID or device passcode", systemImage: "faceid")
-                    Text("Tasks and goals are stored locally on this iPhone.")
-                        .font(.footnote).foregroundStyle(CompassStyle.muted)
+                    Text("Tasks and goals are stored on this device. You can enable encrypted sync in Connections.")
+                        .font(.footnote).foregroundStyle(Atlas.muted)
                 }
                 Section("Connections") {
                     NativeSettingsLinks()
                 }
                 Section("App") {
-                    Toggle("Dashboard motion",isOn:$motion)
-                    LabeledContent("Version", value: "1.2 • 3")
+                    Toggle("Dashboard motion",isOn:$motion).disabled(reduce)
+                    if reduce { Text("Reduce Motion is enabled in iOS. Dashboard animations are paused.").font(.footnote) }
+                    LabeledContent("Version", value: version)
                     LabeledContent("Browser dependency", value: "None")
-                    LabeledContent("Data", value: "On-device")
+                    LabeledContent("Storage", value: "Local with optional sync")
                 }
                 Section {
                     Button(role: .destructive, action: onLock) {
@@ -532,12 +561,15 @@ private struct MetricCard: View {
     let symbol: String
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(CompassStyle.gold)
-            Text(value).font(.system(size: 30, weight: .semibold, design: .rounded))
-            Text(title).font(.caption2.weight(.medium)).tracking(1.5).foregroundStyle(CompassStyle.muted)
+            Image(systemName: symbol).foregroundStyle(Atlas.gold)
+            Text(value).font(.system(.title,design:.rounded,weight:.semibold)).monospacedDigit()
+            Text(title).font(.caption.weight(.medium)).tracking(1.5).foregroundStyle(Atlas.muted)
         }
+        .accessibilityElement(children:.ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+        .padding(16).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -546,8 +578,8 @@ private struct SectionHeading: View {
     let subtitle: String
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.title3.weight(.semibold))
-            Text(subtitle).font(.caption).foregroundStyle(CompassStyle.muted)
+            Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(subtitle).font(.caption).foregroundStyle(Atlas.muted)
         }
     }
 }
@@ -558,11 +590,11 @@ private struct EmptyPanel: View {
     let detail: String
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: symbol).font(.title2).foregroundStyle(CompassStyle.gold)
+            Image(systemName: symbol).font(.title2).foregroundStyle(Atlas.gold)
             Text(title).font(.headline)
-            Text(detail).font(.subheadline).foregroundStyle(CompassStyle.muted)
+            Text(detail).font(.subheadline).foregroundStyle(Atlas.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16).background(CompassStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+        .padding(16).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 16))
     }
 }

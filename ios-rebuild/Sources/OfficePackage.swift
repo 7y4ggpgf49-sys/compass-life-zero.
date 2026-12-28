@@ -6,7 +6,7 @@ enum OfficeIssue: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .incompatible: return "Unsupported or damaged file. Use plain UTF-8 CSV, DOCX paragraphs or a workbook with visible, uniquely named worksheets."
-        case .tooLarge: return "Use a file under 5 MB, 300 KB total text and up to 8 sheets of 50 rows by 8 columns."
+        case .tooLarge: return "Use a file under 5 MB, 300 KB total text and up to 8 sheets of 1,000 rows by 8 columns."
         case .formula: return "Fix invalid formulas before exporting."
         }
     }

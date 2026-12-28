@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-// Applied to the authenticated tab view only. There is no background task.
+// Foreground retry is separate from explicitly enabled iOS background refresh.
 struct VaultForegroundRetry: ViewModifier {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var phase
@@ -167,6 +167,9 @@ struct VaultSyncOptions: View {
     @ObservedObject var sync: CompassNativeVaultSync
     @EnvironmentObject private var backend: CompassBackend
     @State private var drafts = false
+    @State private var background = false
+    @AppStorage("compass.sync.backgroundStatus") private var backgroundStatus = ""
+    @AppStorage("routine.refresh.error") private var scheduleError = ""
     @State private var groups = Set<VaultLogGroup>()
     @State private var minutes = 0
     @State private var confirm = false
@@ -182,6 +185,12 @@ struct VaultSyncOptions: View {
                 ForEach(VaultSyncPolicy.intervals, id: \.self) { value in
                     Text(value == 0 ? "Manual" : "Every \(value) minutes").tag(value)
                 }
+            }
+            Group {
+                Toggle("Allow encrypted background sync", isOn:$background)
+                Text("iOS may sync your saved selection while Compass is closed and the device is unlocked. Timing is up to iOS, at most once every 15 minutes. No background approvals or deletions.").font(.footnote)
+                if background && !scheduleError.isEmpty { Text(scheduleError).font(.caption) }
+                if !backgroundStatus.isEmpty { Text(backgroundStatus).font(.caption) }
             }
             Toggle("Include Studio drafts and tags", isOn: $drafts)
             Text("All saved drafts, including private notes.").font(.footnote)
@@ -200,26 +209,27 @@ struct VaultSyncOptions: View {
             }
             Text("Update all devices before adding drafts or daily logs. Older apps cannot open expanded vaults. Disabling a group leaves cloud copies in place. The encrypted vault has a 1.5 MB limit.")
                 .font(.footnote)
-            if minutes != sync.autoMinutes || drafts != sync.includeDrafts || groups != sync.logGroups {
+            if background != sync.backgroundEnabled || minutes != sync.autoMinutes || drafts != sync.includeDrafts || groups != sync.logGroups {
                 Text("Until you apply these changes, manual and scheduled sync use your previous settings.").font(.footnote)
             }
             Button("Apply sync preferences") { confirm = true }
-                .disabled(minutes == sync.autoMinutes && drafts == sync.includeDrafts && groups == sync.logGroups)
+                .disabled(background == sync.backgroundEnabled && minutes == sync.autoMinutes && drafts == sync.includeDrafts && groups == sync.logGroups)
             if !status.isEmpty { Text(status).font(.caption) }
         }
         .disabled(sync.syncing || sync.review != nil || !sync.hasRecoveryKey || !backend.isConfigured)
         .onAppear { load() }
+        .onChange(of: sync.backgroundEnabled) { _,_ in load() }
         .onChange(of: sync.autoMinutes) { _,_ in load() }
         .onChange(of: sync.logGroups) { _,_ in load() }
         .onChange(of: sync.includeDrafts) { _,_ in load() }
         .onChange(of: backend.baseURL) { _,_ in load() }
         .confirmationDialog("Apply these sync preferences?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Apply") {
-                do { try sync.configure(minutes:minutes,drafts:drafts,groups:groups,backend:backend); status = "" }
+                do { try sync.configure(minutes:minutes,drafts:drafts,groups:groups,background:background,backend:backend); status = "" }
                 catch { status = error.localizedDescription }
             }
         } message: {
-            Text("Selected data includes \(selectionSummary). Sync merges new records with \(backend.baseURL). Changes and deletions require review. Automatic checks only run while Compass is open and unlocked.")
+            Text("Selected data includes \(selectionSummary). Sync merges new records with \(backend.baseURL). Changes and deletions require review. Background sync is \(background ? "enabled while the device is unlocked, even with Compass locked" : "off").")
         }
     }
     private var selectionSummary: String {
@@ -231,6 +241,7 @@ struct VaultSyncOptions: View {
 
     private func load() {
         confirm = false
+        background = sync.backgroundEnabled
         groups = sync.logGroups
         minutes = sync.autoMinutes
         drafts = sync.includeDrafts

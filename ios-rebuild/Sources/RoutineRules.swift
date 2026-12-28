@@ -21,12 +21,23 @@ import EventKit
                     $0.isComplete && $0.updatedAt >= start && $0.updatedAt > last && $0.updatedAt <= now
                 })
                 value = Double(try db.fetchCount(matching))
+            } else if event == .created {
+                let matching = FetchDescriptor<CompassTask>(predicate:#Predicate {
+                    $0.createdAt >= start && $0.createdAt > last && $0.createdAt <= now
+                })
+                value = Double(try db.fetchCount(matching))
+            } else if event == .goals {
+                let matching = FetchDescriptor<CompassGoal>(predicate:#Predicate {
+                    $0.isComplete && $0.updatedAt >= start && $0.updatedAt > last && $0.updatedAt <= now
+                })
+                value = Double(try db.fetchCount(matching))
             } else {
                 let name = event.rawValue
                 let matching = FetchDescriptor<DailyRecord>(predicate:#Predicate {
                     $0.category == name && $0.created >= start && $0.created > last && $0.created <= now
                 })
-                value = try db.fetch(matching).reduce(0.0) { $0 + Double($1.amount) }
+                if event.countsEntries { value = Double(try db.fetchCount(matching)) }
+                else { value = try db.fetch(matching).reduce(0.0) { $0 + Double($1.amount) } }
             }
             guard event.reached(value, threshold:policy.threshold ?? 1) else {
                 return "Waiting for today’s new activity • " + event.rawValue
@@ -70,6 +81,8 @@ struct RoutineRules: View {
     @Query(sort:\DailyHabit.title) private var habits:[DailyHabit]
     @Query(sort:\CompassGoal.title) private var goals:[CompassGoal]
     @State private var background = false
+    @State private var calendarBackground = false
+    @AppStorage("routine.refresh.error") private var scheduleError = ""
     @AppStorage("routine.refresh.status") private var refreshStatus = ""
     @State private var policy = RoutinePolicy()
     @State private var message = ""
@@ -100,13 +113,18 @@ struct RoutineRules: View {
                     if let event = policy.trigger {
                         let amount = Binding<Int>(get:{ policy.threshold ?? 1 },set:{ policy.threshold = $0 })
                         Stepper("At least \(event.money ? "$" : "")\(amount.wrappedValue)",value:amount,in:1...100000)
-                        Text("Counts entries since the last run today. Completed tasks use their last change date. The routine must also be due.").font(.caption)
+                        Text("Totals new activity since the last run today. Written logs count entries. Completed tasks and goals use their last change date. The routine must also be due.").font(.caption)
                     }
                 }
                 Section("On this device") {
                     Toggle("Allow background checks",isOn:$background)
-                        .disabled(!policy.eventName.isEmpty || policy.sequential == true || routine.manualOnly == true)
-                    Text("iOS chooses when to check. Manual, sequential and calendar rules require opening Compass.").font(.caption)
+                        .disabled(policy.sequential == true || routine.manualOnly == true)
+                    if background && !policy.eventName.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+                        Toggle("Allow background Calendar matching for this routine",isOn:$calendarBackground)
+                        Text("Requires existing full Calendar permission. Without this approval, meeting checks run only in Compass.").font(.caption)
+                    }
+                    Text("iOS chooses when to check while device data is available. Manual and sequential routines require opening Compass.").font(.caption)
+                    if !scheduleError.isEmpty { Text(scheduleError).font(.caption) }
                     if !refreshStatus.isEmpty { Text(refreshStatus).font(.caption) }
                 }
                 Button("Save rules") { confirm = true }.disabled(policy.allowedDays.isEmpty || policy.eventName.count > 100)
@@ -114,8 +132,12 @@ struct RoutineRules: View {
         }.navigationTitle("Run rules")
         .onAppear {
             guard !loaded else { return }
-            do { policy = try RoutinePolicy.read(routine.policyData); background = RoutineRefresh.allowed.contains(routine.id.uuidString); loaded = true }
-            catch { message = "These rules could not be read. Keep this routine paused." }
+            do {
+                policy = try RoutinePolicy.read(routine.policyData)
+                background = RoutineRefresh.allowed.contains(routine.id.uuidString)
+                calendarBackground = RoutineRefresh.calendarAllowed.contains(routine.id.uuidString)
+                loaded = true
+            } catch { message = "These rules could not be read. Keep this routine paused." }
         }
         .confirmationDialog("Save these rules? A due routine can run on the next foreground check.",isPresented:$confirm,titleVisibility:.visible) {
             Button("Save rules") { save() }
@@ -186,7 +208,9 @@ struct RoutineRules: View {
             updated.eventName = updated.eventName.trimmingCharacters(in:.whitespacesAndNewlines)
             routine.policyData = try JSONEncoder().encode(updated)
             do { try db.save() } catch { db.rollback(); throw error }
-            RoutineRefresh.set(routine.id, enabled:background && updated.eventName.isEmpty && updated.sequential != true && routine.manualOnly != true)
+            let calendar = !updated.eventName.isEmpty && calendarBackground
+            let automatic = background && (updated.eventName.isEmpty || calendar) && updated.sequential != true && routine.manualOnly != true
+            RoutineRefresh.set(routine.id, enabled:automatic, calendar:calendar)
             dismiss()
         } catch { message = error.localizedDescription }
     }
