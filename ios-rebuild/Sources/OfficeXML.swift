@@ -1,5 +1,72 @@
 import Foundation
 
+struct OfficeRun: Equatable, Sendable {
+    var text = ""
+    var bold = false
+    var italic = false
+    var underline = false
+    var strike = false
+    var halfPoints: Int?
+    var color: String?
+    var font: String?
+
+    static func validColor(_ hex: String) -> Bool {
+        hex.utf8.count == 6 && hex.utf8.allSatisfy { (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }
+    }
+
+    func xml() throws -> String {
+        var attributes = ""
+        if let font {
+            guard font.count <= 100, !font.contains("\""), !font.contains(where: { $0.isNewline }) else { throw OfficeIssue.incompatible }
+            let family = OfficeXML.escape(font)
+            attributes += "<w:rFonts w:ascii=\"\(family)\" w:hAnsi=\"\(family)\"/>"
+        }
+        if bold { attributes += "<w:b/>" }
+        if italic { attributes += "<w:i/>" }
+        if strike { attributes += "<w:strike/>" }
+        if let color {
+            guard Self.validColor(color) else { throw OfficeIssue.incompatible }
+            attributes += "<w:color w:val=\"\(color)\"/>"
+        }
+        if let halfPoints {
+            guard (2...1638).contains(halfPoints) else { throw OfficeIssue.incompatible }
+            attributes += "<w:sz w:val=\"\(halfPoints)\"/>"
+        }
+        if underline { attributes += "<w:u w:val=\"single\"/>" }
+        let wrap = "</w:t><w:br/><w:t xml:space=\"preserve\">"
+        let escaped = OfficeXML.escape(text).replacingOccurrences(of: "\n", with: wrap)
+            .replacingOccurrences(of: "\t", with: "</w:t><w:tab/><w:t xml:space=\"preserve\">")
+        return "<w:r><w:rPr>\(attributes)</w:rPr><w:t xml:space=\"preserve\">\(escaped)</w:t></w:r>"
+    }
+}
+
+struct OfficeParagraph: Equatable, Sendable {
+    var alignment = "left"
+    var after: Int?
+    var runs: [OfficeRun] = []
+    var text: String { runs.map(\.text).joined() }
+
+    static func plain(_ text: String, title: Bool) -> [Self] {
+        text.components(separatedBy: "\n").enumerated().map { index, line in
+            var run = OfficeRun(text: line)
+            if title && index == 0 { run.bold = true; run.halfPoints = 36 }
+            return Self(runs: [run])
+        }
+    }
+
+    func xml() throws -> String {
+        guard ["left","right","center","both"].contains(alignment), !runs.isEmpty else { throw OfficeIssue.incompatible }
+        var properties = ""
+        if let after {
+            guard (0...31680).contains(after) else { throw OfficeIssue.incompatible }
+            properties += "<w:spacing w:after=\"\(after)\"/>"
+        }
+        properties += "<w:jc w:val=\"\(alignment)\"/>"
+        let content = try runs.map { try $0.xml() }.joined()
+        return "<w:p><w:pPr>\(properties)</w:pPr>\(content)</w:p>"
+    }
+}
+
 enum OfficeXML {
     static func escape(_ value: String) -> String {
         value.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
@@ -9,7 +76,7 @@ enum OfficeXML {
         try export(text: text, sheets: [sheet], word: word)
     }
 
-    static func export(text: String, sheets: [OfficeSheet], word: Bool, formatTitle: Bool = false) throws -> Data {
+    static func export(text: String, sheets: [OfficeSheet], word: Bool, formatTitle: Bool = false, styled: [OfficeParagraph]? = nil) throws -> Data {
         if !word {
             guard !sheets.isEmpty, sheets.count <= OfficeSheet.maximumSheets,
                   sheets.reduce(0, { total, page in total + page.cells.reduce(0, { $0 + $1.utf8.count }) }) <= 300_000
@@ -36,11 +103,12 @@ enum OfficeXML {
             """
         }
         var files = [("[Content_Types].xml", types), ("_rels/.rels", relationships("officeDocument", main))]
+        var expected: [OfficeParagraph] = []
         if word {
-            let paragraphs = text.components(separatedBy: "\n").enumerated().map { index, line in
-                let style = index == 0 && formatTitle ? #"<w:rPr><w:b/><w:sz w:val="36"/></w:rPr>"# : ""
-                return "<w:p><w:r>" + style + "<w:t xml:space=\"preserve\">" + escape(line) + "</w:t></w:r></w:p>"
-            }.joined()
+            guard text.utf8.count <= 300_000 else { throw OfficeIssue.tooLarge }
+            expected = styled ?? OfficeParagraph.plain(text, title: formatTitle)
+            guard expected.count <= 5000, expected.reduce(0, { $0 + $1.runs.count }) <= 15000 else { throw OfficeIssue.tooLarge }
+            let paragraphs = try expected.map { try $0.xml() }.joined()
             files.append((main, """
             <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>\(paragraphs)</w:body></w:document>
             """))
@@ -95,7 +163,7 @@ enum OfficeXML {
         let check = OfficeReader()
         try check.read(bytes, word: word)
         if word {
-            guard check.text == text else { throw OfficeIssue.incompatible }
+            guard check.text == text, check.document == expected else { throw OfficeIssue.incompatible }
         } else {
             guard check.sheets.count == sheets.count else { throw OfficeIssue.incompatible }
             for (original, copy) in zip(sheets, check.sheets) {
@@ -117,16 +185,25 @@ final class OfficeReader: NSObject, XMLParserDelegate {
     private var page = OfficeSheet()
     var sheet: OfficeSheet { sheets.first ?? OfficeSheet() }
     var text = "", strings = [String]()
+    private(set) var document: [OfficeParagraph] = []
+    private var paragraph = OfficeParagraph()
+    private var run = OfficeRun()
+    private var hasRun = false
+    private var runCount = 0
     private var seen = Set<Int>()
     private var position: Int?, type = "", current = "", part = "", formula = ""
     private var shared = false, word = false, paragraphs = 0, bytes = 0
     func read(_ data: Data, word: Bool) throws {
         guard data.count <= 5_000_000 else { throw OfficeIssue.tooLarge }
         self.word = word
+        document = []; hasRun = false; runCount = 0; part = ""; position = nil
         sheets = []; strings = []; text = ""; bytes = 0; paragraphs = 0; shared = false
         if word {
             guard let xml = try OfficePackage.member("word/document.xml", in: data) else { throw OfficeIssue.incompatible }
             try parse(xml)
+            guard !document.isEmpty else { throw OfficeIssue.incompatible }
+            text = document.map(\.text).joined(separator: "\n")
+            guard text.utf8.count <= 300_000 else { throw OfficeIssue.tooLarge }
             return
         }
         let pages = try WorkbookMap().resolve(data)
@@ -153,9 +230,36 @@ final class OfficeReader: NSObject, XMLParserDelegate {
         guard parser.parse(), parser.parserError == nil else { throw OfficeIssue.incompatible }
     }
     func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?, attributes: [String:String]) {
-        if word && name == "p" {
-            if paragraphs > 0 { text += "\n" }
-            paragraphs += 1
+        if word {
+            let value = attributes["w:val"] ?? attributes["val"] ?? ""
+            let enabled = !["0","false","off","none"].contains(value.lowercased())
+            switch name {
+            case "p":
+                paragraphs += 1
+                guard paragraphs <= 5000 else { parser.abortParsing(); return }
+                paragraph = OfficeParagraph()
+            case "jc":
+                if ["left","right","center","both"].contains(value) { paragraph.alignment = value }
+            case "spacing":
+                if let after = Int(attributes["w:after"] ?? attributes["after"] ?? ""), (0...31680).contains(after) { paragraph.after = after }
+            case "r":
+                runCount += 1
+                guard runCount <= 15000 else { parser.abortParsing(); return }
+                run = OfficeRun(); hasRun = true
+            case "b": run.bold = enabled
+            case "i": run.italic = enabled
+            case "u": run.underline = enabled
+            case "strike": run.strike = enabled
+            case "sz":
+                if let size = Int(value), (2...1638).contains(size) { run.halfPoints = size }
+            case "color": if OfficeRun.validColor(value) { run.color = value }
+            case "rFonts": run.font = attributes["w:ascii"] ?? attributes["ascii"]
+            case "tab": if hasRun { run.text += "\t" }
+            case "br", "cr": if hasRun { run.text += "\n" }
+            default: break
+            }
+            part = name
+            return
         }
         if name == "si" || name == "c" { current = ""; formula = "" }
         if name == "c" && !word {
@@ -171,12 +275,24 @@ final class OfficeReader: NSObject, XMLParserDelegate {
     }
     func parser(_ parser: XMLParser, foundCharacters string: String) {
         if word {
-            if part == "t" { text += string }
+            if part == "t" && hasRun {
+                bytes += string.utf8.count
+                guard bytes <= 300_000 else { parser.abortParsing(); return }
+                run.text += string
+            }
         } else if part == "f" { formula += string }
         else if part == "v" || part == "t" { current += string }
     }
     func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
         part = ""
+        if word {
+            if name == "r", hasRun { paragraph.runs.append(run); hasRun = false }
+            if name == "p" {
+                if paragraph.runs.isEmpty { paragraph.runs.append(OfficeRun()) }
+                document.append(paragraph)
+            }
+            return
+        }
         if shared && name == "si" { strings.append(current) }
         if name == "c", let index = position {
             if type == "s" {

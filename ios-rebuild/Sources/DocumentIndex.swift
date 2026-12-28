@@ -51,6 +51,7 @@ struct DocumentIndex: View {
     @State private var status = ""
     @State private var busy = false
     @State private var removing: DailyRecord?
+    @State private var filterTag = ""
     @State private var duplicatesOnly = false
     @State private var order = "Newest"
     private let included = ["Draft", "Mission report", "Chat archive", "Evidence review", "Indexed document", "Knowledge"]
@@ -72,6 +73,7 @@ struct DocumentIndex: View {
         let counts = duplicatesOnly ? Dictionary(grouping: items, by: \.note).mapValues { $0.count } : [:]
         let filtered = items.filter { row in
             (!duplicatesOnly || (counts[row.note] ?? 0) > 1) &&
+            (filterTag.isEmpty || (row.documentTags ?? []).contains(filterTag)) &&
             (category.isEmpty || category == row.category) &&
             (search.isEmpty || row.note.localizedCaseInsensitiveContains(search) || row.category.localizedCaseInsensitiveContains(search))
         }
@@ -82,6 +84,12 @@ struct DocumentIndex: View {
                     ForEach(["Newest", "Oldest", "Alphabetical", "Largest text"], id: \.self) { Text($0) }
                 }
                 Toggle("Only matching text copies", isOn: $duplicatesOnly)
+                Picker("Tag",selection:$filterTag) {
+                    Text("All tags").tag("")
+                    ForEach(Set(items.flatMap { $0.documentTags ?? [] } + [filterTag]).sorted().filter { !$0.isEmpty },id:\.self) { tag in
+                        Text(tag).tag(tag)
+                    }
+                }
                 Picker("Collection", selection: $category) {
                     Text("All documents").tag("")
                     ForEach(Set(items.map(\.category)).sorted(), id: \.self) { name in Text(name).tag(name) }
@@ -192,6 +200,8 @@ struct DocumentIndex: View {
 
 private struct IndexedDocumentView: View {
     let row: DailyRecord
+    @Environment(\.modelContext) private var context
+    @State private var tags = ""
     @State private var file: StudioDocument?
     @State private var export = false
     @State private var status = ""
@@ -200,7 +210,26 @@ private struct IndexedDocumentView: View {
     var body: some View {
         List {
             Section {
+                TextField("Local tags, comma separated",text:$tags)
+                    .onAppear { tags = (row.documentTags ?? []).joined(separator:", ") }
+                Button("Save local tags") {
+                    let values = tags.split(separator:",").map { $0.trimmingCharacters(in:.whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty }
+                    guard values.count <= 20, values.allSatisfy({ $0.count <= 48 }) else { status = "Use up to 20 tags of 48 characters each."; return }
+                    row.documentTags = Set(values).sorted()
+                    do { try context.save(); status = "Tags saved on this device." }
+                    catch { context.rollback(); status = error.localizedDescription }
+                }
+                DisclosureGroup("Opening passages") {
+                    Text(row.note.split(separator:"\n").prefix(3).map { String($0.prefix(500)) }.joined(separator:"\n")).textSelection(.enabled)
+                }
                 ShareLink(item: row.note)
+                Button("Print") {
+                    do {
+                        let printer = UIPrintInteractionController.shared
+                        printer.printingItem = try StudioDocument(text:row.note,pdf:true).data
+                        printer.present(animated:true)
+                    } catch { status = error.localizedDescription }
+                }
                 Button("Export text as PDF") {
                     let text = row.note
                     busy = true

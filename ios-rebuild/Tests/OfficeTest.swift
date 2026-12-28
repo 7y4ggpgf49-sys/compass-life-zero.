@@ -8,6 +8,13 @@ enum OfficeTest {
     }
 
     static func main() throws {
+        let styled = [OfficeParagraph(alignment:"center",after:180,runs:[
+            OfficeRun(text:"One\t",bold:true,italic:true,halfPoints:36,color:"007766",font:"Arial"),
+            OfficeRun(text:"& two\nthree",underline:true,strike:true)])]
+        let rich = try OfficeXML.export(text:styled[0].text,sheets:[],word:true,styled:styled)
+        let decoded = OfficeReader()
+        try decoded.read(rich,word:true)
+        precondition(decoded.document == styled)
         var first = OfficeSheet(name: "A & B")
         first.cells[0] = "5"
         first.cells[1] = "=A1*3"

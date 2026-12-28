@@ -51,6 +51,8 @@ private struct WorkspaceEntry: Identifiable {
         result.append(WorkspaceEntry(id:42,title:"Calendar comparison",icon:"calendar.badge.plus",group:"Planning",terms:"conflicts availability meetings"))
         result.append(WorkspaceEntry(id:43,title:"CSV transactions",icon:"tray.and.arrow.down",group:"Money",terms:"reconcile bank import"))
         result.append(WorkspaceEntry(id:44,title:"Related memories",icon:"brain.head.profile",group:"Research & AI",terms:"semantic search"))
+        result.append(WorkspaceEntry(id:45,title:"Graphics",icon:"photo.artframe",group:"Utilities",terms:"studio vision photo png"))
+        result.append(WorkspaceEntry(id:46,title:"Saved shortcuts",icon:"command",group:"Connect",terms:"apple siri run"))
         return result
     }
     @ViewBuilder var screen: some View {
@@ -100,6 +102,8 @@ private struct WorkspaceEntry: Identifiable {
         case 42: CombinedPlanner()
         case 43: LedgerImport()
         case 44: LocalSemanticSearch()
+        case 45: CreativeTools()
+        case 46: SavedShortcuts()
         default: EmptyView()
         }
     }

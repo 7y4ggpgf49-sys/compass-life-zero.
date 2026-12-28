@@ -7,6 +7,7 @@ import Vision
 import UIKit
 
 @Model final class DailyRecord {
+    var documentTags: [String]?
     var sourceID: String?
     var created: Date
     var category: String
@@ -125,6 +126,7 @@ struct NativeStudio: View {
         VStack(alignment: .leading) {
             HStack {
                 Menu("Drafts") {
+                    NavigationLink("Create graphic or review photo") { CreativeTools() }
                     Button("New document") { choose(nil) }
                     ForEach(drafts) { row in
                         Button(String(row.note.prefix(48)) + " • " + row.created.formatted()) { choose(row) }

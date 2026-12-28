@@ -18,6 +18,8 @@ private struct OfficeFile: FileDocument {
 
 struct OfficeDesk: View {
     @State private var word = false
+    @State private var rich: [OfficeParagraph]?
+    @State private var flatten = false
     @State private var formatTitle = false
     @State private var find = ""
     @State private var replacement = ""
@@ -49,12 +51,22 @@ struct OfficeDesk: View {
                 Button(word ? "Save DOCX" : "Save XLSX") { save(csv: false) }
                 if !word { Button("Save CSV") { save(csv: true) } }
             }
-            Text("Save a copy before leaving. Plain paragraphs or up to 8 visible sheets of 50 × 8 cells. Original formatting, charts and macros are omitted.")
+            Text("Save a copy before leaving. Basic paragraph and text styles or up to 8 sheets of 50 × 8 cells. Complex layouts, tables in Word, graphics and macros are omitted.")
                 .font(.caption).foregroundStyle(.secondary)
             if !status.isEmpty { Text(status).font(.caption) }
             if word {
+                if rich != nil {
+                    Button("Convert to plain text") { flatten = true }
+                        .confirmationDialog("Discard text and paragraph styling?",isPresented:$flatten,titleVisibility:.visible) {
+                            Button("Remove styles",role:.destructive) { rich = nil; formatTitle = false }
+                        }
+                    ParagraphList(paragraphs:Binding(get:{ rich ?? [] },set:{ value in
+                        rich = value; text = value.map(\.text).joined(separator:"\n")
+                    }))
+                } else {
                 documentTools
                 TextEditor(text: Binding(get: { text }, set: { text = $0; previousText = nil })).accessibilityLabel("Document text")
+                }
             } else {
                 worksheetControls
                 HStack {
@@ -85,6 +97,12 @@ struct OfficeDesk: View {
     private var documentTools: some View {
         HStack {
             Menu("Document tools") {
+                Button("Format paragraphs and text") {
+                    guard text.utf8.count <= 300_000, text.filter({$0 == "\n"}).count < 5000 else {
+                        status = "Document too large."; return
+                    }
+                    rich = OfficeParagraph.plain(text,title:formatTitle); previousText = nil
+                }
                 Toggle("Bold 18 pt first line in DOCX", isOn: $formatTitle)
                 Button("Find and replace") { replacing = true }
                 Menu("Append template") {
@@ -262,7 +280,7 @@ struct OfficeDesk: View {
     }
 
     private func save(csv: Bool) {
-        let source = text, values = sheets, active = page, document = word, styled = formatTitle
+        let source = text, values = sheets, active = page, document = word, styled = formatTitle, paragraphs = rich
         busy = true
         status = "Preparing file…"
         Task {
@@ -272,7 +290,7 @@ struct OfficeDesk: View {
                     let byteCount = document ? source.utf8.count : values[active].cells.reduce(0, { $0 + $1.utf8.count })
                     guard byteCount <= 300_000 else { throw OfficeIssue.tooLarge }
                     if csv { return try values[active].csv() }
-                    return try OfficeXML.export(text: source, sheets: values, word: document, formatTitle: styled)
+                    return try OfficeXML.export(text: source, sheets: values, word: document, formatTitle: styled, styled: paragraphs)
                 }.value
                 type = document ? OfficeFile.docx : csv ? .commaSeparatedText : OfficeFile.xlsx
                 file = OfficeFile(data)
@@ -289,7 +307,7 @@ struct OfficeDesk: View {
         Task {
             defer { busy = false }
             do {
-                let result = try await Task.detached { () throws -> (String, [OfficeSheet]) in
+                let result = try await Task.detached { () throws -> (String, [OfficeSheet], [OfficeParagraph]) in
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
                     let handle = try FileHandle(forReadingFrom: url)
@@ -297,17 +315,18 @@ struct OfficeDesk: View {
                     guard let bytes = try handle.read(upToCount: 5_000_001), bytes.count <= 5_000_000 else { throw OfficeIssue.tooLarge }
                     if !document && url.pathExtension.lowercased() == "csv" {
                         guard bytes.count <= 300_000 else { throw OfficeIssue.tooLarge }
-                        return ("", [try OfficeSheet.csv(bytes)])
+                        return ("", [try OfficeSheet.csv(bytes)], [])
                     }
                     let reader = OfficeReader()
                     try reader.read(bytes, word: document)
                     guard reader.text.utf8.count <= 300_000 else { throw OfficeIssue.tooLarge }
-                    return (reader.text, reader.sheets)
+                    return (reader.text, reader.sheets, reader.document)
                 }.value
                 if document {
                     previousText = nil; formatTitle = false
                     text = result.0
-                    status = "Opened a plain-text copy."
+                    rich = result.2
+                    status = "Opened editable paragraphs. Save as a new copy."
                 } else {
                     guard !result.1.isEmpty else { throw OfficeIssue.incompatible }
                     page = 0
