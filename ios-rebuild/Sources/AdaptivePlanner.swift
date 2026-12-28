@@ -72,6 +72,7 @@ struct AdaptivePlanner: View {
 
     var body: some View {
         Form {
+            NavigationLink("Review overdue dates by daily capacity") { CapacityPlanner() }
             Section("Planning window • local time") {
                 DatePicker("Day", selection: $day, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
                 clock("Start", $options.start)

@@ -119,7 +119,8 @@ struct NativeStudio: View {
     @State private var pending: DailyRecord?
     @State private var confirmReplace = false
     @State private var exporting = false
-    @State private var exportPDF = false
+    @State private var exportType = UTType.plainText
+    @State private var deleteDraft = false
     @State private var document: StudioDocument?
 
     var body: some View {
@@ -128,6 +129,7 @@ struct NativeStudio: View {
                 Menu("Drafts") {
                     NavigationLink("Create graphic or review photo") { CreativeTools() }
                     Button("New document") { choose(nil) }
+                    if editing != nil { Button("Delete saved draft",role:.destructive) { deleteDraft = true } }
                     ForEach(drafts) { row in
                         Button(String(row.note.prefix(48)) + " • " + row.created.formatted()) { choose(row) }
                     }
@@ -145,17 +147,30 @@ struct NativeStudio: View {
                 Menu("Export") {
                     if editing != nil { Button("Save as new draft") { save(copy: true) } }
                     Button("Plain text file") { export(pdf: false) }
+                    Button("JavaScript file") { export(pdf:false,type:.javaScript) }
+                    Button("JSON file") {
+                        guard (try? JSONSerialization.jsonObject(with:Data(text.utf8),options:.fragmentsAllowed)) != nil else { message = "Invalid JSON."; return }
+                        export(pdf:false,type:.json)
+                    }
                     Button("PDF document") { export(pdf: true) }
                 }
                 ShareLink(item: text)
             }.disabled(text.isEmpty || busy)
         }.padding().navigationTitle("Studio")
+        .confirmationDialog("Delete saved draft? The editor keeps an unsaved copy.",isPresented:$deleteDraft,titleVisibility:.visible) {
+            Button("Delete",role:.destructive) {
+                guard let row = editing, row.modelContext != nil, row.note == savedText else { message = "Draft changed. Reopen it."; return }
+                db.delete(row)
+                do { try db.save(); editing = nil; savedText = ""; message = "Saved copy removed." }
+                catch { db.rollback(); message = error.localizedDescription }
+            }
+        }
         .confirmationDialog("Discard unsaved edits?", isPresented: $confirmReplace, titleVisibility: .visible) {
             Button("Discard and continue", role: .destructive) { openPending() }
             Button("Cancel", role: .cancel) { pending = nil }
         }
         .fileExporter(isPresented: $exporting, document: document,
-                      contentType: exportPDF ? .pdf : .plainText, defaultFilename: "Compass") { result in
+                      contentType: exportType, defaultFilename: "Compass") { result in
             switch result {
             case .success(let url): message = "Exported " + url.lastPathComponent
             case .failure(let error): message = error.localizedDescription
@@ -214,7 +229,7 @@ struct NativeStudio: View {
         } catch { db.rollback(); message = error.localizedDescription }
     }
 
-    private func export(pdf: Bool) {
+    private func export(pdf: Bool, type:UTType = .plainText) {
         let content = text
         busy = true
         message = "Preparing file…"
@@ -224,7 +239,7 @@ struct NativeStudio: View {
                 document = try await Task.detached(priority: .userInitiated) {
                     try StudioDocument(text: content, pdf: pdf)
                 }.value
-                exportPDF = pdf
+                exportType = pdf ? .pdf : type
                 message = ""
                 exporting = true
             } catch { message = error.localizedDescription }

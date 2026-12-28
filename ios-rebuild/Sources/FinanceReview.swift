@@ -99,6 +99,7 @@ struct FinanceReview: View {
         let weeks = baseline
         let matches = recurring
         List {
+            NavigationLink("7 or 30 day cash flow") { CashWindow() }
             overview(weeks).listRowBackground(dashboardSurface)
             NavigationLink("Payday forecast and savings scenarios") { CashPlanner() }
             NavigationLink("Monthly budget") { MonthlyBudget() }

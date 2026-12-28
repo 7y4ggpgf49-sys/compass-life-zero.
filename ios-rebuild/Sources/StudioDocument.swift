@@ -4,7 +4,7 @@ import CoreText
 import CoreGraphics
 
 struct StudioDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.plainText, .pdf] }
+    static var readableContentTypes: [UTType] { [.plainText, .pdf, .json, .javaScript] }
     let data: Data
 
     init(configuration: ReadConfiguration) throws {

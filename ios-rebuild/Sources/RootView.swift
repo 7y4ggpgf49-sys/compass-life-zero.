@@ -121,7 +121,7 @@ private struct NativeCompassTabView: View {
         .task(id:phase) {
             guard phase == .active else { return }
             while !Task.isCancelled {
-                do { try ReviewJournal.prepare(db.container); try CompassRoutine.process(db.container); routineError = "" }
+                do { try CompassRoutine.process(db.container); try ReviewJournal.prepare(db.container); try ScheduledMissions.process(db.container); routineError = "" }
                 catch { routineError = "Routines will retry. " + error.localizedDescription }
                 do { try await Task.sleep(for:.seconds(60)) } catch { return }
             }

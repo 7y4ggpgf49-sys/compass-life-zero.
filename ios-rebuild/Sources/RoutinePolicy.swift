@@ -1,6 +1,7 @@
 import Foundation
 
-struct RoutinePolicy: Codable {
+struct RoutinePolicy: Codable, Equatable {
+    var sequential: Bool?
     var spacing = 15
     var allowedDays = Set(1...7)
     var after: UUID?

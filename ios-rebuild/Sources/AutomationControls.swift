@@ -101,6 +101,7 @@ struct AutomationControls: View {
                             VStack(alignment:.leading) {
                                 Text((run.ok ? "Success" : "Failed") + " • " + run.at)
                                 Text(verbatim:run.answer).textSelection(.enabled)
+                                if run.ok { ShareLink("Export report",item:run.answer) }
                                 if run.matched == true, let runID = run.runID {
                                     Text("Match • " + MonitorRule.label(run.matchMode ?? "always")).font(.caption.bold())
                                     if let reviewed = run.reviewedAt { Text("Reviewed " + reviewed).font(.caption) }

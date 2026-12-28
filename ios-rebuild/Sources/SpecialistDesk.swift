@@ -72,6 +72,7 @@ struct SpecialistDesk: View {
 
     var body: some View {
         Form {
+            MissionSchedules(inputs:inputs)
             if !templates.isEmpty { templateList }
             Section {
                 TextField("Mission title (optional)", text: $title)
@@ -194,6 +195,28 @@ struct SpecialistDesk: View {
             return
         }
         let now = Date()
+        result = MissionRenderer(tasks:tasks,goals:goals,plans:plans,records:records,limit:limit).render(config,now:now)
+        let context = ModelContext(db.container)
+        do {
+            let row = DailyRecord("Mission report", result, 0)
+            row.sourceID = try config.identity()
+            context.insert(row)
+            try context.save()
+            error = ""
+            notice = "Saved a fresh report."
+        }
+        catch { self.error = "Report was not saved. " + error.localizedDescription }
+    }
+
+}
+
+private struct MissionRenderer {
+    let tasks: [CompassTask]
+    let goals: [CompassGoal]
+    let plans: [TaskPlan]
+    let records: [DailyRecord]
+    let limit: Int
+    func render(_ config:MissionInputs,now:Date) -> String {
         let name = config.title
         var steps = config.roles
         var sections = [name.isEmpty ? "Mission report" : String(name.prefix(100)), now.formatted()]
@@ -206,17 +229,7 @@ struct SpecialistDesk: View {
         for role in Specialist.allCases where steps.contains(role) {
             sections.append(role.rawValue + "\n" + report(role, now: now, topic: config.search))
         }
-        result = sections.joined(separator: "\n\n")
-        let context = ModelContext(db.container)
-        do {
-            let row = DailyRecord("Mission report", result, 0)
-            row.sourceID = try config.identity()
-            context.insert(row)
-            try context.save()
-            error = ""
-            notice = "Saved a fresh report."
-        }
-        catch { self.error = "Report was not saved. " + error.localizedDescription }
+        return sections.joined(separator: "\n\n")
     }
 
     private func report(_ role: Specialist, now: Date, topic: String) -> String {
@@ -281,5 +294,88 @@ struct SpecialistDesk: View {
             return list(Array(drafts.prefix(5)).map { String($0.note.prefix(350)) }, "No matching saved Studio drafts.")
         case .chief: return "" // Expanded once in run() to avoid duplicate findings.
         }
+    }
+}
+
+private struct MissionSchedules: View {
+    let inputs: MissionInputs
+    @Environment(\.modelContext) private var db
+    @Query(filter:#Predicate<DailyRecord> { $0.category == "Specialist schedule" },sort:\DailyRecord.created) private var jobs: [DailyRecord]
+    @State private var when = Date().addingTimeInterval(3600)
+    @State private var interval = 0
+    @State private var status = ""
+    var body: some View {
+        Section("Scheduled specialists") {
+            DisclosureGroup("Assign the selected roles") {
+                Text(inputs.detail)
+                Text("Runs on this device while Compass is active. Missed dates combine. No remote calls.")
+                DatePicker("Starting",selection:$when,in:Date.now...)
+                Picker("Repeat",selection:$interval) {
+                    Text("Once").tag(0); Text("Daily").tag(1); Text("Weekly").tag(7)
+                }
+                Button("Schedule local report") {
+                    do {
+                        let row = DailyRecord("Specialist schedule",inputs.title,interval)
+                        row.sourceID = try inputs.identity()
+                        row.created = when
+                        db.insert(row)
+                        try db.save()
+                        status = "Scheduled."
+                    } catch { db.rollback(); status = error.localizedDescription }
+                }.disabled(inputs.roles.isEmpty || inputs.title.isEmpty || inputs.title.count > 100 || inputs.search.count > 300 || when <= Date.now)
+            }
+            ForEach(jobs) { job in
+                DisclosureGroup(job.note) {
+                    Text(job.created.formatted())
+                    if let inputs = MissionInputs.read(job) { Text(inputs.detail) }
+                    Button("Run now without moving schedule") {
+                        do {
+                            guard let id = job.sourceID else { throw CocoaError(.fileReadCorruptFile) }
+                            try ScheduledMissions.process(db.container,manual:id)
+                            status = "See Report history."
+                        } catch { status = error.localizedDescription }
+                    }
+                    Button(job.amount < 0 ? "Resume" : "Pause") {
+                        job.amount = -1 - job.amount
+                        save()
+                    }
+                    Button("Remove schedule",role:.destructive) { db.delete(job); save() }
+                }.buttonStyle(.borderless)
+            }
+            if !status.isEmpty { Text(status) }
+        }
+    }
+    private func save() {
+        do { try db.save(); status = "Saved." }
+        catch { db.rollback(); status = error.localizedDescription }
+    }
+}
+
+enum ScheduledMissions {
+    @MainActor static func process(_ container:ModelContainer,manual:String? = nil) throws {
+        let db = ModelContext(container)
+        db.autosaveEnabled = false
+        let now = Date()
+        let schedules = try db.fetch(FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.category == "Specialist schedule" }))
+        let due = schedules.filter { item in
+            if let manual { return item.sourceID == manual }
+            return item.created <= now && [0,1,7].contains(item.amount)
+        }
+        guard !due.isEmpty else { if manual != nil { throw CocoaError(.fileNoSuchFile) }; return }
+        let renderer = MissionRenderer(tasks:try db.fetch(FetchDescriptor<CompassTask>(sortBy:[SortDescriptor(\.dueDate)])),
+            goals:try db.fetch(FetchDescriptor<CompassGoal>(sortBy:[SortDescriptor(\.updatedAt,order:.reverse)])),
+            plans:try db.fetch(FetchDescriptor<TaskPlan>()),
+            records:try db.fetch(FetchDescriptor<DailyRecord>(sortBy:[SortDescriptor(\.created,order:.reverse)])),
+            limit:UserDefaults.standard.integer(forKey:"compass.monthlyBudgetCents"))
+        for job in due {
+            guard let config = MissionInputs.read(job) else { job.amount = -1; continue }
+            let row = DailyRecord("Mission report",renderer.render(config,now:now),0)
+            row.sourceID = try config.identity()
+            db.insert(row)
+            if manual != nil { continue }
+            if job.amount == 0 { db.delete(job) }
+            else { job.created = try TaskProgress.nextDue(from:job.created,every:job.amount,now:now) }
+        }
+        try db.save()
     }
 }

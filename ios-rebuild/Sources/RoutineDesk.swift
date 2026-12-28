@@ -52,6 +52,7 @@ import SwiftUI
             if let approved { guard routine.id == approved else { continue } }
             else if routine.manualOnly == true || UserDefaults.standard.bool(forKey:"compass.pauseRoutines") { continue }
             var policy = try RoutinePolicy.read(routine.policyData)
+            guard policy.sequential != true else { continue }
             guard try RoutineCheck.waiting(routine,policy:policy,db:db,now:now,completed:completed) == nil else { continue }
             policy.previous = []
             var previous: UUID?
@@ -86,6 +87,7 @@ struct RoutineDesk: View {
     @State private var steps = ""
     @State private var next = Date()
     @State private var interval = 1
+    @State private var sequential = false
     @State private var startPaused = false
     @AppStorage("compass.pauseRoutines") private var pauseAll = false
     @State private var confirm = false
@@ -123,6 +125,7 @@ struct RoutineDesk: View {
                 }
                 RoutineRequirements(tasks: tasks, categories: categories, task: $requiredTask, log: $requiredLog)
                 Text("While Compass is unlocked, a due routine creates up to 12 linked tasks. The default is 15 minutes per step. Missed runs combine into one. Deleting the routine leaves existing tasks intact.").font(.caption)
+                if interval == 0 { Toggle("Approve each step after the prior task is finished",isOn:$sequential) }
                 Toggle("Start paused to configure run rules",isOn:$startPaused)
                 Button("Review \(items.count) tasks") { confirm = true }
                     .disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || !(1...12).contains(items.count))
@@ -183,6 +186,13 @@ struct RoutineDesk: View {
         .confirmationDialog("Schedule “\(title)” starting \(next.formatted())?",isPresented:$confirm,titleVisibility:.visible) {
             Button("Create routine") {
                 let routine = CompassRoutine(title:title,steps:items,next:next,interval:interval)
+                if sequential && interval == 0 {
+                    var policy = RoutinePolicy()
+                    policy.sequential = true
+                    do { routine.policyData = try JSONEncoder().encode(policy) }
+                    catch { message = error.localizedDescription; return }
+                    routine.manualOnly = true
+                }
                 routine.paused = startPaused
                 routine.requiredTaskID = requiredTask
                 routine.requiredLogCategory = requiredLog
