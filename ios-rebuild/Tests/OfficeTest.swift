@@ -28,8 +28,8 @@ enum OfficeTest {
         }
         stats.cells[1] = "=AVERAGE(C1:C2)"
         reject { _ = try stats.evaluate(1) }
-        let styled = try OfficeXML.export(text: "Title\nBody", sheets: [], word: true, formatTitle: true)
-        let document = try OfficePackage.member("word/document.xml", in: styled)
+        let titleBytes = try OfficeXML.export(text: "Title\nBody", sheets: [], word: true, formatTitle: true)
+        let document = try OfficePackage.member("word/document.xml", in: titleBytes)
         precondition(String(decoding: document ?? Data(), as: UTF8.self).contains("<w:b/>"))
         var second = OfficeSheet(name: "Notes")
         second.cells[0] = "007"
