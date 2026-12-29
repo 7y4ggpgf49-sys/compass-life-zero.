@@ -15,14 +15,14 @@ enum RememberedDevice {
 }
 
 struct RememberDevicePanel:View {
-    @AppStorage("compass.device.days") private var days = 30
+    @AppStorage("compass.device.days") private var days = 0
     @State private var record = RememberedDevice.current
     @State private var status = ""
     @State private var busy = false
     var body:some View {
         Group {
             if let record {
-                LabeledContent(record.label,value:record.until.formatted(date:.abbreviated,time:.omitted))
+                LabeledContent(record.label,value:record.until == .distantFuture ? "Until forgotten" : record.until.formatted(date:.abbreviated,time:.omitted))
                 Button("Forget this device",role:.destructive) {
                     do {
                         try DeviceEnvelope.remove(RememberedDevice.url)
@@ -30,18 +30,20 @@ struct RememberDevicePanel:View {
                         status = "Automatic unlock prompts disabled."
                     } catch { status = error.localizedDescription }
                 }
-            } else {
+            }
+            Group {
                 Picker("Remember for",selection:$days) {
+                    Text("Until I forget this device").tag(0)
                     ForEach([1,7,30,90],id:\.self) { Text("\($0) days").tag($0) }
                 }
-                Button("Remember this device") {
+                Button(record == nil ? "Remember this device" : "Update remembered duration") {
                     busy = true
                     Task {
                         defer { busy = false }
                         do {
                             let context = LAContext()
                             guard try await context.evaluatePolicy(.deviceOwnerAuthentication,localizedReason:"Remember this device for automatic unlock prompts") else { return }
-                            let value = RememberedDevice.Registration(label:UIDevice.current.model,until:Date().addingTimeInterval(Double(days)*86400))
+                            let value = RememberedDevice.Registration(label:UIDevice.current.model,until:days == 0 ? .distantFuture : Date().addingTimeInterval(Double(days)*86400))
                             try DeviceEnvelope.save(value,to:RememberedDevice.url)
                             record = value
                             status = "Device remembered."
@@ -61,6 +63,7 @@ struct RememberDevicePanel:View {
 }
 struct FridayAccess:ViewModifier {
     @Binding var tab:Int
+    @AppStorage("friday.archive") private var archive = false
     @State private var previous = 0
     @ObservedObject private var area = FridayLocation.shared
     @ObservedObject private var inbox = FridayShortcutInbox.shared
@@ -83,6 +86,10 @@ struct FridayAccess:ViewModifier {
                     if !owner.keyboardReply { owner.text = "" }
                 } else { owner.origin = nil }
                 owner.expanded = new == 2
+            }
+            .onChange(of:archive) { _,enabled in
+                owner.flushOrbitDraft()
+                if !enabled { try? DeviceEnvelope.remove(DeviceEnvelope.file("FridayDraft")) }
             }
             .onChange(of:page,initial:true) { _,name in owner.area = name }
             .onChange(of:owner.openRequest) { _,_ in

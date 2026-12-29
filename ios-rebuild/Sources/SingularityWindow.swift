@@ -15,7 +15,7 @@ import UIKit
     @Published var openRequest = UUID()
     @Published var backRequest = UUID()
     @Published var origin:String?
-    @Published var phase:ScenePhase = .inactive
+    @Published var phase:ScenePhase = .inactive { didSet { if phase != .active { flushOrbitDraft() } } }
     @Published var area = "Home"
     @Published var expanded = false
     @Published var menu = false
@@ -23,7 +23,30 @@ import UIKit
     @Published var hiddenUntil:Date?
     @Published var inConversation = false
     @Published var keyboardReply = false
-    @Published var orbitDraft = ""
+    private static let orbitURL = DeviceEnvelope.file("FridayOrbitDraft")
+    private var draftWrite:Task<Void,Never>?
+    @Published var orbitDraft:String = {
+        guard UserDefaults.standard.bool(forKey:"friday.archive") else { return "" }
+        return (try? DeviceEnvelope.load(String.self,from:LivingFriday.orbitURL)) ?? ""
+    }() {
+        didSet {
+            draftWrite?.cancel()
+            if orbitDraft.isEmpty { flushOrbitDraft(); return }
+            draftWrite = Task { [weak self] in
+                do { try await Task.sleep(for:.milliseconds(350)) } catch { return }
+                self?.flushOrbitDraft()
+            }
+        }
+    }
+    func flushOrbitDraft() {
+        do {
+            if orbitDraft.isEmpty || !UserDefaults.standard.bool(forKey:"friday.archive") {
+                try DeviceEnvelope.remove(Self.orbitURL)
+            } else { try DeviceEnvelope.save(orbitDraft,to:Self.orbitURL) }
+            draftSaveFailed = false
+        } catch { draftSaveFailed = true }
+    }
+    @Published var draftSaveFailed = false
     @Published var orbitMic = UUID()
     @Published var orbitTurn = UUID()
     @Published var reviewMessage:String?
@@ -62,6 +85,7 @@ import UIKit
     @Published var text = "" {
         didSet {
             if text.isEmpty {
+                sweeping = false
                 absorbing = false
                 bubblePinned = false
                 dismissRequested = false
@@ -72,6 +96,7 @@ import UIKit
             }
         }
     }
+    @Published var sweeping = false
     @Published var absorbing = false
     @Published var bubblePinned = false
     @Published var dismissRequested = false
@@ -158,7 +183,10 @@ import UIKit
             queuedBubble = (value,stream)
             return
         }
-        if text.isEmpty || absorbing { burst = UUID() }
+        if text.isEmpty || absorbing || (!streaming && text != value) {
+            sweeping = false
+            burst = UUID()
+        }
         absorbing = false
         dismissRequested = false
         streaming = stream

@@ -315,17 +315,17 @@
   "route": 47,
   "controls": [
    "Cloud status ",
+   "Remember cloud sign-in on this iPhone",
    "Signed in • ",
    "Sign out",
    "Revoke other cloud sessions",
-   "Lock this session",
+   "Lock and forget this session",
    "Run diagnostics",
    "Confirm",
    "Compass Cloud account",
+   "Retry saved sign-in",
    "Email",
-   "Password",
-   "Sign in",
-   "Create account"
+   "Password"
   ],
   "fields": [
    "Email",
@@ -455,6 +455,12 @@
  },
  "CompassPane": {
   "title": "Compass Pane",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "TransparencySlider": {
+  "title": "Transparency Slider",
   "route": null,
   "controls": [],
   "fields": []
@@ -939,8 +945,7 @@
   "route": null,
   "controls": [
    "Forget this device",
-   "Remember for",
-   "Remember this device"
+   "Remember for"
   ],
   "fields": [
    "Remember for"
@@ -3486,29 +3491,36 @@
  "TextMetrics": {
   "title": "Writing statistics",
   "route": null,
-  "controls": [],
+  "controls": [
+   "Writing sample",
+   "Clear text"
+  ],
   "fields": []
  },
  "TravelTool": {
   "title": "Directions",
   "route": null,
   "controls": [
-   "Destination"
+   "Current location",
+   "Destination",
+   "Travel mode"
   ],
   "fields": [
-   "Destination"
+   "Destination",
+   "Travel mode"
   ]
  },
  "WorldClockTool": {
   "title": "World time",
   "route": null,
   "controls": [
+   "Destination",
    "Local time",
-   "Destination"
+   "Now"
   ],
   "fields": [
-   "Local time",
-   "Destination"
+   "Destination",
+   "Local time"
   ]
  },
  "TrendsDashboard": {

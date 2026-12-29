@@ -146,9 +146,9 @@ private struct GoogleEventEditor: View {
     @State private var title = ""
     @State private var start = Date().addingTimeInterval(3600)
     @AppStorage("saved.GoogleDesk.minutes") private var minutes = 30
-    @State private var allDay = false
-    @State private var days = 1
-    @State private var compareApple = true
+    @AppStorage("saved.GoogleDesk.allDay") private var allDay = false
+    @AppStorage("saved.GoogleDesk.days") private var days = 1
+    @AppStorage("saved.GoogleDesk.compareApple") private var compareApple = true
     @State private var id = UUID()
     @State private var confirm = false
     @State private var busy = false

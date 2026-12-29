@@ -148,6 +148,21 @@ final class FridayUITests:XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
     }
 
+    @MainActor func testLongConversationKeepsFullTextAsPassagesAdvance() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayBubbleCheck","-FridayLongReply","-singularity.roam","NO","-gravity.bubbleSpeed","2"]
+        app.launch()
+        let reply = app.buttons["friday.bubble.expand"]
+        XCTAssertTrue(reply.waitForExistence(timeout:25))
+        let expected = String(repeating:"Here is the next part of our conversation. ",count:5)
+        XCTAssertEqual(reply.label.trimmingCharacters(in:.whitespaces),expected.trimmingCharacters(in:.whitespaces))
+        let advanced = NSPredicate(format:"value BEGINSWITH 'Passage offset ' AND value != 'Passage offset 0'")
+        let result = XCTNSPredicateExpectation(predicate:advanced,object:reply)
+        XCTAssertEqual(XCTWaiter.wait(for:[result],timeout:22),.completed)
+        XCTAssertEqual(reply.label.trimmingCharacters(in:.whitespaces),expected.trimmingCharacters(in:.whitespaces))
+        XCTAssertTrue(app.buttons["friday.bubble.reply"].isHittable)
+    }
+
     @MainActor func testGlassControlsRemainInteractive() {
         let app = XCUIApplication()
         app.launchArguments = ["-FridayCheck","-FridayTouch"]

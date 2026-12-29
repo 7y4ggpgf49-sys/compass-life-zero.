@@ -185,7 +185,7 @@ struct LivingOrb:View {
     var body:some View {
         let mood = SingularityPolicy.mood(listening:voice.listening,speaking:voice.speaking,busy:owner.busy,working:owner.action,sleeping:sleeping,event:owner.event)
         let level = audio && (voice.listening || voice.speaking) ? min(1,Double(voice.levels.last ?? 0)*voiceGain) : 0
-        SingularityRenderer(diameter:diameter,state:mood,amplitude:level,moving:moving,lowPower:lowPower,absorbing:owner.absorbing)
+        SingularityRenderer(diameter:diameter,state:mood,amplitude:level,moving:moving,lowPower:lowPower,absorbing:owner.absorbing || owner.sweeping)
             .frame(width:diameter,height:diameter)
             .accessibilityElement(children:.ignore)
             .accessibilityLabel("Friday").accessibilityValue(mood.rawValue)
@@ -267,6 +267,15 @@ struct SingularityField:View {
                 nextReview = 0
                 refreshLens()
             }
+            .onChange(of:roam) { _,active in
+                if !active { flight?.park(in:bounds) }
+                destination = nil
+                nextReview = 0
+                nextExplore = 0
+                lastTick = uptime
+                refreshLens()
+            }
+            .onChange(of:docking) { _,_ in refreshLens() }
             .onChange(of:owner.reset) { _,_ in settle(saved(bounds),in:bounds,animate:false) }
             .onChange(of:owner.area) { _,_ in
                 owner.lastInteraction = Date()
@@ -277,6 +286,7 @@ struct SingularityField:View {
                 if !v { owner.gravity.frames.send(nil) }
                 else { refreshLens() }
             }
+            .onChange(of:owner.sweeping) { _,_ in refreshLens() }
             .onChange(of:owner.absorbing) { _,_ in refreshLens() }
             .onChange(of:owner.text.isEmpty) { _,empty in
                 if empty { nextExplore = 0; nextReview = 0 }
@@ -292,7 +302,7 @@ struct SingularityField:View {
     private func motionClock(_ bounds:CGRect) -> some View {
         let resting = flight?.velocity == .zero && flight?.orbit == nil && flight?.target == flight?.position
         let interval:TimeInterval = resting ? 0.1 : (lowPower ? 0.05 : 1.0/60.0)
-        return TimelineView(.animation(minimumInterval:interval,paused:!enabled)) { tick in
+        return TimelineView(.animation(minimumInterval:interval,paused:!enabled || !roam || owner.keyboardReply || owner.reviewMessage != nil)) { tick in
             Color.clear.onChange(of:tick.date) { _,_ in advance(bounds) }
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
@@ -359,18 +369,18 @@ struct SingularityField:View {
     private func refreshLens() {
         guard let f = flight else { return }
         owner.gravity.lastPosition = f.position
-        guard enabled, distort, FridayGravity.supported, strength > 0 else {
+        guard enabled, !owner.keyboardReply, owner.reviewMessage == nil, distort, FridayGravity.supported, strength > 0 else {
             if owner.gravity.frames.value != nil { owner.gravity.frames.send(nil) }
             return
         }
         let motion = min(1,f.speed/130)
         let controlScale = settings || uptime < owner.gravity.interactingUntil ? 0.16 : 1.0
-        let frame = FridayGravity.Frame(center:f.position,radius:radius,strength:CGFloat(min(1.5,strength*(owner.absorbing ? 1.75 : 1))*controlScale),
+        let frame = FridayGravity.Frame(center:f.position,radius:radius,strength:CGFloat(min(1.5,strength*(owner.absorbing || owner.sweeping ? 1.75 : 1))*controlScale),
                                         motion:motion,phase:CGFloat(uptime.truncatingRemainder(dividingBy:Double.pi))*8)
         if owner.gravity.frames.value != frame { owner.gravity.frames.send(frame) }
     }
     private func advance(_ b:CGRect) {
-        guard enabled,dragStart == nil,var f = flight else { return }
+        guard enabled,roam,!owner.keyboardReply,owner.reviewMessage == nil,dragStart == nil,var f = flight else { return }
         let now = uptime
         if now < nextReview && f.orbit == nil && f.velocity == .zero && f.position == f.target {
             return
@@ -439,7 +449,7 @@ struct SingularityField:View {
         refreshLens()
     }
     private func settle(_ goal:CGPoint,in b:CGRect,animate:Bool) {
-        let target = SingularityPolicy.place(goal,within:b,diameter:diameter,avoiding:owner.obstacles())
+        let target = roam ? SingularityPolicy.place(goal,within:b,diameter:diameter,avoiding:owner.obstacles()) : SingularityPolicy.clamp(goal,b)
         if animate && enabled { flight?.steer(target) }
         else { flight = FridayFlight(target) }
         refreshLens()

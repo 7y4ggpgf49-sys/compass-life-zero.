@@ -15,3 +15,19 @@ struct FridayBubblePolicy:Equatable {
         Int((conserve ? 850.0 : 5200.0)*min(1,max(0,density)))
     }
 }
+
+extension FridayBubblePolicy {
+    // Work in extended grapheme clusters. The presentation cursor never edits chat history.
+    static func passage(_ text:String,from cursor:Int,limit:Int) -> (value:String,next:Int?) {
+        let rest = text.dropFirst(max(0,cursor))
+        let cap = max(1,limit)
+        var part = rest.prefix(cap)
+        if part.endIndex == rest.endIndex { return (String(part),nil) }
+        if let split = part.lastIndex(where:{ $0.isWhitespace }),
+           part.distance(from:part.startIndex,to:split) >= cap/2 {
+            part = rest[...split]
+        }
+        return (String(part),cursor + part.count)
+    }
+    var canAdvance:Bool { !paused && !touching && !pinned && !listening && !voiceOver && !explicit }
+}

@@ -55,6 +55,7 @@ struct OrbitComposer:View {
                         .padding(.horizontal,8).frame(minHeight:40)
                         .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { frame = $0 }
                 }
+                if owner.draftSaveFailed { Text("Could not save this draft.").font(.caption) }
                 if owner.orbitDraft.utf16.count > 2000 { Text("Shorten to 2,000 characters.").font(.caption) }
                 HStack(spacing:14) {
                     Button("Cancel") {

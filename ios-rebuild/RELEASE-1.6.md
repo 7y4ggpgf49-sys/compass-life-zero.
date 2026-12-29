@@ -1,4 +1,8 @@
-# Compass native 1.6 · Build 34
+# Compass native 1.6 · Build 35
+
+## Build 35
+
+Friday draws long replies in successive passages. Pin to pause and tap the text for the complete reply. Device-only cloud sessions renew when needed. Turning off remembering removes the saved sign-in. Voice permissions, provider access, destructive actions and backup approvals remain separate. Test expired sessions, offline sign-out and reinstall with the original signing identity before relying on restoration.
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 

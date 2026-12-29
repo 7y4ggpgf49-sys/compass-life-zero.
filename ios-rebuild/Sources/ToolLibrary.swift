@@ -223,52 +223,126 @@ private struct CalculationSheet: View {
 
 private struct TextMetrics: View {
     @State private var text = ""
+    @AppStorage("tools.reading.speed") private var speed = 200
+    @State private var status = ""
+    @State private var loaded = false
+    private let url = DeviceEnvelope.file("writing-statistics")
+    private func save() {
+        guard loaded else { return }
+        do {
+            if text.isEmpty { try DeviceEnvelope.remove(url) }
+            else { try DeviceEnvelope.save(text,to:url) }
+            status = text.isEmpty ? "" : "Saved on this iPhone"
+        } catch { status = "Could not save the text. Share a copy before leaving." }
+    }
     var body: some View {
         let words = text.split(whereSeparator: { $0.isWhitespace }).count
-        CompassForm {
-            TextEditor(text: $text).frame(minHeight: 160)
-            LabeledContent("Characters", value: String(text.count))
-            LabeledContent("Words", value: String(words))
-            LabeledContent("Minutes at 200 words/min", value: String((words + 199) / 200))
-            LabeledContent("UTF-8 bytes", value: String(text.utf8.count))
-        }.pageIdentity("TextMetrics").navigationTitle("Writing statistics")
+        ScrollView {
+            VStack(alignment:.leading,spacing:16) {
+                HStack {
+                    VStack(alignment:.leading) {
+                        Text(words.formatted()).font(.largeTitle.bold()).monospacedDigit()
+                        Text("Words")
+                    }
+                    Spacer()
+                    Label("\((words + speed - 1) / speed) min",systemImage:"book")
+                }.padding().compassCard().fridayLens()
+                TextEditor(text:$text).frame(minHeight:240).scrollContentBackground(.hidden)
+                    .accessibilityLabel("Writing sample").padding(12).compassCard()
+                LabeledContent("Characters",value:text.count.formatted())
+                LabeledContent("UTF-8 bytes",value:text.utf8.count.formatted())
+                Stepper("\(speed) words/min",value:$speed,in:100...500,step:25)
+                Text(status).font(.caption)
+                HStack {
+                    Button("Clear text",role:.destructive) { text = ""; save() }
+                    Spacer()
+                    ShareLink(item:text).disabled(text.isEmpty)
+                }
+            }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+        .onAppear {
+            if !loaded {
+                do {
+                    text = try DeviceEnvelope.load(String.self,from:url) ?? ""
+                    loaded = true
+                } catch { status = "Saved text is unavailable. Automatic saving paused." }
+            }
+        }
+        .task(id:text) {
+            do { try await Task.sleep(for:.milliseconds(400)) } catch { return }
+            save()
+        }
+        .onDisappear { save() }
+        .pageIdentity("TextMetrics").navigationTitle("Writing statistics")
     }
 }
 
 private struct TravelTool: View {
     @State private var destination = ""
+    @AppStorage("tools.travel.mode") private var mode = "d"
     var body: some View {
-        CompassForm {
-            TextField("Destination",text: $destination).guideField("Destination",empty:destination.isEmpty)
-            if !destination.trimmingCharacters(in: .whitespaces).isEmpty, let url = route {
-                Link("Get directions in Apple Maps",destination: url)
-            }
-        }.pageIdentity("TravelTool").navigationTitle("Directions")
+        ScrollView {
+            VStack(alignment:.leading,spacing:20) {
+                Label("Current location",systemImage:"location.circle.fill").foregroundStyle(.secondary)
+                Image(systemName:"ellipsis").rotationEffect(.degrees(90)).accessibilityHidden(true)
+                HStack {
+                    Image(systemName:"mappin.and.ellipse")
+                    TextField("Destination",text: $destination).guideField("Destination",empty:destination.isEmpty)
+                }.padding().compassCard()
+                Picker("Travel mode",selection:$mode) {
+                    Text("Drive").tag("d")
+                    Text("Walk").tag("w")
+                    Text("Transit").tag("r")
+                }.pickerStyle(.segmented)
+                if !destination.trimmingCharacters(in: .whitespaces).isEmpty, let url = route {
+                    Link("Get directions in Apple Maps",destination:url).compassAction()
+                    ShareLink(item:url)
+                } else { Text("Enter a place or street address.").foregroundStyle(.secondary) }
+            }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+        .pageIdentity("TravelTool").navigationTitle("Directions")
     }
     private var route: URL? {
-        var parts = URLComponents(string: "https://maps.apple.com/")
-        parts?.queryItems = [URLQueryItem(name:"daddr",value:destination)]
+        var parts = URLComponents(string:"https://maps.apple.com/")
+        parts?.queryItems = [URLQueryItem(name:"daddr",value:destination),URLQueryItem(name:"dirflg",value:mode)]
         return parts?.url
     }
 }
 
 private struct WorldClockTool: View {
     @State private var date = Date()
-    @State private var zone = TimeZone.current.identifier
-    private var localizedTime: String {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .long
-        formatter.timeStyle = .short
-        formatter.timeZone = TimeZone(identifier: zone) ?? .current
-        return formatter.string(from: date)
-    }
-    var body: some View {
-        CompassForm {
-            DatePicker("Local time", selection: $date)
-            Picker("Destination",selection: $zone) {
-                ForEach(TimeZone.knownTimeZoneIdentifiers,id: \.self) { Text($0) }
+    @AppStorage("tools.clock.zone") private var zone = TimeZone.current.identifier
+    private var target:TimeZone { TimeZone(identifier:zone) ?? .current }
+    private func dial(_ place:TimeZone) -> some View {
+        var calendar = Calendar.current
+        calendar.timeZone = place
+        let hour = calendar.component(.hour,from:date)
+        let minutes = hour*60 + calendar.component(.minute,from:date)
+        return HStack {
+            Gauge(value:Double(minutes)/1440) {
+                Image(systemName:(6..<18).contains(hour) ? "sun.max" : "moon")
+            }.gaugeStyle(.accessoryCircularCapacity).accessibilityHidden(true)
+            VStack(alignment:.leading) {
+                Text(place.identifier.replacingOccurrences(of:"_",with:" ")).font(.caption)
+                Text(date,style:.time).font(.title.bold()).monospacedDigit()
+                Text(date,style:.date).font(.subheadline)
             }
-            Text(localizedTime)
-        }.pageIdentity("WorldClockTool").navigationTitle("World time")
+            Spacer()
+        }.environment(\.timeZone,place).padding().compassCard().fridayLens()
+    }
+    var body:some View {
+        ScrollView {
+            VStack(spacing:14) {
+                dial(.current)
+                let difference = target.secondsFromGMT(for:date) - TimeZone.current.secondsFromGMT(for:date)
+                Text("\(difference >= 0 ? "+" : "")\((Double(difference)/3600).formatted()) hours")
+                dial(target)
+                Picker("Destination",selection:$zone) {
+                    ForEach(TimeZone.knownTimeZoneIdentifiers,id: \.self) { Text($0) }
+                }.pickerStyle(.menu)
+                DatePicker("Local time",selection:$date)
+                Button("Now") { date = Date() }.compassAction()
+            }.padding()
+        }.background { CompassSky() }.pageIdentity("WorldClockTool").navigationTitle("World time")
     }
 }

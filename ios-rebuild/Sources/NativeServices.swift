@@ -191,6 +191,7 @@ final class CompassBackend: ObservableObject {
     private static let transport = URLSession(configuration: .ephemeral, delegate: BackendRedirectPolicy(), delegateQueue: nil)
 
     private func resetConnection() {
+        UserDefaults.standard.removeObject(forKey:"bank.cache.refresh.origin")
         UserDefaults.standard.removeObject(forKey:"finance.monitor.origin")
         UserDefaults.standard.removeObject(forKey: "friday.style.destination")
         FridayReplyMonitor.shared.reset()

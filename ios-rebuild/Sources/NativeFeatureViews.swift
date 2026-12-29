@@ -86,7 +86,7 @@ struct AssistantScreen: View {
     @State private var immersive = false
     @AppStorage("compass.friday.pause") private var silence = 1.5
     @AppStorage("compass.friday.review") private var reviewDictation = false
-    @State private var allowOnlineSpeech = false
+    @AppStorage("compass.friday.allowOnlineSpeech") private var allowOnlineSpeech = false
     @FocusState private var composerFocused: Bool
     @StateObject private var actions = FridayActions()
     @State private var alertProposal: FridayAlertProposal?

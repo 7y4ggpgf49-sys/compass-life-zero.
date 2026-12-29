@@ -16,6 +16,10 @@ struct FridayFlight {
 
     init(_ start:CGPoint) { position = start; target = start }
 
+    mutating func park(in bounds:CGRect) {
+        self = FridayFlight(SingularityPolicy.clamp(position,bounds))
+    }
+
     mutating func steer(_ goal:CGPoint) {
         target = goal
         orbit = nil

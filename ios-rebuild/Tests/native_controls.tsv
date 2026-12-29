@@ -14,7 +14,7 @@ iOS|c8:pushSchedule c8:pushJobs c8:pushCancel c13:push|NativeReminderScreen|Sche
 Existing|c10:create c10:open cc-key:generate|NativeVaultSettingsScreen|Create or import a native recovery key. Preserve a separate copy.
 Service|c10:review c10:upload c10:auto c10:close c10:delete|CloudDesk CloudAccount|Review, upload, enable foreground uploads, lock and delete a native recovery slot. Browser vaults stay separate.
 iOS|c10:calendarClear|GoogleDesk|Clear the displayed event cache without deleting source events. Apple Calendar reads are live.
-Service|cc-cloud:signup cc-cloud:login cc-cloud:logout|CloudDesk CloudAccount|Check email confirmation, sign in and sign out. Backgrounding drops the local session.
+Service|cc-cloud:signup cc-cloud:login cc-cloud:logout|CloudDesk CloudAccount|Check email confirmation, sign in and sign out. Check Keychain restoration after backgrounding, disable remembering and verify sign-out offline.
 Service|cc-cloud:review cc-cloud:upload cc-cloud:restore cc-cloud:history|CloudDesk LocalSnapshot|Review all three native slots. Verify encrypted recovery before restoring missing records. Requires the native slots migration.
 Service|cc-auto:start cc-auto:stop|CloudDesk CloudAccount|Check automatic encrypted uploads while this screen is active. A remote revision change must stop writes.
 Service|cc-job:add cc-job:list cc-job:edit cc-job:remove|CloudDesk CloudAccount|Schedule a briefing, refresh the queue, change time and cancel. Check stale edit rejection.

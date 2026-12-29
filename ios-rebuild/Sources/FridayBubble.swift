@@ -42,7 +42,22 @@ struct FridayBubble:View {
     @GestureState private var touching = false
     @State private var progress = 1.0
     @State private var entered = false
+    @State private var cursor = 0
+    @State private var sweep = 0.0
     @State private var revealed = 0
+    @ScaledMetric(relativeTo:.callout) private var characterWidth:CGFloat = 10
+    private var passage:(value:String,next:Int?) {
+        guard !voiceOver else { return (owner.text,nil) }
+        let width = max(100,size.width-20)
+        let lines = type.isAccessibilitySize ? 1 : 3
+        return FridayBubblePolicy.passage(owner.text,from:cursor,limit:max(6,Int(width/characterWidth)*lines))
+    }
+    private struct Turn:Equatable {
+        let cursor:Int
+        let page:String
+        let next:Int?
+        let ready,animated:Bool
+    }
     private var animate:Bool { moving && FridayGravity.supported && !voiceOver }
     private var policy:FridayBubblePolicy {
         .init(speaking:voice.speaking,listening:voice.listening,working:owner.busy,
@@ -54,6 +69,8 @@ struct FridayBubble:View {
         let policy:FridayBubblePolicy
         let message:String
         let animated:Bool
+        let cursor:Int
+        let more:Bool
     }
     @AppStorage("gravity.radius") private var radius = 110.0
     @AppStorage("gravity.distort") private var distort = true
@@ -61,8 +78,9 @@ struct FridayBubble:View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var type
     private var message: String {
-        animate && !owner.suggestionTopic.isEmpty && !owner.bubblePinned
-            ? String(owner.text.prefix(max(1,revealed))) : owner.text
+        let value = passage.value.trimmingCharacters(in:.whitespacesAndNewlines)
+        return animate && cursor == 0 && !owner.suggestionTopic.isEmpty && !owner.bubblePinned
+            ? String(value.prefix(max(1,revealed))) : value
     }
 
     private var dialogue: some View {
@@ -89,7 +107,7 @@ struct FridayBubble:View {
                                       .float(gain*(0.095+0.025*energy)),.float(energy),.float(energy*2)),
                                       maxSampleOffset:CGSize(width:10,height:10),isEnabled:active)
             }
-            .modifier(BubbleLens(progress:animate ? progress : 0,offset:displacement,size:textSize,
+            .modifier(BubbleLens(progress:animate ? max(progress,sweep) : 0,offset:displacement,size:textSize,
                                  diameter:diameter,gravity:gravity,
                                  count:FridayBubblePolicy.particles(density:density,conserve:lowPower)))
     }
@@ -97,7 +115,7 @@ struct FridayBubble:View {
         VStack(spacing:0) {
             Button { owner.open() } label: { dialogue.contentShape(Rectangle()) }
                 .buttonStyle(.plain).accessibilityLabel(Text(verbatim:owner.text))
-                .accessibilityHint("Expand conversation").accessibilityIdentifier("friday.bubble.expand")
+                .accessibilityValue(voiceOver ? "" : "Passage offset \(cursor)").accessibilityHint("Expand conversation").accessibilityIdentifier("friday.bubble.expand")
             if #available(iOS 26.0, *) {
                 GlassEffectContainer(spacing:4) { controls.buttonStyle(.glass) }
             } else {
@@ -108,16 +126,23 @@ struct FridayBubble:View {
         .onChange(of:touching) { _,held in owner.touchingBubble = held }
         .task(id:owner.burst) {
             guard animate,!owner.suggestionTopic.isEmpty else { return }
-            while revealed < owner.text.count {
+            while revealed < passage.value.count {
                 revealed += 4
                 do { try await Task.sleep(for:.milliseconds(70)) } catch { return }
             }
         }
-        .task(id:Gate(policy:policy,message:owner.text,animated:animate)) {
+        .onChange(of:owner.text) { old,new in
+            if !new.hasPrefix(old) { cursor = 0 }
+        }
+        .task(id:Turn(cursor:cursor,page:passage.value,next:passage.next,ready:policy.canAdvance,animated:animate)) {
+            await advancePassage()
+        }
+        .task(id:Gate(policy:policy,message:passage.value,animated:animate,cursor:cursor,more:passage.next != nil)) {
             await present(policy,id:identity)
         }
         .onDisappear {
             guard owner.burst == identity else { return }
+            owner.sweeping = false
             owner.touchingBubble = false
             owner.absorbing = false
         }
@@ -148,6 +173,28 @@ struct FridayBubble:View {
             .frame(height:44).opacity(owner.absorbing ? 0 : 1)
             .animation(animate ? .easeOut(duration:0.17) : nil,value:owner.absorbing)
     }
+    @MainActor private func advancePassage() async {
+        guard !Task.isCancelled,owner.burst == identity else { return }
+        owner.sweeping = false
+        if sweep != 0 { withAnimation(animate ? .easeOut(duration:0.12) : nil) { sweep = 0 } }
+        let current = passage
+        guard let next = current.next,policy.canAdvance else { return }
+        let duration = FridayBubblePolicy.duration(speed:speed)
+        let reading = max(2.4,Double(current.value.count)/15)
+        do {
+            try await Task.sleep(for:.seconds(reading + (cursor == 0 && animate ? duration : 0)))
+            guard !Task.isCancelled,owner.burst == identity,policy.canAdvance else { return }
+            if animate {
+                owner.sweeping = true
+                withAnimation(.easeIn(duration:duration*0.52)) { sweep = 1 }
+                try await Task.sleep(for:.seconds(duration*0.52))
+            }
+            guard !Task.isCancelled,owner.burst == identity,policy.canAdvance else { return }
+            cursor = next
+            owner.sweeping = false
+            withAnimation(animate ? .easeOut(duration:duration*0.32) : nil) { sweep = 0 }
+        } catch { /* The replacement turn restores readable text on pause. */ }
+    }
     @MainActor private func present(_ gate:FridayBubblePolicy,id:UUID) async {
         guard !Task.isCancelled,owner.burst == id else { return }
         let duration = FridayBubblePolicy.duration(speed:speed)
@@ -158,9 +205,9 @@ struct FridayBubble:View {
             owner.absorbing = false
             withAnimation(animate ? .easeOut(duration:0.16) : nil) { progress = 0 }
         }
-        guard gate.mayClose else { return }
+        guard gate.mayClose,gate.explicit || passage.next == nil else { return }
         do {
-            let wait = gate.delay(characters:owner.text.count)
+            let wait = gate.delay(characters:passage.value.count)
             if wait > 0 { try await Task.sleep(for:.seconds(wait + (animate ? duration : 0))) }
             try Task.checkCancellation()
             guard owner.burst == id,policy.mayClose else { return }

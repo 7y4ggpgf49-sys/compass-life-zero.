@@ -91,7 +91,9 @@ struct FridaySimulatorCheck:View {
                     if owner.phase == .active && !owner.orbFrame.isEmpty { break }
                     try? await Task.sleep(for:.milliseconds(100))
                 }
-                owner.say("Your task is saved for tomorrow.",proactive:true)
+                if flags.contains("-FridayLongReply") {
+                    owner.say(String(repeating:"Here is the next part of our conversation. ",count:5))
+                } else { owner.say("Your task is saved for tomorrow.",proactive:true) }
             } else if !flags.contains("-FridayTouch") { await run() }
         }
     }

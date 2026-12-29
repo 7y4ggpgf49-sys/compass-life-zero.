@@ -74,6 +74,27 @@ extension View {
         .modifier(WorkspaceJourney(key:key,stops:stops))
 }
 
+private struct TransparencySlider: UIViewRepresentable {
+    @Binding var clarity: Double
+
+    func makeUIView(context:Context) -> UISlider {
+        let slider = UISlider()
+        slider.accessibilityIdentifier = "glass.transparency"
+        slider.accessibilityLabel = "Glass transparency"
+        slider.addAction(UIAction { [weak slider, binding = $clarity] _ in
+            guard let slider else { return }
+            let step = (Double(slider.value) * 20).rounded() / 20
+            if binding.wrappedValue != step { binding.wrappedValue = step }
+        },for:.valueChanged)
+        return slider
+    }
+
+    func updateUIView(_ slider:UISlider,context:Context) {
+        slider.isEnabled = context.environment.isEnabled
+        if !slider.isTracking { slider.value = Float(clarity) }
+    }
+}
+
 struct GlassPreferences: View {
     @AppStorage("compass.glass.transparency") private var clarity = 0.65
     @Environment(\.accessibilityReduceTransparency) private var opaque
@@ -82,9 +103,8 @@ struct GlassPreferences: View {
         Section("Appearance") {
             Label("Glass transparency",systemImage:"square.on.square")
                 .padding(14).frame(maxWidth:.infinity).compassCard(16,refract:true).fridayLens()
-            Slider(value:$clarity,in:0...1,step:0.05) { Text("Glass transparency") }
-                .accessibilityValue(clarity.formatted(.percent))
-                .accessibilityIdentifier("glass.transparency")
+            TransparencySlider(clarity:$clarity)
+                .frame(minHeight:44)
                 .disabled(opaque || contrast == .increased)
             if opaque || contrast == .increased {
                 Text("Accessibility settings keep surfaces opaque.").font(.footnote)

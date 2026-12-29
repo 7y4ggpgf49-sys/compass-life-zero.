@@ -189,7 +189,7 @@ struct FridayPreferences:View {
             Section("Dialogue absorption") {
                 LabeledContent("Animation duration", value: String(format:"%.2f s",FridayBubblePolicy.duration(speed:bubbleSpeed)))
                 Slider(value:$bubbleSpeed,in:0.5...2,step:0.1).accessibilityLabel("Dialogue animation speed")
-                Text("Floating text uses the gravity and particle controls below. Pin to keep reading or hold Friday to reopen the last message.")
+                Text("Long replies spiral inward a few lines at a time. Tap the words for the full conversation. Pin to keep reading or hold Friday to reopen the last message.")
                     .font(.footnote)
             }.id("Dialogue absorption")
             Section("Gravity and motion") {

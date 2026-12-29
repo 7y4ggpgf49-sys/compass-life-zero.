@@ -36,7 +36,8 @@ struct BankDesk: View {
     @State private var approveSync = false
     @State private var approveImport = false
     @State private var origin = ""
-    @State private var autoRefresh = false
+    @AppStorage("bank.cache.refresh.origin") private var refreshOrigin = ""
+    private var autoRefresh:Bool { !refreshOrigin.isEmpty && refreshOrigin == backend.baseURL }
     @State private var generation = UUID()
     @State private var removing: BankSnapshot.Link?
     private var live: Bool { snapshot?.mode == "production" }
@@ -72,7 +73,7 @@ struct BankDesk: View {
                     }
                     Button("Authorize a bank in Plaid") { approveLink = true }
                     Button("Sync linked accounts") { approveSync = true }
-                    Toggle("Refresh cached records when this app becomes active",isOn:$autoRefresh)
+                    Toggle("Refresh cached records when this app becomes active",isOn:Binding(get:{ autoRefresh },set:{ refreshOrigin = $0 ? backend.baseURL : "" }))
                     Text("Refresh reads your backend cache when the app becomes active on this screen. It does not request a new bank sync.").font(.caption)
                 }
                 if busy { ProgressView() }
@@ -100,9 +101,10 @@ struct BankDesk: View {
         }.pageIdentity("BankDesk").navigationTitle("Bank reconciliation")
             .searchable(text:$search,prompt:"Merchant or date")
             .disabled(busy)
-            .onChange(of:backend.baseURL) { _,_ in clear() }
+            .task { if autoRefresh && backend.isConfigured { await fetch(false) } }
+            .onChange(of:backend.baseURL) { _,_ in refreshOrigin = ""; clear() }
             .onChange(of:phase) { _,new in
-                if new == .active && autoRefresh && selected.isEmpty && !busy && origin == backend.baseURL {
+                if new == .active && autoRefresh && selected.isEmpty && !busy && (origin.isEmpty || origin == backend.baseURL) {
                     Task { await fetch(false) }
                 }
             }
@@ -170,7 +172,6 @@ struct BankDesk: View {
         snapshot = nil
         origin = ""
         busy = false
-        autoRefresh = false
         selected.removeAll()
         rows = []
         known.removeAll()

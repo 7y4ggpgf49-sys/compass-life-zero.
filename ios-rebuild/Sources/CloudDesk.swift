@@ -29,6 +29,8 @@ private final class CloudAccount: ObservableObject {
         struct User: Decodable { let id: UUID; let email: String? }
         let user: User?
         let access_token: String?
+        let refresh_token: String?
+        let expires_in, expires_at: TimeInterval?
     }
     private var token = ""
     private var epoch = UUID()
@@ -48,7 +50,89 @@ private final class CloudAccount: ObservableObject {
     private let table = "/rest/v1/compass_native_slots"
     var current: Slot? { slots?.first { $0.slot == slot } }
 
+    @Published private(set) var identity = ""
+    private var credential: CloudSession?
+    private let prefs = UserDefaults.standard
+    private var remembers: Bool { !prefs.bool(forKey:"cloud.session.disabled") }
+
+    private func forget() throws {
+        // Fail closed even if the Keychain is temporarily unavailable.
+        prefs.set(false,forKey:"cloud.session.saved")
+        try CloudSessionStore.write(nil)
+    }
+
+    func changePersistence(_ enabled:Bool) {
+        prefs.set(!enabled,forKey:"cloud.session.disabled")
+        do {
+            if enabled, let credential { try persist(credential) }
+            else { try forget() }
+            status = enabled ? "Remember sign-in enabled." : "Saved sign-in removed from this iPhone."
+        } catch { status = "Keychain unavailable. Unlock the phone and try again." }
+    }
+
+    private func persist(_ record:CloudSession) throws {
+        prefs.set(false,forKey:"cloud.session.saved")
+        try CloudSessionStore.write(record)
+        prefs.set(true,forKey:"cloud.session.saved")
+    }
+
+    private func activate(_ record:CloudSession) {
+        credential = record
+        token = record.access
+        identity = record.email
+        if user != record.account {
+            user = record.account
+            slot = max(1,min(3,prefs.integer(forKey:"cloud.slot." + record.account.uuidString)))
+        }
+    }
+
+    private func install(_ reply:Login, expected:UUID? = nil) throws -> String {
+        guard let account = reply.user, let access = reply.access_token, !access.isEmpty,
+              expected == nil || account.id == expected else {
+            throw CloudFailure("Could not verify the cloud account. Sign in again.")
+        }
+        let record = CloudSession(origin:root,account:account.id,email:account.email ?? "",
+            access:access,refresh:reply.refresh_token ?? "",
+            expiry:reply.expires_at.map { Date(timeIntervalSince1970:$0) } ?? Date().addingTimeInterval(reply.expires_in ?? 3600))
+        guard record.valid(for:root,account:expected) else {
+            try forget()
+            throw CloudFailure("No renewable session returned. Sign in again.")
+        }
+        if remembers { try persist(record) }
+        activate(record)
+        return remembers ? "Signed in on this iPhone." : "Signed in for this screen."
+    }
+
+    func resume() {
+        guard !busy, user == nil, remembers, prefs.bool(forKey:"cloud.session.saved") else { return }
+        run {
+            guard let saved = try CloudSessionStore.read(), saved.valid(for:self.root) else {
+                throw CloudFailure("Saved sign-in unavailable. Sign in again.")
+            }
+            if saved.needsRefresh() { try await self.renew(saved) }
+            else { self.activate(saved) }
+            return "Sign-in restored. Backup changes still need your approval."
+        }
+    }
+
+    private func renew(_ saved:CloudSession) async throws {
+        let data = try await request("/auth/v1/token?grant_type=refresh_token","POST",
+            ["refresh_token":saved.refresh],login:true)
+        _ = try install(JSONDecoder().decode(Login.self,from:data),expected:saved.account)
+    }
+
+    private func expireLocal() {
+        credential = nil; token = ""; user = nil; identity = ""
+        slots = nil; jobs = []; inbox = []; automatic = false; delivery = false
+    }
+    private func expire() throws -> Never {
+        expireLocal()
+        try forget()
+        throw CloudFailure("Cloud access expired. Sign in again.")
+    }
+
     func lock() {
+        credential = nil; identity = ""
         epoch = UUID(); token = ""; user = nil
         automatic = false; delivery = false; busy = false
         slots = nil; checked = ""; jobs = []; inbox = []; status = ""
@@ -71,9 +155,12 @@ private final class CloudAccount: ObservableObject {
     }
 
     @discardableResult
-    private func request(_ path:String,_ method:String = "GET",_ body:[String:Any]? = nil,login:Bool = false, recoveryToken: String? = nil) async throws -> Data {
+    private func request(_ path:String,_ method:String = "GET",_ body:[String:Any]? = nil,login:Bool = false, recoveryToken: String? = nil, retry:Bool = true) async throws -> Data {
         let id = epoch
         guard let url = URL(string:root + path), login || user != nil else { throw CloudFailure("Sign in again.") }
+        if !login, retry, let credential, credential.needsRefresh() {
+            try await renew(credential)
+        }
         var r = URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:30)
         r.httpMethod = method
         r.setValue(publishable,forHTTPHeaderField:"apikey")
@@ -91,6 +178,16 @@ private final class CloudAccount: ObservableObject {
         guard epoch == id else { throw CancellationError() }
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         guard (200...299).contains(http.statusCode) else {
+            if path.hasSuffix("grant_type=refresh_token") {
+                let json = (try? JSONSerialization.jsonObject(with:data)) as? [String:Any]
+                if CloudSession.revoked(http.statusCode,code:json?["error_code"] as? String ?? json?["error"] as? String) {
+                    try expire()
+                }
+            } else if !login, http.statusCode == 401 {
+                guard retry, let credential else { try expire() }
+                try await renew(credential)
+                return try await request(path,method,body,retry:false)
+            }
             throw CloudFailure("Cloud request failed (\(http.statusCode)). Check sign-in and server setup. Refresh before retrying changes.")
         }
         return data
@@ -141,9 +238,7 @@ private final class CloudAccount: ObservableObject {
               account.email?.lowercased() == email.lowercased() else {
             throw CloudFailure("This code could not verify the selected account.")
         }
-        token = access
-        user = account.id
-        return "Signed in for this screen. The native recovery key is still required to open backups."
+        return try install(reply)
     }
 
     func revokeOthers() async throws -> String {
@@ -154,15 +249,17 @@ private final class CloudAccount: ObservableObject {
     func signIn(_ email:String,_ password:String,signup:Bool) async throws -> String {
         let data = try await request(signup ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password","POST",["email":email,"password":password],login:true)
         let login = try JSONDecoder().decode(Login.self,from:data)
-        guard let access = login.access_token, let account = login.user else { return "Check your email for confirmation, then sign in." }
-        token = access; user = account.id
-        return "Signed in for this screen."
+        guard login.access_token != nil, login.user != nil else { return "Check your email for confirmation, then sign in." }
+        return try install(login)
     }
     func logout() async throws -> String {
-        defer { lock() }
-        do { try await request("/auth/v1/logout?scope=local","POST") }
-        catch { throw error }
-        return "Signed out."
+        let access = token
+        expireLocal()
+        try forget()
+        do {
+            try await request("/auth/v1/logout?scope=local","POST",login:true,recoveryToken:access)
+            return "Signed out."
+        } catch { return "Signed out locally. Server revocation could not be confirmed." }
     }
     func review() async throws -> String {
         let data = try await request(table + "?select=slot,revision&order=slot.asc")
@@ -246,13 +343,15 @@ struct CloudDesk: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.modelContext) private var db
     @EnvironmentObject private var voice: CompassVoice
+    @AppStorage("cloud.session.disabled") private var forgetOnExit = false
+    @AppStorage("cloud.session.saved") private var saved = false
     @State private var email = ""
     @State private var password = ""
     @State private var action = ""
     @State private var selected: CloudAccount.Job?
-    @State private var kind = "briefing"
-    @State private var priority = 1
-    @State private var minutes = 0
+    @AppStorage("cloud.schedule.kind") private var kind = "briefing"
+    @AppStorage("cloud.schedule.priority") private var priority = 1
+    @AppStorage("cloud.schedule.minutes") private var minutes = 0
     @State private var when = Date().addingTimeInterval(3600)
     @State private var verifyDaily = false
     @State private var lastCheck: Date?
@@ -268,13 +367,15 @@ struct CloudDesk: View {
     var body: some View {
         CompassForm {
             Text(cloud.status).accessibilityLabel("Cloud status " + cloud.status)
+            Toggle("Remember cloud sign-in on this iPhone",isOn:Binding(
+                get:{ !forgetOnExit },set:{ cloud.changePersistence($0) }))
             if cloud.user == nil { login } else {
-                Section("Signed in • " + email) {
+                Section("Signed in • " + cloud.identity) {
                     Button("Sign out") { cloud.run { try await cloud.logout() } }
                     Button("Revoke other cloud sessions",role:.destructive) {
                         action = "Revoke other cloud sessions? This phone stays signed in. Other access tokens may work until expiry."
                     }
-                    Button("Lock this session") { lock() }
+                    Button("Lock and forget this session") { cloud.changePersistence(false); lock() }
                     Button("Run diagnostics") {
                         preview = nil; cloud.checked = ""; cloud.automatic = false
                         cloud.run {
@@ -293,9 +394,10 @@ struct CloudDesk: View {
         .confirmationDialog(action,isPresented:Binding(get:{!action.isEmpty},set:{if !$0 {action = ""}}),titleVisibility:.visible) {
             Button("Confirm",role:action.hasPrefix("Delete") || action.hasPrefix("Cancel") || action.hasPrefix("Revoke") ? .destructive : nil) { perform(action) }
         }.onDisappear { lock() }
-        .onChange(of:phase) { _,value in if value == .background { lock() } }
+        .onChange(of:phase) { _,value in if value == .background { lock() } else if value == .active { cloud.resume() } }
         .onChange(of:cloud.user) { _,value in if value == nil { reset() } }
         .task {
+            cloud.resume()
             var ticks = 0
             while !Task.isCancelled {
                 do { try await Task.sleep(for:.seconds(60)) } catch { return }
@@ -316,7 +418,8 @@ struct CloudDesk: View {
     }
     private var login: some View {
         Section("Compass Cloud account") {
-            Text("Uses the Compass Supabase project. Credentials are sent only to its sign-in service. The session locks when you leave this screen or background the app.")
+            Text("Uses the Compass Supabase project. Credentials are sent only to its sign-in service. Remembered sessions use the device Keychain. Passwords and codes are never saved.")
+            if saved && !forgetOnExit { Button("Retry saved sign-in") { cloud.resume() } }
             TextField("Email",text:$email).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
             SecureField("Password",text:$password)
             Button("Sign in") { authenticate(false) }
@@ -346,7 +449,8 @@ struct CloudDesk: View {
             if cloud.slots != nil {
                 Picker("Slot",selection:$cloud.slot) {
                     ForEach(1...3,id:\.self) { n in Text("Slot \(n)").tag(n) }
-                }.onChange(of:cloud.slot) { _,_ in
+                }.onChange(of:cloud.slot) { _,number in
+                    if let id = cloud.user { UserDefaults.standard.set(number,forKey:"cloud.slot." + id.uuidString) }
                     preview = nil; cloud.automatic = false; cloud.checked = ""; lastCheck = nil; verifyDaily = false
                 }
                 Text(cloud.current?.revision.uuidString ?? "Empty")
