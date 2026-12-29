@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 29
+# Compass native 1.6 · Build 31
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -126,3 +126,9 @@ Try “less sarcasm” or “give me fewer suggestions”. Saved chats and on-de
 ## Build 29 • Friday-led conversations
 
 In Settings → Living Singularity settings → Awakening and conversation, choose Enable Friday-led voice conversations. Grant microphone and speech recognition access. Leaving Settings allows the next eligible greeting. Existing quiet hours, frequency limits and dictation review remain in effect. Interruption during speech is a separate opt-in. A conversational yes can continue a question about tasks or goals. It cannot authorize a workflow. Pending action proposals retain the existing confirmation rules.
+
+## Build 31 • Liquid Glass and orbital dialogue
+
+Settings → Appearance adjusts surface transparency. Increased contrast or Reduce Transparency keeps the surfaces opaque. Check both light and dark system appearance, the More grid, native search, sheets, lists and the Settings switches.
+
+Friday's floating dialogue curves around the existing field. Tap Reply to open the keyboard in the active conversation, or tap the microphone to speak. Hold the microphone for Mute. Pin pauses automatic absorption. Open quick commands to reopen the last dialogue. Test near the corners and over light and dark content with large text. Check the curved text and final disk flare with motion enabled on an iPhone. The simulator cannot establish battery use or sustained frame rate.

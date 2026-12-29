@@ -45,7 +45,7 @@ struct DayCompass: View {
                     .accessibilityHidden(true)
             }.padding(20).frame(maxWidth:.infinity,alignment:.leading)
         }.frame(minHeight:176)
-        .compassCard(26).fridayLens()
+        .compassCard(26,refract:true).fridayLens()
         .accessibilityElement(children:.ignore)
         .accessibilityLabel("Today’s planner")
         .accessibilityValue(total == 0 ? "No tasks scheduled" : "\(done) of \(total) tasks complete")
@@ -70,7 +70,7 @@ struct WorkspaceCard: View {
             Text(title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
         }
         .padding(15).frame(maxWidth:.infinity,minHeight:110,alignment:.leading)
-        .compassCard(19).fridayLens()
+        .compassCard(19,refract:true).fridayLens()
     }
 }
 

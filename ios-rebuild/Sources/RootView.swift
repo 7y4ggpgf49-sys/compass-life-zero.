@@ -237,7 +237,7 @@ struct HomeScreen: View {
                             Spacer()
                             if !typeSize.isAccessibilitySize { Image(systemName:"arrow.up.right").accessibilityHidden(true) }
                         }.padding(16).foregroundStyle(.primary)
-                            .compassCard(20).fridayLens()
+                            .compassCard(20,refract:true).fridayLens()
                             .multilineTextAlignment(.leading)
                     }.fridayLens(.control)
                     if shortcuts {

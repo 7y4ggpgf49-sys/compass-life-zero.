@@ -45,8 +45,8 @@ struct CompassPane: View {
 }
 
 extension View {
-    func compassCard(_ radius: CGFloat = 20) -> some View {
-        background { CompassPane(radius:radius,refract:true) }
+    func compassCard(_ radius: CGFloat = 20, refract:Bool = false) -> some View {
+        background { CompassPane(radius:radius,refract:refract) }
     }
 
     @ViewBuilder func compassAction() -> some View {
@@ -79,7 +79,7 @@ struct GlassPreferences: View {
     var body: some View {
         Section("Appearance") {
             Label("Glass transparency",systemImage:"square.on.square")
-                .padding(14).frame(maxWidth:.infinity).compassCard(16).fridayLens()
+                .padding(14).frame(maxWidth:.infinity).compassCard(16,refract:true).fridayLens()
             Slider(value:$clarity,in:0...1,step:0.05) { Text("Glass transparency") }
                 .accessibilityValue(clarity.formatted(.percent))
                 .accessibilityIdentifier("glass.transparency")

@@ -258,7 +258,7 @@ struct AssistantScreen: View {
             .onChange(of:entity.announcement) { _,_ in receiveCompanion() }
             .onChange(of:entity.voiceStop) { _,_ in stopVoice() }
             .onChange(of:entity.expanded) { _,open in
-                if !open { composerFocused = false }
+                if !open { composerFocused = false; entity.keyboardReply = false }
                 else if !entity.keyboardReply && !composerFocused && automaticVoiceAllowed && !working && entity.pending == nil && voiceSession == nil && !awaitingConfirmation && draft.isEmpty && !preferencesOpen && destination == nil && voicePhase == .active {
                     voiceSession = Task { await dictate() }
                 }
@@ -484,12 +484,14 @@ struct AssistantScreen: View {
                 TextField("Message Compass…", text: $draft, axis: .vertical)
                     .accessibilityIdentifier("friday.composer")
                     .focused($composerFocused)
-                    .task(id:entity.keyboardReply) {
-                        guard entity.keyboardReply else { return }
+                    .task(id:entity.keyboardReply && entity.expanded && assistantVisible) {
+                        guard entity.keyboardReply, entity.expanded, assistantVisible else { return }
                         voiceSession?.cancel()
                         voice.stop()
-                        await Task.yield()
-                        guard !Task.isCancelled else { return }
+                        // TabView mounts its children before the UIKit presentation
+                        // transition completes. Request focus only on the visible tab.
+                        do { try await Task.sleep(for:.milliseconds(400)) } catch { return }
+                        guard entity.keyboardReply, entity.expanded, voicePhase == .active else { return }
                         composerFocused = true
                         entity.keyboardReply = false
                     }
