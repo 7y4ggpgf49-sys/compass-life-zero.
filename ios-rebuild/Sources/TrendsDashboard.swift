@@ -145,11 +145,11 @@ struct TrendsDashboard: View {
                 .foregroundStyle(.secondary)
         } else if let day = focus(in: data) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(metric.rawValue) · \(length) days").font(.subheadline)
+                Text("\(metric.rawValue) · \(length) days").font(.subheadline).fridayLens()
                 Text(metric.display(values.reduce(0,+)))
                     .font(.title.bold()).monospacedDigit().foregroundStyle(dashboardGold)
                 if metric != .tasks {
-                    Text("\(values.count) days logged").font(.caption).foregroundStyle(.secondary)
+                    Text("\(values.count) days logged").font(.caption).foregroundStyle(.secondary).fridayLens()
                 }
             }.accessibilityElement(children: .combine).listRowBackground(dashboardSurface)
             TrendPlot(days: data, metric: metric, focused: day.id, selected: $selected)
@@ -157,8 +157,8 @@ struct TrendsDashboard: View {
                 TrendDetails(day: day, metric: metric)
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(day.id.formatted(date: .abbreviated, time: .omitted)).font(.caption)
-                    Text(day.value(metric).map(metric.display) ?? "No entry").font(.headline.monospacedDigit())
+                    Text(day.id.formatted(date: .abbreviated, time: .omitted)).font(.caption).fridayLens()
+                    Text(day.value(metric).map(metric.display) ?? "No entry").font(.headline.monospacedDigit()).fridayLens()
                     Text(metric == .tasks ? "View tasks due" : "View entries").font(.subheadline)
                 }
             }
@@ -205,7 +205,7 @@ private struct TrendDetails: View {
                     ForEach(day.tasks) { task in
                         VStack(alignment: .leading) {
                             Text(task.title)
-                            Text(task.isComplete ? "Complete" : "Open").font(.caption)
+                            Text(task.isComplete ? "Complete" : "Open").font(.caption).fridayLens()
                         }.accessibilityElement(children: .combine)
                     }
                 } else {
@@ -213,8 +213,8 @@ private struct TrendDetails: View {
                     if entries.isEmpty { Text("No entries recorded.") }
                     ForEach(entries) { row in
                         VStack(alignment: .leading) {
-                            Text(row.category).font(.caption)
-                            Text(metric.display(row.amount)).font(.headline.monospacedDigit())
+                            Text(row.category).font(.caption).fridayLens()
+                            Text(metric.display(row.amount)).font(.headline.monospacedDigit()).fridayLens()
                             if !row.note.isEmpty { Text(row.note) }
                         }.accessibilityElement(children: .combine)
                     }

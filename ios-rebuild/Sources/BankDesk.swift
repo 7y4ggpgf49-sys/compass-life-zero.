@@ -81,7 +81,7 @@ struct BankDesk: View {
             }
             if let snapshot {
                 Section("Review USD transactions") {
-                    Text("Showing \(rows.count) supported rows. \(snapshot.transactions.count - rows.count) unsupported or duplicate rows omitted. Pending charges and prior matches cannot be added. Exclude transfers and refunds yourself.").font(.caption)
+                    Text("Showing \(rows.count) supported rows. \(snapshot.transactions.count - rows.count) unsupported or duplicate rows omitted. Pending charges and prior matches cannot be added. Exclude transfers and refunds yourself.").font(.caption).fridayLens()
                     Picker("Filter",selection:$scope) {
                         ForEach(["All","Ready","Pending","Matches","Selected"],id:\.self) { Text($0) }
                     }
@@ -135,7 +135,7 @@ struct BankDesk: View {
             }
             VStack(alignment:.leading) {
                 Text(row.entry.description)
-                Text(row.entry.day.formatted(date:.abbreviated,time:.omitted)).font(.caption)
+                Text(row.entry.day.formatted(date:.abbreviated,time:.omitted)).font(.caption).fridayLens()
                 if row.pending { Text("Pending") }
                 else if known.contains(row.id) { Text("Previously saved") }
                 else if matches.contains(row.entry) { Text("Possible manual or CSV match") }

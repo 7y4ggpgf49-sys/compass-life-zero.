@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 27
+# Compass native 1.6 · Build 28
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -116,3 +116,9 @@ Wake, greetings, proactive suggestions and speaking are on by default. Automatic
 The root overlay limits interaction to the moving circle and visible bubble. Decorative views stay hidden from accessibility navigation. A launch test checks one foreground greeting with automatic audio off. Check speech, device permissions and real frame pacing separately.
 
 Build 26 gives the floating layout only the diameter of the orb. Bubble transitions are tied to the individual message so a departing view cannot interrupt its replacement.
+
+## Build 28 • Conversation from the orb
+
+One Assistant session owns the chat and voice loop above the native tabs. To answer a greeting, tap Reply or double-tap Friday. For automatic turns, grant speech and microphone access manually and opt into automatic listening, listening after replies and continuation across pages. Say “stop listening” to end. When voice interruptions are enabled, say “Friday, wait” and wait for the microphone before speaking. Playback recognition requires local speech support.
+
+Try “less sarcasm” or “give me fewer suggestions”. Saved chats and on-device recall remain opt-in. Try “run workflow add task Read then prioritize it then list urgent tasks”. Independent actions follow the existing action permissions. Otherwise, confirm the preview.

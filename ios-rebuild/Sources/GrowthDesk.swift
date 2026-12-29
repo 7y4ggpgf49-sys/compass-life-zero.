@@ -19,9 +19,9 @@ struct GrowthDesk: View {
                 LevelDial(level: 1 + xp / 250, fraction: Double(xp % 250) / 250)
                     .frame(width: 110, height: 110)
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("\(xp) XP").font(.largeTitle.bold()).foregroundStyle(Atlas.metal)
+                    Text("\(xp) XP").font(.largeTitle.bold()).foregroundStyle(Atlas.metal).fridayLens()
                     Text("\(250 - xp % 250) XP to next level")
-                    Text("\(completed) tasks • \(days) habit days").foregroundStyle(.secondary)
+                    Text("\(completed) tasks • \(days) habit days").foregroundStyle(.secondary).fridayLens()
                 }.font(.caption)
             }.padding(.vertical, 14).listRowBackground(GoldTerrain().opacity(0.37))
             NavigationLink("Guided programs") { GuidedPractice() }
@@ -38,7 +38,7 @@ struct GrowthDesk: View {
                             HStack {
                                 Text(habit.title)
                                 Spacer()
-                                Text("\(Set(habit.days).count) days").foregroundStyle(.secondary)
+                                Text("\(Set(habit.days).count) days").foregroundStyle(.secondary).fridayLens()
                             }
                         }
                     } label: {
@@ -48,7 +48,7 @@ struct GrowthDesk: View {
                                 HStack {
                                     Text(branch).font(.headline).fridayLens()
                                     Spacer()
-                                    Text("LV \(1 + count / 10)").font(.caption.monospacedDigit())
+                                    Text("LV \(1 + count / 10)").font(.caption.monospacedDigit()).fridayLens()
                                 }
                                 HStack(spacing: 3) {
                                     ForEach(0..<10, id: \.self) { step in
@@ -157,9 +157,9 @@ struct PracticeDesk: View {
                 let due = cards.filter { $0.due <= Date() }
                 Text("\(due.count) due · \(cards.count) cards · \(cards.reduce(0) { $0 + $1.attempts }) reviews").font(.caption)
                 if let card = due.first {
-                    Text(card.question).font(.title2.weight(.medium)).padding(.vertical)
+                    Text(card.question).font(.title2.weight(.medium)).padding(.vertical).fridayLens()
                     if revealed == card.persistentModelID {
-                        Text(card.answer).foregroundStyle(Atlas.gold)
+                        Text(card.answer).foregroundStyle(Atlas.gold).fridayLens()
                         Button("I remembered") { grade(card, success: true) }
                         Button("Review tomorrow") { grade(card, success: false) }
                     } else { Button("Reveal answer") { revealed = card.persistentModelID } }
@@ -201,7 +201,7 @@ struct PracticeDesk: View {
                 ForEach(cards) { card in
                     VStack(alignment: .leading) {
                         Text(card.question)
-                        Text("\(card.remembered)/\(card.attempts) recalled · " + card.due.formatted(date: .abbreviated, time: .omitted)).font(.caption)
+                        Text("\(card.remembered)/\(card.attempts) recalled · " + card.due.formatted(date: .abbreviated, time: .omitted)).font(.caption).fridayLens()
                     }.swipeActions { Button("Remove", role: .destructive) { removing = card } }
                 }
             }

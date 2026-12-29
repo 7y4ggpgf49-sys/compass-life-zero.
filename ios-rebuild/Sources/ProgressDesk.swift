@@ -161,12 +161,12 @@ struct ProgressDesk: View {
                     } label: {
                         VStack(alignment: .leading) {
                             Text(task.title)
-                            Text(task.dueDate.formatted()).font(.caption)
+                            Text(task.dueDate.formatted()).font(.caption).fridayLens(.deadline)
                             if let entry = plan(task) {
                                 if entry.priority == 2 { Text("High priority").foregroundStyle(.yellow) }
                                 if entry.repeatDays > 0 { Text("Repeats every \(entry.repeatDays) days").font(.caption) }
                                 if let required = tasks.first(where: { entry.requirements.contains($0.id) && !$0.isComplete }) {
-                                    Text("Waiting for " + required.title).font(.caption)
+                                    Text("Waiting for " + required.title).font(.caption).fridayLens()
                                 }
                             }
                         }

@@ -77,13 +77,13 @@ struct WeeklyInsights: View {
             }.tint(dashboardGold)
             HStack {
                 VStack(alignment: .leading) {
-                    Text("Last 7 days").font(.caption)
-                    Text(total(current)).font(.title.bold()).foregroundStyle(dashboardGold)
+                    Text("Last 7 days").font(.caption).fridayLens()
+                    Text(total(current)).font(.title.bold()).foregroundStyle(dashboardGold).fridayLens()
                 }
                 Spacer()
                 VStack(alignment: .trailing) {
-                    Text("Prior 7 days").font(.caption)
-                    Text(total(prior)).font(.title2.weight(.medium))
+                    Text("Prior 7 days").font(.caption).fridayLens()
+                    Text(total(prior)).font(.title2.weight(.medium)).fridayLens()
                 }
             }.monospacedDigit()
             if !days.isEmpty {
@@ -93,7 +93,7 @@ struct WeeklyInsights: View {
                         .foregroundStyle(day < week ? Color.gray : dashboardGold)
                         .cornerRadius(3)
                 }.frame(height: 110)
-                Text("\(days.count) of 14 days logged • missing days are unknown.").font(.caption)
+                Text("\(days.count) of 14 days logged • missing days are unknown.").font(.caption).fridayLens()
             } else { Text("No entries in the last 14 days.").font(.caption) }
             NavigationLink("Log \(feature)") { DailyBook(category: feature) }
         }.padding(.vertical, 8)

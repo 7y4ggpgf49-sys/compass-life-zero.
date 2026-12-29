@@ -105,7 +105,7 @@ struct FridayLivingLayer:View {
     private var available:Bool {
         !settings && visible && owner.awake && !owner.expanded && !owner.menu && !owner.preview &&
         owner.hiddenUntil == nil && !owner.busy && !muted && !sleeping && !focus &&
-        !voice.speaking && !voice.listening && !voice.recovering && owner.keyboard > 2000 &&
+        !owner.inConversation && !voice.speaking && !voice.listening && !voice.recovering && owner.keyboard > 2000 &&
         owner.phase == .active && owner.window?.rootViewController?.presentedViewController == nil &&
         !FridayPersonality.isQuiet
     }
@@ -114,7 +114,6 @@ struct FridayLivingLayer:View {
               FridayPersonalityPolicy.automaticInput(enabled:autoMic,authorized:CompassVoice.inputGranted,
                 active:owner.phase == .active,silent:FridayPersonality.isQuiet,speaking:voice.speaking,working:owner.busy)
         else { return }
-        owner.suggestionTopic = ""
         owner.listen()
     }
     private func promptIfAppropriate(startup:Bool = false) {
@@ -159,10 +158,10 @@ struct FridayLivingLayer:View {
                     do {
                         try await Task.sleep(for:.milliseconds(350))
                         guard initiativeID == token,available,!owner.text.isEmpty,!owner.dismissRequested else { return }
-                        try await voice.speak(message)
+                        try await voice.speak(message,interruptible:autoMic)
                     } catch { return }
                 }
-                if autoMic && (startup || (continuous && spoken)) {
+                if autoMic && (startup || (continuous && spoken) || (spoken && voice.wasInterruptedByUser)) {
                     do { try await Task.sleep(for:.milliseconds(500)) } catch { return }
                     if initiativeID == token { beginInput() }
                 }
@@ -286,7 +285,8 @@ private struct SingularityField:View {
     }
 
     private func motionClock(_ bounds:CGRect) -> some View {
-        let interval:TimeInterval = lowPower ? 0.05 : 1.0/60.0
+        let resting = flight?.velocity == .zero && flight?.orbit == nil && flight?.target == flight?.position
+        let interval:TimeInterval = resting ? 0.1 : (lowPower ? 0.05 : 1.0/60.0)
         return TimelineView(.animation(minimumInterval:interval,paused:!enabled)) { tick in
             Color.clear.onChange(of:tick.date) { _,_ in advance(bounds) }
         }.allowsHitTesting(false).accessibilityHidden(true)

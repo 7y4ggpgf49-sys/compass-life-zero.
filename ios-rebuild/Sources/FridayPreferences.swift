@@ -36,6 +36,7 @@ struct FridayVisibilitySwitch:UIViewRepresentable {
 }
 
 struct FridayHome:View {
+    let conversation:AnyView
     @EnvironmentObject private var owner:LivingFriday
     var body:some View {
         VStack(spacing:0) {
@@ -53,7 +54,7 @@ struct FridayHome:View {
                 }.frame(width:48,height:48)
             }
             .padding(.horizontal).foregroundStyle(Atlas.gold)
-            AssistantScreen(startContext:owner.context == nil ? nil : owner.origin,leaveOverlay:{ owner.minimize() })
+            conversation
         }
     }
 }
@@ -81,6 +82,13 @@ struct FridayQuickPanel:View {
                     Button("Open code editor") { submit("Open code editor") }
                 }
                 Section {
+                    Button("Start a conversation here") {
+                        owner.menu = false
+                        Task { @MainActor in
+                            try? await Task.sleep(for:.milliseconds(450))
+                            if owner.phase == .active && !owner.menu { owner.listen() }
+                        }
+                    }
                     Toggle("Sleep",isOn:$sleeping)
                     Toggle("Focus",isOn:$focus)
                     Toggle("Mute Friday",isOn:$muted)
@@ -133,6 +141,7 @@ struct FridayPreferences:View {
     @AppStorage("singularity.speech") private var speech = true
     @AppStorage("friday.startup") private var startup = true
     @AppStorage("friday.greeting") private var greeting = true
+    @AppStorage("friday.interrupt") private var interrupt = false
     @AppStorage("friday.automic") private var autoMic = false
     @AppStorage("compass.friday.repeat") private var continuous = false
     @AppStorage("friday.follow.pages") private var follow = false
@@ -211,8 +220,10 @@ struct FridayPreferences:View {
                 Toggle("Start listening automatically",isOn:$autoMic)
                 Toggle("Listen again after replies",isOn:$continuous).disabled(review)
                 Toggle("Continue across pages",isOn:$follow).disabled(!continuous || review)
+                Toggle("Interrupt Friday by voice",isOn:$interrupt)
+                Text("During a voice conversation, say “Friday, wait” or “Friday, stop”. Wait for listening to resume before continuing. Uses the microphone and on-device recognition during playback on supported routes.").font(.footnote)
                 Toggle("Recover interrupted audio",isOn:$recover)
-                Text("Automatic listening opens Assistant after startup or a spoken invitation. Enable microphone and speech access with a manual voice request first. Listening pauses during playback and when Compass leaves the foreground.").font(.footnote)
+                Text("Friday can hear your reply from the floating bubble. Double-tap Friday to start or stop a voice turn. Enable microphone and speech access with a manual voice request first. Listening pauses during playback and when Compass leaves the foreground.").font(.footnote)
             }
             Section("Interruptions") {
                 Toggle("Allow local page context",isOn:$page)

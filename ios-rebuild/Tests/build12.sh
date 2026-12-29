@@ -14,6 +14,7 @@ if [[ "$(uname -s)" == Darwin ]]; then
 fi
 check_suite Sources/SingularityPolicy.swift Tests/SingularityPolicyTest.swift
 check_suite Sources/FridayBubblePolicy.swift Tests/FridayBubbleTest.swift
+check_suite Sources/FridayDialogue.swift Tests/FridayDialogueTest.swift
 check_suite Sources/FridayPersonalityPolicy.swift Tests/FridayPersonalityTest.swift
 check_suite Sources/FridayRegistry.swift Tests/FridayRegistryTest.swift
 check_suite -O Sources/SingularityOrbits.swift Tests/SingularityOrbitTest.swift

@@ -201,15 +201,14 @@ import UIKit
         }
         if !greeting && flag("casual",fallback:true) && !formal && style.curious {
             let preference = number("affinity.casual",0)
-            let subject = ["something you’re looking forward to","a small win","a change of pace","a new idea"].randomElement() ?? "your plans"
-            let line = style.wit > 0 && preference >= 0 && Bool.random()
-                ? "I’m trying to keep my gravitational pull under control this \(weekday). What’s pulling your attention?"
-                : "What comes to mind when you think of \(subject) this \(period)?"
+            let line = FridayDialogue.starter(period:period,weekday:weekday,playful:style.wit > 0 && preference >= 0,
+                                              previous:prefs.string(forKey:"friday.lastStarter"))
             add("casual.\(period)",12,line)
         }
         guard let choice = Policy.choose(candidates,history:records,now:now) else { return nil }
         pending = .init(token:choice.token,date:now)
         topic = topics[choice.token] ?? ""
+        if topic == "casual" { prefs.set(choice.text,forKey:"friday.lastStarter") }
         if greeting && topic != "hello" { return "Good \(period). " + choice.text }
         return choice.text
     }

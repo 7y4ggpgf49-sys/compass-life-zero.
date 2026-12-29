@@ -21,6 +21,8 @@ import UIKit
     @Published var menu = false
     @Published var preview = false
     @Published var hiddenUntil:Date?
+    @Published var inConversation = false
+    @Published var voiceStop = UUID()
     @Published var listeningRequest = UUID()
     @Published var command = UUID()
     @Published var announcement = UUID()
@@ -97,7 +99,7 @@ import UIKit
     }
     func listen() {
         lastInteraction = Date()
-        if !expanded { open() }
+        if !expanded && (!awake || !CompassVoice.inputGranted || UserDefaults.standard.bool(forKey:"singularity.mute")) { open() }
         needsMic = true
         listeningRequest = UUID()
     }

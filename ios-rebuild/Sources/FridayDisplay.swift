@@ -12,11 +12,16 @@ import Combine
         }
     }
     @Published private(set) var angleTime = 0.0
+    @Published private(set) var economical = false
+    private var missed = 0
+    private var steady = 0
+    private var conserving = false
     private var display:CADisplayLink?
     private var previous:Double?
     private var rate = 0.0
     func configure(rate:Double,lowPower:Bool) {
         self.rate = rate
+        conserving = lowPower
         guard rate > 0 else { stop(); return }
         if display == nil {
             let target = Target()
@@ -33,10 +38,24 @@ import Combine
         display?.invalidate()
         display = nil
         previous = nil
+        missed = 0
+        steady = 0
     }
     private func advance(_ timestamp:Double) {
         defer { previous = timestamp }
         guard let previous else { return }
-        angleTime += min(0.15,max(0,timestamp-previous))*rate
+        let dt = timestamp-previous
+        if !conserving {
+            if dt > 0.024 {
+                missed = min(8,missed+2)
+                steady = 0
+                if missed >= 6 && !economical { economical = true }
+            } else {
+                missed = max(0,missed-1)
+                steady = min(180,steady+1)
+                if steady >= 180 && economical { economical = false }
+            }
+        }
+        angleTime += min(0.15,max(0,dt))*rate
     }
 }

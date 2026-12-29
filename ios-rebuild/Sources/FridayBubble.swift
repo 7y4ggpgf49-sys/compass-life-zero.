@@ -97,6 +97,10 @@ struct FridayBubble:View {
             owner.bubblePinned.toggle()
             if owner.bubblePinned { owner.respondToSuggestion(true) }
         }.accessibilityIdentifier("friday.bubble.pin").frame(minWidth:44,minHeight:44)
+        Button(owner.inConversation ? "Stop" : "Reply") {
+            if owner.inConversation { owner.voiceStop = UUID() }
+            else { owner.listen() }
+        }.accessibilityIdentifier("friday.bubble.reply").frame(minWidth:44,minHeight:44)
         Button("Mute") { muted = true; owner.text = "" }.frame(minWidth:44,minHeight:44)
         Button(owner.dismissRequested ? "Cancel" : "Dismiss") {
             owner.dismissRequested.toggle()

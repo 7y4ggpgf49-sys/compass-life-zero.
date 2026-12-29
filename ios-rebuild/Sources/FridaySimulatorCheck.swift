@@ -38,14 +38,18 @@ struct FridaySimulatorCheck:View {
     @State private var tab = 0
     @State private var result = "Starting"
     var body:some View {
-        TabView(selection:$tab) {
-            HomeScreen(tab:$tab).tag(0).tabItem { Text("Home") }
-            PlannerScreen().tag(1).tabItem { Text("Planner") }
-            FridayHome().tag(2).tabItem { Text("Assistant") }
-            MoreScreen().tag(3).tabItem { Text("More") }
-            SettingsScreen(onLock:{}).tag(4).tabItem { Text("Settings") }
+        AssistantScreen { conversation in
+            AnyView(
+                TabView(selection:$tab) {
+                    HomeScreen(tab:$tab).tag(0).tabItem { Text("Home") }
+                    PlannerScreen().tag(1).tabItem { Text("Planner") }
+                    FridayHome(conversation:conversation).tag(2).tabItem { Text("Assistant") }
+                    MoreScreen().tag(3).tabItem { Text("More") }
+                    SettingsScreen(onLock:{}).tag(4).tabItem { Text("Settings") }
+                }
+                .modifier(FridayAccess(tab:$tab))
+            )
         }
-        .modifier(FridayAccess(tab:$tab))
         .environmentObject(owner).environmentObject(voice).environmentObject(api).environmentObject(wrist)
         .task {
             let flags = ProcessInfo.processInfo.arguments
@@ -157,6 +161,20 @@ struct FridaySimulatorCheck:View {
             try verify(owner.bubblePinned && owner.text == "A second message","reopen last bubble")
             let metrics = probe.end()
             try checkBackup(taskID:tasks[0].id)
+            let workflow = "run workflow add task Rehearse launch tomorrow at noon then list urgent tasks"
+            _ = try await actions.workflow(workflow,db:db)
+            try verify(actions.waiting,"workflow requires approval")
+            let before = try ModelContext(db.container).fetchCount(FetchDescriptor<CompassTask>())
+            try verify(before == 1,"workflow preview is read only")
+            _ = try await actions.respond("confirm",context:db,calendar:calendar,backend:nil)
+            let after = try ModelContext(db.container).fetch(FetchDescriptor<CompassTask>())
+            try verify(after.count == 2 && after.contains { $0.title.lowercased().contains("rehearse launch") },"verified workflow")
+            owner.say("Would you like to review your tasks?",proactive:true)
+            for _ in 0..<30 {
+                if owner.suggestions.isEmpty { break }
+                try await Task.sleep(for:.milliseconds(100))
+            }
+            try verify(owner.suggestions.isEmpty && tab == 1,"conversation delivered on Planner")
             result = "PASS • 11-record encrypted recovery in both routine modes, navigation, confirmation, in-memory task readback, full conversation and bubble. " + metrics
         } catch { result = "FAIL • " + error.localizedDescription + " " + probe.end() }
         result += " • " + String(describing:owner.orbFrame) + "\n"

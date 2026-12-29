@@ -37,7 +37,7 @@ struct SingularityRenderer: View {
         let signal = amplitude.isFinite ? min(1,max(0,amplitude)) : 0
         let energy = min(1,profile.energy + signal*0.66)
         SingularityFrame(t:clock.angleTime,energy:energy,ember:state == .warning ? 1 : 0,
-                         lowPower:lowPower,metal:Self.metal,density:density,diskGain:intensity*(absorbing ? 2.8 : 1.55))
+                         lowPower:lowPower || clock.economical,metal:Self.metal,density:density,diskGain:intensity*(absorbing ? 2.8 : 1.55))
             .frame(width:diameter,height:diameter)
             .clipped().allowsHitTesting(false)
             .onAppear { clock.configure(rate:speed,lowPower:lowPower) }

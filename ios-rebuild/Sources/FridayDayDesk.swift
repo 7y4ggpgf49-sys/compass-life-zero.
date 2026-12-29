@@ -61,7 +61,7 @@ struct FridayDayDesk: View {
                 Button("Reserve busy times from Apple Calendar") {
                     Task { await loadBusy() }
                 }.disabled(start >= end || end.timeIntervalSince(start) > 86400)
-                Text("\(busy.count) calendar blocks loaded. Estimates use coaching corrections, Work logs or title keywords. Due times stay unchanged.").font(.caption)
+                Text("\(busy.count) calendar blocks loaded. Estimates use coaching corrections, Work logs or title keywords. Due times stay unchanged.").font(.caption).fridayLens()
                 if start >= end { Text("Choose a finish after the start.") }
                 else if lines.isEmpty { Text("No open tasks due by the finish time.") }
                 else {
@@ -215,7 +215,7 @@ struct FridayTimeAudit: View {
                     } label: {
                         VStack(alignment:.leading) {
                             Text(routine.title)
-                            Text("\(runs) runs in seven days • " + (runs == 0 ? "Review triggers and timing" : "Review steps and remove duplication")).font(.caption)
+                            Text("\(runs) runs in seven days • " + (runs == 0 ? "Review triggers and timing" : "Review steps and remove duplication")).font(.caption).fridayLens()
                         }
                     }
                 }

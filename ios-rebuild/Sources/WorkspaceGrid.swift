@@ -306,7 +306,7 @@ struct WorkspaceGrid: View {
         let width = max(145, minimumWidth)
         ScrollView {
             filters
-            Text("\(entries.count) workspaces").font(.footnote).foregroundStyle(Atlas.muted)
+            Text("\(entries.count) workspaces").font(.footnote).foregroundStyle(Atlas.muted).fridayLens()
                 .frame(maxWidth:.infinity, alignment:.leading).padding(.horizontal)
             if entries.isEmpty {
                 ContentUnavailableView {
@@ -353,8 +353,8 @@ private struct RecordFinder: View {
                     ForEach(tasks.filter { (closed || !$0.isComplete) && $0.title.localizedCaseInsensitiveContains(query) }.prefix(50)) { item in
                         Button { task = item } label: {
                             VStack(alignment:.leading) {
-                                Text(item.title)
-                                Text(item.isComplete ? "Completed" : item.dueDate.formatted()).font(.caption)
+                                Text(item.title).fridayLens()
+                                Text(item.isComplete ? "Completed" : item.dueDate.formatted()).font(.caption).fridayLens(.deadline)
                             }
                         }
                     }
@@ -363,7 +363,7 @@ private struct RecordFinder: View {
                     ForEach(goals.filter { (closed || !$0.isComplete) && ($0.title + " " + $0.detail).localizedCaseInsensitiveContains(query) }.prefix(50)) { item in
                         DisclosureGroup(item.title) {
                             Text(item.detail).textSelection(.enabled)
-                            Text(item.isComplete ? "Completed" : "Open").font(.caption)
+                            Text(item.isComplete ? "Completed" : "Open").font(.caption).fridayLens()
                         }
                     }
                 }

@@ -150,14 +150,18 @@ private struct NativeCompassTabView: View {
     @AppStorage("compass.shortcut") private var shortcut = -1
 
     var body: some View {
-        TabView(selection:$tab) {
-            HomeScreen(tab:$tab).tabItem { Label("Home", systemImage: "square.grid.2x2") }.tag(0)
-            PlannerScreen().tabItem { Label("Planner", systemImage: "calendar") }.tag(1)
-            FridayHome().tabItem { Label("Assistant", systemImage: "sparkles") }.tag(2)
-            MoreScreen().tabItem { Label("More", systemImage: "square.grid.3x3") }.tag(3)
-            SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
+        AssistantScreen { conversation in
+            AnyView(
+                TabView(selection:$tab) {
+                    HomeScreen(tab:$tab).tabItem { Label("Home", systemImage: "square.grid.2x2") }.tag(0)
+                    PlannerScreen().tabItem { Label("Planner", systemImage: "calendar") }.tag(1)
+                    FridayHome(conversation:conversation).tabItem { Label("Assistant", systemImage: "sparkles") }.tag(2)
+                    MoreScreen().tabItem { Label("More", systemImage: "square.grid.3x3") }.tag(3)
+                    SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
+                }
+                .modifier(FridayAccess(tab:$tab))
+            )
         }
-        .modifier(FridayAccess(tab:$tab))
         .environmentObject(companion)
         .tint(Atlas.gold)
         .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in
@@ -687,8 +691,8 @@ private struct SectionHeading: View {
     let subtitle: String
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            Text(subtitle).font(.caption).foregroundStyle(Atlas.muted)
+            Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader).fridayLens()
+            Text(subtitle).font(.caption).foregroundStyle(Atlas.muted).fridayLens()
         }
     }
 }

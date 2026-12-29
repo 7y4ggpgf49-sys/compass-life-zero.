@@ -124,7 +124,7 @@ struct WordChartObject: View {
     }
     private func graph(_ values:[Point]) -> some View {
         VStack(alignment:.leading) {
-            Text(verbatim:title).font(.title2.bold())
+            Text(verbatim:title).font(.title2.bold()).fridayLens()
             Chart(values) { point in
                 if line {
                     LineMark(x:.value("Label",point.label),y:.value("Value",point.value)).symbol(.circle)

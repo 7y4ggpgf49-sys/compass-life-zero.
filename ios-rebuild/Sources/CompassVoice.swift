@@ -121,7 +121,11 @@ final class CompassVoice: NSObject, ObservableObject {
         NSError(domain: "CompassVoice", code: 1, userInfo: [NSLocalizedDescriptionKey: description])
     }
 
+    private var interruptionTap:FridayInterruption?
+    private(set) var wasInterruptedByUser = false
     func stop(_ reason: String? = nil) {
+        interruptionTap?.stop()
+        interruptionTap = nil
         generation = UUID()
         recoveryID = nil
         resumeAllowed = nil
@@ -202,6 +206,7 @@ final class CompassVoice: NSObject, ObservableObject {
         guard generation == id, UIApplication.shared.applicationState == .active else { throw CancellationError() }
         player.isMeteringEnabled = true
         playback = player
+        if wasInterruptedByUser { return true }
         guard player.play() else { return false }
         while player.isPlaying {
             player.updateMeters()
@@ -212,13 +217,31 @@ final class CompassVoice: NSObject, ObservableObject {
         return true
     }
 
-    func speak(_ text: String) async throws {
+    func speak(_ text: String,interruptible:Bool = false) async throws {
         try Task.checkCancellation()
         guard UIApplication.shared.applicationState == .active else { throw CancellationError() }
         stop()
         let id = generation
-        try audio.setCategory(.playback, mode: .spokenAudio)
-        try audio.setActive(true)
+        wasInterruptedByUser = false
+        if interruptible,Self.inputGranted,UserDefaults.standard.bool(forKey:"friday.interrupt"),
+           let recognizer = makeRecognizer(),recognizer.supportsOnDeviceRecognition,recognizer.isAvailable {
+            let tap = FridayInterruption()
+            do {
+                try audio.setCategory(.playAndRecord,mode:.voiceChat,options:[.allowBluetooth,.defaultToSpeaker])
+                try audio.setActive(true)
+                try tap.start(recognizer:recognizer,output:text) { [weak self] in
+                    guard let self,self.generation == id,self.speaking else { return }
+                    self.wasInterruptedByUser = true
+                    self.playback?.stop()
+                    self.synthesizer.stopSpeaking(at:.immediate)
+                }
+                interruptionTap = tap
+            } catch { tap.stop() }
+        }
+        if interruptionTap == nil {
+            try audio.setCategory(.playback, mode: .spokenAudio)
+            try audio.setActive(true)
+        }
         active = true
         defer { if generation == id { stop() } }
         let prefs = UserDefaults.standard
@@ -246,6 +269,7 @@ final class CompassVoice: NSObject, ObservableObject {
         speaking = true
         var useMeter = !ProcessInfo.processInfo.isLowPowerModeEnabled && UserDefaults.standard.object(forKey:"friday.bar") as? Bool != false
         for (index,text) in sentences.enumerated() {
+            if wasInterruptedByUser { break }
             let utterance = AVSpeechUtterance(string:text)
             let inflection: Float = text.hasSuffix("?") ? 0.1 : (index.isMultiple(of:2) ? 0.025 : -0.025)
             let cadence: Float = text.count > 90 ? -0.045 : 0.02
@@ -272,6 +296,7 @@ final class CompassVoice: NSObject, ObservableObject {
     }
 
     func listenOnce(localOnly: Bool, allowRecovery: Bool = false) async throws -> String {
+        wasInterruptedByUser = false
         needsReview = false
         do { return try await captureOnce(localOnly: localOnly) }
         catch {
