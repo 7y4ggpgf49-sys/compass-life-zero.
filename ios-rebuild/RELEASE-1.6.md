@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 23
+# Compass native 1.6 · Build 24
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -110,3 +110,7 @@ Build 22 uses native UIKit controls in the Friday header and the visibility row.
 Friday wakes in the unlocked foreground. Local candidate ranking considers obligations, setup and optional authorized calendar conflicts, memory matches and goal milestones. Dismissing a suggestion reduces that topic’s priority. Pinning or opening it increases priority. Personal details remain subject to existing source and title preferences. Casual and greeting variations can use available on-device Apple Intelligence. No remote model calls run in the proactive loop.
 
 Wake, greetings, proactive suggestions and speaking are on by default. Automatic microphone activation, continuous listening, cross-page voice, calendar checks and saved chat restoration require their respective settings. Automatic microphone activation requires existing microphone and speech recognition access. Speech and recognition take turns. Test a real headset, lock and unlock, app switching, interruptions, speech pickup, quiet hours and a long conversation on iPhone.
+
+## Build 24 • Overlay boundaries and awakening regression
+
+The root overlay limits interaction to the moving circle and visible bubble. Decorative views stay hidden from accessibility navigation. A launch test checks one foreground greeting with automatic audio off. Check speech, device permissions and real frame pacing separately.

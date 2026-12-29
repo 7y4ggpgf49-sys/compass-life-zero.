@@ -9,14 +9,14 @@ final class FridayUITests:XCTestCase {
         app.launch()
         let orb = app.descendants(matching:.any).matching(identifier:"friday.orb").firstMatch
         XCTAssertTrue(orb.waitForExistence(timeout:20))
-        XCTAssertTrue(orb.isHittable)
+        XCTAssertTrue(orb.wait(for:\.isHittable,toEqual:true,timeout:8))
         XCTAssertGreaterThanOrEqual(orb.frame.width,30)
         XCTAssertLessThanOrEqual(orb.frame.width,80)
         XCTAssertLessThanOrEqual(orb.frame.height,80)
         orb.tap()
         let commands = app.buttons["friday.commands"]
         XCTAssertTrue(commands.waitForExistence(timeout:15), app.debugDescription)
-        XCTAssertTrue(app.buttons["friday.voice"].isHittable,app.debugDescription)
+        XCTAssertTrue(app.buttons["friday.voice"].wait(for:\.isHittable,toEqual:true,timeout:8),app.debugDescription)
         commands.tap()
         let close = app.buttons["Close"]
         XCTAssertTrue(close.waitForExistence(timeout:5))
@@ -69,13 +69,29 @@ final class FridayUITests:XCTestCase {
         for name in ["Home","Planner","More","Assistant"] {
             let tab = tabs.buttons[name]
             tab.tap()
-            XCTAssertTrue(tab.isSelected)
+            XCTAssertTrue(tab.wait(for:\.isSelected,toEqual:true,timeout:8),app.debugDescription)
         }
         let composer = app.descendants(matching:.any).matching(identifier:"friday.composer").firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout:10))
         composer.tap()
         composer.typeText("Friday input check")
         XCTAssertTrue(app.buttons["friday.send"].isEnabled)
+    }
+
+    @MainActor func testAwakeningGreetsOnceWithoutMicrophone() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-FridayWakeCheck","-friday.startup","YES",
+            "-friday.greeting","YES","-friday.initiative.enabled","YES","-friday.initiative.quiet","NO",
+            "-friday.initiative.receipts","empty","-friday.automic","NO","-singularity.speech","NO"]
+        app.launch()
+        let pin = app.buttons["friday.bubble.pin"]
+        XCTAssertTrue(pin.waitForExistence(timeout:30),app.debugDescription)
+        pin.tap()
+        XCTAssertTrue(pin.wait(for:\.label,toEqual:"Unpin",timeout:6))
+        XCTAssertFalse(app.buttons["friday.commands"].exists)
+        app.buttons["friday.bubble.dismiss"].tap()
+        XCTAssertTrue(pin.waitForNonExistence(timeout:10))
+        XCTAssertFalse(pin.waitForExistence(timeout:3))
     }
 
     @MainActor func testPinDismissReopenAndExpand() {

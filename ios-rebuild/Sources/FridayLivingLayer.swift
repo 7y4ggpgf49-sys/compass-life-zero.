@@ -119,7 +119,9 @@ struct FridayLivingLayer:View {
         owner.listen()
     }
     private func promptIfAppropriate(startup:Bool = false) {
-        guard !ProcessInfo.processInfo.arguments.contains("-FridayCheck"),proactive == nil,
+        let arguments = ProcessInfo.processInfo.arguments
+        guard !arguments.contains("-FridayCheck") || arguments.contains("-FridayWakeCheck") else { return }
+        guard proactive == nil,
               owner.text.isEmpty, startup || (nextReview <= Date() && Date().timeIntervalSince(owner.lastInteraction) > 15),
               available else { return }
         nextReview = Date().addingTimeInterval(120)
@@ -189,6 +191,20 @@ struct LivingOrb:View {
     }
 }
 
+/// Restrict the full-screen layout container to its two interactive islands.
+/// Never override child accessibilityHidden flags on the parent container.
+private struct FridayTouchRegion:Shape {
+    let center:CGPoint
+    let diameter:CGFloat
+    let bubble:CGRect?
+    func path(in rect:CGRect) -> Path {
+        var path = Path()
+        path.addEllipse(in:CGRect(x:center.x-diameter/2,y:center.y-diameter/2,width:diameter,height:diameter))
+        if let bubble { path.addRoundedRect(in:bubble,cornerSize:CGSize(width:20,height:20)) }
+        return path
+    }
+}
+
 private struct SingularityField:View {
     @ObservedObject var owner:LivingFriday
     let moving:Bool
@@ -234,6 +250,14 @@ private struct SingularityField:View {
             let bounds = SingularityPolicy.bounds(safe,diameter:diameter,keyboard:min(owner.keyboard,bottom))
             let center = SingularityPolicy.clamp(flight?.position ?? saved(bounds),bounds)
             let origin = screen.origin
+            let showBubble = !settings && !owner.text.isEmpty && !muted && owner.keyboard > 2000
+            let available = CGRect(x:screen.minX+8,y:screen.minY+6,width:screen.width-16,
+                                           height:max(110,min(owner.keyboard,screen.maxY)-screen.minY-12))
+            let anchor = SingularityPolicy.bubble(center:center,size:bubbleSize,screen:available,diameter:diameter)
+            let card = CGRect(x:anchor.x-origin.x-bubbleSize.width/2,y:anchor.y-origin.y-bubbleSize.height/2,
+                              width:bubbleSize.width,height:bubbleSize.height)
+            let region = FridayTouchRegion(center:CGPoint(x:center.x-origin.x,y:center.y-origin.y),
+                                           diameter:diameter,bubble:showBubble ? card : nil)
             ZStack(alignment:.topLeading) {
                 if enabled && !lowPower && FridayGravity.supported && density > 0 {
                     InfallField(radius:radius,diameter:diameter,density:vortex ? 1 : density)
@@ -256,10 +280,7 @@ private struct SingularityField:View {
                     .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.orbFrame = $0 }
                     .onDisappear { owner.orbFrame = .zero }
                     .offset(x:center.x-origin.x-diameter/2,y:center.y-origin.y-diameter/2)
-                if !settings && !owner.text.isEmpty && !muted && owner.keyboard > 2000 {
-                    let available = CGRect(x:screen.minX+8,y:screen.minY+6,width:screen.width-16,
-                                           height:max(110,min(owner.keyboard,screen.maxY)-screen.minY-12))
-                    let anchor = SingularityPolicy.bubble(center:center,size:bubbleSize,screen:available,diameter:diameter)
+                if showBubble {
                     FridayBubble(owner:owner,offset:CGSize(width:center.x-anchor.x,height:center.y-anchor.y),
                                  size:bubbleSize,diameter:diameter,moving:moving && !voiceOver,lowPower:lowPower)
                         .id(owner.burst)
@@ -274,6 +295,7 @@ private struct SingularityField:View {
                 }
             }
             .frame(width:screen.width,height:screen.height,alignment:.topLeading)
+            .contentShape(.interaction,region)
             .onChange(of:bounds,initial:true) { _,b in
                 let start = flight?.position ?? owner.gravity.lastPosition ?? saved(b)
                 let p = SingularityPolicy.clamp(start,b)
