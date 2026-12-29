@@ -1,0 +1,66 @@
+import SwiftUI
+import UIKit
+
+/// A stable touch surface the size of Friday, independent of the render clock.
+/// Its parent and the areas outside the circle stay available to app controls.
+struct FridayTouch:UIViewRepresentable {
+    let owner:LivingFriday
+    let pan:(CGPoint,Bool) -> Void
+
+    final class Surface:UIView {
+        weak var owner:LivingFriday?
+        var move:((CGPoint,Bool) -> Void)?
+        override init(frame:CGRect) {
+            super.init(frame:frame)
+            backgroundColor = .clear
+            isAccessibilityElement = true
+            accessibilityIdentifier = "friday.orb"
+            accessibilityTraits = .button
+            accessibilityLabel = "Friday"
+            accessibilityHint = "Opens the conversation. Use custom actions for voice and commands."
+            accessibilityCustomActions = [
+                UIAccessibilityCustomAction(name:"Start or stop listening",target:self,selector:#selector(listen)),
+                UIAccessibilityCustomAction(name:"Quick commands",target:self,selector:#selector(commands))
+            ]
+            let single = UITapGestureRecognizer(target:self,action:#selector(tap))
+            let double = UITapGestureRecognizer(target:self,action:#selector(doubleTap))
+            double.numberOfTapsRequired = 2
+            single.require(toFail:double)
+            let hold = UILongPressGestureRecognizer(target:self,action:#selector(held(_:)))
+            hold.minimumPressDuration = 0.48
+            let drag = UIPanGestureRecognizer(target:self,action:#selector(dragged(_:)))
+            drag.maximumNumberOfTouches = 1
+            addGestureRecognizer(single)
+            addGestureRecognizer(double)
+            addGestureRecognizer(hold)
+            addGestureRecognizer(drag)
+        }
+        required init?(coder:NSCoder) { nil }
+        override func point(inside point:CGPoint,with event:UIEvent?) -> Bool {
+            hypot(point.x-bounds.midX,point.y-bounds.midY) <= min(bounds.width,bounds.height)/2
+        }
+        override func accessibilityActivate() -> Bool { tap(); return true }
+        @objc private func tap() {
+            if owner?.expanded == true { owner?.listen() } else { owner?.open() }
+        }
+        @objc private func doubleTap() { owner?.listen() }
+        @objc private func listen() -> Bool { doubleTap(); return true }
+        @objc private func commands() -> Bool { owner?.menu = true; return true }
+        @objc private func held(_ recognizer:UILongPressGestureRecognizer) {
+            if recognizer.state == .began { owner?.menu = true }
+        }
+        @objc private func dragged(_ recognizer:UIPanGestureRecognizer) {
+            let offset = recognizer.translation(in:window)
+            switch recognizer.state {
+            case .began,.changed: move?(offset,false)
+            case .ended,.cancelled,.failed: move?(offset,true)
+            default: break
+            }
+        }
+    }
+    func makeUIView(context:Context) -> Surface { Surface(frame:.zero) }
+    func updateUIView(_ view:Surface,context:Context) {
+        view.owner = owner
+        view.move = pan
+    }
+}

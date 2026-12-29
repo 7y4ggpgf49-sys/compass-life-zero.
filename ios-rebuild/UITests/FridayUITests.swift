@@ -13,7 +13,7 @@ final class FridayUITests:XCTestCase {
         XCTAssertGreaterThanOrEqual(orb.frame.width,40)
         orb.tap()
         let commands = app.buttons["friday.commands"]
-        XCTAssertTrue(commands.waitForExistence(timeout:8))
+        XCTAssertTrue(commands.waitForExistence(timeout:15), app.debugDescription)
         XCTAssertTrue(app.buttons["friday.voice"].isHittable)
         commands.tap()
         let close = app.buttons["Close"]

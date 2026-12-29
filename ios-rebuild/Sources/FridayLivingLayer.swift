@@ -149,18 +149,16 @@ private struct SingularityField:View {
                     InfallField(radius:radius,diameter:diameter,density:density)
                         .position(x:center.x-origin.x,y:center.y-origin.y)
                 }
-                LivingOrb(owner:owner,diameter:diameter,moving:moving && !voiceOver && !sleeping,lowPower:lowPower)
-                    .contentShape(Circle())
+                ZStack {
+                    LivingOrb(owner:owner,diameter:diameter,moving:moving && !voiceOver && !sleeping,lowPower:lowPower)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                    FridayTouch(owner:owner) { offset,finished in
+                        drag(center,bounds,offset:offset,finished:finished)
+                    }
+                }
+                    .frame(width:max(44,diameter),height:max(44,diameter))
                     .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.orbFrame = $0 }
                     .onDisappear { owner.orbFrame = .zero }
-                    .gesture(drag(center,bounds))
-                    .simultaneousGesture(taps)
-                    .onLongPressGesture(minimumDuration:0.48) { owner.menu = true }
-                    .accessibilityIdentifier("friday.orb")
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityAction(named:"Start or stop listening") { owner.listen() }
-                    .accessibilityAction(named:"Quick commands") { owner.menu = true }
-                    .accessibilityAction { owner.open() }
                     .position(x:center.x-origin.x,y:center.y-origin.y)
                 if !owner.text.isEmpty && !muted {
                     let available = CGRect(x:screen.minX+8,y:screen.minY+6,width:screen.width-16,
@@ -281,33 +279,20 @@ private struct SingularityField:View {
         else { flight = FridayFlight(target) }
         refreshLens()
     }
-    private func drag(_ center:CGPoint,_ b:CGRect) -> some Gesture {
-        DragGesture(minimumDistance:6,coordinateSpace:.global)
-            .onChanged { value in
-                if dragStart == nil { dragStart = center }
-                let p = dragStart ?? center
-                let destination = SingularityPolicy.clamp(CGPoint(x:p.x+value.translation.width,y:p.y+value.translation.height),b)
-                flight = FridayFlight(destination)
-                refreshLens()
-                owner.react(.following)
-            }
-            .onEnded { _ in
-                dragStart = nil
-                settle(flight?.position ?? center,in:b,animate:moving)
-                let p = flight?.position ?? center
-                x = (p.x-b.minX)/max(1,b.width)
-                y = (p.y-b.minY)/max(1,b.height)
-                owner.lastInteraction = Date()
-                owner.manualUntil = Date().addingTimeInterval(60)
-            }
-    }
-    private var taps:some Gesture {
-        TapGesture(count:2).exclusively(before:TapGesture()).onEnded { which in
-            switch which {
-            case .first: owner.listen()
-            case .second: if owner.expanded { owner.listen() } else { owner.open() }
-            }
-        }
+    private func drag(_ center:CGPoint,_ b:CGRect,offset:CGPoint,finished:Bool) {
+        if dragStart == nil { dragStart = center; owner.react(.following) }
+        let p = dragStart ?? center
+        let destination = SingularityPolicy.clamp(CGPoint(x:p.x+offset.x,y:p.y+offset.y),b)
+        flight = FridayFlight(destination)
+        refreshLens()
+        guard finished else { return }
+        dragStart = nil
+        settle(destination,in:b,animate:false)
+        let saved = flight?.position ?? center
+        x = (saved.x-b.minX)/max(1,b.width)
+        y = (saved.y-b.minY)/max(1,b.height)
+        owner.lastInteraction = Date()
+        owner.manualUntil = Date().addingTimeInterval(60)
     }
     private var bubble:some View {
         VStack(alignment:.leading,spacing:0) {
