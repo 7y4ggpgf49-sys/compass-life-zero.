@@ -223,169 +223,26 @@ struct AssistantScreen: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                modeStrip
-                if let startContext { Text(verbatim:"Opened from " + startContext).font(.caption).foregroundStyle(.secondary) }
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 12) {
-                            if lines.isEmpty { welcome.fridayLens().padding(.top, 38) }
-                            ForEach(lines) { line in
-                                HStack {
-                                    if line.role == "assistant" { bubble(line.text, assistant: true); Spacer(minLength: 28) }
-                                    else { Spacer(minLength: 28); bubble(line.text, assistant: false) }
-                                }
-                                .id(line.id)
-                                .transition(.opacity.combined(with:.move(edge:.bottom)))
-                            }
-                            if working && !voice.listening && !voice.speaking { ProgressView("Compass is thinking…").tint(NativeFeatureStyle.gold).padding() }
-                        }
-                        .padding()
-                    }
-                    .animation(reduceMotion || !animations ? nil : .easeOut(duration:0.24),value:lines.last?.id)
-                    .scrollDismissesKeyboard(.interactively)
-                    .contentShape(Rectangle())
-                    .simultaneousGesture(TapGesture().onEnded { composerFocused = false })
-                    .onChange(of: lines.last?.id) { _, _ in
-                        if let last = lines.last { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { proxy.scrollTo(last.id, anchor: .bottom) } }
-                    }
-                }
-                if !recall.isEmpty {
-                    HStack {
-                        Button("Chat excerpt attached • review") { contextReview = true }
-                        Button("Remove") { recall = "" }
-                    }.font(.caption)
-                }
-                if working && voiceSession == nil {
-                    Button("Stop request") { messageJob?.cancel() }.font(.caption)
-                }
-                if let errorMessage {
-                    Text(errorMessage).font(.caption).foregroundStyle(.red).padding(.horizontal)
-                }
-                if let failedPrompt, draft.isEmpty, !working, voiceSession == nil {
-                    Button("Review failed question before retrying") {
-                        draft = failedPrompt
-                        self.failedPrompt = nil
-                        includeMemory = false
-                        composerFocused = true
-                    }.font(.caption)
-                }
-                if voice.recovering { Text("Interrupted • waiting for permission to listen again").font(.caption) }
-                if voice.listening {
-                    Text(voice.route).font(.caption2).foregroundStyle(.secondary)
-                    HStack(spacing: 3) {
-                        ForEach(voice.levels.indices, id: \.self) { index in
-                            Capsule().fill(NativeFeatureStyle.gold)
-                                .frame(width: 4, height: 3 + 23 * CGFloat(voice.levels[index]))
-                        }
-                    }.frame(height: 26).accessibilityHidden(true)
-                    Text(voice.partial.isEmpty ? (wakeWord ? "Listening for “Friday”…" : "Listening…") : voice.partial)
-                        .lineLimit(3).font(.callout)
-                } else if voice.speaking {
-                    Button("Interrupt and speak") {
-                        let previous = voiceSession
-                        previous?.cancel()
-                        voice.stop()
-                        Task {
-                            await previous?.value
-                            guard voicePhase == .active, voiceSession == nil, !working else { return }
-                            voiceSession = Task { await dictate() }
-                        }
-                    }.font(.caption)
-                }
-                if awaitingConfirmation && !working && voiceSession == nil {
-                    HStack {
-                        Button("Confirm") { messageJob = Task { await send("Confirm") } }.buttonStyle(.borderedProminent).foregroundStyle(.black)
-                        Button("Cancel") { messageJob = Task { await send("Cancel") } }.buttonStyle(.bordered)
-                    }
-                }
-                HStack(alignment: .bottom, spacing: 8) {
-                    TextField("Message Compass…", text: $draft, axis: .vertical)
-                        .accessibilityIdentifier("friday.composer")
-                        .focused($composerFocused)
-                        .lineLimit(1...4)
-                        .padding(12)
-                        .background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 16))
-                    Button {
-                        composerFocused = false
-                        if voiceSession != nil { stopVoice() }
-                        else { voiceSession = Task { await dictate() } }
-                    } label: {
-                        Image(systemName: voiceSession != nil ? "stop.circle.fill" : "mic.fill")
-                            .font(.title3.bold()).foregroundStyle(.black)
-                            .frame(width: 48, height: 48)
-                            .background(LinearGradient(colors: [Color(red: 1, green: 0.92, blue: 0.69), NativeFeatureStyle.gold], startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
-                            .shadow(color: NativeFeatureStyle.gold.opacity(voice.listening ? 0.65 : 0.22), radius: 12)
-                    }
-                    .accessibilityLabel(voiceSession == nil ? "Start voice request" : "Stop voice conversation")
-                    .disabled(working && voiceSession == nil)
-                    Button {
-                        composerFocused = false
-                        let value = draft
-                        messageJob = Task { await send(value) }
-                    } label: {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.system(size: 30)).foregroundStyle(NativeFeatureStyle.gold)
-                    }
-                    .accessibilityLabel("Send message")
-                    .accessibilityIdentifier("friday.send")
-                    .disabled(working || voiceSession != nil || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-                .padding()
-                .background(.black.opacity(0.85))
-                .fridayLens(.control)
-            }
-            .modifier(AssistantGoldField(level: voice.levels.last ?? 0, listening: voice.listening,
-                                         speaking: voice.speaking, turn: lines.count))
-            .sensoryFeedback(.selection, trigger: lines.count)
-            .navigationTitle("Friday")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbar(immersive ? .hidden : .visible, for: .tabBar)
-            .sheet(item:$destination) { entry in
-                page(entry)
-            }
-            .sheet(isPresented: $preferencesOpen) { preferences }
-            .onChange(of: preferencesOpen) { _, open in if !open { configured = backend.isConfigured } }
-            .onAppear {
-                assistantVisible = true
-                restoreSession()
-                configured = backend.isConfigured
-                processShortcut()
-                receiveCompanion()
-                if entity.expanded && automaticVoiceAllowed && voicePhase == .active && voiceSession == nil && !working && !awaitingConfirmation
-                    && !preferencesOpen && !contextReview && !recallPicker && draft.isEmpty {
-                    voiceSession = Task { await dictate() }
+            conversationControls
+            .onDisappear {
+                assistantVisible = false
+                composerFocused = false
+                if !(followPages && handsFree && voiceSession != nil && voicePhase == .active && !awaitingConfirmation) {
+                    messageJob?.cancel()
+                    stopVoice()
                 }
             }
-            .onChange(of:draft) { _,_ in if assistantVisible { saveDraft() } }
-            .onChange(of:shortcuts.version) { _,_ in processShortcut() }
-            .onChange(of:entity.listeningRequest) { _,_ in receiveCompanion() }
-            .onChange(of:entity.command) { _,_ in receiveCompanion() }
-            .onChange(of:entity.announcement) { _,_ in receiveCompanion() }
-            .onChange(of:entity.expanded) { _,open in
-                if !open { composerFocused = false }
-                else if automaticVoiceAllowed && !working && entity.pending == nil && voiceSession == nil && !awaitingConfirmation && draft.isEmpty && !preferencesOpen && destination == nil && voicePhase == .active {
-                    voiceSession = Task { await dictate() }
-                }
+            .onChange(of:fridaySleeping || fridayMuted || fridayFocus) { _,off in if off { stopVoice() } }
+            .onChange(of: voicePhase) { _, phase in
+                if phase == .active { processShortcut(); receiveCompanion() }
+                if phase == .background { messageJob?.cancel(); includeMemory = false; recall = ""; recallPicker = false; failedPrompt = nil; contextReview = false }
+                if phase == .background || (phase == .inactive && (voice.listening || voice.speaking)) { stopVoice() }
             }
-            .onChange(of:destination?.id) { _,id in if id != nil { entity.open() } }
-            .onChange(of:errorMessage) { _,error in if let error { entity.react(.warning); entity.say(error) } }
-            .onChange(of:voice.partial) { _,text in if !text.isEmpty && voice.listening { entity.say(text,stream:true) } }
-            .sheet(isPresented:$recallPicker) {
-                ConversationRecall { edited in
-                    recall = edited
-                    recallPicker = false
-                }
-            }
-            .onChange(of: backend.baseURL) { _, _ in
-                configured = backend.isConfigured
-                includeMemory = false
-                messageJob?.cancel()
-                resetConversation()
-                stopVoice()
-            }
-            .onChange(of: localOnly) { _, _ in includeMemory = false; recall = "" }
+        }
+    }
+
+    private var conversationControls: some View {
+        connectedConversation
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     if composerFocused {
@@ -471,21 +328,176 @@ struct AssistantScreen: View {
                     .toolbar { Button("Done") { contextReview = false } }
                 }
             }
-            .onDisappear {
-                assistantVisible = false
-                composerFocused = false
-                if !(followPages && handsFree && voiceSession != nil && voicePhase == .active && !awaitingConfirmation) {
-                    messageJob?.cancel()
-                    stopVoice()
+    }
+
+    private var connectedConversation: some View {
+        conversationSurface
+            .onChange(of: preferencesOpen) { _, open in if !open { configured = backend.isConfigured } }
+            .onAppear {
+                assistantVisible = true
+                restoreSession()
+                configured = backend.isConfigured
+                processShortcut()
+                receiveCompanion()
+                if entity.expanded && automaticVoiceAllowed && voicePhase == .active && voiceSession == nil && !working && !awaitingConfirmation
+                    && !preferencesOpen && !contextReview && !recallPicker && draft.isEmpty {
+                    voiceSession = Task { await dictate() }
                 }
             }
-            .onChange(of:fridaySleeping || fridayMuted || fridayFocus) { _,off in if off { stopVoice() } }
-            .onChange(of: voicePhase) { _, phase in
-                if phase == .active { processShortcut(); receiveCompanion() }
-                if phase == .background { messageJob?.cancel(); includeMemory = false; recall = ""; recallPicker = false; failedPrompt = nil; contextReview = false }
-                if phase == .background || (phase == .inactive && (voice.listening || voice.speaking)) { stopVoice() }
+            .onChange(of:draft) { _,_ in if assistantVisible { saveDraft() } }
+            .onChange(of:shortcuts.version) { _,_ in processShortcut() }
+            .onChange(of:entity.listeningRequest) { _,_ in receiveCompanion() }
+            .onChange(of:entity.command) { _,_ in receiveCompanion() }
+            .onChange(of:entity.announcement) { _,_ in receiveCompanion() }
+            .onChange(of:entity.expanded) { _,open in
+                if !open { composerFocused = false }
+                else if automaticVoiceAllowed && !working && entity.pending == nil && voiceSession == nil && !awaitingConfirmation && draft.isEmpty && !preferencesOpen && destination == nil && voicePhase == .active {
+                    voiceSession = Task { await dictate() }
+                }
             }
+            .onChange(of:destination?.id) { _,id in if id != nil { entity.open() } }
+            .onChange(of:errorMessage) { _,error in if let error { entity.react(.warning); entity.say(error) } }
+            .onChange(of:voice.partial) { _,text in if !text.isEmpty && voice.listening { entity.say(text,stream:true) } }
+            .sheet(isPresented:$recallPicker) {
+                ConversationRecall { edited in
+                    recall = edited
+                    recallPicker = false
+                }
+            }
+            .onChange(of: backend.baseURL) { _, _ in
+                configured = backend.isConfigured
+                includeMemory = false
+                messageJob?.cancel()
+                resetConversation()
+                stopVoice()
+            }
+            .onChange(of: localOnly) { _, _ in includeMemory = false; recall = "" }
+    }
+
+    private var conversationSurface: some View {
+        VStack(spacing: 0) {
+            modeStrip
+            if let startContext { Text(verbatim:"Opened from " + startContext).font(.caption).foregroundStyle(.secondary) }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        if lines.isEmpty { welcome.fridayLens().padding(.top, 38) }
+                        ForEach(lines) { line in
+                            HStack {
+                                if line.role == "assistant" { bubble(line.text, assistant: true); Spacer(minLength: 28) }
+                                else { Spacer(minLength: 28); bubble(line.text, assistant: false) }
+                            }
+                            .id(line.id)
+                            .transition(.opacity.combined(with:.move(edge:.bottom)))
+                        }
+                        if working && !voice.listening && !voice.speaking { ProgressView("Compass is thinking…").tint(NativeFeatureStyle.gold).padding() }
+                    }
+                    .padding()
+                }
+                .animation(reduceMotion || !animations ? nil : .easeOut(duration:0.24),value:lines.last?.id)
+                .scrollDismissesKeyboard(.interactively)
+                .contentShape(Rectangle())
+                .simultaneousGesture(TapGesture().onEnded { composerFocused = false })
+                .onChange(of: lines.last?.id) { _, _ in
+                    if let last = lines.last { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { proxy.scrollTo(last.id, anchor: .bottom) } }
+                }
+            }
+            if !recall.isEmpty {
+                HStack {
+                    Button("Chat excerpt attached • review") { contextReview = true }
+                    Button("Remove") { recall = "" }
+                }.font(.caption)
+            }
+            if working && voiceSession == nil {
+                Button("Stop request") { messageJob?.cancel() }.font(.caption)
+            }
+            if let errorMessage {
+                Text(errorMessage).font(.caption).foregroundStyle(.red).padding(.horizontal)
+            }
+            if let failedPrompt, draft.isEmpty, !working, voiceSession == nil {
+                Button("Review failed question before retrying") {
+                    draft = failedPrompt
+                    self.failedPrompt = nil
+                    includeMemory = false
+                    composerFocused = true
+                }.font(.caption)
+            }
+            if voice.recovering { Text("Interrupted • waiting for permission to listen again").font(.caption) }
+            if voice.listening {
+                Text(voice.route).font(.caption2).foregroundStyle(.secondary)
+                HStack(spacing: 3) {
+                    ForEach(voice.levels.indices, id: \.self) { index in
+                        Capsule().fill(NativeFeatureStyle.gold)
+                            .frame(width: 4, height: 3 + 23 * CGFloat(voice.levels[index]))
+                    }
+                }.frame(height: 26).accessibilityHidden(true)
+                Text(voice.partial.isEmpty ? (wakeWord ? "Listening for “Friday”…" : "Listening…") : voice.partial)
+                    .lineLimit(3).font(.callout)
+            } else if voice.speaking {
+                Button("Interrupt and speak") {
+                    let previous = voiceSession
+                    previous?.cancel()
+                    voice.stop()
+                    Task {
+                        await previous?.value
+                        guard voicePhase == .active, voiceSession == nil, !working else { return }
+                        voiceSession = Task { await dictate() }
+                    }
+                }.font(.caption)
+            }
+            if awaitingConfirmation && !working && voiceSession == nil {
+                HStack {
+                    Button("Confirm") { messageJob = Task { await send("Confirm") } }.buttonStyle(.borderedProminent).foregroundStyle(.black)
+                    Button("Cancel") { messageJob = Task { await send("Cancel") } }.buttonStyle(.bordered)
+                }
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                TextField("Message Compass…", text: $draft, axis: .vertical)
+                    .accessibilityIdentifier("friday.composer")
+                    .focused($composerFocused)
+                    .lineLimit(1...4)
+                    .padding(12)
+                    .background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+                Button {
+                    composerFocused = false
+                    if voiceSession != nil { stopVoice() }
+                    else { voiceSession = Task { await dictate() } }
+                } label: {
+                    Image(systemName: voiceSession != nil ? "stop.circle.fill" : "mic.fill")
+                        .font(.title3.bold()).foregroundStyle(.black)
+                        .frame(width: 48, height: 48)
+                        .background(LinearGradient(colors: [Color(red: 1, green: 0.92, blue: 0.69), NativeFeatureStyle.gold], startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
+                        .shadow(color: NativeFeatureStyle.gold.opacity(voice.listening ? 0.65 : 0.22), radius: 12)
+                }
+                .accessibilityLabel(voiceSession == nil ? "Start voice request" : "Stop voice conversation")
+                .disabled(working && voiceSession == nil)
+                Button {
+                    composerFocused = false
+                    let value = draft
+                    messageJob = Task { await send(value) }
+                } label: {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 30)).foregroundStyle(NativeFeatureStyle.gold)
+                }
+                .accessibilityLabel("Send message")
+                .accessibilityIdentifier("friday.send")
+                .disabled(working || voiceSession != nil || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .padding()
+            .background(.black.opacity(0.85))
+            .fridayLens(.control)
         }
+        .modifier(AssistantGoldField(level: voice.levels.last ?? 0, listening: voice.listening,
+                                     speaking: voice.speaking, turn: lines.count))
+        .sensoryFeedback(.selection, trigger: lines.count)
+        .navigationTitle("Friday")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar(immersive ? .hidden : .visible, for: .tabBar)
+        .sheet(item:$destination) { entry in
+            page(entry)
+        }
+        .sheet(isPresented: $preferencesOpen) { preferences }
     }
 
     private var welcome: some View {
