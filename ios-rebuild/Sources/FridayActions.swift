@@ -9,12 +9,20 @@ import Foundation
         let expires: Date
     }
     private var pending: Pending?
+    private var registryAction: (deadline:Date,perform:@MainActor () async throws -> String)?
+
+    func proposeRegistry(_ description:String, perform:@escaping @MainActor () async throws -> String) -> String {
+        cancel()
+        registryAction = (Date().addingTimeInterval(90),perform)
+        waiting = true
+        return description + " Say confirm or cancel."
+    }
     private var preference: FridayPreference?
     private var batch: FridayBatch?
     private var draftPlan: (plan:ActionPlan,expires:Date)?
     @Published private(set) var waiting = false
 
-    func cancel() { preference = nil; batch = nil; pending = nil; draftPlan = nil; waiting = false }
+    func cancel() { registryAction = nil; preference = nil; batch = nil; pending = nil; draftPlan = nil; waiting = false }
 
     func proposeLocal(_ commands: [SpokenAction], in container: ModelContainer, listen: Bool) throws -> String {
         cancel()
@@ -45,6 +53,13 @@ import Foundation
         let input = SpokenAction.normalized(question)
         let reply = input.lowercased()
         let canRun = allowIndependent && !waiting
+        if let request = registryAction {
+            cancel()
+            guard reply == "confirm" else { return "Cancelled. No change made." }
+            guard request.deadline > Date() else { return "Confirmation expired. Ask again." }
+            try Task.checkCancellation()
+            return try await request.perform()
+        }
         let previous = pending
         let plan = draftPlan
         let edit = preference

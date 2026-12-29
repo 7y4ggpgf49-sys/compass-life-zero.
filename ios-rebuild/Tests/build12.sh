@@ -12,3 +12,7 @@ check_suite Sources/ReliabilityPolicy.swift Tests/ReliabilityPolicyTest.swift
 if [[ "$(uname -s)" == Darwin ]]; then
   check_suite Sources/OfficePackage.swift Sources/OfficeSheet.swift Sources/OfficeXML.swift Tests/OfficeTest.swift
 fi
+check_suite Sources/SingularityPolicy.swift Tests/SingularityPolicyTest.swift
+check_suite Sources/FridayPersonalityPolicy.swift Tests/FridayPersonalityTest.swift
+check_suite Sources/FridayRegistry.swift Tests/FridayRegistryTest.swift
+check_suite -O Sources/SingularityOrbits.swift Tests/SingularityOrbitTest.swift

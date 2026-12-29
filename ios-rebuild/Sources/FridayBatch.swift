@@ -60,12 +60,54 @@ import SwiftData
                 transaction.insert(DailyRecord("Friday actions", receipt, changes.count))
             }
             try transaction.save()
+            // A failed readback must not be described as a rollback. The write
+            // may already have succeeded, so advise checking before retrying.
+            guard (try? verified(saved:transaction,readback:ModelContext(container))) == true else {
+                return "Saved changes could not all be verified. Check the affected records before repeating the request."
+            }
             if independent { return "Saved \(changes.count) independent changes in Compass.\n" + changes.map(\.line).joined(separator:"\n") }
             return changes.count == 1 ? "Saved. " + changes[0].line : "Saved all \(changes.count) changes in Compass."
         } catch {
             transaction.rollback()
             throw error
         }
+    }
+
+    private func verified(saved:ModelContext,readback:ModelContext) throws -> Bool {
+        let ids = Set(changes.compactMap(\.id))
+        let tasks = try saved.fetch(FetchDescriptor<CompassTask>()).filter { ids.contains($0.id) }
+        let stored = try readback.fetch(FetchDescriptor<CompassTask>())
+        let rules = try saved.fetch(FetchDescriptor<TaskPlan>()).filter { ids.contains($0.taskID) }
+        let plans = try readback.fetch(FetchDescriptor<TaskPlan>())
+        for task in tasks {
+            guard let copy = stored.first(where:{ $0.id == task.id }), copy.isComplete == task.isComplete,
+                  copy.title == task.title, abs(copy.dueDate.timeIntervalSince(task.dueDate)) < 0.001 else { return false }
+        }
+        for rule in rules {
+            guard let copy = plans.first(where:{ $0.taskID == rule.taskID }), copy.priority == rule.priority,
+                  copy.goalID == rule.goalID, copy.requirements == rule.requirements else { return false }
+        }
+        for (index, action) in commands.enumerated() {
+            let id = changes[index].id
+            switch action {
+            case .newGoal, .finishGoal:
+                guard let current = try saved.fetch(FetchDescriptor<CompassGoal>()).first(where:{ $0.id == id }),
+                      let copy = try readback.fetch(FetchDescriptor<CompassGoal>()).first(where:{ $0.id == id }),
+                      current.title == copy.title, current.isComplete == copy.isComplete else { return false }
+            case .newHabit, .checkIn:
+                guard let current = try saved.fetch(FetchDescriptor<DailyHabit>()).first(where:{ $0.id == id }),
+                      let copy = try readback.fetch(FetchDescriptor<DailyHabit>()).first(where:{ $0.id == id }),
+                      current.title == copy.title, current.days == copy.days else { return false }
+            case .record, .journal, .draft:
+                let key = "friday-log:" + insertIDs[index].uuidString
+                let query = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.sourceID == key })
+                guard let original = try saved.fetch(query).first, let copy = try readback.fetch(query).first,
+                      original.note == copy.note, original.category == copy.category, original.amount == copy.amount else { return false }
+            default:
+                guard tasks.contains(where:{ $0.id == id }) else { return false }
+            }
+        }
+        return true
     }
 
     private func stage(in db: ModelContext, now: Date) throws -> [Change] {
@@ -132,7 +174,9 @@ import SwiftData
                 let draft: Bool
                 if case .draft = action { draft = true } else { draft = false }
                 let category = draft ? "Draft" : "Journal"
-                db.insert(DailyRecord(category,text,0))
+                let record = DailyRecord(category,text,0)
+                record.sourceID = "friday-log:" + insertIDs[index].uuidString
+                db.insert(record)
                 result.append(Change(line:"Save \(category) • \(text)"))
             case .linkGoal(let name,let target):
                 let task = try taskNamed(name)
@@ -156,7 +200,9 @@ import SwiftData
             case .record(let label, let amount, let note):
                 let money = label == "Income" || label == "Expense"
                 let value = money ? (Decimal(amount) / 100).formatted(.currency(code: "USD")) : String(amount)
-                db.insert(DailyRecord(label, note, amount))
+                let record = DailyRecord(label,note,amount)
+                record.sourceID = "friday-log:" + insertIDs[index].uuidString
+                db.insert(record)
                 result.append(Change(line: "Log \(label) · \(value) \(note) today."))
             case .checkIn(let name):
                 let candidates = habits.filter { matches($0.title, name) }

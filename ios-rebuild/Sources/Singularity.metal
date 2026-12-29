@@ -1,0 +1,94 @@
+#include <metal_stdlib>
+using namespace metal;
+
+// Schwarzschild orbit in impact-parameter units, u = b / r. The photon
+// travels in the plane spanned by the line of sight and the pixel. Integrate
+// u'' + u = (3M/b)u² to its crossings of the inclined accretion disk.
+static float2 compassOrbit(float2 ray, float curvature, float angle) {
+    const float step = angle / 12.0f;
+    for (int j = 0; j < 12; ++j) {
+        ray.y += 0.5f * step * ray.x * (curvature * ray.x - 1.0f);
+        ray.x = clamp(ray.x + step * ray.y, -1.0f, 2.0f);
+        ray.y += 0.5f * step * ray.x * (curvature * ray.x - 1.0f);
+    }
+    return ray;
+}
+
+static float compassNoise(float2 cell) {
+    float3 p = fract(cell.xyx * float3(.1031f, .11369f, .13787f));
+    p += dot(p,p.yzx + 19.19f);
+    return fract((p.x+p.y)*p.z);
+}
+
+static float compassCloud(float2 uv) {
+    float2 f = fract(uv), i = floor(uv);
+    f = f * f * (3.0f - 2.0f*f);
+    float a = mix(compassNoise(i),compassNoise(i+float2(1,0)),f.x);
+    float b = mix(compassNoise(i+float2(0,1)),compassNoise(i+float2(1,1)),f.x);
+    return mix(a,b,f.y);
+}
+
+static float compassDisk(float r, float2 azimuth, float t, float power, float footprint) {
+    // Circular differential rotation. Use a direction vector so noise is
+    // continuous across the angular seam. Attenuate fine bands at small sizes.
+    float invR = 0.46f/max(r,0.38f);
+    float phase = t * invR * sqrt(invR) - 5.0f*r;
+    float2 flow = float2(cos(phase),sin(phase));
+    float2 dir = float2(dot(azimuth,flow),dot(azimuth,float2(-flow.y,flow.x)));
+    float smoke = compassCloud(3.6f*dir + float2(r*8.0f,-r*13.0f));
+    float strands = sin(80.0f*r + 3.8f*smoke + dir.x*2.0f);
+    float wave = 0.68f + 0.85f*smoke + 0.25f*strands*saturate(1.2f-footprint*28.0f);
+    float edge = smoothstep(.40f-footprint,.45f+footprint,r)*(1.0f-smoothstep(.71f,.93f+footprint,r));
+    float beaming = (1.05f - 0.48f*azimuth.x*sqrt(invR));
+    return wave * edge * beaming * invR * invR * (1.12f+power*0.75f);
+}
+
+[[ stitchable ]] half4 compassSingularity(float2 position, half4 color, float4 rect,
+                                          float t, float energy, float roll, float pitch,
+                                          float ember, float pulse, float quality) {
+    float scale = max(1.0f, min(rect.z,rect.w));
+    float2 p = ((position-rect.xy)*2.0f - rect.zw) / scale;
+    float2 axis = float2(cos(roll),sin(roll));
+    p = float2(dot(p,axis),dot(p,float2(-axis.y,axis.x))) / pulse;
+    float b = max(length(p),0.0001f);
+    if (b >= 1.0f) return half4(0);
+    const float shadow = .356f;
+    const float mass = shadow / 5.19615242f;
+    float pixel = clamp(0.72f/scale,0.003f,0.024f);
+    if (b < shadow - .055f) return half4(0,0,0,color.a);
+    float2 radial = p / b;
+    float inc = sin(pitch), view = cos(pitch);
+    float crossing = atan2(inc,radial.y*view);
+    float2 azimuth = normalize(float2(radial.x*sin(crossing),cos(crossing)/view));
+    float bend = 3.0f*mass/b;
+    float2 first = compassOrbit(float2(0,1),bend,crossing);
+    float r = b/max(.005f,first.x);
+    float emission = 0.0f;
+    if (r < 1.0f) emission = compassDisk(r,azimuth,t,energy,pixel);
+    // The far side appears again in a narrower, inverted secondary arc.
+    if (quality > 0.5f && b < .56f && b > shadow-.015f) {
+        float2 second = compassOrbit(first,bend,3.14159265f);
+        float back = b/max(.005f,second.x);
+        if (back < 1.0f && first.x > 0.0f) {
+            emission += .72f*compassDisk(back,-azimuth,t-.28f,energy,pixel*2.0f);
+        }
+    }
+    float d = b-shadow;
+    float twist = dot(radial,float2(cos(t),sin(t)));
+    float light = .92f-.23f*radial.x+.13f*twist;
+    float rimWidth = max(.009f,pixel*.92f);
+    float ring = exp2(-abs(d)/rimWidth);
+    float halo = exp2(-abs(d)*16.0f);
+    float equator = exp2(-abs(p.y - .012f*sin(p.x*7.0f+t))*15.0f);
+    float envelope = 1.0f-smoothstep(.53f,1.0f,b);
+    float fog = (.09f + .38f*equator)*envelope;
+    float glow = (2.8f*ring+.37f*halo)*light + fog;
+    float intensity = (emission + glow*(.86f+.45f*energy)) * smoothstep(shadow-.047f,shadow-.004f,b);
+    intensity *= 1.0f-smoothstep(.86f,1.0f,b);
+    // HDR-like shoulder: amber haze, molten gold and near-white hot filaments.
+    float3 response = mix(float3(2.55f,1.20f,.32f),float3(2.75f,.65f,.12f),ember);
+    float3 rgb = 1.0f-exp2(-response*intensity);
+    rgb.b += .36f*smoothstep(1.45f,3.25f,intensity);
+    float alpha = max(1.0f-smoothstep(shadow+.02f,shadow+.17f,b),max(rgb.r,max(rgb.g,rgb.b)));
+    return half4(half3(saturate(rgb)),half(saturate(alpha))) * color.a;
+}

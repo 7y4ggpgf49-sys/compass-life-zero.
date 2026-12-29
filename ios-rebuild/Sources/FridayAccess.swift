@@ -61,51 +61,40 @@ struct RememberDevicePanel:View {
 }
 struct FridayAccess:ViewModifier {
     let tab:Int
-    @AppStorage("friday.bar") private var enabled = true
     @ObservedObject private var area = FridayLocation.shared
-    @State private var show = false
-    @State private var code = false
-    @State private var nestedCode = false
-    private var location:String {
+    @ObservedObject private var inbox = FridayShortcutInbox.shared
+    @Environment(\.modelContext) private var db
+    @Environment(\.scenePhase) private var phase
+    @EnvironmentObject private var api:CompassBackend
+    @EnvironmentObject private var voice:CompassVoice
+    @EnvironmentObject private var wrist:CompassWatchBridge
+    @EnvironmentObject private var owner:LivingFriday
+    private var page:String {
         switch tab {
         case 1: return "Planner"
+        case 2: return "Assistant"
         case 3: return area.area ?? "More"
         case 4: return "Settings"
         default: return "Home"
         }
     }
     func body(content:Content) -> some View {
-        content.safeAreaInset(edge:.top,spacing:0) {
-            if enabled && tab != 2 {
-                HStack {
-                    Button { show = true } label: {
-                        HStack { FridayWave().frame(width:54,height:30); Text("Ask Friday").font(.headline) }
-                            .frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
-                    }
-                    Button { code = true } label: {
-                        Image(systemName:"chevron.left.forwardslash.chevron.right").frame(width:48,height:44)
-                    }.accessibilityLabel("Edit Friday phrases and Compass code")
-                }.buttonStyle(.plain).foregroundStyle(Atlas.gold).padding(.horizontal,20).background(.black)
-                .overlay(alignment:.bottom) { Rectangle().fill(Atlas.gold.opacity(0.32)).frame(height:1) }
-            }
+        content.background {
+            SingularityMount(owner:owner,container:db.container,api:api,voice:voice,wrist:wrist)
+                .frame(width:1,height:1).allowsHitTesting(false)
         }
-        .sheet(isPresented:$show) {
-            VStack(spacing:0) {
-                HStack {
-                    Button("Code") { nestedCode = true }
-                    Spacer()
-                    Button("Done") { show = false }
-                }.padding(.horizontal).frame(minHeight:44)
-                AssistantScreen(startContext:location,leaveOverlay:{show = false})
-            }.tint(Atlas.gold)
-            .sheet(isPresented:$nestedCode) { editor }
+        .onChange(of:page,initial:true) { _,name in
+            owner.area = name
+            if tab == 2 { owner.open() }
         }
-        .sheet(isPresented:$code) { editor }
-    }
-    private var editor:some View {
-        NavigationStack {
-            FridayCodeDesk().toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { nestedCode = false; code = false } } }
-        }.tint(Atlas.gold)
+        .onChange(of:inbox.version) { _,_ in owner.open() }
+        .onChange(of:phase,initial:true) { _,p in
+            owner.phase = p
+            owner.window?.isHidden = p != .active
+            if p == .active && (owner.expanded || owner.menu) { owner.window?.makeKey() }
+            if p == .background { owner.minimize() }
+        }
+        .onDisappear { owner.window?.isHidden = true }
     }
 }
 

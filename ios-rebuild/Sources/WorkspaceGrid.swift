@@ -9,6 +9,7 @@ struct WorkspaceEntry: Identifiable {
         guard let prefix = ["open ", "go to ", "take me to ", "show my ", "navigate to ", "launch ", "switch to ", "bring up "].first(where:{ text.hasPrefix($0) }) else { return nil }
         let name = text == "show my code" ? "code" : String(text.dropFirst(prefix.count))
             .replacingOccurrences(of:"^my ",with:"",options:.regularExpression)
+        if let id = FridayRegistry.deepLink(name) { return all.first { $0.id == id } }
         let aliases = ["code":"compass code","friday code":"compass code","alerts":"focus and alerts",
                        "focus":"focus and alerts","money":"finances","email":"mail",
                        "spreadsheets":"documents and spreadsheets","command center":"friday command center"]
@@ -86,6 +87,8 @@ struct WorkspaceEntry: Identifiable {
         result.append(Self(id:63,title:"Bill outlook",icon:"chart.bar",group:"Planning",terms:"bills forecast"))
         result.append(Self(id:64,title:"Storage integrity",icon:"externaldrive.badge.checkmark",group:"Utilities",terms:"audit"))
         result.append(Self(id:65,title:"Offline coach",icon:"list.bullet",group:"Research & AI",terms:"coaching"))
+        result.append(Self(id:66,title:"Command guide",icon:"text.bubble",group:"Research & AI",terms:"friday commands registry help"))
+        result.append(Self(id:67,title:"Focus sessions",icon:"timer",group:"Planning",terms:"productivity stopwatch"))
         return result
     }
     @ViewBuilder var screen: some View {
@@ -156,6 +159,8 @@ struct WorkspaceEntry: Identifiable {
         case 63: BillOutlook()
         case 64: StorageAudit()
         case 65: FridayCoaching()
+        case 66: FridayRegistryGuide()
+        case 67: ScrollView { FocusTimerPanel().padding() }.navigationTitle("Focus sessions")
         default: EmptyView()
         }
     }
@@ -230,7 +235,10 @@ struct WorkspaceGrid: View {
         }.buttonStyle(.plain)
         .accessibilityLabel(item.title)
         .accessibilityValue(pinned ? "Pinned" : "")
-        .contextMenu { Button(pinned ? "Unpin" : "Pin workspace") { toggle(item.id) } }
+        .contextMenu {
+            Button(pinned ? "Unpin" : "Pin workspace") { toggle(item.id) }
+            Button("Copy Friday link") { UIPasteboard.general.string = "Open compass://workspace/" + String(item.id) }
+        }
         .accessibilityAction(named:Text(pinned ? "Unpin" : "Pin workspace")) { toggle(item.id) }
     }
     @ViewBuilder private var filters: some View {

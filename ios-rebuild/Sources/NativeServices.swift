@@ -191,6 +191,7 @@ final class CompassBackend: ObservableObject {
     private static let transport = URLSession(configuration: .ephemeral, delegate: BackendRedirectPolicy(), delegateQueue: nil)
 
     private func resetConnection() {
+        UserDefaults.standard.removeObject(forKey: "friday.style.destination")
         FridayReplyMonitor.shared.reset()
         UserDefaults.standard.removeObject(forKey:"friday.reply.origin")
         CompassNativeVaultSync.shared.resetConsent()
@@ -351,6 +352,11 @@ final class CompassBackend: ObservableObject {
         let id = connectionID
         var body: [String: Any] = ["question": question, "history": Array(history.suffix(8))]
         body["specialist"] = specialist
+        // Fixed choices only. A new backend needs its own opt-in. Leave
+        // specialists, action planning and the free backup payload unchanged.
+        if specialist == "General", let style = FridayStyle.forBackend(origin:baseURL) {
+            body["fridayStyle"] = style
+        }
         if status?.chatProvider == "Groq" {
             if !selectedModel.isEmpty { body["groqModel"] = selectedModel }
             else if automaticModel, let choice = FridayStrategy.model(for: question, catalog: chatModels) {

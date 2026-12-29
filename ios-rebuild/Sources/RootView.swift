@@ -143,6 +143,7 @@ private struct NativeCompassTabView: View {
     @Environment(\.modelContext) private var db
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @StateObject private var companion = LivingFriday()
     @AppStorage("home.activeTab") private var tab = 0
     @State private var routineError = ""
     @AppStorage("compass.motion") private var motion = true
@@ -152,11 +153,12 @@ private struct NativeCompassTabView: View {
         TabView(selection:$tab) {
             HomeScreen(tab:$tab).tabItem { Label("Home", systemImage: "square.grid.2x2") }.tag(0)
             PlannerScreen().tabItem { Label("Planner", systemImage: "calendar") }.tag(1)
-            AssistantScreen().tabItem { Label("Assistant", systemImage: "sparkles") }.tag(2)
+            FridayHome().tabItem { Label("Assistant", systemImage: "sparkles") }.tag(2)
             MoreScreen().tabItem { Label("More", systemImage: "square.grid.3x3") }.tag(3)
             SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
         }
         .modifier(FridayAccess(tab:tab))
+        .environmentObject(companion)
         .tint(Atlas.gold)
         .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { _ in
             if phase == .active && alerts.background { Task { await alerts.refresh() } }
@@ -168,7 +170,7 @@ private struct NativeCompassTabView: View {
         }
         .animation(reduce || !motion ? nil : .easeOut(duration:0.22),value:tab)
         .onChange(of:shortcut,initial:true) { _, value in
-            if (0...4).contains(value) { tab = value; shortcut = -1 }
+            if (0...4).contains(value) { tab = value; shortcut = -1; if value == 2 { companion.open() } }
         }
         .task(id:phase) {
             guard phase == .active else { return }
@@ -186,6 +188,9 @@ private struct NativeCompassTabView: View {
                 catch { routineError = "Budget alert check will retry. " + error.localizedDescription }
                 do { try await Task.sleep(for:.seconds(60)) } catch { return }
             }
+        }
+        .onChange(of:routineError) { _,error in
+            if !error.isEmpty { companion.react(.warning) }
         }
         .safeAreaInset(edge:.top) { if !routineError.isEmpty { Text(routineError).font(.caption) } }
     }
@@ -615,7 +620,8 @@ private struct SettingsScreen: View {
                     NativeSettingsLinks()
                 }
                 Section("App") {
-                    Toggle("Show Friday at the top of each tab",isOn:$fridayBar)
+                    Toggle("Show Living Singularity",isOn:$fridayBar)
+                    NavigationLink("Living Singularity settings") { FridayPreferences() }
                     NavigationLink("Start Friday outside Compass") { FridayLaunchSettings() }
                     NavigationLink("Friday action permissions") { FridayAutonomyDesk() }
                     NavigationLink("Friday commands and source code") { FridayCodeDesk() }

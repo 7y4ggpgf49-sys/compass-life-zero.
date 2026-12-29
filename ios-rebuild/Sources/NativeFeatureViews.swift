@@ -18,6 +18,8 @@ private struct ChatLine: Identifiable {
 }
 
 struct AssistantScreen: View {
+    @EnvironmentObject private var entity:LivingFriday
+    @AppStorage("singularity.page") private var pageConsent = false
     var startContext: String? = nil
     var leaveOverlay:(() -> Void)? = nil
     @AppStorage("compass.shortcut") private var routeTab = -1
@@ -64,7 +66,7 @@ struct AssistantScreen: View {
     @AppStorage("friday.relevantHistory") private var relevantHistory = false
     @State private var deviceHistory: [[String:String]] = []
     private var localOnly: Bool { forceLocal || !configured || deviceAI }
-    @Environment(\.scenePhase) private var voicePhase
+    private var voicePhase:ScenePhase { entity.phase }
     @State private var voiceSession: Task<Void, Never>?
     @AppStorage("compass.friday.repeat") private var handsFree = false
     @AppStorage("compass.friday.wake") private var wakeWord = false
@@ -168,6 +170,10 @@ struct AssistantScreen: View {
             expanded = pair.1
             routed = true
         }
+        if !actions.waiting, !alias, let reply = try await FridayRegistry.handle(expanded,context:pageConsent ? (destination?.title ?? startContext) : nil,db:db,actions:actions,calendar:calendar) {
+            if let entry = reply.destination { destination = entry }
+            return reply.message
+        }
         if !actions.waiting, let result = try navigate(expanded) { return result }
         if alias && ["confirm","yes","cancel","do it","go ahead"].contains(SpokenAction.normalized(expanded).lowercased()) {
             return "Aliases cannot approve actions."
@@ -212,8 +218,6 @@ struct AssistantScreen: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                FridayWave(live:voice.listening || voice.speaking || working)
-                    .frame(width:124,height:32).padding(.vertical,4)
                 modeStrip
                 if let startContext { Text(verbatim:"Opened from " + startContext).font(.caption).foregroundStyle(.secondary) }
                 ScrollViewReader { proxy in
@@ -338,13 +342,26 @@ struct AssistantScreen: View {
                 restoreSession()
                 configured = backend.isConfigured
                 processShortcut()
-                if autoListen && voicePhase == .active && voiceSession == nil && !working && !awaitingConfirmation
+                receiveCompanion()
+                if entity.expanded && autoListen && voicePhase == .active && voiceSession == nil && !working && !awaitingConfirmation
                     && !preferencesOpen && !contextReview && !recallPicker && draft.isEmpty {
                     voiceSession = Task { await dictate() }
                 }
             }
             .onChange(of:draft) { _,_ in if assistantVisible { saveDraft() } }
             .onChange(of:shortcuts.version) { _,_ in processShortcut() }
+            .onChange(of:entity.listeningRequest) { _,_ in receiveCompanion() }
+            .onChange(of:entity.command) { _,_ in receiveCompanion() }
+            .onChange(of:entity.announcement) { _,_ in receiveCompanion() }
+            .onChange(of:entity.expanded) { _,open in
+                if !open { composerFocused = false }
+                else if autoListen && !working && entity.pending == nil && voiceSession == nil && !awaitingConfirmation && draft.isEmpty && !preferencesOpen && destination == nil && voicePhase == .active {
+                    voiceSession = Task { await dictate() }
+                }
+            }
+            .onChange(of:destination?.id) { _,id in if id != nil { entity.open() } }
+            .onChange(of:errorMessage) { _,error in if let error { entity.react(.warning); entity.say(error) } }
+            .onChange(of:voice.partial) { _,text in if !text.isEmpty && voice.listening { entity.say(text,stream:true) } }
             .sheet(isPresented:$recallPicker) {
                 ConversationRecall { edited in
                     recall = edited
@@ -536,6 +553,7 @@ struct AssistantScreen: View {
                 }
                 VoiceControls()
                 Section {
+                    NavigationLink("Living Singularity settings") { FridayPreferences() }
                     NavigationLink("Start Friday outside Compass") { FridayLaunchSettings() }
                     Toggle("Listen for one confirmation after Siri proposals",isOn:$spokenConfirmation).disabled(reviewDictation)
                     Text("Friday can listen on device after unlocking unless dictation review is on. Siri confirms water directly before it is logged. For tasks, include a due time or review the one-hour default. Read-only requests speak results aloud.").font(.caption)
@@ -682,12 +700,55 @@ struct AssistantScreen: View {
         } catch { errorMessage = "Chat backup failed. " + error.localizedDescription }
     }
 
+    private func receiveCompanion() {
+        guard voicePhase == .active else { return }
+        if let suggestion = entity.suggestion {
+            entity.suggestion = nil
+            lines.append(ChatLine(local:true,role:"assistant",text:suggestion))
+        }
+        if entity.needsMic {
+            entity.needsMic = false
+            if voiceSession != nil || voice.listening || voice.speaking {
+                stopVoice()
+                entity.text = ""
+            } else if !working && !preferencesOpen && !contextReview && !recallPicker {
+                if !draft.isEmpty || reviewDictation { entity.open() }
+                if voiceSession == nil { voiceSession = Task { await dictate() } }
+            }
+        }
+        if let request = entity.pending {
+            entity.pending = nil
+            guard !working, voiceSession == nil, !awaitingConfirmation, draft.isEmpty else {
+                errorMessage = "Finish the current request or draft before running a quick command."
+                return
+            }
+            messageJob = Task { await send(request) }
+        }
+    }
+
     private func send(_ text: String, speakResponse: Bool = false) async {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !working, !Task.isCancelled else { return }
         failedPrompt = nil
         working = true
-        defer { working = false; messageJob = nil; if !Task.isCancelled { checkpoint() } }
+        entity.busy = true
+        entity.action = awaitingConfirmation || FridayRegistry.resolve(question) != nil || SpokenAction.parse(question) != nil
+        entity.lastInteraction = Date()
+        let prior = lines.last?.id
+        defer {
+            working = false
+            messageJob = nil
+            entity.busy = false
+            entity.action = false
+            if !Task.isCancelled {
+                checkpoint()
+                if awaitingConfirmation { entity.open() }
+                if let last = lines.last,last.id != prior,last.role == "assistant" {
+                    entity.say(last.text)
+                    if last.text.hasPrefix("Saved") { entity.react(.celebrating) }
+                }
+            }
+        }
         if !speakResponse { draft = "" }
         errorMessage = nil
         do {
@@ -802,6 +863,7 @@ struct AssistantScreen: View {
             let answer = try await backend.ask(outbound, history: history, allowBackup: !privateContext,
                                                specialist: specialist, recover: recoverChat && !privateContext, automaticModel: automaticModel) { partial in
                 guard backend.baseURL == origin, lines.contains(where: { $0.id == request.id }) else { return }
+                entity.say(partial,stream:true)
                 if let i = lines.firstIndex(where: { $0.id == preview.id }) {
                     lines[i].text = partial
                 } else {
@@ -989,6 +1051,7 @@ struct AssistantScreen: View {
                 }
                 if (reviewDictation || voice.needsReview) && !command.isEmpty {
                     if voice.needsReview { errorMessage = "Partial transcript. Check before sending." }
+                    entity.open()
                     destination = nil
                     draft = draft.isEmpty ? command : draft + " " + command
                     composerFocused = true
