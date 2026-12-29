@@ -27,7 +27,7 @@ struct FridayWave:View {
             let fraction = 0.12 + envelope * (0.49 + 0.36 * sin(time - index * 0.83))
             let height = size.height * CGFloat(fraction)
             let rect = CGRect(x:width * CGFloat(i),y:(size.height-height)/2,width:width*0.65,height:height)
-            let color = Atlas.accent.opacity(0.5 + 0.5 * envelope)
+            let color = Color(red:0.96,green:0.79,blue:0.48).opacity(0.5 + 0.5 * envelope)
             context.fill(Path(roundedRect:rect,cornerRadius:width),with:.color(color))
         }
     }

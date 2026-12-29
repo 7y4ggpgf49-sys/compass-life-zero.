@@ -688,7 +688,6 @@ struct AssistantScreen: View {
             .foregroundStyle(.primary)
             .textSelection(.enabled)
             .background { if !assistant { CompassPane(radius:18) } }
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Atlas.accent.opacity(assistant ? 0.2 : 0.46)))
             .fridayLens(.message)
             .frame(maxWidth: 310, alignment: assistant ? .leading : .trailing)
     }

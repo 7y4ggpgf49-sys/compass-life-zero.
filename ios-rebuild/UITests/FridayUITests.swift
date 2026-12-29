@@ -107,7 +107,7 @@ final class FridayUITests:XCTestCase {
         XCTAssertTrue(pin.waitForNonExistence(timeout:10))
         let orb = app.descendants(matching:.any).matching(identifier:"friday.orb").firstMatch
         orb.press(forDuration:0.8)
-        let reopen = app.buttons["Reopen last bubble"]
+        let reopen = app.buttons["Reopen last dialogue"]
         XCTAssertTrue(reopen.waitForExistence(timeout:8),app.debugDescription)
         reopen.tap()
         XCTAssertTrue(pin.waitForExistence(timeout:8))
@@ -129,6 +129,24 @@ final class FridayUITests:XCTestCase {
         // No extra tap. Typing must go directly to the shared composer.
         composer.typeText("Orbit reply")
         XCTAssertTrue(app.buttons["friday.send"].isEnabled)
+    }
+
+    @MainActor func testGlassControlsRemainInteractive() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch"]
+        app.launch()
+        let settings = app.tabBars.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout:25))
+        settings.tap()
+        let slider = app.sliders["glass.transparency"]
+        XCTAssertTrue(slider.waitForExistence(timeout:12))
+        if !slider.isHittable { app.swipeUp() }
+        slider.adjust(toNormalizedSliderPosition:0.25)
+        let value = slider.value as? String
+        slider.adjust(toNormalizedSliderPosition:0.8)
+        XCTAssertNotEqual(slider.value as? String,value)
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
     }
 
     @MainActor func testManualDragAndReopen() {

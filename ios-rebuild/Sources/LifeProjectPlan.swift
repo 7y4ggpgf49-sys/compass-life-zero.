@@ -45,14 +45,14 @@ enum LifeKind: String, Codable, Identifiable {
     case article, price, trip, stop, ride, stay, expense, client, shoot, gear, asset, business
     case document, rent, build, material, service, oil, drive, vehiclePaper
     var id: String { rawValue }
-    struct CompassForm {
+    struct Form {
         let label, date: String
         let details, numbers, states: [String]
         init(_ label:String,_ date:String,_ details:[String],_ numbers:[String] = [],_ states:[String] = ["Open","Done"]) {
             self.label = label; self.date = date; self.details = details; self.numbers = numbers; self.states = states
         }
     }
-    var form: CompassForm {
+    var form: Form {
         switch self {
         case .person: return Form("Person & birthday","Birthday",["Connection","Interests","Favorite things","Contact preference"],["Gift limit"],["Close","Friend","Family","Colleague"])
         case .checkIn: return Form("Check-in","Reach out",["Last conversation","Question to ask","Preferred channel"])

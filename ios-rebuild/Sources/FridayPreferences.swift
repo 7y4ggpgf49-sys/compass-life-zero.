@@ -70,7 +70,7 @@ struct FridayQuickPanel:View {
             CompassList {
                 Section(owner.context ?? "Quick commands") {
                     if !owner.lastBubble.isEmpty {
-                        Button("Reopen last bubble") {
+                        Button("Reopen last dialogue") {
                             muted = false
                             owner.reopenBubble()
                         }.disabled(owner.expanded)
@@ -183,10 +183,10 @@ struct FridayPreferences:View {
                 }
                 Text("Tap for full conversation, double tap for voice, hold for commands or drag to move. Turn exploration off to stay near your chosen position.").font(.footnote)
             }
-            Section("Bubble absorption") {
+            Section("Dialogue absorption") {
                 LabeledContent("Animation duration", value: String(format:"%.2f s",FridayBubblePolicy.duration(speed:bubbleSpeed)))
-                Slider(value:$bubbleSpeed,in:0.5...2,step:0.1).accessibilityLabel("Bubble animation speed")
-                Text("Bubbles use the gravity strength and particle density below. Pin a message to keep reading. Hold Friday to reopen the last bubble.")
+                Slider(value:$bubbleSpeed,in:0.5...2,step:0.1).accessibilityLabel("Dialogue animation speed")
+                Text("Floating text uses the gravity and particle controls below. Pin to keep reading or hold Friday to reopen the last message.")
                     .font(.footnote)
             }
             Section("Gravity and motion") {
@@ -224,7 +224,7 @@ struct FridayPreferences:View {
                 Toggle("Interrupt Friday by voice",isOn:$interrupt)
                 Text("During a voice conversation, say “Friday, wait” or “Friday, stop”. Wait for listening to resume before continuing. Uses the microphone and on-device recognition during playback on supported routes.").font(.footnote)
                 Toggle("Recover interrupted audio",isOn:$recover)
-                Text("Friday can hear your reply from the floating bubble. Double-tap Friday to start or stop a voice turn. Enable microphone and speech access with a manual voice request first. Listening pauses during playback and when Compass leaves the foreground.").font(.footnote)
+                Text("Tap Reply to type, or tap the microphone beside the dialogue to speak. Double-tap Friday to start or stop a voice turn. Enable microphone and speech access with a manual voice request first. Listening pauses during playback and when Compass leaves the foreground.").font(.footnote)
             }
             Section("Interruptions") {
                 Toggle("Allow local page context",isOn:$page)
