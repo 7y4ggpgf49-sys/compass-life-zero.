@@ -14,8 +14,8 @@ final class FridayGravity {
     }
     static let supported:Bool = {
         guard !ProcessInfo.processInfo.arguments.contains("-CompassCanvasOnly"),
-              let names = MTLCreateSystemDefaultDevice()?.makeDefaultLibrary()?.functionNames else { return false }
-        return names.contains("fridayLens") && names.contains("fridayInfall")
+              MTLCreateSystemDefaultDevice()?.makeDefaultLibrary() != nil else { return false }
+        return true
     }()
     let frames = CurrentValueSubject<Frame?,Never>(nil)
     var interactingUntil:Double = 0

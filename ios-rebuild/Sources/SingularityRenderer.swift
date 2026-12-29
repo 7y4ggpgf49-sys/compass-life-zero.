@@ -7,16 +7,13 @@ struct SingularityRenderer: View {
     let amplitude:Double
     let moving:Bool
     let lowPower:Bool
+    var absorbing = false
     @AppStorage("gravity.disk") private var intensity = 0.82
     @AppStorage("gravity.density") private var density = 0.7
     @StateObject private var clock = FridayDisplay()
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduce
-    private static let metal:Bool = {
-        guard !ProcessInfo.processInfo.arguments.contains("-CompassCanvasOnly"),
-              let library = MTLCreateSystemDefaultDevice()?.makeDefaultLibrary() else { return false }
-        return library.functionNames.contains("compassSingularity")
-    }()
+    private static let metal = FridayGravity.supported
     private var profile:(rate:Double,energy:Double) {
         switch state {
         case .sleeping: return (0.16,0.02)
@@ -33,14 +30,14 @@ struct SingularityRenderer: View {
         case .celebrating: return (1.95,0.95)
         }
     }
-    private var rate:Double { moving && !reduce && phase == .active ? profile.rate : 0 }
+    private var rate:Double { moving && !reduce && phase == .active ? profile.rate * (absorbing ? 2.65 : 1) : 0 }
 
     var body:some View {
         let speed = rate
         let signal = amplitude.isFinite ? min(1,max(0,amplitude)) : 0
         let energy = min(1,profile.energy + signal*0.66)
         SingularityFrame(t:clock.angleTime,energy:energy,ember:state == .warning ? 1 : 0,
-                         lowPower:lowPower,metal:Self.metal,density:density,diskGain:intensity*1.55)
+                         lowPower:lowPower,metal:Self.metal,density:density,diskGain:intensity*(absorbing ? 2.8 : 1.55))
             .frame(width:diameter,height:diameter)
             .clipped().allowsHitTesting(false)
             .onAppear { clock.configure(rate:speed,lowPower:lowPower) }
@@ -137,49 +134,5 @@ private struct SingularityFrame:View {
         c.fill(small,with:.color(gold.opacity(0.68)))
         c.stroke(bright,with:.color(gold.opacity(0.20)),lineWidth:1.25/radius)
         c.fill(bright,with:.color(Color(red:1,green:0.93,blue:0.72)))
-    }
-}
-
-struct SingularityBurst:View {
-    let moving:Bool
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    @Environment(\.scenePhase) private var phase
-    @State private var started = Date.now
-    @State private var done = false
-    var body:some View {
-        let live = moving && !reduce
-        ZStack {
-            if live && !done {
-                TimelineView(.animation(minimumInterval:1.0/60)) { tick in
-                    let progress = min(1,max(0,tick.date.timeIntervalSince(started)/0.95))
-                    Canvas { c,size in
-                        let fade = pow(1-progress,1.6)
-                        let w = max(1,Double(size.width)/2-40), h = max(1,Double(size.height)/2-40)
-                        c.translateBy(x:size.width/2,y:size.height/2)
-                        var motes = Path(),streaks = Path()
-                        for seed in SingularityOrbits.seeds.prefix(30) {
-                            let dx = cos(seed.phase),dy = sin(seed.phase)
-                            let x = w*pow(abs(dx),0.38)*(dx < 0 ? -1 : 1)
-                            let y = h*pow(abs(dy),0.38)*(dy < 0 ? -1 : 1)
-                            let distance = (10+20*seed.brightness)*(1-fade)
-                            let p = CGPoint(x:x+dx*distance,y:y+dy*distance+progress*progress*9)
-                            let radius = (0.8+seed.brightness)*sqrt(fade)
-                            motes.addEllipse(in:CGRect(x:p.x-radius,y:p.y-radius,width:2*radius,height:2*radius))
-                            streaks.move(to:p)
-                            streaks.addLine(to:CGPoint(x:p.x-dx*5*fade,y:p.y-dy*5*fade))
-                        }
-                        c.opacity = fade
-                        c.stroke(streaks,with:.color(.orange),lineWidth:0.65)
-                        c.fill(motes,with:.color(Color(red:1,green:0.85,blue:0.44)))
-                    }
-                }.padding(-40)
-            }
-        }
-        .allowsHitTesting(false).accessibilityHidden(true)
-        .task(id:live) {
-            guard live else { return }
-            started = Date.now; done = false
-            do { try await Task.sleep(for:.seconds(1)); done = true } catch {}
-        }
     }
 }

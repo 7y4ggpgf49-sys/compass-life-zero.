@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 19
+# Compass native 1.6 · Build 20
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -92,3 +92,9 @@ Settings → Living Singularity settings → Start rotation, gravity and roaming
 The gold disk has a brighter orbiting filament. Friday steers around visible controls, can park near a current chat message, focus timer or deadline, and maintains momentum when the viewport changes. More calendar, project, financial, training, memory and document views bend locally. Editor controls retain their native drawing and touch targets. Settings excludes the companion from touch and accessibility navigation. Serious thermal pressure uses the reduced animation budget.
 
 On iPhone, test the visible rotation with roaming off, then turn roaming on and watch a task row bend and recover. Drag Friday and reopen the conversation. Check typing, scrolling, sliders and Hide Friday in Settings. Compare Low Power Mode and Reduce Motion. Use Instruments on a paired Mac to measure frame pacing and energy use before claiming device performance.
+
+## Build 20 • Gravitational chat absorption
+
+The bubble uses a Metal layer effect on its actual SwiftUI content. The default animation lasts 1.5 seconds in each direction. Pin holds the message, Dismiss starts absorption after speech finishes, and holding Friday opens the option to reopen the most recent bubble from this session. Tap a message to expand the conversation. Visual dismissal never writes to the chat archive or permanent memory. Reduce Motion and VoiceOver skip the animation.
+
+Check the bubble near each screen edge and while dragging Friday. Confirm that speaking, a held touch, pinning, and voice input interrupt the reading timer. Measure on hardware with the default particle density and Low Power Mode.

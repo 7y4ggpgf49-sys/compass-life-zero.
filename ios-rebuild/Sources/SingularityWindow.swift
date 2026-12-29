@@ -27,7 +27,25 @@ import UIKit
     @Published var busy = false
     @Published var action = false
     @Published var event:SingularityMood = .greeting
-    @Published var text = ""
+    @Published var text = "" {
+        didSet {
+            if text.isEmpty {
+                absorbing = false
+                bubblePinned = false
+                dismissRequested = false
+                streaming = false
+                touchingBubble = false
+                queuedBubble = nil
+            }
+        }
+    }
+    @Published var absorbing = false
+    @Published var bubblePinned = false
+    @Published var dismissRequested = false
+    @Published var streaming = false
+    @Published var touchingBubble = false
+    @Published private(set) var lastBubble = ""
+    private var queuedBubble:(String,Bool)?
     @Published var burst = UUID()
     @Published var reset = UUID()
     @Published var keyboard = CGFloat.greatestFiniteMagnitude
@@ -37,7 +55,6 @@ import UIKit
     var lastInteraction = Date()
     var manualUntil = Date.distantPast
     var eventUntil = Date().addingTimeInterval(4)
-    private var clearBubble:Task<Void,Never>?
     var context:String? {
         UserDefaults.standard.bool(forKey:"singularity.page") ? area : nil
     }
@@ -76,13 +93,30 @@ import UIKit
         }
         guard !expanded, !menu, hiddenUntil == nil,
               !UserDefaults.standard.bool(forKey:"singularity.mute") else { return }
-        if text.isEmpty { burst = UUID() }
-        text = String(value.prefix(420))
-        clearBubble?.cancel()
-        clearBubble = Task { [weak self] in
-            do { try await Task.sleep(for:.seconds(stream ? 25 : 14)) } catch { return }
-            self?.text = ""
+        if !text.isEmpty && (bubblePinned || touchingBubble) {
+            queuedBubble = (value,stream)
+            return
         }
+        if text.isEmpty || absorbing { burst = UUID() }
+        absorbing = false
+        dismissRequested = false
+        streaming = stream
+        lastBubble = value
+        text = value
+    }
+    func finishBubble(_ id:UUID) {
+        guard burst == id,absorbing else { return }
+        let next = queuedBubble
+        queuedBubble = nil
+        text = ""
+        lastInteraction = Date()
+        if let next { say(next.0,stream:next.1) }
+    }
+    func reopenBubble() {
+        guard !lastBubble.isEmpty else { return }
+        menu = false
+        say(lastBubble)
+        bubblePinned = !text.isEmpty
     }
 
     // Only inspect visible geometry. No field values, accessibility labels

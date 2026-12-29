@@ -127,6 +127,25 @@ struct FridaySimulatorCheck:View {
             owner.say("The task is saved for tomorrow.")
             try await Task.sleep(for:.seconds(1))
             try verify(!owner.bubbleFrame.isEmpty,"attached bubble")
+            let original = owner.lastBubble
+            try verify(!original.isEmpty,"last bubble retained")
+            owner.bubblePinned = true
+            owner.say("A second message")
+            try verify(owner.text == original,"pin protects current message")
+            owner.dismissRequested = true
+            for _ in 0..<60 {
+                if owner.text == "A second message" { break }
+                try await Task.sleep(for:.milliseconds(100))
+            }
+            try verify(owner.text == "A second message","dismiss and assemble queued message")
+            owner.dismissRequested = true
+            for _ in 0..<60 {
+                if owner.text.isEmpty { break }
+                try await Task.sleep(for:.milliseconds(100))
+            }
+            try verify(owner.text.isEmpty && !owner.absorbing,"absorption ends")
+            owner.reopenBubble()
+            try verify(owner.bubblePinned && owner.text == "A second message","reopen last bubble")
             let metrics = probe.end()
             try checkBackup(taskID:tasks[0].id)
             result = "PASS • 11-record encrypted recovery in both routine modes, navigation, confirmation, in-memory task readback, full conversation and bubble. " + metrics

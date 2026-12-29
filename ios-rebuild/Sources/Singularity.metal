@@ -156,3 +156,55 @@ static float compassDisk(float r, float2 azimuth, float t, float power, float fo
                 * (1.f-smoothstep(.75f,1.f,r))*smoothstep(0.f,.09f,fract(birth));
     return half4(1.h,.71h,.26h,1.h)*half(alpha)*color.a;
 }
+
+#include <SwiftUI/SwiftUI_Metal.h>
+
+// Inverse-map each fragment back to the real SwiftUI bubble. The same path
+// in reverse builds the next message without storing a snapshot of its text.
+[[ stitchable ]] half4 fridayAbsorb(float2 position, SwiftUI::Layer layer, float2 hole,
+                                    float2 size, float pad, float horizon, float progress,
+                                    float gravity, float count) {
+    float t = saturate(progress);
+    float2 v = position - hole;
+    float d = length(v);
+    if (t >= .9999f || d <= horizon) return half4(0);
+    float g = saturate(gravity);
+    float travel = pow(t,1.45f + .6f*g);
+    float scale = pow(max(.0001f,1.f-travel),.71f);
+    float2 axis = normalize(float2(pad)+size*.5f-hole);
+    float2 crossAxis = float2(-axis.y,axis.x);
+    float radius = max(1.f,length(size));
+    // Nearer glyphs stretch first. A tighter late spiral draws the dust
+    // all the way around the shadow as its radial speed increases.
+    float pull = 1.f-smoothstep(horizon,radius*.67f,d);
+    float angle = g*(.48f*t*t*pull + 4.8f*pow(t,14.f)) + .055f*g*t*sin(.09f*d-8.f*t);
+    float2 ray = v*cos(angle) + float2(-v.y,v.x)*sin(angle);
+    float2 q = float2(dot(ray,axis),dot(ray,crossAxis))/scale;
+    q.x *= 1.f + .34f*g*t*pull;
+    q.y *= 1.f + g*(.65f*t*pull + 2.9f*travel);
+    float2 src = hole + axis*q.x + crossAxis*q.y;
+    float2 local = src - pad;
+    if (any(local < 0.f) || any(local >= size)) return half4(0);
+    half4 ink = layer.sample(src);
+    if (count < 1.f) return ink;
+    // A stable, jittered grid in source space assigns one fragment to
+    // each cell. No per-particle CPU objects or full-screen buffers.
+    float pitch = sqrt(max(1.f,size.x*size.y/count));
+    float2 cell = floor(local/pitch);
+    float seed = compassNoise(cell);
+    float2 jitter = float2(seed,compassNoise(cell+17.f))*.34f-.17f;
+    float2 center = (cell+.5f+jitter)*pitch;
+    half4 pigment = layer.sample(center+pad);
+    float2 delta = (local-center)/pitch;
+    float2 radial = normalize(src-hole);
+    float along = dot(delta,radial);
+    float across = dot(delta,float2(-radial.y,radial.x));
+    float2 streak = float2(along/(1.f+3.4f*t*g),across);
+    float dotAlpha = 1.f-smoothstep(.07f,.21f+.10f*seed,length(streak));
+    float luminance = dot(float3(pigment.rgb),float3(.3f,.6f,.1f));
+    float dissolve = smoothstep(.14f+seed*.34f,.34f+seed*.34f,t);
+    float glow = (.58f + .39f*seed + luminance)*dotAlpha*float(pigment.a);
+    half alpha = half(saturate(glow));
+    half4 gold = half4(half3(1.f,.51f+.38f*seed,.09f+.46f*luminance)*alpha,alpha);
+    return mix(ink,gold,half(dissolve));
+}

@@ -106,7 +106,7 @@ struct LivingOrb:View {
     var body:some View {
         let mood = SingularityPolicy.mood(listening:voice.listening,speaking:voice.speaking,busy:owner.busy,working:owner.action,sleeping:sleeping,event:owner.event)
         let level = audio && (voice.listening || voice.speaking) ? min(1,Double(voice.levels.last ?? 0)*voiceGain) : 0
-        SingularityRenderer(diameter:diameter,state:mood,amplitude:level,moving:moving,lowPower:lowPower)
+        SingularityRenderer(diameter:diameter,state:mood,amplitude:level,moving:moving,lowPower:lowPower,absorbing:owner.absorbing)
             .frame(width:diameter,height:diameter)
             .accessibilityElement(children:.ignore)
             .accessibilityLabel("Friday").accessibilityValue(mood.rawValue)
@@ -180,20 +180,21 @@ private struct SingularityField:View {
                     let available = CGRect(x:screen.minX+8,y:screen.minY+6,width:screen.width-16,
                                            height:max(110,min(owner.keyboard,screen.maxY)-screen.minY-12))
                     let anchor = SingularityPolicy.bubble(center:center,size:bubbleSize,screen:available,diameter:diameter)
-                    bubble.frame(width:min(292,available.width))
+                    FridayBubble(owner:owner,offset:CGSize(width:center.x-anchor.x,height:center.y-anchor.y),
+                                 size:bubbleSize,diameter:diameter,moving:moving && !voiceOver,lowPower:lowPower)
+                        .id(owner.burst)
+                        .frame(width:min(292,available.width))
                         .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.bubbleFrame = $0 }
                         .onDisappear { owner.bubbleFrame = .zero }
                         .background(GeometryReader { geometry in
                             Color.clear.onChange(of:geometry.size,initial:true) { _,v in bubbleSize = v }
                         }.allowsHitTesting(false))
-                        .overlay { SingularityBurst(moving:moving && !lowPower).id(owner.burst).allowsHitTesting(false) }
                         .position(x:anchor.x-origin.x,y:anchor.y-origin.y)
-                        .transition(.scale(scale:0.65).combined(with:.opacity))
+                        .transition(.identity)
                 }
             }
             .frame(width:screen.width,height:screen.height,alignment:.topLeading)
             .accessibilityElement(children:.contain)
-            .animation(moving ? .easeOut(duration:0.25) : nil,value:owner.text.isEmpty)
             .onChange(of:bounds,initial:true) { _,b in
                 let start = flight?.position ?? owner.gravity.lastPosition ?? saved(b)
                 let p = SingularityPolicy.clamp(start,b)
@@ -215,6 +216,10 @@ private struct SingularityField:View {
             .onChange(of:enabled) { _,v in
                 if !v { owner.gravity.frames.send(nil) }
                 else { refreshLens() }
+            }
+            .onChange(of:owner.absorbing) { _,_ in refreshLens() }
+            .onChange(of:owner.text.isEmpty) { _,empty in
+                if empty { nextExplore = 0; nextReview = 0 }
             }
             .onChange(of:distort) { _,_ in refreshLens() }
             .onChange(of:strength) { _,_ in refreshLens() }
@@ -240,7 +245,7 @@ private struct SingularityField:View {
         }
         let motion = min(1,f.speed/130)
         let controlScale = settings || uptime < owner.gravity.interactingUntil ? 0.16 : 1.0
-        let frame = FridayGravity.Frame(center:f.position,radius:radius,strength:CGFloat(min(1,strength)*controlScale),
+        let frame = FridayGravity.Frame(center:f.position,radius:radius,strength:CGFloat(min(1.5,strength*(owner.absorbing ? 1.75 : 1))*controlScale),
                                         motion:motion,phase:CGFloat(uptime.truncatingRemainder(dividingBy:Double.pi))*8)
         if owner.gravity.frames.value != frame { owner.gravity.frames.send(frame) }
     }
@@ -332,20 +337,6 @@ private struct SingularityField:View {
         owner.lastInteraction = Date()
         owner.manualUntil = Date().addingTimeInterval(1.2)
         nextExplore = uptime+1.2
-    }
-    private var bubble:some View {
-        VStack(alignment:.leading,spacing:0) {
-            Button { owner.open() } label: {
-                Text(verbatim:owner.text).foregroundStyle(.white).font(.callout)
-                    .multilineTextAlignment(.leading).lineLimit(4).frame(maxWidth:.infinity,alignment:.leading)
-            }
-            HStack {
-                Button("Mute") { muted = true; owner.text = "" }
-                Spacer()
-                Button("Dismiss") { owner.text = "" }
-            }.frame(minHeight:44)
-        }.padding(.horizontal,14).padding(.top,12).background(.black.opacity(0.95),in:RoundedRectangle(cornerRadius:20))
-         .overlay(RoundedRectangle(cornerRadius:20).stroke(Atlas.gold.opacity(0.7)).allowsHitTesting(false))
     }
 }
 

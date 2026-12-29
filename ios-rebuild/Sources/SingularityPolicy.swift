@@ -83,7 +83,8 @@ struct SingularityPolicy {
         var cost = CGFloat.infinity
         for x in [wall.minX-14,wall.maxX+14] {
             for y in [wall.minY-14,wall.maxY+14] {
-                let q = clamp(CGPoint(x:x,y:y),bounds)
+                let q = CGPoint(x:x,y:y)
+                guard bounds.contains(q) else { continue }
                 let leg = hypot(q.x-p.x,q.y-p.y)
                 guard leg > 6,!blocked.contains(where:{ entry(q,$0) != nil }) else { continue }
                 let score = leg + hypot(q.x-goal.x,q.y-goal.y)

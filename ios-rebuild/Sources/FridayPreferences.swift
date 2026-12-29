@@ -43,6 +43,12 @@ struct FridayQuickPanel:View {
                     Toggle("Sleep",isOn:$sleeping)
                     Toggle("Focus",isOn:$focus)
                     Toggle("Mute bubbles",isOn:$muted)
+                    if !owner.lastBubble.isEmpty {
+                        Button("Reopen last bubble") {
+                            muted = false
+                            owner.reopenBubble()
+                        }.disabled(owner.expanded)
+                    }
                     Button("Hide for 15 minutes") {
                         voice.stop()
                         owner.hiddenUntil = Date().addingTimeInterval(900)
@@ -78,6 +84,7 @@ struct FridayPreferences:View {
     @AppStorage("gravity.radius") private var radius = 110.0
     @AppStorage("gravity.strength") private var strength = 0.8
     @AppStorage("gravity.density") private var density = 0.7
+    @AppStorage("gravity.bubbleSpeed") private var bubbleSpeed = 1.0
     @AppStorage("gravity.disk") private var intensity = 0.82
     @AppStorage("gravity.distort") private var distort = true
     @AppStorage("gravity.voiceGain") private var gain = 1.0
@@ -124,6 +131,12 @@ struct FridayPreferences:View {
                     visible = true; owner.hiddenUntil = nil; x = 0.97; y = 0.10; owner.reset = UUID()
                 }
                 Text("Tap for full conversation, double tap for voice, hold for commands or drag to move. Turn exploration off to stay near your chosen position.").font(.footnote)
+            }
+            Section("Bubble absorption") {
+                LabeledContent("Animation duration", value: String(format:"%.2f s",FridayBubblePolicy.duration(speed:bubbleSpeed)))
+                Slider(value:$bubbleSpeed,in:0.5...2,step:0.1).accessibilityLabel("Bubble animation speed")
+                Text("Bubbles use the gravity strength and particle density below. Pin a message to keep reading. Hold Friday to reopen the last bubble.")
+                    .font(.footnote)
             }
             Section("Gravity and motion") {
                 LabeledContent("Accretion disk intensity",value:intensity.formatted(.percent))
