@@ -14,7 +14,7 @@ struct FridayTouch:UIViewRepresentable {
         override init(frame:CGRect) {
             super.init(frame:frame)
             backgroundColor = .clear
-            isAccessibilityElement = true
+            isAccessibilityElement = false
             accessibilityIdentifier = "friday.orb"
             accessibilityTraits = .button
             accessibilityLabel = "Friday"
@@ -41,6 +41,24 @@ struct FridayTouch:UIViewRepresentable {
             addGestureRecognizer(drag)
         }
         required init?(coder:NSCoder) { nil }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            updateAvailability()
+        }
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            updateAvailability()
+        }
+        private func updateAvailability() {
+            isAccessibilityElement = window != nil && !bounds.isEmpty
+        }
+        override var accessibilityActivationPoint:CGPoint {
+            get {
+                let rect = accessibilityFrame
+                return CGPoint(x:rect.midX,y:rect.midY)
+            }
+            set { super.accessibilityActivationPoint = newValue }
+        }
         override var accessibilityFrame:CGRect {
             get { UIAccessibility.convertToScreenCoordinates(bounds,in:self) }
             set { super.accessibilityFrame = newValue }

@@ -41,7 +41,16 @@ struct FridaySimulatorCheck:View {
     @State private var mounted = 0
     @State private var catalogResult = ""
     @ViewBuilder private var home: some View {
-        if let item = WorkspaceEntry.all.first(where:{ $0.id == catalogID }) {
+        if ProcessInfo.processInfo.arguments.contains("-FridayEditors") {
+            NavigationStack {
+                List {
+                    NavigationLink("Travel checklist") { PackingTool() }
+                    NavigationLink("Time zones") { FlightClock() }
+                    NavigationLink("Check-in") { MoodEntry() }
+                    NavigationLink("Connection checks") { LiveAccess() }
+                }.navigationTitle("Editor checks")
+            }
+        } else if let item = WorkspaceEntry.all.first(where:{ $0.id == catalogID }) {
             NavigationStack {
                 item.screen.id(item.id).onAppear { mounted = item.id }
             }.id(item.id)

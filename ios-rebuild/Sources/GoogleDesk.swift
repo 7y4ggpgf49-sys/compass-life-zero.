@@ -167,27 +167,33 @@ private struct GoogleEventEditor: View {
     }
 
     var body: some View {
-        CompassForm {
-            TextField("Event title", text: $title)
+        ScrollView {
+            VStack(alignment:.leading,spacing:16) {
+            Label("Google Calendar",systemImage:"calendar.badge.plus")
+            TextField("Event title", text: $title).font(.title.bold()).guideField("Event title",empty:title.isEmpty)
             Toggle("All day",isOn:$allDay)
             DatePicker("Starts", selection:$start, in:Calendar.current.startOfDay(for:.now)...Date.now.addingTimeInterval(89*86400),
                        displayedComponents:allDay ? [.date] : [.date,.hourAndMinute])
             if allDay { Stepper("Days • \(days)",value:$days,in:1...31) }
             else { Stepper("Duration • \(minutes) min", value:$minutes,in:15...480,step:15) }
+            Label(description(first),systemImage:allDay ? "sun.max" : "clock").font(.headline)
+                .padding().frame(maxWidth:.infinity,alignment:.leading).compassCard().fridayLens(.deadline)
             Toggle("Check Apple calendars too",isOn:$compareApple)
             Text("Checks busy events on the linked Google calendar. Apple events stay on your device. Participants may see your event title.").font(.caption)
-            Button("Review event") { confirm = true }
+            Button("Review event") { confirm = true }.compassAction()
                 .disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || title.utf16.count > 140)
             if busy { ProgressView() }
             Text(status)
             if !alternatives.isEmpty {
-                Section("Choose an alternative, then review again") {
+                VStack(alignment:.leading) {
+                    Text("Choose a free time").font(.headline)
                     ForEach(alternatives,id:\.self) { date in
                         Button(description(date)) { start = date }
                     }
                 }
             }
-        }
+        }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
         .pageIdentity("GoogleEventEditor").navigationTitle("Google event")
         .disabled(busy)
         .onChange(of:signature) { _,_ in id = UUID(); alternatives = []; status = "" }
@@ -262,24 +268,31 @@ private struct GoogleCompose: View {
     @State private var origin = ""
 
     var body: some View {
-        CompassForm {
+        ScrollView {
+            VStack(alignment:.leading,spacing:16) {
+            Label("New Gmail draft",systemImage:"envelope.open")
             TextField("One recipient", text: $to).keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-            Button("Choose email address") { picker = true }
-            TextField("Subject", text: $subject)
-            TextField("Message", text: $message, axis: .vertical).lineLimit(4...14)
+            Button("Choose email address",systemImage:"person.crop.circle.badge.plus") { picker = true }
+            Divider()
+            TextField("Subject", text: $subject).font(.title2.bold())
+            TextField("Message", text: $message, axis: .vertical).lineLimit(8...20)
+                .padding().compassCard().guideField("Message",empty:message.isEmpty)
+            Text("\(message.utf16.count.formatted()) / 12,000").monospacedDigit().font(.caption)
             Button("Review Gmail message") {
                 subject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
                 origin = api.baseURL
                 review = true
                 status = ""
             }
+            .compassAction()
             .disabled(!to.contains("@") || to.contains(where: { $0.isWhitespace }) ||
                       subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
                       message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
                       subject.utf16.count > 180 || message.utf16.count > 12000)
             Text(status)
-        }
+        }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
         .pageIdentity("GoogleCompose").navigationTitle("Linked Gmail")
         .onChange(of: to) { _, _ in request = UUID() }
         .onChange(of: subject) { _, _ in request = UUID() }

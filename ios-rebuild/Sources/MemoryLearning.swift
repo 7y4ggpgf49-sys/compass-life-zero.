@@ -96,24 +96,29 @@ private struct MemoryPolicyEditor: View {
     @State private var error = ""
     var body: some View {
         NavigationStack {
-            CompassForm {
-                Text(note.content).textSelection(.enabled)
+            ScrollView {
+                VStack(alignment:.leading,spacing:16) {
+                Label(policy.restricted ? "Private memory" : "Memory settings",systemImage:policy.restricted ? "lock" : "bookmark").font(.headline)
+                Text(note.content).textSelection(.enabled).padding().compassCard().fridayLens()
                 Picker("Topic", selection: $policy.category) {
                     ForEach(MemoryPolicy.categories, id: \.self) { Text($0) }
                 }
                 Toggle("Pin above recent notes", isOn: $policy.pinned)
                 Toggle("Keep out of AI memory requests", isOn: $policy.restricted)
                 Toggle("Move to archive", isOn: $policy.archived)
-                Section("Review date") {
+                VStack(alignment:.leading,spacing:10) {
+                    Label("Review date",systemImage:"calendar.badge.clock").font(.headline)
                     if let date = policy.review {
                         DatePicker("Revisit", selection: Binding(get: { date }, set: { policy.review = $0 }))
                         Button("Mark reviewed and remove date") { policy.review = nil }
                     }
-                    ForEach([7,30,90], id: \.self) { days in
+                    ScrollView(.horizontal,showsIndicators:false) {
+                        HStack { ForEach([7,30,90], id: \.self) { days in
                         Button("Review in \(days) days") {
                             policy.review = Calendar.current.date(byAdding: .day, value: days, to: Date())
                         }
                     }
+                    }.buttonStyle(.bordered) }
                     Text("Changing these settings revokes any current grant. You can grant access again in AI memory access.").font(.caption)
                 }
                 Button("Save settings") {
@@ -126,8 +131,11 @@ private struct MemoryPolicyEditor: View {
                         dismiss()
                     } catch { self.error = error.localizedDescription }
                 }
+                .compassAction()
                 if !error.isEmpty { Text(error) }
-            }.pageIdentity("MemoryPolicyEditor").navigationTitle(note.title)
+            }.padding()
+            }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+            .pageIdentity("MemoryPolicyEditor").navigationTitle(note.title)
             .toolbar { Button("Cancel") { dismiss() } }
         }
     }

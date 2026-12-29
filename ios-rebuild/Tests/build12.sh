@@ -24,3 +24,4 @@ if [[ "$(uname -s)" == Darwin ]]; then check_suite Sources/LedgerCSV.swift Sourc
 check_suite Sources/Project365Plan.swift Tests/Project365Test.swift
 check_suite Sources/SingularityPolicy.swift Sources/FridayFlight.swift Tests/FlightTest.swift
 check_suite Sources/CloudSession.swift Tests/CloudSessionTest.swift
+check_suite Sources/AccessProbe.swift Tests/AccessProbeTest.swift

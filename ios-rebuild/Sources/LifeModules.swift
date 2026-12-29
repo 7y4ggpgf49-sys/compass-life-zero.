@@ -45,18 +45,36 @@ struct MoodEntry: View {
     @State private var focus = ""
     @State private var error = ""
     var body: some View {
-        CompassForm {
-            Stepper("Mood · \(mood)/10",value: $mood,in: 1...10)
-            Stepper("Stress · \(stress)/10",value: $stress,in: 0...10)
-            Stepper("Energy · \(energy)/10",value: $energy,in: 0...10)
+        ScrollView {
+            VStack(alignment:.leading,spacing:20) {
+            Label(Date.now.formatted(date:.complete,time:.omitted),systemImage:"sun.horizon")
+            HStack {
+                meter("Mood",$mood,1,.blue)
+                meter("Stress",$stress,0,.orange)
+                meter("Energy",$energy,0,.mint)
+            }.padding(.vertical).compassCard()
+            Text("Today’s focus").font(.headline)
             TextField("What matters right now?",text: $focus,axis: .vertical)
             Button("Save check-in") {
                 let db = ModelContext(context.container)
                 db.insert(DailyRecord("Mood (1–10)", "Stress \(stress) · Energy \(energy) · " + focus, mood))
                 do { try db.save(); dismiss() } catch { self.error = error.localizedDescription }
             }
-            Text(error)
-        }.pageIdentity("MoodEntry").navigationTitle("Daily check-in")
+            .compassAction()
+            if !error.isEmpty { Text(error).foregroundStyle(.red) }
+            }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+        .pageIdentity("MoodEntry").navigationTitle("Daily check-in")
+    }
+    private func meter(_ label:String,_ value:Binding<Int>,_ minimum:Int,_ color:Color) -> some View {
+        VStack {
+            Gauge(value:Double(value.wrappedValue),in:0...10) {
+                Text(label)
+            } currentValueLabel: { Text(String(value.wrappedValue)) }
+            .gaugeStyle(.accessoryCircular).tint(color)
+            Text(label).font(.caption)
+            Stepper(label,value:value,in:minimum...10).labelsHidden().accessibilityValue(String(value.wrappedValue))
+        }.frame(maxWidth:.infinity)
     }
 }
 

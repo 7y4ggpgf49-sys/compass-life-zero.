@@ -22,12 +22,16 @@ struct GoogleConsentView: View {
     private var key: String { "compass.pending.google." + service + "." + api.baseURL }
     private var title: String { service == "gmail" ? "Gmail" : "Google Calendar" }
     var body: some View {
-        CompassForm {
-            Section("Private server") {
+        ScrollView {
+            VStack(alignment:.leading,spacing:16) {
+            ProgressView(value:connection?.email != nil ? 3.0 : (pending.isEmpty ? 1.0 : 2.0),total:3).accessibilityLabel("Connection steps")
+            VStack(alignment:.leading,spacing:8) {
+                Label("1 · Private server",systemImage:"server.rack").font(.headline)
                 Text(api.baseURL)
                 Text("Google handles sign-in. Compass keeps the approved connection on your private server. Grant only the access you need.")
-                Button("Check connection") { perform("connection") }
-            }
+                Button("Check connection") { perform("connection") }.buttonStyle(.bordered)
+            }.padding().compassCard()
+            Label("2 · Google access",systemImage:"person.badge.key").font(.headline)
             if let connection {
                 if let email = connection.email {
                     Text(email)
@@ -46,7 +50,7 @@ struct GoogleConsentView: View {
                     Text("Finish in Google and return within ten minutes to review the account.")
                     Button("Review Google response") { perform("review") }
                     if let review, let email = review.email, review.stage == "review" {
-                        Text("Account • " + email)
+                        Label("3 · Review " + email,systemImage:"checkmark.shield").font(.headline)
                         Text(review.write ? "Read and write access" : "Read only")
                         Button("Link reviewed account") { perform("approve") }
                     }
@@ -56,7 +60,9 @@ struct GoogleConsentView: View {
             if busy { ProgressView() }
             Text(message)
             Link("Manage or revoke access at Google",destination:URL(string:"https://myaccount.google.com/connections")!)
-        }.pageIdentity("GoogleConsentView").navigationTitle(title).disabled(busy)
+        }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+        .pageIdentity("GoogleConsentView").navigationTitle(title).disabled(busy)
         .task(id:key) { pending = UserDefaults.standard.string(forKey:key) ?? ""; perform("connection") }
         .onChange(of:phase) { _,value in if value == .active && !pending.isEmpty { perform("review") } }
         .confirmationDialog("Remove the stored link? Revoke Google permissions separately in your Google account.",isPresented:$removing,titleVisibility:.visible) {

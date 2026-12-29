@@ -16,13 +16,17 @@ struct PDFTextEditor: View {
 
     var body: some View {
         NavigationStack {
-            CompassForm("PDFTextEditor",["Rebuild as a text page", "Find and replace on this page"]) {
-                Section("Rebuild as a text page") {
+            ScrollView {
+                VStack(alignment:.leading,spacing:16) {
+                Label("Text-only page · \(text.count) characters",systemImage:"doc.text").font(.headline)
+                VStack(alignment:.leading,spacing:12) {
                     Text("Check the extracted text and reading order. This replaces the layout, images, links and annotations on this page of the copy. Do not use for secure redaction.").font(.footnote)
-                    TextEditor(text:$text).focused($typing).frame(minHeight:190).accessibilityLabel("Page contents")
+                    TextEditor(text:$text).font(.system(size:CGFloat(max(12,size)))).focused($typing).frame(minHeight:280)
+                        .scrollContentBackground(.hidden).padding(12).background(Color(uiColor:.systemBackground),in:RoundedRectangle(cornerRadius:10)).accessibilityLabel("Page contents")
                     Stepper("Font size \(Int(size)) pt", value:$size, in:6...36)
                 }.id("Rebuild as a text page")
-                Section("Find and replace on this page") {
+                VStack(alignment:.leading,spacing:10) {
+                    Label("Find and replace",systemImage:"magnifyingglass").font(.headline)
                     TextField("Find exact text",text:$needle).guideField("Find exact text",empty:needle.isEmpty).focused($typing)
                     TextField("Replace with",text:$replacement).guideField("Replace with",empty:replacement.isEmpty).focused($typing)
                     Button("Replace all") {
@@ -38,10 +42,12 @@ struct PDFTextEditor: View {
                     if let previous {
                         Button("Undo replacement") { text = previous; self.previous = nil; message = "" }
                     }
-                }.id("Find and replace on this page")
+                }.padding().compassCard().id("Find and replace on this page")
                 if !message.isEmpty { Text(message) }
-                Button("Review replacement") { render() }
-            }
+                Button("Review replacement") { render() }.compassAction()
+            }.padding()
+            }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+            .modifier(WorkspaceJourney(key:"PDFTextEditor",stops:["Rebuild as a text page","Find and replace on this page"]))
             .pageIdentity("PDFTextEditor").navigationTitle("Edit page text")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

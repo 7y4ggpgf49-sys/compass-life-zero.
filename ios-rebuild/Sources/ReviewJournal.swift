@@ -123,15 +123,30 @@ struct FollowUpEditor: View {
     @State private var error = ""
     init(seed:String) { _title = State(initialValue:seed) }
     var body: some View {
-        CompassForm {
+        ScrollView {
+            VStack(alignment:.leading,spacing:16) {
+            Label("Next action",systemImage:"arrow.turn.down.right").font(.headline)
             TextField("Specific next action",text:$title,axis:.vertical)
+                .font(.title2).padding().compassCard()
+            Text("\(title.count) of 240 characters").font(.caption)
+            HStack {
+                ForEach([1,3,7],id:\.self) { days in
+                    Button("+\(days) d") {
+                        due = Calendar.current.date(byAdding:.day,value:days,to:Date()) ?? due
+                    }.accessibilityLabel("In \(days) days")
+                }
+            }.buttonStyle(.bordered)
             DatePicker("Due",selection:$due)
+            Text(due,style:.relative).foregroundStyle(.secondary)
             Button("Save task") {
                 db.insert(CompassTask(title:title,dueDate:due))
                 do { try db.save(); dismiss() }
                 catch { db.rollback(); self.error = error.localizedDescription }
             }.disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || title.count > 240)
+            .compassAction()
             Text(error)
-        }.pageIdentity("FollowUpEditor").navigationTitle("Follow-up")
+            }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+        .pageIdentity("FollowUpEditor").navigationTitle("Follow-up")
     }
 }

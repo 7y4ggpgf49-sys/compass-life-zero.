@@ -18,6 +18,7 @@ struct RememberedAccess:View {
                 NavigationLink("Apple permissions and diagnostics") { PermissionDesk() }
             }
             Section("Sign-ins") {
+                NavigationLink("Live account checks") { LiveAccess() }
                 NavigationLink {
                     CloudDesk()
                 } label: {

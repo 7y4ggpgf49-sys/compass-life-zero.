@@ -40,8 +40,12 @@ struct MonitorRuleEditor: View {
 
     var body: some View {
         NavigationStack {
-            CompassForm {
-                Section(title) {
+            ScrollView {
+                VStack(alignment:.leading,spacing:16) {
+                Label("When results arrive",systemImage:"antenna.radiowaves.left.and.right").font(.headline)
+                VStack(alignment:.leading,spacing:14) {
+                    Text(title).font(.title2.bold())
+                    Text(status + " · " + due).font(.footnote)
                     Picker("Flag results",selection:$rule.mode) {
                         ForEach(MonitorRule.modes,id:\.self) { mode in Text(MonitorRule.label(mode)).tag(mode) }
                     }
@@ -52,13 +56,15 @@ struct MonitorRuleEditor: View {
                     Toggle("Pause recurring job after a match",isOn:$rule.pauseOnMatch)
                     Stepper(rule.remaining == 0 ? "No run cap" : "Stop after \(rule.remaining) successes",value:$rule.remaining,in:0...90)
                 }
+                Label(rule.description,systemImage:"arrow.triangle.branch")
+                    .padding().compassCard().fridayLens()
                 Text("The server still performs scheduled lookups. Matching controls the review queue and existing agent push notifications. Change rules need a previous successful result. An absent URL does not establish that a page was deleted.")
-                Button("Review rule") { confirm = true }
+                Button("Review rule") { confirm = true }.compassAction()
                     .disabled(rule.usesPhrase && !(2...80).contains(rule.phrase.trimmingCharacters(in:.whitespacesAndNewlines).count))
                 if busy { ProgressView() }
                 if !message.isEmpty { Text(message) }
-            }
-            .disabled(busy)
+            }.padding()
+            }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
             .pageIdentity("MonitorRuleEditor").navigationTitle("Monitor rule")
             .toolbar { Button("Cancel") { dismiss() }.disabled(busy) }
             .interactiveDismissDisabled(busy)

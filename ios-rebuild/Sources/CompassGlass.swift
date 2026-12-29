@@ -74,11 +74,31 @@ extension View {
         .modifier(WorkspaceJourney(key:key,stops:stops))
 }
 
+private final class GlassTrack:UISlider {
+    // The native thumb keeps its accessibility and drag behavior. Allow a
+    // single tap anywhere on the track without claiming scrolling gestures.
+    @objc func jump(_ tap:UITapGestureRecognizer) {
+        guard isEnabled,tap.state == .ended else { return }
+        let track = trackRect(forBounds:bounds)
+        let start = thumbRect(forBounds:bounds,trackRect:track,value:minimumValue).midX
+        let end = thumbRect(forBounds:bounds,trackRect:track,value:maximumValue).midX
+        guard start != end else { return }
+        let fraction = min(1,max(0,(tap.location(in:self).x-start)/(end-start)))
+        value = Float((fraction*20).rounded()/20)
+        sendActions(for:.valueChanged)
+    }
+    override func accessibilityIncrement() { value += 0.05; sendActions(for:.valueChanged) }
+    override func accessibilityDecrement() { value -= 0.05; sendActions(for:.valueChanged) }
+}
+
 private struct TransparencySlider: UIViewRepresentable {
     @Binding var clarity: Double
 
     func makeUIView(context:Context) -> UISlider {
-        let slider = UISlider()
+        let slider = GlassTrack()
+        let tap = UITapGestureRecognizer(target:slider,action:#selector(GlassTrack.jump(_:)))
+        tap.cancelsTouchesInView = false
+        slider.addGestureRecognizer(tap)
         slider.accessibilityIdentifier = "glass.transparency"
         slider.accessibilityLabel = "Glass transparency"
         slider.addAction(UIAction { [weak slider, binding = $clarity] _ in
@@ -101,13 +121,16 @@ struct GlassPreferences: View {
     @Environment(\.colorSchemeContrast) private var contrast
     var body: some View {
         Section("Appearance") {
-            Label("Glass transparency",systemImage:"square.on.square")
+            HStack {
+                Label("Glass transparency",systemImage:"square.on.square")
+                Spacer()
+                Text(clarity.formatted(.percent)).monospacedDigit().accessibilityIdentifier("glass.percent")
+            }
                 .padding(14).frame(maxWidth:.infinity).compassCard(16,refract:true).fridayLens()
             TransparencySlider(clarity:$clarity)
                 .frame(minHeight:44)
-                .disabled(opaque || contrast == .increased)
             if opaque || contrast == .increased {
-                Text("Accessibility settings keep surfaces opaque.").font(.footnote)
+                Text("Your preference is saved. Accessibility settings keep surfaces opaque while enabled.").font(.footnote)
             }
         }
     }

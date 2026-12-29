@@ -160,6 +160,7 @@ private actor PhotoRenderer {
 }
 
 private struct PhotoAdjustments: View {
+    @State private var panel = 0
     @State private var cameraOpen = false
     @State private var item: PhotosPickerItem?
     @State private var renderer = PhotoRenderer()
@@ -172,8 +173,9 @@ private struct PhotoAdjustments: View {
     @State private var status = ""
 
     var body: some View {
-        CompassForm {
-            Section {
+        ScrollView {
+            VStack(alignment:.leading,spacing:12) {
+            VStack(alignment:.leading,spacing:10) {
                 Button(preview == nil ? "Take a photo" : "Capture replacement photo") {
                     Task {
                         guard UIImagePickerController.isSourceTypeAvailable(.camera) else { status = "Camera unavailable."; return }
@@ -190,7 +192,8 @@ private struct PhotoAdjustments: View {
                 }
                 if busy { ProgressView() }
                 if !status.isEmpty { Text(status).font(.caption) }
-            } footer: {
+            }
+            Group {
                 Text("Choose a photo up to 40 MB. JPEG copies are limited to 4096 pixels per side. Original metadata is omitted. Check for sensitive details visible in the image.")
             }
             if preview != nil {
@@ -199,12 +202,19 @@ private struct PhotoAdjustments: View {
                         ForEach(exposure, id: \.self) { Text($0) }
                     }
                 }
-                Section("Adjust") {
+                Picker("Editing tools",selection:$panel) {
+                    Text("Light").tag(0)
+                    Text("Shape").tag(1)
+                    Text("Export").tag(2)
+                }.pickerStyle(.segmented)
+                VStack(alignment:.leading,spacing:12) {
+                    if panel == 0 {
                     control("Brightness", $recipe.brightness, -0.4...0.4)
                     control("Contrast", $recipe.contrast, 0.5...1.5)
                     control("Saturation", $recipe.saturation, 0...2)
                     control("Luminance sharpness", $recipe.sharpness, 0...2)
                     control("Vignette", $recipe.shading, 0...1)
+                    } else if panel == 1 {
                     Picker("Center crop", selection: $recipe.ratio) {
                         Text("Original").tag("Original")
                         Text("Square · 1:1").tag("Square")
@@ -213,9 +223,10 @@ private struct PhotoAdjustments: View {
                     }
                     Toggle("Mirror horizontally", isOn: $recipe.mirrored)
                     Button("Rotate clockwise") { recipe.turns = (recipe.turns + 1) % 4 }
-                    Button("Reset edits") { recipe = PhotoRecipe() }
+                    }
+                    if panel != 2 { Button("Reset edits") { recipe = PhotoRecipe() } }
                 }.disabled(busy)
-                Section("Export settings") {
+                if panel == 2 { VStack(alignment:.leading,spacing:12) {
                     Picker("Maximum edge before crop", selection: $recipe.maxSide) {
                         ForEach([640, 1280, 2048, 4096], id: \.self) { Text("\($0) px").tag($0) }
                     }
@@ -227,9 +238,10 @@ private struct PhotoAdjustments: View {
                     } else {
                         Button("Prepare JPEG copy") { Task { await render(full: true) } }.disabled(busy)
                     }
-                }.disabled(busy)
+                }.disabled(busy) }
             }
-        }
+            }.padding()
+        }.background { CompassSky() }
         .pageIdentity("PhotoAdjustments").navigationTitle("Photo editor")
         .fullScreenCover(isPresented: $cameraOpen) {
             FieldCamera { image in

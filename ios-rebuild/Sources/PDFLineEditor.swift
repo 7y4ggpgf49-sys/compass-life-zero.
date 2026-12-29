@@ -173,11 +173,13 @@ struct PDFLineEditor: View {
 
     var body: some View {
         NavigationStack {
-            CompassForm {
-                Section("Replace selected text") {
-                    Text(edit.text).font(.footnote)
+            ScrollView {
+                VStack(alignment:.leading,spacing:16) {
+                Label("Original selection",systemImage:"selection.pin.in.out").font(.headline)
+                VStack(alignment:.leading,spacing:12) {
+                    Text(edit.text).font(.footnote).textSelection(.enabled).padding().compassCard()
                     Text("Keep \(edit.areas.count) line(s). Each line fits its original position.").font(.caption)
-                    TextEditor(text:$replacement).frame(minHeight:100).focused($typing).accessibilityLabel("Replacement text")
+                    TextEditor(text:$replacement).foregroundStyle(ink).scrollContentBackground(.hidden).background(background).frame(minHeight:100).focused($typing).accessibilityLabel("Replacement text")
                     Picker("Alignment",selection:$align) {
                         Text("Left").tag(NSTextAlignment.left)
                         Text("Center").tag(NSTextAlignment.center)
@@ -197,7 +199,8 @@ struct PDFLineEditor: View {
                     if !error.isEmpty { Text(error) }
                 }
                 if let candidate {
-                    Section("Review the edited page") {
+                    VStack(alignment:.leading,spacing:12) {
+                        Label("Review the edited page",systemImage:"doc.text.magnifyingglass").font(.headline)
                         ScrollView([.horizontal,.vertical]) {
                             Image(uiImage:candidate.thumbnail(of:CGSize(width:1400,height:1800),for:.mediaBox))
                                 .resizable().scaledToFit().frame(width:660)
@@ -209,7 +212,8 @@ struct PDFLineEditor: View {
                         }
                     }
                 }
-            }
+            }.padding()
+            }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
             .pageIdentity("PDFLineEditor").navigationTitle("Replace in place")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

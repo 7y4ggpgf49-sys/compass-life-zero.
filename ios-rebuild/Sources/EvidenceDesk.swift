@@ -33,15 +33,18 @@ struct EvidenceEditor: View {
     @State private var error = ""
 
     var body: some View {
-        CompassForm("EvidenceEditor",["Check the original", "Evidence note"]) {
-            Section("Check the original") {
-                Text(verbatim: source.title).fridayLens()
+        ScrollView {
+            VStack(alignment:.leading,spacing:16) {
+            Label("Check the original",systemImage:"link").font(.caption.bold())
+            VStack(alignment:.leading,spacing:10) {
+                Text(verbatim: source.title).font(.headline).fridayLens()
                 Link(destination: source.url) { Text(verbatim: source.id) }
                 Text("Record your own assessment. A search result alone does not verify a claim.").font(.caption)
-            }.id("Check the original")
-            Section("Evidence note") {
+            }.padding().compassCard().id("Check the original")
+            VStack(alignment:.leading,spacing:12) {
+                Label("Evidence note",systemImage:"quote.opening").font(.headline)
                 TextField("Claim to investigate", text: $claim, axis: .vertical)
-                TextField("Relevant passage, location and caveats", text: $excerpt, axis: .vertical)
+                TextField("Relevant passage, location and caveats", text: $excerpt, axis: .vertical).lineLimit(4...10).padding().compassCard()
                 Picker("Relationship", selection: $stance) {
                     ForEach(["Context", "Supports", "Contradicts", "Unclear"], id: \.self) { Text($0) }
                 }
@@ -50,10 +53,13 @@ struct EvidenceEditor: View {
                 }
                 Toggle("Add to revisit queue", isOn: $revisit)
                 if revisit { DatePicker("Revisit", selection: $due, in: Date.now...) }
-                Button("Save in local evidence notebook") { save() }
+                Button("Save in local evidence notebook") { save() }.compassAction()
                 if !error.isEmpty { Text(error) }
             }.id("Evidence note")
-        }.pageIdentity("EvidenceEditor").navigationTitle("Review source")
+        }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+        .modifier(WorkspaceJourney(key:"EvidenceEditor",stops:["Check the original","Evidence note"]))
+        .pageIdentity("EvidenceEditor").navigationTitle("Review source")
         .onAppear { if claim.isEmpty { claim = suggestedClaim } }
     }
 

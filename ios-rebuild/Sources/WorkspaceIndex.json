@@ -320,12 +320,12 @@
    "Sign out",
    "Revoke other cloud sessions",
    "Lock and forget this session",
+   "Verify cloud identity now",
    "Run diagnostics",
    "Confirm",
    "Compass Cloud account",
    "Retry saved sign-in",
-   "Email",
-   "Password"
+   "Email"
   ],
   "fields": [
    "Email",
@@ -637,7 +637,8 @@
   "title": "Photo review",
   "route": null,
   "controls": [
-   "Choose photo",
+   "Visual question",
+   "Reduced image for review",
    "Question",
    "Review and send",
    "Cancel request",
@@ -645,7 +646,6 @@
    "Send once"
   ],
   "fields": [
-   "Choose photo",
    "Question"
   ]
  },
@@ -824,7 +824,6 @@
    "Departure",
    "Include photography kit",
    "Extra items, one per line",
-   "Packing list",
    "Save checklist in Projects",
    "Projects"
   ],
@@ -838,8 +837,10 @@
   "title": "Arrival calculator",
   "route": null,
   "controls": [
+   "Departure",
    "Origin",
    "Departure at origin",
+   "Reverse route",
    "Destination",
    "Destination local arrival"
   ],
@@ -1405,9 +1406,14 @@
   ]
  },
  "FridaySimulatorCheck": {
-  "title": "Friday Simulator Check",
+  "title": "Editor checks",
   "route": null,
-  "controls": [],
+  "controls": [
+   "Travel checklist",
+   "Time zones",
+   "Check-in",
+   "Connection checks"
+  ],
   "fields": []
  },
  "GravityCalibration": {
@@ -1441,6 +1447,7 @@
   "title": "Goal details",
   "route": null,
   "controls": [
+   "Measurement",
    "Details",
    "Target units",
    "Completed units",
@@ -1508,11 +1515,14 @@
   "title": "Google Consent View",
   "route": null,
   "controls": [
-   "Private server",
+   "Connection steps",
+   "1 · Private server",
    "Check connection",
+   "2 · Google access",
    "Remove server link",
    "Continue to Google for ",
    "Review Google response",
+   "3 · Review ",
    "Link reviewed account",
    "Cancel sign-in",
    "Remove link"
@@ -1544,12 +1554,12 @@
   "title": "Google event",
   "route": null,
   "controls": [
+   "Google Calendar",
    "Event title",
    "All day",
    "Starts",
    "Check Apple calendars too",
    "Review event",
-   "Choose an alternative, then review again",
    "Publish event",
    "Cancel"
   ],
@@ -1562,6 +1572,7 @@
   "title": "Linked Gmail",
   "route": null,
   "controls": [
+   "New Gmail draft",
    "One recipient",
    "Choose email address",
    "Subject",
@@ -1927,8 +1938,9 @@
   "title": "Life Edit",
   "route": null,
   "controls": [
-   "Status",
+   "No source linked",
    "Details",
+   "Focus on unfinished details",
    "Source • https://",
    "Delete record",
    "Done",
@@ -1937,15 +1949,27 @@
    "Delete",
    "Notes & source material",
    "Notes or pasted text",
-   "Choose replacement",
-   "Append extracted text"
+   "Choose replacement"
   ],
   "fields": [
-   "Status",
    "Source • https://",
    "Notes or pasted text",
    "Draft"
   ]
+ },
+ "LiveAccess": {
+  "title": "Live checks",
+  "route": null,
+  "controls": [
+   "Include a live Plaid account read",
+   "Cancel checks",
+   "Check connections",
+   "Manage server credentials",
+   "Manage Google connections",
+   "Manage bank links",
+   "Verify Compass Cloud sign-in"
+  ],
+  "fields": []
  },
  "LocalRecovery": {
   "title": "Offline recovery",
@@ -2034,17 +2058,17 @@
   "route": null,
   "controls": [
    "Edited photo preview",
-   "Adjust",
+   "Editing tools",
    "Center crop",
    "Mirror horizontally",
    "Rotate clockwise",
    "Reset edits",
-   "Export settings",
    "Maximum edge before crop",
    "Save JPEG to Files",
    "Prepare JPEG copy"
   ],
   "fields": [
+   "Editing tools",
    "Center crop",
    "Maximum edge before crop"
   ]
@@ -2197,6 +2221,7 @@
   "title": "Monitor rule",
   "route": null,
   "controls": [
+   "When results arrive",
    "Flag results",
    "Public phrase only",
    "Pause recurring job after a match",
@@ -2590,7 +2615,7 @@
   "title": "Replace in place",
   "route": null,
   "controls": [
-   "Replace selected text",
+   "Original selection",
    "Replacement text",
    "Alignment",
    "Match available source font",
@@ -2643,9 +2668,8 @@
   "title": "Edit page text",
   "route": null,
   "controls": [
-   "Rebuild as a text page",
    "Page contents",
-   "Find and replace on this page",
+   "Find and replace",
    "Find exact text",
    "Replace with",
    "Replace all",
@@ -2654,7 +2678,8 @@
    "Cancel",
    "Done",
    "Preview of rebuilt page",
-   "Replace original page in copy"
+   "Replace original page in copy",
+   "Keep editing"
   ],
   "fields": [
    "Find exact text",
@@ -2944,6 +2969,7 @@
    "This iPhone",
    "Apple permissions and diagnostics",
    "Sign-ins",
+   "Live account checks",
    "Google Calendar access",
    "Gmail access",
    "Bank access and cached records",
@@ -2991,11 +3017,9 @@
   "title": "Mission tasks",
   "route": null,
   "controls": [
-   "Check before saving",
    "Save linked tasks in Planner",
    "Edit proposal",
    "Choose report lines",
-   "Linked tasks",
    "Task titles",
    "Preview schedule"
   ],
@@ -3068,6 +3092,7 @@
   "title": "Follow-up",
   "route": null,
   "controls": [
+   "Next action",
    "Specific next action",
    "Due",
    "Save task"

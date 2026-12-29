@@ -97,7 +97,17 @@ private struct GoalEditor: View {
 
     var body: some View {
         CompassForm("GoalEditor",["Checkpoint preview", "Linked tasks"]) {
-            Section(goal.title) {
+            Section {
+                VStack(alignment:.leading,spacing:12) {
+                    Text(goal.title).font(.title2.bold())
+                    if let total = Double(target),let progress = Double(achieved),total > 0,progress >= 0,total.isFinite,progress.isFinite {
+                        ProgressView(value:min(total,progress),total:total)
+                        Text("\(achieved) of \(target) \(unit)").monospacedDigit()
+                    }
+                    Label(deadline.formatted(date:.abbreviated,time:.shortened),systemImage:"flag.checkered")
+                }.padding().compassCard().fridayLens(.deadline)
+            }
+            Section("Measurement") {
                 TextField("Details", text: $detail, axis: .vertical)
                 TextField("Target units", text: $target).guideField("Target units",empty:target.isEmpty).keyboardType(.numberPad)
                 TextField("Completed units", text: $achieved).guideField("Completed units",empty:achieved.isEmpty).keyboardType(.numberPad)

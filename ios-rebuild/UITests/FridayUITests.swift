@@ -9,7 +9,12 @@ final class FridayUITests:XCTestCase {
         app.launch()
         let orb = app.descendants(matching:.any).matching(identifier:"friday.orb").firstMatch
         XCTAssertTrue(orb.waitForExistence(timeout:20))
-        XCTAssertTrue(orb.wait(for:\.isHittable,toEqual:true,timeout:8))
+        let laidOut = XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
+            let frame = orb.frame
+            return frame.width >= 30 && frame.height >= 30 && app.frame.contains(frame)
+        },object:orb)
+        XCTAssertEqual(XCTWaiter.wait(for:[laidOut],timeout:25),.completed)
+        XCTAssertTrue(orb.wait(for:\.isHittable,toEqual:true,timeout:15))
         XCTAssertGreaterThanOrEqual(orb.frame.width,30)
         XCTAssertLessThanOrEqual(orb.frame.width,80)
         XCTAssertLessThanOrEqual(orb.frame.height,80)
@@ -163,6 +168,33 @@ final class FridayUITests:XCTestCase {
         XCTAssertTrue(app.buttons["friday.bubble.reply"].isHittable)
     }
 
+    @MainActor func testNestedEditorsWithFriday() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-FridayEditors","-singularity.roam","NO","-singularity.y","0.8"]
+        app.launch()
+        for (route,screen) in [("Travel checklist","Packing list"),("Time zones","Arrival calculator"),("Check-in","Daily check-in"),("Connection checks","Live checks")] {
+            let link = app.buttons[route]
+            XCTAssertTrue(link.waitForExistence(timeout:20))
+            link.tap()
+            let bar = app.navigationBars[screen]
+            XCTAssertTrue(bar.waitForExistence(timeout:20))
+            if route == "Travel checklist" {
+                let item = app.buttons["pack.ID and travel documents"]
+                XCTAssertTrue(item.waitForExistence(timeout:12))
+                let initial = item.value as? String
+                item.tap()
+                XCTAssertNotEqual(item.value as? String,initial)
+                item.tap()
+                XCTAssertEqual(item.value as? String,initial)
+            }
+            if route == "Connection checks" {
+                XCTAssertFalse(app.buttons["Check connections"].isEnabled)
+            }
+            bar.buttons.firstMatch.tap()
+        }
+    }
+
     @MainActor func testGlassControlsRemainInteractive() {
         let app = XCUIApplication()
         app.launchArguments = ["-FridayCheck","-FridayTouch"]
@@ -173,10 +205,21 @@ final class FridayUITests:XCTestCase {
         let slider = app.sliders["glass.transparency"]
         XCTAssertTrue(slider.waitForExistence(timeout:12))
         if !slider.isHittable { app.swipeUp() }
-        slider.adjust(toNormalizedSliderPosition:0.25)
-        let value = slider.value as? String
-        slider.adjust(toNormalizedSliderPosition:0.8)
-        XCTAssertNotEqual(slider.value as? String,value)
+        XCTAssertTrue(slider.wait(for:\.isHittable,toEqual:true,timeout:15))
+        let percent = app.staticTexts["glass.percent"]
+        XCTAssertTrue(percent.waitForExistence(timeout:10))
+        slider.coordinate(withNormalizedOffset:CGVector(dx:0.25,dy:0.5)).tap()
+        let first = percent.label
+        slider.coordinate(withNormalizedOffset:CGVector(dx:0.8,dy:0.5)).tap()
+        let second = percent.label
+        XCTAssertNotEqual(first,second)
+        XCTAssertEqual(slider.value as? String,second)
+        slider.adjust(toNormalizedSliderPosition:0.35)
+        XCTAssertNotEqual(percent.label,second)
+        let saved = percent.label
+        app.tabBars.buttons["Home"].tap()
+        settings.tap()
+        XCTAssertTrue(percent.wait(for:\.label,toEqual:saved,timeout:12))
         app.tabBars.buttons["Home"].tap()
         XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
     }

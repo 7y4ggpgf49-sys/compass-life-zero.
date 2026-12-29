@@ -438,11 +438,14 @@ struct MissionTaskBuilder: View {
     }
 
     var body: some View {
-        CompassForm {
+        ScrollView {
+            VStack(alignment:.leading,spacing:16) {
+            Label(receipt.isEmpty ? (plan == nil ? "Build a sequence" : "Review sequence") : "Saved",systemImage:"point.3.connected.trianglepath.dotted").font(.headline)
             if !receipt.isEmpty {
                 Label(receipt, systemImage: "checkmark.circle")
             } else if let plan {
-                Section("Check before saving") {
+                Group {
+                    Text("Check before saving").font(.title2.bold())
                     Text(verbatim: plan.preview)
                     Button("Save linked tasks in Planner") {
                         do { receipt = try plan.apply(ModelContext(db.container)); failure = "" }
@@ -452,7 +455,8 @@ struct MissionTaskBuilder: View {
                     if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
                 }
             } else {
-                Section("Choose report lines") {
+                Group {
+                    Label("Choose report lines",systemImage:"text.badge.checkmark").font(.headline)
                     Text("Tap a line to copy it as plain text. Edit your list below, one task per line. No AI or external actions.").font(.caption)
                     ForEach(reports.indices, id: \.self) { index in
                         DisclosureGroup("Report \(index + 1)") {
@@ -466,8 +470,9 @@ struct MissionTaskBuilder: View {
                         }
                     }
                 }
-                Section("Linked tasks") {
-                    TextEditor(text: $titles).frame(minHeight: 140).accessibilityLabel("Task titles")
+                Group {
+                    ProgressView(value:Double(min(20,selected.count)),total:20) { Text("\(selected.count) of 20 tasks") }
+                    TextEditor(text: $titles).scrollContentBackground(.hidden).padding().compassCard().frame(minHeight: 140).accessibilityLabel("Task titles")
                     Text("Enter 2–20 distinct titles, up to 100 characters each, without links. Tasks depend on the one above.").font(.caption)
                     Stepper("\(minutes) minutes per task", value: $minutes, in: 5...240, step: 5)
                     Button("Preview schedule") {
@@ -476,7 +481,8 @@ struct MissionTaskBuilder: View {
                     }.disabled(FridayPlanning.validatedChain(selected).isEmpty)
                 }
             }
-        }
+        }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
         .pageIdentity("MissionTaskBuilder").navigationTitle("Mission tasks")
         .scrollDismissesKeyboard(.interactively)
     }

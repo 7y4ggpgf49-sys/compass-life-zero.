@@ -251,26 +251,68 @@ private struct LifeEdit: View {
     @State private var calendar = EKEventStore()
     @State private var selection: CalendarEditor.Selection?
     @FocusState private var numericField:String?
+    @FocusState private var detailField:String?
+    @AppStorage("life.showIncomplete") private var incomplete = false
+    @State private var editingFields = Set<String>()
+    private var missing:[String] { spec.details.filter { entry[$0].trimmingCharacters(in:.whitespacesAndNewlines).isEmpty } }
+    private var highlights:some View {
+        VStack(alignment:.leading,spacing:10) {
+            Label(spec.label,systemImage:area.icon).font(.title2.bold()).fridayLens()
+            switch area {
+            case .people:
+                Label(entry.scheduled.formatted(date:.long,time:.omitted),systemImage:"person.crop.circle")
+            case .travel:
+                Label(entry.scheduled.formatted(),systemImage:"mappin.and.ellipse").fridayLens(.deadline)
+            case .work:
+                Label(spec.date + " · " + entry.date.formatted(),systemImage:"calendar.badge.clock")
+            case .sources:
+                if let url = entry.sourceURL { Link(url.host ?? url.absoluteString,destination:url) }
+                else { Label("No source linked",systemImage:"link.badge.plus") }
+            case .files:
+                Label(entry.group.isEmpty ? "Unfiled" : entry.group,systemImage:"folder")
+            case .photo,.home:
+                if let measure = entry.measure { Text(measure).font(.title3.monospacedDigit()) }
+                else { Text(spec.date + " · " + entry.date.formatted()) }
+            }
+            ScrollView(.horizontal,showsIndicators:false) {
+                HStack {
+                    ForEach(spec.states,id:\.self) { state in
+                        Button {
+                            entry.state = state
+                        } label: {
+                            Label(state,systemImage:entry.state == state ? "checkmark.circle.fill" : "circle")
+                        }.buttonStyle(.bordered).accessibilityAddTraits(entry.state == state ? .isSelected : [])
+                    }
+                }
+            }
+            if !spec.details.isEmpty {
+                ProgressView(value:Double(spec.details.count-missing.count),total:Double(spec.details.count)) {
+                    Text("\(spec.details.count-missing.count) of \(spec.details.count) details filled").font(.caption)
+                }
+            }
+        }.padding().compassCard(20,refract:true)
+    }
     private var spec:LifeKind.Form { entry.kind.form }
     private func field(_ key:String) -> Binding<String> {
         Binding(get:{ entry[key] },set:{ entry[key] = $0 })
     }
     var body: some View {
         CompassForm {
+            highlights.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             Section {
                 TextField(entry.kind == .person ? "Name" : "Title",text:$entry.title)
                 TextField(area.grouping,text:$entry.group)
-                Picker("Status",selection:$entry.state) {
-                    ForEach(spec.states,id:\.self) { Text($0).tag($0) }
-                }
+
                 DatePicker(spec.date,selection:$entry.date,displayedComponents:entry.kind == .person ? [.date] : [.date,.hourAndMinute])
                 if entry.kind == .person { Text("Next birthday • " + entry.scheduled.formatted()) }
             }
             Section("Details") {
-                ForEach(spec.details,id:\.self) { key in
+                Toggle("Focus on unfinished details",isOn:$incomplete)
+                    .onChange(of:incomplete,initial:true) { _,active in editingFields = active ? Set(missing) : [] }
+                ForEach(spec.details.filter { !incomplete || editingFields.contains($0) || missing.contains($0) },id:\.self) { key in
                     VStack(alignment:.leading) {
                         Text(key).font(.caption).foregroundStyle(.secondary)
-                        TextField(key,text:field(key),axis:.vertical).lineLimit(1...8)
+                        TextField(key,text:field(key),axis:.vertical).lineLimit(1...8).focused($detailField,equals:key).guideField(key,empty:entry[key].isEmpty)
                     }
                 }
                 if entry.kind == .job || entry.kind == .training { Text("Separate skills or topics with commas or new lines.").font(.caption) }

@@ -1,4 +1,8 @@
-# Compass native 1.6 · Build 35
+# Compass native 1.6 · Build 36
+
+## Build 36
+
+In Settings, open Privacy → Remembered access and drafts → Live account checks. Check connections reads the configured server, Groq model catalog where supported and Google authorizations. Plaid reads are optional and may incur fees. A configured credit provider does not establish live access. In Compass Cloud use Verify cloud identity now after signing in. No passwords or tokens belong in screenshots.
 
 ## Build 35
 

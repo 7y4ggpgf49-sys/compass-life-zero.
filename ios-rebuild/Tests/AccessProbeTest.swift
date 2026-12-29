@@ -1,0 +1,20 @@
+import Foundation
+@main enum AccessProbeTest {
+    static func main() {
+        func verified(_ result:AccessProbe.Outcome) -> Bool {
+            if case .verified = result { return true }
+            return false
+        }
+        for mode in ["sandbox","production","unknown"] {
+            for links in 0...1 {
+                for accounts:Int? in [nil,0,2] {
+                    let outcome = AccessProbe.bankResult(mode:mode,links:links,accounts:accounts)
+                    precondition(verified(outcome) == (mode == "production" && links > 0 && accounts == 2))
+                }
+            }
+        }
+        for code in [401,403,429,500,503,-1001] { precondition(!verified(AccessProbe.error(code))) }
+        precondition(!verified(AccessProbe.authorization(false)) && verified(AccessProbe.authorization(true)))
+        print("Account verification state and failure handling passed")
+    }
+}

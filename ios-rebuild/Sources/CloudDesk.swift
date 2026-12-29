@@ -267,6 +267,12 @@ private final class CloudAccount: ObservableObject {
             return "Signed out."
         } catch { return "Signed out locally. Server revocation could not be confirmed." }
     }
+    func verifyIdentity() async throws -> String {
+        let data = try await request("/auth/v1/user")
+        let profile = try JSONDecoder().decode(Login.User.self,from:data)
+        guard user == profile.id else { try expire() }
+        return "Account verified by Compass Cloud at " + Date.now.formatted()
+    }
     func review() async throws -> String {
         let data = try await request(table + "?select=slot,revision&order=slot.asc")
         slots = try JSONDecoder().decode([Slot].self,from:data)
@@ -382,6 +388,7 @@ struct CloudDesk: View {
                         action = "Revoke other cloud sessions? This phone stays signed in. Other access tokens may work until expiry."
                     }
                     Button("Lock and forget this session") { lock(); cloud.changePersistence(false) }
+                    Button("Verify cloud identity now") { cloud.run { try await cloud.verifyIdentity() } }
                     Button("Run diagnostics") {
                         preview = nil; cloud.checked = ""; cloud.automatic = false
                         cloud.run {
