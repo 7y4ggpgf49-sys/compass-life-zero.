@@ -493,7 +493,10 @@ struct PDFMarkupDesk: View {
 
     private func save() {
         guard note.isEmpty else { status = "Add or clear the pending note before export."; return }
-        if edits.isEmpty, let data = originalBytes, viewer.document?.allowsFormFieldEntry == false {
+        if edits.isEmpty, let data = originalBytes, let doc = viewer.document,
+           !(0..<doc.pageCount).contains(where:{ index in
+               doc.page(at:index)?.annotations.contains(where:{ $0.type == PDFAnnotationSubtype.widget.rawValue }) == true
+           }) {
             output = MediaCopy(data)
             exporting = true
             return

@@ -91,7 +91,7 @@ struct WorkspaceEntry: Identifiable {
         result.append(Self(id:67,title:"Focus sessions",icon:"timer",group:"Planning",terms:"productivity stopwatch"))
         return result
     }
-    @ViewBuilder var screen: some View {
+    @MainActor @ViewBuilder var screen: some View {
         switch id {
         case 1: LifeModules()
         case 2: WeeklyInsights()

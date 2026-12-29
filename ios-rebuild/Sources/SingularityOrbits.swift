@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// A monotonic local timebase decouples orbital motion from audio samples,
 /// view updates and changes to wall-clock time.

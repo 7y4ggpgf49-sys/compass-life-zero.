@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 enum SingularityMood:String,CaseIterable {
     case curiosity, idle, greeting, listening, thinking, speaking, working, observing, celebrating, warning, sleeping, following

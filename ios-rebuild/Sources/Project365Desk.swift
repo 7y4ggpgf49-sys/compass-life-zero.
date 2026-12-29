@@ -109,6 +109,8 @@ struct Project365Desk:View {
                 Text("Includes all training logged here and in the daily log.").font(.caption)
                 ShareLink("Share year report",item:summary)
                 NavigationLink("Recovery ratings") { WellnessHistory() }
+                NavigationLink("Review Apple Health XML") { HealthXMLImport() }
+                Text("Minutes and effort come from your entries. Avoid logging an activity twice if you imported a daily total.").font(.caption)
             }
         }
         .navigationTitle("Project 365")
@@ -127,6 +129,7 @@ private struct Project365Session:View {
     @Environment(\.dismiss) private var dismiss
     @State private var status = ""
     @State private var restSeconds = 60
+    @State private var confirm = false
     @State private var discard = false
     @State private var finished = false
 
@@ -209,7 +212,10 @@ private struct Project365Session:View {
             }
             Section {
                 TextField("How did you feel?",text:$day.note,axis:.vertical)
-                Button(day.rest ? "Save recovery" : "Finish and save") { save() }
+                Button(day.rest ? "Save recovery" : "Finish and save") { confirm = true }
+                    .confirmationDialog(day.rest ? "Record a recovery day? Workout sets and minutes will not count." : "Confirm \(day.minutes) actual minutes, effort \(day.effort)/10 and \(day.completed) sets?",isPresented:$confirm,titleVisibility:.visible) {
+                        Button("Save day") { save() }
+                    }
                     .disabled(!day.rest && (day.completed == 0 || day.moves.contains { $0.completed > 0 && Vital.clean($0.title).isEmpty }))
                 Button("Discard session",role:.destructive) { discard = true }
             }
@@ -217,6 +223,10 @@ private struct Project365Session:View {
         .navigationTitle("Day \(day.index+1)")
         .scrollDismissesKeyboard(.interactively)
         .toolbar { Button("Save for later") { persist(); if status.isEmpty { dismiss() } } }
+        .onChange(of:day.rest) { _,rest in
+            if rest && day.timerStart != nil { day.toggleTimer(.now) }
+            if !rest { day.minutes = max(1,day.minutes) }
+        }
         .onChange(of:day) { _,_ in persist() }
         .confirmationDialog("Discard unfinished session?",isPresented:$discard,titleVisibility:.visible) {
             Button("Discard",role:.destructive) { close() }
@@ -232,6 +242,7 @@ private struct Project365Session:View {
             }
             var records = [DailyRecord("Project 365 day",day.report,1)]
             if !day.rest {
+                guard day.minutes >= 1 else { status = "Enter your actual minutes."; return }
                 records.append(DailyRecord("Training (min)","Session effort \(day.effort)/10",day.minutes))
                 for move in day.moves where move.minutes == 0 {
                     for _ in 0..<move.completed {

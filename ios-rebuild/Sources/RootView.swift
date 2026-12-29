@@ -624,6 +624,7 @@ private struct SettingsScreen: View {
                     Toggle("Show Living Singularity",isOn:$fridayBar)
                     NavigationLink("Living Singularity settings") { FridayPreferences() }
                     NavigationLink("Start Friday outside Compass") { FridayLaunchSettings() }
+                    NavigationLink("Apple Watch options") { PersonalAppleDesk() }
                     NavigationLink("Friday action permissions") { FridayAutonomyDesk() }
                     NavigationLink("Friday commands and source code") { FridayCodeDesk() }
                     NavigationLink("Focus and alerts") { NativeAlerts() }

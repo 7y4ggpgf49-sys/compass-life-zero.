@@ -182,7 +182,7 @@ jobs:
           xcodegen generate --spec personal.yml
           xcodebuild -quiet -project CompassPersonal.xcodeproj -scheme CompassPersonal \
             -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE_ID" \
-            -derivedDataPath personal-sim CODE_SIGN_IDENTITY="-" build
+            -derivedDataPath personal-sim CODE_SIGN_IDENTITY="-" SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG PERSONAL_BUILD" build
           APP=personal-sim/Build/Products/Debug-iphonesimulator/Compass.app
           test -s "$APP/CompassSources/FridayMotion.swift"
           test ! -d "$APP/Watch"
@@ -193,6 +193,24 @@ jobs:
           test -n "$PID"
           ps -p "$PID" -o command= | grep -F 'Compass.app/Compass'
           xcrun simctl io "$DEVICE_ID" screenshot ../Compass-Personal-Simulator.png
+      - name: Exercise Friday navigation, overlay, display callbacks and local actions
+        run: |
+          set -euo pipefail
+          for renderer in metal canvas; do
+            flags=(-FridayCheck)
+            if [ "$renderer" = canvas ]; then flags+=(-CompassCanvasOnly); fi
+            dir=$(xcrun simctl get_app_container "$DEVICE_ID" com.compasslifezero.personal data)
+            report="$dir/Documents/FridayCheck.txt"
+            xcrun simctl launch --terminate-running-process "$DEVICE_ID" com.compasslifezero.personal "${flags[@]}"
+            for attempt in {1..60}; do
+              if [ -s "$report" ]; then break; fi
+              sleep 1
+            done
+            cat "$report"
+            mv "$report" "Friday-$renderer.txt"
+            xcrun simctl io "$DEVICE_ID" screenshot "Friday-$renderer.png"
+            grep -q '^PASS' "Friday-$renderer.txt"
+          done
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Compass-Rebuilt-Simulator
@@ -200,5 +218,7 @@ jobs:
             Compass-Rebuilt-Simulator.zip
             Compass-Rebuilt-Simulator.png
             Compass-Personal-Simulator.png
+            Friday-*.txt
+            Friday-*.png
           retention-days: 7
           if-no-files-found: error

@@ -403,7 +403,7 @@ struct OfficeDesk: View {
     private func save(csv: Bool) {
         if !csv {
             let unchanged = word ? (layout == openedLayout && rich == openedBlocks) : sheets == openedPages
-            if unchanged, let bytes = word ? openedWord : openedSheet {
+            if unchanged, let bytes = (word ? openedWord : openedSheet) {
                 file = OfficeFile(bytes)
                 type = word ? OfficeFile.docx : OfficeFile.xlsx
                 status = "Saving the original file byte for byte. Original metadata and embedded content are retained."
