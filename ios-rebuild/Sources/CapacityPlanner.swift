@@ -36,7 +36,7 @@ struct CapacityPlanner: View {
         return (changes,queue.count - changes.count)
     }
     var body: some View {
-        Form {
+        CompassForm {
             Text("Spread overdue tasks across the next seven days, counting existing open tasks. Original clock times are kept where possible, even if already past today. Alerts and calendar events stay unchanged.")
             Stepper("Daily capacity • \(capacity)",value:$capacity,in:1...20)
                 .onChange(of:capacity) { _,_ in preview = []; status = "" }
@@ -101,7 +101,7 @@ struct CashWindow: View {
     }
     var body: some View {
         let rows = series
-        List {
+        CompassList {
             Picker("Range",selection:$days) { Text("7 days").tag(7); Text("30 days").tag(30) }.pickerStyle(.segmented)
             Chart(rows) { day in
                 BarMark(x:.value("Date",day.id,unit:.day),y:.value("Income",day.income)).foregroundStyle(.mint)

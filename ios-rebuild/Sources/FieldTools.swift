@@ -43,7 +43,7 @@ struct PackingTool: View {
         return items
     }
     var body: some View {
-        Form {
+        CompassForm {
             TextField("Trip name", text: $destination)
             DatePicker("Departure", selection: $date)
             Toggle("Include photography kit", isOn: $kit)
@@ -79,7 +79,7 @@ struct FlightClock: View {
         }
     }
     var body: some View {
-        Form {
+        CompassForm {
             zonePicker("Origin", $origin)
             DatePicker("Departure at origin", selection: $departure)
                 .environment(\.timeZone, TimeZone(identifier: origin) ?? .current)

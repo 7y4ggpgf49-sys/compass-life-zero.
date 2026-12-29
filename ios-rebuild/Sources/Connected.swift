@@ -25,7 +25,7 @@ struct ResearchDesk: View {
     @State private var busy = false
     private let paths = ["Analysis":"/agents/think","Search":"/research","Papers":"/research/scholarly","News":"/live/news","Weather":"/live/weather","Free AI":"/chat/backup"]
     var body: some View {
-        Form {
+        CompassForm {
             NavigationLink("Document library and research folders") { DocumentIndex() }
             NavigationLink("Monitor public sources") { ResearchMonitor() }
             Section("External lookup • public information only") {
@@ -132,7 +132,7 @@ struct AgentDesk: View {
     @State private var confirm = false
     @State private var request = UUID()
     var body: some View {
-        Form {
+        CompassForm {
             NavigationLink("Manage agents and research schedules") { AutomationControls() }
             Section("Public research") {
                 Picker("Source",selection: $kind) {
@@ -246,7 +246,7 @@ struct MailDesk: View {
         }
     }
     var body: some View {
-        Form {
+        CompassForm {
             NavigationLink("Linked Gmail and Google Calendar") { GoogleDesk() }
             NavigationLink("Contacts, calls, SMS and templates") { MessageDesk() }
             Section("New message") {

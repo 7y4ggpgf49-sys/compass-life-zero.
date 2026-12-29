@@ -1,23 +1,7 @@
 import SwiftUI
 import SwiftData
 
-private let amber = Atlas.gold
-
-private struct NightSky: View {
-    var body: some View {
-        Canvas { context, size in
-            for i in 1...104 {
-                let x = CGFloat((i * 157) % 211) / 211 * size.width
-                let y = CGFloat((i * i + 37 * i) % 223) / 223 * size.height
-                let diameter: CGFloat = i % 17 == 0 ? 2 : 1
-                let dot = Path(ellipseIn: CGRect(x: x, y: y, width: diameter, height: diameter))
-                context.fill(dot, with: .color(amber.opacity(0.18 + Double(i % 5) * 0.1)))
-            }
-        }
-        .background(RadialGradient(colors: [amber.opacity(0.12), .black], center: .center, startRadius: 5, endRadius: 165))
-        .accessibilityHidden(true)
-    }
-}
+private let amber = Atlas.accent
 
 struct ToolOrbit: View {
     @Binding var active: Int?
@@ -52,7 +36,7 @@ struct ToolOrbit: View {
             let xRadius = max(1, min(145, center.x - 40))
             let yRadius = center.y - 37
             ZStack {
-                NightSky()
+                CompassPane(radius:24,refract:true).fridayLens()
                 ForEach([0.68, 1.0, 1.18], id: \.self) { scale in
                     Ellipse().stroke(amber.opacity(scale == 1 ? 0.55 : 0.2), lineWidth: 0.6)
                         .frame(width: xRadius * 2 * CGFloat(scale), height: yRadius * 2 * CGFloat(scale))
@@ -65,9 +49,9 @@ struct ToolOrbit: View {
                         Text("All tools").font(.caption.weight(.medium))
                     }
                     .frame(width: 82, height: 82)
-                    .background(.black, in: Circle())
+                    .background(.thinMaterial, in: Circle())
                     .overlay(Circle().stroke(amber.opacity(0.6)))
-                    .foregroundStyle(active == nil ? amber : .white)
+                    .foregroundStyle(active == nil ? amber : .primary)
                 }.accessibilityAddTraits(active == nil ? .isSelected : []).position(center)
                 ForEach(names.indices, id: \.self) { i in
                     let angle = Double(i) * .pi / 3 - .pi / 2
@@ -75,12 +59,12 @@ struct ToolOrbit: View {
                         VStack(spacing: 3) {
                             Image(systemName: symbols[i]).font(.headline)
                                 .frame(width: 40, height: 40)
-                                .foregroundStyle(active == i ? Color.black : amber)
-                                .background(active == i ? amber : Color.black, in: Circle())
+                                .foregroundStyle(active == i ? Color.white : amber)
+                                .background(active == i ? amber : Atlas.panel, in: Circle())
                                 .overlay(Circle().stroke(amber.opacity(0.6)))
                                 .shadow(color: amber.opacity(active == i ? 0.65 : 0.12), radius: 9)
                             Text(names[i]).font(.caption).lineLimit(1).minimumScaleFactor(0.7)
-                                .foregroundStyle(.white)
+                                .foregroundStyle(.primary)
                         }.frame(width: 76)
                     }
                     .accessibilityAddTraits(active == i ? .isSelected : [])
@@ -119,7 +103,7 @@ struct MemoryMap: View {
                 let locations = points.map { CGPoint(x: $0.x * geo.size.width, y: $0.y * geo.size.height) }
                 let words = nodes.map(keywords)
                 ZStack {
-                    NightSky()
+                    CompassPane(radius:24,refract:true).fridayLens()
                     Canvas { context, _ in
                         for i in nodes.indices {
                             for j in nodes.indices where j < i && !words[i].isDisjoint(with: words[j]) {
@@ -196,7 +180,7 @@ struct MemoryReview: View {
 
     var body: some View {
         let grouped = Dictionary(grouping: memories, by: topic).filter { $0.value.count > 1 }
-        Form {
+        CompassForm {
             Text("Matching titles and preference topics can signal duplicates or conflicting notes. Review their text before combining them.")
             if !warning.isEmpty { Text(warning).foregroundStyle(.red) }
             if replacement != nil {

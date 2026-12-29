@@ -50,7 +50,7 @@ struct MemoryLearning: View {
             let second = policies[b.id.uuidString]?.pinned ?? false
             return first != second ? first : a.updatedAt > b.updatedAt
         }
-        List {
+        CompassList {
             NavigationLink("Learn from saved chats") { ReviewedLearning() }
             Section("On this device") {
                 Picker("Show", selection: $filter) {
@@ -96,7 +96,7 @@ private struct MemoryPolicyEditor: View {
     @State private var error = ""
     var body: some View {
         NavigationStack {
-            Form {
+            CompassForm {
                 Text(note.content).textSelection(.enabled)
                 Picker("Topic", selection: $policy.category) {
                     ForEach(MemoryPolicy.categories, id: \.self) { Text($0) }
@@ -161,7 +161,7 @@ private struct ReviewedLearning: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Review saved conversations") {
                 Text("Compass finds possible preferences in lines marked user. Verify the author and wording. Nothing is learned until you save a note.").font(.caption)
                 TextField("Find a conversation", text: $query)

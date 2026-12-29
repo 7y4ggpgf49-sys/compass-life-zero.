@@ -69,7 +69,7 @@ struct WorkflowRecoveryDesk:View {
     @EnvironmentObject private var watch:CompassWatchBridge
     @Query private var routines:[CompassRoutine]
     var body:some View {
-        List {
+        CompassList {
             NavigationLink("Check storage integrity") { StorageAudit() }
             Section("Automatic recovery") {
                 if !engine.notice.isEmpty {

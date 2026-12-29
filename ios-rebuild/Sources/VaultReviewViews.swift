@@ -123,7 +123,7 @@ struct VaultCheckpoints: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        List {
+        CompassList {
             Section("On this device") {
                 Text("Conflict copies open with the recovery key used at sync time. Restoring creates a separate record with a new ID. Restored daily amounts count toward totals again. Check for an existing copy first. Task dependencies are not duplicated.")
                 SecureField("Previous recovery key (optional)",text:$temporaryKey)

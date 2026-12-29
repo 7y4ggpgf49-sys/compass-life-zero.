@@ -91,7 +91,10 @@ struct WorkspaceEntry: Identifiable {
         result.append(Self(id:67,title:"Focus sessions",icon:"timer",group:"Planning",terms:"productivity stopwatch"))
         return result
     }
-    @MainActor @ViewBuilder var screen: some View {
+    @MainActor var screen: some View {
+        destination.background { CompassSky() }
+    }
+    @MainActor @ViewBuilder private var destination: some View {
         switch id {
         case 1: LifeModules()
         case 2: WeeklyInsights()
@@ -227,8 +230,8 @@ struct WorkspaceGrid: View {
                         Image(systemName:"chevron.right").font(.caption)
                     }
                     if type.isAccessibilitySize { Text(item.title).fixedSize(horizontal:false,vertical:true) }
-                }.multilineTextAlignment(.leading).foregroundStyle(Atlas.gold)
-                    .padding().background(Atlas.panel,in:RoundedRectangle(cornerRadius:14)).fridayLens()
+                }.multilineTextAlignment(.leading).foregroundStyle(Atlas.accent)
+                    .padding().compassCard(14).fridayLens()
             } else {
                 WorkspaceCard(title:item.title,icon:item.icon,index:item.id,pinned:pinned)
             }
@@ -255,8 +258,8 @@ struct WorkspaceGrid: View {
                                 if group == name { Image(systemName:"checkmark").accessibilityHidden(true) }
                                 Text(name)
                             }.padding(.horizontal,14).frame(minHeight:44)
-                                .foregroundStyle(group == name ? Color.black : Color.white)
-                                .background(group == name ? Atlas.gold : Atlas.panel,in:Capsule())
+                                .foregroundStyle(group == name ? Color.white : Color.primary)
+                                .background(group == name ? Atlas.accent : Atlas.panel,in:Capsule())
                         }.buttonStyle(.plain)
                             .accessibilityAddTraits(group == name ? .isSelected : [])
                     }
@@ -276,7 +279,7 @@ struct WorkspaceGrid: View {
     }
     private var editor: some View {
         NavigationStack {
-            List {
+            CompassList {
                 Section("Pinned • drag to reorder") {
                     ForEach(favorites,id:\.self) { id in
                         if let item = catalog.first(where:{ $0.id == id }) { Text(item.title) }
@@ -322,7 +325,7 @@ struct WorkspaceGrid: View {
             #if PERSONAL_BUILD
             Text("HealthKit, Watch and widgets require the full signed build.").font(.footnote).foregroundStyle(.secondary).padding()
             #endif
-        }.scrollDismissesKeyboard(.interactively).background(Color.black).searchable(text:$query,prompt:"Find a workspace or tool")
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }.searchable(text:$query,prompt:"Find a workspace or tool")
             .toolbar { ToolbarItem(placement:.topBarTrailing) { controls } }
             .sheet(isPresented:$customize) { editor }
             .onChange(of:track) { _,enabled in
@@ -342,7 +345,7 @@ private struct RecordFinder: View {
     @State private var memory: CompassMemory?
     private var query: String { term.trimmingCharacters(in:.whitespacesAndNewlines) }
     var body: some View {
-        List {
+        CompassList {
             Section {
                 Toggle("Include completed",isOn:$closed)
                 Toggle("Search memory text",isOn:$showNotes)

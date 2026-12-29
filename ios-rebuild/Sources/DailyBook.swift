@@ -50,7 +50,7 @@ struct DailyBook: View {
         (Double(cents)/100).formatted(.currency(code: "USD"))
     }
     var body: some View {
-        Form {
+        CompassForm {
             NavigationLink("Monthly budget and spending") { MonthlyBudget() }
             NavigationLink("Reconcile transactions from CSV") { LedgerImport() }
             Section("Last seven days • manual entries") {

@@ -112,7 +112,7 @@ struct FridayLaunchSettings:View {
     @AppStorage("compass.friday.repeat") private var handsFree = false
     @AppStorage("compass.friday.review") private var review = false
     var body:some View {
-        Form {
+        CompassForm {
             Section("Start a conversation") {
                 Text("Say “Siri, start Friday in Compass.” Unlock if asked, then wait for the microphone. Allow Speech Recognition and Microphone in Settings the first time.")
                 Toggle("Listen again after each reply",isOn:$handsFree).disabled(review)

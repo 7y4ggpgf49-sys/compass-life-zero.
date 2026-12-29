@@ -21,7 +21,7 @@ struct VitalCoach: View {
     private var enabled:Bool { money || goals || plan || optimize }
     private var options:[Bool] { [money,goals,plan,optimize,notify,background] }
     var body:some View {
-        Form {
+        CompassForm {
             Section("On-device monitoring") {
                 Toggle("Watch expenses, income, bills and savings",isOn:$money)
                 Toggle("Watch goal pace and deadlines",isOn:$goals)
@@ -139,7 +139,7 @@ struct VitalSignals: View {
     @State private var status = ""
     var body:some View {
         let flags = VitalMonitor.flags(rows,now:.now)
-        Form {
+        CompassForm {
             Section("Compare 28 days with the prior 28") {
                 Stepper("Review from " + Vital.usd(minimum),value:$minimum,in:500...100000,step:500)
                 Text("Descriptions group purchases. Flags highlight possible duplicates, rising costs, new large charges and frequent spending. Check whether each is essential. No payment is canceled.").font(.footnote)
@@ -176,7 +176,7 @@ struct VitalPatterns: View {
     }
     var body:some View {
         let moods = groups("Mood (1–10)").mapValues { Double($0.reduce(0) { $0 + $1.amount }) / Double($0.count) }
-        Form {
+        CompassForm {
             Picker("Days",selection:$days) { ForEach([14,28,56,90],id:\.self) { Text(String($0)).tag($0) } }
             Stepper("Sleep threshold · \(hours) h",value:$hours,in:4...12)
             Text("Compares mean daily mood above and below each activity threshold. Requires three logged days per group. Missing logs are excluded. Associations cannot establish cause.").font(.footnote)
@@ -200,7 +200,7 @@ struct VitalPatterns: View {
             if !moods.isEmpty {
                 Chart(moods.keys.sorted(),id:\.self) { day in
                     PointMark(x:.value("Day",day),y:.value("Mean mood",moods[day] ?? 0))
-                        .foregroundStyle(Atlas.gold)
+                        .foregroundStyle(Atlas.accent)
                 }.chartYScale(domain:0...10).frame(height:150)
             }
             Text("Situations recorded at least three times, compared to other tagged check-ins.").font(.caption)

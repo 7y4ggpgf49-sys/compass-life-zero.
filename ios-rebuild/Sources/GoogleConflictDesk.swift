@@ -27,7 +27,7 @@ struct GoogleConflictDesk: View {
     @Environment(\.scenePhase) private var phase
 
     var body:some View {
-        List {
+        CompassList {
             Section("Overlapping events") {
                 Text("Checks busy events over the next 75 days. Move only future timed Google events you organize without guests or recurrence. Shared, locked and all-day events still block time.")
                 Toggle("Include Apple conflicts",isOn:$includeApple)

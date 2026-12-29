@@ -13,7 +13,7 @@ struct ArchiveImport: View {
     @State private var busy = false
     @State private var generation = UUID()
     var body: some View {
-        Form {
+        CompassForm {
             Section("Encrypted Compass JSON") {
                 Text("Verification runs on this phone. Keep the original file for attachments, preferences and other records outside this import.")
                 Button("Choose backup") { picker = true }

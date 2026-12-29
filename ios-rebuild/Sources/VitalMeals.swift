@@ -108,7 +108,7 @@ struct VitalMeals: View {
         return marked
     }
     var body:some View {
-        Form {
+        CompassForm {
             if !status.isEmpty { Text(status) }
             Section("Daily nutrition") {
                 let targets = [energyTarget,proteinTarget,carbTarget,fatTarget]

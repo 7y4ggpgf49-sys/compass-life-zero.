@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 
 struct MediaDesk: View {
     var body: some View {
-        List {
+        CompassList {
             Section {
                 NavigationLink { PhotoAdjustments() } label: {
                     Label("Edit a photo", systemImage: "slider.horizontal.3")
@@ -162,7 +162,7 @@ private struct PhotoAdjustments: View {
     @State private var status = ""
 
     var body: some View {
-        Form {
+        CompassForm {
             Section {
                 Button(preview == nil ? "Take a photo" : "Capture replacement photo") {
                     Task {

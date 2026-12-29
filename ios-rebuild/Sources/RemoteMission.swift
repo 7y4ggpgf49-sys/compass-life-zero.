@@ -73,14 +73,14 @@ struct RemoteMission: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Mission • \(outputs.count) of \(roles.count) saved") {
                 ForEach(roles.indices, id: \.self) { index in
                     if outputs.indices.contains(index) {
                         DisclosureGroup {
                             Text(verbatim: outputs[index]).textSelection(.enabled)
                         } label: {
-                            Label(roles[index].rawValue, systemImage: "checkmark.circle.fill").foregroundStyle(Atlas.gold)
+                            Label(roles[index].rawValue, systemImage: "checkmark.circle.fill").foregroundStyle(Atlas.accent)
                         }
                     } else {
                         Label(roles[index].rawValue, systemImage: index == outputs.count ? "arrow.right.circle" : "circle")
@@ -438,7 +438,7 @@ struct MissionTaskBuilder: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             if !receipt.isEmpty {
                 Label(receipt, systemImage: "checkmark.circle")
             } else if let plan {

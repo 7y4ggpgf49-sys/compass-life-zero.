@@ -14,7 +14,7 @@ struct FridayAlertReader: View {
         return hub.archive.history.filter { (scope == 1 || !$0.read) && (kind.isEmpty || $0.plan.kind.rawValue == kind) }.map { $0.date.formatted() + " • " + $0.plan.title }
     }
     var body: some View {
-        List {
+        CompassList {
             Picker("Compass alerts",selection:$scope) {
                 Text("Unread").tag(0)
                 Text("History").tag(1)

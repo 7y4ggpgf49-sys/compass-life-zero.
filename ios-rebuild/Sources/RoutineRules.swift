@@ -90,7 +90,7 @@ struct RoutineRules: View {
     @State private var confirm = false
 
     var body: some View {
-        Form {
+        CompassForm {
             if !message.isEmpty { Text(message) }
             if loaded {
                 schedule

@@ -35,7 +35,7 @@ struct WellnessHistory: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             if !message.isEmpty { Text(message) }
             Section("Daily summary") {
                 DatePicker("Review date", selection: $day, in: ...Date.now, displayedComponents: .date)
@@ -53,7 +53,7 @@ struct WellnessHistory: View {
                 Text("Remove imported XML totals only. Manual entries, Apple Health originals and exported backups remain untouched.")
                 Button("Remove \(imported.count) XML entries", role: .destructive) { remove = true }.disabled(imported.isEmpty)
             }
-        }.navigationTitle("Wellness").tint(Atlas.gold)
+        }.navigationTitle("Wellness").tint(Atlas.accent)
         .confirmationDialog("Delete all imported Apple Health totals on this device?", isPresented: $remove, titleVisibility: .visible) {
             Button("Delete imported totals", role: .destructive) {
                 for row in imported { db.delete(row) }

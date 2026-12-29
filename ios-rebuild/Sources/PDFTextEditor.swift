@@ -16,7 +16,7 @@ struct PDFTextEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CompassForm {
                 Section("Rebuild as a text page") {
                     Text("Check the extracted text and reading order. This replaces the layout, images, links and annotations on this page of the copy. Do not use for secure redaction.").font(.footnote)
                     TextEditor(text:$text).focused($typing).frame(minHeight:190).accessibilityLabel("Page contents")

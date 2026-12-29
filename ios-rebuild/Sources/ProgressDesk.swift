@@ -146,7 +146,7 @@ struct ProgressDesk: View {
     }
 
     var body: some View {
-        List {
+        CompassList {
             if !notice.isEmpty { Text(notice).foregroundStyle(.red) }
             NavigationLink("Skill tree and achievements") { GrowthDesk() }
             NavigationLink("Goals and checkpoints") { GoalDesk() }
@@ -294,7 +294,7 @@ private struct TaskPlanEditor: View {
     @State private var message = ""
 
     var body: some View {
-        Form {
+        CompassForm {
             Section(task.title) {
                 Picker("Goal", selection: $goal) {
                     Text("None").tag(nil as UUID?)

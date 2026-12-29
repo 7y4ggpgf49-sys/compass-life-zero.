@@ -26,7 +26,7 @@ struct RootView: View {
         .accessibilityHidden(unlocked && scenePhase != .active)
         .overlay {
             if unlocked && scenePhase != .active {
-                Color.black.ignoresSafeArea().overlay { Text("COMPASS").tracking(5) }
+                Color(uiColor:.systemBackground).ignoresSafeArea().overlay { Text("COMPASS").tracking(5) }
             }
         }
         .task {
@@ -66,8 +66,7 @@ struct RootView: View {
                     .frame(maxWidth:.infinity,minHeight:proxy.size.height)
             }
         }
-        .background { GoldTerrain().ignoresSafeArea().opacity(0.34) }
-        .background(Color.black)
+        .background { CompassSky() }
     }
 
     private var unlockContent: some View {
@@ -75,7 +74,7 @@ struct RootView: View {
             Image(systemName: "location.north.circle")
                 .accessibilityHidden(true)
                 .font(.system(size: 58, weight: .ultraLight))
-                .foregroundStyle(Atlas.gold)
+                .foregroundStyle(Atlas.accent)
             Text("COMPASS")
                 .font(.system(.title,design:.rounded,weight:.medium))
                 .tracking(4).lineLimit(1).minimumScaleFactor(0.45)
@@ -87,9 +86,9 @@ struct RootView: View {
                 Label(authenticating ? "Authenticating…" : "Unlock Compass", systemImage: "faceid")
                     .frame(maxWidth: .infinity).padding(.vertical, 5)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(Atlas.gold)
-            .foregroundStyle(.black)
+            .compassAction()
+            .tint(Atlas.accent)
+            .foregroundStyle(.white)
             .disabled(authenticating)
         }
         .multilineTextAlignment(.center)
@@ -163,7 +162,7 @@ private struct NativeCompassTabView: View {
             )
         }
         .environmentObject(companion)
-        .tint(Atlas.gold)
+        .tint(Atlas.accent)
         .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in
             guard let saved = notice.object as? ModelContext, saved.container === db.container else { return }
             if phase == .active && alerts.background { Task { await alerts.refresh() } }
@@ -220,7 +219,7 @@ struct HomeScreen: View {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 7) {
                         Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
-                            .font(.caption.weight(.medium)).tracking(2).foregroundStyle(Atlas.gold)
+                            .font(.caption.weight(.medium)).tracking(2).foregroundStyle(Atlas.accent)
                         Text(greeting).font(.largeTitle.weight(.semibold)).fontDesign(.rounded)
                             .accessibilityAddTraits(.isHeader)
                         NavigationLink { ProfileInterview() } label: {
@@ -237,8 +236,8 @@ struct HomeScreen: View {
                             Text("Talk to Friday").font(.headline)
                             Spacer()
                             if !typeSize.isAccessibilitySize { Image(systemName:"arrow.up.right").accessibilityHidden(true) }
-                        }.padding(16).foregroundStyle(.black)
-                            .background(Atlas.gold,in:RoundedRectangle(cornerRadius:20)).fridayLens()
+                        }.padding(16).foregroundStyle(.primary)
+                            .compassCard(20).fridayLens()
                             .multilineTextAlignment(.leading)
                     }.fridayLens(.control)
                     if shortcuts {
@@ -252,13 +251,13 @@ struct HomeScreen: View {
                         NavigationLink { WorkloadDesk() } label: {
                             Label("Workload by date",systemImage:"chart.bar.xaxis").font(.headline)
                                 .frame(maxWidth:.infinity,alignment:.leading).padding(14)
-                                .background(Atlas.panel,in:RoundedRectangle(cornerRadius:16)).fridayLens()
-                        }.tint(Atlas.gold)
+                                .compassCard(16).fridayLens()
+                        }.tint(Atlas.accent)
                         NavigationLink { TrendsDashboard() } label: {
                             Label("Explore daily trends", systemImage:"chart.xyaxis.line").font(.headline)
                                 .frame(maxWidth:.infinity, alignment:.leading).padding(14)
-                                .background(Atlas.gold.opacity(0.12), in:RoundedRectangle(cornerRadius:16)).fridayLens()
-                        }.tint(Atlas.gold)
+                                .compassCard(16).fridayLens()
+                        }.tint(Atlas.accent)
                         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:12)) : AnyLayout(HStackLayout(spacing:12))
                         layout {
                             NavigationLink { TasksScreen() } label: { MetricCard(title:"TO DO",value:String(openTasks.count),symbol:"checkmark.circle") }
@@ -274,7 +273,7 @@ struct HomeScreen: View {
                         } else {
                             ForEach(Array(openTasks.prefix(4))) { task in
                                 HStack(spacing: 12) {
-                                    Image(systemName: "circle").foregroundStyle(Atlas.gold)
+                                    Image(systemName: "circle").foregroundStyle(Atlas.accent)
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(task.title)
                                         Text(task.dueDate.formatted(date: .abbreviated, time: .shortened))
@@ -282,7 +281,7 @@ struct HomeScreen: View {
                                     }
                                     Spacer()
                                 }
-                                .padding(14).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 14)).fridayLens(.deadline)
+                                .padding(14).compassCard(14).fridayLens(.deadline)
                             }
                         }
                     }
@@ -298,7 +297,7 @@ struct HomeScreen: View {
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(16).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 16)).fridayLens()
+                            .padding(16).compassCard(16).fridayLens()
                         } else {
                             EmptyPanel(symbol: "scope", title: "Set a direction", detail: "Add a goal to keep your priorities visible.")
                         }
@@ -313,7 +312,7 @@ struct HomeScreen: View {
                 }
                 .padding(20).frame(maxWidth:760)
             }
-            .background(Color.black)
+            .background { CompassSky() }
             .toolbar(.hidden, for: .navigationBar)
             .onAppear {
                 let activeGoals = goals.filter { !$0.isComplete }.count
@@ -344,10 +343,10 @@ struct HomeScreen: View {
 
     private func quickLink(_ title:String, _ symbol:String) -> some View {
         Label(title,systemImage:symbol).font(.subheadline.weight(.medium))
-            .multilineTextAlignment(.leading).foregroundStyle(Atlas.gold)
+            .multilineTextAlignment(.leading).foregroundStyle(Atlas.accent)
             .padding(.horizontal,10).padding(.vertical,6)
             .frame(maxWidth:.infinity,minHeight:48,alignment:.leading)
-            .background(Atlas.panel,in:RoundedRectangle(cornerRadius:14)).fridayLens()
+            .compassCard(14).fridayLens()
     }
 
     private var greeting: String {
@@ -379,7 +378,7 @@ struct PlannerScreen: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CompassList {
                 WeekRail(tasks:tasks, day:$chosenDay).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
                 if let chosenDay {
                     Button(chosenDay.formatted(date:.long,time:.omitted) + " · Clear filter") { self.chosenDay = nil }
@@ -410,7 +409,7 @@ struct PlannerScreen: View {
                         }
                 }
             }
-            .scrollContentBackground(.hidden).background(Color.black)
+
             .navigationTitle("Planner")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus").accessibilityLabel("Add task") } } }
             .sheet(isPresented: $showingAdd) { AddTaskSheet(tomorrow: period == 2, selectedDate:chosenDay) }
@@ -424,7 +423,7 @@ struct TasksScreen: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CompassList {
                 Section("Open") {
                     ForEach(tasks.filter { !$0.isComplete }) { TaskRow(task: $0) }
                 }
@@ -432,7 +431,7 @@ struct TasksScreen: View {
                     ForEach(tasks.filter(\.isComplete)) { TaskRow(task: $0) }
                 }
             }
-            .scrollContentBackground(.hidden).background(Color.black)
+
             .navigationTitle("Tasks")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus").accessibilityLabel("Add task") } } }
             .sheet(isPresented: $showingAdd) { AddTaskSheet() }
@@ -453,9 +452,9 @@ private struct TaskRow: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: task.isComplete ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(task.isComplete ? Atlas.gold : Atlas.muted)
+                    .foregroundStyle(task.isComplete ? Atlas.accent : Atlas.muted)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(task.title).foregroundStyle(task.isComplete ? Atlas.muted : .white).strikethrough(task.isComplete)
+                    Text(task.title).foregroundStyle(task.isComplete ? Atlas.muted : .primary).strikethrough(task.isComplete)
                     Text(task.dueDate.formatted(date: .abbreviated, time: .shortened))
                         .font(.caption).foregroundStyle(Atlas.muted)
                 }
@@ -487,7 +486,7 @@ struct AddTaskSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CompassForm {
                 TextField("What needs doing?", text: $title)
                 DatePicker("Due date", selection: $dueDate)
                 if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
@@ -521,7 +520,7 @@ struct AddTaskSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+
     }
 }
 
@@ -532,14 +531,14 @@ struct GoalsScreen: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            CompassList {
                 if goals.isEmpty {
                     ContentUnavailableView("No goals yet", systemImage: "scope", description: Text("Add one outcome you want to move toward."))
                 }
                 ForEach(goals) { goal in
                     Button { goal.isComplete.toggle(); goal.updatedAt = .now } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: goal.isComplete ? "checkmark.circle.fill" : "circle").foregroundStyle(Atlas.gold)
+                            Image(systemName: goal.isComplete ? "checkmark.circle.fill" : "circle").foregroundStyle(Atlas.accent)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(goal.title).foregroundStyle(.primary)
                                 if !goal.detail.isEmpty {
@@ -555,7 +554,7 @@ struct GoalsScreen: View {
                     for index in offsets { modelContext.delete(goals[index]) }
                 }
             }
-            .scrollContentBackground(.hidden).background(Color.black)
+
             .navigationTitle("Goals")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus").accessibilityLabel("Add goal") } } }
             .sheet(isPresented: $showingAdd) { AddGoalSheet() }
@@ -572,7 +571,7 @@ private struct AddGoalSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CompassForm {
                 if !saveError.isEmpty { Text(saveError) }
                 TextField("Goal", text: $title)
                 TextField("Why does this matter?", text: $detail, axis: .vertical).lineLimit(2...4)
@@ -595,7 +594,7 @@ private struct AddGoalSheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+
     }
 }
 
@@ -612,7 +611,7 @@ struct SettingsScreen: View {
     let onLock: () -> Void
     var body: some View {
         NavigationStack {
-            List {
+            CompassList {
                 Section("Friday") {
                     HStack {
                         Text("Show Living Singularity").accessibilityHidden(true)
@@ -622,6 +621,7 @@ struct SettingsScreen: View {
                     NavigationLink("Living Singularity settings") { FridayPreferences() }
                         .accessibilityIdentifier("friday.preferences")
                 }
+                GlassPreferences()
                 Section("Privacy") {
                     RememberDevicePanel()
                     NavigationLink("Workflow recovery") { WorkflowRecoveryDesk() }
@@ -656,7 +656,7 @@ struct SettingsScreen: View {
                     }
                 }
             }
-            .scrollContentBackground(.hidden).background(Color.black)
+
             .navigationTitle("Settings")
             .toolbar {
                 ToolbarItem(placement:.topBarTrailing) {
@@ -674,7 +674,7 @@ private struct MetricCard: View {
     let symbol: String
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(Atlas.gold)
+            Image(systemName: symbol).foregroundStyle(Atlas.accent)
             Text(value).font(.system(.title,design:.rounded,weight:.semibold)).monospacedDigit()
             Text(title).font(.caption.weight(.medium)).tracking(1.5).foregroundStyle(Atlas.muted)
         }
@@ -682,7 +682,7 @@ private struct MetricCard: View {
         .accessibilityLabel(title)
         .accessibilityValue(value)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 16)).fridayLens()
+        .padding(16).compassCard(16).fridayLens()
     }
 }
 
@@ -703,11 +703,11 @@ private struct EmptyPanel: View {
     let detail: String
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: symbol).font(.title2).foregroundStyle(Atlas.gold)
+            Image(systemName: symbol).font(.title2).foregroundStyle(Atlas.accent)
             Text(title).font(.headline)
             Text(detail).font(.subheadline).foregroundStyle(Atlas.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 16)).fridayLens()
+        .padding(16).compassCard(16).fridayLens()
     }
 }

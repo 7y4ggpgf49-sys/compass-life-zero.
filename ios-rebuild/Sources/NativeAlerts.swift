@@ -42,7 +42,7 @@ private struct ApplePushPanel: View {
     private struct Receipt: Decodable { let id:String?; let removed:Bool? }
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Apple push check-in") {
                 Button("Register with Apple") {
                     Task {
@@ -103,7 +103,7 @@ struct NativeAlerts:View {
                 NavigationLink { AlertEditor() } label: {
                     Label("New reminder",systemImage:"plus.circle.fill")
                         .font(.headline).frame(maxWidth:.infinity).padding(15)
-                        .foregroundStyle(Color.black).background(Atlas.gold,in:RoundedRectangle(cornerRadius:17)).fridayLens()
+                        .foregroundStyle(Color.white).background(Atlas.accent,in:RoundedRectangle(cornerRadius:17)).fridayLens()
                 }
                 upcoming
                 VStack(spacing:0) {
@@ -121,7 +121,7 @@ struct NativeAlerts:View {
                 }.alertCard()
                 Text("Ask Friday to “start a 25 minute focus timer” or “set a local reminder to stretch at 4 PM.” Confirm before it starts.").font(.callout).foregroundStyle(.secondary)
             }.padding().frame(maxWidth:680)
-        }.background(Color.black).tint(Atlas.gold).navigationTitle("Focus and alerts")
+        }.background { CompassSky() }.tint(Atlas.accent).navigationTitle("Focus and alerts")
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await hub.refresh() }
         .task(id:phase) { if phase == .active { await hub.refresh() } }
@@ -129,7 +129,7 @@ struct NativeAlerts:View {
     private var access:some View {
         VStack(alignment:.leading,spacing:10) {
             Label(hub.allowed ? "Local notifications enabled" : "Local notifications off",systemImage:hub.allowed ? "bell.badge.fill" : "bell.slash")
-                .foregroundStyle(Atlas.gold).font(.headline)
+                .foregroundStyle(Atlas.accent).font(.headline)
             if !hub.allowed { Text("The timer can run without alerts. Allow notifications to receive reminders when Compass is closed.").font(.footnote) }
             if hub.permission == .notDetermined || hub.permission == .provisional {
                 Button("Allow notifications") { Task { await hub.request() } }.buttonStyle(.bordered)
@@ -165,14 +165,14 @@ struct NativeAlerts:View {
 private extension View {
     func alertCard() -> some View {
         frame(maxWidth:.infinity,alignment:.leading).padding(16)
-            .background(Color.white.opacity(0.065),in:RoundedRectangle(cornerRadius:20)).fridayLens()
+            .compassCard(20).fridayLens()
     }
 }
 private struct AlertRow:View {
     let plan:AlertPlan
     var body:some View {
         VStack(alignment:.leading,spacing:5) {
-            Text(plan.kind.label).font(.caption.bold()).foregroundStyle(Atlas.gold)
+            Text(plan.kind.label).font(.caption.bold()).foregroundStyle(Atlas.accent)
             Text(verbatim:plan.title)
             Text(plan.date.formatted()).font(.footnote).foregroundStyle(.secondary)
         }.accessibilityElement(children:.combine)
@@ -189,7 +189,7 @@ private struct AlertEditor:View {
     @State private var error = ""
     @State private var saving = false
     var body:some View {
-        Form {
+        CompassForm {
             Section("On this iPhone") {
                 TextField("What should Compass remind you about?",text:$title,axis:.vertical).focused($editing)
                 DatePicker("First alert",selection:$date,in:Date.now...)
@@ -224,7 +224,7 @@ private struct AlertEditor:View {
 struct AlertSchedule:View {
     @ObservedObject private var hub = AlertHub.shared
     var body:some View {
-        List {
+        CompassList {
             Section("Reminders and snoozes") {
                 ForEach(hub.archive.reminders) { plan in
                     VStack(alignment:.leading) {
@@ -246,7 +246,7 @@ private struct AlertHistory:View {
     @ObservedObject private var hub = AlertHub.shared
     @State private var confirm = false
     var body:some View {
-        List {
+        CompassList {
             Section {
                 Button("Mark all read") { hub.mark() }.disabled(hub.unread == 0)
                 Button("Clear history",role:.destructive) { confirm = true }
@@ -255,7 +255,7 @@ private struct AlertHistory:View {
             ForEach(hub.archive.history) { item in
                 Button { hub.mark(item.id) } label: {
                     VStack(alignment:.leading,spacing:6) {
-                        if !item.read { Label("Unread",systemImage:"circle.fill").font(.caption).foregroundStyle(Atlas.gold) }
+                        if !item.read { Label("Unread",systemImage:"circle.fill").font(.caption).foregroundStyle(Atlas.accent) }
                         AlertRow(plan:item.plan)
                         if !item.action.isEmpty { Text(item.action).font(.caption) }
                     }
@@ -285,7 +285,7 @@ private struct AlertSettings:View {
         },set:{ date in minute.wrappedValue = cal.component(.hour,from:date)*60 + cal.component(.minute,from:date) })
     }
     var body:some View {
-        Form {
+        CompassForm {
             Section("Local delivery") {
                 ForEach([AlertKind.reminder,.focus,.location]) { kind in
                     Toggle(kind.label,isOn:Binding(get:{ hub.isEnabled(kind) },set:{ enabled in Task { await hub.setEnabled(kind,enabled) } }))

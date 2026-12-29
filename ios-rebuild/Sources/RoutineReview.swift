@@ -36,7 +36,7 @@ struct RoutineReview: View {
         }
     }
     var body: some View {
-        Form {
+        CompassForm {
             Section("Next 14 days • nominal schedule") {
                 Text("Paused routines and unmet conditions do not create tasks. Missed dates combine into one run.")
                 ForEach(dates,id:\.self) { day in Text(day.formatted()) }

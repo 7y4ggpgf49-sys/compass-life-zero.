@@ -64,7 +64,7 @@ struct MessageDesk: View {
     @State private var selectedID: String?
 
     var body: some View {
-        Form {
+        CompassForm {
             Section {
                 Picker("Delivery", selection: $channel) {
                     ForEach(MessageChannel.allCases) { choice in Text(choice.rawValue).tag(choice) }

@@ -41,7 +41,7 @@ struct GuidedPractice: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             if !message.isEmpty { Text(message) }
             Section("Three sessions a week") {
                 Picker("Track", selection: $track) {
@@ -76,7 +76,7 @@ struct GuidedPractice: View {
                     }
                 }
             }
-        }.navigationTitle("Guided programs").tint(Atlas.gold)
+        }.navigationTitle("Guided programs").tint(Atlas.accent)
         .alert("Move first unfinished session to tomorrow and shift all later open sessions by the same number of days?", isPresented: Binding(get: { shift != nil }, set: { if !$0 { shift = nil } }), presenting: shift) { goal in
             Button("Reschedule") { move(goal) }
             Button("Cancel", role: .cancel) {}
@@ -150,7 +150,7 @@ struct PracticeLab: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Next seven days") {
                 let cal = Calendar.current
                 let today = cal.startOfDay(for: Date())
@@ -193,7 +193,7 @@ struct PracticeLab: View {
                 if !cards.isEmpty { ShareLink(item: export) { Text("Share tab-separated deck text") } }
             }
             if !message.isEmpty { Text(message) }
-        }.navigationTitle("Practice lab").tint(Atlas.gold)
+        }.navigationTitle("Practice lab").tint(Atlas.accent)
     }
 
     private func mark(_ success: Bool) {

@@ -60,7 +60,7 @@ struct GoogleDesk: View {
     @State private var query = ""
 
     var body: some View {
-        List {
+        CompassList {
             Section {
                 NavigationLink("Configure private backend") { NativeBackendSettingsScreen() }
                 NavigationLink("Manage Gmail account") { GoogleConsentView(service:"gmail") }
@@ -167,7 +167,7 @@ private struct GoogleEventEditor: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             TextField("Event title", text: $title)
             Toggle("All day",isOn:$allDay)
             DatePicker("Starts", selection:$start, in:Calendar.current.startOfDay(for:.now)...Date.now.addingTimeInterval(89*86400),
@@ -262,7 +262,7 @@ private struct GoogleCompose: View {
     @State private var origin = ""
 
     var body: some View {
-        Form {
+        CompassForm {
             TextField("One recipient", text: $to).keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
             Button("Choose email address") { picker = true }
@@ -292,7 +292,7 @@ private struct GoogleCompose: View {
         }
         .sheet(isPresented: $review) {
             NavigationStack {
-                List {
+                CompassList {
                     Section("Configured Gmail account via " + origin) {
                         Text(verbatim: to)
                         Text(verbatim: subject)

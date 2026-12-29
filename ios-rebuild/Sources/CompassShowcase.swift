@@ -18,7 +18,7 @@ struct CompassShowcase: View {
     private var active:Bool { running && visible && phase == .active }
     private var schedule:[CompassTask] { tasks.filter { Calendar.current.isDate($0.dueDate,inSameDayAs:day) } }
     var body: some View {
-        List {
+        CompassList {
             Section {
                 vortex.frame(height:150).accessibilityHidden(true)
                 Slider(value:$swirl,in:1...6) { Text("Vortex twist") }
@@ -31,7 +31,7 @@ struct CompassShowcase: View {
                     if seconds == 180 { seconds = 0 }
                     running.toggle()
                 }
-            }.listRowBackground(Color.black)
+            }.listRowBackground(Color.clear)
             Section("Workspaces") {
                 NavigationLink("Friday command center") { CommandCenterDesk() }
                 NavigationLink("Life projects") { LifeProjectsDesk() }
@@ -47,7 +47,7 @@ struct CompassShowcase: View {
                         NavigationLink("Manage tasks") { TasksScreen() }
                     } label: {
                         VStack(alignment:.leading) {
-                            Text(item.dueDate,style:.time).font(.caption).foregroundStyle(Atlas.gold)
+                            Text(item.dueDate,style:.time).font(.caption).foregroundStyle(Atlas.accent)
                             Label(item.title,systemImage:item.isComplete ? "checkmark.circle.fill" : "circle")
                         }
                     }
@@ -108,7 +108,7 @@ struct CompassShowcase: View {
                     let y = size.height*0.5 + sin(a)*r*size.height*0.46
                     let d = 2 + 3*r
                     let dot = Path(ellipseIn:CGRect(x:x-d/2,y:y-d/2,width:d,height:d))
-                    context.fill(dot,with:.color(Atlas.gold.opacity(1-0.7*r)))
+                    context.fill(dot,with:.color(Atlas.accent.opacity(1-0.7*r)))
                 }
             }
         }

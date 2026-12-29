@@ -52,7 +52,7 @@ struct FridayAutonomyDesk: View {
     @State private var status = ""
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Independent actions") {
                 Text("Allow Friday to create local Planner tasks from direct requests while Compass is unlocked. Select any additional permissions below. These changes may sync. A receipt is saved in Daily log, including task names and draft text.")
                 Toggle("Create tasks without confirmation",isOn:Binding(get:{ independent },set:{ value in

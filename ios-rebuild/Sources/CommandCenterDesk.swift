@@ -19,7 +19,7 @@ struct CommandCenterDesk: View {
 
     var body: some View {
         let pulse = FridayPulse.summary(tasks, goals, records, bills, plans)
-        List {
+        CompassList {
             Section("Needs attention") {
                 Text(verbatim: pulse)
                 Button("Save current review") {
@@ -182,7 +182,7 @@ private struct FridayFollowUps: View {
     @State private var tracked: UUID?
     private let kinds = ["Awaiting reply", "Important date", "Follow up"]
     var body: some View {
-        Form {
+        CompassForm {
             Section("New tracker") {
                 Picker("Type", selection:$kind) { ForEach(kinds,id:\.self) { Text($0) } }
                 TextField("Person, message, date or task",text:$title)

@@ -12,7 +12,7 @@ struct SealedNotebook: View {
     @State private var message = ""
     @State private var removing:DailyRecord?
     var body:some View {
-        Form {
+        CompassForm {
             Section("Encrypted with your recovery key") {
                 Text("Keep the key separately. Changing or losing it can prevent access. Leaving clears unsaved text.").font(.caption)
                 TextField("Private note",text:$draft,axis:.vertical)

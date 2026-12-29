@@ -22,7 +22,7 @@ struct PermissionDesk: View {
     @State private var irish = false
     @Environment(\.openURL) private var open
     var body: some View {
-        Form {
+        CompassForm {
             NavigationLink("Account security and privacy") { AccountSecurity() }
             Button("Reload device capabilities") { refreshID = UUID() }
             Text("App updates require installing a new signed build.").font(.caption)

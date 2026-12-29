@@ -40,7 +40,7 @@ struct MonitorRuleEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CompassForm {
                 Section(title) {
                     Picker("Flag results",selection:$rule.mode) {
                         ForEach(MonitorRule.modes,id:\.self) { mode in Text(MonitorRule.label(mode)).tag(mode) }

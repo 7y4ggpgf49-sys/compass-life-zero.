@@ -4,7 +4,7 @@ struct FridayRegistryGuide: View {
     @State private var query = ""
     @State private var copied = ""
     var body: some View {
-        List {
+        CompassList {
             Text("Tap a phrase to copy it into Friday. Each workspace link opens in Compass. Changes to sensitive records and external actions require review.")
             if !copied.isEmpty { Text("Copied • " + copied).font(.caption) }
             ForEach(FridayRegistry.entries,id:\.workspace) { entry in

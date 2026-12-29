@@ -12,7 +12,7 @@ struct CompassRebuiltApp: App {
             if ProcessInfo.processInfo.arguments.contains("-GravityCalibration") {
                 GravityCalibration()
             } else if ProcessInfo.processInfo.arguments.contains("-FridayCheck") {
-                FridaySimulatorCheck().modelContainer(FridaySimulatorCheck.fixture).preferredColorScheme(.dark)
+                FridaySimulatorCheck().modelContainer(FridaySimulatorCheck.fixture)
             } else { normalRoot }
             #else
             normalRoot
@@ -22,7 +22,7 @@ struct CompassRebuiltApp: App {
     }
     @ViewBuilder private var normalRoot:some View {
             switch Self.store {
-            case .success(let container): RootView().preferredColorScheme(.dark).modelContainer(container)
+            case .success(let container): RootView().modelContainer(container)
             case .failure: ContentUnavailableView("Storage unavailable", systemImage:"lock", description:Text("Unlock your device and reopen Compass."))
             }
     }

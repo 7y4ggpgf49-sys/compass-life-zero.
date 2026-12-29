@@ -13,7 +13,7 @@ struct VitalLedger: View {
     @State private var status = ""
     private var selected:[DailyRecord] { rows.filter { $0.created >= Vital.start(days) && $0.created <= Date() } }
     var body:some View {
-        List {
+        CompassList {
             Section("Connect Chime") {
                 Text("Use production Plaid Link, search for Chime and authorize in the provider’s flow. If the institution or account is unavailable, use a statement CSV with signed dollar amounts.").font(.footnote)
                 NavigationLink("Open secure bank linking") { BankDesk() }

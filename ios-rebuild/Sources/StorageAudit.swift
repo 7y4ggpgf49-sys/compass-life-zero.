@@ -8,7 +8,7 @@ struct StorageAudit: View {
     @State private var status = ""
     @State private var security = ""
     var body:some View {
-        List {
+        CompassList {
             Section("Read-only data check") {
                 Text("Checks saved identifiers, task dependencies, goal links and routine rules. No entries are sent or deleted.")
                 Button("Scan saved records") { run() }.disabled(running)

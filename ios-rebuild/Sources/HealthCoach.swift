@@ -14,7 +14,7 @@ struct HealthCoach: View {
     @State private var selection: Date?
     private let names = ["Water (oz)", "Protein (g)", "Training (min)", "Calories", "Sleep (min)", "Smoking (sessions)", "Mood (1–10)"]
     private var targets: [Int] { [water, protein, activity, energy, sleep, 0, 0] }
-    private let colors = [Atlas.gold, Color.white, Color(red: 0.52, green: 0.86, blue: 0.82)]
+    private let colors = [Atlas.accent, Color.indigo, Color.teal]
     private let calendar = Calendar.current
 
     private var totals: [Int?] {
@@ -23,7 +23,7 @@ struct HealthCoach: View {
     }
 
     var body: some View {
-        List {
+        CompassList {
             Section("Daily log • today") {
                 dashboard
                 DisclosureGroup("Set personal targets") {
@@ -51,7 +51,7 @@ struct HealthCoach: View {
                 NavigationLink("Apple Health • separate read-only data") { NativeHealthScreen() }
                 #endif
             }
-        }.navigationTitle("Health").scrollContentBackground(.hidden).background(.black).tint(Atlas.gold)
+        }.navigationTitle("Health").tint(Atlas.accent)
     }
 
     private var dashboard: some View {
@@ -68,7 +68,7 @@ struct HealthCoach: View {
                             .rotationEffect(.degrees(-90))
                     }.padding(CGFloat(i * 13 + 5))
                 }
-                Image(systemName: "waveform.path.ecg").foregroundStyle(Atlas.gold)
+                Image(systemName: "waveform.path.ecg").foregroundStyle(Atlas.accent)
             }.frame(width: 112, height: 112).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(0..<3, id: \.self) { i in
@@ -105,7 +105,7 @@ struct HealthCoach: View {
                             .foregroundStyle(Atlas.metal).cornerRadius(3)
                     }
                     if target > 0 {
-                        RuleMark(y: .value("Target", Double(target))).foregroundStyle(.white)
+                        RuleMark(y: .value("Target", Double(target))).foregroundStyle(.primary)
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4,4]))
                     }
                 }.chartXScale(domain: since...now).frame(height: 160).chartXSelection(value: $selection)
@@ -137,7 +137,7 @@ private struct MealPlanner: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Daily targets") {
                 Stepper("Protein · \(protein) g", value: $protein, in: 0...500, step: 5)
                 Stepper("Energy · \(calories) kcal", value: $calories, in: 0...12000, step: 50)
@@ -176,7 +176,7 @@ private struct SmokingPlan: View {
     @Query private var entries: [DailyRecord]
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Check-in") {
                 NavigationLink("Record sessions") { DailyBook(category: "Smoking (sessions)") }
                 let start = Calendar.current.date(byAdding: .day, value: -6, to: Calendar.current.startOfDay(for: Date())) ?? Date()
@@ -230,7 +230,7 @@ private struct BoxingPlan: View {
         return "Round \(active / 180 + 1) · \(focus)"
     }
     var body: some View {
-        Form {
+        CompassForm {
             Section("Technique") {
                 Picker("Focus", selection: $focus) {
                     ForEach(cues.keys.sorted(), id: \.self) { Text($0) }
@@ -257,7 +257,7 @@ private struct BoxingPlan: View {
                 Button("Reset") { began = nil; elapsed = 0 }
                 NavigationLink("Log actual training") { TrainingReview() }
             }
-        }.navigationTitle("Boxing").tint(Atlas.gold)
+        }.navigationTitle("Boxing").tint(Atlas.accent)
         .onDisappear { pause() }
         .onChange(of: phase) { _, newPhase in if newPhase != .active { pause() } }
     }

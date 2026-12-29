@@ -3,7 +3,7 @@ import SwiftData
 
 struct VitalityDesk: View {
     var body: some View {
-        List {
+        CompassList {
             Section("Coaching") {
                 NavigationLink { VitalCoach() } label: { Label("Progress coach and alerts",systemImage:"target") }
                 NavigationLink("Behavior patterns") { VitalPatterns() }
@@ -30,7 +30,7 @@ struct VitalityDesk: View {
                 NavigationLink("Daily log and history") { DailyBook() }
                 Text("Saved entries appear in Daily log and encrypted backups. Check sync preferences before recording sensitive information.").font(.footnote)
             }
-        }.navigationTitle("Life tracker").tint(Atlas.gold)
+        }.navigationTitle("Life tracker").tint(Atlas.accent)
     }
 }
 

@@ -70,7 +70,7 @@ struct LifeDiscovery: View {
         }
     }
     var body: some View {
-        Form {
+        CompassForm {
             Section("Discover public sources") {
                 TextField("Public topic or role",text:$topic,axis:.vertical)
                 TextField("Area or extra keywords",text:$location)

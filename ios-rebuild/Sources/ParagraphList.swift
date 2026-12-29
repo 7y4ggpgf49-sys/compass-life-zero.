@@ -5,7 +5,7 @@ struct ParagraphList: View {
     @Binding var paragraphs: [OfficeParagraph]
     @Binding var layout: WordLayout
     var body: some View {
-        List {
+        CompassList {
             WordTools(paragraphs:$paragraphs,layout:$layout)
             ForEach(paragraphs.indices,id:\.self) { index in
                 let item = paragraphs[index]
@@ -36,7 +36,7 @@ private struct EditParagraph: View {
     let save: (OfficeParagraph) -> Void
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        Form {
+        CompassForm {
             if draft.table != nil { WordTableEditor(draft:$draft) }
             else {
             WordParagraphSettings(draft:$draft)

@@ -166,7 +166,7 @@ struct LocalRecovery: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var message = ""
     var body: some View {
-        Form {
+        CompassForm {
             NavigationLink("Check storage integrity") { StorageAudit() }
             NavigationLink("Sealed personal notes") { SealedNotebook() }
             RecoveryRotationPanel(preview:$preview)

@@ -169,6 +169,10 @@ static float compassDisk(float r, float2 azimuth, float t, float power, float fo
     float d = length(v);
     if (t >= .9999f || d <= horizon) return half4(0);
     float g = saturate(gravity);
+    // Stagger neighboring word and glyph lanes before the common final plunge.
+    float lane = atan2(v.y,v.x);
+    float shear = sin(11.f*lane) + .38f*sin(47.f*lane + d*.04f);
+    t = saturate(t + .22f*g*t*(1.f-t)*shear);
     float travel = pow(t,1.45f + .6f*g);
     float scale = pow(max(.0001f,1.f-travel),.71f);
     float2 axis = normalize(float2(pad)+size*.5f-hole);
@@ -202,9 +206,18 @@ static float compassDisk(float r, float2 azimuth, float t, float power, float fo
     float2 streak = float2(along/(1.f+3.4f*t*g),across);
     float dotAlpha = 1.f-smoothstep(.07f,.21f+.10f*seed,length(streak));
     float luminance = dot(float3(pigment.rgb),float3(.3f,.6f,.1f));
-    float dissolve = smoothstep(.14f+seed*.34f,.34f+seed*.34f,t);
+    float dissolve = smoothstep(.49f+seed*.19f,.74f+seed*.19f,t);
     float glow = (.58f + .39f*seed + luminance)*dotAlpha*float(pigment.a);
     half alpha = half(saturate(glow));
     half4 gold = half4(half3(1.f,.51f+.38f*seed,.09f+.46f*luminance)*alpha,alpha);
     return mix(ink,gold,half(dissolve));
+}
+
+// Warp the shaped text run as one image so ligatures, emoji and RTL survive.
+// Keep the baseline tangent to an arc about the projected horizon.
+[[ stitchable ]] float2 fridayArc(float2 position, float2 size, float2 hole, float energy) {
+    float x = (position.x - clamp(hole.x, size.x*.25f, size.x*.75f))/max(1.f,size.x*.75f);
+    float side = hole.y > size.y*.5f ? 1.f : -1.f;
+    float sag = (22.f + 2.f*saturate(energy)) * (x*x - .45f);
+    return position - float2(0.f,side*sag);
 }

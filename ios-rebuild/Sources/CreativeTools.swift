@@ -76,7 +76,7 @@ struct PhotoReview: View {
     @State private var ticket = UUID()
     private struct Reply: Decodable { let answer: String }
     var body: some View {
-        Form {
+        CompassForm {
             PhotosPicker("Choose photo",selection:$photo,matching:.images)
             if let jpeg, let image = UIImage(data:jpeg) {
                 Image(uiImage:image).resizable().scaledToFit()
@@ -138,7 +138,7 @@ struct SavedShortcuts: View {
         do { data = try JSONEncoder().encode(list) } catch { status = error.localizedDescription }
     }
     var body: some View {
-        Form {
+        CompassForm {
             Text("Enter an existing Apple Shortcut’s exact name. Names are saved on this device. No input or Compass data is passed.")
             TextField("Shortcut name",text:$name)
             Button("Add shortcut") {

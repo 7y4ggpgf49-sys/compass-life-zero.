@@ -25,7 +25,7 @@ struct GoalDesk: View {
     @State private var error = ""
 
     var body: some View {
-        List {
+        CompassList {
             Section {
                 let count = goals.filter(\.isComplete).count
                 Text("\(count) of \(goals.count) complete").font(.title.bold()).foregroundStyle(Atlas.metal).fridayLens()
@@ -37,7 +37,7 @@ struct GoalDesk: View {
                     catch { db.rollback(); self.error = error.localizedDescription }
                 }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
-            }.listRowBackground(Color.white.opacity(0.07))
+            }.listRowBackground(CompassPane().fridayLens())
             Section("Track a goal") {
                 ForEach(goals) { goal in
                     let metric = metrics.first { $0.goalID == goal.id }
@@ -54,7 +54,7 @@ struct GoalDesk: View {
                     }
                 }
             }
-        }.navigationTitle("Goals").tint(Atlas.gold).scrollContentBackground(.hidden).background(.black)
+        }.navigationTitle("Goals").tint(Atlas.accent)
     }
 }
 
@@ -96,7 +96,7 @@ private struct GoalEditor: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             Section(goal.title) {
                 TextField("Details", text: $detail, axis: .vertical)
                 TextField("Target units", text: $target).keyboardType(.numberPad)
@@ -125,7 +125,7 @@ private struct GoalEditor: View {
                     Label(task.title, systemImage: task.isComplete ? "checkmark.circle" : "circle")
                 }
             }
-        }.navigationTitle("Goal details").tint(Atlas.gold)
+        }.navigationTitle("Goal details").tint(Atlas.accent)
         .onAppear {
             detail = goal.detail
             completed = goal.isComplete

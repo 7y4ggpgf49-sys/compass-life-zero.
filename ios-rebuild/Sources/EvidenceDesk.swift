@@ -33,7 +33,7 @@ struct EvidenceEditor: View {
     @State private var error = ""
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Check the original") {
                 Text(verbatim: source.title).fridayLens()
                 Link(destination: source.url) { Text(verbatim: source.id) }
@@ -99,7 +99,7 @@ struct EvidenceDesk: View {
 
     var body: some View {
         let index = groups
-        List {
+        CompassList {
             Picker("Claims", selection: $mode) {
                 ForEach(["All", "Disputed", "Revisit"], id: \.self) { Text($0) }
             }.pickerStyle(.segmented)
@@ -166,7 +166,7 @@ private struct EvidenceReport: View {
     }
     var body: some View {
         let report = digest + (analysis.isEmpty ? "" : "\n\nAI interpretation • check against originals\n" + analysis)
-        Form {
+        CompassForm {
             Text(verbatim: report).textSelection(.enabled)
             ShareLink(item: report)
             ResearchFiling(content: report)

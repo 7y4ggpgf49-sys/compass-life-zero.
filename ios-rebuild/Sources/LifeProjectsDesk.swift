@@ -8,7 +8,7 @@ struct LifeProjectsDesk: View {
     @State private var search = ""
     var body: some View {
         let entries = records.compactMap { LifeEntry.decode($0) }.sorted { $0.scheduled < $1.scheduled }
-        List {
+        CompassList {
             Section("Workspaces") {
                 ForEach(LifeArea.allCases) { area in
                     let count = entries.filter { area.kinds.contains($0.kind) }.count
@@ -68,7 +68,7 @@ private struct LifeWorkspace: View {
         let groups = Set(entries.map(\.group).filter { !$0.isEmpty }).sorted()
         let subset = entries.filter { group.isEmpty || $0.group == group }
         let shown = subset.filter { (filter.isEmpty || $0.kind.id == filter) && (search.isEmpty || $0.summary.localizedCaseInsensitiveContains(search)) }
-        List {
+        CompassList {
             Section {
                 Menu {
                     ForEach(area.kinds) { kind in Button(kind.form.label) { newKind = kind } }
@@ -256,7 +256,7 @@ private struct LifeEdit: View {
         Binding(get:{ entry[key] },set:{ entry[key] = $0 })
     }
     var body: some View {
-        Form {
+        CompassForm {
             Section {
                 TextField(entry.kind == .person ? "Name" : "Title",text:$entry.title)
                 TextField(area.grouping,text:$entry.group)

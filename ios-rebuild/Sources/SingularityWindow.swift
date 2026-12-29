@@ -22,6 +22,7 @@ import UIKit
     @Published var preview = false
     @Published var hiddenUntil:Date?
     @Published var inConversation = false
+    @Published var keyboardReply = false
     @Published var voiceStop = UUID()
     @Published var listeningRequest = UUID()
     @Published var command = UUID()

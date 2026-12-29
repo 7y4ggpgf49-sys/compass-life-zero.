@@ -30,7 +30,7 @@ struct VitalBudget: View {
         catch { status = error.localizedDescription }
     }
     var body: some View {
-        Form {
+        CompassForm {
             if !status.isEmpty { Text(status) }
             Section("Current budgets") {
                 bar("Week",spent(.weekOfYear),week)
@@ -186,7 +186,7 @@ struct VitalGoals: View {
         if Vital.save(db,[row],status:&status) { title = ""; cost = "" }
     }
     var body: some View {
-        Form {
+        CompassForm {
             if !status.isEmpty { Text(status) }
             Section("Plan") {
                 TextField("Goal, trip or shared purchase name",text:$title)

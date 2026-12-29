@@ -9,7 +9,7 @@ struct PersonalAppleDesk:View {
     @State private var waiting = false
     @AppStorage("personal.mirror.checked") private var last = 0.0
     var body:some View {
-        List {
+        CompassList {
             Section("Mirror iPhone alerts") {
                 Text("In the iPhone Watch app, open Notifications and enable mirroring for Compass if listed. Wear and unlock your Watch. Start a test and lock the iPhone. iOS chooses which device receives it.")
                 Button("Test in 10 seconds") {

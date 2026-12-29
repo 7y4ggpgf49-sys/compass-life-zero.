@@ -11,13 +11,13 @@ struct SportCoach: View {
     private func clock(_ seconds: Int) -> String { String(format: "%02d:%02d", seconds / 60, seconds % 60) }
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Interval builder") {
                 Stepper("\(rounds) rounds", value: $rounds, in: 2...20)
                 Stepper("\(work) seconds active", value: $work, in: 30...300, step: 15)
                 Stepper("\(rest) seconds rest", value: $rest, in: 15...180, step: 15)
                 let total = rounds * (work + rest) - rest
-                Text("Session duration " + clock(total)).foregroundStyle(Atlas.gold)
+                Text("Session duration " + clock(total)).foregroundStyle(Atlas.accent)
                 let plan = (1...rounds).map { index in
                     let start = (index - 1) * (work + rest)
                     return "Round \(index) • " + clock(start) + " – " + clock(start + work)
@@ -43,6 +43,6 @@ struct SportCoach: View {
                     LabeledContent("\(km) km", value: clock((minutes * 60 * km + distance / 2) / distance))
                 }
             }
-        }.navigationTitle("Sport").tint(Atlas.gold)
+        }.navigationTitle("Sport").tint(Atlas.accent)
     }
 }

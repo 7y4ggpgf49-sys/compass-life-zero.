@@ -46,13 +46,13 @@ struct GravityPreview:View {
             .float(Float(radius)),.float(Float(strength)),.float(moving ? 1 : 0),.float(Float(time*7)))
         return ZStack {
             VStack(spacing:8) {
-                Divider().overlay(Atlas.gold.opacity(0.35))
+                Divider().overlay(Atlas.accent.opacity(0.35))
                 HStack {
                     Image(systemName:"sparkles")
                     Text("F R I D A Y").font(.headline)
                     Image(systemName:"waveform")
-                }.foregroundStyle(Atlas.gold)
-                Divider().overlay(Atlas.gold.opacity(0.35))
+                }.foregroundStyle(Atlas.accent)
+                Divider().overlay(Atlas.accent.opacity(0.35))
             }
             .frame(maxWidth:.infinity,maxHeight:.infinity)
             .distortionEffect(lens,maxSampleOffset:CGSize(width:54,height:54),

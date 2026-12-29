@@ -67,7 +67,7 @@ struct ReviewJournal: View {
     }
     var body: some View {
         let report = Self.summary(tasks,goals)
-        Form {
+        CompassForm {
             Section("Today") {
                 NavigationLink("Priority review") { NativeDailyBriefingScreen() }
                 Text(report).textSelection(.enabled)
@@ -123,7 +123,7 @@ struct FollowUpEditor: View {
     @State private var error = ""
     init(seed:String) { _title = State(initialValue:seed) }
     var body: some View {
-        Form {
+        CompassForm {
             TextField("Specific next action",text:$title,axis:.vertical)
             DatePicker("Due",selection:$due)
             Button("Save task") {

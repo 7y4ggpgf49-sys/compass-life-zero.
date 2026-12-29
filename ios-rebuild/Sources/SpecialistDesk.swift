@@ -72,7 +72,7 @@ struct SpecialistDesk: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             MissionSchedules(inputs:inputs)
             MissionRecoveryList(records: records.filter { $0.category == "Mission progress" })
             if !templates.isEmpty { templateList }

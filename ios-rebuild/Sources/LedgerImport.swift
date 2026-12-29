@@ -11,7 +11,7 @@ struct LedgerImport: View {
     @State private var loading = false
 
     var body: some View {
-        List {
+        CompassList {
             Section("Local transaction import") {
                 Text("Choose a UTF-8 CSV with Date or Transaction Date, Description or Merchant, and Amount. Other columns are ignored. Use YYYY-MM-DD or MM/DD/YYYY and signed USD. Check the signs before saving, especially for transfers. Negative amounts are expenses. Up to 2,000 rows and 1 MB.")
                 Text("2026-03-02,Coffee,-3.50").font(.caption.monospaced())

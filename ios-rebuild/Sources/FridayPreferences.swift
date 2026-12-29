@@ -7,7 +7,7 @@ private struct FridayHeaderControl:UIViewRepresentable {
     func makeUIView(context:Context) -> UIButton {
         var config = UIButton.Configuration.tinted()
         config.image = UIImage(systemName:symbol)
-        config.baseForegroundColor = UIColor(Atlas.gold)
+        config.baseForegroundColor = UIColor(Atlas.accent)
         config.cornerStyle = .capsule
         config.contentInsets = .zero
         let button = UIButton(configuration:config,primaryAction:UIAction { _ in perform() })
@@ -24,7 +24,7 @@ struct FridayVisibilitySwitch:UIViewRepresentable {
         let control = UISwitch()
         control.accessibilityLabel = "Show Living Singularity"
         control.accessibilityIdentifier = "friday.enabled"
-        control.onTintColor = UIColor(Atlas.gold)
+        control.onTintColor = UIColor(Atlas.accent)
         control.addAction(UIAction { action in
             if let sender = action.sender as? UISwitch { enabled = sender.isOn }
         },for:.valueChanged)
@@ -53,7 +53,7 @@ struct FridayHome:View {
                     owner.menu = true
                 }.frame(width:48,height:48)
             }
-            .padding(.horizontal).foregroundStyle(Atlas.gold)
+            .padding(.horizontal).foregroundStyle(Atlas.accent)
             conversation
         }
     }
@@ -67,7 +67,7 @@ struct FridayQuickPanel:View {
     @EnvironmentObject private var voice:CompassVoice
     var body:some View {
         NavigationStack {
-            List {
+            CompassList {
                 Section(owner.context ?? "Quick commands") {
                     if !owner.lastBubble.isEmpty {
                         Button("Reopen last bubble") {
@@ -150,7 +150,7 @@ struct FridayPreferences:View {
     @AppStorage("singularity.x") private var x = 0.97
     @AppStorage("singularity.y") private var y = 0.10
     var body:some View {
-        Form {
+        CompassForm {
             Section("Living Singularity") {
                 Toggle("Show Friday",isOn:$visible)
                 Toggle("App animations",isOn:$motion)

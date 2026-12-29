@@ -14,7 +14,7 @@ struct AlertSeries: View {
         (0..<count).compactMap { Calendar.current.date(byAdding:.day,value:$0 * spacing,to:first) }
     }
     var body: some View {
-        Form {
+        CompassForm {
             Section("Local alerts") {
                 TextField("Reminder",text:$title)
                 DatePicker("First",selection:$first,in:Date.now...)

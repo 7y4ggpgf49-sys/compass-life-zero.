@@ -227,7 +227,7 @@ private struct WordMailMerge: View {
     @FocusState private var typing: Bool
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("One letter per row") {
                 Text("Add fields such as {{name}} to the body of the template. Paste comma-separated rows with matching column names or open a CSV from Files. Up to 99 recipients and 26 columns.")
                 Button("Open CSV") { typing = false; choosing = true }
@@ -310,7 +310,7 @@ private struct WordPageObject: View {
     @State private var caption = ""
     @State private var error = ""
     var body: some View {
-        Form {
+        CompassForm {
             Button("Open PDF") { choosing = true }
             Text("Insert a picture of one page. Text, links and other pages stay in the original PDF.").font(.caption)
             if let pdf, let page = pdf.page(at:number-1) {

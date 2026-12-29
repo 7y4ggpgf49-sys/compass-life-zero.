@@ -68,7 +68,7 @@ struct MoneyHistory: View {
                     VStack(alignment:.leading) {
                         Text(rule.note)
                         ProgressView(value:min(1,max(0,Double(sum)/Double(rule.amount))))
-                            .tint(sum > rule.amount ? Color.red : dashboardGold)
+                            .tint(sum > rule.amount ? Color.red : dashboardAccent)
                         Text(usd(sum) + " of " + usd(rule.amount)).font(.caption)
                     }
                 }
@@ -83,11 +83,11 @@ struct MoneyHistory: View {
         let points = balances
         return Section("Net worth history") {
             if let last = points.last {
-                Text(usd(last.amount)).font(.largeTitle.bold()).foregroundStyle(dashboardGold)
+                Text(usd(last.amount)).font(.largeTitle.bold()).foregroundStyle(dashboardAccent)
                 Chart(points) { row in
                     LineMark(x:.value("Date",row.created),y:.value("USD",Double(row.amount)/100))
                     PointMark(x:.value("Date",row.created),y:.value("USD",Double(row.amount)/100))
-                }.foregroundStyle(dashboardGold).chartXSelection(value:$selection).frame(height:160)
+                }.foregroundStyle(dashboardAccent).chartXSelection(value:$selection).frame(height:160)
                 if let selection, let nearest = points.min(by:{
                     abs($0.created.timeIntervalSince(selection)) < abs($1.created.timeIntervalSince(selection))
                 }) {
@@ -103,7 +103,7 @@ struct MoneyHistory: View {
         }
     }
     var body: some View {
-        Form {
+        CompassForm {
             Section("Monthly limits") {
                 Text("Group Daily log expenses by a word in the description. The longest match wins. Rules apply to every month. Reuse a keyword to change its limit.")
                 TextField("Keyword, e.g. Travel",text:$phrase)

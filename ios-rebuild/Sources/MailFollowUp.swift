@@ -28,7 +28,7 @@ struct MailFollowUp: View {
     @State private var busy = false
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("On-device review") {
                 Text(String(contents.prefix(500))).textSelection(.enabled)
                 if detected.isEmpty { Text("No upcoming dates detected. Set a date below.").font(.caption) }

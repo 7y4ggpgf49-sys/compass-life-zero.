@@ -28,7 +28,7 @@ struct MonthlyBudget: View {
         let months = BudgetMonth.trend(rows.map {
             LedgerEntry(day: $0.created, description: "", cents: $0.category == "Expense" ? -$0.amount : $0.amount)
         }, through: now)
-        Form {
+        CompassForm {
             if let current = months.last {
                 Section(current.id.formatted(.dateTime.month(.wide).year())) {
                     if current.count == 0 {
@@ -39,17 +39,17 @@ struct MonthlyBudget: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Recorded cash flow").font(.caption)
                             Text(usd(current.income - current.spending))
-                                .font(.title.bold()).monospacedDigit().foregroundStyle(dashboardGold)
-                        }.listRowBackground(dashboardSurface)
+                                .font(.title.bold()).monospacedDigit().foregroundStyle(dashboardAccent)
+                        }.listRowBackground(CompassPane().fridayLens())
                         if limit > 0 {
                             let remaining = limit - current.spending
                             ProgressView(value: min(1.0, Double(current.spending) / Double(limit))) {
                                 Text(remaining < 0 ? "Over budget by " + usd(-remaining) : usd(remaining) + " remaining")
-                            }.tint(remaining < 0 ? Color.orange : dashboardGold)
+                            }.tint(remaining < 0 ? Color.orange : dashboardAccent)
                             if remaining > 0, let days = Calendar.current.range(of: .day, in: .month, for: now) {
                                 let left = max(1, days.count - Calendar.current.component(.day, from: now) + 1)
                                 Text(usd(remaining / left) + " per day if divided evenly over \(left) days including today.")
-                                    .font(.caption).foregroundStyle(dashboardGold)
+                                    .font(.caption).foregroundStyle(dashboardAccent)
                             }
                         }
                     }
@@ -87,7 +87,7 @@ struct MonthlyBudget: View {
                         if month.count > 0 {
                             BarMark(x: .value("Month", month.id, unit: .month),
                                     y: .value("USD", Double(measure(month)) / 100))
-                                .foregroundStyle(measure(month) < 0 ? Color.orange : dashboardGold)
+                                .foregroundStyle(measure(month) < 0 ? Color.orange : dashboardAccent)
                                 .cornerRadius(5)
                         }
                     }
@@ -100,7 +100,7 @@ struct MonthlyBudget: View {
                 } else { Text("No recent income or expense entries.") }
             }
         }
-        .scrollContentBackground(.hidden).background(Color.black).tint(dashboardGold)
+        .tint(dashboardAccent)
         .navigationTitle("Monthly budget")
         .onChange(of:limit) { _,_ in
             if AlertHub.shared.isEnabled(.finance) { Task { await AlertHub.shared.refresh() } }

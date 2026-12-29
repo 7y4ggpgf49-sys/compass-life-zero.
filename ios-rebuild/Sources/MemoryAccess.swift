@@ -30,7 +30,7 @@ struct MemoryAccess: View {
     var body: some View {
         let active = MemoryAllowance.selected(data,notes:notes)
         let policies = MemoryPolicy.read(policyData)
-        List {
+        CompassList {
             Section {
                 Text("Choose up to five memories for Friday on this device. Sharing also requires the next-request switch in Assistant settings. Editing a note ends its permission. Expiry leaves the note in Memory.")
                 Picker("New permissions last",selection:$days) {
@@ -77,7 +77,7 @@ struct LocalSemanticSearch: View {
     @State private var job: Task<Void,Never>?
     @State private var edit: CompassMemory?
     var body: some View {
-        List {
+        CompassList {
             TextField("Search by idea or phrase",text:$query).onSubmit { search() }
             Button("Find related memories on device") { search() }.disabled(query.isEmpty || job != nil)
             Text(state).font(.footnote)

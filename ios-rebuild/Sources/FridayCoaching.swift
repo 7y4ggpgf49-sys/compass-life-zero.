@@ -58,7 +58,7 @@ struct FridayCoaching: View {
     @State private var plan: FridayAdvisor.Schedule?
     @State private var saveable = false
     var body: some View {
-        Form {
+        CompassForm {
             Section("Offline coaching") {
                 Text("Optimize open tasks or enter ordered steps. Friday checks prerequisites, estimated work, breaks and deadlines. Calendar availability is not checked.").font(.caption)
                 TextField("Optional focus or goal",text:$focus)

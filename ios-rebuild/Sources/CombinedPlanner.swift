@@ -91,7 +91,7 @@ struct CombinedPlanner: View {
     @State private var zone = TimeZone.current.identifier
 
     var body: some View {
-        Form {
+        CompassForm {
             Section {
                 DatePicker("From", selection: $window.day, in: Calendar.current.startOfDay(for: Date())...Date().addingTimeInterval(80 * 86400), displayedComponents: .date)
                 Picker("Days", selection: $window.days) {
@@ -326,7 +326,7 @@ private struct CalendarFollowUp: View {
         (before ? event.span.start : event.span.end).addingTimeInterval(TimeInterval(offset * (before ? -60 : 60)))
     }
     var body: some View {
-        Form {
+        CompassForm {
             Text(event.title).bold().fridayLens()
             Text(event.label).fridayLens()
             Picker("Plan", selection: $before) {

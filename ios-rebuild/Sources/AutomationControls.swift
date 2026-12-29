@@ -71,7 +71,7 @@ struct AutomationControls: View {
     }
 
     var body: some View {
-        List {
+        CompassList {
             Section {
                 Picker("Queue",selection:$group) {
                     Text("Agents").tag("agents")

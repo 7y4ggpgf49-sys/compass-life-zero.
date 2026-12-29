@@ -27,7 +27,7 @@ struct VitalMind: View {
         return "What changed your energy today, and what would you try differently tomorrow?"
     }
     var body:some View {
-        Form {
+        CompassForm {
             if !status.isEmpty { Text(status) }
             Section("Check in") {
                 Stepper("Mood · \(mood)/10",value:$mood,in:1...10)
@@ -82,7 +82,7 @@ struct VitalPause: View {
     @State private var status = ""
     private let cues = ["Notice five things you see.","Notice four textures you can feel.","Listen for three sounds.","Notice two scents.","Notice one taste or take a sip of water."]
     var body:some View {
-        Form {
+        CompassForm {
             if !status.isEmpty { Text(status) }
             Section("One minute of breathing") {
                 Text("Sit comfortably. Breathe gently without holding. Return to your normal rhythm or stop if uncomfortable.")
@@ -143,7 +143,7 @@ struct VitalHabits: View {
         rows.filter { $0.category == "Habit cost" && $0.documentTags?.first == key && $0.created >= Vital.start(30) && $0.created <= Date() }
     }
     var body:some View {
-        Form {
+        CompassForm {
             if !status.isEmpty { Text(status) }
             Section("Log a habit or smoking episode") {
                 Picker("Activity",selection:$selected) {

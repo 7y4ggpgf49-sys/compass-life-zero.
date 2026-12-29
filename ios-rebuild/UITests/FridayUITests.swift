@@ -116,6 +116,21 @@ final class FridayUITests:XCTestCase {
         XCTAssertTrue(app.buttons["friday.commands"].waitForExistence(timeout:10))
     }
 
+    @MainActor func testOrbitalReplyFocusesKeyboard() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayBubbleCheck","-singularity.roam","NO"]
+        app.launch()
+        let reply = app.buttons["friday.bubble.reply"]
+        XCTAssertTrue(reply.waitForExistence(timeout:25))
+        reply.tap()
+        let composer = app.descendants(matching:.any).matching(identifier:"friday.composer").firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout:12))
+        // No extra tap. Typing must go directly to the shared composer.
+        composer.typeText("Orbit reply")
+        XCTAssertTrue(app.buttons["friday.send"].isEnabled)
+    }
+
     @MainActor func testManualDragAndReopen() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -54,7 +54,7 @@ struct FridayDecisionDesk: View {
         return "\(problem)\n\(constraints)\n\(first.detail) • score \(a)\n\(second.detail) • score \(b)\n\(winner)" + (changes ? "\nSensitive to risk weighting. Recheck your assumptions." : "")
     }
     var body: some View {
-        Form {
+        CompassForm {
             Section("Decision") {
                 TextField("Objective",text:$problem,axis:.vertical)
                 TextField("Constraints and instructions",text:$constraints,axis:.vertical)
@@ -134,7 +134,7 @@ struct FridayMemoryDesk: View {
         }
     }
     var body: some View {
-        List {
+        CompassList {
             Section("People") {
                 TextField("Name",text:$name)
                 TextField("Relationship",text:$relation)
@@ -198,7 +198,7 @@ private struct FridayMemoryLinks: View {
     var body: some View {
         let candidates = notes.filter { $0.id != note.id && MemoryPolicy.permitted($0.id) }
         let matches = MemoryRelevance.ranked(candidates.map { ($0.title,$0.content) },for:note.title + " " + note.content)
-        List {
+        CompassList {
             Text(verbatim:note.content)
             Section("Related by meaning") {
                 Text(state).font(.caption)

@@ -78,7 +78,7 @@ struct DocumentIndex: View {
             (search.isEmpty || row.note.localizedCaseInsensitiveContains(search) || row.category.localizedCaseInsensitiveContains(search))
         }
         let found = ordered(filtered)
-        List {
+        CompassList {
             Section {
                 Picker("Order", selection: $order) {
                     ForEach(["Newest", "Oldest", "Alphabetical", "Largest text"], id: \.self) { Text($0) }
@@ -208,7 +208,7 @@ private struct IndexedDocumentView: View {
     @State private var busy = false
 
     var body: some View {
-        List {
+        CompassList {
             Section {
                 TextField("Local tags, comma separated",text:$tags)
                     .onAppear { tags = (row.documentTags ?? []).joined(separator:", ") }

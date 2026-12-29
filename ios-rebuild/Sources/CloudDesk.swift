@@ -266,7 +266,7 @@ struct CloudDesk: View {
         return (kind == "briefing" ? "\(goals.filter{!$0.isComplete}.count) open goals. " : "") + "\(due.count) tasks due through today.\n" + titles
     }
     var body: some View {
-        Form {
+        CompassForm {
             Text(cloud.status).accessibilityLabel("Cloud status " + cloud.status)
             if cloud.user == nil { login } else {
                 Section("Signed in • " + email) {

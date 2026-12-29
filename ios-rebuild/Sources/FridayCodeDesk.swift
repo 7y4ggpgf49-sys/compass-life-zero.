@@ -38,7 +38,7 @@ struct FridayCodeDesk:View {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
     var body:some View {
-        List {
+        CompassList {
             Section("Live commands") {
                 NavigationLink("Edit Friday phrases") { SourceEditor(source:nil) }
                 Text("Map your own words to commands. Friday still checks permissions and asks for confirmation.").font(.footnote)
@@ -102,7 +102,7 @@ private struct SourceEditor:View {
                     Button("Reset draft",role:.destructive) { reset = true }
                 }
             }
-            ScrollView { Text(message).font(.caption).foregroundStyle(Atlas.gold).frame(maxWidth:.infinity,alignment:.leading) }
+            ScrollView { Text(message).font(.caption).foregroundStyle(Atlas.accent).frame(maxWidth:.infinity,alignment:.leading) }
                 .frame(maxHeight:message.count > 100 ? 106 : 48)
             if showOriginal {
                 ScrollView { Text(verbatim:original).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading) }.font(.system(.caption,design:.monospaced))
@@ -134,7 +134,7 @@ private struct SourceEditor:View {
         .onChange(of:phase) { _,next in if next != .active { save(apply:false) } }
         .sheet(isPresented:$tools) {
             NavigationStack {
-                Form {
+                CompassForm {
                     TextField("Find exact text",text:$find)
                     TextField("Replace with",text:$replacement)
                     if !find.isEmpty {

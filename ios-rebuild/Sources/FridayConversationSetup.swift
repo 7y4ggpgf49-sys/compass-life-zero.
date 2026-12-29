@@ -45,7 +45,7 @@ struct FridayConversationSetup:View {
                 }
             }.disabled(requesting)
             Text("Friday can start speaking, listen for replies, and continue across pages while Compass is open. Replies use your existing AI connection and action permissions. Say “stop listening” or tap Stop to finish. Quiet hours, Focus, Sleep and mute still apply.").font(.footnote)
-            if !notice.isEmpty { Text(notice).font(.callout).foregroundStyle(Atlas.gold) }
+            if !notice.isEmpty { Text(notice).font(.callout).foregroundStyle(Atlas.accent) }
             if denied,let url = URL(string:UIApplication.openSettingsURLString) {
                 Link("Open iPhone Settings",destination:url)
             }

@@ -4,11 +4,6 @@ import EventKit
 import UserNotifications
 import SwiftData
 
-private enum NativeFeatureStyle {
-    static let gold = Color(red: 0.82, green: 0.68, blue: 0.39)
-    static let muted = Color.white.opacity(0.58)
-    static let panel = Color.white.opacity(0.07)
-}
 
 private struct ChatLine: Identifiable {
     let id = UUID()
@@ -264,7 +259,7 @@ struct AssistantScreen: View {
             .onChange(of:entity.voiceStop) { _,_ in stopVoice() }
             .onChange(of:entity.expanded) { _,open in
                 if !open { composerFocused = false }
-                else if automaticVoiceAllowed && !working && entity.pending == nil && voiceSession == nil && !awaitingConfirmation && draft.isEmpty && !preferencesOpen && destination == nil && voicePhase == .active {
+                else if !entity.keyboardReply && !composerFocused && automaticVoiceAllowed && !working && entity.pending == nil && voiceSession == nil && !awaitingConfirmation && draft.isEmpty && !preferencesOpen && destination == nil && voicePhase == .active {
                     voiceSession = Task { await dictate() }
                 }
             }
@@ -338,7 +333,7 @@ struct AssistantScreen: View {
             }
             .sheet(isPresented: $contextReview) {
                 NavigationStack {
-                    List {
+                    CompassList {
                         if !responseStatus.isEmpty { Text(responseStatus) }
                         Section("Messages eligible for next AI request") {
                             if relevantHistory { Text("Preview for the current draft. Different wording may select a different earlier exchange.").font(.caption) }
@@ -387,7 +382,7 @@ struct AssistantScreen: View {
                 configured = backend.isConfigured
                 processShortcut()
                 receiveCompanion()
-                if entity.expanded && automaticVoiceAllowed && voicePhase == .active && voiceSession == nil && !working && !awaitingConfirmation
+                if !entity.keyboardReply && entity.expanded && automaticVoiceAllowed && voicePhase == .active && voiceSession == nil && !working && !awaitingConfirmation
                     && !preferencesOpen && !contextReview && !recallPicker && draft.isEmpty {
                     voiceSession = Task { await dictate() }
                 }
@@ -424,7 +419,7 @@ struct AssistantScreen: View {
                             .id(line.id)
                             .transition(.opacity.combined(with:.move(edge:.bottom)))
                         }
-                        if working && !voice.listening && !voice.speaking { ProgressView("Compass is thinking…").tint(NativeFeatureStyle.gold).padding() }
+                        if working && !voice.listening && !voice.speaking { ProgressView("Compass is thinking…").tint(Atlas.accent).padding() }
                     }
                     .padding()
                 }
@@ -461,7 +456,7 @@ struct AssistantScreen: View {
                 Text(voice.route).font(.caption2).foregroundStyle(.secondary)
                 HStack(spacing: 3) {
                     ForEach(voice.levels.indices, id: \.self) { index in
-                        Capsule().fill(NativeFeatureStyle.gold)
+                        Capsule().fill(Atlas.accent)
                             .frame(width: 4, height: 3 + 23 * CGFloat(voice.levels[index]))
                     }
                 }.frame(height: 26).accessibilityHidden(true)
@@ -481,7 +476,7 @@ struct AssistantScreen: View {
             }
             if awaitingConfirmation && !working && voiceSession == nil {
                 HStack {
-                    Button("Confirm") { messageJob = Task { await send("Confirm") } }.buttonStyle(.borderedProminent).foregroundStyle(.black)
+                    Button("Confirm") { messageJob = Task { await send("Confirm") } }.compassAction()
                     Button("Cancel") { messageJob = Task { await send("Cancel") } }.buttonStyle(.bordered)
                 }
             }
@@ -489,19 +484,28 @@ struct AssistantScreen: View {
                 TextField("Message Compass…", text: $draft, axis: .vertical)
                     .accessibilityIdentifier("friday.composer")
                     .focused($composerFocused)
+                    .task(id:entity.keyboardReply) {
+                        guard entity.keyboardReply else { return }
+                        voiceSession?.cancel()
+                        voice.stop()
+                        await Task.yield()
+                        guard !Task.isCancelled else { return }
+                        composerFocused = true
+                        entity.keyboardReply = false
+                    }
                     .lineLimit(1...4)
                     .padding(12)
-                    .background(NativeFeatureStyle.panel, in: RoundedRectangle(cornerRadius: 16))
+                    .compassCard(16)
                 Button {
                     composerFocused = false
                     if voiceSession != nil { stopVoice() }
                     else { voiceSession = Task { await dictate() } }
                 } label: {
                     Image(systemName: voiceSession != nil ? "stop.circle.fill" : "mic.fill")
-                        .font(.title3.bold()).foregroundStyle(.black)
+                        .font(.title3.bold()).foregroundStyle(.white)
                         .frame(width: 48, height: 48)
-                        .background(LinearGradient(colors: [Color(red: 1, green: 0.92, blue: 0.69), NativeFeatureStyle.gold], startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
-                        .shadow(color: NativeFeatureStyle.gold.opacity(voice.listening ? 0.65 : 0.22), radius: 12)
+                        .background(Atlas.accent, in: Circle())
+                        .shadow(color: Atlas.accent.opacity(voice.listening ? 0.65 : 0.22), radius: 12)
                 }
                 .accessibilityLabel(voiceSession == nil ? "Start voice request" : "Stop voice conversation")
                 .disabled(working && voiceSession == nil)
@@ -511,18 +515,17 @@ struct AssistantScreen: View {
                     messageJob = Task { await send(value) }
                 } label: {
                     Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 30)).foregroundStyle(NativeFeatureStyle.gold)
+                        .font(.system(size: 30)).foregroundStyle(Atlas.accent)
                 }
                 .accessibilityLabel("Send message")
                 .accessibilityIdentifier("friday.send")
                 .disabled(working || voiceSession != nil || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .padding()
-            .background(.black.opacity(0.85))
+            .background(.regularMaterial)
             .fridayLens(.control)
         }
-        .modifier(AssistantGoldField(level: voice.levels.last ?? 0, listening: voice.listening,
-                                     speaking: voice.speaking, turn: lines.count))
+        .background { CompassSky() }
         .sensoryFeedback(.selection, trigger: lines.count)
         .navigationTitle("Friday")
         .navigationBarTitleDisplayMode(.inline)
@@ -537,21 +540,21 @@ struct AssistantScreen: View {
     private var welcome: some View {
         VStack(spacing: 13) {
             Text("F R I D A Y")
-                .font(.system(.largeTitle, design: .serif, weight: .light))
-                .foregroundStyle(LinearGradient(colors: [.white, NativeFeatureStyle.gold], startPoint: .top, endPoint: .bottom))
+                .font(.system(.largeTitle, design: .default, weight: .light))
+                .foregroundStyle(LinearGradient(colors: [.primary, Atlas.accent], startPoint: .top, endPoint: .bottom))
             Text("What’s on your mind?").font(.title3.weight(.light))
             Button {
                 draft = "What’s my schedule tomorrow?"
             } label: {
                 Label("Tomorrow’s schedule", systemImage: "calendar")
                     .font(.callout).padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(.black.opacity(0.75), in: Capsule())
-                    .overlay(Capsule().stroke(NativeFeatureStyle.gold.opacity(0.55)))
-            }.tint(NativeFeatureStyle.gold)
-            Text("Try “Queue tasks outline then draft then review” or “Remind me to call Alex in 30 minutes.”").multilineTextAlignment(.center).font(.caption).foregroundStyle(.white.opacity(0.8))
+                    .background(.thinMaterial, in: Capsule())
+                    .overlay(Capsule().stroke(Atlas.accent.opacity(0.55)))
+            }.tint(Atlas.accent)
+            Text("Try “Queue tasks outline then draft then review” or “Remind me to call Alex in 30 minutes.”").multilineTextAlignment(.center).font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 26)
-        .background(.black.opacity(0.48), in: RoundedRectangle(cornerRadius: 30))
+        .compassCard(30)
     }
 
     private var modeStrip: some View {
@@ -569,14 +572,14 @@ struct AssistantScreen: View {
                 .disabled(working || voiceSession != nil)
         }
         .font(.caption.weight(.medium))
-        .foregroundStyle(NativeFeatureStyle.gold)
+        .foregroundStyle(Atlas.accent)
         .padding(.horizontal, 20).padding(.vertical, 10)
-        .background(.black.opacity(0.84))
+        .background(.regularMaterial)
     }
 
     private var preferences: some View {
         NavigationStack {
-            Form {
+            CompassForm {
                 Section {
                     Toggle("On-device AI only", isOn: $deviceAI)
                         .disabled(!deviceAI && !CompassIntelligence.available)
@@ -682,12 +685,11 @@ struct AssistantScreen: View {
     private func bubble(_ text: String, assistant: Bool) -> some View {
         Text(text)
             .padding(13)
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .textSelection(.enabled)
-            .background(assistant ? Color(white: 0.075).opacity(0.95) : Color(red: 0.20, green: 0.17, blue: 0.11), in: RoundedRectangle(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(NativeFeatureStyle.gold.opacity(assistant ? 0.2 : 0.46)))
+            .background { if !assistant { CompassPane(radius:18) } }
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Atlas.accent.opacity(assistant ? 0.2 : 0.46)))
             .fridayLens(.message)
-            .anchorPreference(key: AssistantBubbleBounds.self, value: .bounds) { $0 }
             .frame(maxWidth: 310, alignment: assistant ? .leading : .trailing)
     }
 
@@ -1105,9 +1107,9 @@ struct AssistantScreen: View {
                 }
                 if let errorMessage { Text(errorMessage).font(.caption) }
                 else if !pageStatus.isEmpty { Text(pageStatus).font(.caption).lineLimit(3) }
-            }.padding(.horizontal).background(Color.black)
+            }.padding(.horizontal).background { CompassSky() }
         }
-        .tint(Atlas.gold)
+        .tint(Atlas.accent)
     }
     @MainActor
     private func dictate() async {
@@ -1203,9 +1205,9 @@ struct NativeCalendarScreen: View {
     @State private var saving = false
 
     var body: some View {
-        List {
+        CompassList {
             Section {
-                Text(calendar.message).font(.caption).foregroundStyle(NativeFeatureStyle.muted)
+                Text(calendar.message).font(.caption).foregroundStyle(Atlas.muted)
                 Button("Allow access and refresh") { Task { await calendar.requestAndLoad() } }
             }
             NavigationLink("Timers and Compass alerts") { NativeAlerts() }
@@ -1229,20 +1231,20 @@ struct NativeCalendarScreen: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(event.title ?? "Untitled event").font(.headline).fridayLens(.deadline)
                         Text(event.startDate.formatted(date: .abbreviated, time: .shortened) + " · " + event.endDate.formatted(date: .omitted, time: .shortened))
-                            .font(.caption).foregroundStyle(NativeFeatureStyle.muted)
+                            .font(.caption).foregroundStyle(Atlas.muted)
                         if event.calendar?.allowsContentModifications == true {
                             Button("Edit in Calendar") { editing = CalendarEditor.Selection(event: event) }
                                 .buttonStyle(.borderless)
                         }
                         if let location = event.location, !location.isEmpty {
-                            Text(location).font(.caption2).foregroundStyle(NativeFeatureStyle.muted)
+                            Text(location).font(.caption2).foregroundStyle(Atlas.muted)
                         }
                     }
                 }
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.black)
+        .background { CompassSky() }
         .navigationTitle("Calendar")
         .sheet(item: $editing, onDismiss: { Task { await calendar.requestAndLoad() } }) { selection in
             CalendarEditor(selection: selection, store: calendar.store) { editing = nil }
@@ -1262,7 +1264,7 @@ struct NativeReminderScreen: View {
     @State private var result = ""
 
     var body: some View {
-        Form {
+        CompassForm {
             NavigationLink("Timers and Compass alerts") { NativeAlerts() }
             Section("Permission") {
                 Text(notifications.message).font(.caption)
@@ -1308,7 +1310,7 @@ struct NativeReminderScreen: View {
             if !result.isEmpty { Section { Text(result).font(.caption) } }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.black)
+        .background { CompassSky() }
         .navigationTitle("Reminders")
     }
 }
@@ -1319,12 +1321,12 @@ struct NativeHealthScreen: View {
     @State private var visible = false
 
     var body: some View {
-        List {
+        CompassList {
             #if !PERSONAL_BUILD
             WatchWorkoutPanel()
             #endif
             Section("Apple Health") {
-                Text(health.message).font(.caption).foregroundStyle(NativeFeatureStyle.muted)
+                Text(health.message).font(.caption).foregroundStyle(Atlas.muted)
                 ForEach(CompassHealth.Group.allCases, id: \.self) { group in
                     Toggle(group.rawValue, isOn: Binding(get: { groups.contains(group) }, set: { enabled in
                         visible = false
@@ -1343,11 +1345,11 @@ struct NativeHealthScreen: View {
             }
             Section {
                 Text("Choose what to share from activity, workouts, nutrition, sleep, heart rate and weight. Totals are for today. Heart rate and weight show the most recent reading with its date. Missing or private measurements are unavailable. This screen keeps readings on your device.")
-                    .font(.footnote).foregroundStyle(NativeFeatureStyle.muted)
+                    .font(.footnote).foregroundStyle(Atlas.muted)
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.black)
+        .background { CompassSky() }
         .navigationTitle("Health")
     }
 
@@ -1359,7 +1361,7 @@ struct NativeFinanceScreen: View {
     @EnvironmentObject private var backend: CompassBackend
 
     var body: some View {
-        List {
+        CompassList {
             Section("On this device") {
                 NavigationLink("Timers and bill alerts") { NativeAlerts() }
                 NavigationLink("Cash outlook and savings room") { CashOutlook() }
@@ -1379,7 +1381,7 @@ struct NativeFinanceScreen: View {
                 ForEach(backend.accounts) { account in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(account.name).font(.headline).fridayLens()
-                        if let mask = account.mask { Text("•••• \(mask)").font(.caption).foregroundStyle(NativeFeatureStyle.muted) }
+                        if let mask = account.mask { Text("•••• \(mask)").font(.caption).foregroundStyle(Atlas.muted) }
                         if let current = account.current {
                             Text(current, format: .currency(code: account.currency ?? "USD")).font(.title3.weight(.semibold)).fridayLens()
                         }
@@ -1391,7 +1393,7 @@ struct NativeFinanceScreen: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(transaction.name)
-                            Text(transaction.date).font(.caption).foregroundStyle(NativeFeatureStyle.muted)
+                            Text(transaction.date).font(.caption).foregroundStyle(Atlas.muted)
                         }
                         Spacer()
                         Text(transaction.amount, format: .currency(code: transaction.currency ?? "USD"))
@@ -1404,7 +1406,7 @@ struct NativeFinanceScreen: View {
                     LabeledContent(record.date, value: "\(record.score)")
                 }
                 if backend.creditRecords.isEmpty {
-                    Text("No credit records connected.").font(.caption).foregroundStyle(NativeFeatureStyle.muted)
+                    Text("No credit records connected.").font(.caption).foregroundStyle(Atlas.muted)
                 }
             }
             Section {
@@ -1414,11 +1416,11 @@ struct NativeFinanceScreen: View {
                 Button("Refresh connected financial data") { pull = false; confirmRefresh = true }
                     .disabled(backend.busy || !backend.isConfigured)
                 Text("Read-only view of accounts already linked to your Compass backend. Use Authorize and reconcile to manage read access. Compass cannot transfer money.")
-                    .font(.footnote).foregroundStyle(NativeFeatureStyle.muted)
+                    .font(.footnote).foregroundStyle(Atlas.muted)
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.black)
+        .background { CompassSky() }
         .navigationTitle("Finances")
         .confirmationDialog("Request fresh provider data? Provider fees may apply.",isPresented:$confirmRefresh,titleVisibility:.visible) {
             Button("Refresh") { Task { await backend.refreshFinance(sync:pull) } }
@@ -1440,7 +1442,7 @@ struct NativeWatchScreen: View {
     private var activeGoals: Int { goals.filter { !$0.isComplete }.count }
 
     var body: some View {
-        Form {
+        CompassForm {
             #if !PERSONAL_BUILD
             WatchWorkoutPanel()
             Section("Apple Watch") {
@@ -1497,7 +1499,7 @@ struct NativeBackendSettingsScreen: View {
     @State private var errorMessage = ""
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Private backend") {
                 TextField("HTTPS backend URL", text: $url)
                     .textInputAutocapitalization(.never)
@@ -1516,7 +1518,7 @@ struct NativeBackendSettingsScreen: View {
                 Button("Test connection") { Task { await backend.refreshStatus() } }
                     .disabled(!backend.isConfigured)
                 Text(backend.connectionMessage).font(.caption)
-                if !errorMessage.isEmpty { Text(errorMessage).font(.caption).foregroundStyle(NativeFeatureStyle.muted) }
+                if !errorMessage.isEmpty { Text(errorMessage).font(.caption).foregroundStyle(Atlas.muted) }
             }
             if let status = backend.status {
                 Section("Connected AI • this session") {
@@ -1539,12 +1541,12 @@ struct NativeBackendSettingsScreen: View {
             }
             Section("Security") {
                 Text("The owner token is stored in the iPhone Keychain and is not written into the app source or repository. Use your private backend token only. Disconnect removes the saved token from this device.")
-                    .font(.footnote).foregroundStyle(NativeFeatureStyle.muted)
+                    .font(.footnote).foregroundStyle(Atlas.muted)
                 Button("Disconnect backend", role: .destructive) { backend.disconnect() }
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.black)
+        .background { CompassSky() }
         .navigationTitle("Backend connection")
         .onAppear {
             if !backend.baseURL.isEmpty { url = backend.baseURL }
@@ -1574,7 +1576,7 @@ struct NativeDailyBriefingScreen: View {
         today.filter { !$0.isComplete }.sorted { $0.dueDate < $1.dueDate }
     }
     var body: some View {
-        List {
+        CompassList {
             Section("Daily progress") {
                 LabeledContent("Completed today’s scheduled tasks", value: "\(today.filter { $0.isComplete }.count)/\(today.count)")
                 LabeledContent("Overdue tasks", value: "\(overdue.count)")

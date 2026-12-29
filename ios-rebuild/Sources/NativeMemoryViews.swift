@@ -16,7 +16,7 @@ struct NativeMemoryScreen: View {
     }
 
     var body: some View {
-        List {
+        CompassList {
             Toggle("Save preference statements",isOn:$capture)
             Text("When enabled, Friday stores short statements beginning with I prefer or I like on this device. These notes are included in memory backups.").font(.caption)
             NavigationLink("Organize and review preferences") { MemoryLearning() }
@@ -24,7 +24,7 @@ struct NativeMemoryScreen: View {
             NavigationLink("Manage AI memory access") { MemoryAccess() }
             if !results.isEmpty {
                 MemoryMap(items: results) { editing = $0 }
-                    .listRowBackground(Color.black)
+                    .listRowBackground(Color.clear)
             }
             if memories.count > 1 {
                 NavigationLink { MemoryReview() } label: {
@@ -55,7 +55,7 @@ struct NativeMemoryScreen: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.black)
+        .background { CompassSky() }
         .navigationTitle("Memory")
         .searchable(text: $search)
         .sheet(item: $editing) { AddNativeMemorySheet(original: $0) }
@@ -79,7 +79,7 @@ struct AddNativeMemorySheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CompassForm {
                 if prompt.isEmpty { TextField("Memory title", text: $title) }
                 else { Text(prompt) }
                 if !message.isEmpty { Text(message).foregroundStyle(.red) }
@@ -122,7 +122,7 @@ struct AddNativeMemorySheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+
     }
 }
 
@@ -138,7 +138,7 @@ struct NativeVaultSettingsScreen: View {
     @State private var result = ""
 
     var body: some View {
-        Form {
+        CompassForm {
             NavigationLink("Offline backup and recovery") { LocalRecovery() }
             Section("End-to-end encrypted sync") {
                 Text(sync.message).font(.caption)
@@ -219,7 +219,7 @@ struct NativeVaultSettingsScreen: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.black)
+        .background { CompassSky() }
         .navigationTitle("Encrypted sync")
         .onDisappear { sync.hideKey(); recoveryKeyInput = "" }
         .onChange(of: phase) { _,value in

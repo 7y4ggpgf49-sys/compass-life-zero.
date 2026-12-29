@@ -27,7 +27,7 @@ struct FridayWave:View {
             let fraction = 0.12 + envelope * (0.49 + 0.36 * sin(time - index * 0.83))
             let height = size.height * CGFloat(fraction)
             let rect = CGRect(x:width * CGFloat(i),y:(size.height-height)/2,width:width*0.65,height:height)
-            let color = Atlas.gold.opacity(0.5 + 0.5 * envelope)
+            let color = Atlas.accent.opacity(0.5 + 0.5 * envelope)
             context.fill(Path(roundedRect:rect,cornerRadius:width),with:.color(color))
         }
     }
@@ -43,9 +43,9 @@ struct CompassSweep:View {
                 let angle = clock.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy:6) * 60
                 ZStack {
                     Circle().trim(from:0,to:0.31)
-                        .stroke(AngularGradient(colors:[.clear,Atlas.gold],center:.center,startAngle:.zero,endAngle:.degrees(112)),lineWidth:2)
+                        .stroke(AngularGradient(colors:[.clear,Atlas.accent],center:.center,startAngle:.zero,endAngle:.degrees(112)),lineWidth:2)
                     Circle().fill(.white).frame(width:5,height:5).offset(x:54)
-                        .shadow(color:Atlas.gold,radius:4).rotationEffect(.degrees(111.6))
+                        .shadow(color:Atlas.accent,radius:4).rotationEffect(.degrees(111.6))
                 }.rotationEffect(.degrees(angle))
             }.allowsHitTesting(false).accessibilityHidden(true)
         }
@@ -81,7 +81,7 @@ struct WorkloadDesk:View {
         let data = series
         let selected = data.first { $0.id == (selection ?? length/2) }
         let overdue = tasks.filter { !$0.isComplete && $0.dueDate < now }
-        List {
+        CompassList {
             Section("Tasks by due date") {
                 Picker("Date window",selection:$length) {
                     ForEach([7,15,31],id:\.self) { Text("\($0) days").tag($0) }
@@ -93,7 +93,7 @@ struct WorkloadDesk:View {
                 }.pickerStyle(.segmented)
                 Chart(data) { day in
                     BarMark(x:.value("Day",day.id),y:.value("Tasks",appeared ? day.items.count : 0))
-                        .foregroundStyle(day.id == selected?.id ? Color.white : Atlas.gold)
+                        .foregroundStyle(day.id == selected?.id ? Color.white : Atlas.accent)
                         .cornerRadius(4)
                         .accessibilityLabel(day.day.formatted(date:.abbreviated,time:.omitted))
                         .accessibilityValue("\(day.items.count) tasks")
@@ -176,7 +176,7 @@ struct BillOutlook:View {
         Chart(totals) { total in
             BarMark(x:.value("USD",expanded ? NSDecimalNumber(decimal:total.cents).doubleValue/100 : 0.0),
                     y:.value("Category",total.id))
-            .foregroundStyle(selected == total.id ? Color.white : Atlas.gold)
+            .foregroundStyle(selected == total.id ? Color.white : Atlas.accent)
             .accessibilityLabel(total.id).accessibilityValue(dollars(total.cents))
         }
         .frame(height:CGFloat(max(120,totals.count*36)))
@@ -189,13 +189,13 @@ struct BillOutlook:View {
             let limit = Calendar.current.date(byAdding:.day,value:days,to:today) ?? today
             let due = bills.filter { !$0.paid && $0.due < limit }
             let totals = summarize(due)
-            return List {
+            return CompassList {
                 Picker("Through",selection:$days) {
                     ForEach([7,14,30,90],id:\.self) { Text("\($0)d").tag($0) }
                 }.pickerStyle(.segmented).onChange(of:days) { _,_ in selected = nil }
                 Section("Unpaid, including overdue") {
                     Text(dollars(totals.reduce(Decimal.zero) { $0 + $1.cents }))
-                        .font(.largeTitle.bold()).foregroundStyle(Atlas.gold)
+                        .font(.largeTitle.bold()).foregroundStyle(Atlas.accent)
                     Text("Counts each recorded bill once. Future repeats appear when their next bill is created.").font(.footnote)
                     if totals.isEmpty { Text("No unpaid bills for this period.") }
                     else {

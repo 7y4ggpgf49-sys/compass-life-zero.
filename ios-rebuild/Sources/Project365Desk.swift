@@ -36,7 +36,7 @@ struct Project365Desk:View {
         let streak = Project365Plan.streak(days:completed,through:today)
         let chosen = day(selected)
         let pending = Project365Session.restore(start:start)
-        Form {
+        CompassForm {
             Section("Your year") {
                 ProgressView("Day \(today+1) of 365",value:Double(today+1),total:365)
                 LabeledContent("Days logged",value:"\(completed.count) of \(today+1)")
@@ -104,7 +104,7 @@ struct Project365Desk:View {
                 Chart((max(0,today-6)...today),id:\.self) { index in
                     let minutes = rows.filter { $0.category == "Training (min)" && offset($0.created) == index }.reduce(0) { $0 + $1.amount }
                     BarMark(x:.value("Day",day(index).date,unit:.day),y:.value("Minutes",minutes))
-                        .foregroundStyle(Atlas.gold)
+                        .foregroundStyle(Atlas.accent)
                 }.frame(height:140)
                 Text("Includes all training logged here and in the daily log.").font(.caption)
                 ShareLink("Share year report",item:summary)
@@ -158,7 +158,7 @@ private struct Project365Session:View {
     }
 
     var body:some View {
-        Form {
+        CompassForm {
             Section(day.title) {
                 Text(day.date.formatted(date:.long,time:.omitted)).fridayLens()
                 Toggle("Take a recovery day",isOn:$day.rest)
@@ -172,7 +172,7 @@ private struct Project365Session:View {
                         if let end = day.breakEnd {
                             let left = max(0,Int(ceil(end.timeIntervalSince(tick.date))))
                             Text(left > 0 ? "Rest • \(left) seconds left" : "Rest timer complete").fridayLens()
-                                .font(.headline).foregroundStyle(Atlas.gold)
+                                .font(.headline).foregroundStyle(Atlas.accent)
                         }
                     }
                     Button(day.timerStart == nil ? "Start or resume" : "Pause") { day.toggleTimer(.now) }

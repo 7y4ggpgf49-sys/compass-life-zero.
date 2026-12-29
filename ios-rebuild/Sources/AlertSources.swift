@@ -181,7 +181,7 @@ struct AlertSourcesPanel: View {
     @State private var busy = false
 
     var body:some View {
-        Form {
+        CompassForm {
             Section {
                 Text("Choose which records Compass may use for local alerts. Source switches apply immediately. Save timing changes below.")
                 Text("Schedules use the latest saved records at refresh time. Schedules cover today and the next seven days. iOS may limit the number delivered.").font(.footnote)

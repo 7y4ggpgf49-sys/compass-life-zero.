@@ -36,9 +36,9 @@ import Charts
             }
         }
         .padding(18)
-        .background(Atlas.gold.opacity(0.065),in:RoundedRectangle(cornerRadius:22))
-        .overlay(RoundedRectangle(cornerRadius:22).strokeBorder(Atlas.gold.opacity(0.23)))
-        .tint(Atlas.gold)
+        .background(Atlas.accent.opacity(0.065),in:RoundedRectangle(cornerRadius:22))
+        .overlay(RoundedRectangle(cornerRadius:22).strokeBorder(Atlas.accent.opacity(0.23)))
+        .tint(Atlas.accent)
         .disabled(busy)
         .confirmationDialog("End this timer? Only completed focus rounds count.",isPresented:$end,titleVisibility:.visible) {
             Button("End timer",role:.destructive) { perform { await clock.stop() } }
@@ -65,14 +65,14 @@ import Charts
             } label: {
                 Label("Start focus",systemImage:"play.fill").font(.headline)
                     .frame(maxWidth:.infinity,minHeight:44)
-            }.buttonStyle(.borderedProminent).foregroundStyle(.black)
+            }.compassAction()
         }
     }
 
     private func active(_ s:FocusClockModel.Session,now:Date) -> some View {
         let left = Int(ceil(s.remaining(now)))
         let progress = 1 - s.remaining(now)/s.duration
-        let tint = s.isBreak ? Color.mint : Atlas.gold
+        let tint = s.isBreak ? Color.mint : Atlas.accent
         let paused = s.pausedSeconds != nil
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:16)) : AnyLayout(HStackLayout(spacing:20))
         return layout {
@@ -144,7 +144,7 @@ import Charts
         let days = (-6...0).compactMap { cal.date(byAdding:.day,value:$0,to:today) }.map {
             Day(id:$0,minutes:clock.model.totals(on:$0).minutes)
         }
-        List {
+        CompassList {
             Section("Today") {
                 LabeledContent("Focused",value:"\(totals.minutes) min")
                 LabeledContent("Completed rounds",value:String(totals.rounds))

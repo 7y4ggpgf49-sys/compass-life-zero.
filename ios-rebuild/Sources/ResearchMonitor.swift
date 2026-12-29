@@ -66,7 +66,7 @@ struct ResearchMonitor: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             NavigationLink("Evidence notebook and cited reports") { EvidenceDesk() }
             Section {
                 TextField("Public topic", text: $topic)

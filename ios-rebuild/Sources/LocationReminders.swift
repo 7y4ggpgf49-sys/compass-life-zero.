@@ -90,7 +90,7 @@ struct LocationReminders: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             Section {
                 LabeledContent("Location", value: location.label)
                 if location.access == .notDetermined {

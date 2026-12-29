@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The live text, background and buttons all feed the same Metal layer.
-/// Padding supplies transparent samples between the card and the horizon.
+/// Only the live dialogue enters the lens. Controls stay in layout coordinates.
+/// Padding supplies transparent samples between the text and the horizon.
 private struct BubbleLens:AnimatableModifier {
     var progress:Double
     let offset:CGSize
@@ -14,7 +14,7 @@ private struct BubbleLens:AnimatableModifier {
         set { progress = newValue }
     }
     func body(content:Content) -> some View {
-        let pad = max(42,diameter/2+20)
+        let pad = max(68,diameter/2+64)
         let center = CGPoint(x:pad + size.width/2 + offset.width,y:pad + size.height/2 + offset.height)
         let shader = ShaderLibrary.default.fridayAbsorb(
             .float2(Float(center.x),Float(center.y)),.float2(Float(size.width),Float(size.height)),
@@ -55,26 +55,57 @@ struct FridayBubble:View {
         let message:String
         let animated:Bool
     }
+    @AppStorage("gravity.radius") private var radius = 110.0
+    @AppStorage("gravity.distort") private var distort = true
+    @AppStorage("gravity.audio") private var reactive = true
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var type
+    private var message: String {
+        animate && !owner.suggestionTopic.isEmpty && !owner.bubblePinned
+            ? String(owner.text.prefix(max(1,revealed))) : owner.text
+    }
+
+    private var dialogue: some View {
+        let ink: Color = scheme == .dark ? .white : .black
+        let halo: Color = scheme == .dark ? .black : .white
+        let energy = reactive && voice.speaking ? Float(voice.levels.last ?? 0) : 0
+        let active = animate && distort && !type.isAccessibilitySize
+        let field = Float(radius)
+        let gain = Float(gravity)
+        let displacement = CGSize(width:offset.width,height:offset.height+22)
+        let textSize = CGSize(width:size.width,height:max(1,size.height-44))
+        return Text(verbatim:message)
+            .font(.callout.weight(.semibold)).foregroundStyle(ink)
+            .multilineTextAlignment(.center).lineLimit(type.isAccessibilitySize ? 2 : 5)
+            .frame(maxWidth:.infinity).padding(.horizontal,10).padding(.vertical,17)
+            .shadow(color:halo,radius:1).shadow(color:halo,radius:2)
+            .visualEffect { content, proxy in
+                let w = Float(proxy.size.width), h = Float(proxy.size.height)
+                let x = w/2 + Float(displacement.width), y = h/2 + Float(displacement.height)
+                return content
+                    .distortionEffect(ShaderLibrary.default.fridayArc(.float2(w,h),.float2(x,y),.float(energy)),
+                                      maxSampleOffset:CGSize(width:0,height:16),isEnabled:active)
+                    .distortionEffect(ShaderLibrary.default.fridayLens(.float2(x,y),.float(field),
+                                      .float(gain*(0.095+0.025*energy)),.float(energy),.float(energy*2)),
+                                      maxSampleOffset:CGSize(width:10,height:10),isEnabled:active)
+            }
+            .modifier(BubbleLens(progress:animate ? progress : 0,offset:displacement,size:textSize,
+                                 diameter:diameter,gravity:gravity,
+                                 count:FridayBubblePolicy.particles(density:density,conserve:lowPower)))
+    }
     var body:some View {
-        VStack(alignment:.leading,spacing:0) {
-            Button { owner.open() } label: {
-                Text(verbatim:animate && !owner.suggestionTopic.isEmpty && !owner.bubblePinned ? String(owner.text.prefix(max(1,revealed))) : owner.text).foregroundStyle(.white).font(.callout)
-                    .multilineTextAlignment(.leading).lineLimit(5).frame(maxWidth:.infinity,alignment:.leading)
-            }.accessibilityHint("Expand conversation").accessibilityIdentifier("friday.bubble.expand")
-            ViewThatFits(in:.horizontal) {
-                HStack { controls }.fixedSize(horizontal:true,vertical:false)
-                VStack(alignment:.leading) { controls }
+        VStack(spacing:0) {
+            Button { owner.open() } label: { dialogue.contentShape(Rectangle()) }
+                .buttonStyle(.plain).accessibilityLabel(Text(verbatim:owner.text))
+                .accessibilityHint("Expand conversation").accessibilityIdentifier("friday.bubble.expand")
+            if #available(iOS 26.0, *) {
+                GlassEffectContainer(spacing:4) { controls.buttonStyle(.glass) }
+            } else {
+                controls.buttonStyle(.bordered).background(.regularMaterial,in:Capsule())
             }
         }
-        .tint(Atlas.gold)
-        .padding(.horizontal,14).padding(.top,12)
-        .background(.black.opacity(0.95),in:RoundedRectangle(cornerRadius:20))
-        .overlay(RoundedRectangle(cornerRadius:20).stroke(Atlas.gold.opacity(0.7)).allowsHitTesting(false))
-        .contentShape(RoundedRectangle(cornerRadius:20))
         .simultaneousGesture(DragGesture(minimumDistance:0).updating($touching) { _,held,_ in held = true })
         .onChange(of:touching) { _,held in owner.touchingBubble = held }
-        .modifier(BubbleLens(progress:animate ? progress : 0,offset:offset,size:size,diameter:diameter,
-                             gravity:gravity,count:FridayBubblePolicy.particles(density:density,conserve:lowPower)))
         .task(id:owner.burst) {
             guard animate,!owner.suggestionTopic.isEmpty else { return }
             while revealed < owner.text.count {
@@ -91,20 +122,32 @@ struct FridayBubble:View {
             owner.absorbing = false
         }
     }
-    @ViewBuilder private var controls:some View {
-        Button(owner.bubblePinned ? "Unpin" : "Pin") {
-            owner.dismissRequested = false
-            owner.bubblePinned.toggle()
-            if owner.bubblePinned { owner.respondToSuggestion(true) }
-        }.accessibilityIdentifier("friday.bubble.pin").frame(minWidth:44,minHeight:44)
-        Button(owner.inConversation ? "Stop" : "Reply") {
-            if owner.inConversation { owner.voiceStop = UUID() }
-            else { owner.listen() }
-        }.accessibilityIdentifier("friday.bubble.reply").frame(minWidth:44,minHeight:44)
-        Button("Mute") { muted = true; owner.text = "" }.frame(minWidth:44,minHeight:44)
-        Button(owner.dismissRequested ? "Cancel" : "Dismiss") {
-            owner.dismissRequested.toggle()
-        }.accessibilityIdentifier("friday.bubble.dismiss").frame(minHeight:44)
+    private var controls:some View {
+        HStack(spacing:4) {
+            Button {
+                owner.dismissRequested = false
+                owner.bubblePinned.toggle()
+                if owner.bubblePinned { owner.respondToSuggestion(true) }
+            } label: { Image(systemName:owner.bubblePinned ? "pin.slash" : "pin") }
+            .accessibilityLabel(owner.bubblePinned ? "Unpin" : "Pin")
+            .accessibilityIdentifier("friday.bubble.pin")
+            Button("Reply") {
+                owner.keyboardReply = true
+                owner.open()
+            }.accessibilityIdentifier("friday.bubble.reply")
+            Button {
+                if owner.inConversation { owner.voiceStop = UUID() }
+                else { owner.listen() }
+            } label: { Image(systemName:owner.inConversation ? "stop.fill" : "mic") }
+            .accessibilityLabel(owner.inConversation ? "Stop" : "Speak")
+            .contextMenu { Button("Mute") { muted = true; owner.voiceStop = UUID(); owner.text = "" } }
+            Button { owner.dismissRequested.toggle() } label: {
+                Image(systemName:owner.dismissRequested ? "arrow.uturn.backward" : "xmark")
+            }.accessibilityLabel(owner.dismissRequested ? "Cancel" : "Dismiss")
+                .accessibilityIdentifier("friday.bubble.dismiss")
+        }.controlSize(.regular).dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .frame(height:44).opacity(owner.absorbing ? 0 : 1)
+            .animation(animate ? .easeOut(duration:0.17) : nil,value:owner.absorbing)
     }
     @MainActor private func present(_ gate:FridayBubblePolicy,id:UUID) async {
         guard !Task.isCancelled,owner.burst == id else { return }

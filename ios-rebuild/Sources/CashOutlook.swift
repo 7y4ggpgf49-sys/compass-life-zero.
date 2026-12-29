@@ -40,7 +40,7 @@ struct CashOutlook:View {
         let totals = samples(now)
         let due = obligations(now)
         let buffer = Decimal(string:reserve,locale:.current) ?? 0
-        Form {
+        CompassForm {
             Section("Model a change") {
                 Picker("Days",selection:$days) {
                     ForEach([30,60,90,180],id:\.self) { Text("\($0)").tag($0) }

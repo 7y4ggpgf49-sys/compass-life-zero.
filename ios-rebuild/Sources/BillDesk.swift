@@ -56,7 +56,7 @@ struct BillDesk: View {
     private var open: [CompassBill] { bills.filter { !$0.paid } }
 
     var body: some View {
-        List {
+        CompassList {
             NavigationLink("Explore bill outlook") { BillOutlook() }
             Section("Outstanding bills") {
                 LabeledContent("Open total", value: billUSD(open.reduce(0) { $0 + $1.cents }))
@@ -113,7 +113,7 @@ private struct BillForm: View {
     @State private var error = ""
 
     var body: some View {
-        Form {
+        CompassForm {
             if paying { Text(title).font(.headline) }
             else {
                 TextField("Bill name", text: $title)

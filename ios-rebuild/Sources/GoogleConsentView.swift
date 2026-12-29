@@ -22,7 +22,7 @@ struct GoogleConsentView: View {
     private var key: String { "compass.pending.google." + service + "." + api.baseURL }
     private var title: String { service == "gmail" ? "Gmail" : "Google Calendar" }
     var body: some View {
-        Form {
+        CompassForm {
             Section("Private server") {
                 Text(api.baseURL)
                 Text("Google handles sign-in. Compass keeps the approved connection on your private server. Grant only the access you need.")

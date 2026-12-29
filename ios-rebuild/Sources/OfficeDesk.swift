@@ -129,7 +129,7 @@ struct OfficeDesk: View {
         }
         .sheet(isPresented: $replacing) {
             NavigationStack {
-                Form {
+                CompassForm {
                     TextField("Find exact text", text: $find)
                     TextField("Replace with", text: $replacement)
                     let count = find.isEmpty ? 0 : text.components(separatedBy: find).count - 1

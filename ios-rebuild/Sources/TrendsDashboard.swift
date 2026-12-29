@@ -68,7 +68,7 @@ struct TrendsDashboard: View {
 
     var body: some View {
         let data = days(through: max(now, Date()))
-        Form {
+        CompassForm {
             Section("Review period") {
                 if typeSize.isAccessibilitySize { rangePicker.pickerStyle(.menu) }
                 else { rangePicker.pickerStyle(.segmented) }
@@ -105,7 +105,7 @@ struct TrendsDashboard: View {
             }
         }
         .navigationTitle("Daily trends")
-        .scrollContentBackground(.hidden).background(Color.black).tint(dashboardGold)
+        .tint(dashboardAccent)
         .onChange(of: length) { _,_ in selected = nil }
         .task(id: phase) {
             guard phase == .active else { return }
@@ -147,11 +147,11 @@ struct TrendsDashboard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(metric.rawValue) · \(length) days").font(.subheadline).fridayLens()
                 Text(metric.display(values.reduce(0,+)))
-                    .font(.title.bold()).monospacedDigit().foregroundStyle(dashboardGold)
+                    .font(.title.bold()).monospacedDigit().foregroundStyle(dashboardAccent)
                 if metric != .tasks {
                     Text("\(values.count) days logged").font(.caption).foregroundStyle(.secondary).fridayLens()
                 }
-            }.accessibilityElement(children: .combine).listRowBackground(dashboardSurface)
+            }.accessibilityElement(children: .combine).listRowBackground(CompassPane().fridayLens())
             TrendPlot(days: data, metric: metric, focused: day.id, selected: $selected)
             NavigationLink {
                 TrendDetails(day: day, metric: metric)
@@ -178,7 +178,7 @@ private struct TrendPlot: View {
                 let amount = day.value(metric)
                 let value = Double(amount ?? 0) / (metric.money ? 100 : 1)
                 BarMark(x: .value("Day", day.id, unit: .day), y: .value(metric.rawValue, value))
-                    .foregroundStyle(day.id == focused ? Color.white : dashboardGold)
+                    .foregroundStyle(day.id == focused ? Color.white : dashboardAccent)
                     .accessibilityLabel(Text(day.id.formatted(date: .abbreviated, time: .omitted)))
                     .accessibilityValue(Text(amount.map(metric.display) ?? "No entry"))
             }
@@ -198,7 +198,7 @@ private struct TrendDetails: View {
     let metric: TrendMetric
 
     var body: some View {
-        List {
+        CompassList {
             Section(day.id.formatted(date: .long, time: .omitted)) {
                 if metric == .tasks {
                     if day.tasks.isEmpty { Text("No tasks due.") }

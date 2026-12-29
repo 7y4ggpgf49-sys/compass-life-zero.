@@ -53,7 +53,7 @@ struct FridayDayDesk: View {
 
     var body: some View {
         let lines = schedule()
-        Form {
+        CompassForm {
             Section("Day plan") {
                 DatePicker("Start",selection:$start)
                 DatePicker("Finish",selection:$end)
@@ -175,7 +175,7 @@ struct FridayTimeAudit: View {
         let grouped = Dictionary(grouping:current,by:{ $0.note.lowercased() }).mapValues { entries in entries.reduce(0.0) { $0 + Double($1.amount) } }
         let largest = grouped.max { $0.value < $1.value }
         let strategy = previous.isEmpty ? "Set a baseline" : total > before ? "Reduce interruptions" : "Protect the improvement"
-        Form {
+        CompassForm {
             Section("Record time") {
                 Picker("Type",selection:$kind) {
                     Text("Avoidable time").tag("Time lost")

@@ -63,7 +63,7 @@ struct CashPlanner: View {
     private var end: Date { cal.date(byAdding: .day, value: 89, to: today) ?? today }
 
     var body: some View {
-        Form {
+        CompassForm {
             NavigationLink("Savings and recurring costs") { SavingScenarios() }
             Section("90-day forecast • USD") {
                 TextField("Cash available now", text: $opening).keyboardType(.decimalPad)
@@ -95,7 +95,7 @@ struct CashPlanner: View {
                     }
                 }
             }
-        }.navigationTitle("Cash planning").tint(Atlas.gold)
+        }.navigationTitle("Cash planning").tint(Atlas.accent)
     }
 
     private func forecast() -> CashScenario? {
@@ -138,14 +138,14 @@ struct CashPlanner: View {
                 Text("Replaces the daily spending assumption until payday. Excludes the optional purchase.").font(.caption)
             }
             Chart(plan.rows) { row in
-                LineMark(x: .value("Day", row.id), y: .value("USD", Double(row.balance) / 100), series: .value("Case","Base")).foregroundStyle(Atlas.gold)
+                LineMark(x: .value("Day", row.id), y: .value("USD", Double(row.balance) / 100), series: .value("Case","Base")).foregroundStyle(Atlas.accent)
                 LineMark(x: .value("Day", row.id), y: .value("USD", Double(row.stressed) / 100), series: .value("Case","Missed pay")).foregroundStyle(.orange)
                 LineMark(x: .value("Day", row.id), y: .value("USD", Double(row.adjusted) / 100), series: .value("Case","Purchase")).foregroundStyle(.cyan)
             }.chartXSelection(value: $selected).frame(height: 185)
             if let row = plan.rows.first(where: { cal.isDate($0.id, inSameDayAs: selected ?? Date()) }) {
                 Text(row.id.formatted(date: .abbreviated, time: .omitted)).fridayLens()
                 LabeledContent("Deposits / bills", value: cash(row.deposit) + " / " + cash(row.bills))
-                LabeledContent("Base", value: cash(row.balance)).foregroundStyle(Atlas.gold)
+                LabeledContent("Base", value: cash(row.balance)).foregroundStyle(Atlas.accent)
                 LabeledContent("Miss first check", value: cash(row.stressed)).foregroundStyle(.orange)
                 LabeledContent("With purchase", value: cash(row.adjusted)).foregroundStyle(.cyan)
             }
@@ -191,7 +191,7 @@ private struct SavingScenarios: View {
     @State private var cuts = Set<String>()
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Sinking fund • USD") {
                 TextField("Future cost", text: $goal).keyboardType(.decimalPad)
                 LabeledContent("Already set aside") { TextField("USD", text: $saved).keyboardType(.decimalPad) }
@@ -230,7 +230,7 @@ private struct SavingScenarios: View {
                 LabeledContent("Monthly savings estimate", value: cash((reduction + 6) / 12))
                 Text("Assumes 52 weekly, 26 biweekly or 12 monthly charges per series. Selection does not cancel bills.").font(.caption)
             }
-        }.navigationTitle("Savings scenarios").tint(Atlas.gold)
+        }.navigationTitle("Savings scenarios").tint(Atlas.accent)
     }
 
     private func annual(_ bill: CompassBill) -> Int {

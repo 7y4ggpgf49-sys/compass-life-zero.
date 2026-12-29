@@ -3,7 +3,7 @@ import SwiftData
 
 struct ReviewTools: View {
     var body: some View {
-        List {
+        CompassList {
             NavigationLink("Adaptive training and strength") { TrainingReview() }
             NavigationLink("Evidence review") { SourceReview() }
             NavigationLink("Decision assistant") { DecisionReview() }
@@ -48,7 +48,7 @@ struct TrainingReview: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             if !message.isEmpty { Text(message) }
             Section("Record completed training") {
                 Stepper("\(minutes) minutes", value: $minutes, in: 1...360)
@@ -126,7 +126,7 @@ struct TrainingReview: View {
 private struct SourceReview: View {
     @Query(sort: \DailyRecord.created, order: .reverse) private var records: [DailyRecord]
     var body: some View {
-        List {
+        CompassList {
             Section("Reports with links") {
                 Text("Save a report from Research to Studio. Open and compare its sources before recording your assessment. Distinct hosts alone cannot establish independence.")
                 NavigationLink("Research") { ResearchDesk() }
@@ -173,7 +173,7 @@ private struct EvidenceForm: View {
     private let labels = ["Unverified","Supported by reviewed sources","Conflicting sources"]
 
     var body: some View {
-        Form {
+        CompassForm {
             Text(verbatim: report.note).textSelection(.enabled)
             Section("Sources I inspected") {
                 ForEach(urls, id: \.self) { url in
@@ -213,7 +213,7 @@ private struct DecisionReview: View {
     @State private var weekly = ""
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Review before spending") {
                 let today = Calendar.current.startOfDay(for: Date())
                 let due = bills.filter { !$0.paid && Calendar.current.startOfDay(for: $0.due) <= today }

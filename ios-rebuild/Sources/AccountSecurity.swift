@@ -33,7 +33,7 @@ struct AccountSecurity: View {
     @State private var generation = UUID()
 
     var body: some View {
-        List {
+        CompassList {
             NavigationLink("Local privacy and storage") { LocalPrivacyDesk() }
             NavigationLink("Offline backup and recovery") { LocalRecovery() }
             Section("Owner account") {
@@ -196,7 +196,7 @@ private struct LocalPrivacyDesk: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Friday on this device") {
                 Toggle("Use local commands only",isOn:$local)
                 Toggle("Archive new messages",isOn:$archive)

@@ -6,7 +6,7 @@ struct ProfileActions: View {
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var notes: [CompassMemory]
 
     var body: some View {
-        List {
+        CompassList {
             Text("Choose a saved answer and review its use. Each action is separate. Editing or deleting the original memory later leaves applied changes intact.")
             ForEach(prompts.indices, id: \.self) { index in
                 if let note = notes.first(where: { $0.title == prompts[index] }) {
@@ -69,7 +69,7 @@ private struct ProfileApplication: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Saved answer") { Text(answer).textSelection(.enabled) }
             Section("Choose a destination") {
                 Picker("Use for",selection:$destination) {

@@ -14,7 +14,7 @@ struct GrowthDesk: View {
     private var xp: Int { completed * 25 + days * 10 }
 
     var body: some View {
-        List {
+        CompassList {
             HStack(spacing: 22) {
                 LevelDial(level: 1 + xp / 250, fraction: Double(xp % 250) / 250)
                     .frame(width: 110, height: 110)
@@ -23,7 +23,7 @@ struct GrowthDesk: View {
                     Text("\(250 - xp % 250) XP to next level")
                     Text("\(completed) tasks • \(days) habit days").foregroundStyle(.secondary).fridayLens()
                 }.font(.caption)
-            }.padding(.vertical, 14).listRowBackground(GoldTerrain().opacity(0.37))
+            }.padding(.vertical, 14).listRowBackground(CompassPane().fridayLens())
             NavigationLink("Guided programs") { GuidedPractice() }
             Section("Skill tree") {
                 Text("Each completed task earns 25 XP. Each habit check-in earns 10 XP and advances its branch. Ten check-ins unlock a branch level.")
@@ -43,7 +43,7 @@ struct GrowthDesk: View {
                         }
                     } label: {
                         HStack(spacing: 14) {
-                            Image(systemName: symbols[i]).frame(width: 26).foregroundStyle(Atlas.gold)
+                            Image(systemName: symbols[i]).frame(width: 26).foregroundStyle(Atlas.accent)
                             VStack(alignment: .leading) {
                                 HStack {
                                     Text(branch).font(.headline).fridayLens()
@@ -52,7 +52,7 @@ struct GrowthDesk: View {
                                 }
                                 HStack(spacing: 3) {
                                     ForEach(0..<10, id: \.self) { step in
-                                        Capsule().fill(step < count % 10 ? Atlas.gold : Color.white.opacity(0.14)).frame(height: 4)
+                                        Capsule().fill(step < count % 10 ? Atlas.accent : Color.primary.opacity(0.14)).frame(height: 4)
                                     }
                                 }.accessibilityLabel("\(count % 10) of 10 check-ins")
                             }
@@ -84,12 +84,12 @@ struct GrowthDesk: View {
                 achievement("A week of practice", habits.contains { $0.streak(asOf: Date()) >= 7 })
                 achievement("All-rounder", Set(habits.filter { !$0.days.isEmpty }.map(\.area)).count == Self.areas.count)
             }
-        }.navigationTitle("Growth").tint(Atlas.gold).scrollContentBackground(.hidden).background(.black)
+        }.navigationTitle("Growth").tint(Atlas.accent)
     }
 
     private func achievement(_ title: String, _ unlocked: Bool) -> some View {
         Label(title, systemImage: unlocked ? "medal.fill" : "lock")
-            .foregroundStyle(unlocked ? Atlas.gold : Color.secondary)
+            .foregroundStyle(unlocked ? Atlas.accent : Color.secondary)
             .accessibilityValue(unlocked ? "Earned" : "Locked")
     }
 }
@@ -99,12 +99,12 @@ struct LevelDial: View {
     let fraction: Double
     var body: some View {
         ZStack {
-            Circle().stroke(Color.white.opacity(0.12), lineWidth: 7)
+            Circle().stroke(Color.primary.opacity(0.12), lineWidth: 7)
             Circle().trim(from: 0, to: CGFloat(min(1, max(0, fraction))))
                 .stroke(Atlas.metal, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                .rotationEffect(.degrees(-90)).shadow(color: Atlas.gold.opacity(0.5), radius: 6)
+                .rotationEffect(.degrees(-90)).shadow(color: Atlas.accent.opacity(0.5), radius: 6)
             ForEach(0..<20, id: \.self) { index in
-                VStack { Rectangle().fill(Atlas.gold.opacity(0.5)).frame(width: 1, height: 4); Spacer() }
+                VStack { Rectangle().fill(Atlas.accent.opacity(0.5)).frame(width: 1, height: 4); Spacer() }
                     .padding(8).rotationEffect(.degrees(Double(index) * 18))
             }.accessibilityHidden(true)
             VStack(spacing: 0) {
@@ -150,7 +150,7 @@ struct PracticeDesk: View {
     private var clean: CharacterSet { .whitespacesAndNewlines }
 
     var body: some View {
-        Form {
+        CompassForm {
             if !status.isEmpty { Text(status) }
             NavigationLink("Practice lab and deck transfer") { PracticeLab() }
             Section("Spaced recall") {
@@ -159,7 +159,7 @@ struct PracticeDesk: View {
                 if let card = due.first {
                     Text(card.question).font(.title2.weight(.medium)).padding(.vertical).fridayLens()
                     if revealed == card.persistentModelID {
-                        Text(card.answer).foregroundStyle(Atlas.gold).fridayLens()
+                        Text(card.answer).foregroundStyle(Atlas.accent).fridayLens()
                         Button("I remembered") { grade(card, success: true) }
                         Button("Review tomorrow") { grade(card, success: false) }
                     } else { Button("Reveal answer") { revealed = card.persistentModelID } }
@@ -205,7 +205,7 @@ struct PracticeDesk: View {
                     }.swipeActions { Button("Remove", role: .destructive) { removing = card } }
                 }
             }
-        }.navigationTitle("Practice").tint(Atlas.gold)
+        }.navigationTitle("Practice").tint(Atlas.accent)
         .alert("Delete this card?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { card in
             Button("Delete", role: .destructive) { db.delete(card); _ = save("Card deleted.") }
             Button("Cancel", role: .cancel) {}

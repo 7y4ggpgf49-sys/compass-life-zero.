@@ -6,11 +6,11 @@ struct ToolLibrary: View {
     @State private var groupIndex: Int?
     private func visible(_ i: Int) -> Bool { !search.isEmpty || groupIndex == nil || groupIndex == i }
     var body: some View {
-        List {
+        CompassList {
             if search.isEmpty {
                 ToolOrbit(active: $groupIndex)
                     .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.black)
+                    .listRowBackground(Color.clear)
             }
             if visible(0) {
                 Section("Planning and organization") {
@@ -79,7 +79,7 @@ struct ToolLibrary: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.black)
+        .background { CompassSky() }
         .navigationTitle("Tools")
         .searchable(text: $search, prompt: "Find a tool")
     }
@@ -194,7 +194,7 @@ private struct CalculationSheet: View {
         return value.formatted(.number.precision(.fractionLength(0...8))) + " " + item.unit
     }
     var body: some View {
-        Form {
+        CompassForm {
             ForEach(item.fields.indices,id: \.self) { i in
                 TextField(item.fields[i],text: $inputs[i]).keyboardType(.decimalPad)
             }
@@ -208,7 +208,7 @@ private struct TextMetrics: View {
     @State private var text = ""
     var body: some View {
         let words = text.split(whereSeparator: { $0.isWhitespace }).count
-        Form {
+        CompassForm {
             TextEditor(text: $text).frame(minHeight: 160)
             LabeledContent("Characters", value: String(text.count))
             LabeledContent("Words", value: String(words))
@@ -221,7 +221,7 @@ private struct TextMetrics: View {
 private struct TravelTool: View {
     @State private var destination = ""
     var body: some View {
-        Form {
+        CompassForm {
             TextField("Destination",text: $destination)
             if !destination.trimmingCharacters(in: .whitespaces).isEmpty, let url = route {
                 Link("Get directions in Apple Maps",destination: url)
@@ -246,7 +246,7 @@ private struct WorldClockTool: View {
         return formatter.string(from: date)
     }
     var body: some View {
-        Form {
+        CompassForm {
             DatePicker("Local time", selection: $date)
             Picker("Destination",selection: $zone) {
                 ForEach(TimeZone.knownTimeZoneIdentifiers,id: \.self) { Text($0) }

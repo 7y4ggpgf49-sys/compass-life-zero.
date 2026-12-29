@@ -57,7 +57,7 @@ struct BankDesk: View {
     }
 
     var body: some View {
-        List {
+        CompassList {
             Section("Read-only Plaid access") {
                 Text(backend.baseURL).font(.caption)
                 Button("Check service and load cached transactions") { Task { await fetch(false) } }

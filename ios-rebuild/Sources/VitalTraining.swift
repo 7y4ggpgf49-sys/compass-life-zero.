@@ -22,7 +22,7 @@ struct VitalTraining: View {
     private var strength:[DailyRecord] { rows.filter { $0.category == "Strength set" && $0.created <= Date() } }
     private var trainingDays:Int { Set(month.filter { $0.category == "Training (min)" }.map { DailyHabit.key($0.created) }).count }
     var body:some View {
-        Form {
+        CompassForm {
             if !status.isEmpty { Text(status) }
             project
             strengthLog
@@ -89,7 +89,7 @@ struct VitalTraining: View {
             }
             Text("Sets by muscle group · 28 days").font(.headline).fridayLens()
             Chart(regions,id:\.self) { name in
-                BarMark(x:.value("Sets",groupCount(name)),y:.value("Group",name)).foregroundStyle(Atlas.gold)
+                BarMark(x:.value("Sets",groupCount(name)),y:.value("Group",name)).foregroundStyle(Atlas.accent)
             }.frame(height:205)
             Text(balance)
         }
@@ -130,7 +130,7 @@ struct VitalTraining: View {
                 if history.count > 1 {
                     LabeledContent("Change since first",value:Vital.decimal(Double(latest.amount-oldest.amount)/10) + " cm")
                     Chart(Array(history.reversed())) { row in
-                        LineMark(x:.value("Date",row.created),y:.value("cm",Double(row.amount)/10)).foregroundStyle(Atlas.gold)
+                        LineMark(x:.value("Date",row.created),y:.value("cm",Double(row.amount)/10)).foregroundStyle(Atlas.accent)
                     }.frame(height:130)
                 }
             }

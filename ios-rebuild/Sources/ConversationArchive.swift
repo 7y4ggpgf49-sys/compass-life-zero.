@@ -9,7 +9,7 @@ struct ConversationArchive: View {
     @State private var message = ""
     private var filtered: [DailyRecord] { entries.filter { search.isEmpty || $0.note.localizedCaseInsensitiveContains(search) } }
     var body: some View {
-        List {
+        CompassList {
             Text("Saved on this device only. Opening a conversation does not send it to a provider.").font(.caption)
             if !message.isEmpty { Text(message) }
             ForEach(filtered) { entry in
@@ -46,7 +46,7 @@ struct ConversationRecall: View {
     }
     var body: some View {
         NavigationStack {
-            List {
+            CompassList {
                 Section("Collect passages") {
                     Text("Add passages from one or more chats, then edit the excerpt. Local commands, personal details and AI replies can all appear in saved chats.").font(.caption)
                     if results.isEmpty { Text("No saved chats match.") }
@@ -73,7 +73,7 @@ struct ConversationRecall: View {
             }
             .sheet(isPresented:$showReview) {
                 NavigationStack {
-                    Form {
+                    CompassForm {
                         Text("Sending your next AI chat will include this edited excerpt. It will be excluded from subsequent AI history, and the free backup route will be disabled for this request.")
                         TextEditor(text:$excerpt).frame(minHeight:170)
                         Text("\(excerpt.utf16.count) / 1,000 • Long passages were trimmed to fit.").font(.caption)

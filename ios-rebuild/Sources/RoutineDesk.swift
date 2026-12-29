@@ -123,7 +123,7 @@ struct RoutineDesk: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
             NavigationLink("Failed runs and retries") { WorkflowRecoveryDesk() }
             Section("Create an ordered task list") {
                 Toggle("Pause all automatic runs",isOn:$pauseAll)
@@ -287,7 +287,7 @@ private struct RoutineRequirementEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CompassForm {
                 RoutineRequirements(tasks: tasks, categories: categories, task: $task, log: $log)
                 Text("Saving may start a due routine immediately.").font(.caption)
                 Button("Save and check requirements") { save(task, log) }

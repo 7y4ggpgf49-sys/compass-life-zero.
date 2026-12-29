@@ -12,7 +12,7 @@ struct CreditLog: View {
     @State private var message = ""
     @State private var refresh = false
     var body: some View {
-        Form {
+        CompassForm {
             Section("Manual scores • saved in Daily log") {
                 TextField("Score 300–850",text:$score).keyboardType(.numberPad)
                 TextField("Source and scoring model",text:$source)

@@ -13,7 +13,7 @@ struct WordAutomation: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Reusable formatting") {
                 Toggle("Convert # through ###### prefixes to headings",isOn:$recipe.headings)
                 Toggle("Style headings in navy",isOn:$recipe.emphasize)
@@ -101,7 +101,7 @@ struct WordChartObject: View {
 
     var body: some View {
         let values = points
-        Form {
+        CompassForm {
             Section("Source table") {
                 Text("Use 2–20 rows with unique labels in the first column and plain numbers in the selected column. Edit the table to update the source.").font(.caption)
                 Picker("Table",selection:$index) {
@@ -161,7 +161,7 @@ struct WordTemplateShelf: View {
     private let folder = URL.applicationSupportDirectory.appendingPathComponent("OfficeTemplates",isDirectory:true)
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Save the current document") {
                 TextField("Template name",text:$name)
                 Button("Save on this iPhone") { save() }

@@ -41,7 +41,7 @@ struct FridayMemoryAudit: View {
         notes.filter { MemoryPolicy.permitted($0.id) && (Date().timeIntervalSince($0.updatedAt) > 90*86400 || updated($0) != nil) }
     }
     var body: some View {
-        List {
+        CompassList {
             Section("Memory timeline") {
                 Toggle("Keep versions of eligible memories",isOn:$enabled)
                     .onChange(of:enabled) { _,on in
@@ -81,7 +81,7 @@ struct FridayMemoryAudit: View {
         }.searchable(text:$search).navigationTitle("Memory audit")
         .sheet(item:$review) { note in
             NavigationStack {
-                Form {
+                CompassForm {
                     Section("Current value") { Text(verbatim:original) }
                     Section("Proposed value • verify before saving") { TextEditor(text:$replacement).frame(minHeight:120) }
                     Button("Review and approve") { agree = true }.disabled(replacement.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)

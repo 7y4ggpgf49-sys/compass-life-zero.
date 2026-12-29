@@ -2,8 +2,7 @@ import SwiftUI
 import SwiftData
 import Charts
 
-let dashboardGold = Color(red: 0.96, green: 0.79, blue: 0.49)
-let dashboardSurface = LinearGradient(colors: [Color(red: 0.16, green: 0.13, blue: 0.09), Color(white: 0.05)], startPoint: .topLeading, endPoint: .bottomTrailing)
+let dashboardAccent = Atlas.accent
 
 private func financeUSD(_ cents: Int) -> String {
     (Decimal(cents) / 100).formatted(.currency(code: "USD"))
@@ -73,7 +72,7 @@ struct FinanceReview: View {
                 ForEach(["Net", "Income", "Expenses"], id: \.self) { Text($0) }
             }.pickerStyle(.segmented)
             if let latest = weeks.last, latest.days > 0 {
-                Text(financeUSD(amount(latest))).font(.largeTitle.bold()).monospacedDigit().foregroundStyle(dashboardGold)
+                Text(financeUSD(amount(latest))).font(.largeTitle.bold()).monospacedDigit().foregroundStyle(dashboardAccent)
                 Text("7 days through yesterday • \(latest.days) days logged").font(.caption)
                 if let prior = weeks.dropLast().last, prior.days > 0 {
                     let delta = amount(latest) - amount(prior)
@@ -87,7 +86,7 @@ struct FinanceReview: View {
                     if week.days > 0 {
                         BarMark(x: .value("Starting", week.id.formatted(.dateTime.month(.abbreviated).day())),
                                 y: .value("USD", Double(amount(week)) / 100))
-                        .foregroundStyle(amount(week) < 0 ? Color.orange : dashboardGold)
+                        .foregroundStyle(amount(week) < 0 ? Color.orange : dashboardAccent)
                         .cornerRadius(5)
                     }
                 }.frame(height: 108)
@@ -98,9 +97,9 @@ struct FinanceReview: View {
     var body: some View {
         let weeks = baseline
         let matches = recurring
-        List {
+        CompassList {
             NavigationLink("7 or 30 day cash flow") { CashWindow() }
-            overview(weeks).listRowBackground(dashboardSurface)
+            overview(weeks).listRowBackground(CompassPane().fridayLens())
             NavigationLink("Payday forecast and savings scenarios") { CashPlanner() }
             NavigationLink("Monthly budget") { MonthlyBudget() }
             NavigationLink("Compare debt payoff strategies") { DebtComparison() }
@@ -126,7 +125,7 @@ struct FinanceReview: View {
                 if matches.isEmpty { Text("No matching patterns.") }
                 ForEach(matches, id: \.self) { Text($0) }
             }
-        }.scrollContentBackground(.hidden).background(Color.black).tint(dashboardGold).navigationTitle("Finance review")
+        }.tint(dashboardAccent).navigationTitle("Finance review")
     }
 }
 
@@ -146,7 +145,7 @@ private struct DebtComparison: View {
     @State private var message = ""
 
     var body: some View {
-        Form {
+        CompassForm {
             Section("Scenario • temporary") {
                 TextField("Debt name", text: $name)
                 TextField("Balance USD", text: $balance).keyboardType(.decimalPad)
@@ -236,7 +235,7 @@ private struct BillReview: View {
         "Bill due: " + title.trimmingCharacters(in: .whitespacesAndNewlines) + " • " + due.formatted(date: .numeric, time: .omitted)
     }
     var body: some View {
-        Form {
+        CompassForm {
             Section("New bill") {
                 TextField("Bill name", text: $title)
                 DatePicker("Due", selection: $due, in: Date.now...)

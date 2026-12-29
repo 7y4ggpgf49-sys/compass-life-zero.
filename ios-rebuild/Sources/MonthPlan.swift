@@ -47,7 +47,7 @@ struct MonthPlan: View {
     }
 
     var body: some View {
-        List {
+        CompassList {
             Section {
                 Picker("Period",selection:$week) {
                     Text("Week").tag(true)
@@ -119,12 +119,12 @@ struct MonthPlan: View {
                     VStack(spacing:3) {
                         Text(large ? day.formatted(date:.abbreviated,time:.omitted) : day.formatted(.dateTime.day()))
                         HStack(spacing:2) {
-                            Circle().fill(active ? Color.black : Atlas.gold).opacity(count > 0 ? 1 : 0)
-                            Circle().fill(active ? Color.black : Color.cyan).opacity(meetings > 0 ? 1 : 0)
+                            Circle().fill(active ? Color.white : Atlas.accent).opacity(count > 0 ? 1 : 0)
+                            Circle().fill(active ? Color.white : Color.cyan).opacity(meetings > 0 ? 1 : 0)
                         }.frame(width:12,height:5)
                     }.frame(maxWidth:.infinity,minHeight:42)
-                        .foregroundStyle(active ? Color.black : Color.primary)
-                        .background(active ? Atlas.gold : Color.white.opacity(0.05),in:RoundedRectangle(cornerRadius:9))
+                        .foregroundStyle(active ? Color.white : Color.primary)
+                        .background(active ? Atlas.accent : Atlas.panel,in:RoundedRectangle(cornerRadius:9))
                 }.buttonStyle(.plain)
                     .accessibilityLabel("\(day.formatted(date:.long,time:.omitted)), \(count) tasks, \(meetings) events")
                     .accessibilityAddTraits(active ? .isSelected : [])

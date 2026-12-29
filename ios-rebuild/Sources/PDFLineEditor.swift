@@ -173,7 +173,7 @@ struct PDFLineEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CompassForm {
                 Section("Replace selected text") {
                     Text(edit.text).font(.footnote)
                     Text("Keep \(edit.areas.count) line(s). Each line fits its original position.").font(.caption)

@@ -13,7 +13,7 @@ struct FridayReplyDesk: View {
     @State private var status = ""
     private var pending:[CompassTask] { tasks.filter { !$0.isComplete && $0.title.hasPrefix("Awaiting reply • ") } }
     var body: some View {
-        List {
+        CompassList {
             Text("Enable tracking in the Compass message composer. After submission Friday creates a task. Confirm replies yourself for Messages or Apple Mail.").font(.caption)
             Toggle("Check linked Gmail while unlocked",isOn:Binding(get:{
                 !origin.isEmpty && origin == api.baseURL
