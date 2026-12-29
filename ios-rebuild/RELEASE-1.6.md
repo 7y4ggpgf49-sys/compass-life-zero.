@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 26
+# Compass native 1.6 · Build 27
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 

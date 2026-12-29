@@ -242,62 +242,15 @@ private struct SingularityField:View {
         CGPoint(x:b.minX+b.width*x,y:b.minY+b.height*y)
     }
     var body:some View {
-        Group {
-            let bottom = owner.expanded ? min(screen.maxY-112,owner.keyboard-84) : screen.maxY
-            let inset:CGFloat = settings ? 134 : (owner.expanded ? 55 : 0)
-            let safe = screen.insetBy(dx:0,dy:min(inset,screen.height/3))
-            let bounds = SingularityPolicy.bounds(safe,diameter:diameter,keyboard:min(owner.keyboard,bottom))
-            let center = SingularityPolicy.clamp(flight?.position ?? saved(bounds),bounds)
-            let origin = screen.origin
-            let showBubble = !settings && !owner.text.isEmpty && !muted && owner.keyboard > 2000
-            let available = CGRect(x:screen.minX+8,y:screen.minY+6,width:screen.width-16,
-                                           height:max(110,min(owner.keyboard,screen.maxY)-screen.minY-12))
-            let anchor = SingularityPolicy.bubble(center:center,size:bubbleSize,screen:available,diameter:diameter)
-            let card = CGRect(x:anchor.x-center.x+(diameter-bubbleSize.width)/2,y:anchor.y-center.y+(diameter-bubbleSize.height)/2,
-                              width:bubbleSize.width,height:bubbleSize.height)
-            let region = FridayTouchRegion(center:CGPoint(x:diameter/2,y:diameter/2),
-                                           diameter:diameter,bubble:showBubble ? card : nil)
-            // Only the circular body contributes layout. The field and message
-            // draw relative to it without a transparent window-sized sibling.
-                ZStack {
-                    LivingOrb(owner:owner,diameter:diameter,moving:moving && !voiceOver && !sleeping,lowPower:lowPower)
-                        .rotationEffect(.degrees(vortex ? -540 : 0))
-                        .scaleEffect(vortex ? 0.04 : 1)
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                    if !settings && owner.keyboard > 2000 {
-                        FridayTouch(owner:owner,diameter:diameter) { offset,finished in
-                            drag(center,bounds,offset:offset,finished:finished)
-                        }.frame(width:diameter,height:diameter).contentShape(Circle())
-                    }
-                }
-                    .frame(width:diameter,height:diameter)
-                    .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.orbFrame = $0 }
-                    .onDisappear { owner.orbFrame = .zero }
-                    .background {
-                        if enabled && !lowPower && FridayGravity.supported && density > 0 {
-                            InfallField(radius:radius,diameter:diameter,density:vortex ? 1 : density)
-                                .rotationEffect(.degrees(vortex ? -260 : 0))
-                                .allowsHitTesting(false).accessibilityHidden(true)
-                        }
-                    }
-            .overlay(alignment:.topLeading) {
-                if showBubble {
-                    FridayBubble(owner:owner,identity:owner.burst,offset:CGSize(width:center.x-anchor.x,height:center.y-anchor.y),
-                                 size:bubbleSize,diameter:diameter,moving:moving && !voiceOver,lowPower:lowPower)
-                        .id(owner.burst)
-                        .frame(width:min(292,available.width))
-                        .fixedSize(horizontal:false,vertical:true)
-                        .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.bubbleFrame = $0 }
-                        .onDisappear { owner.bubbleFrame = .zero }
-                        .background(GeometryReader { geometry in
-                            Color.clear.onChange(of:geometry.size,initial:true) { _,v in bubbleSize = v }
-                        }.allowsHitTesting(false))
-                        .privacySensitive()
-                        .offset(x:card.minX,y:card.minY)
-                        .transition(.identity)
-                }
-            }
-            .contentShape(.interaction,region)
+        let bottom = owner.expanded ? min(screen.maxY-112,owner.keyboard-84) : screen.maxY
+        let inset:CGFloat = settings ? 134 : (owner.expanded ? 55 : 0)
+        let safe = screen.insetBy(dx:0,dy:min(inset,screen.height/3))
+        let bounds = SingularityPolicy.bounds(safe,diameter:diameter,keyboard:min(owner.keyboard,bottom))
+        let center = SingularityPolicy.clamp(flight?.position ?? saved(bounds),bounds)
+        let origin = screen.origin
+        let x = center.x - origin.x - diameter/2
+        let y = center.y - origin.y - diameter/2
+        companion(center,bounds)
             .onChange(of:bounds,initial:true) { _,b in
                 let start = flight?.position ?? owner.gravity.lastPosition ?? saved(b)
                 let p = SingularityPolicy.clamp(start,b)
@@ -328,15 +281,73 @@ private struct SingularityField:View {
             .onChange(of:strength) { _,_ in refreshLens() }
             .onChange(of:radius) { _,_ in refreshLens() }
             .onDisappear { owner.gravity.frames.send(nil) }
-            .background {
-                TimelineView(.animation(minimumInterval:1.0/(lowPower ? 20.0 : 60.0),paused:!enabled)) { tick in
-                    Color.clear.allowsHitTesting(false)
-                        .onChange(of:tick.date) { _,_ in advance(bounds) }
-                }.allowsHitTesting(false).accessibilityHidden(true)
-            }
-            .offset(x:center.x-origin.x-diameter/2,y:center.y-origin.y-diameter/2)
-        }
+            .background { motionClock(bounds) }
+            .offset(x:x,y:y)
     }
+
+    private func motionClock(_ bounds:CGRect) -> some View {
+        let interval:TimeInterval = lowPower ? 0.05 : 1.0/60.0
+        return TimelineView(.animation(minimumInterval:interval,paused:!enabled)) { tick in
+            Color.clear.onChange(of:tick.date) { _,_ in advance(bounds) }
+        }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+
+    private func companion(_ center:CGPoint,_ bounds:CGRect) -> some View {
+        let showBubble = !settings && !owner.text.isEmpty && !muted && owner.keyboard > 2000
+        let available = CGRect(x:screen.minX+8,y:screen.minY+6,width:screen.width-16,
+                                       height:max(110,min(owner.keyboard,screen.maxY)-screen.minY-12))
+        let anchor = SingularityPolicy.bubble(center:center,size:bubbleSize,screen:available,diameter:diameter)
+        let card = CGRect(x:anchor.x-center.x+(diameter-bubbleSize.width)/2,y:anchor.y-center.y+(diameter-bubbleSize.height)/2,
+                          width:bubbleSize.width,height:bubbleSize.height)
+        let region = FridayTouchRegion(center:CGPoint(x:diameter/2,y:diameter/2),
+                                       diameter:diameter,bubble:showBubble ? card : nil)
+        return orb(center,bounds)
+            .overlay(alignment:.topLeading) {
+                if showBubble {
+                    FridayBubble(owner:owner,identity:owner.burst,offset:CGSize(width:center.x-anchor.x,height:center.y-anchor.y),
+                                 size:bubbleSize,diameter:diameter,moving:moving && !voiceOver,lowPower:lowPower)
+                        .id(owner.burst)
+                        .frame(width:min(292,available.width))
+                        .fixedSize(horizontal:false,vertical:true)
+                        .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.bubbleFrame = $0 }
+                        .onDisappear { owner.bubbleFrame = .zero }
+                        .background(GeometryReader { geometry in
+                            Color.clear.onChange(of:geometry.size,initial:true) { _,v in bubbleSize = v }
+                        }.allowsHitTesting(false))
+                        .privacySensitive()
+                        .offset(x:card.minX,y:card.minY)
+                        .transition(.identity)
+                }
+            }
+            .contentShape(.interaction,region)
+    }
+
+    private func orb(_ center:CGPoint,_ bounds:CGRect) -> some View {
+        // Only the circular body contributes layout. The field and message
+        // draw relative to it without a transparent window-sized sibling.
+        ZStack {
+            LivingOrb(owner:owner,diameter:diameter,moving:moving && !voiceOver && !sleeping,lowPower:lowPower)
+                .rotationEffect(.degrees(vortex ? -540 : 0))
+                .scaleEffect(vortex ? 0.04 : 1)
+                .allowsHitTesting(false).accessibilityHidden(true)
+            if !settings && owner.keyboard > 2000 {
+                FridayTouch(owner:owner,diameter:diameter) { offset,finished in
+                    drag(center,bounds,offset:offset,finished:finished)
+                }.frame(width:diameter,height:diameter).contentShape(Circle())
+            }
+        }
+            .frame(width:diameter,height:diameter)
+            .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.orbFrame = $0 }
+            .onDisappear { owner.orbFrame = .zero }
+            .background {
+                if enabled && !lowPower && FridayGravity.supported && density > 0 {
+                    InfallField(radius:radius,diameter:diameter,density:vortex ? 1 : density)
+                        .rotationEffect(.degrees(vortex ? -260 : 0))
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+    }
+
     private var uptime:Double { ProcessInfo.processInfo.systemUptime }
     private var enabled:Bool { moving && !voiceOver && !sleeping && !focus && owner.keyboard > 2000 }
     private var radius:CGFloat { CGFloat(min(180,max(60,reach))) }
