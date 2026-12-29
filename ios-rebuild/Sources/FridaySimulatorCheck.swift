@@ -2,6 +2,7 @@
 import SwiftUI
 import SwiftData
 import UIKit
+import CryptoKit
 
 /// CI-only. This scene has no access to the app's saved model container.
 @MainActor final class FrameProbe:NSObject,ObservableObject {
@@ -23,10 +24,11 @@ import UIKit
 }
 
 struct FridaySimulatorCheck:View {
-    static let fixture:ModelContainer = {
+    static let fixture = makeStore()
+    private static func makeStore() -> ModelContainer {
         let schema = Schema([CompassTask.self,CompassGoal.self,CompassMemory.self,DailyRecord.self,TaskPlan.self,DailyHabit.self,CompassBill.self,CompassRoutine.self,GoalMetric.self,LearningCard.self,CompassProject.self])
         return try! ModelContainer(for:schema,configurations:[ModelConfiguration(schema:schema,isStoredInMemoryOnly:true)])
-    }()
+    }
     @Environment(\.modelContext) private var db
     @StateObject private var owner = LivingFriday()
     @StateObject private var voice = CompassVoice()
@@ -43,6 +45,37 @@ struct FridaySimulatorCheck:View {
         .modifier(FridayAccess(tab:tab))
         .environmentObject(owner).environmentObject(voice).environmentObject(api).environmentObject(wrist)
         .task { await run() }
+    }
+
+    // Use a one-time key. Never read or replace an installed recovery key.
+    @MainActor private func checkBackup(taskID:UUID) throws {
+        let isolated = Self.makeStore()
+        let writer = ModelContext(isolated)
+        writer.insert(CompassTask(id:taskID,title:"Restore task"))
+        let goal = CompassGoal(title:"Synthetic goal")
+        let date = Date().addingTimeInterval(86400)
+        writer.insert(goal)
+        writer.insert(CompassMemory(title:"Test",content:"Synthetic note"))
+        writer.insert(DailyRecord("Water","Test",1))
+        writer.insert(TaskPlan(taskID:taskID,goal:goal.id))
+        writer.insert(DailyHabit(title:"Walk",target:4))
+        writer.insert(CompassBill(title:"Synthetic bill",cents:321,due:date))
+        writer.insert(CompassRoutine(title:"Test",steps:["Review"],next:date,interval:7))
+        writer.insert(GoalMetric(goalID:goal.id,target:3,achieved:1,unit:"items",deadline:date))
+        writer.insert(LearningCard(question:"One?",answer:"1"))
+        writer.insert(CompassProject(title:"Sample",shoot:false,scheduled:date))
+        try writer.save()
+        let secret = SymmetricKey(size:.bits256)
+        let pass = secret.withUnsafeBytes { Data($0).base64EncodedString() }
+        let snapshot = try LocalSnapshot.capture(ModelContext(isolated))
+        let data = try JSONEncoder().encode(snapshot)
+        let sealed = try AES.GCM.seal(data,using:secret,authenticating:LocalSnapshot.purpose)
+        guard let bytes = sealed.combined else { throw CocoaError(.fileReadCorruptFile) }
+        let reopened = try LocalSnapshot.open(bytes,temporaryKey:pass)
+        for resume in [false,true] {
+            let report = try reopened.rehearsal(resume:resume)
+            guard report.hasPrefix("All 11 backup records matched") else { throw VaultProblem(report) }
+        }
     }
 
     @MainActor private func run() async {
@@ -79,7 +112,9 @@ struct FridaySimulatorCheck:View {
             owner.say("The task is saved for tomorrow.")
             try await Task.sleep(for:.seconds(1))
             try verify(host.bubble != nil,"attached bubble")
-            result = "PASS • navigation, confirmation, in-memory task readback, full conversation and bubble. " + probe.end()
+            let metrics = probe.end()
+            try checkBackup(taskID:tasks[0].id)
+            result = "PASS • 11-record encrypted recovery in both routine modes, navigation, confirmation, in-memory task readback, full conversation and bubble. " + metrics
         } catch { result = "FAIL • " + error.localizedDescription + " " + probe.end() }
         try? result.write(to:file,atomically:true,encoding:.utf8)
     }

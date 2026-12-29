@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 12
+# Compass native 1.6 · Build 13
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -56,3 +56,11 @@ Try “Start a 15 minute focus timer”, “Start a Pomodoro” and “Set a loc
 ### Starting Friday from outside the app
 
 Say “Siri, start Friday in Compass”. Authenticate and allow speech recognition and the microphone on first use. Try a custom phrase using iOS Settings → Accessibility → Vocal Shortcuts. For a brief request without launching the interface, enable Settings → Start Friday outside Compass → Allow authenticated quick requests. In Apple Shortcuts add “Friday quick request” with Request set to Ask Each Time. Use “next task”, “show my habits”, “review my day” or “add task Call Sam tomorrow at noon”. Siri asks for confirmation before saving. Turn off the permission to disable private access. Voice availability depends on iOS and language settings. No permanent microphone or continuous background app execution is required.
+
+## Build 13 • Personal
+
+- The floating gold ring replaces the top bar. Tap for conversation, double tap for listening, hold for quick commands and drag to move. Reduce Motion, VoiceOver and Low Power Mode limit movement. In Friday settings, opt into suggestions, select sources and set quiet times. Remote tone and specialist behavior require the matching backend.
+- Review provider status before enabling financial monitoring. Hourly transaction and daily credit checks depend on authorized server integrations. Forecasts use recorded history. Verify imports and estimated savings before making decisions.
+- Review each Project 365 plan before starting. Use the phone alert test to check mirroring on a paired Watch. Personal excludes the native Watch app, widgets, Live Activities and direct HealthKit access.
+- Save original Office and PDF files separately. An edited export can lose unsupported formatting. PDF text overlays are removable and leave the original text accessible.
+- Keep an independent backup before upgrading. Rehearse recovery and inspect discrepancies. This covers supported record types only. Keep separate copies of preferences, files and account recovery material. Never send your recovery key to anyone.
