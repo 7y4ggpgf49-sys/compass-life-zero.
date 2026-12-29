@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 28
+# Compass native 1.6 · Build 29
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -122,3 +122,7 @@ Build 26 gives the floating layout only the diameter of the orb. Bubble transiti
 One Assistant session owns the chat and voice loop above the native tabs. To answer a greeting, tap Reply or double-tap Friday. For automatic turns, grant speech and microphone access manually and opt into automatic listening, listening after replies and continuation across pages. Say “stop listening” to end. When voice interruptions are enabled, say “Friday, wait” and wait for the microphone before speaking. Playback recognition requires local speech support.
 
 Try “less sarcasm” or “give me fewer suggestions”. Saved chats and on-device recall remain opt-in. Try “run workflow add task Read then prioritize it then list urgent tasks”. Independent actions follow the existing action permissions. Otherwise, confirm the preview.
+
+## Build 29 • Friday-led conversations
+
+In Settings → Living Singularity settings → Awakening and conversation, choose Enable Friday-led voice conversations. Grant microphone and speech recognition access. Leaving Settings allows the next eligible greeting. Existing quiet hours, frequency limits and dictation review remain in effect. Interruption during speech is a separate opt-in. A conversational yes can continue a question about tasks or goals. It cannot authorize a workflow. Pending action proposals retain the existing confirmation rules.

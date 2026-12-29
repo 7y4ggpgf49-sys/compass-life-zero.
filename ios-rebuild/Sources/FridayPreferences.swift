@@ -212,6 +212,7 @@ struct FridayPreferences:View {
                 Text("Lensing applies to supported content. Reduce Motion, VoiceOver and the keyboard suspend gravity. Low Power Mode limits the frame rate and particle count.")
             }
             Section("Awakening and conversation") {
+                FridayConversationSetup()
                 Toggle("Wake on launch",isOn:$startup).onChange(of:startup) { _,value in
                     if value { owner.awake = true }
                 }

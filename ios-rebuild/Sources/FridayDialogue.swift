@@ -54,3 +54,42 @@ enum FridayDialogue {
         return questions.filter { $0 != previous }.randomElement() ?? questions[0]
     }
 }
+
+extension FridayDialogue {
+    enum FollowUp:Equatable {
+        case decline, discuss, resume, planner, goals, focusLength, taskTime
+    }
+
+    /// A conversational yes never grants approval. Pending proposals are handled
+    /// exclusively by the existing explicit approval flow.
+    static func followUp(_ reply:String,after question:String,topic:String?,pending:Bool) -> FollowUp? {
+        guard !pending,question.trimmingCharacters(in:.whitespacesAndNewlines).hasSuffix("?") else { return nil }
+        let normalized = words(reply)
+        if ["no","no thanks","not now","maybe later"].contains(normalized) { return .decline }
+        guard ["yes","yes please","yeah","sure","okay","ok","sounds good","go ahead"].contains(normalized) else { return nil }
+        switch topic {
+        case "conflict": return .planner
+        case "gap": return .focusLength
+        case "progress","goal": return .goals
+        case "task": return .taskTime
+        case "hello" where question.contains("saved conversation"): return .resume
+        default: return .discuss
+        }
+    }
+
+    static func localFollowUp(_ reply:String,turn:Int) -> String {
+        let tokens = Set(words(reply).split(separator:" ").map(String.init))
+        if !tokens.isDisjoint(with:["tired","exhausted","overwhelmed","stressed"]) {
+            return "That sounds like a lot. Would it help to pick just one thing to tackle?"
+        }
+        if !tokens.isDisjoint(with:["great","good","happy","excited"]) {
+            return "What’s been the best part so far?"
+        }
+        if !tokens.isDisjoint(with:["bad","rough","hard","sad","lonely"]) {
+            return "I’m sorry it’s been hard. What’s been weighing on you?"
+        }
+        if turn >= 2 { return "Would you like to turn part of that into a task, or leave it here for now?" }
+        let fragment = reply.split(whereSeparator:\.isWhitespace).prefix(8).joined(separator:" ")
+        return "When you say “\(String(fragment.prefix(70)))”, what stands out most to you?"
+    }
+}

@@ -55,6 +55,7 @@ import UIKit
     @Published var awake = UserDefaults.standard.object(forKey:"friday.startup") as? Bool ?? true
     @Published var approach = false
     var didWake = false
+    var greetingRequested = false
     var suggestionTopic = ""
     var suggestions:[String] = []
     private(set) var restoredConversation:(id:String,text:String)?

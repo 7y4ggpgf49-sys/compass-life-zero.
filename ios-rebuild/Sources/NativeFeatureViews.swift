@@ -170,6 +170,23 @@ struct AssistantScreen: View {
             return try await proposal.answer(question)
         }
         if !actions.waiting {
+            if let previous = lines.last,previous.role == "assistant",
+               let follow = FridayDialogue.followUp(question,after:previous.text,topic:conversationTopic,pending:awaitingConfirmation) {
+                switch follow {
+                case .decline:
+                    if let topic = conversationTopic { FridayPersonality.feedback(topic,accepted:false) }
+                    conversationTopic = nil
+                    return "All right. I’ll leave that with you."
+                case .resume: entity.open(); return "Your saved conversation is here. Where should we pick up?"
+                case .planner: routeTab = 1; return "Let’s review the overlap in Planner."
+                case .goals: return try FridayRegistry.report(.goals,extra:false,db:db)
+                case .focusLength: return "How long would you like to focus? Say “start a 15 minute focus timer”, for example."
+                case .taskTime: return "Which task and what time? You can say “move task” followed by its title and the new time."
+                case .discuss:
+                    if previous.local && !deviceAI { return "Which part would you like to start with?" }
+                    return nil
+                }
+            }
             if let preference = FridayDialogue.preference(question) {
                 UserDefaults.standard.set(preference.1,forKey:preference.0)
                 return preference.2
@@ -210,6 +227,8 @@ struct AssistantScreen: View {
     }
     @State private var draft = ""
     @State private var lines: [ChatLine] = []
+    @State private var conversationTopic:String?
+    @State private var conversationTurns = 0
     @State private var working = false
     @State private var errorMessage: String?
     @State private var includeMemory = false
@@ -710,6 +729,8 @@ struct AssistantScreen: View {
         cancelProposals()
         recall = ""
         lines.removeAll()
+        conversationTopic = nil
+        conversationTurns = 0
         lastChat = ""
         draft = ""
         saveDraft()
@@ -749,6 +770,8 @@ struct AssistantScreen: View {
     private func receiveCompanion() {
         guard voicePhase == .active else { return }
         if !entity.suggestions.isEmpty {
+            conversationTopic = entity.suggestionTopic
+            conversationTurns = 0
             for suggestion in entity.suggestions {
                 let safeForChat = entity.suggestionTopic == "hello" || entity.suggestionTopic == "casual"
                 lines.append(ChatLine(local:!safeForChat || !shareHistory,role:"assistant",text:suggestion))
@@ -856,6 +879,10 @@ struct AssistantScreen: View {
                         deviceHistory = Array(deviceHistory.suffix(32))
                     }
                     responseStatus = "On-device AI"
+                } else if intent == .online && !configured && !forceLocal && conversationTopic != nil && conversationTurns < 3 && !question.contains("?") && CompassIntelligence.localFirst(question) {
+                    answer = FridayDialogue.localFollowUp(question,turn:conversationTurns)
+                    conversationTurns += 1
+                    responseStatus = "Offline conversation"
                 } else if intent == .online {
                     answer = configured ? "Local mode is on. Turn off Local commands only for AI questions." :
                         "Connect your private backend for AI questions. You can still ask about your calendar, tasks or reminders."
@@ -1126,7 +1153,7 @@ struct AssistantScreen: View {
                     composerFocused = true
                     return
                 }
-                if !command.isEmpty { entity.respondToSuggestion(true) }
+                if !command.isEmpty && !["no","no thanks","not now","maybe later"].contains(control) { entity.respondToSuggestion(true) }
                 if ["repeat that", "repeat last reply"].contains(control) {
                     if let last = lines.last(where: { $0.role == "assistant" }) { try await voice.speak(last.text) }
                 } else if ["speak slower", "speak faster"].contains(control) {

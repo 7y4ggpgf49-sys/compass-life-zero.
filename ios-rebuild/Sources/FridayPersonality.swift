@@ -16,6 +16,8 @@ import UIKit
         let key = "friday.initiative.affinity." + category
         let value = Policy.preference(prefs.integer(forKey:key),accepted:accepted)
         prefs.set(value,forKey:key)
+        let window = "friday.initiative.time." + String(Calendar.current.component(.hour,from:Date())/4)
+        prefs.set(Policy.preference(prefs.integer(forKey:window),accepted:accepted),forKey:window)
         if !accepted {
             prefs.set(Date().addingTimeInterval(Double(max(1,-value))*1800).timeIntervalSince1970,
                       forKey:"friday.initiative.cooldown." + category)
@@ -80,7 +82,8 @@ import UIKit
             let category = String(id.prefix(while:{ $0 != "." }))
             let preference = number("affinity." + category,0)
             let frequency = category == "casual" || category == "hello" ? 0 : number("recommend",0)
-            let rank = Policy.adjusted(score,affinity:preference,frequency:frequency)
+            let window = number("time." + String(Calendar.current.component(.hour,from:now)/4),0)
+            let rank = Policy.adjusted(score,affinity:preference,frequency:frequency) + (score >= 85 ? 0 : window*5)
             if frequency < 0 && score < 35 && category != "hello" && category != "casual" { return }
             if score < 85 && (prefs.double(forKey:"friday.initiative.cooldown." + category) > now.timeIntervalSince1970 || rank <= 0) { return }
             topics[token] = category

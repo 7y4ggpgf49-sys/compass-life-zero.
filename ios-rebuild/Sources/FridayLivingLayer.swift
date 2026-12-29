@@ -91,7 +91,10 @@ struct FridayLivingLayer:View {
                 if let until = owner.hiddenUntil,until <= Date() { owner.hiddenUntil = nil }
                 if Date() >= owner.eventUntil && owner.event != .idle { owner.event = .idle }
                 if proactive != nil && FridayPersonality.isQuiet { stopInitiative() }
-                promptIfAppropriate()
+                if owner.greetingRequested && available && owner.text.isEmpty && enabled && greeting && FridayPersonality.allowsInitiative {
+                    owner.greetingRequested = false
+                    promptIfAppropriate(startup:true)
+                } else { promptIfAppropriate() }
                 do { try await Task.sleep(for:.seconds(3)) } catch { return }
             }
         }
@@ -161,7 +164,7 @@ struct FridayLivingLayer:View {
                         try await voice.speak(message,interruptible:autoMic)
                     } catch { return }
                 }
-                if autoMic && (startup || (continuous && spoken) || (spoken && voice.wasInterruptedByUser)) {
+                if autoMic && (startup || (spoken && (continuous || message.hasSuffix("?") || voice.wasInterruptedByUser))) {
                     do { try await Task.sleep(for:.milliseconds(500)) } catch { return }
                     if initiativeID == token { beginInput() }
                 }
