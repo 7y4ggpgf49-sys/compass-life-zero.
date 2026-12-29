@@ -9,6 +9,8 @@ struct MonthPlan: View {
     @State private var events: [EKEvent] = []
     @State private var calendars: [EKCalendar] = []
     @State private var hidden = Set<String>()
+    @State private var move:CalendarEditor.Selection?
+    @State private var moveDate = Date()
     @State private var editing: CalendarEditor.Selection?
     @State private var editingTask: CompassTask?
     @State private var adding = false
@@ -74,6 +76,9 @@ struct MonthPlan: View {
             .orbitSheet(item:$editing,onDismiss:{ refresh = UUID() }) { selection in
                 CalendarEditor(selection:selection,store:source.store) { editing = nil }
             }
+            .orbitSheet(item:$move,onDismiss:{ refresh = UUID() }) { item in
+                CalendarMove(event:item.event,service:source,start:moveDate)
+            }
             .orbitSheet(item:$editingTask) { AddTaskSheet(original:$0) }
             .orbitSheet(isPresented:$adding) { AddTaskSheet(selectedDate:focus) }
     }
@@ -127,11 +132,22 @@ struct MonthPlan: View {
                         .background(active ? Atlas.accent : Atlas.panel,in:RoundedRectangle(cornerRadius:9))
                 }.buttonStyle(.plain)
                     .accessibilityLabel("\(day.formatted(date:.long,time:.omitted)), \(count) tasks, \(meetings) events")
+                    .dropDestination(for:String.self) { ids,_ in
+                        guard let token = ids.first, let event = visibleEvents.first(where:{ keyFor($0) == token }),
+                              !event.isAllDay,event.calendar?.allowsContentModifications == true,
+                              let start = cal.date(bySettingHour:cal.component(.hour,from:event.startDate),minute:cal.component(.minute,from:event.startDate),second:0,of:day) else { return false }
+                        moveDate = start
+                        move = CalendarEditor.Selection(event:event)
+                        return true
+                    }
                     .accessibilityAddTraits(active ? .isSelected : [])
             }
         }
     }
 
+    private func keyFor(_ event:EKEvent) -> String {
+        "event-" + String(ObjectIdentifier(event).hashValue)
+    }
     private var selectedDay: some View {
         let day = cal.startOfDay(for:focus)
         let records = taskGroups[day] ?? []
@@ -149,7 +165,13 @@ struct MonthPlan: View {
                     Text(event.title ?? "Untitled event").bold()
                     Text(event.isAllDay ? "All day" : event.startDate.formatted() + " – " + event.endDate.formatted()).font(.caption)
                     if event.calendar?.allowsContentModifications == true {
-                        Button("Edit event") { editing = CalendarEditor.Selection(event:event) }
+                        Button("Edit recurrence or delete") { editing = CalendarEditor.Selection(event:event) }.buttonStyle(.borderless)
+                        if !event.isAllDay {
+                            Button("Move or resize • drag onto a date") {
+                                moveDate = event.startDate
+                                move = CalendarEditor.Selection(event:event)
+                            }.buttonStyle(.borderless).draggable(keyFor(event))
+                        }
                     }
                 }
             }

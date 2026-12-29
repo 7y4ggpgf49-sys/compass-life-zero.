@@ -12,6 +12,7 @@ struct FridayDayDesk: View {
     @AppStorage("friday.similarEstimates") private var similar = false
     @State private var start = Date()
     @State private var end = Calendar.current.date(bySettingHour:20,minute:0,second:0,of:.now) ?? .now
+    @State private var loaded = false
     @State private var busy:[DateInterval] = []
     @State private var gap = 5
     @State private var status = ""
@@ -23,6 +24,10 @@ struct FridayDayDesk: View {
 
     private var open: [CompassTask] { tasks.filter { !$0.isComplete } }
     private func schedule() -> [String] {
+        guard start < end,end.timeIntervalSince(start) <= 86400 else { return [] }
+        let options = PlanningOptions.load()
+        let spans = options.unavailable(start) + options.unavailable(end) + busy
+        let blocks = spans.map { DateInterval(start:$0.start.addingTimeInterval(-Double(options.buffer*60)),end:$0.end.addingTimeInterval(Double(options.buffer*60))) }
         let corrections = changes.sorted { $0.created > $1.created }.map { ($0.note,$0.amount) }
         let entries = work.map { ($0.note,$0.amount) }
         let details = Dictionary(plans.map { ($0.taskID,$0) }, uniquingKeysWith: { a,_ in a })
@@ -37,14 +42,14 @@ struct FridayDayDesk: View {
         var cursor = start
         while let i = remaining.firstIndex(where: { done.isSuperset(of: details[$0.id]?.requirements ?? []) }) {
             let task = remaining.remove(at:i)
-            let estimate = FridayStrategy.correctedMinutes(task.title,corrections:corrections,generalize:similar) ?? FridayStrategy.estimatedMinutes(task.title,samples:entries)
-            guard let block = FridayStrategy.slot(from:cursor,minutes:estimate,end:end,busy:busy) else {
+            let estimate = options.overrides[task.id] ?? FridayStrategy.correctedMinutes(task.title,corrections:corrections,generalize:similar) ?? FridayStrategy.estimatedMinutes(task.title,samples:entries)
+            guard let block = FridayStrategy.slot(from:cursor,minutes:estimate,end:end,busy:blocks) else {
                 lines.append("No room • \(task.title) • \(estimate) min")
                 continue
             }
             let warning = block.end > task.dueDate ? " • past due time" : ""
             lines.append("\(block.start.formatted(date:.omitted,time:.shortened)) • \(task.title) • \(estimate) min" + warning)
-            cursor = block.end.addingTimeInterval(Double(gap*60))
+            cursor = block.end.addingTimeInterval(Double(max(gap,options.buffer)*60))
             done.insert(task.id)
         }
         lines += remaining.map { "Blocked • " + $0.title }
@@ -68,6 +73,7 @@ struct FridayDayDesk: View {
                     Task { await loadBusy() }
                 }.disabled(start >= end || end.timeIntervalSince(start) > 86400)
                 Text("\(busy.count) calendar blocks loaded. Estimates use coaching corrections, Work logs or title keywords. Due times stay unchanged.").font(.caption).fridayLens()
+                if !loaded { Text("Preview excludes calendar events until loaded.").foregroundStyle(.orange) }
                 if start >= end { Text("Choose a finish after the start.") }
                 else if lines.isEmpty { Text("No open tasks due by the finish time.") }
                 else {
@@ -114,8 +120,11 @@ struct FridayDayDesk: View {
                 }
             }.id("Project timelines")
         }.pageIdentity("FridayDayDesk").navigationTitle("Day and projects")
-        .onChange(of:start) { _,_ in busy = [] }
-        .onChange(of:end) { _,_ in busy = [] }
+        .task(id: start.description + end.description) {
+            busy = []
+            loaded = false
+            if EKEventStore.authorizationStatus(for:.event) == .fullAccess { await loadBusy() }
+        }
     }
 
     private func addTask() {
@@ -150,9 +159,12 @@ struct FridayDayDesk: View {
         do {
             guard try await store.requestFullAccessToEvents() else { status = "Allow Calendar access in Settings."; return }
             guard start < end, end.timeIntervalSince(start) <= 86400 else { return }
-            let query = store.predicateForEvents(withStart:start,end:end,calendars:nil)
+            guard !Task.isCancelled else { return }
+            let buffer = Double(PlanningOptions.load().buffer)*60
+            let query = store.predicateForEvents(withStart:start.addingTimeInterval(-buffer),end:end.addingTimeInterval(buffer),calendars:nil)
             busy = store.events(matching:query).filter { $0.availability != .free && $0.endDate > $0.startDate }
                 .map { DateInterval(start:$0.startDate,end:$0.endDate) }
+            loaded = true
             status = "Busy times loaded for this plan."
         } catch { status = error.localizedDescription }
     }

@@ -191,8 +191,15 @@ import UIKit
         let hour = Calendar.current.component(.hour,from:now)
         let period = hour < 12 ? "morning" : (hour < 17 ? "afternoon" : "evening")
         let weekday = now.formatted(.dateTime.weekday(.wide))
+        var welcome = "Good \(period)"
+        if greeting && flag("name") {
+            let key = ProfileInterview.name
+            let names = try db.fetch(FetchDescriptor<CompassMemory>(predicate:#Predicate { $0.title == key }))
+            if names.count == 1, let note = names.first,MemoryPolicy.permitted(note.id),
+               let label = Policy.title(note.content,allowed:true) { welcome += ", " + label }
+        }
         if greeting {
-            let opener = hasChat && style.curious ? "Good \(period). Would you like to pick up our saved conversation?" : formal ? "Good \(period)." : "Good \(period), how’s your \(weekday) going?"
+            let opener = hasChat && style.curious ? "\(welcome). Would you like to pick up our saved conversation?" : formal ? "\(welcome)." : "\(welcome). How’s your \(weekday) going?"
             add("hello.\(period)",22,opener)
         }
         if flag("setup",fallback:true),flag("tasks",fallback:true) {
@@ -215,7 +222,7 @@ import UIKit
         pending = .init(token:choice.token,date:now)
         topic = topics[choice.token] ?? ""
         if topic == "casual" { prefs.set(choice.text,forKey:"friday.lastStarter") }
-        if greeting && topic != "hello" { return "Good \(period). " + choice.text }
+        if greeting && topic != "hello" { return welcome + ". " + choice.text }
         return choice.text
     }
 }

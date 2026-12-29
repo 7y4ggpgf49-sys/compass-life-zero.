@@ -17,6 +17,10 @@ enum FridayPlanningTest {
         precondition(FridayPlanning.digest(["abcde","long text","🧭"],units:13) == "abc\n\nlon\n\n🧭")
         let notes = [("Pets", "My breakfast is late"), ("Preference: breakfast", "Oatmeal"), ("Food", "oatmeal"), ("Travel", "Rome")]
         precondition(MemoryRelevance.ranked(notes, for: "Breakfast oatmeal") == [1, 0])
+        precondition(MemoryRelevance.preference("Call me Pat")?.title == "What should I call you?")
+        precondition(MemoryRelevance.preference("Remember my name is Pat")?.title == "What should I call you?")
+        precondition(MemoryRelevance.preference("Change my name to Alex")?.correcting == true)
+        precondition(MemoryRelevance.preference("Call me 1234") == nil)
         precondition(MemoryRelevance.preference("Remember my breakfast is oatmeal")?.title == "Preference: breakfast")
         precondition(MemoryRelevance.preference("Change my breakfast to eggs")?.correcting == true)
         precondition(MemoryRelevance.preference("Correct memory: food = oatmeal")?.value == "oatmeal")

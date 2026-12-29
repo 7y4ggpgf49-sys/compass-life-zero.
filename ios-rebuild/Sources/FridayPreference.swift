@@ -31,12 +31,17 @@ import SwiftData
         }
         if let note = notes.first {
             if UserDefaults.standard.bool(forKey:"friday.revisions") { db.insert(DailyRecord("Memory revision", note.title + "\n" + note.content, 0)) }
+            try VaultDisk.invalidateGrants([note.id])
             note.content = value
             note.updatedAt = Date()
         } else {
             db.insert(CompassMemory(title: title, content: value))
         }
         try db.save()
+        let verify = ModelContext(db.container)
+        let key = title
+        let current = try verify.fetch(FetchDescriptor<CompassMemory>(predicate:#Predicate { $0.title == key }))
+        guard current.count == 1,current.first?.content == value else { throw TaskProgress.Problem("Could not verify the saved memory. Check Memory before retrying.") }
         return "Saved \(title) in Memory."
     }
 }

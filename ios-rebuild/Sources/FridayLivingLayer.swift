@@ -77,7 +77,7 @@ struct FridayLivingLayer:View {
             guard owner.phase == .active, Stability.Service.initiative.enabled else { return }
             if !owner.didWake && owner.awake && visible && !sleeping && !focus {
                 owner.restoreConversation(db:db)
-                owner.didWake = true
+                owner.greetingRequested = true
                 owner.react(.greeting)
                 if moving && !lowPower && !UIAccessibility.isVoiceOverRunning {
                     vortex = true
@@ -85,7 +85,11 @@ struct FridayLivingLayer:View {
                     withAnimation(.easeOut(duration:1.15)) { vortex = false }
                 }
                 do { try await Task.sleep(for:.milliseconds(1350)) } catch { return }
-                promptIfAppropriate(startup:true)
+                owner.didWake = true
+                if available && owner.text.isEmpty {
+                    owner.greetingRequested = false
+                    promptIfAppropriate(startup:true)
+                }
             }
             while !Task.isCancelled {
                 if let until = owner.hiddenUntil,until <= Date() { owner.hiddenUntil = nil }
@@ -146,7 +150,7 @@ struct FridayLivingLayer:View {
                     if initiativeID == token { owner.approach = false; proactive = nil }
                 }
                 var message = seed
-                if ["casual","hello"].contains(topic), CompassIntelligence.available {
+                if (topic == "casual" || (topic == "hello" && !UserDefaults.standard.bool(forKey:"friday.initiative.name"))), CompassIntelligence.available {
                     let request = "Compose one fresh, short conversational opening inspired by this context. Ask at most one question. Never invent facts, give commands or imply a task was done. Return only your sentence. " + seed
                     if let result = try? await CompassIntelligence.reply(request,history:[]),result.count <= 240 {
                         message = result

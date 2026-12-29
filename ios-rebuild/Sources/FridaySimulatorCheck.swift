@@ -309,6 +309,20 @@ struct RelaunchProbe:View {
               try db.fetch(FetchDescriptor<CompassTask>()).first?.id == uuid,
               try db.fetch(FetchDescriptor<TaskPlan>()).first?.priority == 2,
               try db.fetchCount(FetchDescriptor<CompassGoal>()) == 1 else { throw CocoaError(.fileReadCorruptFile) }
+        let undo = try TaskRemoval.delete(uuid,in:store)
+        let empty = ModelContext(store)
+        guard try empty.fetchCount(FetchDescriptor<CompassTask>()) == 0,
+              try empty.fetchCount(FetchDescriptor<TaskPlan>()) == 0 else { throw CocoaError(.fileWriteUnknown) }
+        try undo.restore(in:store)
+        let fresh = ModelContext(store)
+        guard let restored = try fresh.fetch(FetchDescriptor<CompassTask>()).first,
+              let rule = try fresh.fetch(FetchDescriptor<TaskPlan>()).first,rule.repeatDays == 7,rule.priority == 2 else { throw CocoaError(.fileReadCorruptFile) }
+        restored.title = "Edited"
+        try TaskProgress.toggle(restored,context:fresh)
+        guard restored.isComplete,try fresh.fetchCount(FetchDescriptor<CompassTask>()) == 2 else { throw CocoaError(.fileWriteUnknown) }
+        try TaskProgress.toggle(restored,context:fresh)
+        try TaskProgress.toggle(restored,context:fresh)
+        guard try fresh.fetchCount(FetchDescriptor<CompassTask>()) == 2 else { throw CocoaError(.fileWriteUnknown) }
         prefs.removeObject(forKey:key)
         return "Probe restored"
     }

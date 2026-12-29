@@ -16,6 +16,7 @@ struct FridayPersonalityPanel: View {
     @AppStorage("friday.initiative.reminders") private var reminders = true
     @AppStorage("friday.initiative.goals") private var goals = false
     @AppStorage("friday.initiative.memory") private var memory = false
+    @AppStorage("friday.initiative.name") private var useName = false
     @AppStorage("friday.initiative.details") private var details = false
     @AppStorage("friday.initiative.interval") private var interval = 60
     @AppStorage("friday.initiative.limit") private var limit = 3
@@ -58,6 +59,7 @@ struct FridayPersonalityPanel: View {
             if memory {
                 NavigationLink("Manage approved memories") { MemoryAccess() }
             }
+            Toggle("Use my profile name in spoken greetings",isOn:$useName)
             Toggle("Include titles in suggestions",isOn:$details)
         } header: { Text("Proactive suggestions") } footer: {
             Text("Friday checks selected sources on this device while you use Compass. Suggestions may be spoken. Titles are hidden by default. Memory matches require a current approval and never include note bodies.")

@@ -102,6 +102,11 @@ extension MemoryRelevance {
     // A recognized but malformed instruction remains local.
     static func preference(_ text: String) -> (title: String, value: String, correcting: Bool)? {
         let lower = text.lowercased()
+        for phrase in ["my name is ", "call me ", "actually, my name is ", "please call me "] where lower.hasPrefix(phrase) {
+            let name = String(text.dropFirst(phrase.count)).trimmingCharacters(in:.whitespacesAndNewlines)
+            guard (1...60).contains(name.count),name.allSatisfy({ $0.isLetter || " -’'.".contains($0) }) else { return nil }
+            return ("What should I call you?",name,false)
+        }
         let prefixes = ["remember my preference:", "correct memory:", "remember my ", "update my ", "correct my ", "change my "]
         guard let prefix = prefixes.first(where: { lower.hasPrefix($0) }) else { return nil }
         let divider = prefix.hasSuffix(":") ? "=" : (prefix == "change my " ? " to " : " is ")
@@ -112,6 +117,9 @@ extension MemoryRelevance {
         let name = String(payload[..<split.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
         let value = String(payload[split.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
         guard (1...100).contains(name.count), (1...2000).contains(value.count), !name.contains(where: \.isNewline) else { return ("","",false) }
+        if ["name","my name","preference: name"].contains(name.lowercased()) {
+            return ("What should I call you?",value,!prefix.hasPrefix("remember"))
+        }
         return (prefix == "correct memory:" ? name : "Preference: " + name, value, !prefix.hasPrefix("remember"))
     }
 }

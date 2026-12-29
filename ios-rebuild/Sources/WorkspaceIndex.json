@@ -51,11 +51,15 @@
    "Use default length for all tasks",
    "Find openings in Calendar",
    "Add event",
-   "Cancel"
+   "Cancel",
+   "Start",
+   "Conflict • adjust time",
+   "Review • "
   ],
   "fields": [
    "Day",
-   "Weekday"
+   "Weekday",
+   "Start"
   ]
  },
  "AlertSeries": {
@@ -225,6 +229,21 @@
   "route": null,
   "controls": [],
   "fields": []
+ },
+ "CalendarMove": {
+  "title": "Move event",
+  "route": null,
+  "controls": [
+   "Start",
+   "End",
+   "Check conflicts",
+   "Cancel",
+   "Save to Apple Calendar"
+  ],
+  "fields": [
+   "Start",
+   "End"
+  ]
  },
  "CapacityPlanner": {
   "title": "Plan overdue tasks",
@@ -719,6 +738,15 @@
    "JavaScript file",
    "JSON file",
    "PDF document"
+  ],
+  "fields": []
+ },
+ "DailyDashboard": {
+  "title": "Daily Dashboard",
+  "route": null,
+  "controls": [
+   "Health today",
+   "Cash flow today"
   ],
   "fields": []
  },
@@ -2271,8 +2299,8 @@
    "Include completed tasks",
    "Include Apple Calendar",
    "Refresh events",
-   "Edit event",
-   "Add task on this day"
+   "Edit recurrence or delete",
+   "Move or resize • drag onto a date"
   ],
   "fields": [
    "Period",
@@ -2429,13 +2457,14 @@
   "route": 17,
   "controls": [
    "Allow access and refresh",
+   "Move events and tasks by week or month",
    "Timers and Compass alerts",
    "New Apple Calendar event",
    "Title",
    "Start",
    "Check conflicts and save",
    "Next 30 days",
-   "Edit in Calendar"
+   "Edit, repeat or delete in Calendar"
   ],
   "fields": [
    "Title",
@@ -3218,15 +3247,18 @@
   "title": "Home",
   "route": null,
   "controls": [
+   "Daily briefing",
    "Day in focus",
    "Focus and alerts",
    "Workload by date",
    "Explore daily trends",
+   "Financial summary",
+   "Health summary",
+   "Health before finances",
    "Quick links",
    "Totals",
    "Focus",
-   "Goals",
-   "Customize Home"
+   "Goals"
   ],
   "fields": []
  },
@@ -3251,6 +3283,11 @@
   "title": "Tasks",
   "route": 15,
   "controls": [
+   "Recurring",
+   "Delete task",
+   "Delete",
+   "Undo deletion of ",
+   "Highest priority first",
    "Due dates",
    "Open",
    "Completed",
@@ -3277,12 +3314,16 @@
    "In an hour",
    "Tomorrow",
    "Due date",
+   "Priority",
+   "Repeat",
    "Cancel",
    "Save"
   ],
   "fields": [
    "What needs doing?",
-   "Due date"
+   "Due date",
+   "Priority",
+   "Repeat"
   ]
  },
  "GoalsScreen": {

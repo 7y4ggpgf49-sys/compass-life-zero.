@@ -101,3 +101,17 @@ precondition(spokenBatch("Run actions " + longBatch)?.count == 20)
 precondition(spokenBatch("Run actions " + longBatch + "; add task Extra") == [])
 precondition(spokenBatch("Add task Review then prioritize it") == [.task("Review", saturday.addingTimeInterval(3600)), .prioritize("Review")])
 precondition(spokenBatch("Run actions log 8 oz water then prioritize it") == [])
+
+var recurrenceCalendar = Calendar(identifier:.gregorian)
+recurrenceCalendar.timeZone = TimeZone(identifier:"America/New_York")!
+let januaryDue = recurrenceCalendar.date(from:DateComponents(year:2024,month:1,day:31,hour:9))!
+let leapDue = TaskCadence.nextMonth(from:januaryDue,after:januaryDue,calendar:recurrenceCalendar)!
+precondition(recurrenceCalendar.component(.day,from:leapDue) == 29)
+let pastDue = TaskCadence.nextMonth(from:januaryDue,after:leapDue,calendar:recurrenceCalendar)!
+precondition(recurrenceCalendar.component(.month,from:pastDue) == 3 && recurrenceCalendar.component(.hour,from:pastDue) == 9)
+let testSlot = DateInterval(start:januaryDue,duration:1800)
+let adjacent = DateInterval(start:testSlot.end,duration:600)
+precondition(!TaskCadence.overlaps(testSlot,busy:[adjacent],buffer:0))
+precondition(TaskCadence.overlaps(testSlot,busy:[adjacent],buffer:5))
+precondition(TaskCadence.overlaps(testSlot,busy:[testSlot],buffer:0))
+print("Month boundaries, DST and travel gap checks passed")

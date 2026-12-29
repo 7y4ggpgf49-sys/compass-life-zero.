@@ -495,7 +495,10 @@ final class CompassCalendar: ObservableObject {
             throw NSError(domain: "Compass", code: 20, userInfo: [NSLocalizedDescriptionKey: "Allow full Calendar access in iPhone Settings."])
         }
         return store.events(matching: store.predicateForEvents(withStart: range.start, end: range.end, calendars: nil))
-            .filter { $0.startDate < range.end && $0.endDate > range.start && $0.status != .canceled }
+            .filter { event in
+                guard let start = event.startDate, let end = event.endDate, end >= start else { return false }
+                return start < range.end && end > range.start && event.status != .canceled
+            }
             .sorted { $0.startDate < $1.startDate }
     }
 

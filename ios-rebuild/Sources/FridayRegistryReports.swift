@@ -72,10 +72,15 @@ extension FridayRegistry {
             let expenses = try db.fetch(FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.category == "Expense" && $0.created >= since && $0.created <= now }))
             let total = expenses.reduce(Decimal.zero) { $0 + Decimal($1.amount) }
             let value = (total / 100).formatted(.currency(code:"USD"))
+            if expenses.isEmpty { return extra ? "No expenses logged this month. Add a transaction or review CSV imports before estimating spending." : "No expenses logged today." }
             if !extra { return "Today • " + value + " in recorded expenses." }
             let limit = UserDefaults.standard.integer(forKey:"compass.monthlyBudgetCents")
             let remaining = ((Decimal(limit) - total) / 100).formatted(.currency(code:"USD"))
-            return "Month to date • " + value + " spent. " + (limit > 0 ? remaining + " remaining." : "No budget set.")
+            let horizon = cal.date(byAdding:.day,value:7,to:now) ?? now
+            let bills = try db.fetch(FetchDescriptor<CompassBill>(predicate:#Predicate { !$0.paid && $0.due <= horizon }))
+            let due = bills.reduce(Decimal.zero) { $0 + Decimal($1.cents) }
+            let billNote = bills.isEmpty ? "" : " Review \(bills.count) unpaid bills due by \(horizon.formatted(date:.abbreviated,time:.omitted)), including overdue bills, totaling " + (due/100).formatted(.currency(code:"USD")) + "."
+            return "Month to date • " + value + " spent. " + (limit > 0 ? remaining + " remaining." : "No budget set.") + billNote
         case .health,.workouts:
             let since = area == .workouts && !extra ? (cal.date(byAdding:.day,value:-6,to:start) ?? start) : start
             let data = try db.fetch(FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.created >= since && $0.created <= now }))
@@ -83,7 +88,10 @@ extension FridayRegistry {
             let results = labels.map { name -> String in
                 let matching = data.filter { $0.category == name }
                 let total = matching.reduce(Decimal.zero) { $0 + Decimal($1.amount) }
-                return name + " • " + (matching.isEmpty ? "not logged" : total.formatted())
+                let keys = ["Water (oz)":"daily.water","Protein (g)":"daily.protein"]
+                let target = keys[name].map { UserDefaults.standard.integer(forKey:$0) } ?? 0
+                let goal = target > 0 ? " of " + String(target) : ""
+                return name + " • " + (matching.isEmpty ? "not logged" : total.formatted()+goal)
             }
             return (since == start ? "Today in Daily log\n" : "Last seven days in Daily log\n") + results.joined(separator:"\n")
         case .memory:

@@ -166,6 +166,18 @@ struct AssistantScreen: View {
             return try await proposal.answer(question)
         }
         if !actions.waiting {
+            let words = FridayDialogue.words(question)
+            if ["what is my name","what s my name","whats my name","who am i","do you remember my name","what do you call me"].contains(words) {
+                let names = memories.filter { $0.title == ProfileInterview.name && MemoryPolicy.permitted($0.id) }
+                guard names.count <= 1 else { return "There are conflicting names in Memory. Which one should I use?" }
+                guard let name = names.first?.content, !name.isEmpty else { return "I don’t have an available profile name. What should I call you? Say “call me” followed by your name." }
+                return "You asked me to call you " + name + "."
+            }
+            if ["what page am i on","where am i in compass","what workspace am i in"].contains(words) {
+                guard pageConsent else { return "Allow current page context in Friday settings to identify the workspace." }
+                guard let guide = WorkspaceKnowledge.guide(entity.visibleGuide) else { return "I can’t identify this page yet." }
+                return guide.title + ". " + guide.advice
+            }
             if pageConsent, let answer = entity.guideInteraction(question) { return answer }
             if let help = WorkspaceKnowledge.answer(question,page:pageConsent ? entity.visibleGuide : nil) { return help }
             if let previous = lines.last,previous.role == "assistant",
@@ -851,7 +863,7 @@ struct AssistantScreen: View {
         entity.lastInteraction = Date()
         let prior = lines.last?.id
         let workspaceNote:String? = {
-            guard orbital, pageConsent, let info = WorkspaceKnowledge.guide(entity.visibleGuide) else { return nil }
+            guard pageConsent, let info = WorkspaceKnowledge.guide(entity.visibleGuide) else { return nil }
             let words = question.lowercased()
             guard ["here","this page","this tool","this screen","this workspace","this form"].contains(where:words.contains) else { return nil }
             return "Current Compass workspace: " + info.title + ". " + info.advice + " Never claim a change was made."
@@ -861,7 +873,10 @@ struct AssistantScreen: View {
             messageJob = nil
             entity.busy = false
             entity.action = false
-            if !Task.isCancelled {
+            if Task.isCancelled {
+                // Preserve submitted turns when iOS suspends a provider response.
+                if lines.last?.role == "user" { checkpoint() }
+            } else {
                 checkpoint()
                 if awaitingConfirmation && (orbital || !entity.expanded) {
                     entity.reviewMessage = lines.last?.text ?? "Review this action"
@@ -947,6 +962,7 @@ struct AssistantScreen: View {
         let origin = backend.baseURL
         let request = ChatLine(local: true, role: "user", text: question)
         lines.append(request)
+        checkpoint()
         let history = historyFor(question).map { ["role": $0.role, "content": historyText($0.text)] }
         let started = ProcessInfo.processInfo.systemUptime
         var completed = false
@@ -1258,6 +1274,7 @@ struct NativeCalendarScreen: View {
                 Text(calendar.message).font(.caption).foregroundStyle(Atlas.muted)
                 Button("Allow access and refresh") { Task { await calendar.requestAndLoad() } }
             }
+            NavigationLink("Move events and tasks by week or month") { MonthPlan() }
             NavigationLink("Timers and Compass alerts") { NativeAlerts() }
             Section("New Apple Calendar event") {
                 TextField("Title", text:$title)
@@ -1281,7 +1298,7 @@ struct NativeCalendarScreen: View {
                         Text(event.startDate.formatted(date: .abbreviated, time: .shortened) + " · " + event.endDate.formatted(date: .omitted, time: .shortened))
                             .font(.caption).foregroundStyle(Atlas.muted)
                         if event.calendar?.allowsContentModifications == true {
-                            Button("Edit in Calendar") { editing = CalendarEditor.Selection(event: event) }
+                            Button("Edit, repeat or delete in Calendar") { editing = CalendarEditor.Selection(event: event) }
                                 .buttonStyle(.borderless)
                         }
                         if let location = event.location, !location.isEmpty {

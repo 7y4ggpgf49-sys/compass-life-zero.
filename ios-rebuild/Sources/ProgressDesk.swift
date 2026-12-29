@@ -79,6 +79,7 @@ import Combine
     }
 
     static func nextDue(from due: Date, every days: Int, now: Date, calendar: Calendar = .current) throws -> Date {
+        if days == TaskCadence.monthly, let date = TaskCadence.nextMonth(from:due,after:now,calendar:calendar) { return date }
         guard days > 0 else { throw Problem("Use a positive repeat interval.") }
         let gap = calendar.dateComponents([.day], from: calendar.startOfDay(for: due),
                                           to: calendar.startOfDay(for: now)).day ?? 0
@@ -102,7 +103,7 @@ import Combine
                              tasks: try context.fetch(FetchDescriptor<CompassTask>()), requireComplete: true)
             }
             // Keep an existing successor when reopening and completing the same occurrence.
-            if plan.repeatDays > 0 && plan.nextID == nil {
+            if plan.repeatDays != 0 && plan.nextID == nil {
                 let due = try nextDue(from: task.dueDate, every: plan.repeatDays, now: now)
                 let successor = CompassTask(title: task.title, dueDate: due)
                 let next = TaskPlan(taskID: successor.id, goal: plan.goalID, priority: plan.priority, repeatDays: plan.repeatDays)
@@ -164,7 +165,8 @@ struct ProgressDesk: View {
                             Text(task.dueDate.formatted()).font(.caption).fridayLens(.deadline)
                             if let entry = plan(task) {
                                 if entry.priority == 2 { Text("High priority").foregroundStyle(.yellow) }
-                                if entry.repeatDays > 0 { Text("Repeats every \(entry.repeatDays) days").font(.caption) }
+                                if entry.repeatDays == TaskCadence.monthly { Text("Monthly").font(.caption) }
+                                else if entry.repeatDays > 0 { Text("Repeats every \(entry.repeatDays) days").font(.caption) }
                                 if let required = tasks.first(where: { entry.requirements.contains($0.id) && !$0.isComplete }) {
                                     Text("Waiting for " + required.title).font(.caption).fridayLens()
                                 }
@@ -279,7 +281,7 @@ struct ProgressDesk: View {
     }
 }
 
-private struct TaskPlanEditor: View {
+struct TaskPlanEditor: View {
     let task: CompassTask
     let plan: TaskPlan?
     @Environment(\.modelContext) private var context
@@ -333,7 +335,12 @@ private struct TaskPlanEditor: View {
                     Text("Daily").tag(1)
                     Text("Weekly").tag(7)
                     Text("Every two weeks").tag(14)
+                    Text("Monthly").tag(TaskCadence.monthly)
+                    Text("Custom").tag([0,1,7,14,-1].contains(interval) ? 2 : interval)
                 }.disabled(plan?.nextID != nil)
+                if interval > 0 && plan?.nextID == nil {
+                    Stepper("Every \(interval) days",value:$interval,in:1...366)
+                }
                 Text("Completing a recurring task schedules the next future occurrence. Missed occurrences are skipped. Reopening a task keeps its existing successor.")
                     .font(.caption)
             }

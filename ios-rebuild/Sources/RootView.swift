@@ -241,6 +241,9 @@ struct HomeScreen: View {
     @AppStorage("home.focus") private var focus = true
     @AppStorage("home.direction") private var direction = true
     @AppStorage("home.totals") private var totals = true
+    @AppStorage("home.money") private var money = false
+    @AppStorage("home.wellness") private var wellness = false
+    @AppStorage("home.first") private var wellnessFirst = false
     @AppStorage("home.shortcuts") private var shortcuts = true
     private var today: [CompassTask] { tasks.filter { Calendar.current.isDateInToday($0.dueDate) } }
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var profile: [CompassMemory]
@@ -258,7 +261,7 @@ struct HomeScreen: View {
                         Text(greeting).font(.largeTitle.weight(.semibold)).fontDesign(.rounded)
                             .accessibilityAddTraits(.isHeader)
                         NavigationLink { ProfileInterview() } label: {
-                            Text(profile.first(where: { $0.title == ProfileInterview.name })?.content ?? "Personalize your day")
+                            Text(name == nil ? "Personalize your day" : "Edit profile")
                                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         }
                     }.fridayLens()
@@ -275,7 +278,11 @@ struct HomeScreen: View {
                             .compassCard(20,refract:true).fridayLens()
                             .multilineTextAlignment(.leading)
                     }.fridayLens(.control)
+                    if money || wellness { DailyDashboard(money:money,health:wellness,healthFirst:wellnessFirst) }
                     if shortcuts {
+                        NavigationLink { NativeDailyBriefingScreen() } label: {
+                            Label("Daily briefing",systemImage:"sun.horizon").frame(maxWidth:.infinity,alignment:.leading).padding().compassCard()
+                        }
                         NavigationLink { CompassShowcase() } label: {
                             Label("Day in focus",systemImage:"circle.hexagongrid").font(.headline)
                         }
@@ -339,6 +346,9 @@ struct HomeScreen: View {
                     }
                     }
                     Menu {
+                        Toggle("Financial summary",isOn:$money)
+                        Toggle("Health summary",isOn:$wellness)
+                        if money && wellness { Toggle("Health before finances",isOn:$wellnessFirst) }
                         Toggle("Quick links",isOn:$shortcuts)
                         Toggle("Totals",isOn:$totals)
                         Toggle("Focus",isOn:$focus)
@@ -384,11 +394,13 @@ struct HomeScreen: View {
             .compassCard(14).fridayLens()
     }
 
+    private var name:String? {
+        profile.first(where:{ $0.title == ProfileInterview.name && MemoryPolicy.permitted($0.id) })?.content
+    }
     private var greeting: String {
         let hour = Calendar.current.component(.hour, from: .now)
-        if hour < 12 { return "Good morning." }
-        if hour < 17 { return "Good afternoon." }
-        return "Good evening."
+        let period = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"
+        return "Good " + period + (name.map { ", " + $0 } ?? "") + "."
     }
 }
 
@@ -456,10 +468,18 @@ struct TasksScreen: View {
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @State private var showingAdd = false
 
+    @Environment(\.modelContext) private var db
+    @Query private var plans:[TaskPlan]
+    @State private var deleting:UUID?
+    @State private var removed:TaskRemoval?
+    @State private var issue = ""
+    @State private var configuring:CompassTask?
+    @AppStorage("tasks.priorityOrder") private var priorityOrder = false
     @AppStorage("tasks.horizon") private var horizon = 0
     @State private var search = ""
     private var shown:[CompassTask] {
-        tasks.filter { task in
+        let rank = Dictionary(plans.map { ($0.taskID,$0.priority) },uniquingKeysWith:{ a,_ in a })
+        let filtered = tasks.filter { task in
             guard search.isEmpty || task.title.localizedCaseInsensitiveContains(search) else { return false }
             switch horizon {
             case 1: return !task.isComplete && Calendar.current.isDateInToday(task.dueDate)
@@ -468,10 +488,37 @@ struct TasksScreen: View {
             default: return true
             }
         }
+        guard priorityOrder else { return filtered }
+        return filtered.sorted { (rank[$0.id] ?? 1) > (rank[$1.id] ?? 1) }
+    }
+    private func row(_ task:CompassTask) -> some View {
+        let plan = plans.first { $0.taskID == task.id }
+        return VStack(alignment:.leading) {
+            TaskRow(task:task)
+            HStack {
+                Button { configuring = task } label: {
+                    Label(plan?.priority == 2 ? "High priority" : plan?.priority == 0 ? "Low priority" : "Normal priority",systemImage:"flag")
+                }.buttonStyle(.borderless)
+                if plan?.repeatDays != nil && plan?.repeatDays != 0 { Image(systemName:"repeat").accessibilityLabel("Recurring") }
+                if !task.isComplete && task.dueDate < Date() { Text("Overdue").foregroundStyle(.red) }
+                Spacer()
+                Button(role:.destructive) { deleting = task.id } label: { Image(systemName:"trash").accessibilityLabel("Delete task") }.buttonStyle(.borderless)
+            }.font(.callout)
+        }.swipeActions(edge:.trailing,allowsFullSwipe:false) {
+            Button("Delete",role:.destructive) { deleting = task.id }
+        }
     }
     var body: some View {
         NavigationStack {
             CompassList {
+                if let removed {
+                    Button("Undo deletion of "+removed.title) {
+                        do { try removed.restore(in:db.container); self.removed = nil; issue = "" }
+                        catch { issue = error.localizedDescription }
+                    }
+                }
+                if !issue.isEmpty { Text(issue).foregroundStyle(.red) }
+                Toggle("Highest priority first",isOn:$priorityOrder)
                 Picker("Due dates",selection:$horizon) {
                     Text("All").tag(0)
                     Text("Today").tag(1)
@@ -483,17 +530,24 @@ struct TasksScreen: View {
                 } else {
                     if horizon != 3 {
                         Section("Open") {
-                            ForEach(shown.filter { !$0.isComplete }) { TaskRow(task:$0) }
+                            ForEach(shown.filter { !$0.isComplete }) { row($0) }
                         }
                     }
                     if horizon == 0 || horizon == 3 {
                         Section("Completed") {
-                            ForEach(shown.filter(\.isComplete)) { TaskRow(task:$0) }
+                            ForEach(shown.filter(\.isComplete)) { row($0) }
                         }
                     }
                 }
             }.searchable(text:$search,prompt:"Find a task")
 
+            .orbitSheet(item:$configuring) { task in NavigationStack { TaskPlanEditor(task:task,plan:plans.first { $0.taskID == task.id }) } }
+            .confirmationDialog("Delete this task and its plan?",isPresented:Binding(get:{ deleting != nil },set:{ if !$0 { deleting = nil } }),titleVisibility:.visible,presenting:deleting) { id in
+                Button("Delete",role:.destructive) {
+                    do { removed = try TaskRemoval.delete(id,in:db.container); issue = "" }
+                    catch { issue = error.localizedDescription }
+                }
+            } message: { _ in Text("You can undo the last deletion while this page stays open. Calendar events are separate.") }
             .pageIdentity("TasksScreen").navigationTitle("Tasks")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus").accessibilityLabel("Add task") } } }
             .orbitSheet(isPresented: $showingAdd) { AddTaskSheet() }
@@ -545,6 +599,11 @@ struct AddTaskSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var dueDate = Date.now
+    @State private var priority = 1
+    @State private var interval = 0
+    @State private var prerequisites = Set<UUID>()
+    @Query(sort: \CompassTask.dueDate) private var candidates:[CompassTask]
+    @State private var initialized = false
 
     var body: some View {
         NavigationStack {
@@ -559,10 +618,27 @@ struct AddTaskSheet: View {
                     DatePicker("Due date",selection:$dueDate).datePickerStyle(.graphical)
                         .padding(8).compassCard()
                     Label(dueDate.formatted(),systemImage:"clock").fridayLens(.deadline)
+                    if original == nil {
+                        Picker("Priority",selection:$priority) { Text("Low").tag(0); Text("Normal").tag(1); Text("High").tag(2) }.pickerStyle(.segmented)
+                        Picker("Repeat",selection:$interval) {
+                            Text("Never").tag(0); Text("Daily").tag(1); Text("Weekly").tag(7)
+                            Text("Monthly").tag(TaskCadence.monthly)
+                            Text("Custom").tag([0,1,7,-1].contains(interval) ? 2 : interval)
+                        }
+                        if interval > 0 { Stepper("Every \(interval) days",value:$interval,in:1...366) }
+                        DisclosureGroup("Finish first • \(prerequisites.count)") {
+                            ForEach(candidates.filter { !$0.isComplete }) { item in
+                                Toggle(item.title,isOn:Binding(get:{ prerequisites.contains(item.id) },set:{ on in
+                                    if on { prerequisites.insert(item.id) } else { prerequisites.remove(item.id) }
+                                }))
+                            }
+                        }
+                    }
                     if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
                 }.padding()
             }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
              .onAppear {
+                guard !initialized else { return }; initialized = true
                 if let original { title = original.title; dueDate = original.dueDate }
                 else if let selectedDate { dueDate = Calendar.current.date(bySettingHour:9,minute:0,second:0,of:selectedDate) ?? selectedDate }
                 else if tomorrow { dueDate = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now }
@@ -582,7 +658,14 @@ struct AddTaskSheet: View {
                             original.dueDate = dueDate
                             original.updatedAt = .now
                         } else {
-                            modelContext.insert(CompassTask(title: clean, dueDate: dueDate))
+                            let task = CompassTask(title:clean,dueDate:dueDate)
+                            let links = candidates.filter { prerequisites.contains($0.id) }.map(\.id)
+                            guard links.count == prerequisites.count else { failure = "A prerequisite changed. Review your selection."; return }
+                            let plan = TaskPlan(taskID:task.id,priority:priority,repeatDays:interval)
+                            plan.prerequisiteID = links.first
+                            plan.additionalPrerequisites = Array(links.dropFirst())
+                            modelContext.insert(task)
+                            modelContext.insert(plan)
                         }
                         do { try modelContext.save(); title = ""; dismiss() }
                         catch { modelContext.rollback(); failure = error.localizedDescription }
