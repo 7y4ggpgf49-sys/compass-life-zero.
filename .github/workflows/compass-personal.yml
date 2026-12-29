@@ -24,11 +24,21 @@ concurrency:
 jobs:
   package:
     runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-26' }}
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Select iOS 26 SDK
+        run: |
+          set -euo pipefail
+          if ! xcrun --sdk iphoneos --show-sdk-version | grep -q '^26[.]'; then
+            sdk=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+            test -n "$sdk"
+            sudo xcode-select -s "$sdk/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
       - name: Generate iPhone-only project
         run: |
           brew install xcodegen

@@ -11,18 +11,25 @@ struct FridayWave:View {
     var body: some View {
         let running = motion && !reduce && phase == .active
         TimelineView(.animation(minimumInterval:1.0 / 24,paused:!running)) { time in
+            let speed:Double = live ? 7 : 3
+            let t:Double = running ? time.date.timeIntervalSinceReferenceDate * speed : 0.7
             Canvas { context,size in
-                let t = running ? time.date.timeIntervalSinceReferenceDate * (live ? 7 : 3) : 0.7
-                let w = size.width / 13
-                for i in 0..<13 {
-                    let x = Double(i)
-                    let envelope = sin((x+1) * .pi / 14)
-                    let h = size.height * (0.12 + envelope * (0.49 + 0.36 * sin(t - x * 0.83)))
-                    let rect = CGRect(x:w*x,y:(size.height-h)/2,width:w*0.65,height:h)
-                    context.fill(Path(roundedRect:rect,cornerRadius:w),with:.color(Atlas.gold.opacity(0.5+0.5*envelope)))
-                }
+                Self.drawBars(&context,size:size,time:t)
             }
         }.accessibilityHidden(true).allowsHitTesting(false)
+    }
+
+    private static func drawBars(_ context:inout GraphicsContext,size:CGSize,time:Double) {
+        let width:CGFloat = size.width / 13
+        for i in 0..<13 {
+            let index = Double(i)
+            let envelope = sin((index + 1) * Double.pi / 14)
+            let fraction = 0.12 + envelope * (0.49 + 0.36 * sin(time - index * 0.83))
+            let height = size.height * CGFloat(fraction)
+            let rect = CGRect(x:width * CGFloat(i),y:(size.height-height)/2,width:width*0.65,height:height)
+            let color = Atlas.gold.opacity(0.5 + 0.5 * envelope)
+            context.fill(Path(roundedRect:rect,cornerRadius:width),with:.color(color))
+        }
     }
 }
 
