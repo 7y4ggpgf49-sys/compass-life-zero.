@@ -1,24 +1,56 @@
 import SwiftUI
+import UIKit
+
+private struct FridayHeaderControl:UIViewRepresentable {
+    let symbol,label,identifier:String
+    let perform:() -> Void
+    func makeUIView(context:Context) -> UIButton {
+        var config = UIButton.Configuration.tinted()
+        config.image = UIImage(systemName:symbol)
+        config.baseForegroundColor = UIColor(Atlas.gold)
+        config.cornerStyle = .capsule
+        config.contentInsets = .zero
+        let button = UIButton(configuration:config,primaryAction:UIAction { _ in perform() })
+        button.accessibilityLabel = label
+        button.accessibilityIdentifier = identifier
+        return button
+    }
+    func updateUIView(_ button:UIButton,context:Context) {}
+}
+
+struct FridayVisibilitySwitch:UIViewRepresentable {
+    @Binding var enabled:Bool
+    func makeUIView(context:Context) -> UISwitch {
+        let control = UISwitch()
+        control.accessibilityLabel = "Show Living Singularity"
+        control.accessibilityIdentifier = "friday.enabled"
+        control.onTintColor = UIColor(Atlas.gold)
+        control.addAction(UIAction { action in
+            if let sender = action.sender as? UISwitch { enabled = sender.isOn }
+        },for:.valueChanged)
+        return control
+    }
+    func updateUIView(_ control:UISwitch,context:Context) {
+        if control.isOn != enabled { control.setOn(enabled,animated:false) }
+    }
+}
 
 struct FridayHome:View {
     @EnvironmentObject private var owner:LivingFriday
     var body:some View {
         VStack(spacing:0) {
             HStack {
-                Button { owner.minimize() } label: {
-                    Image(systemName:"arrow.down.right.and.arrow.up.left").frame(width:48,height:48)
-                }.accessibilityLabel("Minimize Friday").accessibilityIdentifier("friday.minimize")
+                FridayHeaderControl(symbol:"arrow.down.right.and.arrow.up.left",label:"Minimize Friday",identifier:"friday.minimize") {
+                    owner.minimize()
+                }.frame(width:48,height:48)
                 Spacer()
-                Button { owner.listen() } label: {
-                    Capsule().fill(Atlas.gold.opacity(0.14))
-                        .frame(width:76,height:44)
-                        .overlay { FridayWave(live:true).frame(width:54,height:30).allowsHitTesting(false) }
-                        .contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel("Start or stop listening").accessibilityIdentifier("friday.voice")
+                FridayHeaderControl(symbol:"waveform",label:"Start or stop listening",identifier:"friday.voice") {
+                    owner.listen()
+                }.frame(width:76,height:44)
                 Spacer()
-                Button { owner.menu = true } label: {
-                    Image(systemName:"slider.horizontal.3").frame(width:48,height:48)
-                }.accessibilityLabel("Quick commands").accessibilityIdentifier("friday.commands")
+                FridayHeaderControl(symbol:"slider.horizontal.3",label:"Quick commands",identifier:"friday.commands") {
+                    owner.menu = true
+                }.frame(width:48,height:48)
             }
             .padding(.horizontal).foregroundStyle(Atlas.gold)
             AssistantScreen(startContext:owner.context == nil ? nil : owner.origin,leaveOverlay:{ owner.minimize() })
@@ -36,6 +68,12 @@ struct FridayQuickPanel:View {
         NavigationStack {
             List {
                 Section(owner.context ?? "Quick commands") {
+                    if !owner.lastBubble.isEmpty {
+                        Button("Reopen last bubble") {
+                            muted = false
+                            owner.reopenBubble()
+                        }.disabled(owner.expanded)
+                    }
                     ForEach(FridayRegistry.quickCommands(for:owner.context),id:\.self) { command in
                         Button(command) { submit(command) }
                     }
@@ -46,12 +84,6 @@ struct FridayQuickPanel:View {
                     Toggle("Sleep",isOn:$sleeping)
                     Toggle("Focus",isOn:$focus)
                     Toggle("Mute bubbles",isOn:$muted)
-                    if !owner.lastBubble.isEmpty {
-                        Button("Reopen last bubble") {
-                            muted = false
-                            owner.reopenBubble()
-                        }.disabled(owner.expanded)
-                    }
                     Button("Hide for 15 minutes") {
                         voice.stop()
                         owner.hiddenUntil = Date().addingTimeInterval(900)

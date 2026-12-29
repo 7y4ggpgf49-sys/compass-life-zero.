@@ -55,7 +55,7 @@ final class FridayUITests:XCTestCase {
         control.tap()
         XCTAssertTrue(control.wait(for: \.label, toEqual: "Show Friday", timeout: 6))
         toggle.tap()
-        XCTAssertTrue(control.wait(for: \.label, toEqual: "Hide Friday", timeout: 6))
+        XCTAssertTrue(control.wait(for: \.label, toEqual: "Hide Friday", timeout: 6),app.debugDescription)
         app.buttons["friday.preferences"].tap()
         let slider = app.sliders["friday.diameter"]
         XCTAssertTrue(slider.waitForExistence(timeout:10))

@@ -613,12 +613,7 @@ struct SettingsScreen: View {
                     HStack {
                         Text("Show Living Singularity").accessibilityHidden(true)
                         Spacer()
-                        Toggle("Show Living Singularity",isOn:$fridayBar)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                            .fixedSize()
-                            .accessibilityLabel("Show Living Singularity")
-                            .accessibilityIdentifier("friday.enabled")
+                        FridayVisibilitySwitch(enabled:$fridayBar).fixedSize()
                     }.accessibilityElement(children:.contain)
                     NavigationLink("Living Singularity settings") { FridayPreferences() }
                         .accessibilityIdentifier("friday.preferences")
@@ -662,7 +657,7 @@ struct SettingsScreen: View {
             .toolbar {
                 ToolbarItem(placement:.topBarTrailing) {
                     Button(fridayBar ? "Hide Friday" : "Show Friday") { fridayBar.toggle() }
-                        .accessibilityIdentifier("friday.visibility")
+                        .accessibilityIdentifier("friday.visibility").id(fridayBar)
                 }
             }
         }

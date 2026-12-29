@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 21
+# Compass native 1.6 · Build 22
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -102,3 +102,5 @@ Check the bubble near each screen edge and while dragging Friday. Confirm that s
 ## Build 21 • Native control targets
 
 Friday’s voice waveform now draws over a separate button surface. The Settings visibility switch has an independent accessibility target. The simulator suite exercises pinning, dismissal, reopening and conversation expansion through native controls.
+
+Build 22 uses native UIKit controls in the Friday header and the visibility row. The latest bubble is available at the top of the quick commands sheet.
