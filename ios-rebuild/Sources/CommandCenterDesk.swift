@@ -119,6 +119,16 @@ struct CommandCenterDesk: View {
         let change = ((current - last) / 100).formatted(.currency(code:"USD"))
         rows.append("Recorded spending • " + (current / 100).formatted(.currency(code:"USD")) + " in seven days, change " + change + " vs prior week.")
         if current > last && last > 0 { rows.append("Review the increase against your budget.") }
+        if let month = calendar.dateInterval(of:.month,for:now), let days = calendar.range(of:.day,in:.month,for:now)?.count {
+            let expenses = records.filter { $0.category == "Expense" && $0.created >= month.start && $0.created <= now }
+            let spent = expenses.reduce(Decimal.zero) { $0 + Decimal($1.amount) }
+            let dueThisMonth = bills.filter { !$0.paid && $0.due >= month.start && $0.due < month.end }
+            let dueTotal = dueThisMonth.reduce(Decimal.zero) { $0 + Decimal($1.cents) }
+            if let warning = FridayDiagnostics.budgetRisk(limit:UserDefaults.standard.integer(forKey:"compass.monthlyBudgetCents"),
+                                                           spent:spent, remainingBills:dueTotal, day:calendar.component(.day,from:now), days:days) {
+                rows.append(warning.reason + " • " + warning.solution)
+            }
+        }
         let risks = FridayRiskInspection.check(tasks:tasks,plans:plans,logs:records)
         for risk in risks.prefix(3) { rows.append(risk.reason + " • " + risk.solution) }
         if risks.count > 3 { rows.append("Additional risks are available in Friday permissions.") }

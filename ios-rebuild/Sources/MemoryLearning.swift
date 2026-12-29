@@ -27,8 +27,8 @@ struct MemoryPolicy: Codable {
 struct MemoryLearning: View {
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var notes: [CompassMemory]
     @AppStorage("compass.memory.organization.v1") private var data = Data()
-    @State private var filter = "Active"
-    @State private var category = "All topics"
+    @AppStorage("saved.MemoryLearning.filter") private var filter = "Active"
+    @AppStorage("saved.MemoryLearning.category") private var category = "All topics"
     @State private var search = ""
     @State private var editor: CompassMemory?
 

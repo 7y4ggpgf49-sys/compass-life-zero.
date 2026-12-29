@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {calendarRecord,configureCalendar,extraRoute} from "./cloud.mjs";
 
-const day=offset=>new Date(Math.floor(Date.now()/1000)*1000+offset*3600000).toISOString();
+const origin=Math.floor(Date.now()/1000)*1000;
+const day=offset=>new Date(origin+offset*3600000).toISOString();
 const event={id:"owned1",etag:'"123"',organizer:{self:true},start:{dateTime:day(2)},end:{dateTime:day(3)}};
 const move={confirm:"MOVE",id:event.id,tag:event.etag,start:day(4),end:day(5)};
 test("move eligibility excludes shared and special calendar events",()=>{

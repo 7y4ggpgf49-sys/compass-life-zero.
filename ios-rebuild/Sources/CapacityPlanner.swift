@@ -82,7 +82,7 @@ struct CapacityPlanner: View {
 struct CashWindow: View {
     @Query(filter:#Predicate<DailyRecord>{ $0.category == "Income" || $0.category == "Expense" })
     private var entries:[DailyRecord]
-    @State private var days = 7
+    @AppStorage("saved.CapacityPlanner.days") private var days = 7
     private struct Day: Identifiable {
         let id: Date
         let income, spending: Double

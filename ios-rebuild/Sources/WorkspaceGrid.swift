@@ -83,6 +83,9 @@ struct WorkspaceEntry: Identifiable {
         result.append(Self(id:60,title:"Workflow recovery",icon:"arrow.clockwise",group:"Utilities",terms:"retry"))
         result.append(Self(id:61,title:"Permissions and diagnostics",icon:"stethoscope",group:"Utilities",terms:"diagnostics"))
         result.append(Self(id:62,title:"Private AI connection",icon:"network",group:"Connect",terms:"backend"))
+        result.append(Self(id:63,title:"Bill outlook",icon:"chart.bar",group:"Planning",terms:"bills forecast"))
+        result.append(Self(id:64,title:"Storage integrity",icon:"externaldrive.badge.checkmark",group:"Utilities",terms:"audit"))
+        result.append(Self(id:65,title:"Offline coach",icon:"list.bullet",group:"Research & AI",terms:"coaching"))
         return result
     }
     @ViewBuilder var screen: some View {
@@ -150,6 +153,9 @@ struct WorkspaceEntry: Identifiable {
         case 60: WorkflowRecoveryDesk()
         case 61: PermissionDesk()
         case 62: NativeBackendSettingsScreen()
+        case 63: BillOutlook()
+        case 64: StorageAudit()
+        case 65: FridayCoaching()
         default: EmptyView()
         }
     }

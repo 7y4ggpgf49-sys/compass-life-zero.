@@ -17,7 +17,7 @@ private struct GraphicFile: FileDocument {
 struct CreativeTools: View {
     @State private var title = "Today’s focus"
     @State private var caption = "Make time for what matters."
-    @State private var theme = 0
+    @AppStorage("saved.CreativeTools.theme") private var theme = 0
     @State private var wide = false
     @State private var export = false
     @State private var file: GraphicFile?

@@ -125,7 +125,7 @@ struct FridayMemoryDesk: View {
     @State private var search = ""
     @State private var stale = false
     @State private var status = ""
-    @State private var days = 90
+    @AppStorage("saved.FridayReasoning.days") private var days = 90
     @AppStorage("friday.revisions") private var revisions = false
     private var visible: [CompassMemory] {
         notes.filter { note in

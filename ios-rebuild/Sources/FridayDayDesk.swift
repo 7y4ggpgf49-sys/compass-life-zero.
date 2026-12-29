@@ -156,7 +156,7 @@ struct FridayTimeAudit: View {
     @State private var activity = ""
     @AppStorage("saved.FridayDayDesk.minutes") private var minutes = 30
     @AppStorage("saved.FridayDayDesk.cost") private var cost = 25
-    @State private var kind = "Time lost"
+    @AppStorage("saved.FridayDayDesk.kind") private var kind = "Time lost"
     @State private var status = ""
     private func recent(_ start:Int, _ end:Int) -> [DailyRecord] {
         let origin = Calendar.current.startOfDay(for:.now)

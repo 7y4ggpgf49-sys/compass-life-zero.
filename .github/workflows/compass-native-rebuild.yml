@@ -54,7 +54,7 @@ jobs:
           if grep -RE 'WKWebView|SFSafariViewController|import WebKit' Sources WatchSources WidgetSources WristWidget; then exit 1; fi
   simulator:
     runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-26' }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -175,11 +175,30 @@ jobs:
           test -x "$APP/Compass"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" | grep -Fx 'com.compasslifezero.rebuilt'
           ditto -c -k --keepParent "$APP" Compass-Rebuilt-Simulator.zip
+      - name: Install and launch the Personal app on the same fresh simulator
+        run: |
+          set -euo pipefail
+          cd ios-rebuild
+          xcodegen generate --spec personal.yml
+          xcodebuild -quiet -project CompassPersonal.xcodeproj -scheme CompassPersonal \
+            -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -derivedDataPath personal-sim CODE_SIGN_IDENTITY="-" build
+          APP=personal-sim/Build/Products/Debug-iphonesimulator/Compass.app
+          test -s "$APP/CompassSources/FridayMotion.swift"
+          test ! -d "$APP/Watch"
+          test ! -d "$APP/PlugIns"
+          xcrun simctl install "$DEVICE_ID" "$APP"
+          PID=$(xcrun simctl launch "$DEVICE_ID" com.compasslifezero.personal | awk '{print $NF}')
+          sleep 5
+          test -n "$PID"
+          ps -p "$PID" -o command= | grep -F 'Compass.app/Compass'
+          xcrun simctl io "$DEVICE_ID" screenshot ../Compass-Personal-Simulator.png
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Compass-Rebuilt-Simulator
           path: |
             Compass-Rebuilt-Simulator.zip
             Compass-Rebuilt-Simulator.png
+            Compass-Personal-Simulator.png
           retention-days: 7
           if-no-files-found: error

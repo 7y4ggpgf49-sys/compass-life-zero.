@@ -5,6 +5,7 @@ struct SavedEntry: Codable, Equatable {
     var details:String
     var date:Date?
     var category:String?
+    var frequency:String?
 }
 struct RememberEntry:ViewModifier {
     let key:String

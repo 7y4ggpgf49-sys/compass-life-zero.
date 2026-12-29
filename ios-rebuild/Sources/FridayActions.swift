@@ -140,7 +140,16 @@ import Foundation
                 return proposal.preview + " Say confirm or cancel."
             }
             let now = Date()
-            guard let parsed = VoiceJournal.parse(input) ?? SpokenAction.parse(question,now:now) else { return nil }
+            guard let parsed = VoiceJournal.parse(input) ?? SpokenAction.parse(question,now:now) else {
+                switch LocalIntent.parse(input) {
+                case .goal(let title): return try dispatch([.newGoal(title)])
+                case .tasks(let titles,let tomorrow):
+                    guard titles.count <= 20, titles.allSatisfy({ $0.count <= 120 }) else { return "Use up to 20 short task names." }
+                    let due = tomorrow ? (Calendar.current.date(byAdding:.day,value:1,to:now) ?? now) : now.addingTimeInterval(3600)
+                    return try dispatch(titles.map { .task($0,due) })
+                default: return nil
+                }
+            }
             switch parsed {
             case .task(let title,let due):
                 return try dispatch([.task(title,due == now ? now.addingTimeInterval(3600) : due)])

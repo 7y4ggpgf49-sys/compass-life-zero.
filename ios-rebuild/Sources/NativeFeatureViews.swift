@@ -99,6 +99,25 @@ struct AssistantScreen: View {
     }
     @MainActor private func navigate(_ input:String) throws -> String? {
         let key = SpokenAction.normalized(input).lowercased()
+        if ["turn on animations","enable animations","turn off animations","disable animations"].contains(key) {
+            animations = key == "turn on animations" || key == "enable animations"
+            if !animations { return "App animations are off." }
+            return reduceMotion ? "Animations are enabled in Compass. iOS Reduce Motion is still on." : "App animations are on."
+        }
+        if ["read my bills","list unpaid bills","what bills are due"].contains(key) {
+            var due = FetchDescriptor<CompassBill>(predicate:#Predicate { !$0.paid },sortBy:[SortDescriptor(\.due)])
+            due.fetchLimit = 10
+            let bills = try db.fetch(due)
+            return bills.isEmpty ? "There are no unpaid bills." : bills.map {
+                $0.title + " • " + (Decimal($0.cents)/100).formatted(.currency(code:"USD")) + " due " + $0.due.formatted(date:.abbreviated,time:.omitted)
+            }.joined(separator:"\n")
+        }
+        if ["read my workload","summarize my workload","check my workload"].contains(key) {
+            let open = try db.fetch(FetchDescriptor<CompassTask>(predicate:#Predicate { !$0.isComplete }))
+            let overdue = open.filter { $0.dueDate < Date() }.count
+            let today = open.filter { Calendar.current.isDateInToday($0.dueDate) }.count
+            return "\(open.count) tasks open. \(today) due today. \(overdue) past their deadline."
+        }
         if let tab = FridayNavigation.tab(input) {
             destination = nil
             leaveOverlay?()
@@ -137,9 +156,19 @@ struct AssistantScreen: View {
             guard voicePhase == .active, assistantVisible else { throw CancellationError() }
             return try await proposal.answer(question)
         }
-        let expanded = actions.waiting ? question : FridayRules.expand(question)
-        if !actions.waiting, let result = try navigate(expanded) { return result }
+        var expanded = actions.waiting ? question : FridayRules.expand(question)
         let alias = expanded != question
+        var routed = false
+        if !actions.waiting, let pair = FridayNavigation.routeAndCommand(expanded) {
+            guard let entry = WorkspaceEntry.requested(pair.0) else {
+                return "Choose a workspace first. For example, open Tasks then add task Call Sam."
+            }
+            destination = entry
+            pageStatus = ""
+            expanded = pair.1
+            routed = true
+        }
+        if !actions.waiting, let result = try navigate(expanded) { return result }
         if alias && ["confirm","yes","cancel","do it","go ahead"].contains(SpokenAction.normalized(expanded).lowercased()) {
             return "Aliases cannot approve actions."
         }
@@ -150,7 +179,8 @@ struct AssistantScreen: View {
             alertProposal = FridayAlertProposal(command:command)
             return command.preview
         }
-        let result = try await actions.respond(expanded,context:db,calendar:calendar,backend:localOnly || alias ? nil : backend,allowIndependent: !alias)
+        let result = try await actions.respond(expanded,context:db,calendar:calendar,backend:localOnly || alias || routed ? nil : backend,allowIndependent: !alias)
+        if routed && result == nil { return "That workspace is open. The next step needs a supported local command." }
         if alias && result == nil { return "This alias needs a supported local action." }
         return result
     }
@@ -661,6 +691,8 @@ struct AssistantScreen: View {
         errorMessage = nil
         do {
             if let answer = try await localReply(question) {
+                if awaitingConfirmation { destination = nil }
+                else if destination != nil { pageStatus = answer }
                 lines.append(ChatLine(local:true,role:"user",text:question))
                 lines.append(ChatLine(local:true,role:"assistant",text:answer))
                 if speakResponse {

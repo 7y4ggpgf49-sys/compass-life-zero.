@@ -101,3 +101,20 @@ enum FridayDiagnostics {
         return warnings
     }
 }
+
+extension FridayDiagnostics {
+    static func budgetRisk(limit:Int, spent:Decimal, remainingBills:Decimal, day:Int, days:Int) -> Risk? {
+        guard limit > 0, (1...31).contains(days), day > 0, day <= days, spent >= 0, remainingBills >= 0 else { return nil }
+        let budget = Decimal(limit)
+        func dollars(_ cents:Decimal) -> String { (cents / 100).formatted(.currency(code:"USD")) }
+        if spent > budget { return Risk(reason:"Monthly budget exceeded by " + dollars(spent - budget),solution:"Compare expense records against your budget.") }
+        if spent + remainingBills > budget {
+            return Risk(reason:"Recorded expenses plus unpaid bills exceed the monthly budget by " + dollars(spent + remainingBills - budget),solution:"Check which bills are already reflected in expenses before adjusting spending.")
+        }
+        guard day >= 7, day < days else { return nil }
+        let estimate = spent * Decimal(days) / Decimal(day)
+        guard estimate > budget else { return nil }
+        let daily = (budget - spent) / Decimal(days - day)
+        return Risk(reason:"At this month’s recorded pace, spending could reach " + dollars(estimate),solution:"The remaining budget averages " + dollars(daily) + " per day. This estimate assumes even spending.")
+    }
+}

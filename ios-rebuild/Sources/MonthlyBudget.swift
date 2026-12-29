@@ -7,7 +7,7 @@ struct MonthlyBudget: View {
     private var rows: [DailyRecord]
     @AppStorage("compass.monthlyBudgetCents") private var limit = 0
     @State private var selectedMonth: Date?
-    @State private var metric = "Spending"
+    @AppStorage("saved.MonthlyBudget.metric") private var metric = "Spending"
     private func measure(_ month: BudgetMonth) -> Int {
         switch metric {
         case "Income": return month.income

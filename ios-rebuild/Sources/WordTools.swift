@@ -35,6 +35,7 @@ struct WordTools: View {
                 Button("Use today’s date") { replacement = Date.now.formatted(date:.long,time:.omitted) }
                 Button("Review replacements") { merge(apply:false) }
             }
+            NavigationLink("Save or reuse a template") { WordTemplateShelf(blocks:$paragraphs,layout:$layout) }
             NavigationLink("Automate formatting and fields") {
                 WordAutomation(blocks:$paragraphs,layout:$layout)
             }

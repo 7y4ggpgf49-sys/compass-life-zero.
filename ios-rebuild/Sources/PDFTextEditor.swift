@@ -8,7 +8,7 @@ struct PDFTextEditor: View {
     @State private var text = ""
     @State private var needle = ""
     @State private var replacement = ""
-    @State private var size = 12.0
+    @AppStorage("saved.PDFTextEditor.size") private var size = 12.0
     @State private var message = ""
     @State private var previous: String?
     @State private var proposed: PDFPage?

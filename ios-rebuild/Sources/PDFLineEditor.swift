@@ -92,6 +92,7 @@ struct PDFLineEdit: Identifiable {
             CTLineDraw(line,cg)
         }
         cg.restoreGState()
+        cg.textMatrix = .identity
     }
 
     func build(_ replacement:String,bold:Bool,background:UIColor,ink:UIColor,searchable:Bool,align:NSTextAlignment,matchFont:Bool) -> PDFPage? {

@@ -1,6 +1,15 @@
 import Foundation
 
 enum FridayNavigation {
+    static func routeAndCommand(_ text:String) -> (String,String)? {
+        let input = SpokenAction.normalized(text)
+        guard ["open ","go to ","switch to ","navigate to "].contains(where:{ input.lowercased().hasPrefix($0) }),
+              let split = input.range(of:" then ",options:.caseInsensitive) else { return nil }
+        let first = String(input[..<split.lowerBound]).trimmingCharacters(in:CharacterSet(charactersIn:" ,"))
+        let command = String(input[split.upperBound...]).trimmingCharacters(in:.whitespaces)
+        guard !command.isEmpty else { return nil }
+        return (first,command)
+    }
     static func tab(_ text:String) -> Int? {
         let input = SpokenAction.normalized(text).lowercased()
         guard let prefix = ["open ","go to ","take me to ","switch to ","navigate to ","show my ","bring up "].first(where:input.hasPrefix) else { return nil }

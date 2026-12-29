@@ -57,6 +57,7 @@ struct BillDesk: View {
 
     var body: some View {
         List {
+            NavigationLink("Explore bill outlook") { BillOutlook() }
             Section("Outstanding bills") {
                 LabeledContent("Open total", value: billUSD(open.reduce(0) { $0 + $1.cents }))
                 Text("Recording a payment never transfers money. Recurring bills advance one period when marked paid.")
@@ -134,6 +135,22 @@ private struct BillForm: View {
             if !error.isEmpty { Text(error).foregroundStyle(.red) }
             Button(paying ? "Mark paid" : "Save bill") { save() }
         }
+        .modifier(RememberEntry(key:"new-bill",active:bill == nil && !paying,value:Binding(get:{
+            SavedEntry(name:title,details:amount,date:date,category:category,frequency:frequency)
+        },set:{ draft in
+            title = draft.name
+            amount = draft.details
+            date = draft.date ?? date
+            category = draft.category ?? category
+            frequency = draft.frequency ?? frequency
+        })))
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement:.keyboard) {
+                Spacer()
+                Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),to:nil,from:nil,for:nil) }
+            }
+        }
         .navigationTitle(paying ? "Payment" : "Bill details")
         .onAppear {
             guard let bill else { return }
@@ -188,7 +205,7 @@ private struct BillForm: View {
         } else {
             db.insert(CompassBill(title: name, cents: cents, due: day, frequency: frequency, category: category))
         }
-        do { try db.save(); dismiss() }
+        do { try db.save(); title = ""; amount = ""; dismiss() }
         catch { db.rollback(); self.error = error.localizedDescription }
     }
 }

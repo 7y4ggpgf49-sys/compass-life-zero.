@@ -13,7 +13,7 @@ private struct Report: Decodable {
 struct ResearchDesk: View {
     @EnvironmentObject private var api: CompassBackend
     @State private var topic = ""
-    @State private var kind = "Search"
+    @AppStorage("saved.Connected.kind") private var kind = "Search"
     @State private var lat = ""
     @State private var lon = ""
     @Environment(\.modelContext) private var context
@@ -61,6 +61,10 @@ struct ResearchDesk: View {
                 }
             }
         }.navigationTitle("Research")
+        .modifier(RememberEntry(key:"research",active:true,value:Binding(get:{
+            SavedEntry(name:topic,details:"")
+        },set:{ topic = $0.name })))
+        .scrollDismissesKeyboard(.interactively)
     }
     private func reportText(_ result: Report) -> String {
         var lines = [heading]
@@ -240,6 +244,10 @@ struct MailDesk: View {
             Section("New message") {
                 TextField("Subject",text: $subject)
                 TextField("Message",text: $bodyText,axis: .vertical).lineLimit(3...12)
+                Text("This draft stays on this device until cleared. Sending in Apple Mail does not clear the local copy.").font(.caption)
+                if !subject.isEmpty || !bodyText.isEmpty {
+                    Button("Clear local draft",role:.destructive) { subject = ""; bodyText = "" }
+                }
                 Button("Review in Apple Mail") {
                     if MFMailComposeViewController.canSendMail() { composing = true }
                     else { status = "Set up Apple Mail to send messages." }
@@ -284,6 +292,10 @@ struct MailDesk: View {
                 }
             }
         }.navigationTitle("Mail")
+        .modifier(RememberEntry(key:"mail-composer",active:true,value:Binding(get:{
+            SavedEntry(name:subject,details:bodyText)
+        },set:{ subject = $0.name; bodyText = $0.details })))
+        .scrollDismissesKeyboard(.interactively)
         .onChange(of: api.baseURL) { _, _ in messages = []; flagged = []; mailQuery = ""; status = "" }
         .sheet(isPresented: $composing) { MailSheet(subject: subject, text: bodyText) }
     }

@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 11
+# Compass native 1.6 · Build 12
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -42,3 +42,13 @@ Try “Start a 15 minute focus timer”, “Start a Pomodoro” and “Set a loc
 - In Money and wellness, set monitoring, planning and pantry preferences. Check trends with synthetic data before relying on suggestions. Automatic adjustments are opt-in. In Life projects review public topics before enabling searches. Source comparisons are evidence aids. Remote answers require configured services.
 - Settings → Workflow recovery lists retries. Device-only files use Keychain-backed authenticated encryption and automatic mirror repair. Keep independent exports of saved records. Recovery after database loss still requires an authenticated backup and review.
 - In Personal Plus, opt into HealthKit workout synchronization and Watch questions. Verify import and deletion with test workouts, check paired-device connectivity and revoke access. Personal retains phone-only signing.
+
+## Build 12 • Personal
+
+1. Back up before updating and preserve the signing team and bundle identifier. Personal has no new entitlements. Use the Personal IPA. The two Watch items remain excluded.
+2. Ask Friday sits at the top. Try “open workload”, “read my bills”, “turn on animations” and “open Tasks then add task Call Sam”. Say “list pages” to discover destinations. The wave, compass sweep, chat transitions and charts follow Settings → App animations and iOS Reduce Motion.
+3. In Settings → Friday action permissions, review the independent action scopes. Opt into task creation and any additional scopes. Test “build project Launch with outline then draft then review” with a limit of nine or more and project permission. Review receipts and task risks. External writes, AI plans, protected categories and completions still prompt. Direct page commands use supported Compass actions. They cannot operate arbitrary controls in another app.
+4. In Friday settings enable active hands-free conversation and optionally continue on pages. Test stop, cancellation, Bluetooth and interruption. On-device context recall is optional. “Recall my trip” searches local excerpts. Use explicit memory correction and review. Test a Gmail scan with an authorized account. Header limits of 10 and 20 require the updated server.
+5. Open the code editor to find, replace and check a working copy. Checks are simple text scans. Export and rebuild Swift to execute changes. Test bill, research and mail drafts across a lock and relaunch. Clear the local mail draft separately after sending.
+6. Verify the workload and bill charts using known records. Test Dynamic Type, VoiceOver, Reduce Motion and restoration of preferences. Check numbered working copies of DOCX, XLSX and PDF documents before sharing. PDF edits render page artwork to pixels. Retain the original. Embedded charts are pictures. Use numeric exact matches for lookups.
+7. Review the opt-in sync-on-save, checkpoint, retry and integrity tools with test data. Verify email codes and Google conflict moves with configured test accounts on the new server. Only eligible standalone timed events can move. iOS controls background time. Never discard the original database or independent recovery key when testing.

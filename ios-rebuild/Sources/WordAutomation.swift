@@ -145,3 +145,96 @@ struct WordChartObject: View {
         } catch { status = error.localizedDescription }
     }
 }
+
+/// Store the complete verified DOCX so layout and inline objects survive reuse.
+struct WordTemplateShelf: View {
+    @Binding var blocks:[OfficeParagraph]
+    @Binding var layout:WordLayout
+    @Environment(\.dismiss) private var dismiss
+    @State private var names = [String]()
+    @State private var name = ""
+    @State private var status = ""
+    @State private var busy = false
+    @State private var pending = ""
+    @State private var removing = false
+    @State private var confirming = false
+    private let folder = URL.applicationSupportDirectory.appendingPathComponent("OfficeTemplates",isDirectory:true)
+
+    var body: some View {
+        Form {
+            Section("Save the current document") {
+                TextField("Template name",text:$name)
+                Button("Save on this iPhone") { save() }
+                Text("Keep up to 12 templates. Each copy includes your text, links and pictures. Use {{name}} fields for personalization.").font(.caption)
+            }
+            Section("Templates") {
+                if names.isEmpty { Text("No saved templates yet.") }
+                ForEach(names,id:\.self) { item in
+                    Button(item) { pending = item; removing = false; confirming = true }
+                        .swipeActions {
+                            Button("Delete",role:.destructive) { pending = item; removing = true; confirming = true }
+                        }
+                }
+            }
+            if busy { ProgressView() }
+            if !status.isEmpty { Text(status) }
+        }
+        .disabled(busy)
+        .navigationTitle("Document templates")
+        .onAppear { reload() }
+        .confirmationDialog(removing ? "Delete \(pending)?" : "Replace this editor’s contents with \(pending)? Unsaved changes will be lost.",isPresented:$confirming,titleVisibility:.visible) {
+            Button(removing ? "Delete template" : "Open a copy",role:.destructive) { useTemplate() }
+        }
+    }
+
+    private func reload() {
+        do {
+            try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+            names = try FileManager.default.contentsOfDirectory(atPath:folder.path).filter { $0.hasSuffix(".docx") }.sorted()
+        } catch { status = error.localizedDescription }
+    }
+
+    private func save() {
+        let clean = name.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard (1...48).contains(clean.count), clean.allSatisfy({ $0.isLetter || $0.isNumber || " -_".contains($0) }),
+              names.count < 12 else { status = "Choose a short name using letters, numbers, spaces or dashes and keep up to 12 templates."; return }
+        let url = folder.appendingPathComponent(clean+".docx")
+        let source = blocks, paper = layout
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                try await Task.detached {
+                    let data = try OfficeXML.export(text:source.map(\.text).joined(separator:"\n"),sheets:[],word:true,styled:source,layout:paper)
+                    try data.write(to:url,options:[.withoutOverwriting,.completeFileProtection])
+                }.value
+                name = ""; status = "Template saved."; reload()
+            } catch { status = error.localizedDescription }
+        }
+    }
+
+    private func useTemplate() {
+        guard names.contains(pending) else { return }
+        let url = folder.appendingPathComponent(pending)
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                if removing {
+                    try FileManager.default.removeItem(at:url)
+                    status = "Template removed."
+                    reload()
+                    return
+                }
+                let (copy,paper) = try await Task.detached {
+                    let reader = OfficeReader()
+                    try reader.read(Data(contentsOf:url),word:true)
+                    return (reader.document,reader.layout)
+                }.value
+                layout = paper
+                blocks = copy
+                dismiss()
+            } catch { status = error.localizedDescription }
+        }
+    }
+}

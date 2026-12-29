@@ -136,3 +136,70 @@ struct WorkloadDesk:View {
         }
     }
 }
+
+struct BillOutlook:View {
+    @Query(sort:\CompassBill.due) private var bills:[CompassBill]
+    @AppStorage("outlook.days") private var days = 30
+    @AppStorage("compass.motion") private var motion = true
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var selected:String?
+    @State private var expanded = false
+    private struct Total:Identifiable {
+        let id:String
+        let cents:Decimal
+    }
+    private func dollars(_ cents:Decimal) -> String { (cents/100).formatted(.currency(code:"USD")) }
+    var body:some View {
+        TimelineView(.periodic(from:.now,by:60)) { time in
+            outlook(at:time.date)
+        }.navigationTitle("Bill outlook")
+    }
+    private func outlook(at date:Date) -> some View {
+            let today = Calendar.current.startOfDay(for:date)
+            let limit = Calendar.current.date(byAdding:.day,value:days,to:today) ?? today
+            let due = bills.filter { !$0.paid && $0.due < limit }
+            let totals = Dictionary(grouping:due,by:\.category).map { key,items in
+                Total(id:key,cents:items.reduce(Decimal.zero) { $0 + Decimal($1.cents) })
+            }.sorted { $0.cents == $1.cents ? $0.id < $1.id : $0.cents > $1.cents }
+            return List {
+                Picker("Through",selection:$days) {
+                    ForEach([7,14,30,90],id:\.self) { Text("\($0)d").tag($0) }
+                }.pickerStyle(.segmented).onChange(of:days) { _,_ in selected = nil }
+                Section("Unpaid, including overdue") {
+                    Text(dollars(totals.reduce(Decimal.zero) { $0 + $1.cents }))
+                        .font(.largeTitle.bold()).foregroundStyle(Atlas.gold)
+                    Text("Counts each recorded bill once. Future repeats appear when their next bill is created.").font(.footnote)
+                    if totals.isEmpty { Text("No unpaid bills for this period.") }
+                    else {
+                        Chart(totals) { total in
+                            BarMark(x:.value("USD",expanded ? NSDecimalNumber(decimal:total.cents).doubleValue/100 : 0.0),
+                                    y:.value("Category",total.id))
+                            .foregroundStyle(selected == total.id ? Color.white : Atlas.gold)
+                            .accessibilityLabel(total.id).accessibilityValue(dollars(total.cents))
+                        }
+                        .frame(height:CGFloat(max(120,totals.count*36)))
+                        .chartYSelection(value:$selected)
+                        .animation(motion && !reduce ? .easeOut(duration:0.55) : nil,value:expanded)
+                        .onAppear { expanded = true }
+                        ForEach(totals) { total in
+                            Button {
+                                selected = selected == total.id ? nil : total.id
+                            } label: {
+                                LabeledContent(total.id,value:dollars(total.cents))
+                            }.accessibilityAddTraits(selected == total.id ? .isSelected : [])
+                        }
+                    }
+                }
+                Section(selected ?? "All categories") {
+                    if selected != nil { Button("Clear filter") { selected = nil } }
+                    ForEach(due.filter { selected == nil || $0.category == selected }) { bill in
+                        VStack(alignment:.leading) {
+                            LabeledContent(bill.title,value:dollars(Decimal(bill.cents)))
+                            Text((bill.due < today ? "Overdue • " : "Due • ")+bill.due.formatted(date:.abbreviated,time:.omitted)).font(.caption)
+                        }
+                    }
+
+                }
+            }
+    }
+}

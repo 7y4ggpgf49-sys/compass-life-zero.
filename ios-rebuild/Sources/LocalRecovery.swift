@@ -205,7 +205,8 @@ struct LocalRecovery: View {
             }
         }.navigationTitle("Local recovery")
         .onChange(of:scenePhase) { _,phase in if phase == .background { temporaryKey = ""; preview = nil; resume = false } }
-        .onDisappear { temporaryKey = "" }
+        .onChange(of:preview?.vault.exportedAt) { _,_ in resume = false }
+        .onDisappear { if !choosing { temporaryKey = "" } }
         .fileExporter(isPresented: $exporting,document: file,contentType: .data,defaultFilename: "Compass.compass") { result in
             defer { file = nil }
             do { _ = try result.get(); message = "Exported. Check the saved copy before relying on it." }

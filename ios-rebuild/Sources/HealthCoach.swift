@@ -9,8 +9,8 @@ struct HealthCoach: View {
     @AppStorage("daily.energy") private var energy = 0
     @AppStorage("daily.sleep") private var sleep = 0
     @AppStorage("daily.training") private var activity = 0
-    @State private var metric = "Water (oz)"
-    @State private var period = 14
+    @AppStorage("saved.HealthCoach.metric") private var metric = "Water (oz)"
+    @AppStorage("saved.HealthCoach.period") private var period = 14
     @State private var selection: Date?
     private let names = ["Water (oz)", "Protein (g)", "Training (min)", "Calories", "Sleep (min)", "Smoking (sessions)", "Mood (1–10)"]
     private var targets: [Int] { [water, protein, activity, energy, sleep, 0, 0] }

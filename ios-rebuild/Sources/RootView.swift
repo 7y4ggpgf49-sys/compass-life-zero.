@@ -602,9 +602,15 @@ private struct SettingsScreen: View {
                 }
                 Section("App") {
                     Toggle("Show Friday at the top of each tab",isOn:$fridayBar)
+                    NavigationLink("Friday action permissions") { FridayAutonomyDesk() }
                     NavigationLink("Friday commands and source code") { FridayCodeDesk() }
                     NavigationLink("Focus and alerts") { NativeAlerts() }
-                    Toggle("App animations",isOn:$motion).disabled(reduce)
+                    Toggle(isOn:$motion) {
+                        HStack {
+                            Text("App animations")
+                            FridayWave().frame(width:50,height:26)
+                        }
+                    }.disabled(reduce)
                     if reduce { Text("Reduce Motion is enabled in iOS. App animations are paused.").font(.footnote) }
                     LabeledContent("Version", value: version)
                     LabeledContent("Browser dependency", value: "None")

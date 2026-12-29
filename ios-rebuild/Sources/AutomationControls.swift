@@ -51,7 +51,7 @@ struct AutomationControls: View {
     }
 
     @EnvironmentObject private var backend: CompassBackend
-    @State private var group = "agents"
+    @AppStorage("saved.AutomationControls.group") private var group = "agents"
     @State private var jobs: [Job] = []
     @State private var selection = "All"
     @State private var editing: Job?

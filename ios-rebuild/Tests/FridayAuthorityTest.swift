@@ -49,6 +49,10 @@ enum FridayAuthorityTest {
         precondition(FridayDiagnostics.risks([cycle,second],completed:[],now:now).contains { $0.reason.contains("cycle") })
         precondition(FridayDiagnostics.risks([second],completed:[],now:now).contains { $0.reason.contains("Missing") })
         precondition(!FridayDiagnostics.risks([second],completed:[a],now:now).contains { $0.reason.contains("Missing") })
+        precondition(FridayDiagnostics.budgetRisk(limit:10000,spent:6000,remainingBills:4500,day:15,days:30)?.reason.contains("unpaid") == true)
+        precondition(FridayDiagnostics.budgetRisk(limit:10000,spent:6000,remainingBills:0,day:15,days:30)?.reason.contains("pace") == true)
+        precondition(FridayDiagnostics.budgetRisk(limit:10000,spent:5000,remainingBills:0,day:3,days:30) == nil)
+        precondition(FridayDiagnostics.budgetRisk(limit:0,spent:6000,remainingBills:4500,day:15,days:30) == nil)
         print("Friday independent scope, projects, task edits and risk checks passed")
     }
 }
