@@ -96,6 +96,7 @@ jobs:
           echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$DEVICE_ID" -b
       - name: Install and launch the Personal app on the fresh simulator
+        id: install
         run: |
           set -euo pipefail
           cd ios-rebuild
@@ -116,6 +117,7 @@ jobs:
       - name: Exercise Friday navigation, overlay, display callbacks and local actions
         run: |
           set -euo pipefail
+          result=0
           for renderer in metal canvas; do
             flags=(-FridayCheck)
             if [ "$renderer" = canvas ]; then flags+=(-CompassCanvasOnly); fi
@@ -129,9 +131,11 @@ jobs:
             cat "$report"
             mv "$report" "Friday-$renderer.txt"
             xcrun simctl io "$DEVICE_ID" screenshot "Friday-$renderer.png"
-            grep -q '^PASS' "Friday-$renderer.txt"
+            grep -q '^PASS' "Friday-$renderer.txt" || result=1
           done
+          exit "$result"
       - name: Tap roaming Friday, quick commands, minimize and Assistant controls
+        if: always() && !cancelled() && steps.install.outcome == 'success'
         run: |
           set -euo pipefail
           cd ios-rebuild
@@ -139,6 +143,16 @@ jobs:
             -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE_ID" \
             -derivedDataPath personal-sim CODE_SIGN_IDENTITY="-" SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG PERSONAL_BUILD" \
             -parallel-testing-enabled NO test
+      - name: Retain Personal simulator diagnostics
+        if: always() && !cancelled() && steps.install.outcome == 'success'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Friday-simulator-checks
+          path: |
+            Friday-*.png
+            Friday-*.txt
+            Compass-Personal-Simulator.png
+          retention-days: 7
       - name: Generate fresh Xcode project
         run: |
           cd ios-rebuild

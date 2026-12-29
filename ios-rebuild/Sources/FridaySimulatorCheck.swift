@@ -86,19 +86,21 @@ struct FridaySimulatorCheck:View {
         }
         do {
             for _ in 0..<120 {
-                if owner.orb?.window != nil && owner.phase == .active { break }
+                if owner.orbFrame.width >= 40 && owner.phase == .active && owner.gravity.lastPosition != nil { break }
                 try await Task.sleep(for:.milliseconds(100))
             }
-            guard let host = owner.window else { throw CocoaError(.fileNoSuchFile) }
-            try verify(owner.orb?.window === host && !host.isHidden && (owner.orb?.bounds.width ?? 0) >= 40,"visible orb")
+            let frame = owner.orbFrame
+            try verify(frame.width >= 40 && frame.height >= 40 && owner.phase == .active,
+                       "orb bounds " + NSStringFromCGRect(frame) + ", phase " + String(describing:owner.phase))
+            let identity = ObjectIdentifier(owner)
             probe.begin()
             if FridayGravity.supported && !UIAccessibility.isReduceMotionEnabled && !ProcessInfo.processInfo.isLowPowerModeEnabled {
-                let initial = owner.gravity.lastPosition
+                let initial = owner.orbFrame
                 var moved = false
                 for _ in 0..<90 {
                     try await Task.sleep(for:.milliseconds(100))
-                    if let start = initial,let next = owner.gravity.lastPosition,
-                       hypot(start.x-next.x,start.y-next.y) > 4 { moved = true; break }
+                    let next = owner.orbFrame
+                    if !next.isEmpty && hypot(initial.midX-next.midX,initial.midY-next.midY) > 4 { moved = true; break }
                 }
                 try verify(moved,"autonomous motion")
             }
@@ -113,20 +115,21 @@ struct FridaySimulatorCheck:View {
             try verify(tasks.count == 1 && tasks[0].title.lowercased().contains("measure orbit"),"verified task save")
             tab = 1
             try await Task.sleep(for:.seconds(1))
-            try verify(host === owner.window && owner.area == "Planner","navigation preserved the overlay")
+            try verify(identity == ObjectIdentifier(owner) && !owner.orbFrame.isEmpty && owner.area == "Planner","navigation preserved the overlay")
             owner.open()
             try await Task.sleep(for:.seconds(1))
-            try verify(owner.expanded && tab == 2 && owner.orb?.window === host,"full conversation")
+            try verify(owner.expanded && tab == 2 && !owner.orbFrame.isEmpty,"full conversation")
             owner.minimize()
             try await Task.sleep(for:.seconds(1))
-            try verify(!owner.expanded && tab == 1 && owner.orb?.window === host,"return to orbit")
+            try verify(!owner.expanded && tab == 1 && !owner.orbFrame.isEmpty,"return to orbit")
             owner.say("The task is saved for tomorrow.")
             try await Task.sleep(for:.seconds(1))
-            try verify(owner.bubble?.window === host,"attached bubble")
+            try verify(!owner.bubbleFrame.isEmpty,"attached bubble")
             let metrics = probe.end()
             try checkBackup(taskID:tasks[0].id)
             result = "PASS • 11-record encrypted recovery in both routine modes, navigation, confirmation, in-memory task readback, full conversation and bubble. " + metrics
         } catch { result = "FAIL • " + error.localizedDescription + " " + probe.end() }
+        result += " • " + NSStringFromCGRect(owner.orbFrame) + "\n"
         try? result.write(to:file,atomically:true,encoding:.utf8)
     }
 }

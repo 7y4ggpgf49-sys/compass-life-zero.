@@ -19,8 +19,9 @@ struct FridayLivingLayer:View {
     private var moving:Bool { motion && !reduced && owner.phase == .active }
     var body:some View {
         ZStack {
-            if visible && owner.hiddenUntil == nil && !owner.menu {
-                SingularityField(owner:owner,moving:moving,lowPower:lowPower)
+            if visible && owner.hiddenUntil == nil {
+                SingularityField(owner:owner,moving:moving && !owner.menu,lowPower:lowPower)
+                    .allowsHitTesting(!owner.menu)
                     .ignoresSafeArea(.keyboard)
                     .transition(.scale(scale:0.8).combined(with:.opacity))
             }
@@ -150,7 +151,8 @@ private struct SingularityField:View {
                 }
                 LivingOrb(owner:owner,diameter:diameter,moving:moving && !voiceOver && !sleeping,lowPower:lowPower)
                     .contentShape(Circle())
-                    .background(FridayHitZone())
+                    .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.orbFrame = $0 }
+                    .onDisappear { owner.orbFrame = .zero }
                     .gesture(drag(center,bounds))
                     .simultaneousGesture(taps)
                     .onLongPressGesture(minimumDuration:0.48) { owner.menu = true }
@@ -165,7 +167,8 @@ private struct SingularityField:View {
                                            height:max(110,min(owner.keyboard,screen.maxY)-screen.minY-12))
                     let anchor = SingularityPolicy.bubble(center:center,size:bubbleSize,screen:available,diameter:diameter)
                     bubble.frame(width:min(292,available.width))
-                        .background(FridayHitZone(bubble:true))
+                        .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.bubbleFrame = $0 }
+                        .onDisappear { owner.bubbleFrame = .zero }
                         .background(GeometryReader { geometry in
                             Color.clear.onChange(of:geometry.size,initial:true) { _,v in bubbleSize = v }
                         })
@@ -174,6 +177,7 @@ private struct SingularityField:View {
                         .transition(.scale(scale:0.65).combined(with:.opacity))
                 }
             }
+            .frame(width:screen.width,height:screen.height,alignment:.topLeading)
             .animation(moving ? .easeOut(duration:0.25) : nil,value:owner.text.isEmpty)
             .onChange(of:bounds,initial:true) { _,b in
                 let start = flight?.position ?? owner.gravity.lastPosition ?? saved(b)

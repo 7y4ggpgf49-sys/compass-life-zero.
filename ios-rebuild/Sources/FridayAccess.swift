@@ -76,10 +76,12 @@ struct FridayAccess:ViewModifier {
         }
     }
     func body(content:Content) -> some View {
-        content
+        ZStack {
+            content
             .environment(\.fridayGravity,owner.gravity)
             .simultaneousGesture(SpatialTapGesture(coordinateSpace:.global).onEnded { owner.gravity.touches.send($0.location) })
-            .overlay { FridayLivingLayer(owner:owner) }
+            FridayLivingLayer(owner:owner).zIndex(1)
+        }
             .onChange(of:tab,initial:true) { old,new in
                 if new == 2 {
                     if old != 2 { previous = old }

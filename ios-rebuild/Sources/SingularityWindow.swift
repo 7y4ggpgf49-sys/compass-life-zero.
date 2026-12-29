@@ -2,36 +2,16 @@ import SwiftUI
 import SwiftData
 import UIKit
 
-/// Geometry probes only. All gestures and presentations live in the same
-/// SwiftUI hierarchy as the selected tab. Never create or take a key window.
-struct FridayHitZone:UIViewRepresentable {
-    @EnvironmentObject private var owner:LivingFriday
-    var bubble = false
-    final class Marker:UIView {
-        weak var owner:LivingFriday?
-        var bubble = false
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            guard window != nil else { return }
-            if bubble { owner?.bubble = self } else { owner?.orb = self }
-        }
-    }
-    func makeUIView(context:Context) -> UIView {
-        let view = Marker()
-        view.owner = owner
-        view.bubble = bubble
-        view.isUserInteractionEnabled = false
-        view.isAccessibilityElement = false
-        return view
-    }
-    func updateUIView(_ view:UIView,context:Context) {}
-}
-
 @MainActor final class LivingFriday:ObservableObject {
     let gravity = FridayGravity()
-    weak var orb:UIView?
-    weak var bubble:UIView?
-    var window:UIWindow? { orb?.window ?? bubble?.window }
+    // Use actual SwiftUI layout, independent of any hidden UIKit marker.
+    var orbFrame = CGRect.zero
+    var bubbleFrame = CGRect.zero
+    var window:UIWindow? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }
+        return scenes.count == 1 ? scenes.first?.keyWindow : nil
+    }
     @Published var openRequest = UUID()
     @Published var backRequest = UUID()
     @Published var origin:String?
