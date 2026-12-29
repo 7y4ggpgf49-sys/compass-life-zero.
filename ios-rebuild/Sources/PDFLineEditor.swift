@@ -166,54 +166,78 @@ struct PDFLineEditor: View {
     @State private var matchFont = true
     @State private var align = NSTextAlignment.left
     @State private var ink = Color.black
-    @State private var background = Color.white
+    @State private var paperColor = Color.white
     @State private var candidate: PDFPage?
     @State private var error = ""
     @FocusState private var typing: Bool
 
+    private var textInput:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Label("Original selection",systemImage:"text.alignleft").font(.headline)
+            Text(edit.text).font(.footnote).textSelection(.enabled).padding().compassCard()
+            Text("Keep \(edit.areas.count) line(s). Each line fits its original position.").font(.caption)
+            TextEditor(text:$replacement)
+                .foregroundColor(ink)
+                .scrollContentBackground(.hidden)
+                .background { paperColor }
+                .frame(minHeight:100).focused($typing).accessibilityLabel("Replacement text")
+        }
+    }
+
+    private var formatting:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Picker("Alignment",selection:$align) {
+                Text("Left").tag(NSTextAlignment.left)
+                Text("Center").tag(NSTextAlignment.center)
+                Text("Right").tag(NSTextAlignment.right)
+            }.pickerStyle(.segmented)
+            Toggle("Match available source font",isOn:$matchFont)
+            Toggle("Rebuild searchable text layer",isOn:$searchable).disabled(edit.range == nil)
+            Toggle("Bold",isOn:$bold)
+            ColorPicker("Text",selection:$ink,supportsOpacity:false)
+            ColorPicker("Background",selection:$paperColor,supportsOpacity:false)
+        }
+    }
+
+    private func buildPreview() {
+        typing = false
+        candidate = edit.build(replacement,bold:bold,background:UIColor(paperColor),
+                               ink:UIColor(ink),searchable:searchable,align:align,matchFont:matchFont)
+        error = candidate == nil ? "Check line count and length. If reading order or font verification fails, try the system font or disable search reconstruction." : ""
+    }
+
+    private func review(_ page:PDFPage) -> some View {
+        VStack(alignment:.leading,spacing:12) {
+            Label("Review the edited page",systemImage:"doc.text.magnifyingglass").font(.headline)
+            ScrollView([.horizontal,.vertical]) {
+                Image(uiImage:page.thumbnail(of:CGSize(width:1400,height:1800),for:.mediaBox))
+                    .resizable().scaledToFit().frame(width:660)
+                    .accessibilityLabel("Edited page showing " + replacement)
+            }.frame(height:380)
+            Button("Apply to copy") {
+                if apply(page) { dismiss() }
+                else { error = "The page changed. Select the text again." }
+            }
+        }
+    }
+
+    private var editor:some View {
+        ScrollView {
+            VStack(alignment:.leading,spacing:16) {
+                textInput
+                formatting
+                Text("Page artwork becomes an image. Search reconstruction requires an exact reading-order match. When disabled, only replacements remain searchable on this page. Check edges before applying. Never use this for redaction.").font(.footnote)
+                Button("Preview in place",action:buildPreview)
+                    .disabled(replacement.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                if !error.isEmpty { Text(error) }
+                if let candidate { review(candidate) }
+            }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+    }
+
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment:.leading,spacing:16) {
-                Label("Original selection",systemImage:"selection.pin.in.out").font(.headline)
-                VStack(alignment:.leading,spacing:12) {
-                    Text(edit.text).font(.footnote).textSelection(.enabled).padding().compassCard()
-                    Text("Keep \(edit.areas.count) line(s). Each line fits its original position.").font(.caption)
-                    TextEditor(text:$replacement).foregroundStyle(ink).scrollContentBackground(.hidden).background(background).frame(minHeight:100).focused($typing).accessibilityLabel("Replacement text")
-                    Picker("Alignment",selection:$align) {
-                        Text("Left").tag(NSTextAlignment.left)
-                        Text("Center").tag(NSTextAlignment.center)
-                        Text("Right").tag(NSTextAlignment.right)
-                    }.pickerStyle(.segmented)
-                    Toggle("Match available source font",isOn:$matchFont)
-                    Toggle("Rebuild searchable text layer",isOn:$searchable).disabled(edit.range == nil)
-                    Toggle("Bold",isOn:$bold)
-                    ColorPicker("Text",selection:$ink,supportsOpacity:false)
-                    ColorPicker("Background",selection:$background,supportsOpacity:false)
-                    Text("Page artwork becomes an image. Search reconstruction requires an exact reading-order match. When disabled, only replacements remain searchable on this page. Check edges before applying. Never use this for redaction.").font(.footnote)
-                    Button("Preview in place") {
-                        typing = false
-                        candidate = edit.build(replacement,bold:bold,background:UIColor(background),ink:UIColor(ink),searchable:searchable,align:align,matchFont:matchFont)
-                        error = candidate == nil ? "Check line count and length. If reading order or font verification fails, try the system font or disable search reconstruction." : ""
-                    }.disabled(replacement.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-                    if !error.isEmpty { Text(error) }
-                }
-                if let candidate {
-                    VStack(alignment:.leading,spacing:12) {
-                        Label("Review the edited page",systemImage:"doc.text.magnifyingglass").font(.headline)
-                        ScrollView([.horizontal,.vertical]) {
-                            Image(uiImage:candidate.thumbnail(of:CGSize(width:1400,height:1800),for:.mediaBox))
-                                .resizable().scaledToFit().frame(width:660)
-                                .accessibilityLabel("Edited page showing " + replacement)
-                        }.frame(height:380)
-                        Button("Apply to copy") {
-                            if apply(candidate) { dismiss() }
-                            else { error = "The page changed. Select the text again." }
-                        }
-                    }
-                }
-            }.padding()
-            }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+            editor
             .pageIdentity("PDFLineEditor").navigationTitle("Replace in place")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -227,7 +251,7 @@ struct PDFLineEditor: View {
             .onChange(of:replacement) { _,_ in candidate = nil }
             .onChange(of:bold) { _,_ in candidate = nil }
             .onChange(of:ink) { _,_ in candidate = nil }
-            .onChange(of:background) { _,_ in candidate = nil }
+            .onChange(of:paperColor) { _,_ in candidate = nil }
         }
     }
 }
