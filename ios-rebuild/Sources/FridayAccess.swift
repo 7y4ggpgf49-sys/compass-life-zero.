@@ -108,3 +108,29 @@ struct FridayAccess:ViewModifier {
         }.tint(Atlas.gold)
     }
 }
+
+struct FridayLaunchSettings:View {
+    @AppStorage("friday.shortcut.private") private var permission = false
+    @AppStorage("compass.friday.repeat") private var handsFree = false
+    @AppStorage("compass.friday.review") private var review = false
+    var body:some View {
+        Form {
+            Section("Start a conversation") {
+                Text("Say “Siri, start Friday in Compass.” Unlock if asked, then wait for the microphone. Allow Speech Recognition and Microphone in Settings the first time.")
+                Toggle("Listen again after each reply",isOn:$handsFree).disabled(review)
+                if review { Text("Review dictation is on. Turn it off in Assistant settings to continue hands-free.") }
+                Text("Say “stop listening” to finish. Compass stops recording when you leave the app.")
+            }
+            Section("Without opening the app") {
+                Toggle("Allow authenticated quick requests",isOn:$permission)
+                Text("This lets Shortcuts access Compass records after iPhone authentication while Compass is closed. Siri may speak personal information aloud. Saving a task needs confirmation.")
+                Text("In Shortcuts create a shortcut with the Friday quick request action. Set Request to Ask Each Time. Name it “Friday quick” and say “Siri, Friday quick”. Try “next task”, “show my habits” or “add task Call Sam tomorrow at noon”.")
+                Text("For general questions on supported devices use Continue Friday on device. That shortcut uses Apple Intelligence without reading your records.")
+            }
+            Section("Use a custom phrase or button") {
+                Text("In iPhone Settings → Accessibility → Vocal Shortcuts, choose a Siri request or your saved shortcut. Train a distinct phrase such as “Hello Friday”. You can also assign the shortcut in Settings → Action Button.")
+                Text("iOS listens for a configured phrase. Compass does not run a permanent microphone or background service.")
+            }
+        }.navigationTitle("Start Friday")
+    }
+}

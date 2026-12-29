@@ -154,13 +154,34 @@ struct BillOutlook:View {
             outlook(at:time.date)
         }.navigationTitle("Bill outlook")
     }
+    private func summarize(_ bills:[CompassBill]) -> [Total] {
+        var sums:[String:Decimal] = [:]
+        for bill in bills { sums[bill.category,default:Decimal.zero] += Decimal(bill.cents) }
+        var groups = [Total]()
+        for (category,cents) in sums { groups.append(Total(id:category,cents:cents)) }
+        groups.sort { left,right in
+            if left.cents == right.cents { return left.id < right.id }
+            return left.cents > right.cents
+        }
+        return groups
+    }
+    private func chart(_ totals:[Total]) -> some View {
+        Chart(totals) { total in
+            BarMark(x:.value("USD",expanded ? NSDecimalNumber(decimal:total.cents).doubleValue/100 : 0.0),
+                    y:.value("Category",total.id))
+            .foregroundStyle(selected == total.id ? Color.white : Atlas.gold)
+            .accessibilityLabel(total.id).accessibilityValue(dollars(total.cents))
+        }
+        .frame(height:CGFloat(max(120,totals.count*36)))
+        .chartYSelection(value:$selected)
+        .animation(motion && !reduce ? .easeOut(duration:0.55) : nil,value:expanded)
+        .onAppear { expanded = true }
+    }
     private func outlook(at date:Date) -> some View {
             let today = Calendar.current.startOfDay(for:date)
             let limit = Calendar.current.date(byAdding:.day,value:days,to:today) ?? today
             let due = bills.filter { !$0.paid && $0.due < limit }
-            let totals = Dictionary(grouping:due,by:\.category).map { key,items in
-                Total(id:key,cents:items.reduce(Decimal.zero) { $0 + Decimal($1.cents) })
-            }.sorted { $0.cents == $1.cents ? $0.id < $1.id : $0.cents > $1.cents }
+            let totals = summarize(due)
             return List {
                 Picker("Through",selection:$days) {
                     ForEach([7,14,30,90],id:\.self) { Text("\($0)d").tag($0) }
@@ -171,16 +192,7 @@ struct BillOutlook:View {
                     Text("Counts each recorded bill once. Future repeats appear when their next bill is created.").font(.footnote)
                     if totals.isEmpty { Text("No unpaid bills for this period.") }
                     else {
-                        Chart(totals) { total in
-                            BarMark(x:.value("USD",expanded ? NSDecimalNumber(decimal:total.cents).doubleValue/100 : 0.0),
-                                    y:.value("Category",total.id))
-                            .foregroundStyle(selected == total.id ? Color.white : Atlas.gold)
-                            .accessibilityLabel(total.id).accessibilityValue(dollars(total.cents))
-                        }
-                        .frame(height:CGFloat(max(120,totals.count*36)))
-                        .chartYSelection(value:$selected)
-                        .animation(motion && !reduce ? .easeOut(duration:0.55) : nil,value:expanded)
-                        .onAppear { expanded = true }
+                        chart(totals)
                         ForEach(totals) { total in
                             Button {
                                 selected = selected == total.id ? nil : total.id

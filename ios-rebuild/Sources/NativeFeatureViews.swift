@@ -536,6 +536,7 @@ struct AssistantScreen: View {
                 }
                 VoiceControls()
                 Section {
+                    NavigationLink("Start Friday outside Compass") { FridayLaunchSettings() }
                     Toggle("Listen for one confirmation after Siri proposals",isOn:$spokenConfirmation).disabled(reviewDictation)
                     Text("Friday can listen on device after unlocking unless dictation review is on. Siri confirms water directly before it is logged. For tasks, include a due time or review the one-hour default. Read-only requests speak results aloud.").font(.caption)
                     Text("Try “Start a 15 minute timer”, “Start a Pomodoro”, or “Set a local reminder to stretch every day at 4 PM”. Review the details, then say confirm or cancel. A plain “Remind me” request uses Apple Reminders.").font(.caption)
@@ -853,6 +854,15 @@ struct AssistantScreen: View {
             let result: String
             let listen = spokenConfirmation && !reviewDictation
             switch intent {
+            case .listen:
+                voiceSession = Task { @MainActor in
+                    // Let Siri release the audio session before starting speech recognition.
+                    do { try await Task.sleep(for:.milliseconds(450)) }
+                    catch { voiceSession = nil; return }
+                    guard assistantVisible, voicePhase == .active, !working else { voiceSession = nil; return }
+                    await dictate()
+                }
+                return
             case .task(let title):
                 command = "Siri • Propose task"
                 result = actions.proposeTask(title, listen: listen)

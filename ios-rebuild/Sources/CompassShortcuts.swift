@@ -1,6 +1,8 @@
 import AppIntents
 import Foundation
 import Combine
+import SwiftData
+import UIKit
 
 struct ShowPlannerIntent: AppIntent {
     static var title: LocalizedStringResource = "Open Compass planner"
@@ -14,8 +16,9 @@ struct ShowPlannerIntent: AppIntent {
 struct ShowFridayIntent: AppIntent {
     static var title: LocalizedStringResource = "Open Friday"
     static var openAppWhenRun: Bool { true }
-    func perform() async throws -> some IntentResult {
-        UserDefaults.standard.set(2,forKey:"compass.shortcut")
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresLocalDeviceAuthentication }
+    @MainActor func perform() async throws -> some IntentResult {
+        FridayShortcutInbox.shared.offer(.listen)
         return .result()
     }
 }
@@ -25,10 +28,15 @@ struct ShowFridayIntent: AppIntent {
 @MainActor final class FridayShortcutInbox: ObservableObject {
     static let shared = FridayShortcutInbox()
     enum Command {
-        case nextTask, habits, review, task(String), wrist(String)
+        case listen, nextTask, habits, review, task(String), wrist(String)
         case habit(String), priority(String), sequence(String), approvedWater(Int, Date)
     }
     private var command: Command?
+    var wantsVoice:Bool {
+        if case .listen? = command { return expires > Date() }
+        return false
+    }
+    func cancelVoice() { if wantsVoice { command = nil } }
     private var expires = Date.distantPast
     @Published private(set) var version = UUID()
     func offer(_ intent:Command) {
@@ -150,7 +158,7 @@ struct CompassShortcuts: AppShortcutsProvider {
         AppShortcut(intent: FridaySequenceIntent(), phrases: ["Run actions in \(.applicationName)"], shortTitle: "Run actions", systemImageName: "list.number")
         AppShortcut(intent: FridayWaterIntent(), phrases: ["Log water in \(.applicationName)"], shortTitle: "Log water", systemImageName: "drop")
         AppShortcut(intent: ShowPlannerIntent(), phrases:["Open my planner in \(.applicationName)"], shortTitle:"Planner", systemImageName:"calendar")
-        AppShortcut(intent: ShowFridayIntent(), phrases:["Talk to Friday in \(.applicationName)"], shortTitle:"Friday", systemImageName:"waveform")
+        AppShortcut(intent: ShowFridayIntent(), phrases:["Talk to Friday in \(.applicationName)", "Start Friday in \(.applicationName)", "Wake up Friday in \(.applicationName)"], shortTitle:"Friday", systemImageName:"waveform")
     }
 }
 
@@ -229,5 +237,42 @@ struct FridayConversationIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
         let response = try await FridayShortcutContext.shared.reply(question)
         return .result(value:response, dialog:"\(response)")
+    }
+}
+
+/// User-invoked, authenticated, finite work. Voice capture belongs to Shortcuts.
+struct FridayQuickRequestIntent: AppIntent {
+    static var title: LocalizedStringResource = "Friday quick request"
+    static var description = IntentDescription("Ask for your next task or habits, or confirm a new task without opening Compass. Enable in Compass settings first.")
+    static var openAppWhenRun: Bool { false }
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresLocalDeviceAuthentication }
+    @Parameter(title:"Request",requestValueDialog:"What should Friday do?") var request: String
+
+    @MainActor private var authorized:Bool {
+        UserDefaults.standard.bool(forKey:"friday.shortcut.private") && UIApplication.shared.isProtectedDataAvailable
+    }
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard authorized else { return .result(dialog:"Unlock your iPhone and enable quick requests under Start Friday outside Compass in Settings.") }
+        let input = SpokenAction.normalized(request)
+        guard !input.isEmpty, input.count <= 400 else { return .result(dialog:"Use one short request.") }
+        let container = try CompassRebuiltApp.store.get()
+        let key = input.lowercased()
+        let aliases = ["read my next task":"next task","read my habits":"show my habits","my day":"review my day"]
+        if let answer = try LocalBrief.answer(aliases[key] ?? key,db:ModelContext(container)) {
+            let spoken = String(answer.prefix(600))
+            return .result(dialog:"\(spoken)")
+        }
+        if (key.hasPrefix("add task ") || key.hasPrefix("create task ")), !key.contains(" then "),
+           case .task(let title,let date)? = SpokenAction.parse(input) {
+            let due = date <= Date() ? Date().addingTimeInterval(3600) : date
+            let batch = try FridayBatch(commands:[.task(title,due)],in:container)
+            let when = due.formatted(date:.abbreviated,time:.shortened)
+            try await requestConfirmation(result:.result(dialog:"Save \(title) to Compass for \(when)?"))
+            try Task.checkCancellation()
+            guard authorized else { return .result(dialog:"Access changed. Nothing saved.") }
+            let saved = try batch.apply(in:container)
+            return .result(dialog:"\(saved)")
+        }
+        return .result(dialog:"Try next task, show my habits, review my day, or add task Call Sam tomorrow at noon. For a conversation, say Start Friday in Compass.")
     }
 }

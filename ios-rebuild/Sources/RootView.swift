@@ -4,6 +4,8 @@ import SwiftData
 
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @ObservedObject private var inbox = FridayShortcutInbox.shared
+    @State private var attemptedVoice:UUID?
     @State private var unlocked = false
     @State private var authenticating = false
     @State private var returning = false
@@ -28,8 +30,10 @@ struct RootView: View {
             }
         }
         .task {
-            if RememberedDevice.active && !unlocked { await authenticate() }
+            if inbox.wantsVoice { beginVoiceUnlock() }
+            else if RememberedDevice.active && !unlocked { await authenticate() }
         }
+        .onChange(of:inbox.version) { _,_ in beginVoiceUnlock() }
         .onChange(of:unlocked) { _,value in
             #if !PERSONAL_BUILD
             WristQuestions.setUnlocked(value)
@@ -43,6 +47,9 @@ struct RootView: View {
                 returning = unlocked
                 RoutineRefresh.schedule()
                 lock()
+            } else if phase == .active && inbox.wantsVoice {
+                returning = false
+                beginVoiceUnlock()
             } else if phase == .active && returning {
                 returning = false
                 if RememberedDevice.active { Task { await authenticate() } }
@@ -89,10 +96,16 @@ struct RootView: View {
     }
 
     @MainActor
+    private func beginVoiceUnlock() {
+        guard scenePhase == .active, inbox.wantsVoice, !unlocked, attemptedVoice != inbox.version else { return }
+        attemptedVoice = inbox.version
+        Task { await authenticate() }
+    }
+
     private func authenticate() async {
         guard !authenticating else { return }
         authenticating = true
-        defer { authenticating = false }
+        defer { authenticating = false; if !unlocked { inbox.cancelVoice() } }
         let context = LAContext()
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
@@ -111,6 +124,7 @@ struct RootView: View {
     }
 
     private func lock() {
+        inbox.cancelVoice()
         voice.stop()
         #if !PERSONAL_BUILD
         watch.stopApproval()
@@ -602,6 +616,7 @@ private struct SettingsScreen: View {
                 }
                 Section("App") {
                     Toggle("Show Friday at the top of each tab",isOn:$fridayBar)
+                    NavigationLink("Start Friday outside Compass") { FridayLaunchSettings() }
                     NavigationLink("Friday action permissions") { FridayAutonomyDesk() }
                     NavigationLink("Friday commands and source code") { FridayCodeDesk() }
                     NavigationLink("Focus and alerts") { NativeAlerts() }

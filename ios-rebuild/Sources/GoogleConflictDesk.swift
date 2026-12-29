@@ -36,27 +36,32 @@ struct GoogleConflictDesk: View {
                 if busy { ProgressView() }
                 if !status.isEmpty { Text(status) }
             }
-            ForEach(matches) { match in
-                Section(match.event.title) {
-                    Text(match.span.start.formatted() + " – " + match.span.end.formatted())
-                    Text("Overlaps " + match.conflicts.joined(separator:", "))
-                    if match.event.moveTag == nil { Text("Review this event in Google Calendar.").font(.footnote) }
-                    else if match.options.isEmpty { Text("No openings found within two weeks.") }
-                    ForEach(match.options,id:\.self) { date in
-                        Button("Review " + date.formatted()) {
-                            proposed = Move(event:match.event,before:match.span,after:DateInterval(start:date,duration:match.span.duration),origin:backend.baseURL)
-                        }
-                    }
-                }
-            }
+            ForEach(matches) { item in details(item) }
         }.navigationTitle("Resolve overlaps").disabled(busy)
         .onChange(of:includeApple) { _,_ in clear() }
         .onChange(of:backend.baseURL) { _,_ in clear() }
         .onChange(of:phase) { _,state in if state == .background { clear() } }
-        .alert(item:$proposed) { move in
-            Alert(title:Text("Move Google event?"),
-                  message:Text(move.event.title + "\nFrom " + move.before.start.formatted() + "\nTo " + move.after.start.formatted() + " – " + move.after.end.formatted() + "\n" + move.origin),
-                  primaryButton:.default(Text("Move event")) { Task { await publish(move) } },secondaryButton:.cancel())
+        .alert(item:$proposed) { move in confirmation(move) }
+    }
+    private func confirmation(_ move:Move) -> Alert {
+        let from = move.before.start.formatted()
+        let to = move.after.start.formatted()
+        let end = move.after.end.formatted()
+        let description = "\(move.event.title)\nFrom \(from)\nTo \(to) – \(end)\n\(move.origin)"
+        return Alert(title:Text("Move Google event?"),message:Text(verbatim:description),
+                     primaryButton:.default(Text("Move event")) { Task { await publish(move) } },secondaryButton:.cancel())
+    }
+    private func details(_ match:Match) -> some View {
+        Section(match.event.title) {
+            Text(match.span.start.formatted() + " – " + match.span.end.formatted())
+            Text("Overlaps " + match.conflicts.joined(separator:", "))
+            if match.event.moveTag == nil { Text("Review this event in Google Calendar.").font(.footnote) }
+            else if match.options.isEmpty { Text("No openings found within two weeks.") }
+            ForEach(match.options,id:\.self) { date in
+                Button("Review " + date.formatted()) {
+                    proposed = Move(event:match.event,before:match.span,after:DateInterval(start:date,duration:match.span.duration),origin:backend.baseURL)
+                }
+            }
         }
     }
     private func clear() { matches = []; status = ""; proposed = nil }
