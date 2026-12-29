@@ -64,7 +64,7 @@ lines=['# Compass native page inventory and acceptance plan','',
 def row(name):
     f,b,labels=views[name]
     item=table[name]
-    layout=summary(b,[('CompassForm','form'),('CompassList','list'),('Chart(','chart'),('Chart {','chart'),('Canvas','canvas'),('Gauge(','gauge'),('ScrollView','scroll'),('TextEditor','editor'),('ProgressView','progress'),('LazyVGrid','grid'),('Picker(','picker'),('Map(','map'),('NavigationStack','navigation'),('TimelineView','timeline'),('UIViewControllerRepresentable','system controller'),('UIViewRepresentable','native control')])
+    layout=summary(b,[('CompassForm','form'),('CompassList','list'),('Chart(','chart'),('Chart {','chart'),('Canvas','canvas'),('Gauge(','gauge'),('ScrollView','scroll'),('TextEditor','editor'),('ProgressView','progress'),('LazyVGrid','grid'),('Picker(','picker'),('MemoryMap(','memory map'),('TrendPlot(','chart'),('NavigationStack','navigation'),('TimelineView','timeline'),('UIViewControllerRepresentable','system controller'),('UIViewRepresentable','native control')])
     mechanics=summary(b,[('.searchable','search'),('.swipeActions','swipe'),('.onDelete','delete'),('.contextMenu','hold'),('DragGesture','drag'),('.orbitSheet','editor sheet'),('.fileImporter','import'),('.fileExporter','export'),('ShareLink','share'),('NavigationLink','drill down'),('.alert(','alert'),('.confirmationDialog','review'),('.task','async'),('.onChange','live updates'),('.sensoryFeedback','haptics')])
     access=summary(b,[('.accessibility','explicit accessibility'),('ContentUnavailableView','empty state'),('ProgressView','progress'),('error','error path'),('@AppStorage','stored setting'),('ReduceMotion','motion setting')])
     jump=re.search(r'Compass(?:List|Form)\("([^"]+)",(\[.*?\])\)',b)
