@@ -157,7 +157,7 @@ private struct NativeCompassTabView: View {
             MoreScreen().tabItem { Label("More", systemImage: "square.grid.3x3") }.tag(3)
             SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
         }
-        .modifier(FridayAccess(tab:tab))
+        .modifier(FridayAccess(tab:$tab))
         .environmentObject(companion)
         .tint(Atlas.gold)
         .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in

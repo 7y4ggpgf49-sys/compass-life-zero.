@@ -1,0 +1,21 @@
+include:
+  - personal.yml
+name: CompassPersonal
+targets:
+  FridayUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [UITests]
+    dependencies:
+      - target: CompassPersonal
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.uitests
+        TEST_TARGET_NAME: CompassPersonal
+schemes:
+  CompassPersonal:
+    test:
+      targets:
+        - FridayUITests

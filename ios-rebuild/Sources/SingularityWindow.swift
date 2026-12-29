@@ -2,68 +2,42 @@ import SwiftUI
 import SwiftData
 import UIKit
 
-/// One overlay per unlocked scene. The underlying app keeps its key window
-/// and receives all touches outside the companion's actual interactive views.
-@MainActor final class SingularityWindow:UIWindow {
-    weak var base:UIWindow?
-    weak var orb:UIView?
-    weak var bubble:UIView?
-    var interactive = false
-    override func hitTest(_ point:CGPoint, with event:UIEvent?) -> UIView? {
-        guard !isHidden,windowScene?.activationState == .foregroundActive else { return nil }
-        if interactive || rootViewController?.presentedViewController != nil {
-            return super.hitTest(point,with:event)
-        }
-        for marker in [orb,bubble].compactMap({$0}) where marker.window === self {
-            let bounds = marker.convert(marker.bounds,to:self)
-            let rect = marker.layer.presentation().map { layer -> CGRect in
-                guard let parent = self.layer.presentation() else { return bounds }
-                return layer.convert(layer.bounds,to:parent)
-            } ?? bounds
-            if rect.contains(point) { return super.hitTest(point,with:event) }
-        }
-        return nil
-    }
-
-    func takeFocus(_ enabled:Bool) {
-        interactive = enabled
-        if enabled {
-            base?.endEditing(true)
-            if !isHidden { makeKey() }
-        } else {
-            endEditing(true)
-            if isKeyWindow { base?.makeKey() }
-        }
-    }
-}
-
+/// Geometry probes only. All gestures and presentations live in the same
+/// SwiftUI hierarchy as the selected tab. Never create or take a key window.
 struct FridayHitZone:UIViewRepresentable {
+    @EnvironmentObject private var owner:LivingFriday
     var bubble = false
     final class Marker:UIView {
-        var forBubble = false
+        weak var owner:LivingFriday?
+        var bubble = false
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            guard let host = window as? SingularityWindow else { return }
-            if forBubble { host.bubble = self } else { host.orb = self }
+            guard window != nil else { return }
+            if bubble { owner?.bubble = self } else { owner?.orb = self }
         }
     }
-    func makeUIView(context:Context) -> Marker {
+    func makeUIView(context:Context) -> UIView {
         let view = Marker()
-        view.forBubble = bubble
+        view.owner = owner
+        view.bubble = bubble
         view.isUserInteractionEnabled = false
         view.isAccessibilityElement = false
         return view
     }
-    func updateUIView(_ uiView:Marker,context:Context) {}
+    func updateUIView(_ view:UIView,context:Context) {}
 }
 
 @MainActor final class LivingFriday:ObservableObject {
-    weak var window:SingularityWindow?
+    weak var orb:UIView?
+    weak var bubble:UIView?
+    var window:UIWindow? { orb?.window ?? bubble?.window }
+    @Published var openRequest = UUID()
+    @Published var backRequest = UUID()
+    @Published var origin:String?
     @Published var phase:ScenePhase = .inactive
     @Published var area = "Home"
-    @Published var started = false
-    @Published var expanded = false { didSet { window?.takeFocus(expanded || menu) } }
-    @Published var menu = false { didSet { window?.takeFocus(expanded || menu) } }
+    @Published var expanded = false
+    @Published var menu = false
     @Published var hiddenUntil:Date?
     @Published var listeningRequest = UUID()
     @Published var command = UUID()
@@ -88,19 +62,18 @@ struct FridayHitZone:UIViewRepresentable {
     func open() {
         lastInteraction = Date()
         hiddenUntil = nil
-        started = true
-        expanded = true
+        openRequest = UUID()
         text = ""
         menu = false
     }
     func minimize() {
-        expanded = false
+        if expanded { backRequest = UUID() }
         menu = false
         lastInteraction = Date()
     }
     func listen() {
         lastInteraction = Date()
-        started = true
+        if !expanded { open() }
         needsMic = true
         listeningRequest = UUID()
     }
@@ -117,7 +90,6 @@ struct FridayHitZone:UIViewRepresentable {
         guard !value.isEmpty, phase == .active else { return }
         if proactive {
             suggestion = value
-            started = true
             announcement = UUID()
         }
         guard !expanded, !menu, hiddenUntil == nil,
@@ -134,7 +106,7 @@ struct FridayHitZone:UIViewRepresentable {
     // Only inspect visible geometry. No field values, accessibility labels
     // or rendered pixels are collected or transmitted.
     func obstacles() -> [CGRect] {
-        guard let window,let root = window.base else { return [] }
+        guard let window else { return [] }
         var result:[CGRect] = []
         var count = 0
         func inspect(_ view:UIView) {
@@ -150,55 +122,7 @@ struct FridayHitZone:UIViewRepresentable {
             }
             for v in view.subviews { inspect(v) }
         }
-        inspect(root)
+        inspect(window)
         return result
     }
-}
-
-struct SingularityMount:UIViewRepresentable {
-    let owner:LivingFriday
-    let container:ModelContainer
-    let api:CompassBackend
-    let voice:CompassVoice
-    let wrist:CompassWatchBridge
-    final class Anchor:UIView {
-        var install:((UIWindow) -> Void)?
-        var layerWindow:SingularityWindow?
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            if let window { install?(window) }
-            else { close() }
-        }
-        func close() {
-            layerWindow?.takeFocus(false)
-            layerWindow?.isHidden = true
-            layerWindow?.rootViewController = nil
-            layerWindow = nil
-        }
-    }
-    func makeUIView(context:Context) -> Anchor {
-        let anchor = Anchor()
-        anchor.isUserInteractionEnabled = false
-        anchor.install = { [weak anchor] base in
-            guard let anchor, anchor.layerWindow == nil, let scene = base.windowScene else { return }
-            let host = SingularityWindow(windowScene:scene)
-            host.base = base
-            host.backgroundColor = .clear
-            host.windowLevel = .normal + 1
-            let content = FridayLivingLayer(owner:owner)
-                .modelContainer(container)
-                .environmentObject(owner).environmentObject(api).environmentObject(voice).environmentObject(wrist)
-                .tint(Atlas.gold).preferredColorScheme(.dark)
-            let root = UIHostingController(rootView:content)
-            root.view.backgroundColor = .clear
-            host.rootViewController = root
-            anchor.layerWindow = host
-            owner.window = host
-            host.isHidden = owner.phase != .active
-            if owner.expanded { host.takeFocus(true) }
-        }
-        return anchor
-    }
-    func updateUIView(_ view:Anchor,context:Context) {}
-    static func dismantleUIView(_ view:Anchor,coordinator:()) { view.close(); view.install = nil }
 }

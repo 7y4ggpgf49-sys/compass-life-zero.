@@ -19,16 +19,13 @@ struct FridayLivingLayer:View {
     private var moving:Bool { motion && !reduced && owner.phase == .active }
     var body:some View {
         ZStack {
-            if owner.started {
-                conversation.opacity(owner.expanded ? 1 : 0)
-                    .allowsHitTesting(owner.expanded).accessibilityHidden(!owner.expanded)
-            }
             if visible && owner.hiddenUntil == nil && !owner.expanded && !owner.menu {
                 SingularityField(owner:owner,moving:moving,lowPower:lowPower)
                     .ignoresSafeArea(.keyboard)
                     .transition(.scale(scale:0.8).combined(with:.opacity))
             }
         }
+        .frame(maxWidth:.infinity,maxHeight:.infinity)
         .privacySensitive()
         .animation(moving ? .easeInOut(duration:0.27) : nil,value:owner.expanded)
         .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange)) { _ in
@@ -61,25 +58,6 @@ struct FridayLivingLayer:View {
             }
         }
     }
-    private var conversation:some View {
-        VStack(spacing:0) {
-            HStack {
-                Button { owner.minimize() } label: {
-                    Label("Minimize",systemImage:"arrow.down.right.and.arrow.up.left").frame(minHeight:44)
-                }
-                Spacer()
-                LivingOrb(owner:owner,diameter:48,moving:moving && owner.expanded,lowPower:lowPower)
-                    .onTapGesture(count:2) { owner.listen() }
-                    .onTapGesture { owner.minimize() }
-                    .accessibilityLabel("Minimize Friday").accessibilityAddTraits(.isButton)
-                Spacer()
-                Button { owner.menu = true } label: {
-                    Label("Commands",systemImage:"slider.horizontal.3").frame(minHeight:44)
-                }
-            }.font(.subheadline).padding(.horizontal).foregroundStyle(Atlas.gold)
-            AssistantScreen(startContext:owner.context,leaveOverlay:{ owner.minimize() })
-        }.background(Color.black.ignoresSafeArea())
-    }
     private func stopInitiative() {
         if proactive != nil { proactive?.cancel(); proactive = nil; voice.stop() }
         owner.text = ""
@@ -88,7 +66,7 @@ struct FridayLivingLayer:View {
         guard visible,!owner.expanded,!owner.menu,owner.hiddenUntil == nil,!owner.busy,!muted,!sleeping,!focus,
               !voice.speaking,!voice.listening,owner.text.isEmpty,owner.keyboard > 2000,
               Date().timeIntervalSince(owner.lastInteraction) > 15,FocusClock.shared.model.session == nil,
-              FridayPersonality.allowsInitiative,owner.window?.base?.rootViewController?.presentedViewController == nil else { return }
+              FridayPersonality.allowsInitiative,owner.window?.rootViewController?.presentedViewController == nil else { return }
         guard nextReview <= Date() else { return }
         nextReview = Date().addingTimeInterval(60)
         do {
@@ -107,7 +85,7 @@ struct FridayLivingLayer:View {
     }
 }
 
-private struct LivingOrb:View {
+struct LivingOrb:View {
     @ObservedObject var owner:LivingFriday
     let diameter:CGFloat
     let moving:Bool
@@ -163,6 +141,8 @@ private struct SingularityField:View {
                     .gesture(drag(center,bounds))
                     .simultaneousGesture(taps)
                     .onLongPressGesture(minimumDuration:0.48) { owner.menu = true }
+                    .accessibilityIdentifier("friday.orb")
+                    .accessibilityAddTraits(.isButton)
                     .accessibilityAction(named:"Start or stop listening") { owner.listen() }
                     .accessibilityAction(named:"Quick commands") { owner.menu = true }
                     .accessibilityAction { owner.open() }

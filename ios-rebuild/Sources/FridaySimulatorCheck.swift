@@ -40,11 +40,12 @@ struct FridaySimulatorCheck:View {
     var body:some View {
         TabView(selection:$tab) {
             TasksScreen().tag(0).tabItem { Text("Tasks") }
+            FridayHome().tag(2).tabItem { Text("Assistant") }
             NavigationStack { WorkloadDesk() }.tag(1).tabItem { Text("Workload") }
         }
-        .modifier(FridayAccess(tab:tab))
+        .modifier(FridayAccess(tab:$tab))
         .environmentObject(owner).environmentObject(voice).environmentObject(api).environmentObject(wrist)
-        .task { await run() }
+        .task { if !ProcessInfo.processInfo.arguments.contains("-FridayTouch") { await run() } }
     }
 
     // Use a one-time key. Never read or replace an installed recovery key.
@@ -85,11 +86,11 @@ struct FridaySimulatorCheck:View {
         }
         do {
             for _ in 0..<120 {
-                if owner.window?.orb != nil && owner.phase == .active { break }
+                if owner.orb?.window != nil && owner.phase == .active { break }
                 try await Task.sleep(for:.milliseconds(100))
             }
             guard let host = owner.window else { throw CocoaError(.fileNoSuchFile) }
-            try verify(host.orb != nil && !host.isHidden,"visible orb")
+            try verify(owner.orb?.window === host && !host.isHidden && (owner.orb?.bounds.width ?? 0) >= 40,"visible orb")
             probe.begin()
             let actions = FridayActions()
             let calendar = CompassCalendar()
@@ -105,13 +106,13 @@ struct FridaySimulatorCheck:View {
             try verify(host === owner.window && owner.area == "Planner","navigation preserved the overlay")
             owner.open()
             try await Task.sleep(for:.seconds(1))
-            try verify(host.interactive && owner.started,"full conversation")
+            try verify(owner.expanded && tab == 2 && owner.orb?.window === host,"full conversation")
             owner.minimize()
             try await Task.sleep(for:.seconds(1))
-            try verify(!host.interactive && host.orb != nil,"return to orbit")
+            try verify(!owner.expanded && tab == 1 && owner.orb?.window === host,"return to orbit")
             owner.say("The task is saved for tomorrow.")
             try await Task.sleep(for:.seconds(1))
-            try verify(host.bubble != nil,"attached bubble")
+            try verify(owner.bubble?.window === host,"attached bubble")
             let metrics = probe.end()
             try checkBackup(taskID:tasks[0].id)
             result = "PASS • 11-record encrypted recovery in both routine modes, navigation, confirmation, in-memory task readback, full conversation and bubble. " + metrics

@@ -60,14 +60,11 @@ struct RememberDevicePanel:View {
     @Published var area:String?
 }
 struct FridayAccess:ViewModifier {
-    let tab:Int
+    @Binding var tab:Int
+    @State private var previous = 0
     @ObservedObject private var area = FridayLocation.shared
     @ObservedObject private var inbox = FridayShortcutInbox.shared
-    @Environment(\.modelContext) private var db
     @Environment(\.scenePhase) private var phase
-    @EnvironmentObject private var api:CompassBackend
-    @EnvironmentObject private var voice:CompassVoice
-    @EnvironmentObject private var wrist:CompassWatchBridge
     @EnvironmentObject private var owner:LivingFriday
     private var page:String {
         switch tab {
@@ -79,22 +76,27 @@ struct FridayAccess:ViewModifier {
         }
     }
     func body(content:Content) -> some View {
-        content.background {
-            SingularityMount(owner:owner,container:db.container,api:api,voice:voice,wrist:wrist)
-                .frame(width:1,height:1).allowsHitTesting(false)
-        }
-        .onChange(of:page,initial:true) { _,name in
-            owner.area = name
-            if tab == 2 { owner.open() }
-        }
-        .onChange(of:inbox.version) { _,_ in owner.open() }
-        .onChange(of:phase,initial:true) { _,p in
-            owner.phase = p
-            owner.window?.isHidden = p != .active
-            if p == .active && (owner.expanded || owner.menu) { owner.window?.makeKey() }
-            if p == .background { owner.minimize() }
-        }
-        .onDisappear { owner.window?.isHidden = true }
+        content
+            .overlay { FridayLivingLayer(owner:owner) }
+            .onChange(of:tab,initial:true) { old,new in
+                if new == 2 {
+                    if old != 2 { previous = old }
+                    owner.text = ""
+                } else { owner.origin = nil }
+                owner.expanded = new == 2
+            }
+            .onChange(of:page,initial:true) { _,name in owner.area = name }
+            .onChange(of:owner.openRequest) { _,_ in
+                if tab != 2 {
+                    owner.origin = owner.context
+                    tab = 2
+                }
+            }
+            .onChange(of:owner.backRequest) { _,_ in
+                if tab == 2 { tab = previous }
+            }
+            .onChange(of:inbox.version) { _,_ in owner.open() }
+            .onChange(of:phase,initial:true) { _,p in owner.phase = p }
     }
 }
 

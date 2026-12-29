@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 13
+# Compass native 1.6 · Build 14
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -64,3 +64,7 @@ Say “Siri, start Friday in Compass”. Authenticate and allow speech recogniti
 - Review each Project 365 plan before starting. Use the phone alert test to check mirroring on a paired Watch. Personal excludes the native Watch app, widgets, Live Activities and direct HealthKit access.
 - Save original Office and PDF files separately. An edited export can lose unsupported formatting. PDF text overlays are removable and leave the original text accessible.
 - Keep an independent backup before upgrading. Rehearse recovery and inspect discrepancies. This covers supported record types only. Keep separate copies of preferences, files and account recovery material. Never send your recovery key to anyone.
+
+## Build 14 • Assistant tab repair
+
+Open Assistant for the conversation, keyboard, microphone and send control. Tap the black hole above the chat for voice or the sliders for quick commands, settings, history and code. Minimize to return to your previous tab. The roaming control is attached to the app view itself and no longer creates another window. If you previously disabled the roaming control, use Settings → Living Singularity settings → Return to the upper right.

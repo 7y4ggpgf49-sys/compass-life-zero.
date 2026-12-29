@@ -2,21 +2,33 @@ import SwiftUI
 
 struct FridayHome:View {
     @EnvironmentObject private var owner:LivingFriday
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @AppStorage("compass.motion") private var motion = true
+    @AppStorage("singularity.diameter") private var size = 56.0
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+
     var body:some View {
-        NavigationStack {
-            List {
-                Section("Friday") {
-                    Button("Resume conversation") { owner.open() }
-                    Button("Start or stop listening") { owner.listen() }
-                    Button("Quick commands") { owner.menu = true }
-                    NavigationLink("Living Singularity settings") { FridayPreferences() }
-                    NavigationLink("Action permissions") { FridayAutonomyDesk() }
-                    NavigationLink("Start Friday outside Compass") { FridayLaunchSettings() }
-                    NavigationLink("Friday commands and source code") { FridayCodeDesk() }
-                }
-                NavigationLink("Command center") { CommandCenterDesk() }
-                NavigationLink("Saved conversations") { ConversationArchive() }
-            }.navigationTitle("Friday")
+        VStack(spacing:0) {
+            HStack {
+                Button { owner.minimize() } label: {
+                    Image(systemName:"arrow.down.right.and.arrow.up.left").frame(width:48,height:48)
+                }.accessibilityLabel("Minimize Friday").accessibilityIdentifier("friday.minimize")
+                Spacer()
+                Button { owner.listen() } label: {
+                    LivingOrb(owner:owner,diameter:min(80,max(40,size)),
+                              moving:owner.expanded && owner.phase == .active && motion && !reduce,lowPower:lowPower)
+                        .background(FridayHitZone())
+                }.buttonStyle(.plain).accessibilityLabel("Start or stop listening").accessibilityIdentifier("friday.voice")
+                Spacer()
+                Button { owner.menu = true } label: {
+                    Image(systemName:"slider.horizontal.3").frame(width:48,height:48)
+                }.accessibilityLabel("Quick commands").accessibilityIdentifier("friday.commands")
+            }
+            .padding(.horizontal).foregroundStyle(Atlas.gold)
+            AssistantScreen(startContext:owner.context == nil ? nil : owner.origin,leaveOverlay:{ owner.minimize() })
+        }
+        .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
     }
 }
@@ -47,6 +59,11 @@ struct FridayQuickPanel:View {
                         owner.minimize()
                     }
                     NavigationLink("Appearance and personality") { FridayPreferences() }
+                    NavigationLink("Action permissions") { FridayAutonomyDesk() }
+                    NavigationLink("Start Friday outside Compass") { FridayLaunchSettings() }
+                    NavigationLink("Friday commands and source code") { FridayCodeDesk() }
+                    NavigationLink("Command center") { CommandCenterDesk() }
+                    NavigationLink("Saved conversations") { ConversationArchive() }
                 }
             }.navigationTitle("Friday").navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("Close") { owner.menu = false } }

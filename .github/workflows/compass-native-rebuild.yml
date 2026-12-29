@@ -85,7 +85,7 @@ jobs:
         run: |
           set -euo pipefail
           cd ios-rebuild
-          xcodegen generate --spec personal.yml
+          xcodegen generate --spec simulator.yml
           xcodebuild -quiet -project CompassPersonal.xcodeproj -scheme CompassPersonal \
             -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE_ID" \
             -derivedDataPath personal-sim CODE_SIGN_IDENTITY="-" SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG PERSONAL_BUILD" build
@@ -117,6 +117,14 @@ jobs:
             xcrun simctl io "$DEVICE_ID" screenshot "Friday-$renderer.png"
             grep -q '^PASS' "Friday-$renderer.txt"
           done
+      - name: Tap roaming Friday, quick commands, minimize and Assistant controls
+        run: |
+          set -euo pipefail
+          cd ios-rebuild
+          xcodebuild -quiet -project CompassPersonal.xcodeproj -scheme CompassPersonal \
+            -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -derivedDataPath personal-sim CODE_SIGN_IDENTITY="-" SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG PERSONAL_BUILD" \
+            -parallel-testing-enabled NO test
       - name: Generate fresh Xcode project
         run: |
           cd ios-rebuild

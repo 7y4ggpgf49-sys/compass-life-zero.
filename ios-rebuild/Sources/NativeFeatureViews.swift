@@ -122,7 +122,6 @@ struct AssistantScreen: View {
         }
         if let tab = FridayNavigation.tab(input) {
             destination = nil
-            leaveOverlay?()
             routeTab = tab
             return "Opening " + ["Home","Planner","Assistant","More","Settings"][tab] + "."
         }
@@ -320,6 +319,8 @@ struct AssistantScreen: View {
                         Image(systemName: "arrow.up.circle.fill")
                             .font(.system(size: 30)).foregroundStyle(NativeFeatureStyle.gold)
                     }
+                    .accessibilityLabel("Send message")
+                    .accessibilityIdentifier("friday.send")
                     .disabled(working || voiceSession != nil || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding()
@@ -463,7 +464,7 @@ struct AssistantScreen: View {
             }
             .onDisappear { assistantVisible = false; composerFocused = false; messageJob?.cancel(); stopVoice() }
             .onChange(of: voicePhase) { _, phase in
-                if phase == .active { processShortcut() }
+                if phase == .active { processShortcut(); receiveCompanion() }
                 if phase == .background { messageJob?.cancel(); includeMemory = false; recall = ""; recallPicker = false; failedPrompt = nil; contextReview = false }
                 if phase == .background || (phase == .inactive && (voice.listening || voice.speaking)) { stopVoice() }
             }
