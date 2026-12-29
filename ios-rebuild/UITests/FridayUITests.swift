@@ -36,6 +36,46 @@ final class FridayUITests:XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
     }
+    @MainActor func testSettingsAndEveryRootTabWithFriday() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-friday.bar","YES"]
+        app.launch()
+        let tabs = app.tabBars
+        let settings = tabs.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout:25))
+        settings.tap()
+        let toggle = app.switches["friday.enabled"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout:12),app.debugDescription)
+        XCTAssertTrue(toggle.isHittable)
+        let control = app.buttons["friday.visibility"]
+        XCTAssertTrue(control.isHittable)
+        control.tap()
+        XCTAssertEqual(control.label,"Show Friday")
+        toggle.coordinate(withNormalizedOffset:CGVector(dx:0.9,dy:0.5)).tap()
+        XCTAssertEqual(control.label,"Hide Friday")
+        app.buttons["friday.preferences"].tap()
+        let slider = app.sliders["friday.diameter"]
+        XCTAssertTrue(slider.waitForExistence(timeout:10))
+        slider.adjust(toNormalizedSliderPosition:0.6)
+        app.swipeUp()
+        XCTAssertFalse(slider.isHittable)
+        app.navigationBars.buttons.element(boundBy:0).tap()
+        XCTAssertTrue(control.waitForExistence(timeout:8))
+        app.swipeUp()
+        XCTAssertTrue(control.isHittable)
+        for name in ["Home","Planner","More","Assistant"] {
+            let tab = tabs.buttons[name]
+            tab.tap()
+            XCTAssertTrue(tab.isSelected)
+        }
+        let composer = app.descendants(matching:.any).matching(identifier:"friday.composer").firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout:10))
+        composer.tap()
+        composer.typeText("Friday input check")
+        XCTAssertTrue(app.buttons["friday.send"].isEnabled)
+    }
+
     @MainActor func testMetalBendsOnlyNearbyPixels() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-GravityCalibration"]

@@ -9,7 +9,7 @@ import CoreGraphics
         precondition(SingularityPolicy.mood(listening:false,speaking:false,busy:true,working:true,sleeping:false,event:.idle) == .working)
         let start = Date()
         for size in [CGSize(width:440,height:956),CGSize(width:956,height:440),CGSize(width:320,height:568)] {
-            for d:CGFloat in [40,56,80] {
+            for d:CGFloat in [30,40,48,56,80] {
                 let screen = CGRect(origin:.zero,size:size)
                 let bounds = SingularityPolicy.bounds(screen,diameter:d,keyboard:size.height-120)
                 let block = CGRect(x:bounds.minX,y:bounds.minY,width:60,height:60)
@@ -23,6 +23,6 @@ import CoreGraphics
                 }
             }
         }
-        print("9,000 companion placements and behavior checks passed in \(Date().timeIntervalSince(start))s")
+        print("15,000 companion placements and behavior checks passed in \(Date().timeIntervalSince(start))s")
     }
 }

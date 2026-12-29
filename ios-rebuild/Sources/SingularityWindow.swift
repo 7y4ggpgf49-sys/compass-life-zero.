@@ -19,6 +19,7 @@ import UIKit
     @Published var area = "Home"
     @Published var expanded = false
     @Published var menu = false
+    @Published var preview = false
     @Published var hiddenUntil:Date?
     @Published var listeningRequest = UUID()
     @Published var command = UUID()
@@ -95,6 +96,10 @@ import UIKit
             count += 1
             let r = view.convert(view.bounds,to:window)
             guard r.intersects(window.bounds) else { return }
+            if (view as? UIControl)?.isTracking == true || view.isFirstResponder ||
+               (view as? UIScrollView)?.isDragging == true || (view as? UIScrollView)?.isDecelerating == true {
+                gravity.interactingUntil = ProcessInfo.processInfo.systemUptime + 0.85
+            }
             if view is UIControl || view is UITextView || view is UILabel ||
                 view is UINavigationBar || view is UITabBar || view is UIToolbar ||
                 (view.isAccessibilityElement && r.height < 180) {

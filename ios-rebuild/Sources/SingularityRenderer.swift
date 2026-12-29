@@ -7,6 +7,7 @@ struct SingularityRenderer: View {
     let amplitude:Double
     let moving:Bool
     let lowPower:Bool
+    @AppStorage("gravity.disk") private var intensity = 0.82
     @AppStorage("gravity.density") private var density = 0.7
     @State private var clock = SingularityClock()
     @Environment(\.scenePhase) private var phase
@@ -32,19 +33,19 @@ struct SingularityRenderer: View {
         case .celebrating: return (1.95,0.95)
         }
     }
-    private var rate:Double { moving && !reduce ? profile.rate : 0 }
+    private var rate:Double { moving && !reduce && phase == .active ? profile.rate : 0 }
 
     var body:some View {
         let speed = rate
         let signal = amplitude.isFinite ? min(1,max(0,amplitude)) : 0
         let energy = min(1,profile.energy + signal*0.66)
-        TimelineView(.animation(minimumInterval:1.0/(lowPower ? 20.0 : 60.0),paused:speed == 0)) { _ in
+        TimelineView(.animation(minimumInterval:1.0/(lowPower ? 20.0 : (signal > 0.2 ? 120.0 : 60.0)),paused:speed == 0)) { _ in
             let t = clock.value(at:ProcessInfo.processInfo.systemUptime)
-            SingularityFrame(t:t,energy:energy,ember:state == .warning ? 1 : 0,lowPower:lowPower,metal:Self.metal,density:density)
+            SingularityFrame(t:t,energy:energy,ember:state == .warning ? 1 : 0,lowPower:lowPower,metal:Self.metal,density:density,diskGain:intensity*1.55)
                 .animation(speed == 0 ? nil : .easeOut(duration:0.12),value:energy)
         }
         .frame(width:diameter,height:diameter)
-        .clipped()
+        .clipped().allowsHitTesting(false)
         .onChange(of:speed,initial:true) { _,value in clock.set(rate:value,at:ProcessInfo.processInfo.systemUptime) }
         .onDisappear { clock.set(rate:0,at:ProcessInfo.processInfo.systemUptime) }
     }
@@ -55,13 +56,13 @@ private struct SingularityFrame:View, Animatable {
     var energy:Double
     let ember:Double
     let lowPower,metal:Bool
-    let density:Double
+    let density,diskGain:Double
     var animatableData:Double {
         get { energy }
         set { energy = newValue }
     }
-    private var roll:Double { -0.28 + 0.13*sin(t*0.37) }
-    private var pitch:Double { 0.23 + 0.085*sin(t*0.63) + 0.045*energy }
+    private var roll:Double { -0.32 + 0.23*sin(t*0.37) + 0.07*sin(t*0.93) }
+    private var pitch:Double { 0.26 + 0.135*sin(t*0.63) + 0.045*energy }
     private var pulse:Double { 0.936 + 0.048*energy + 0.014*sin(t*1.6) }
     var body:some View {
         ZStack {
@@ -69,7 +70,7 @@ private struct SingularityFrame:View, Animatable {
                 Rectangle().fill(.white)
                     .colorEffect(ShaderLibrary.default.compassSingularity(
                         .boundingRect,.float(Float(t)),.float(Float(energy)),.float(Float(roll)),
-                        .float(Float(pitch)),.float(Float(ember)),.float(Float(pulse)),.float(lowPower ? 0 : 1)))
+                        .float(Float(pitch)),.float(Float(ember)),.float(Float(pulse)),.float(lowPower ? 0 : 1),.float(Float(diskGain))))
             }
             Canvas { context,size in
                 let radius = Double(min(size.width,size.height))*0.5*pulse
@@ -89,6 +90,7 @@ private struct SingularityFrame:View, Animatable {
         let disk = CGRect(x:-1,y:-1,width:2,height:2)
         c.fill(Path(ellipseIn:disk),with:.radialGradient(Gradient(colors:[.black,gold.opacity(0.22),.clear]),center:.zero,startRadius:0.30,endRadius:1))
         let n = lowPower ? 5 : 10
+        c.opacity = min(1,diskGain)
         for k in 0..<n {
             var ribbon = Path()
             let f = Double(k)/Double(n)
@@ -106,6 +108,7 @@ private struct SingularityFrame:View, Animatable {
             c.stroke(ribbon,with:.color(gold.opacity(0.22*fade)),lineWidth:0.12)
             c.stroke(ribbon,with:.linearGradient(Gradient(colors:[ivory.opacity(fade),gold.opacity(fade),gold.opacity(0.14)]),startPoint:CGPoint(x:-0.72,y:0),endPoint:CGPoint(x:0.8,y:0)),lineWidth:0.019+0.009*sin(t+f*5))
         }
+        c.opacity = 1
         let hole = Path(ellipseIn:CGRect(x:-0.356,y:-0.356,width:0.712,height:0.712))
         c.fill(hole,with:.color(.black))
         c.stroke(hole,with:.color(gold.opacity(0.45)),lineWidth:0.069)

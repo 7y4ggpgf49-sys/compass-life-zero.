@@ -77,10 +77,12 @@ struct FridayAccess:ViewModifier {
     }
     func body(content:Content) -> some View {
         ZStack {
-            content
-            .environment(\.fridayGravity,owner.gravity)
-            .simultaneousGesture(SpatialTapGesture(coordinateSpace:.global).onEnded { owner.gravity.touches.send($0.location) })
-            FridayLivingLayer(owner:owner).zIndex(1)
+            content.environment(\.fridayGravity,owner.gravity)
+            // No ancestor gestures. Settings always owns its entire touch area.
+            FridayLivingLayer(owner:owner,settings:tab == 4)
+                .allowsHitTesting(tab != 4)
+                .accessibilityHidden(tab == 4)
+                .zIndex(1)
         }
             .onChange(of:tab,initial:true) { old,new in
                 if new == 2 {

@@ -18,14 +18,14 @@ final class FridayGravity {
         return names.contains("fridayLens") && names.contains("fridayInfall")
     }()
     let frames = CurrentValueSubject<Frame?,Never>(nil)
-    let touches = PassthroughSubject<CGPoint,Never>()
+    var interactingUntil:Double = 0
     var surfaces:[UUID:CGRect] = [:]
     var latestMessage:CGRect?
     var lastPosition:CGPoint?
 }
 
 private struct GravityKey:EnvironmentKey {
-    static let defaultValue:FridayGravity? = nil
+    static var defaultValue:FridayGravity? { nil }
 }
 
 extension EnvironmentValues {

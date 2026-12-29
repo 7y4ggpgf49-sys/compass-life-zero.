@@ -35,9 +35,13 @@ static float compassDisk(float r, float2 azimuth, float t, float power, float fo
     float phase = t * invR * sqrt(invR) - 5.0f*r;
     float2 flow = float2(cos(phase),sin(phase));
     float2 dir = float2(dot(azimuth,flow),dot(azimuth,float2(-flow.y,flow.x)));
-    float smoke = compassCloud(3.6f*dir + float2(r*8.0f,-r*13.0f));
-    float strands = sin(80.0f*r + 3.8f*smoke + dir.x*2.0f);
-    float wave = 0.68f + 0.85f*smoke + 0.25f*strands*saturate(1.2f-footprint*28.0f);
+    // Shear neighbouring strata at different speeds. Advected noise warps
+    // the narrower filaments without a seam at the angular wrap.
+    float eddy = compassCloud(dir*2.6f + float2(4.8f*r-.14f*t,9.2f*r));
+    float knot = compassCloud(dir*8.3f + float2(eddy*3.4f,17.f*r-.23f*t));
+    float smoke = .52f*eddy + .48f*knot;
+    float strands = sin(98.0f*r + 7.3f*smoke + dir.x*2.0f);
+    float wave = 0.31f + 1.15f*smoke + 0.34f*strands*saturate(1.2f-footprint*28.0f);
     float edge = smoothstep(.40f-footprint,.45f+footprint,r)*(1.0f-smoothstep(.71f,.93f+footprint,r));
     float beaming = (1.05f - 0.48f*azimuth.x*sqrt(invR));
     return wave * edge * beaming * invR * invR * (1.12f+power*0.75f);
@@ -45,17 +49,20 @@ static float compassDisk(float r, float2 azimuth, float t, float power, float fo
 
 [[ stitchable ]] half4 compassSingularity(float2 position, half4 color, float4 rect,
                                           float t, float energy, float roll, float pitch,
-                                          float ember, float pulse, float quality) {
+                                          float ember, float pulse, float quality, float diskGain) {
     float scale = max(1.0f, min(rect.z,rect.w));
     float2 p = ((position-rect.xy)*2.0f - rect.zw) / scale;
     float2 axis = float2(cos(roll),sin(roll));
     p = float2(dot(p,axis),dot(p,float2(-axis.y,axis.x))) / pulse;
     float b = max(length(p),0.0001f);
+    float wave = sin(29.f*b-3.4f*t+2.f*p.y);
+    float wiggle = .038f*wave*energy + .063f*sin(t*.58f+b*9.f);
+    p += float2(-p.y,p.x)*wiggle*(1.f-smoothstep(.5f,1.f,b));
     if (b >= 1.0f) return half4(0);
     const float shadow = .356f;
     const float mass = shadow / 5.19615242f;
     float pixel = clamp(0.72f/scale,0.003f,0.024f);
-    if (b < shadow - .055f) return half4(0,0,0,color.a);
+    if (b < shadow - .012f) return half4(0,0,0,color.a);
     float2 radial = p / b;
     float inc = sin(pitch), view = cos(pitch);
     float crossing = atan2(inc,radial.y*view);
@@ -83,7 +90,8 @@ static float compassDisk(float r, float2 azimuth, float t, float power, float fo
     float envelope = 1.0f-smoothstep(.53f,1.0f,b);
     float fog = (.09f + .38f*equator)*envelope;
     float glow = (2.8f*ring+.37f*halo)*light + fog;
-    float intensity = (emission + glow*(.86f+.45f*energy)) * smoothstep(shadow-.047f,shadow-.004f,b);
+    float flicker = 1.f+.13f*sin(1.07f*t+.58f*sin(.47f*t))+.065f*wave;
+    float intensity = (emission*diskGain*flicker + glow*(.63f+.52f*energy+.31f*diskGain)) * smoothstep(shadow-.012f,shadow+.002f,b);
     intensity *= 1.0f-smoothstep(.86f,1.0f,b);
     // HDR-like shoulder: amber haze, molten gold and near-white hot filaments.
     float3 response = mix(float3(2.55f,1.20f,.32f),float3(2.75f,.65f,.12f),ember);
@@ -105,7 +113,9 @@ static float compassDisk(float r, float2 azimuth, float t, float power, float fo
     float falloff = (1.f-u)*(1.f-u);
     float ripple = motion * sin(23.f*u-phase) * 0.115f;
     float shift = min(22.f, strength * falloff * min(d,24.f) * (0.8f+ripple));
-    return position + offset*(shift/d);
+    float whirl = .28f + .12f*sin(phase*.5f+u*6.f);
+    float2 tangent = float2(-offset.y,offset.x);
+    return position + (offset + tangent*whirl)*(shift/d);
 }
 
 // Solve the inverse trajectory in a warped polar grid. Each angular lane
@@ -119,7 +129,8 @@ static float compassDisk(float r, float2 azimuth, float t, float power, float fo
     float r = (d-horizon)/span;
     if (r <= 0.f || r >= 1.f || density <= 0.f) return half4(0);
     float lanes = floor(12.f+27.f*density);
-    float turn = atan2(p.y,p.x)*0.15915494f + .19f*log(.08f+r);
+    float churn = .018f*sin(11.f*r-t*1.1f) + .009f*sin(26.f*r+.7f*t);
+    float turn = atan2(p.y,p.x)*0.15915494f + .24f*log(.065f+r) + churn;
     float slot = fract(turn)*lanes;
     float lane = floor(slot);
     float seed = compassNoise(float2(lane,8.9f));

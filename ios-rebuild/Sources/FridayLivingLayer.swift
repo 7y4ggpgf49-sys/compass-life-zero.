@@ -4,6 +4,7 @@ import UIKit
 
 struct FridayLivingLayer:View {
     @ObservedObject var owner:LivingFriday
+    let settings:Bool
     @EnvironmentObject private var voice:CompassVoice
     @Environment(\.modelContext) private var db
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -19,9 +20,9 @@ struct FridayLivingLayer:View {
     private var moving:Bool { motion && !reduced && owner.phase == .active }
     var body:some View {
         ZStack {
-            if visible && owner.hiddenUntil == nil {
-                SingularityField(owner:owner,moving:moving && !owner.menu,lowPower:lowPower)
-                    .allowsHitTesting(!owner.menu)
+            if visible && owner.hiddenUntil == nil && !owner.preview {
+                SingularityField(owner:owner,moving:moving && !owner.menu,lowPower:lowPower,settings:settings)
+                    .allowsHitTesting(!settings && !owner.menu && owner.keyboard > 2000)
                     .ignoresSafeArea(.keyboard)
                     .transition(.scale(scale:0.8).combined(with:.opacity))
             }
@@ -64,7 +65,7 @@ struct FridayLivingLayer:View {
         owner.text = ""
     }
     private func promptIfAppropriate() {
-        guard visible,!owner.expanded,!owner.menu,owner.hiddenUntil == nil,!owner.busy,!muted,!sleeping,!focus,
+        guard !settings,visible,!owner.expanded,!owner.menu,owner.hiddenUntil == nil,!owner.busy,!muted,!sleeping,!focus,
               !voice.speaking,!voice.listening,owner.text.isEmpty,owner.keyboard > 2000,
               Date().timeIntervalSince(owner.lastInteraction) > 15,FocusClock.shared.model.session == nil,
               FridayPersonality.allowsInitiative,owner.window?.rootViewController?.presentedViewController == nil else { return }
@@ -92,13 +93,14 @@ struct LivingOrb:View {
     let moving:Bool
     let lowPower:Bool
     @AppStorage("gravity.audio") private var audio = true
+    @AppStorage("gravity.voiceGain") private var voiceGain = 1.0
     @EnvironmentObject private var voice:CompassVoice
     @AppStorage("singularity.sleep") private var sleeping = false
     var body:some View {
         let mood = SingularityPolicy.mood(listening:voice.listening,speaking:voice.speaking,busy:owner.busy,working:owner.action,sleeping:sleeping,event:owner.event)
-        let level = audio && (voice.listening || voice.speaking) ? Double(voice.levels.last ?? 0) : 0
+        let level = audio && (voice.listening || voice.speaking) ? min(1,Double(voice.levels.last ?? 0)*voiceGain) : 0
         SingularityRenderer(diameter:diameter,state:mood,amplitude:level,moving:moving,lowPower:lowPower)
-            .frame(width:max(44,diameter),height:max(44,diameter))
+            .frame(width:diameter,height:diameter)
             .accessibilityElement(children:.ignore)
             .accessibilityLabel("Friday").accessibilityValue(mood.rawValue)
     }
@@ -108,6 +110,7 @@ private struct SingularityField:View {
     @ObservedObject var owner:LivingFriday
     let moving:Bool
     let lowPower:Bool
+    let settings:Bool
     @EnvironmentObject private var voice:CompassVoice
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @AppStorage("singularity.diameter") private var size = 48.0
@@ -117,6 +120,7 @@ private struct SingularityField:View {
     @AppStorage("singularity.sleep") private var sleeping = false
     @AppStorage("singularity.focus") private var focus = false
     @AppStorage("singularity.mute") private var muted = false
+    @AppStorage("gravity.distort") private var distort = true
     @AppStorage("gravity.strength") private var strength = 0.8
     @AppStorage("gravity.radius") private var reach = 110.0
     @AppStorage("gravity.travel") private var travel = 1.0
@@ -127,7 +131,7 @@ private struct SingularityField:View {
     @State private var dragStart:CGPoint?
     @State private var bubbleSize = CGSize(width:260,height:120)
     @State private var nextExplore = 0.0
-    private var diameter:CGFloat { min(80,max(40,size)) }
+    private var diameter:CGFloat { min(80,max(30,size)) }
     private var pinned:Bool {
         sleeping || focus || !moving || lowPower || voiceOver || !roam ||
         voice.listening || voice.speaking || owner.busy || !owner.text.isEmpty ||
@@ -140,7 +144,8 @@ private struct SingularityField:View {
         GeometryReader { proxy in
             let screen = proxy.frame(in:.global)
             let bottom = owner.expanded ? min(screen.maxY-112,owner.keyboard-84) : screen.maxY
-            let safe = owner.expanded ? screen.insetBy(dx:0,dy:min(55,screen.height/8)) : screen
+            let inset:CGFloat = settings ? 134 : (owner.expanded ? 55 : 0)
+            let safe = screen.insetBy(dx:0,dy:min(inset,screen.height/3))
             let bounds = SingularityPolicy.bounds(safe,diameter:diameter,keyboard:min(owner.keyboard,bottom))
             let center = SingularityPolicy.clamp(flight?.position ?? saved(bounds),bounds)
             let origin = screen.origin
@@ -148,19 +153,22 @@ private struct SingularityField:View {
                 if enabled && FridayGravity.supported && density > 0 {
                     InfallField(radius:radius,diameter:diameter,density:density)
                         .position(x:center.x-origin.x,y:center.y-origin.y)
+                        .allowsHitTesting(false)
                 }
                 ZStack {
                     LivingOrb(owner:owner,diameter:diameter,moving:moving && !voiceOver && !sleeping,lowPower:lowPower)
                         .allowsHitTesting(false).accessibilityHidden(true)
-                    FridayTouch(owner:owner) { offset,finished in
-                        drag(center,bounds,offset:offset,finished:finished)
+                    if !settings && owner.keyboard > 2000 {
+                        FridayTouch(owner:owner) { offset,finished in
+                            drag(center,bounds,offset:offset,finished:finished)
+                        }.frame(width:diameter,height:diameter).contentShape(Circle())
                     }
                 }
-                    .frame(width:max(44,diameter),height:max(44,diameter))
+                    .frame(width:diameter,height:diameter)
                     .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.orbFrame = $0 }
                     .onDisappear { owner.orbFrame = .zero }
                     .position(x:center.x-origin.x,y:center.y-origin.y)
-                if !owner.text.isEmpty && !muted {
+                if !settings && !owner.text.isEmpty && !muted && owner.keyboard > 2000 {
                     let available = CGRect(x:screen.minX+8,y:screen.minY+6,width:screen.width-16,
                                            height:max(110,min(owner.keyboard,screen.maxY)-screen.minY-12))
                     let anchor = SingularityPolicy.bubble(center:center,size:bubbleSize,screen:available,diameter:diameter)
@@ -169,7 +177,7 @@ private struct SingularityField:View {
                         .onDisappear { owner.bubbleFrame = .zero }
                         .background(GeometryReader { geometry in
                             Color.clear.onChange(of:geometry.size,initial:true) { _,v in bubbleSize = v }
-                        })
+                        }.allowsHitTesting(false))
                         .overlay { SingularityBurst(moving:moving && !lowPower).id(owner.burst).allowsHitTesting(false) }
                         .position(x:anchor.x-origin.x,y:anchor.y-origin.y)
                         .transition(.scale(scale:0.65).combined(with:.opacity))
@@ -194,38 +202,31 @@ private struct SingularityField:View {
                 if !v { owner.gravity.frames.send(nil) }
                 else { refreshLens() }
             }
+            .onChange(of:distort) { _,_ in refreshLens() }
             .onChange(of:strength) { _,_ in refreshLens() }
             .onChange(of:radius) { _,_ in refreshLens() }
             .onDisappear { owner.gravity.frames.send(nil) }
-            .onReceive(owner.gravity.touches) { p in
-                guard enabled,!pinned,dragStart == nil else { return }
-                let dx = center.x-p.x, dy = center.y-p.y
-                let d = hypot(dx,dy)
-                guard d > diameter/2, d < radius*1.35 else { return }
-                owner.react(.curiosity)
-                settle(CGPoint(x:center.x+dx*85/d,y:center.y+dy*85/d),in:bounds,animate:true)
-                nextExplore = uptime+2
-            }
             .background {
                 TimelineView(.animation(minimumInterval:1.0/60,paused:!enabled)) { tick in
                     Color.clear.allowsHitTesting(false)
                         .onChange(of:tick.date) { _,_ in advance(bounds) }
-                }
+                }.allowsHitTesting(false).accessibilityHidden(true)
             }
         }
     }
     private var uptime:Double { ProcessInfo.processInfo.systemUptime }
     private var enabled:Bool { moving && !lowPower && !voiceOver && !sleeping && !focus && owner.keyboard > 2000 }
-    private var radius:CGFloat { CGFloat(min(175,max(60,reach))) }
+    private var radius:CGFloat { CGFloat(min(180,max(60,reach))) }
     private func refreshLens() {
         guard let f = flight else { return }
         owner.gravity.lastPosition = f.position
-        guard enabled, FridayGravity.supported, strength > 0 else {
+        guard enabled, distort, FridayGravity.supported, strength > 0 else {
             if owner.gravity.frames.value != nil { owner.gravity.frames.send(nil) }
             return
         }
         let motion = min(1,f.speed/130)
-        let frame = FridayGravity.Frame(center:f.position,radius:radius,strength:CGFloat(min(1.5,strength)),
+        let controlScale = settings || uptime < owner.gravity.interactingUntil ? 0.16 : 1.0
+        let frame = FridayGravity.Frame(center:f.position,radius:radius,strength:CGFloat(min(1,strength)*controlScale),
                                         motion:motion,phase:motion == 0 ? 0 : CGFloat(uptime.truncatingRemainder(dividingBy:Double.pi))*8)
         if owner.gravity.frames.value != frame { owner.gravity.frames.send(frame) }
     }
@@ -234,12 +235,12 @@ private struct SingularityField:View {
         let now = uptime
         if now < nextReview && f.orbit == nil && f.velocity == .zero && f.position == f.target { return }
         if now >= nextReview {
-            nextReview = now + 0.65
+            nextReview = now + 0.32
             let avoid = owner.obstacles()
             let mid = f.position
             let safe = SingularityPolicy.place(mid,within:b,diameter:diameter,avoiding:avoid)
             if !roam || pinned {
-                f.steer(safe)
+                if safe != mid || f.orbit != nil || f.target != mid { f.steer(safe) }
             } else if now >= nextExplore || (f.speed < 30 && safe != mid) {
                 let elements = owner.gravity.surfaces.values.filter { b.contains(CGPoint(x:$0.midX,y:$0.midY)) }
                 let mode = Int.random(in:0..<8)
@@ -257,7 +258,7 @@ private struct SingularityField:View {
                         goal.y = Bool.random() ? b.minY : b.maxY
                     } else if safe != mid { goal = safe }
                     f.steer(SingularityPolicy.place(goal,within:b,diameter:diameter,avoiding:avoid))
-                    nextExplore = now + Double.random(in:3.2...7.8)/max(0.5,travel)
+                    nextExplore = now + Double.random(in:1.9...4.1)/max(0.5,travel)
                     if !owner.busy { owner.react(.curiosity) }
                 }
             }
@@ -292,7 +293,8 @@ private struct SingularityField:View {
         x = (saved.x-b.minX)/max(1,b.width)
         y = (saved.y-b.minY)/max(1,b.height)
         owner.lastInteraction = Date()
-        owner.manualUntil = Date().addingTimeInterval(60)
+        owner.manualUntil = Date().addingTimeInterval(1.2)
+        nextExplore = uptime+1.2
     }
     private var bubble:some View {
         VStack(alignment:.leading,spacing:0) {
@@ -306,11 +308,11 @@ private struct SingularityField:View {
                 Button("Dismiss") { owner.text = "" }
             }.frame(minHeight:44)
         }.padding(.horizontal,14).padding(.top,12).background(.black.opacity(0.95),in:RoundedRectangle(cornerRadius:20))
-         .overlay(RoundedRectangle(cornerRadius:20).stroke(Atlas.gold.opacity(0.7)))
+         .overlay(RoundedRectangle(cornerRadius:20).stroke(Atlas.gold.opacity(0.7)).allowsHitTesting(false))
     }
 }
 
-private struct InfallField:View {
+struct InfallField:View {
     let radius,diameter:CGFloat
     let density:Double
     @State private var start = ProcessInfo.processInfo.systemUptime

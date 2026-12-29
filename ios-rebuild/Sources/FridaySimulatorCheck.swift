@@ -39,9 +39,11 @@ struct FridaySimulatorCheck:View {
     @State private var result = "Starting"
     var body:some View {
         TabView(selection:$tab) {
-            TasksScreen().tag(0).tabItem { Text("Tasks") }
+            HomeScreen(tab:$tab).tag(0).tabItem { Text("Home") }
+            PlannerScreen().tag(1).tabItem { Text("Planner") }
             FridayHome().tag(2).tabItem { Text("Assistant") }
-            NavigationStack { WorkloadDesk() }.tag(1).tabItem { Text("Workload") }
+            MoreScreen().tag(3).tabItem { Text("More") }
+            SettingsScreen(onLock:{}).tag(4).tabItem { Text("Settings") }
         }
         .modifier(FridayAccess(tab:$tab))
         .environmentObject(owner).environmentObject(voice).environmentObject(api).environmentObject(wrist)

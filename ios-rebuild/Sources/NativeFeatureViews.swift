@@ -294,6 +294,7 @@ struct AssistantScreen: View {
                 }
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField("Message Compass…", text: $draft, axis: .vertical)
+                        .accessibilityIdentifier("friday.composer")
                         .focused($composerFocused)
                         .lineLimit(1...4)
                         .padding(12)

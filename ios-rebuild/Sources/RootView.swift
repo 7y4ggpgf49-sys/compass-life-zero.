@@ -197,7 +197,7 @@ private struct NativeCompassTabView: View {
     }
 }
 
-private struct HomeScreen: View {
+struct HomeScreen: View {
     @Binding var tab: Int
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("home.focus") private var focus = true
@@ -354,7 +354,7 @@ private struct HomeScreen: View {
     }
 }
 
-private struct PlannerScreen: View {
+struct PlannerScreen: View {
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Environment(\.modelContext) private var modelContext
     @State private var showingAdd = false
@@ -595,7 +595,7 @@ private struct AddGoalSheet: View {
     }
 }
 
-private struct SettingsScreen: View {
+struct SettingsScreen: View {
     @AppStorage("friday.bar") private var fridayBar = true
     @Environment(\.accessibilityReduceMotion) private var reduce
     private var version: String {
@@ -609,6 +609,12 @@ private struct SettingsScreen: View {
     var body: some View {
         NavigationStack {
             List {
+                Section("Friday") {
+                    Toggle("Show Living Singularity",isOn:$fridayBar)
+                        .accessibilityIdentifier("friday.enabled")
+                    NavigationLink("Living Singularity settings") { FridayPreferences() }
+                        .accessibilityIdentifier("friday.preferences")
+                }
                 Section("Privacy") {
                     RememberDevicePanel()
                     NavigationLink("Workflow recovery") { WorkflowRecoveryDesk() }
@@ -621,8 +627,6 @@ private struct SettingsScreen: View {
                     NativeSettingsLinks()
                 }
                 Section("App") {
-                    Toggle("Show Living Singularity",isOn:$fridayBar)
-                    NavigationLink("Living Singularity settings") { FridayPreferences() }
                     NavigationLink("Start Friday outside Compass") { FridayLaunchSettings() }
                     NavigationLink("Apple Watch options") { PersonalAppleDesk() }
                     NavigationLink("Friday action permissions") { FridayAutonomyDesk() }
@@ -647,6 +651,12 @@ private struct SettingsScreen: View {
             }
             .scrollContentBackground(.hidden).background(Color.black)
             .navigationTitle("Settings")
+            .toolbar {
+                ToolbarItem(placement:.topBarTrailing) {
+                    Button(fridayBar ? "Hide Friday" : "Show Friday") { fridayBar.toggle() }
+                        .accessibilityIdentifier("friday.visibility")
+                }
+            }
         }
     }
 }

@@ -75,6 +75,9 @@ struct FridayPreferences:View {
     @AppStorage("gravity.radius") private var radius = 110.0
     @AppStorage("gravity.strength") private var strength = 0.8
     @AppStorage("gravity.density") private var density = 0.7
+    @AppStorage("gravity.disk") private var intensity = 0.82
+    @AppStorage("gravity.distort") private var distort = true
+    @AppStorage("gravity.voiceGain") private var gain = 1.0
     @AppStorage("gravity.travel") private var travel = 1.0
     @AppStorage("gravity.audio") private var audio = true
     @AppStorage("singularity.roam") private var roam = true
@@ -90,7 +93,7 @@ struct FridayPreferences:View {
             Section("Living Singularity") {
                 Toggle("Show Friday",isOn:$visible)
                 LabeledContent("Diameter",value:"\(Int(size)) pt")
-                Slider(value:$size,in:40...80,step:1).accessibilityLabel("Friday diameter").accessibilityValue("\(Int(size)) points")
+                Slider(value:$size,in:30...80,step:1).accessibilityIdentifier("friday.diameter").accessibilityLabel("Friday diameter").accessibilityValue("\(Int(size)) points")
                 Toggle("Explore open space",isOn:$roam)
                 Button("Return to the upper right") {
                     visible = true; owner.hiddenUntil = nil; x = 0.97; y = 0.10; owner.reset = UUID()
@@ -98,19 +101,24 @@ struct FridayPreferences:View {
                 Text("Tap for full conversation, double tap for voice, hold for commands or drag to move. Turn exploration off to stay near your chosen position.").font(.footnote)
             }
             Section("Gravity and motion") {
+                LabeledContent("Accretion disk intensity",value:intensity.formatted(.percent))
+                Slider(value:$intensity,in:0...1,step:0.05).accessibilityLabel("Accretion disk intensity")
                 if FridayGravity.supported {
+                    Toggle("Distort interface",isOn:$distort)
                     LabeledContent("Distortion radius",value:"\(Int(radius)) pt")
-                    Slider(value:$radius,in:60...175,step:5).accessibilityLabel("Distortion radius")
+                    Slider(value:$radius,in:60...180,step:5).accessibilityLabel("Distortion radius")
                     LabeledContent("Gravity strength",value:strength.formatted(.percent))
-                    Slider(value:$strength,in:0...1.5,step:0.05).accessibilityLabel("Gravity strength")
+                    Slider(value:$strength,in:0...1,step:0.05).accessibilityLabel("Gravity strength")
                 } else { Text("Metal lensing is unavailable on this device. Friday uses Canvas.") }
                 LabeledContent("Particle density",value:density.formatted(.percent))
                 Slider(value:$density,in:0...1,step:0.05).accessibilityLabel("Particle density")
                 LabeledContent("Roaming speed",value:travel.formatted(.percent))
                 Slider(value:$travel,in:0.5...2,step:0.1).accessibilityLabel("Roaming speed").disabled(!roam)
                 Toggle("React to voice amplitude",isOn:$audio)
+                LabeledContent("Voice responsiveness",value:gain.formatted(.percent))
+                Slider(value:$gain,in:0...2,step:0.05).accessibilityLabel("Voice responsiveness").disabled(!audio)
                 Button("Restore gravity defaults") {
-                    size = 48; strength = 0.8; density = 0.7; travel = 1; radius = 110; audio = true
+                    size = 48; strength = 0.8; density = 0.7; travel = 1; radius = 110; audio = true; intensity = 0.82; gain = 1; distort = true
                 }
                 Text("Lensing applies to supported content. Reduce Motion, VoiceOver, Low Power Mode and the keyboard suspend gravity.")
             }
@@ -124,6 +132,16 @@ struct FridayPreferences:View {
             }
             FridayPersonalityPanel()
             NavigationLink("Action permissions and history") { FridayAutonomyDesk() }
-        }.navigationTitle("Living Singularity")
+        }
+        .safeAreaInset(edge:.top,spacing:0) {
+            if visible { GravityPreview(owner:owner).allowsHitTesting(false).accessibilityHidden(true) }
+        }
+        .navigationTitle("Living Singularity")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            strength = min(1,max(0,strength))
+            owner.preview = true
+        }
+        .onDisappear { owner.preview = false }
     }
 }
