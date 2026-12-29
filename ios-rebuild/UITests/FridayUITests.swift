@@ -14,6 +14,10 @@ final class FridayUITests:XCTestCase {
         XCTAssertLessThanOrEqual(orb.frame.width,80)
         XCTAssertLessThanOrEqual(orb.frame.height,80)
         orb.tap()
+        XCTAssertTrue(app.buttons["orbit.cancel"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
+        app.buttons["orbit.cancel"].tap()
+        app.tabBars.buttons["Assistant"].tap()
         let commands = app.buttons["friday.commands"]
         XCTAssertTrue(commands.waitForExistence(timeout:15), app.debugDescription)
         XCTAssertTrue(app.buttons["friday.voice"].wait(for:\.isHittable,toEqual:true,timeout:8),app.debugDescription)
@@ -124,11 +128,15 @@ final class FridayUITests:XCTestCase {
         let reply = app.buttons["friday.bubble.reply"]
         XCTAssertTrue(reply.waitForExistence(timeout:25))
         reply.tap()
-        let composer = app.descendants(matching:.any).matching(identifier:"friday.composer").firstMatch
+        let composer = app.descendants(matching:.any).matching(identifier:"orbit.input").firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout:12))
-        // No extra tap. Typing must go directly to the shared composer.
-        composer.typeText("Orbit reply")
-        XCTAssertTrue(app.buttons["friday.send"].isEnabled)
+        composer.typeText("List urgent tasks")
+        let send = app.buttons["orbit.send"]
+        XCTAssertTrue(send.isEnabled)
+        send.tap()
+        XCTAssertTrue(composer.waitForNonExistence(timeout:12))
+        XCTAssertTrue(app.buttons["friday.bubble.reply"].waitForExistence(timeout:12))
+        XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
     }
 
     @MainActor func testGlassControlsRemainInteractive() {
@@ -163,7 +171,8 @@ final class FridayUITests:XCTestCase {
         XCTAssertGreaterThan(hypot(initial.midX-moved.midX,initial.midY-moved.midY),45)
         XCTAssertLessThanOrEqual(moved.width,80)
         orb.tap()
-        XCTAssertTrue(app.buttons["friday.commands"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["orbit.cancel"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
     }
 
     @MainActor func testDiskChangesPixelsWithoutRoaming() {

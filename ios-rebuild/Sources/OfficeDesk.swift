@@ -88,7 +88,7 @@ struct OfficeDesk: View {
                 grid
             }
         }
-        .padding().navigationTitle("Office")
+        .padding().pageIdentity("OfficeDesk").navigationTitle("Office")
         .disabled(busy)
         .confirmationDialog("Opening a file replaces the current editor contents. Save first to keep edits.", isPresented: $asking, titleVisibility: .visible) {
             Button("Choose file", role: .destructive) { importing = true }
@@ -127,7 +127,7 @@ struct OfficeDesk: View {
             Text("\(text.split(whereSeparator: { $0.isWhitespace }).count) words • \(text.count) characters").fridayLens()
                 .font(.caption).foregroundStyle(.secondary)
         }
-        .sheet(isPresented: $replacing) {
+        .orbitSheet(isPresented: $replacing) {
             NavigationStack {
                 CompassForm {
                     TextField("Find exact text", text: $find)
@@ -143,7 +143,7 @@ struct OfficeDesk: View {
                         replacing = false
                     }.disabled(count == 0 || replacement.utf8.count > 300_000 / max(1,count))
                 }
-                .navigationTitle("Find and replace")
+                .pageIdentity("OfficeDesk").navigationTitle("Find and replace")
                 .toolbar { Button("Cancel") { replacing = false } }
             }
         }

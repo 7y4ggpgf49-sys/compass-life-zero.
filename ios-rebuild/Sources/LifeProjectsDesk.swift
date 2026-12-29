@@ -30,7 +30,7 @@ struct LifeProjectsDesk: View {
                 }
             }
         }
-        .navigationTitle("Life projects")
+        .pageIdentity("LifeProjectsDesk").navigationTitle("Life projects")
         .searchable(text:$search,prompt:"Find plans and notes")
     }
 }
@@ -123,10 +123,10 @@ private struct LifeWorkspace: View {
                 }
             }
         }
-        .navigationTitle(area.rawValue)
+        .pageIdentity("LifeWorkspace").navigationTitle(area.rawValue)
         .searchable(text:$search,prompt:"Search titles, tags and notes")
         .onChange(of:groups) { _,values in if !values.contains(group) { group = "" } }
-        .sheet(item:$newKind) { kind in
+        .orbitSheet(item:$newKind) { kind in
             NavigationStack { LifeEdit(area:area,entry:LifeEntry(kind,group:group),creating:true) }
         }
     }
@@ -295,7 +295,7 @@ private struct LifeEdit: View {
             if !status.isEmpty { Section { Text(verbatim:status) } }
             if !creating { Button("Delete record",role:.destructive) { removing = true } }
         }
-        .navigationTitle(spec.label)
+        .pageIdentity("LifeEdit").navigationTitle(spec.label)
         .navigationBarTitleDisplayMode(.inline)
         .disabled(working)
         .interactiveDismissDisabled(creating && (!entry.title.isEmpty || pending != nil))
@@ -313,7 +313,7 @@ private struct LifeEdit: View {
         .confirmationDialog("Delete this record and its local file?",isPresented:$removing,titleVisibility:.visible) {
             Button("Delete",role:.destructive) { save(delete:true) }
         }
-        .sheet(item:$selection) { item in CalendarEditor(selection:item,store:calendar) { selection = nil } }
+        .orbitSheet(item:$selection) { item in CalendarEditor(selection:item,store:calendar) { selection = nil } }
         .fileImporter(isPresented:$importing,allowedContentTypes:[.pdf,.html,.plainText,.image,OfficeFile.docx,.commaSeparatedText]) { result in
             guard case .success(let url) = result else { return }
             working = true

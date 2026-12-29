@@ -210,7 +210,7 @@ struct PDFLineEditor: View {
                     }
                 }
             }
-            .navigationTitle("Replace in place")
+            .pageIdentity("PDFLineEditor").navigationTitle("Replace in place")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }

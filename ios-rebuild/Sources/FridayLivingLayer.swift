@@ -31,9 +31,9 @@ struct FridayLivingLayer:View {
     private var moving:Bool { motion && !reduced && owner.phase == .active }
     var body:some View {
         ZStack {
-            if visible && owner.awake && owner.hiddenUntil == nil && !owner.preview {
+            if owner.modalHosts.isEmpty && visible && owner.awake && owner.hiddenUntil == nil && !owner.preview {
                 SingularityField(owner:owner,moving:moving && !owner.menu,lowPower:lowPower,settings:settings,screen:screen,vortex:vortex)
-                    .allowsHitTesting(!settings && !owner.menu && owner.keyboard > 2000)
+                    .allowsHitTesting(!owner.menu)
                     .ignoresSafeArea(.keyboard)
                     .transition(.scale(scale:0.8).combined(with:.opacity))
             }
@@ -72,7 +72,7 @@ struct FridayLivingLayer:View {
         .onChange(of:muted) { _,v in if v { stopInitiative(); voice.stop() } }
         .onChange(of:focus) { _,v in if v { stopInitiative(); voice.stop() } }
         .onChange(of:owner.expanded) { _,v in if v { stopInitiative() } }
-        .sheet(isPresented:$owner.menu) { FridayQuickPanel(owner:owner).presentationDetents([.medium,.large]) }
+        .sheet(isPresented:Binding(get:{ owner.menu && owner.modalHosts.isEmpty },set:{ owner.menu = $0 })) { FridayQuickPanel(owner:owner).presentationDetents([.medium,.large]) }
         .task(id:owner.phase) {
             guard owner.phase == .active else { return }
             if !owner.didWake && owner.awake && visible && !sleeping && !focus {
@@ -108,7 +108,7 @@ struct FridayLivingLayer:View {
     private var available:Bool {
         !settings && visible && owner.awake && !owner.expanded && !owner.menu && !owner.preview &&
         owner.hiddenUntil == nil && !owner.busy && !muted && !sleeping && !focus &&
-        !owner.inConversation && !voice.speaking && !voice.listening && !voice.recovering && owner.keyboard > 2000 &&
+        !owner.keyboardReply && owner.reviewMessage == nil && !owner.inConversation && !voice.speaking && !voice.listening && !voice.recovering && owner.keyboard > 2000 &&
         owner.phase == .active && owner.window?.rootViewController?.presentedViewController == nil &&
         !FridayPersonality.isQuiet
     }
@@ -206,7 +206,7 @@ private struct FridayTouchRegion:Shape {
     }
 }
 
-private struct SingularityField:View {
+struct SingularityField:View {
     @ObservedObject var owner:LivingFriday
     let moving:Bool
     let lowPower:Bool
@@ -237,7 +237,7 @@ private struct SingularityField:View {
     private var diameter:CGFloat { min(80,max(30,size)) }
     private var pinned:Bool {
         sleeping || focus || !moving || voiceOver || !roam ||
-        voice.listening || voice.speaking || owner.busy || !owner.text.isEmpty ||
+        owner.keyboardReply || owner.reviewMessage != nil || voice.listening || voice.speaking || owner.busy || !owner.text.isEmpty ||
         FocusClock.shared.model.session != nil || owner.manualUntil > Date()
     }
     private func saved(_ b:CGRect) -> CGPoint {
@@ -248,7 +248,9 @@ private struct SingularityField:View {
         let inset:CGFloat = settings ? 134 : (owner.expanded ? 55 : 0)
         let safe = screen.insetBy(dx:0,dy:min(inset,screen.height/3))
         let bounds = SingularityPolicy.bounds(safe,diameter:diameter,keyboard:min(owner.keyboard,bottom))
-        let center = SingularityPolicy.clamp(flight?.position ?? saved(bounds),bounds)
+        let docking = owner.keyboardReply || owner.reviewMessage != nil
+        let dock = CGPoint(x:screen.midX,y:min(screen.maxY,owner.keyboard)-215-diameter/2)
+        let center = SingularityPolicy.clamp(docking ? dock : (flight?.position ?? saved(bounds)),bounds)
         let origin = screen.origin
         let x = center.x - origin.x - diameter/2
         let y = center.y - origin.y - diameter/2
@@ -296,7 +298,7 @@ private struct SingularityField:View {
     }
 
     private func companion(_ center:CGPoint,_ bounds:CGRect) -> some View {
-        let showBubble = !settings && !owner.text.isEmpty && !muted && owner.keyboard > 2000
+        let showBubble = !owner.keyboardReply && owner.reviewMessage == nil && !owner.text.isEmpty && (!muted || owner.direct) && owner.keyboard > 2000
         let available = CGRect(x:screen.minX+8,y:screen.minY+6,width:screen.width-16,
                                        height:max(110,min(owner.keyboard,screen.maxY)-screen.minY-12))
         let anchor = SingularityPolicy.bubble(center:center,size:bubbleSize,screen:available,diameter:diameter)
@@ -333,7 +335,7 @@ private struct SingularityField:View {
                 .rotationEffect(.degrees(vortex ? -540 : 0))
                 .scaleEffect(vortex ? 0.04 : 1)
                 .allowsHitTesting(false).accessibilityHidden(true)
-            if !settings && owner.keyboard > 2000 {
+            if !owner.keyboardReply && owner.reviewMessage == nil {
                 FridayTouch(owner:owner,diameter:diameter) { offset,finished in
                     drag(center,bounds,offset:offset,finished:finished)
                 }.frame(width:diameter,height:diameter).contentShape(Circle())

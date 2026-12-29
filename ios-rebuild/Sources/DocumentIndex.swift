@@ -122,7 +122,7 @@ struct DocumentIndex: View {
                 }
             }
         }
-        .navigationTitle("Document library")
+        .pageIdentity("DocumentIndex").navigationTitle("Document library")
         .searchable(text: $search, prompt: "Text, source URL or collection")
         .confirmationDialog("Delete this saved text copy?", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }
@@ -247,7 +247,7 @@ private struct IndexedDocumentView: View {
             }
             Text(verbatim: row.note).textSelection(.enabled)
         }
-        .navigationTitle(row.category)
+        .pageIdentity("IndexedDocumentView").navigationTitle(row.category)
         .fileExporter(isPresented: $export, document: file, contentType: .pdf, defaultFilename: "Compass-copy") { result in
             do { _ = try result.get(); status = "PDF saved." } catch { status = error.localizedDescription }
             file = nil

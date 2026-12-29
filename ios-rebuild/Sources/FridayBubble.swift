@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Only the live dialogue enters the lens. Controls stay in layout coordinates.
 /// Padding supplies transparent samples between the text and the horizon.
-private struct BubbleLens:AnimatableModifier {
+struct BubbleLens:AnimatableModifier {
     var progress:Double
     let offset:CGSize
     let size:CGSize
@@ -14,7 +14,7 @@ private struct BubbleLens:AnimatableModifier {
         set { progress = newValue }
     }
     func body(content:Content) -> some View {
-        let pad = max(68,diameter/2+64)
+        let pad = max(68,diameter/2+64,abs(offset.height)-size.height/2+diameter/2)
         let center = CGPoint(x:pad + size.width/2 + offset.width,y:pad + size.height/2 + offset.height)
         let shader = ShaderLibrary.default.fridayAbsorb(
             .float2(Float(center.x),Float(center.y)),.float2(Float(size.width),Float(size.height)),
@@ -47,7 +47,7 @@ struct FridayBubble:View {
     private var policy:FridayBubblePolicy {
         .init(speaking:voice.speaking,listening:voice.listening,working:owner.busy,
               touching:touching,pinned:owner.bubblePinned,streaming:owner.streaming,
-              paused:owner.phase != .active || owner.menu || owner.expanded || owner.keyboard < 2000,
+              paused:owner.phase != .active || owner.menu || owner.keyboardReply || owner.keyboard < 2000,
               explicit:owner.dismissRequested,voiceOver:voiceOver)
     }
     private struct Gate:Equatable {
@@ -132,8 +132,7 @@ struct FridayBubble:View {
             .accessibilityLabel(owner.bubblePinned ? "Unpin" : "Pin")
             .accessibilityIdentifier("friday.bubble.pin")
             Button("Reply") {
-                owner.keyboardReply = true
-                owner.open()
+                owner.compose()
             }.accessibilityIdentifier("friday.bubble.reply")
             Button {
                 if owner.inConversation { owner.voiceStop = UUID() }

@@ -39,8 +39,8 @@ struct ProfileInterview: View {
             }
             NavigationLink("Manage memories") { NativeMemoryScreen() }
         }
-        .navigationTitle("Your profile")
-        .sheet(item: $selection) { question in
+        .pageIdentity("ProfileInterview").navigationTitle("Your profile")
+        .orbitSheet(item: $selection) { question in
             AddNativeMemorySheet(original: memories.first { $0.title == question.id }, prompt: question.id)
         }
     }

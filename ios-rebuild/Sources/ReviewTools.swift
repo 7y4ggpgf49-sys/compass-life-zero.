@@ -7,7 +7,7 @@ struct ReviewTools: View {
             NavigationLink("Adaptive training and strength") { TrainingReview() }
             NavigationLink("Evidence review") { SourceReview() }
             NavigationLink("Decision assistant") { DecisionReview() }
-        }.navigationTitle("Review tools")
+        }.pageIdentity("ReviewTools").navigationTitle("Review tools")
     }
 }
 
@@ -81,7 +81,7 @@ struct TrainingReview: View {
                 }.disabled(start < Date() || plan.count != sessions)
             }
             strength
-        }.navigationTitle("Training")
+        }.pageIdentity("TrainingReview").navigationTitle("Training")
     }
 
     private var strength: some View {
@@ -147,7 +147,7 @@ private struct SourceReview: View {
                     }
                 }
             }
-        }.navigationTitle("Evidence review")
+        }.pageIdentity("SourceReview").navigationTitle("Evidence review")
     }
 
     static func urls(_ text: String) -> [URL] {
@@ -200,7 +200,7 @@ private struct EvidenceForm: View {
                           claim.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (verdict != labels[0] && hosts.count < 2))
                 if !error.isEmpty { Text(error) }
             }
-        }.navigationTitle("Inspect sources")
+        }.pageIdentity("EvidenceForm").navigationTitle("Inspect sources")
     }
 }
 
@@ -247,7 +247,7 @@ private struct DecisionReview: View {
                 Text("Assumes constant contributions and no interest. No money moves.").font(.caption)
             }
             NavigationLink("Record a decision") { DailyBook(category: "Decisions") }
-        }.navigationTitle("Decision assistant")
+        }.pageIdentity("DecisionReview").navigationTitle("Decision assistant")
     }
 
     private func count(_ habit: DailyHabit, offset: Int) -> Int {

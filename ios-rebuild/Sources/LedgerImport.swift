@@ -35,7 +35,7 @@ struct LedgerImport: View {
                 }
             }
         }
-        .navigationTitle("Reconcile CSV")
+        .pageIdentity("LedgerImport").navigationTitle("Reconcile CSV")
         .fileImporter(isPresented: $picking, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
             pending = []
             message = ""

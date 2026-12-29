@@ -95,7 +95,7 @@ struct CashPlanner: View {
                     }
                 }
             }
-        }.navigationTitle("Cash planning").tint(Atlas.accent)
+        }.pageIdentity("CashPlanner").navigationTitle("Cash planning").tint(Atlas.accent)
     }
 
     private func forecast() -> CashScenario? {
@@ -230,7 +230,7 @@ private struct SavingScenarios: View {
                 LabeledContent("Monthly savings estimate", value: cash((reduction + 6) / 12))
                 Text("Assumes 52 weekly, 26 biweekly or 12 monthly charges per series. Selection does not cancel bills.").font(.caption)
             }
-        }.navigationTitle("Savings scenarios").tint(Atlas.accent)
+        }.pageIdentity("SavingScenarios").navigationTitle("Savings scenarios").tint(Atlas.accent)
     }
 
     private func annual(_ bill: CompassBill) -> Int {

@@ -87,7 +87,7 @@ struct MailFollowUp: View {
             .disabled(busy || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || date <= Date())
             if !status.isEmpty { Text(status) }
         }
-        .navigationTitle("Follow up")
+        .pageIdentity("MailFollowUp").navigationTitle("Follow up")
         .onChange(of: date) { _, _ in reminderSaved = false }
         .onChange(of: title) { _, _ in reminderSaved = false }
         .task {
@@ -117,7 +117,7 @@ struct MailFollowUp: View {
                 }
             }
         }
-        .sheet(item: $edit) { item in
+        .orbitSheet(item: $edit) { item in
             CalendarEditor(selection: item, store: calendar.store) { edit = nil }
         }
     }

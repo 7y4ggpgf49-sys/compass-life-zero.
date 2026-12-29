@@ -104,7 +104,7 @@ struct ReviewJournal: View {
                     }
                 }
             }
-        }.navigationTitle("Daily review")
+        }.pageIdentity("ReviewJournal").navigationTitle("Daily review")
     }
     private func save(_ category:String,_ value:String) {
         db.insert(DailyRecord(category,String(value.prefix(12000)),0)); commit()
@@ -132,6 +132,6 @@ struct FollowUpEditor: View {
                 catch { db.rollback(); self.error = error.localizedDescription }
             }.disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || title.count > 240)
             Text(error)
-        }.navigationTitle("Follow-up")
+        }.pageIdentity("FollowUpEditor").navigationTitle("Follow-up")
     }
 }

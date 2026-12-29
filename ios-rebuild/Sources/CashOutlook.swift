@@ -79,6 +79,6 @@ struct CashOutlook:View {
                 Text("Uses the last three complete months of Daily log, scaled to your chosen period. Excludes expenses matching a paid bill’s name and category. Includes overdue bills and scheduled repeats. Unmatched payments can count twice. Check estimates against complete records. No transfers are made.")
                 NavigationLink("Review bills") { BillDesk() }
             }
-        }.navigationTitle("Cash outlook").scrollDismissesKeyboard(.interactively)
+        }.pageIdentity("CashOutlook").navigationTitle("Cash outlook").scrollDismissesKeyboard(.interactively)
     }
 }

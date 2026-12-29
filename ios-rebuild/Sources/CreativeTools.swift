@@ -57,7 +57,7 @@ struct CreativeTools: View {
                 Text(message)
                 NavigationLink("Review a photo with a private model") { PhotoReview() }
             }.textFieldStyle(.roundedBorder).padding()
-        }.navigationTitle("Graphics")
+        }.pageIdentity("CreativeTools").navigationTitle("Graphics")
         .fileExporter(isPresented:$export,document:file,contentType:.png,defaultFilename:"Compass") { result in
             do { message = "Saved " + (try result.get()).lastPathComponent }
             catch { message = error.localizedDescription }
@@ -88,7 +88,7 @@ struct PhotoReview: View {
             if job != nil { Button("Cancel request") { stop(); answer = "Stopped waiting. Processing may continue on the server." } }
             Text(answer).textSelection(.enabled)
             Button("Clear photo and result") { stop(); photo = nil; jpeg = nil; answer = "" }
-        }.navigationTitle("Photo review")
+        }.pageIdentity("PhotoReview").navigationTitle("Photo review")
         .confirmationDialog("Send the displayed photo and question?",isPresented:$approve,titleVisibility:.visible) {
             Button("Send once") { send() }
         }
@@ -149,7 +149,7 @@ struct SavedShortcuts: View {
             ForEach(names,id:\.self) { item in Button(item) { pending = item } }
                 .onDelete { offsets in var list = names; list.remove(atOffsets:offsets); save(list) }
             Text(status)
-        }.navigationTitle("Saved shortcuts")
+        }.pageIdentity("SavedShortcuts").navigationTitle("Saved shortcuts")
         .confirmationDialog("Run \(pending) in Shortcuts? It can perform actions outside Compass.",isPresented:Binding(get:{!pending.isEmpty},set:{if !$0 {pending = ""}}),titleVisibility:.visible) {
             Button("Open Shortcuts and run") {
                 var url = URLComponents(string:"shortcuts://run-shortcut")

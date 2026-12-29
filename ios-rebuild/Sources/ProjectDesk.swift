@@ -66,7 +66,7 @@ struct ProjectDesk: View {
                 }.swipeActions { Button("Delete", role: .destructive) { deleting = project } }
             }
             NavigationLink("Project journal") { DailyBook(category: "Projects") }
-        }.navigationTitle("Projects").tint(Atlas.accent)
+        }.pageIdentity("ProjectDesk").navigationTitle("Projects").tint(Atlas.accent)
         .alert("Delete project and checklist?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { item in
             Button("Delete", role: .destructive) {
                 db.delete(item)
@@ -162,7 +162,7 @@ private struct ProjectDetail: View {
             if project.shoot { quote }
             ShareLink(item: report) { Label("Share project summary", systemImage: "square.and.arrow.up") }
                 .disabled(project.shoot && estimate == nil)
-        }.navigationTitle(project.shoot ? "Shoot plan" : "Milestones").tint(Atlas.accent)
+        }.pageIdentity("ProjectDetail").navigationTitle(project.shoot ? "Shoot plan" : "Milestones").tint(Atlas.accent)
         .onAppear {
             rate = NSDecimalNumber(decimal: Decimal(project.rate) / 100).stringValue
             extras = NSDecimalNumber(decimal: Decimal(project.costs) / 100).stringValue

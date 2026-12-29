@@ -130,10 +130,10 @@ struct AutomationControls: View {
                     }
                 }
             }
-        }.navigationTitle("Manage schedules")
+        }.pageIdentity("AutomationControls").navigationTitle("Manage schedules")
         .disabled(busy)
         .searchable(text:$search,prompt:"Find a topic or run")
-        .sheet(item:$editing,onDismiss:{ Task { await load(nil) } }) { job in
+        .orbitSheet(item:$editing,onDismiss:{ Task { await load(nil) } }) { job in
             MonitorRuleEditor(group:group,id:job.id,title:job.title,status:job.status,due:job.due,
                               revision:job.ruleRevision ?? 0,rule:job.rule ?? MonitorRule())
         }

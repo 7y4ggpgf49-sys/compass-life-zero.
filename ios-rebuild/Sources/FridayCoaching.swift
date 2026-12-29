@@ -113,6 +113,6 @@ struct FridayCoaching: View {
                 }.disabled(correction.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 Text("Try asking Friday “Plan my next hour”. The voice plan uses five-minute breaks.").font(.caption)
             }
-        }.navigationTitle("Offline coach")
+        }.pageIdentity("FridayCoaching").navigationTitle("Offline coach")
     }
 }

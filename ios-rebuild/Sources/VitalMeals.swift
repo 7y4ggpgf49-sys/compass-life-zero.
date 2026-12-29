@@ -124,7 +124,7 @@ struct VitalMeals: View {
             recommendations
             editor
             shopping
-        }.navigationTitle("Meal planner").scrollDismissesKeyboard(.interactively)
+        }.pageIdentity("VitalMeals").navigationTitle("Meal planner").scrollDismissesKeyboard(.interactively)
     }
     private var recommendations:some View {
         Section("Ideas for your time and budget") {

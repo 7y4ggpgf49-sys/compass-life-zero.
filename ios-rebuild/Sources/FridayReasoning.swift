@@ -100,7 +100,7 @@ struct FridayDecisionDesk: View {
                     DisclosureGroup(row.created.formatted() + " • " + row.category) { Text(verbatim:row.note) }
                 }
             }
-        }.navigationTitle("Decisions")
+        }.pageIdentity("FridayDecisionDesk").navigationTitle("Decisions")
         .onChange(of:assessment) { _,_ in job?.cancel(); answer = "" }
         .onDisappear { job?.cancel() }
     }
@@ -178,7 +178,7 @@ struct FridayMemoryDesk: View {
                     }
                 }
             }
-        }.navigationTitle("People and history").searchable(text:$search)
+        }.pageIdentity("FridayMemoryDesk").navigationTitle("People and history").searchable(text:$search)
     }
     private func addPerson() {
         let title = "Person • " + name.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -214,7 +214,7 @@ private struct FridayMemoryLinks: View {
                     DisclosureGroup(candidates[index].title) { Text(verbatim:candidates[index].content) }
                 }
             }
-        }.navigationTitle(note.title)
+        }.pageIdentity("FridayMemoryLinks").navigationTitle(note.title)
         .task(id:note.updatedAt) {
             state = "Searching permitted memories on this device…"
             let query = String((note.title + " " + note.content).prefix(350))

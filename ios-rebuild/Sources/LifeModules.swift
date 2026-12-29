@@ -28,7 +28,7 @@ struct LifeModules: View {
             ForEach(Self.categories.values.sorted().filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }, id: \.self) { category in
                 NavigationLink(category) { DailyBook(category: category) }
             }
-        }.searchable(text: $query).navigationTitle("Life systems")
+        }.searchable(text: $query).pageIdentity("LifeModules").navigationTitle("Life systems")
     }
 }
 
@@ -52,7 +52,7 @@ struct MoodEntry: View {
                 do { try db.save(); dismiss() } catch { self.error = error.localizedDescription }
             }
             Text(error)
-        }.navigationTitle("Daily check-in")
+        }.pageIdentity("MoodEntry").navigationTitle("Daily check-in")
     }
 }
 
@@ -133,7 +133,7 @@ struct WeeklyInsights: View {
                     LabeledContent(metric, value: total(matches.filter { $0.created >= week }) + " / " + total(matches.filter { $0.created < week }))
                 }
             }
-        }.tint(dashboardAccent).navigationTitle("Insights")
+        }.tint(dashboardAccent).pageIdentity("WeeklyInsights").navigationTitle("Insights")
     }
     private func total(_ values: [DailyRecord]) -> String {
         values.isEmpty ? "—" : String(values.reduce(0) { $0 + $1.amount })

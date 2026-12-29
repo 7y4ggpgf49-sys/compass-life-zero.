@@ -145,13 +145,13 @@ struct PDFMarkupDesk: View {
         .confirmationDialog("Cover the selection with the text in the comment field? This keeps the original text searchable underneath the annotation. Never use it for redaction.",isPresented:$confirmCover,titleVisibility:.visible) {
             Button("Apply visible overlay") { coverSelection() }
         }
-        .navigationTitle("PDF markup")
-        .sheet(isPresented:Binding(get:{ editingPage != nil },set:{ if !$0 { editingPage = nil } })) {
+        .pageIdentity("PDFMarkupDesk").navigationTitle("PDF markup")
+        .orbitSheet(isPresented:Binding(get:{ editingPage != nil },set:{ if !$0 { editingPage = nil } })) {
             if let original = editingPage {
                 PDFTextEditor(page:original) { replace(original,with:$0) }
             }
         }
-        .sheet(item:$lineEdit) { edit in
+        .orbitSheet(item:$lineEdit) { edit in
             PDFLineEditor(edit:edit) { replace(edit.page,with:$0) }
         }
         .confirmationDialog("Choose text or comment to replace with the comment field",isPresented:$choosingAnnotation,titleVisibility:.visible) {

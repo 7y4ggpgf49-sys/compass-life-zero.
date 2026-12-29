@@ -56,7 +56,7 @@ struct GoogleConsentView: View {
             if busy { ProgressView() }
             Text(message)
             Link("Manage or revoke access at Google",destination:URL(string:"https://myaccount.google.com/connections")!)
-        }.navigationTitle(title).disabled(busy)
+        }.pageIdentity("GoogleConsentView").navigationTitle(title).disabled(busy)
         .task(id:key) { pending = UserDefaults.standard.string(forKey:key) ?? ""; perform("connection") }
         .onChange(of:phase) { _,value in if value == .active && !pending.isEmpty { perform("review") } }
         .confirmationDialog("Remove the stored link? Revoke Google permissions separately in your Google account.",isPresented:$removing,titleVisibility:.visible) {

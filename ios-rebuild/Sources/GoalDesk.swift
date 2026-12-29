@@ -54,7 +54,7 @@ struct GoalDesk: View {
                     }
                 }
             }
-        }.navigationTitle("Goals").tint(Atlas.accent)
+        }.pageIdentity("GoalDesk").navigationTitle("Goals").tint(Atlas.accent)
     }
 }
 
@@ -125,7 +125,7 @@ private struct GoalEditor: View {
                     Label(task.title, systemImage: task.isComplete ? "checkmark.circle" : "circle")
                 }
             }
-        }.navigationTitle("Goal details").tint(Atlas.accent)
+        }.pageIdentity("GoalEditor").navigationTitle("Goal details").tint(Atlas.accent)
         .onAppear {
             detail = goal.detail
             completed = goal.isComplete

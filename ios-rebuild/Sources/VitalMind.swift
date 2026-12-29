@@ -50,7 +50,7 @@ struct VitalMind: View {
                 LabeledContent("Weekday mood",value:mean(weekdays.map { Double($0.amount) }))
             }
             relationship
-        }.navigationTitle("Mood patterns").scrollDismissesKeyboard(.interactively)
+        }.pageIdentity("VitalMind").navigationTitle("Mood patterns").scrollDismissesKeyboard(.interactively)
     }
     private var relationship:some View {
         let sleep = Dictionary(grouping:month.filter { $0.category == "Sleep (min)" }) { DailyHabit.key($0.created) }
@@ -110,7 +110,7 @@ struct VitalPause: View {
                 }
                 Button("Start over") { step = 0 }
             }
-        }.navigationTitle("Take a pause")
+        }.pageIdentity("VitalPause").navigationTitle("Take a pause")
         .onChange(of:phase) { _,p in if p != .active { running = false } }
         .task(id:running) {
             guard running else { return }
@@ -160,7 +160,7 @@ struct VitalHabits: View {
             review
             NavigationLink("Adjust reduction goals") { HealthCoach() }
             NavigationLink("Update routine rules") { RoutineDesk() }
-        }.navigationTitle("Habit costs").scrollDismissesKeyboard(.interactively)
+        }.pageIdentity("VitalHabits").navigationTitle("Habit costs").scrollDismissesKeyboard(.interactively)
     }
     private func save() {
         guard let cents = Vital.amount(price), selected == nil || habit != nil else { status = "Check the cost and activity."; return }

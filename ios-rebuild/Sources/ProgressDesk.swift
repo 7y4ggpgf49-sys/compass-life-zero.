@@ -175,7 +175,7 @@ struct ProgressDesk: View {
             }
             Text("Habits and task settings stay on this device. Task and goal records use the existing backup system.").font(.footnote)
         }
-        .navigationTitle("Progress")
+        .pageIdentity("ProgressDesk").navigationTitle("Progress")
         .onAppear { now = Date() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in now = Date() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in now = Date() }
@@ -341,7 +341,7 @@ private struct TaskPlanEditor: View {
                 } catch { message = error.localizedDescription }
             }
         }
-        .navigationTitle("Task settings")
+        .pageIdentity("TaskPlanEditor").navigationTitle("Task settings")
         .onAppear {
             goal = plan?.goalID
             prerequisites = plan?.requirements ?? []

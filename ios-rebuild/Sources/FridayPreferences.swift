@@ -104,7 +104,7 @@ struct FridayQuickPanel:View {
                     NavigationLink("Command center") { CommandCenterDesk() }
                     NavigationLink("Saved conversations") { ConversationArchive() }
                 }
-            }.navigationTitle("Friday").navigationBarTitleDisplayMode(.inline)
+            }.pageIdentity("FridayQuickPanel").navigationTitle("Friday").navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("Close") { owner.menu = false } }
         }
     }
@@ -181,7 +181,7 @@ struct FridayPreferences:View {
                 Button("Return to the upper right") {
                     visible = true; owner.hiddenUntil = nil; x = 0.97; y = 0.10; owner.reset = UUID()
                 }
-                Text("Tap for full conversation, double tap for voice, hold for commands or drag to move. Turn exploration off to stay near your chosen position.").font(.footnote)
+                Text("Tap to type in place, double tap for voice, hold for commands or drag to move. Turn exploration off to stay near your chosen position.").font(.footnote)
             }
             Section("Dialogue absorption") {
                 LabeledContent("Animation duration", value: String(format:"%.2f s",FridayBubblePolicy.duration(speed:bubbleSpeed)))
@@ -240,7 +240,7 @@ struct FridayPreferences:View {
         .safeAreaInset(edge:.top,spacing:0) {
             if visible { GravityPreview(owner:owner).allowsHitTesting(false).accessibilityHidden(true) }
         }
-        .navigationTitle("Living Singularity")
+        .pageIdentity("FridayPreferences").navigationTitle("Living Singularity")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             strength = min(1,max(0,strength))

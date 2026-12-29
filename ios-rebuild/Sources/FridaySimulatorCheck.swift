@@ -104,6 +104,13 @@ struct FridaySimulatorCheck:View {
                 if owner.orbFrame.width >= 40 && owner.phase == .active && owner.gravity.lastPosition != nil { break }
                 try await Task.sleep(for:.milliseconds(100))
             }
+            #if PERSONAL_BUILD
+            try verify(WorkspaceEntry.all.count == 64,"Personal route count")
+            #endif
+            for entry in WorkspaceEntry.all {
+                try verify(WorkspaceKnowledge.guide(entry.title)?.route == entry.id, "Missing context: " + entry.title)
+                try verify(WorkspaceKnowledge.answer("help here",page:entry.title)?.contains(entry.title) == true,"Missing help: " + entry.title)
+            }
             let frame = owner.orbFrame
             try verify(frame.width >= 40 && frame.height >= 40 && owner.phase == .active,
                        "orb bounds " + String(describing:frame) + ", phase " + String(describing:owner.phase))

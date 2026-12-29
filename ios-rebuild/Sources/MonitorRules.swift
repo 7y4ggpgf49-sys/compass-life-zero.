@@ -59,7 +59,7 @@ struct MonitorRuleEditor: View {
                 if !message.isEmpty { Text(message) }
             }
             .disabled(busy)
-            .navigationTitle("Monitor rule")
+            .pageIdentity("MonitorRuleEditor").navigationTitle("Monitor rule")
             .toolbar { Button("Cancel") { dismiss() }.disabled(busy) }
             .interactiveDismissDisabled(busy)
             .onChange(of:backend.baseURL) { _,_ in dismiss() }

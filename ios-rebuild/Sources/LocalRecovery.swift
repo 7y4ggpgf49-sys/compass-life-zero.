@@ -211,7 +211,7 @@ struct LocalRecovery: View {
                     Button("Discard preview") { self.preview = nil }
                 }
             }
-        }.navigationTitle("Local recovery")
+        }.pageIdentity("LocalRecovery").navigationTitle("Local recovery")
         .onChange(of:scenePhase) { _,phase in if phase == .background { temporaryKey = ""; preview = nil; resume = false } }
         .onChange(of:preview?.vault.exportedAt) { _,_ in resume = false }
         .onDisappear { if !choosing { temporaryKey = "" } }

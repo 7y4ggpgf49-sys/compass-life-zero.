@@ -300,7 +300,7 @@ struct WorkspaceGrid: View {
                     }
                 }
             }.environment(\.editMode,.constant(.active))
-                .navigationTitle("Pinned")
+                .pageIdentity("WorkspaceGrid").navigationTitle("Pinned")
                 .toolbar { Button("Done") { customize = false } }
         }
     }
@@ -327,7 +327,7 @@ struct WorkspaceGrid: View {
             #endif
         }.scrollDismissesKeyboard(.interactively).background { CompassSky() }.searchable(text:$query,prompt:"Find a workspace or tool")
             .toolbar { ToolbarItem(placement:.topBarTrailing) { controls } }
-            .sheet(isPresented:$customize) { editor }
+            .orbitSheet(isPresented:$customize) { editor }
             .onChange(of:track) { _,enabled in
                 if !enabled { recent = ""; if group == "Recent" { group = "All" } }
             }
@@ -379,8 +379,8 @@ private struct RecordFinder: View {
                 }
             }
         }.searchable(text:$term,prompt:"Search titles and details")
-        .navigationTitle("Personal records")
-        .sheet(item:$task) { AddTaskSheet(original:$0) }
-        .sheet(item:$memory) { AddNativeMemorySheet(original:$0) }
+        .pageIdentity("RecordFinder").navigationTitle("Personal records")
+        .orbitSheet(item:$task) { AddTaskSheet(original:$0) }
+        .orbitSheet(item:$memory) { AddNativeMemorySheet(original:$0) }
     }
 }

@@ -43,6 +43,6 @@ struct SportCoach: View {
                     LabeledContent("\(km) km", value: clock((minutes * 60 * km + distance / 2) / distance))
                 }
             }
-        }.navigationTitle("Sport").tint(Atlas.accent)
+        }.pageIdentity("SportCoach").navigationTitle("Sport").tint(Atlas.accent)
     }
 }

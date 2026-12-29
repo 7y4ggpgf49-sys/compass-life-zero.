@@ -44,7 +44,7 @@ struct ArchiveImport: View {
                     Button("Discard preview",role:.cancel) { self.preview = nil }
                 }
             }
-        }.disabled(busy).navigationTitle("Import backup")
+        }.disabled(busy).pageIdentity("ArchiveImport").navigationTitle("Import backup")
         .privacySensitive()
         .onChange(of:phase) { _,phase in if phase == .background { generation = UUID(); passphrase = ""; file = nil; preview = nil } }
         .onDisappear { generation = UUID(); passphrase = ""; file = nil; preview = nil }

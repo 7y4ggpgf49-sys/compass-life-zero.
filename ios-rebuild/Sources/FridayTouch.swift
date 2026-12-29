@@ -50,7 +50,7 @@ struct FridayTouch:UIViewRepresentable {
         }
         override func accessibilityActivate() -> Bool { tap(); return true }
         @objc private func tap() {
-            if owner?.expanded == true { owner?.listen() } else { owner?.open() }
+            owner?.compose()
         }
         @objc private func doubleTap() { owner?.listen() }
         @objc private func listen() -> Bool { doubleTap(); return true }

@@ -104,7 +104,7 @@ struct FridayAutonomyDesk: View {
                 }
             }
         }
-        .navigationTitle("Friday permissions")
+        .pageIdentity("FridayAutonomyDesk").navigationTitle("Friday permissions")
         .onAppear { refresh() }
         .confirmationDialog("Allow independent local task creation for direct typed or spoken requests?",isPresented:$confirm,titleVisibility:.visible) {
             Button("Allow on this device") { independent = true }

@@ -47,7 +47,7 @@ struct WordAutomation: View {
                 }
             }
         }
-        .navigationTitle("Document automation")
+        .pageIdentity("WordAutomation").navigationTitle("Document automation")
         .disabled(generating)
         .onAppear { if let stored = try? JSONDecoder().decode(WordRecipe.self,from:saved) { recipe = stored } }
         .onChange(of:recipe) { _,_ in preview = nil; status = "" }
@@ -120,7 +120,7 @@ struct WordChartObject: View {
                 }
             } else { Text("Check the row count, labels and data column.") }
             if !status.isEmpty { Text(status) }
-        }.navigationTitle("Chart from table")
+        }.pageIdentity("WordChartObject").navigationTitle("Chart from table")
     }
     private func graph(_ values:[Point]) -> some View {
         VStack(alignment:.leading) {
@@ -180,7 +180,7 @@ struct WordTemplateShelf: View {
             if !status.isEmpty { Text(status) }
         }
         .disabled(busy)
-        .navigationTitle("Document templates")
+        .pageIdentity("WordTemplateShelf").navigationTitle("Document templates")
         .onAppear { reload() }
         .confirmationDialog(removing ? "Delete \(pending)?" : "Replace this editor’s contents with \(pending)? Unsaved changes will be lost.",isPresented:$confirming,titleVisibility:.visible) {
             Button(removing ? "Delete template" : "Open a copy",role:.destructive) { useTemplate() }

@@ -250,7 +250,7 @@ private struct WordMailMerge: View {
             }
         }
         .disabled(working)
-        .navigationTitle("Mail merge")
+        .pageIdentity("WordMailMerge").navigationTitle("Mail merge")
         .toolbar {
             ToolbarItemGroup(placement:.keyboard) {
                 Spacer()
@@ -333,7 +333,7 @@ private struct WordPageObject: View {
             }
             if !error.isEmpty { Text(error) }
         }
-        .navigationTitle("PDF page")
+        .pageIdentity("WordPageObject").navigationTitle("PDF page")
         .fileImporter(isPresented:$choosing,allowedContentTypes:[.pdf]) { result in
             do {
                 let url = try result.get()

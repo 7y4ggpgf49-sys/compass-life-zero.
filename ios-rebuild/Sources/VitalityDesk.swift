@@ -30,7 +30,7 @@ struct VitalityDesk: View {
                 NavigationLink("Daily log and history") { DailyBook() }
                 Text("Saved entries appear in Daily log and encrypted backups. Check sync preferences before recording sensitive information.").font(.footnote)
             }
-        }.navigationTitle("Life tracker").tint(Atlas.accent)
+        }.pageIdentity("VitalityDesk").navigationTitle("Life tracker").tint(Atlas.accent)
     }
 }
 

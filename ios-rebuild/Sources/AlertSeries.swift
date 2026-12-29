@@ -39,7 +39,7 @@ struct AlertSeries: View {
                     }
                 }
             }
-        }.disabled(busy).navigationTitle("Alert series").task { await reload() }
+        }.disabled(busy).pageIdentity("AlertSeries").navigationTitle("Alert series").task { await reload() }
     }
     private func reload() async {
         let requests = await center.pendingNotificationRequests()

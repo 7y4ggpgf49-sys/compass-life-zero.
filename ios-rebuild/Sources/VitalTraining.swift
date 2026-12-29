@@ -36,7 +36,7 @@ struct VitalTraining: View {
                 NavigationLink("Review Apple Watch workouts") { NativeWatchScreen() }
                 #endif
             }
-        }.navigationTitle("Training").scrollDismissesKeyboard(.interactively)
+        }.pageIdentity("VitalTraining").navigationTitle("Training").scrollDismissesKeyboard(.interactively)
     }
     private var project:some View {
         Section("Project 365") {

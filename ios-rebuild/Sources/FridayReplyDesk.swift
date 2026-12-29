@@ -49,7 +49,7 @@ struct FridayReplyDesk: View {
                     }.buttonStyle(.borderless)
                 }
             }
-        }.navigationTitle("Replies")
+        }.pageIdentity("FridayReplyDesk").navigationTitle("Replies")
         .onChange(of:api.baseURL) { _,_ in scanner.reset() }
     }
 }

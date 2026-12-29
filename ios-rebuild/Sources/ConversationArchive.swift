@@ -15,7 +15,7 @@ struct ConversationArchive: View {
             ForEach(filtered) { entry in
                 NavigationLink {
                     ScrollView { Text(entry.note).textSelection(.enabled).padding() }
-                        .navigationTitle("Transcript")
+                        .pageIdentity("ConversationArchive").navigationTitle("Transcript")
                 } label: {
                     VStack(alignment: .leading) {
                         Text(entry.created.formatted()).font(.caption)
@@ -27,7 +27,7 @@ struct ConversationArchive: View {
                 for index in offsets { db.delete(snapshot[index]) }
                 do { try db.save() } catch { db.rollback(); message = error.localizedDescription }
             }
-        }.navigationTitle("Saved chats").searchable(text: $search)
+        }.pageIdentity("ConversationArchive").navigationTitle("Saved chats").searchable(text: $search)
     }
 }
 
@@ -66,12 +66,12 @@ struct ConversationRecall: View {
                     }
                 }
             }.searchable(text:$query,prompt:"Search saved conversations")
-            .navigationTitle("Recall a chat")
+            .pageIdentity("ConversationRecall").navigationTitle("Recall a chat")
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement:.confirmationAction) { Button("Review") { showReview = true }.disabled(excerpt.isEmpty) }
             }
-            .sheet(isPresented:$showReview) {
+            .orbitSheet(isPresented:$showReview) {
                 NavigationStack {
                     CompassForm {
                         Text("Sending your next AI chat will include this edited excerpt. It will be excluded from subsequent AI history, and the free backup route will be disabled for this request.")
@@ -82,7 +82,7 @@ struct ConversationRecall: View {
                             attach(excerpt)
                         }.disabled(excerpt.utf16.count > 1000 || excerpt.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                         Button("Clear text") { excerpt = "" }
-                    }.navigationTitle("Review exact text")
+                    }.pageIdentity("ConversationRecall").navigationTitle("Review exact text")
                     .toolbar { Button("Back") { showReview = false } }
                 }
             }

@@ -84,7 +84,7 @@ struct GrowthDesk: View {
                 achievement("A week of practice", habits.contains { $0.streak(asOf: Date()) >= 7 })
                 achievement("All-rounder", Set(habits.filter { !$0.days.isEmpty }.map(\.area)).count == Self.areas.count)
             }
-        }.navigationTitle("Growth").tint(Atlas.accent)
+        }.pageIdentity("GrowthDesk").navigationTitle("Growth").tint(Atlas.accent)
     }
 
     private func achievement(_ title: String, _ unlocked: Bool) -> some View {
@@ -205,7 +205,7 @@ struct PracticeDesk: View {
                     }.swipeActions { Button("Remove", role: .destructive) { removing = card } }
                 }
             }
-        }.navigationTitle("Practice").tint(Atlas.accent)
+        }.pageIdentity("PracticeDesk").navigationTitle("Practice").tint(Atlas.accent)
         .alert("Delete this card?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { card in
             Button("Delete", role: .destructive) { db.delete(card); _ = save("Card deleted.") }
             Button("Cancel", role: .cancel) {}

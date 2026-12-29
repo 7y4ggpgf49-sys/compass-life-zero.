@@ -41,7 +41,7 @@ struct CreditLog: View {
                     LabeledContent(row.date+" • "+row.source+" • "+row.model,value:String(row.score))
                 }
             }.disabled(backend.busy || !backend.isConfigured)
-        }.navigationTitle("Credit")
+        }.pageIdentity("CreditLog").navigationTitle("Credit")
         .confirmationDialog("Request your credit feed from the configured provider? Provider fees may apply.",isPresented:$refresh,titleVisibility:.visible) {
             Button("Refresh") { Task { await backend.loadScores(refresh:true) } }
         }

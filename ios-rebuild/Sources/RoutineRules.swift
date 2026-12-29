@@ -129,7 +129,7 @@ struct RoutineRules: View {
                 }
                 Button("Save rules") { confirm = true }.disabled(policy.allowedDays.isEmpty || policy.eventName.count > 100)
             }
-        }.navigationTitle("Run rules")
+        }.pageIdentity("RoutineRules").navigationTitle("Run rules")
         .onAppear {
             guard !loaded else { return }
             do {

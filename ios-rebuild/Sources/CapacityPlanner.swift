@@ -49,7 +49,7 @@ struct CapacityPlanner: View {
                 }
             }
             Button("Apply reviewed dates") { confirm = true }.disabled(preview.isEmpty)
-        }.navigationTitle("Plan overdue tasks")
+        }.pageIdentity("CapacityPlanner").navigationTitle("Plan overdue tasks")
         .confirmationDialog("Move \(preview.count) tasks?",isPresented:$confirm,titleVisibility:.visible) {
             Button("Move reviewed tasks") { refresh(apply:true) }
         }
@@ -114,6 +114,6 @@ struct CashWindow: View {
                     Text("In \(day.income,format:.currency(code:"USD")) • Out \(day.spending,format:.currency(code:"USD"))").font(.caption)
                 }
             }
-        }.navigationTitle("Recorded cash flow")
+        }.pageIdentity("CashWindow").navigationTitle("Recorded cash flow")
     }
 }

@@ -34,7 +34,7 @@ struct SealedNotebook: View {
                 }
             }
         }
-        .navigationTitle("Sealed notes").privacySensitive()
+        .pageIdentity("SealedNotebook").navigationTitle("Sealed notes").privacySensitive()
         .onChange(of:phase) { _,p in if p != .active { clear() } }
         .onDisappear { clear() }
         .confirmationDialog("Delete this note? Backup copies may remain.",isPresented:Binding(get:{ removing != nil },set:{ if !$0 { removing = nil } }),titleVisibility:.visible) {

@@ -144,7 +144,7 @@ struct MessageDesk: View {
                 if !status.isEmpty { Text(status).font(.callout).textSelection(.enabled) }
             }
         }
-        .navigationTitle("Compose")
+        .pageIdentity("MessageDesk").navigationTitle("Compose")
         .onChange(of: channel) { _, _ in status = ""; clearDelivery() }
         .sheet(isPresented: $picking) {
             ContactAddressPicker(email: channel == .email) { address in

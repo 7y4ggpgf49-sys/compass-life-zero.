@@ -133,7 +133,7 @@ struct ResearchMonitor: View {
             }
         }
         .disabled(busy)
-        .navigationTitle("Source monitors")
+        .pageIdentity("ResearchMonitor").navigationTitle("Source monitors")
         .onChange(of: api.baseURL) { _, _ in jobs = []; status = ""; action = nil }
         .confirmationDialog(action?.label ?? "", isPresented: Binding(get: { action != nil }, set: { if !$0 { action = nil } }), titleVisibility: .visible, presenting: action) { choice in
             Button("Confirm " + choice.route) { Task { await perform(choice) } }

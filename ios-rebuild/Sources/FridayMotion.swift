@@ -134,7 +134,7 @@ struct WorkloadDesk:View {
                 NavigationLink("Money and wellness charts") { TrendsDashboard() }
             }
         }
-        .navigationTitle("Workload")
+        .pageIdentity("WorkloadDesk").navigationTitle("Workload")
         .task(id:phase) {
             while phase == .active && !Task.isCancelled {
                 now = .now
@@ -159,7 +159,7 @@ struct BillOutlook:View {
     var body:some View {
         TimelineView(.periodic(from:.now,by:60)) { time in
             outlook(at:time.date)
-        }.navigationTitle("Bill outlook")
+        }.pageIdentity("BillOutlook").navigationTitle("Bill outlook")
     }
     private func summarize(_ bills:[CompassBill]) -> [Total] {
         var sums:[String:Decimal] = [:]

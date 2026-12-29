@@ -50,7 +50,7 @@ private struct EditParagraph: View {
             }.onDelete { offsets in if offsets.count < draft.runs.count { draft.runs.remove(atOffsets:offsets) } }
             Button("Add text segment") { draft.runs.append(OfficeRun()) }
             }
-        }.navigationTitle(draft.table == nil ? "Format block" : "Edit table")
+        }.pageIdentity("EditParagraph").navigationTitle(draft.table == nil ? "Format block" : "Edit table")
         .toolbar { Button("Save") { save(draft); dismiss() } }
     }
 }

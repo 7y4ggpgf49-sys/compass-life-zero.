@@ -289,7 +289,7 @@ struct CloudDesk: View {
                 schedules
                 inbox
             }
-        }.disabled(cloud.busy).navigationTitle("Compass Cloud")
+        }.disabled(cloud.busy).pageIdentity("CloudDesk").navigationTitle("Compass Cloud")
         .confirmationDialog(action,isPresented:Binding(get:{!action.isEmpty},set:{if !$0 {action = ""}}),titleVisibility:.visible) {
             Button("Confirm",role:action.hasPrefix("Delete") || action.hasPrefix("Cancel") || action.hasPrefix("Revoke") ? .destructive : nil) { perform(action) }
         }.onDisappear { lock() }

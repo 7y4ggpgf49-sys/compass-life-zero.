@@ -153,7 +153,7 @@ struct HealthXMLImport: View {
                 }
             }
         }
-        .navigationTitle("Health import")
+        .pageIdentity("HealthXMLImport").navigationTitle("Health import")
         .fileImporter(isPresented: $picking, allowedContentTypes: [.xml]) { result in
             pending = []
             message = ""

@@ -97,7 +97,7 @@ struct BankDesk: View {
                     }
                 }
             }
-        }.navigationTitle("Bank reconciliation")
+        }.pageIdentity("BankDesk").navigationTitle("Bank reconciliation")
             .searchable(text:$search,prompt:"Merchant or date")
             .disabled(busy)
             .onChange(of:backend.baseURL) { _,_ in clear() }

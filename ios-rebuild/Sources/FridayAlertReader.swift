@@ -31,7 +31,7 @@ struct FridayAlertReader: View {
             Text("Tap one alert to read it aloud. Try asking Friday “Read my alerts” for unread Compass items.").font(.caption)
             let rows = entries
             ForEach(rows.indices,id:\.self) { index in Button(rows[index]) { play([rows[index]]) }.disabled(reading != nil) }
-        }.navigationTitle("Listen to alerts").onDisappear { stop() }
+        }.pageIdentity("FridayAlertReader").navigationTitle("Listen to alerts").onDisappear { stop() }
     }
     private func stop() {
         if let reading { reading.cancel(); voice.stop() }

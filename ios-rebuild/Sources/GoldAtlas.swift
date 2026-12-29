@@ -218,7 +218,7 @@ struct MemoryReview: View {
                 }
             }
         }
-        .navigationTitle("Memory review")
+        .pageIdentity("MemoryReview").navigationTitle("Memory review")
         .confirmationDialog("Replace \(originals.count) local notes with one?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Merge notes", role: .destructive) { merge() }
         }

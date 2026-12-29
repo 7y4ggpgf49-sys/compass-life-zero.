@@ -104,7 +104,7 @@ struct TrendsDashboard: View {
                 Text("Tasks due through now, grouped by due date and shown with their current completion status.").font(.footnote)
             }
         }
-        .navigationTitle("Daily trends")
+        .pageIdentity("TrendsDashboard").navigationTitle("Daily trends")
         .tint(dashboardAccent)
         .onChange(of: length) { _,_ in selected = nil }
         .task(id: phase) {
@@ -220,6 +220,6 @@ private struct TrendDetails: View {
                     }
                 }
             }
-        }.navigationTitle(metric == .tasks ? "Tasks due" : metric.rawValue)
+        }.pageIdentity("TrendDetails").navigationTitle(metric == .tasks ? "Tasks due" : metric.rawValue)
     }
 }

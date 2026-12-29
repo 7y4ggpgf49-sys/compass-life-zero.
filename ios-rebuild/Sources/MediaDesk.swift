@@ -19,7 +19,7 @@ struct MediaDesk: View {
             } footer: {
                 Text("Edits stay on this device until you export or share. Save a copy before leaving the editor.")
             }
-        }.navigationTitle("Photos and PDFs")
+        }.pageIdentity("MediaDesk").navigationTitle("Photos and PDFs")
     }
 }
 
@@ -220,7 +220,7 @@ private struct PhotoAdjustments: View {
                 }.disabled(busy)
             }
         }
-        .navigationTitle("Photo editor")
+        .pageIdentity("PhotoAdjustments").navigationTitle("Photo editor")
         .fullScreenCover(isPresented: $cameraOpen) {
             FieldCamera { image in
                 cameraOpen = false

@@ -42,14 +42,14 @@ struct PDFTextEditor: View {
                 if !message.isEmpty { Text(message) }
                 Button("Review replacement") { render() }
             }
-            .navigationTitle("Edit page text")
+            .pageIdentity("PDFTextEditor").navigationTitle("Edit page text")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement:.keyboard) { Button("Done") { typing = false } }
             }
             .onAppear { if text.isEmpty { text = page.string ?? "" } }
-            .sheet(isPresented: Binding(get:{ proposed != nil },set:{ if !$0 { proposed = nil } })) {
+            .orbitSheet(isPresented: Binding(get:{ proposed != nil },set:{ if !$0 { proposed = nil } })) {
                 if let target = proposed {
                     VStack {
                         Text("Text-only replacement").font(.headline).fridayLens()

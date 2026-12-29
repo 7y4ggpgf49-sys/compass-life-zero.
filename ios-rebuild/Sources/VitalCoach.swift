@@ -53,7 +53,7 @@ struct VitalCoach: View {
                     DisclosureGroup(row.category + " · " + row.created.formatted(date:.abbreviated,time:.omitted)) { Text(row.note) }
                 }
             }
-        }.navigationTitle("Progress coach")
+        }.pageIdentity("VitalCoach").navigationTitle("Progress coach")
         .onChange(of:notify) { _,on in
             if on {
                 Task {
@@ -160,7 +160,7 @@ struct VitalSignals: View {
                     Button("Monitor " + row.note) { db.delete(row); _ = Vital.save(db,status:&status) }
                 }
             }
-        }.navigationTitle("Spending review")
+        }.pageIdentity("VitalSignals").navigationTitle("Spending review")
     }
 }
 
@@ -190,7 +190,7 @@ struct VitalPatterns: View {
             triggers(moods)
             NavigationLink("Emotional triggers and reflection") { VitalMind() }
             NavigationLink("Habit patterns") { VitalHabits() }
-        }.navigationTitle("Behavior patterns")
+        }.pageIdentity("VitalPatterns").navigationTitle("Behavior patterns")
     }
     private func triggers(_ moods:[Date:Double]) -> some View {
         let logs = groups("Mood (1–10)").values.flatMap { $0 }.filter { $0.note.hasPrefix("Trigger · ") }

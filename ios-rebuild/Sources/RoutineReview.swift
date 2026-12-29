@@ -65,7 +65,7 @@ struct RoutineReview: View {
                 }
             }
             Text(status)
-        }.navigationTitle(routine.title)
+        }.pageIdentity("RoutineReview").navigationTitle(routine.title)
         .confirmationDialog("Generate \(proposal.count) tasks and advance this schedule? Existing tasks with the same name and date will be skipped.",isPresented:Binding(get:{!proposal.isEmpty},set:{if !$0 {proposal = []}}),titleVisibility:.visible) {
             Button("Create reviewed dates") { generate() }
         }

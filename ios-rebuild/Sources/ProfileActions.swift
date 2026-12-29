@@ -21,7 +21,7 @@ struct ProfileActions: View {
                 }
             }
             NavigationLink("Review memory privacy") { MemoryAccess() }
-        }.navigationTitle("Apply your answers")
+        }.pageIdentity("ProfileActions").navigationTitle("Apply your answers")
     }
 }
 
@@ -83,7 +83,7 @@ private struct ProfileApplication: View {
             } footer: {
                 Text("Settings replace values on this device. Tasks and goals can sync if you use encrypted sync. No AI request or external action is made.")
             }
-        }.navigationTitle("Personalize")
+        }.pageIdentity("ProfileApplication").navigationTitle("Personalize")
         .confirmationDialog("Apply " + destination.rawValue + "?",isPresented:$reviewing,titleVisibility:.visible) {
             Button("Apply to Compass") { apply() }
         } message: { Text("Use the values shown in this form. Your saved profile answer stays unchanged.") }

@@ -53,7 +53,7 @@ struct PermissionDesk: View {
                 Text(backupResult)
                 Text("Capability checks do not verify a recording, cloud backup or model reply.").font(.caption)
             }
-        }.navigationTitle("Permissions")
+        }.pageIdentity("PermissionDesk").navigationTitle("Permissions")
         .onChange(of:phase) { _,new in if new == .active { refreshID = UUID() } }
         .task(id: refreshID) {
             guard phase == .active else { return }

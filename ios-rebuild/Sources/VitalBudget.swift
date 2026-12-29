@@ -73,7 +73,7 @@ struct VitalBudget: View {
             spendingReview
             subscriptions
             forecast
-        }.navigationTitle("Spending plan").scrollDismissesKeyboard(.interactively)
+        }.pageIdentity("VitalBudget").navigationTitle("Spending plan").scrollDismissesKeyboard(.interactively)
             .task(id:alertKey) { await notify() }
     }
     private func bar(_ name:String,_ used:Int,_ cap:Int) -> some View {
@@ -209,7 +209,7 @@ struct VitalGoals: View {
                     }
                 }
             }
-        }.navigationTitle("Savings and splits").scrollDismissesKeyboard(.interactively)
+        }.pageIdentity("VitalGoals").navigationTitle("Savings and splits").scrollDismissesKeyboard(.interactively)
     }
     private var trip:some View {
         Section("Trip estimate") {

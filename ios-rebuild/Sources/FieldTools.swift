@@ -63,7 +63,7 @@ struct PackingTool: View {
                 NavigationLink("Projects") { ProjectDesk() }
                 ShareLink(item: list.map { "☐ " + $0 }.joined(separator: "\n"))
             }
-        }.navigationTitle("Packing list")
+        }.pageIdentity("PackingTool").navigationTitle("Packing list")
     }
 }
 
@@ -93,6 +93,6 @@ struct FlightClock: View {
                 Text(destination)
             }.environment(\.timeZone, TimeZone(identifier: destination) ?? .current)
             Text("Select the origin first. Changing the zone preserves the same instant. Include layovers in elapsed time.")
-        }.navigationTitle("Arrival calculator")
+        }.pageIdentity("FlightClock").navigationTitle("Arrival calculator")
     }
 }

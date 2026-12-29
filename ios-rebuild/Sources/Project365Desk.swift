@@ -113,10 +113,10 @@ struct Project365Desk:View {
                 Text("Minutes and effort come from your entries. Avoid logging an activity twice if you imported a daily total.").font(.caption)
             }
         }
-        .navigationTitle("Project 365")
+        .pageIdentity("Project365Desk").navigationTitle("Project 365")
         .onAppear { now = Date(); selected = today }
         .onChange(of:phase) { _,state in if state == .active { now = Date() } }
-        .sheet(item:$session,onDismiss:{ now = Date() }) { routine in
+        .orbitSheet(item:$session,onDismiss:{ now = Date() }) { routine in
             NavigationStack { Project365Session(start:start,day:routine) }
         }
     }
@@ -220,7 +220,7 @@ private struct Project365Session:View {
                 Button("Discard session",role:.destructive) { discard = true }
             }
         }
-        .navigationTitle("Day \(day.index+1)")
+        .pageIdentity("Project365Session").navigationTitle("Day \(day.index+1)")
         .scrollDismissesKeyboard(.interactively)
         .toolbar { Button("Save for later") { persist(); if status.isEmpty { dismiss() } } }
         .onChange(of:day.rest) { _,rest in

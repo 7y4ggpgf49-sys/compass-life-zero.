@@ -66,7 +66,7 @@ private struct ApplePushPanel: View {
                 Button("Schedule generic alert") { Task { await send(remove:false) } }
             }
             if !message.isEmpty { Text(message) }
-        }.navigationTitle("Remote check-ins").disabled(busy)
+        }.pageIdentity("ApplePushPanel").navigationTitle("Remote check-ins").disabled(busy)
     }
 
     private func send(remove:Bool) async {
@@ -121,7 +121,7 @@ struct NativeAlerts:View {
                 }.alertCard()
                 Text("Ask Friday to “start a 25 minute focus timer” or “set a local reminder to stretch at 4 PM.” Confirm before it starts.").font(.callout).foregroundStyle(.secondary)
             }.padding().frame(maxWidth:680)
-        }.background { CompassSky() }.tint(Atlas.accent).navigationTitle("Focus and alerts")
+        }.background { CompassSky() }.tint(Atlas.accent).pageIdentity("NativeAlerts").navigationTitle("Focus and alerts")
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await hub.refresh() }
         .task(id:phase) { if phase == .active { await hub.refresh() } }
@@ -216,7 +216,7 @@ private struct AlertEditor:View {
         }.modifier(RememberEntry(key:"new-alert",active:true,value:Binding(get:{
             SavedEntry(name:title,details:"",date:date)
         },set:{ saved in title = saved.name; date = max(.now,saved.date ?? date) })))
-        .navigationTitle("New reminder").scrollDismissesKeyboard(.interactively)
+        .pageIdentity("AlertEditor").navigationTitle("New reminder").scrollDismissesKeyboard(.interactively)
         .toolbar { ToolbarItemGroup(placement:.keyboard) { Spacer(); Button("Done") { editing = false } } }
     }
 }
@@ -238,7 +238,7 @@ struct AlertSchedule:View {
                 ForEach(hub.upcoming) { AlertRow(plan:$0) }
                 Text("Daily and weekly reminders use iOS repeats when possible. Later starts and quiet hours use a rolling schedule. iOS allows up to 64 pending notifications per app. Opening Compass refreshes the next dates.").font(.caption)
             }
-        }.navigationTitle("Schedules")
+        }.pageIdentity("AlertSchedule").navigationTitle("Schedules")
     }
 }
 
@@ -261,7 +261,7 @@ private struct AlertHistory:View {
                     }
                 }.buttonStyle(.plain)
             }
-        }.navigationTitle("Alert history")
+        }.pageIdentity("AlertHistory").navigationTitle("Alert history")
         .confirmationDialog("Clear local alert history and delivered dashboard notifications?",isPresented:$confirm,titleVisibility:.visible) {
             Button("Clear history",role:.destructive) { Task { await hub.clearHistory() } }
         }
@@ -316,6 +316,6 @@ private struct AlertSettings:View {
                 Text("Quiet hours also apply to test alerts.").font(.caption)
                 if !hub.message.isEmpty { Text(hub.message) }
             }
-        }.navigationTitle("Alert settings")
+        }.pageIdentity("AlertSettings").navigationTitle("Alert settings")
     }
 }

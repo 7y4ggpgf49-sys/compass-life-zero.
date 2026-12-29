@@ -107,7 +107,7 @@ struct FridayDayDesk: View {
                     }
                 }
             }
-        }.navigationTitle("Day and projects")
+        }.pageIdentity("FridayDayDesk").navigationTitle("Day and projects")
         .onChange(of:start) { _,_ in busy = [] }
         .onChange(of:end) { _,_ in busy = [] }
     }
@@ -220,6 +220,6 @@ struct FridayTimeAudit: View {
                     }
                 }
             }
-        }.navigationTitle("Time audit")
+        }.pageIdentity("FridayTimeAudit").navigationTitle("Time audit")
     }
 }

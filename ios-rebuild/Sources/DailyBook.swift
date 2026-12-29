@@ -92,7 +92,7 @@ struct DailyBook: View {
             if let selected = saved.category, kinds.contains(selected) { kind = selected }
             value = saved.details
         })))
-        .navigationTitle("Daily log").searchable(text: $search)
+        .pageIdentity("DailyBook").navigationTitle("Daily log").searchable(text: $search)
     }
     private func save() {
         let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -166,7 +166,7 @@ struct NativeStudio: View {
                 }
                 ShareLink(item: text)
             }.disabled(text.isEmpty || busy)
-        }.padding().navigationTitle("Studio")
+        }.padding().pageIdentity("NativeStudio").navigationTitle("Studio")
         .confirmationDialog("Delete saved draft? The editor keeps an unsaved copy.",isPresented:$deleteDraft,titleVisibility:.visible) {
             Button("Delete",role:.destructive) {
                 guard let row = editing, row.modelContext != nil, row.note == savedText else { message = "Draft changed. Reopen it."; return }

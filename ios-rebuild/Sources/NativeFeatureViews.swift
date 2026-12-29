@@ -93,6 +93,7 @@ struct AssistantScreen: View {
     private var awaitingConfirmation: Bool { actions.waiting || alertProposal != nil }
 
     private func cancelProposals() {
+        entity.reviewMessage = nil
         alertProposal = nil
         actions.cancel()
     }
@@ -161,10 +162,11 @@ struct AssistantScreen: View {
     @MainActor private func localReply(_ question: String) async throws -> String? {
         if let proposal = alertProposal {
             alertProposal = nil
-            guard voicePhase == .active, assistantVisible else { throw CancellationError() }
+            guard voicePhase == .active, assistantVisible || entity.direct else { throw CancellationError() }
             return try await proposal.answer(question)
         }
         if !actions.waiting {
+            if let help = WorkspaceKnowledge.answer(question,page:pageConsent ? entity.visibleGuide : nil) { return help }
             if let previous = lines.last,previous.role == "assistant",
                let follow = FridayDialogue.followUp(question,after:previous.text,topic:conversationTopic,pending:awaitingConfirmation) {
                 switch follow {
@@ -172,7 +174,7 @@ struct AssistantScreen: View {
                     if let topic = conversationTopic { FridayPersonality.feedback(topic,accepted:false) }
                     conversationTopic = nil
                     return "All right. I’ll leave that with you."
-                case .resume: entity.open(); return "Your saved conversation is here. Where should we pick up?"
+                case .resume: return "Your saved conversation is here. Where should we pick up?"
                 case .planner: routeTab = 1; return "Let’s review the overlap in Planner."
                 case .goals: return try FridayRegistry.report(.goals,extra:false,db:db)
                 case .focusLength: return "How long would you like to focus? Say “start a 15 minute focus timer”, for example."
@@ -249,6 +251,7 @@ struct AssistantScreen: View {
 
     var body: some View {
         pages(AnyView(NavigationStack { conversationControls }))
+            .environment(\.orbitSession,entity)
             .onAppear {
                 configured = backend.isConfigured
                 restoreSession()
@@ -258,12 +261,20 @@ struct AssistantScreen: View {
             .onChange(of:entity.announcement) { _,_ in receiveCompanion() }
             .onChange(of:entity.voiceStop) { _,_ in stopVoice() }
             .onChange(of:entity.expanded) { _,open in
-                if !open { composerFocused = false; entity.keyboardReply = false }
+                if !open { composerFocused = false }
                 else if !entity.keyboardReply && !composerFocused && automaticVoiceAllowed && !working && entity.pending == nil && voiceSession == nil && !awaitingConfirmation && draft.isEmpty && !preferencesOpen && destination == nil && voicePhase == .active {
                     voiceSession = Task { await dictate() }
                 }
             }
-            .onChange(of:destination?.id) { _,id in if id != nil { entity.open() } }
+            .onChange(of:entity.orbitTurn) { _,_ in receiveOrbit() }
+            .onChange(of:entity.orbitMic) { _,_ in dictateOrbit() }
+            .onChange(of:entity.keyboardReply) { _,open in
+                if open { composerFocused = false; voiceSession?.cancel(); voice.stop() }
+            }
+            .orbitSheet(item:$destination) { entry in
+                page(entry).environmentObject(entity).environmentObject(voice)
+                    .environment(\.orbitSession,entity)
+            }
             .onChange(of:errorMessage) { _,error in if let error { entity.react(.warning); entity.say(error) } }
             .onChange(of:voice.partial) { _,text in
                 if !text.isEmpty && voice.listening { entity.say(text,stream:true) }
@@ -278,7 +289,7 @@ struct AssistantScreen: View {
             }
             .onChange(of:voicePhase) { _,phase in
                 if phase == .active { processShortcut(); receiveCompanion() }
-                if phase == .background { messageJob?.cancel(); includeMemory = false; recall = ""; recallPicker = false; failedPrompt = nil; contextReview = false }
+                if phase == .background { entity.keyboardReply = false; entity.direct = false; messageJob?.cancel(); includeMemory = false; recall = ""; recallPicker = false; failedPrompt = nil; contextReview = false }
                 if phase == .background || (phase == .inactive && (voice.listening || voice.speaking)) { stopVoice() }
             }
             .onDisappear { messageJob?.cancel(); stopVoice() }
@@ -331,7 +342,7 @@ struct AssistantScreen: View {
                 } label: { Label("Conversation options", systemImage: "ellipsis.circle") }
                 }
             }
-            .sheet(isPresented: $contextReview) {
+            .orbitSheet(isPresented: $contextReview) {
                 NavigationStack {
                     CompassList {
                         if !responseStatus.isEmpty { Text(responseStatus) }
@@ -367,7 +378,7 @@ struct AssistantScreen: View {
                             } else { Text("None included.") }
                         }
                     }
-                    .navigationTitle("AI context")
+                    .pageIdentity("AssistantScreen").navigationTitle("AI context")
                     .toolbar { Button("Done") { contextReview = false } }
                 }
             }
@@ -392,9 +403,9 @@ struct AssistantScreen: View {
             .onDisappear {
                 assistantVisible = false
                 composerFocused = false
-                if !followPages || awaitingConfirmation { stopVoice() }
+                if !entity.direct && (!followPages || awaitingConfirmation) { stopVoice() }
             }
-            .sheet(isPresented:$recallPicker) {
+            .orbitSheet(isPresented:$recallPicker) {
                 ConversationRecall { edited in
                     recall = edited
                     recallPicker = false
@@ -484,17 +495,6 @@ struct AssistantScreen: View {
                 TextField("Message Compass…", text: $draft, axis: .vertical)
                     .accessibilityIdentifier("friday.composer")
                     .focused($composerFocused)
-                    .task(id:entity.keyboardReply && entity.expanded && assistantVisible) {
-                        guard entity.keyboardReply, entity.expanded, assistantVisible else { return }
-                        voiceSession?.cancel()
-                        voice.stop()
-                        // TabView mounts its children before the UIKit presentation
-                        // transition completes. Request focus only on the visible tab.
-                        do { try await Task.sleep(for:.milliseconds(400)) } catch { return }
-                        guard entity.keyboardReply, entity.expanded, voicePhase == .active else { return }
-                        composerFocused = true
-                        entity.keyboardReply = false
-                    }
                     .lineLimit(1...4)
                     .padding(12)
                     .compassCard(16)
@@ -529,14 +529,11 @@ struct AssistantScreen: View {
         }
         .background { CompassSky() }
         .sensoryFeedback(.selection, trigger: lines.count)
-        .navigationTitle("Friday")
+        .pageIdentity("AssistantScreen").navigationTitle("Friday")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar(immersive ? .hidden : .visible, for: .tabBar)
-        .sheet(item:$destination) { entry in
-            page(entry)
-        }
-        .sheet(isPresented: $preferencesOpen) { preferences }
+        .orbitSheet(isPresented: $preferencesOpen) { preferences }
     }
 
     private var welcome: some View {
@@ -670,7 +667,7 @@ struct AssistantScreen: View {
                     Text("Friday prefers a female Irish English voice. Install voices in iPhone Accessibility settings. Apple manages expression and intonation.")
                 }
             }
-            .navigationTitle("Friday settings")
+            .pageIdentity("AssistantScreen").navigationTitle("Friday settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { preferencesOpen = false } }
             .onAppear { voices = CompassVoice.englishVoices }
@@ -770,6 +767,36 @@ struct AssistantScreen: View {
         } catch { errorMessage = "Chat backup failed. " + error.localizedDescription }
     }
 
+    @MainActor private func receiveOrbit() {
+        guard let request = entity.orbitQuestion else { return }
+        entity.orbitQuestion = nil
+        guard voicePhase == .active, !working, voiceSession == nil else {
+            entity.reviewMessage = awaitingConfirmation ? lines.last?.text : nil
+            entity.say("Finish the current request first. Your reply is still here.")
+            return
+        }
+        if !awaitingConfirmation { entity.orbitDraft = "" }
+        messageJob = Task { await send(request,orbital:true) }
+    }
+
+    @MainActor private func dictateOrbit() {
+        if voiceSession != nil { voiceSession?.cancel(); voice.stop(); return }
+        guard !working, entity.keyboardReply else { return }
+        voice.stop()
+        voiceSession = Task {
+            entity.inConversation = true
+            defer { voiceSession = nil; entity.inConversation = false }
+            do {
+                let value = try await voice.listenOnce(localOnly:localOnly || !allowOnlineSpeech,allowRecovery:true)
+                try Task.checkCancellation()
+                guard entity.keyboardReply,voicePhase == .active else { return }
+                entity.orbitDraft += (entity.orbitDraft.isEmpty ? "" : " ") + value
+            } catch {
+                if !Task.isCancelled { errorMessage = error.localizedDescription }
+            }
+        }
+    }
+
     private func receiveCompanion() {
         guard voicePhase == .active else { return }
         if !entity.suggestions.isEmpty {
@@ -793,7 +820,7 @@ struct AssistantScreen: View {
                 entity.text = ""
             } else if !working && !preferencesOpen && !contextReview && !recallPicker {
                 if voice.speaking { voice.stop() }
-                if !draft.isEmpty || reviewDictation || awaitingConfirmation { entity.open() }
+                if entity.keyboardReply { dictateOrbit(); return }
                 if voiceSession == nil { voiceSession = Task { await dictate() } }
             }
         }
@@ -812,7 +839,7 @@ struct AssistantScreen: View {
         try await voice.speak(answer,interruptible:true)
     }
 
-    private func send(_ text: String, speakResponse: Bool = false) async {
+    private func send(_ text: String, speakResponse: Bool = false, orbital:Bool = false) async {
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !working, !Task.isCancelled else { return }
         failedPrompt = nil
@@ -828,18 +855,20 @@ struct AssistantScreen: View {
             entity.action = false
             if !Task.isCancelled {
                 checkpoint()
-                if awaitingConfirmation { entity.open() }
+                if awaitingConfirmation && (orbital || !entity.expanded) {
+                    entity.reviewMessage = lines.last?.text ?? "Review this action"
+                } else { entity.reviewMessage = nil }
                 if let last = lines.last,last.id != prior,last.role == "assistant" {
                     entity.say(last.text)
                     if last.text.hasPrefix("Saved") { entity.react(.celebrating) }
                 }
             }
         }
-        if !speakResponse && entity.expanded { draft = "" }
+        if !orbital && !speakResponse && entity.expanded { draft = "" }
         errorMessage = nil
         do {
             if let answer = try await localReply(question) {
-                if awaitingConfirmation { destination = nil }
+                if awaitingConfirmation && !entity.direct { destination = nil }
                 else if destination != nil { pageStatus = answer }
                 lines.append(ChatLine(local:true,role:"user",text:question))
                 lines.append(ChatLine(local:true,role:"assistant",text:answer))
@@ -900,7 +929,7 @@ struct AssistantScreen: View {
         }
         guard question.utf16.count <= 2000 else {
             errorMessage = "Shorten this question to 2,000 characters or fewer."
-            if !speakResponse { draft = question }
+            if !speakResponse && !orbital { draft = question }
             return
         }
         let origin = backend.baseURL
@@ -910,11 +939,10 @@ struct AssistantScreen: View {
         let started = ProcessInfo.processInfo.systemUptime
         var completed = false
         let preview = ChatLine(local: true, role: "assistant", text: "")
-        let passage = recall
-        let privateContext = includeMemory || !passage.isEmpty
-        let notesEnabled = includeMemory
-        includeMemory = false
-        recall = ""
+        let passage = orbital ? "" : recall
+        let notesEnabled = !orbital && includeMemory
+        let privateContext = notesEnabled || !passage.isEmpty
+        if !orbital { includeMemory = false; recall = "" }
         defer { lines.removeAll { $0.id == preview.id } }
         do {
             var outbound = question
@@ -1150,7 +1178,11 @@ struct AssistantScreen: View {
                 }
                 if (reviewDictation || voice.needsReview) && !command.isEmpty {
                     if voice.needsReview { errorMessage = "Partial transcript. Check before sending." }
-                    entity.open()
+                    if !entity.expanded || entity.direct {
+                        entity.orbitDraft += (entity.orbitDraft.isEmpty ? "" : " ") + command
+                        entity.keyboardReply = true
+                        return
+                    }
                     destination = nil
                     draft = draft.isEmpty ? command : draft + " " + command
                     composerFocused = true
@@ -1170,9 +1202,9 @@ struct AssistantScreen: View {
                     handsFree = true
                     try await voice.speak("Hands free is on. Say stop listening to end.")
                 } else if !command.isEmpty {
-                    await send(command, speakResponse: true)
+                    await send(command, speakResponse:true,orbital:entity.direct || !entity.expanded)
                     if destination != nil {
-                        if awaitingConfirmation { destination = nil }
+                        if awaitingConfirmation && !entity.direct { destination = nil }
                         else {
                             pageStatus = lines.last?.text ?? ""
                             if !followPages || !handsFree { return }
@@ -1192,7 +1224,7 @@ struct MoreScreen: View {
     var body: some View {
         NavigationStack {
             WorkspaceGrid()
-            .navigationTitle("More")
+            .pageIdentity("MoreScreen").navigationTitle("More")
         }
     }
 }
@@ -1246,8 +1278,8 @@ struct NativeCalendarScreen: View {
         }
         .scrollContentBackground(.hidden)
         .background { CompassSky() }
-        .navigationTitle("Calendar")
-        .sheet(item: $editing, onDismiss: { Task { await calendar.requestAndLoad() } }) { selection in
+        .pageIdentity("NativeCalendarScreen").navigationTitle("Calendar")
+        .orbitSheet(item: $editing, onDismiss: { Task { await calendar.requestAndLoad() } }) { selection in
             CalendarEditor(selection: selection, store: calendar.store) { editing = nil }
         }
     }
@@ -1312,7 +1344,7 @@ struct NativeReminderScreen: View {
         }
         .scrollContentBackground(.hidden)
         .background { CompassSky() }
-        .navigationTitle("Reminders")
+        .pageIdentity("NativeReminderScreen").navigationTitle("Reminders")
     }
 }
 
@@ -1351,7 +1383,7 @@ struct NativeHealthScreen: View {
         }
         .scrollContentBackground(.hidden)
         .background { CompassSky() }
-        .navigationTitle("Health")
+        .pageIdentity("NativeHealthScreen").navigationTitle("Health")
     }
 
 }
@@ -1422,7 +1454,7 @@ struct NativeFinanceScreen: View {
         }
         .scrollContentBackground(.hidden)
         .background { CompassSky() }
-        .navigationTitle("Finances")
+        .pageIdentity("NativeFinanceScreen").navigationTitle("Finances")
         .confirmationDialog("Request fresh provider data? Provider fees may apply.",isPresented:$confirmRefresh,titleVisibility:.visible) {
             Button("Refresh") { Task { await backend.refreshFinance(sync:pull) } }
         }
@@ -1488,7 +1520,7 @@ struct NativeWatchScreen: View {
             #else
             Text("Watch support requires the full edition.")
             #endif
-        }.navigationTitle("Apple Watch")
+        }.pageIdentity("NativeWatchScreen").navigationTitle("Apple Watch")
     }
 }
 
@@ -1548,7 +1580,7 @@ struct NativeBackendSettingsScreen: View {
         }
         .scrollContentBackground(.hidden)
         .background { CompassSky() }
-        .navigationTitle("Backend connection")
+        .pageIdentity("NativeBackendSettingsScreen").navigationTitle("Backend connection")
         .onAppear {
             if !backend.baseURL.isEmpty { url = backend.baseURL }
             Task { await backend.refreshStatus() }
@@ -1593,6 +1625,6 @@ struct NativeDailyBriefingScreen: View {
                 }
             }
         }
-        .navigationTitle("Daily briefing")
+        .pageIdentity("NativeDailyBriefingScreen").navigationTitle("Daily briefing")
     }
 }

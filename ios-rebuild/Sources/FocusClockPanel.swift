@@ -171,7 +171,7 @@ import Charts
                 Button("Clear focus history",role:.destructive) { clear = true }
             }
         }
-        .navigationTitle("Focus history")
+        .pageIdentity("FocusClockStats").navigationTitle("Focus history")
         .confirmationDialog("Delete all completed rounds on this device?",isPresented:$clear,titleVisibility:.visible) {
             Button("Delete history",role:.destructive) { Task { await clock.clearHistory() } }
         }

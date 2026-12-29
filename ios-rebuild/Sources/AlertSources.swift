@@ -227,7 +227,7 @@ struct AlertSourcesPanel: View {
             }
         }
         .disabled(busy)
-        .navigationTitle("Alert sources")
+        .pageIdentity("AlertSourcesPanel").navigationTitle("Alert sources")
         .onChange(of:phase) { _,next in
             if next == .active { calendarAllowed = EKEventStore.authorizationStatus(for:.event) == .fullAccess }
         }

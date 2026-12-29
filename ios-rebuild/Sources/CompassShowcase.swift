@@ -73,7 +73,7 @@ struct CompassShowcase: View {
                 NavigationLink("Document library") { DocumentIndex() }
             }
         }
-        .navigationTitle("Day in focus")
+        .pageIdentity("CompassShowcase").navigationTitle("Day in focus")
         .onAppear { visible = true }
         .onDisappear { visible = false }
         .task(id:active) {

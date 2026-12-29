@@ -33,7 +33,7 @@ struct StorageAudit: View {
                     NavigationLink("Review routines") { RoutineDesk() }
                 }
             }
-        }.navigationTitle("Storage integrity")
+        }.pageIdentity("StorageAudit").navigationTitle("Storage integrity")
     }
 
     private func run() {

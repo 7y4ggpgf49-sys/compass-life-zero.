@@ -44,7 +44,7 @@ struct VitalLedger: View {
                     }
                 }
             }
-        }.navigationTitle("Banks and files")
+        }.pageIdentity("VitalLedger").navigationTitle("Banks and files")
         .fileExporter(isPresented:$exporting,document:file,contentType:OfficeFile.xlsx,defaultFilename:"Compass ledger") { result in
             if case .failure(let error) = result { status = error.localizedDescription }
         }

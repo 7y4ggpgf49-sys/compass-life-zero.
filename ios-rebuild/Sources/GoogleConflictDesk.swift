@@ -37,7 +37,7 @@ struct GoogleConflictDesk: View {
                 if !status.isEmpty { Text(status) }
             }
             ForEach(matches) { item in details(item) }
-        }.navigationTitle("Resolve overlaps").disabled(busy)
+        }.pageIdentity("GoogleConflictDesk").navigationTitle("Resolve overlaps").disabled(busy)
         .onChange(of:includeApple) { _,_ in clear() }
         .onChange(of:backend.baseURL) { _,_ in clear() }
         .onChange(of:phase) { _,state in if state == .background { clear() } }

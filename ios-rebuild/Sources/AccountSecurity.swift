@@ -79,7 +79,7 @@ struct AccountSecurity: View {
                 }
             }
         }
-        .navigationTitle("Account security")
+        .pageIdentity("AccountSecurity").navigationTitle("Account security")
         .task(id: session?.session) {
             guard session != nil else { return }
             do { try await Task.sleep(for:.seconds(180)) } catch { return }
@@ -227,7 +227,7 @@ private struct LocalPrivacyDesk: View {
                 if !message.isEmpty { Text(message) }
             }
         }
-        .navigationTitle("Local privacy")
+        .pageIdentity("LocalPrivacyDesk").navigationTitle("Local privacy")
         .confirmationDialog("Permanently delete \(preview.count) local records from \(category)?",
                             isPresented:$confirm,titleVisibility:.visible) {
             Button("Authenticate and delete",role:.destructive) { Task { await remove() } }

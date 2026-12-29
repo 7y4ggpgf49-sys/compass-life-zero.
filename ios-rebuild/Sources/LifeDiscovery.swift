@@ -132,7 +132,7 @@ struct LifeDiscovery: View {
                 }
             }
         }
-        .navigationTitle("Discovery")
+        .pageIdentity("LifeDiscovery").navigationTitle("Discovery")
         .disabled(working)
         .onChange(of:searches) { _,_ in request = UUID(); hits = []; selected = []; report = ""; status = "" }
         .onChange(of:api.baseURL) { _,_ in hits = []; selected = []; report = ""; status = ""; request = UUID() }

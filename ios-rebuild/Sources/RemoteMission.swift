@@ -120,7 +120,7 @@ struct RemoteMission: View {
                 }
             }
         }
-        .navigationTitle("AI mission")
+        .pageIdentity("RemoteMission").navigationTitle("AI mission")
         .onAppear { restore() }
         .onDisappear { cancel() }
         .onChange(of: forceLocal) { _, local in if local { cancel() } }
@@ -477,7 +477,7 @@ struct MissionTaskBuilder: View {
                 }
             }
         }
-        .navigationTitle("Mission tasks")
+        .pageIdentity("MissionTaskBuilder").navigationTitle("Mission tasks")
         .scrollDismissesKeyboard(.interactively)
     }
 }

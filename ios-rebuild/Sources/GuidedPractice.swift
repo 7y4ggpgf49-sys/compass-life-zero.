@@ -76,7 +76,7 @@ struct GuidedPractice: View {
                     }
                 }
             }
-        }.navigationTitle("Guided programs").tint(Atlas.accent)
+        }.pageIdentity("GuidedPractice").navigationTitle("Guided programs").tint(Atlas.accent)
         .alert("Move first unfinished session to tomorrow and shift all later open sessions by the same number of days?", isPresented: Binding(get: { shift != nil }, set: { if !$0 { shift = nil } }), presenting: shift) { goal in
             Button("Reschedule") { move(goal) }
             Button("Cancel", role: .cancel) {}
@@ -193,7 +193,7 @@ struct PracticeLab: View {
                 if !cards.isEmpty { ShareLink(item: export) { Text("Share tab-separated deck text") } }
             }
             if !message.isEmpty { Text(message) }
-        }.navigationTitle("Practice lab").tint(Atlas.accent)
+        }.pageIdentity("PracticeLab").navigationTitle("Practice lab").tint(Atlas.accent)
     }
 
     private func mark(_ success: Bool) {

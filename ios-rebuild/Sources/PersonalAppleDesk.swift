@@ -40,6 +40,6 @@ struct PersonalAppleDesk:View {
             Section("Personal edition") {
                 Text("The Personal package excludes the Watch companion, widgets, HealthKit and Live Activities. Mirrored notifications cannot provide a live heart-rate stream.")
             }
-        }.navigationTitle("Apple Watch options")
+        }.pageIdentity("PersonalAppleDesk").navigationTitle("Apple Watch options")
     }
 }

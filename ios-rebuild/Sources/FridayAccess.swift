@@ -62,7 +62,6 @@ struct RememberDevicePanel:View {
 struct FridayAccess:ViewModifier {
     @Binding var tab:Int
     @State private var previous = 0
-    @State private var viewport = CGRect.zero
     @ObservedObject private var area = FridayLocation.shared
     @ObservedObject private var inbox = FridayShortcutInbox.shared
     @Environment(\.scenePhase) private var phase
@@ -77,18 +76,11 @@ struct FridayAccess:ViewModifier {
         }
     }
     func body(content:Content) -> some View {
-        content.environment(\.fridayGravity,owner.gravity)
-            .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { viewport = $0 }
-            .overlay(alignment:.topLeading) {
-                if !viewport.isEmpty {
-                    FridayLivingLayer(owner:owner,settings:tab == 4,screen:viewport)
-                        .allowsHitTesting(tab != 4)
-                }
-            }
+        content.modifier(OrbitHost(owner:owner,settings:tab == 4))
             .onChange(of:tab,initial:true) { old,new in
                 if new == 2 {
                     if old != 2 { previous = old }
-                    owner.text = ""
+                    if !owner.keyboardReply { owner.text = "" }
                 } else { owner.origin = nil }
                 owner.expanded = new == 2
             }
@@ -129,6 +121,6 @@ struct FridayLaunchSettings:View {
                 Text("In iPhone Settings → Accessibility → Vocal Shortcuts, choose a Siri request or your saved shortcut. Train a distinct phrase such as “Hello Friday”. You can also assign the shortcut in Settings → Action Button.")
                 Text("iOS listens for a configured phrase. Compass does not run a permanent microphone or background service.")
             }
-        }.navigationTitle("Start Friday")
+        }.pageIdentity("FridayLaunchSettings").navigationTitle("Start Friday")
     }
 }

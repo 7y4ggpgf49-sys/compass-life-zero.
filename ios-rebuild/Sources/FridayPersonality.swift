@@ -202,6 +202,9 @@ import UIKit
                 add("setup.planner",16,"Planner has no tasks yet. What would you like to get done this \(period)?")
             }
         }
+        if !greeting,flag("setup",fallback:true),let page = WorkspaceKnowledge.guide(area),page.route != nil {
+            add("workspace." + page.title,22,page.advice)
+        }
         if !greeting && flag("casual",fallback:true) && !formal && style.curious {
             let preference = number("affinity.casual",0)
             let line = FridayDialogue.starter(period:period,weekday:weekday,playful:style.wit > 0 && preference >= 0,

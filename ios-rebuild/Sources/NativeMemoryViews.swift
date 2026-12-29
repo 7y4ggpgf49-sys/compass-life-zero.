@@ -56,15 +56,15 @@ struct NativeMemoryScreen: View {
         }
         .scrollContentBackground(.hidden)
         .background { CompassSky() }
-        .navigationTitle("Memory")
+        .pageIdentity("NativeMemoryScreen").navigationTitle("Memory")
         .searchable(text: $search)
-        .sheet(item: $editing) { AddNativeMemorySheet(original: $0) }
+        .orbitSheet(item: $editing) { AddNativeMemorySheet(original: $0) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showingAdd = true } label: { Image(systemName: "plus") }
             }
         }
-        .sheet(isPresented: $showingAdd) { AddNativeMemorySheet() }
+        .orbitSheet(isPresented: $showingAdd) { AddNativeMemorySheet() }
     }
 }
 
@@ -90,7 +90,7 @@ struct AddNativeMemorySheet: View {
                 title = original?.title ?? prompt
                 content = original?.content ?? ""
             }
-            .navigationTitle("Save memory")
+            .pageIdentity("AddNativeMemorySheet").navigationTitle("Save memory")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -220,7 +220,7 @@ struct NativeVaultSettingsScreen: View {
         }
         .scrollContentBackground(.hidden)
         .background { CompassSky() }
-        .navigationTitle("Encrypted sync")
+        .pageIdentity("NativeVaultSettingsScreen").navigationTitle("Encrypted sync")
         .onDisappear { sync.hideKey(); recoveryKeyInput = "" }
         .onChange(of: phase) { _,value in
             if value == .background { sync.hideKey(); recoveryKeyInput = ""; confirmImport = false }

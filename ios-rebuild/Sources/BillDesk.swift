@@ -86,8 +86,8 @@ struct BillDesk: View {
                 }
             }
         }
-        .navigationTitle("Bills")
-        .sheet(isPresented: $adding) { NavigationStack { BillForm() } }
+        .pageIdentity("BillDesk").navigationTitle("Bills")
+        .orbitSheet(isPresented: $adding) { NavigationStack { BillForm() } }
         .alert("Remove this bill and stop its recurrence?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { bill in
             Button("Remove", role: .destructive) {
                 guard !bill.paid else { return }
@@ -151,7 +151,7 @@ private struct BillForm: View {
                 Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),to:nil,from:nil,for:nil) }
             }
         }
-        .navigationTitle(paying ? "Payment" : "Bill details")
+        .pageIdentity("BillForm").navigationTitle(paying ? "Payment" : "Bill details")
         .onAppear {
             guard let bill else { return }
             title = bill.title

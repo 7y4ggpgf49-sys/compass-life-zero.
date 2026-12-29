@@ -125,7 +125,7 @@ struct FinanceReview: View {
                 if matches.isEmpty { Text("No matching patterns.") }
                 ForEach(matches, id: \.self) { Text($0) }
             }
-        }.tint(dashboardAccent).navigationTitle("Finance review")
+        }.tint(dashboardAccent).pageIdentity("FinanceReview").navigationTitle("Finance review")
     }
 }
 
@@ -171,7 +171,7 @@ private struct DebtComparison: View {
                 Text("Fixed APR and monthly interest. No fees or new charges. Unused payments roll into the next debt.").font(.caption)
                 if !message.isEmpty { Text(message).textSelection(.enabled) }
             }
-        }.navigationTitle("Debt comparison")
+        }.pageIdentity("DebtComparison").navigationTitle("Debt comparison")
     }
 
     private func add() {
@@ -267,6 +267,6 @@ private struct BillReview: View {
                     }
                 }
             }
-        }.navigationTitle("Bill reminders")
+        }.pageIdentity("BillReview").navigationTitle("Bill reminders")
     }
 }

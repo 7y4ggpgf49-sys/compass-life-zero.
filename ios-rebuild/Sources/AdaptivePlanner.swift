@@ -129,7 +129,7 @@ struct AdaptivePlanner: View {
             }
         }
         .disabled(working)
-        .navigationTitle("Adaptive planner")
+        .pageIdentity("AdaptivePlanner").navigationTitle("Adaptive planner")
         .onDisappear { operation?.cancel() }
         .onChange(of: day) { _, _ in reset() }
         .onChange(of: options) { _, value in

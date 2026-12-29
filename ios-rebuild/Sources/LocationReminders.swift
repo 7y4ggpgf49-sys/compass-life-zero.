@@ -160,7 +160,7 @@ struct LocationReminders: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("Location reminders")
+        .pageIdentity("LocationReminders").navigationTitle("Location reminders")
         .task(id: phase) { if phase == .active { await load() } }
         .alert("Schedule local reminder?", isPresented: $confirm) {
             Button("Schedule") { Task { await schedule() } }

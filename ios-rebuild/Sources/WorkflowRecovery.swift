@@ -98,6 +98,6 @@ struct WorkflowRecoveryDesk:View {
                 }
                 NavigationLink("Checkpoints and offline recovery") { LocalRecovery() }
             }
-        }.navigationTitle("Workflow recovery")
+        }.pageIdentity("WorkflowRecoveryDesk").navigationTitle("Workflow recovery")
     }
 }

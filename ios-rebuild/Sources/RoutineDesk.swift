@@ -190,7 +190,7 @@ struct RoutineDesk: View {
                     Button("Remove routine",role:.destructive) { removing = routine }
                 }
             }
-        }.navigationTitle("Routines")
+        }.pageIdentity("RoutineDesk").navigationTitle("Routines")
         .onChange(of: pauseAll) { _,_ in RoutineRefresh.schedule() }
         .alert("Remove this routine?",isPresented:Binding(get:{ removing != nil },set:{ if !$0 { removing = nil } }),presenting:removing) { item in
             Button("Remove",role:.destructive) { let id = item.id; db.delete(item); if save() { RoutineRefresh.set(id,enabled:false) } }
@@ -198,7 +198,7 @@ struct RoutineDesk: View {
         } message: { _ in
             Text("Created tasks stay. Other routines that require this one will wait until their rules change.")
         }
-        .sheet(item: $editing) { routine in
+        .orbitSheet(item: $editing) { routine in
             RoutineRequirementEditor(routine: routine, tasks: tasks, categories: categories) { task, log in
                 routine.requiredTaskID = task
                 routine.requiredLogCategory = log
@@ -292,7 +292,7 @@ private struct RoutineRequirementEditor: View {
                 Text("Saving may start a due routine immediately.").font(.caption)
                 Button("Save and check requirements") { save(task, log) }
             }
-            .navigationTitle("Requirements")
+            .pageIdentity("RoutineRequirementEditor").navigationTitle("Requirements")
             .toolbar { Button("Cancel") { dismiss() } }
         }
     }

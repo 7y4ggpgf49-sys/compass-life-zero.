@@ -167,7 +167,7 @@ private struct NativeCompassTabView: View {
             guard let saved = notice.object as? ModelContext, saved.container === db.container else { return }
             if phase == .active && alerts.background { Task { await alerts.refresh() } }
         }
-        .sheet(isPresented:$alerts.openDashboard) {
+        .orbitSheet(isPresented:$alerts.openDashboard) {
             NavigationStack {
                 NativeAlerts().toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { alerts.openDashboard = false } } }
             }
@@ -410,9 +410,9 @@ struct PlannerScreen: View {
                 }
             }
 
-            .navigationTitle("Planner")
+            .pageIdentity("PlannerScreen").navigationTitle("Planner")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus").accessibilityLabel("Add task") } } }
-            .sheet(isPresented: $showingAdd) { AddTaskSheet(tomorrow: period == 2, selectedDate:chosenDay) }
+            .orbitSheet(isPresented: $showingAdd) { AddTaskSheet(tomorrow: period == 2, selectedDate:chosenDay) }
         }
     }
 }
@@ -432,9 +432,9 @@ struct TasksScreen: View {
                 }
             }
 
-            .navigationTitle("Tasks")
+            .pageIdentity("TasksScreen").navigationTitle("Tasks")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus").accessibilityLabel("Add task") } } }
-            .sheet(isPresented: $showingAdd) { AddTaskSheet() }
+            .orbitSheet(isPresented: $showingAdd) { AddTaskSheet() }
         }
     }
 }
@@ -469,7 +469,7 @@ private struct TaskRow: View {
         .swipeActions(edge: .leading) {
             Button("Edit") { editing = true }.tint(.blue)
         }
-        .sheet(isPresented: $editing) { AddTaskSheet(original: task) }
+        .orbitSheet(isPresented: $editing) { AddTaskSheet(original: task) }
         .alert("Could not save the task", isPresented: $failed) { Button("OK") {} } message: { Text(failureMessage) }
     }
 }
@@ -499,7 +499,7 @@ struct AddTaskSheet: View {
             .modifier(RememberEntry(key:"new-task",active:original == nil,value:Binding(get:{
                 SavedEntry(name:title,details:"",date:dueDate)
             },set:{ saved in title = saved.name; dueDate = saved.date ?? dueDate })))
-            .navigationTitle(original == nil ? "New task" : "Edit task").navigationBarTitleDisplayMode(.inline)
+            .pageIdentity("AddTaskSheet").navigationTitle(original == nil ? "New task" : "Edit task").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { title = ""; dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -555,9 +555,9 @@ struct GoalsScreen: View {
                 }
             }
 
-            .navigationTitle("Goals")
+            .pageIdentity("GoalsScreen").navigationTitle("Goals")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus").accessibilityLabel("Add goal") } } }
-            .sheet(isPresented: $showingAdd) { AddGoalSheet() }
+            .orbitSheet(isPresented: $showingAdd) { AddGoalSheet() }
         }
     }
 }
@@ -579,7 +579,7 @@ private struct AddGoalSheet: View {
             .modifier(RememberEntry(key:"new-goal",active:true,value:Binding(get:{
                 SavedEntry(name:title,details:detail)
             },set:{ saved in title = saved.name; detail = saved.details })))
-            .navigationTitle("New goal").navigationBarTitleDisplayMode(.inline)
+            .pageIdentity("AddGoalSheet").navigationTitle("New goal").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { title = ""; detail = ""; dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -657,7 +657,7 @@ struct SettingsScreen: View {
                 }
             }
 
-            .navigationTitle("Settings")
+            .pageIdentity("SettingsScreen").navigationTitle("Settings")
             .toolbar {
                 ToolbarItem(placement:.topBarTrailing) {
                     Button(fridayBar ? "Hide Friday" : "Show Friday") { fridayBar.toggle() }

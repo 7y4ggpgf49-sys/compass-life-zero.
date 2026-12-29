@@ -23,6 +23,33 @@ import UIKit
     @Published var hiddenUntil:Date?
     @Published var inConversation = false
     @Published var keyboardReply = false
+    @Published var orbitDraft = ""
+    @Published var orbitMic = UUID()
+    @Published var orbitTurn = UUID()
+    @Published var reviewMessage:String?
+    var visibleScreens:[(UUID,String)] = []
+    @Published var modalHosts:[UUID] = []
+    var orbitQuestion:String?
+    var direct = false
+    func compose() {
+        guard !busy else { return }
+        awake = true
+        lastInteraction = Date()
+        respondToSuggestion(true)
+        menu = false
+        direct = true
+        if inConversation { voiceStop = UUID() }
+        keyboardReply = true
+    }
+    func submitOrbit(_ input:String) {
+        guard orbitQuestion == nil,!busy,phase == .active else { return }
+        direct = true
+        orbitQuestion = input
+        keyboardReply = false
+        reviewMessage = nil
+        text = ""
+        orbitTurn = UUID()
+    }
     @Published var voiceStop = UUID()
     @Published var listeningRequest = UUID()
     @Published var command = UUID()
@@ -101,7 +128,7 @@ import UIKit
     }
     func listen() {
         lastInteraction = Date()
-        if !expanded && (!awake || !CompassVoice.inputGranted || UserDefaults.standard.bool(forKey:"singularity.mute")) { open() }
+        if !expanded { direct = true; awake = true }
         needsMic = true
         listeningRequest = UUID()
     }
@@ -121,8 +148,8 @@ import UIKit
             if suggestions.count > 20 { suggestions.removeFirst() }
             announcement = UUID()
         }
-        guard !expanded, !menu, hiddenUntil == nil,
-              !UserDefaults.standard.bool(forKey:"singularity.mute") else { return }
+        guard (!expanded || direct), !menu, hiddenUntil == nil,
+              (direct || !UserDefaults.standard.bool(forKey:"singularity.mute")) else { return }
         if !text.isEmpty && (bubblePinned || touchingBubble) {
             queuedBubble = (value,stream)
             return

@@ -107,7 +107,7 @@ struct GoogleDesk: View {
             }
         }
         .disabled(checking)
-        .navigationTitle("Google services")
+        .pageIdentity("GoogleDesk").navigationTitle("Google services")
         .onChange(of: api.baseURL) { _, _ in
             events = []; calendar = nil; mail = nil; loaded = false; status = ""
         }
@@ -188,7 +188,7 @@ private struct GoogleEventEditor: View {
                 }
             }
         }
-        .navigationTitle("Google event")
+        .pageIdentity("GoogleEventEditor").navigationTitle("Google event")
         .disabled(busy)
         .onChange(of:signature) { _,_ in id = UUID(); alternatives = []; status = "" }
         .alert("Publish to Google Calendar?", isPresented:$confirm) {
@@ -280,7 +280,7 @@ private struct GoogleCompose: View {
                       subject.utf16.count > 180 || message.utf16.count > 12000)
             Text(status)
         }
-        .navigationTitle("Linked Gmail")
+        .pageIdentity("GoogleCompose").navigationTitle("Linked Gmail")
         .onChange(of: to) { _, _ in request = UUID() }
         .onChange(of: subject) { _, _ in request = UUID() }
         .onChange(of: message) { _, _ in request = UUID() }
@@ -303,7 +303,7 @@ private struct GoogleCompose: View {
                     Button("Send this exact email", role: .destructive) { Task { await send() } }
                         .disabled(sending || api.baseURL != origin)
                 }
-                .navigationTitle("Confirm email")
+                .pageIdentity("GoogleCompose").navigationTitle("Confirm email")
                 .toolbar { Button("Cancel") { review = false }.disabled(sending) }
             }.interactiveDismissDisabled(sending)
         }

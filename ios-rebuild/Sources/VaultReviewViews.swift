@@ -154,7 +154,7 @@ struct VaultCheckpoints: View {
                 }
             }
         }
-        .navigationTitle("Conflict copies")
+        .pageIdentity("VaultCheckpoints").navigationTitle("Conflict copies")
         .privacySensitive()
         .onAppear { refresh() }
         .onChange(of:phase) { _,next in if next == .background { clear() } }

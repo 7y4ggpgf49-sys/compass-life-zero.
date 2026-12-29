@@ -101,7 +101,7 @@ struct MonthlyBudget: View {
             }
         }
         .tint(dashboardAccent)
-        .navigationTitle("Monthly budget")
+        .pageIdentity("MonthlyBudget").navigationTitle("Monthly budget")
         .onChange(of:limit) { _,_ in
             if AlertHub.shared.isEnabled(.finance) { Task { await AlertHub.shared.refresh() } }
         }

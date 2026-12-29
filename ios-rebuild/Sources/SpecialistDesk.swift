@@ -139,7 +139,7 @@ struct SpecialistDesk: View {
                     }
                 }
             }
-        }.navigationTitle("Specialists")
+        }.pageIdentity("SpecialistDesk").navigationTitle("Specialists")
     }
 
     private var templateList: some View {

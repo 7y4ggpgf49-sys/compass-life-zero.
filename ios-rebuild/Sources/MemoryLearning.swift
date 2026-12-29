@@ -76,9 +76,9 @@ struct MemoryLearning: View {
                     }
                 }
             }
-        }.navigationTitle("Memory organizer")
+        }.pageIdentity("MemoryLearning").navigationTitle("Memory organizer")
         .searchable(text: $search)
-        .sheet(item: $editor) { note in
+        .orbitSheet(item: $editor) { note in
             MemoryPolicyEditor(note: note, policy: policies[note.id.uuidString] ?? MemoryPolicy())
         }
     }
@@ -127,7 +127,7 @@ private struct MemoryPolicyEditor: View {
                     } catch { self.error = error.localizedDescription }
                 }
                 if !error.isEmpty { Text(error) }
-            }.navigationTitle(note.title)
+            }.pageIdentity("MemoryPolicyEditor").navigationTitle(note.title)
             .toolbar { Button("Cancel") { dismiss() } }
         }
     }
@@ -202,7 +202,7 @@ private struct ReviewedLearning: View {
                 Text("Replacing a memory revokes its AI permission. Undo expires when you leave or make another correction. Saved memories can sync.").font(.caption)
                 if !message.isEmpty { Text(message) }
             }
-        }.navigationTitle("Reviewed learning")
+        }.pageIdentity("ReviewedLearning").navigationTitle("Reviewed learning")
         .confirmationDialog("Save reviewed wording?", isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil } }),
                             titleVisibility: .visible, presenting: review) { edit in
             Button(edit.previousTitle.isEmpty ? "Save new memory" : "Replace existing memory") { apply(edit) }

@@ -53,7 +53,7 @@ struct EvidenceEditor: View {
                 Button("Save in local evidence notebook") { save() }
                 if !error.isEmpty { Text(error) }
             }
-        }.navigationTitle("Review source")
+        }.pageIdentity("EvidenceEditor").navigationTitle("Review source")
         .onAppear { if claim.isEmpty { claim = suggestedClaim } }
     }
 
@@ -129,7 +129,7 @@ struct EvidenceDesk: View {
                     }
                 }
             }
-        }.navigationTitle("Evidence notebook").searchable(text: $search)
+        }.pageIdentity("EvidenceDesk").navigationTitle("Evidence notebook").searchable(text: $search)
     }
 
     private func update(_ item: EvidenceNote, remove: Bool) {
@@ -186,6 +186,6 @@ private struct EvidenceReport: View {
                 if busy { ProgressView() }
                 if !error.isEmpty { Text(error) }
             }
-        }.navigationTitle("Evidence report")
+        }.pageIdentity("EvidenceReport").navigationTitle("Evidence report")
     }
 }

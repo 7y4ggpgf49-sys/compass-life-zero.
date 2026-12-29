@@ -22,7 +22,7 @@ struct FridayRegistryGuide: View {
                     }
                 }
             }
-        }.navigationTitle("Command guide").searchable(text:$query)
+        }.pageIdentity("FridayRegistryGuide").navigationTitle("Command guide").searchable(text:$query)
     }
 }
 

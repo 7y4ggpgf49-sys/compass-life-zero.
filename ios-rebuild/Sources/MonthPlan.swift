@@ -68,14 +68,14 @@ struct MonthPlan: View {
             selectedDay
             if !search.isEmpty { matchingDays }
             workload
-        }.navigationTitle("Plan ahead")
+        }.pageIdentity("MonthPlan").navigationTitle("Plan ahead")
             .searchable(text:$search,prompt:"Find a title in this period")
             .task(id:key) { await load() }
-            .sheet(item:$editing,onDismiss:{ refresh = UUID() }) { selection in
+            .orbitSheet(item:$editing,onDismiss:{ refresh = UUID() }) { selection in
                 CalendarEditor(selection:selection,store:source.store) { editing = nil }
             }
-            .sheet(item:$editingTask) { AddTaskSheet(original:$0) }
-            .sheet(isPresented:$adding) { AddTaskSheet(selectedDate:focus) }
+            .orbitSheet(item:$editingTask) { AddTaskSheet(original:$0) }
+            .orbitSheet(isPresented:$adding) { AddTaskSheet(selectedDate:focus) }
     }
 
     private var settings: some View {

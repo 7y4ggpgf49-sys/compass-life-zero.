@@ -78,15 +78,15 @@ struct FridayMemoryAudit: View {
                     }
                 }
             }
-        }.searchable(text:$search).navigationTitle("Memory audit")
-        .sheet(item:$review) { note in
+        }.searchable(text:$search).pageIdentity("FridayMemoryAudit").navigationTitle("Memory audit")
+        .orbitSheet(item:$review) { note in
             NavigationStack {
                 CompassForm {
                     Section("Current value") { Text(verbatim:original) }
                     Section("Proposed value • verify before saving") { TextEditor(text:$replacement).frame(minHeight:120) }
                     Button("Review and approve") { agree = true }.disabled(replacement.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                     Button("Cancel") { review = nil }
-                }.navigationTitle(note.title)
+                }.pageIdentity("FridayMemoryAudit").navigationTitle(note.title)
                 .confirmationDialog("Save the reviewed value? AI sharing permissions must be renewed.",isPresented:$agree,titleVisibility:.visible) {
                     Button("Approve update") { apply(note.id) }
                 }

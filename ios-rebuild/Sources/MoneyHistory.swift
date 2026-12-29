@@ -118,7 +118,7 @@ struct MoneyHistory: View {
                 TextField("Total debt in USD",text:$debts).keyboardType(.decimalPad)
                 Button("Record snapshot",action:addBalance)
             }
-        }.navigationTitle("Money history").scrollDismissesKeyboard(.interactively)
+        }.pageIdentity("MoneyHistory").navigationTitle("Money history").scrollDismissesKeyboard(.interactively)
             .alert("Check entry",isPresented:Binding(get:{ !error.isEmpty },set:{ if !$0 { error = "" } })) {
                 Button("OK") { error = "" }
             } message: { Text(error) }

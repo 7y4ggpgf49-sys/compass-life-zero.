@@ -84,7 +84,7 @@ struct CommandCenterDesk: View {
                 }
             }
         }
-        .navigationTitle("Command center")
+        .pageIdentity("CommandCenterDesk").navigationTitle("Command center")
         .onDisappear { if playback != nil { playback?.cancel(); voice.stop() } }
     }
 }
@@ -234,7 +234,7 @@ private struct FridayFollowUps: View {
                     }
                 }
             }
-        }.navigationTitle("Follow-ups")
+        }.pageIdentity("FridayFollowUps").navigationTitle("Follow-ups")
     }
 
     private func schedule(_ id: UUID, date: Date) {

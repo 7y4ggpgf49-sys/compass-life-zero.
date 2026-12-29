@@ -117,11 +117,11 @@ struct CombinedPlanner: View {
             }
         }
         .disabled(busy)
-        .navigationTitle("Compare calendars")
+        .pageIdentity("CombinedPlanner").navigationTitle("Compare calendars")
         .onChange(of: window.day) { _, _ in invalidate() }
         .onChange(of: window.days) { _, _ in invalidate() }
         .onChange(of: api.baseURL) { _, _ in invalidate() }
-        .sheet(item: $editing, onDismiss: { Task { await refresh() } }) { choice in
+        .orbitSheet(item: $editing, onDismiss: { Task { await refresh() } }) { choice in
             CalendarEditor(selection: choice, store: apple.store) { editing = nil }
         }
     }
@@ -364,7 +364,7 @@ private struct CalendarFollowUp: View {
             Text(status)
         }
         .disabled(saving)
-        .navigationTitle("Meeting actions")
+        .pageIdentity("CalendarFollowUp").navigationTitle("Meeting actions")
         .onAppear { if title.isEmpty { title = event.title } }
     }
 }

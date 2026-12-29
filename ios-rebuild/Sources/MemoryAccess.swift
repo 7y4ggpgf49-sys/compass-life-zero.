@@ -65,7 +65,7 @@ struct MemoryAccess: View {
                     }.disabled(blocked || (permission == nil && active.count >= 5))
                 }
             }
-        }.navigationTitle("AI memory access").searchable(text:$search)
+        }.pageIdentity("MemoryAccess").navigationTitle("AI memory access").searchable(text:$search)
     }
 }
 
@@ -91,8 +91,8 @@ struct LocalSemanticSearch: View {
                     }
                 }
             }
-        }.navigationTitle("Related memories")
-        .sheet(item:$edit) { AddNativeMemorySheet(original:$0) }
+        }.pageIdentity("LocalSemanticSearch").navigationTitle("Related memories")
+        .orbitSheet(item:$edit) { AddNativeMemorySheet(original:$0) }
         .onDisappear { job?.cancel(); job = nil }
     }
 

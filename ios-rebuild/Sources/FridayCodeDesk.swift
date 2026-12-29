@@ -50,7 +50,7 @@ struct FridayCodeDesk:View {
                 }
                 if sources.isEmpty { Text("No matching source files.") }
             }
-        }.navigationTitle("Compass code").searchable(text:$search,prompt:"Find a Swift file")
+        }.pageIdentity("FridayCodeDesk").navigationTitle("Compass code").searchable(text:$search,prompt:"Find a Swift file")
     }
 }
 
@@ -111,7 +111,7 @@ private struct SourceEditor:View {
                     .textInputAutocapitalization(.never).autocorrectionDisabled().disabled(!ready)
                     .accessibilityLabel(name)
             }
-        }.padding(.horizontal).navigationTitle(name).navigationBarTitleDisplayMode(.inline)
+        }.padding(.horizontal).pageIdentity("SourceEditor").navigationTitle(name).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement:.primaryAction) { Button(source == nil ? "Apply" : "Save") { keyboard = false; save(apply:true) }.disabled(!ready || showOriginal) }
             ToolbarItemGroup(placement:.keyboard) { Spacer(); Button("Done") { keyboard = false; testing = false } }
@@ -132,7 +132,7 @@ private struct SourceEditor:View {
         }
         .onDisappear { save(apply:false) }
         .onChange(of:phase) { _,next in if next != .active { save(apply:false) } }
-        .sheet(isPresented:$tools) {
+        .orbitSheet(isPresented:$tools) {
             NavigationStack {
                 CompassForm {
                     TextField("Find exact text",text:$find)
@@ -156,7 +156,7 @@ private struct SourceEditor:View {
                 }
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .scrollDismissesKeyboard(.interactively)
-                .navigationTitle("Find and replace")
+                .pageIdentity("SourceEditor").navigationTitle("Find and replace")
                 .toolbar { Button("Close") { tools = false } }
             }
         }

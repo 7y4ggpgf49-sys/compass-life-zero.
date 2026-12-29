@@ -80,7 +80,7 @@ struct ToolLibrary: View {
         }
         .scrollContentBackground(.hidden)
         .background { CompassSky() }
-        .navigationTitle("Tools")
+        .pageIdentity("ToolLibrary").navigationTitle("Tools")
         .searchable(text: $search, prompt: "Find a tool")
     }
 
@@ -200,7 +200,7 @@ private struct CalculationSheet: View {
             }
             Text(result).textSelection(.enabled)
             Text("Estimate using constant inputs. No records or accounts are changed.").font(.caption)
-        }.navigationTitle(item.name)
+        }.pageIdentity("CalculationSheet").navigationTitle(item.name)
     }
 }
 
@@ -214,7 +214,7 @@ private struct TextMetrics: View {
             LabeledContent("Words", value: String(words))
             LabeledContent("Minutes at 200 words/min", value: String((words + 199) / 200))
             LabeledContent("UTF-8 bytes", value: String(text.utf8.count))
-        }.navigationTitle("Writing statistics")
+        }.pageIdentity("TextMetrics").navigationTitle("Writing statistics")
     }
 }
 
@@ -226,7 +226,7 @@ private struct TravelTool: View {
             if !destination.trimmingCharacters(in: .whitespaces).isEmpty, let url = route {
                 Link("Get directions in Apple Maps",destination: url)
             }
-        }.navigationTitle("Directions")
+        }.pageIdentity("TravelTool").navigationTitle("Directions")
     }
     private var route: URL? {
         var parts = URLComponents(string: "https://maps.apple.com/")
@@ -252,6 +252,6 @@ private struct WorldClockTool: View {
                 ForEach(TimeZone.knownTimeZoneIdentifiers,id: \.self) { Text($0) }
             }
             Text(localizedTime)
-        }.navigationTitle("World time")
+        }.pageIdentity("WorldClockTool").navigationTitle("World time")
     }
 }

@@ -51,7 +51,7 @@ struct HealthCoach: View {
                 NavigationLink("Apple Health • separate read-only data") { NativeHealthScreen() }
                 #endif
             }
-        }.navigationTitle("Health").tint(Atlas.accent)
+        }.pageIdentity("HealthCoach").navigationTitle("Health").tint(Atlas.accent)
     }
 
     private var dashboard: some View {
@@ -165,7 +165,7 @@ private struct MealPlanner: View {
                 }
                 Text(message).font(.footnote)
             }
-        }.navigationTitle("Nutrition")
+        }.pageIdentity("MealPlanner").navigationTitle("Nutrition")
     }
 }
 
@@ -199,7 +199,7 @@ private struct SmokingPlan: View {
                 } else { Text("Set a baseline above the target to model a gradual reduction.") }
                 Text("A planning estimate using your inputs. Speak with a clinician for support quitting.").font(.caption)
             }
-        }.navigationTitle("Smoking")
+        }.pageIdentity("SmokingPlan").navigationTitle("Smoking")
     }
 }
 
@@ -257,7 +257,7 @@ private struct BoxingPlan: View {
                 Button("Reset") { began = nil; elapsed = 0 }
                 NavigationLink("Log actual training") { TrainingReview() }
             }
-        }.navigationTitle("Boxing").tint(Atlas.accent)
+        }.pageIdentity("BoxingPlan").navigationTitle("Boxing").tint(Atlas.accent)
         .onDisappear { pause() }
         .onChange(of: phase) { _, newPhase in if newPhase != .active { pause() } }
     }

@@ -60,7 +60,7 @@ struct ResearchDesk: View {
                     SourceCitation(source: item)
                 }
             }
-        }.navigationTitle("Research")
+        }.pageIdentity("ResearchDesk").navigationTitle("Research")
         .modifier(RememberEntry(key:"research",active:true,value:Binding(get:{
             SavedEntry(name:topic,details:"")
         },set:{ topic = $0.name })))
@@ -177,7 +177,7 @@ struct AgentDesk: View {
                     Text("Use Manage agents and research schedules to update this job.").font(.caption)
                 }
             }
-        }.disabled(busy).navigationTitle("Agents")
+        }.disabled(busy).pageIdentity("AgentDesk").navigationTitle("Agents")
         .onChange(of: api.baseURL) { _,_ in jobs = []; status = ""; confirm = false; request = UUID() }
         .onChange(of: topic) { _,_ in request = UUID() }
         .onChange(of: due) { _,_ in request = UUID() }
@@ -299,7 +299,7 @@ struct MailDesk: View {
                     }
                 }
             }
-        }.navigationTitle("Mail")
+        }.pageIdentity("MailDesk").navigationTitle("Mail")
         .modifier(RememberEntry(key:"mail-composer",active:true,value:Binding(get:{
             SavedEntry(name:subject,details:bodyText)
         },set:{ subject = $0.name; bodyText = $0.details })))
