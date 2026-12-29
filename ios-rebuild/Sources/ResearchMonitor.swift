@@ -69,7 +69,7 @@ struct ResearchMonitor: View {
         CompassForm {
             NavigationLink("Evidence notebook and cited reports") { EvidenceDesk() }
             Section {
-                TextField("Public topic", text: $topic)
+                TextField("Public topic", text: $topic).guideField("Public topic",empty:topic.isEmpty)
                 Picker("Frequency", selection: $cadence) {
                     ForEach(["once", "daily", "weekly"], id: \.self) { Text($0.capitalized) }
                 }
@@ -87,7 +87,7 @@ struct ResearchMonitor: View {
             }
             if !jobs.isEmpty {
                 Section("Monitor history") {
-                    TextField("Topic, answer or title", text: $filter)
+                    TextField("Topic, answer or title", text: $filter).guideField("Topic, answer or title",empty:filter.isEmpty)
                     Picker("Latest run", selection: $mode) {
                         ForEach(["All", "Failed", "Changed"], id: \.self) { Text($0) }
                     }.pickerStyle(.segmented)

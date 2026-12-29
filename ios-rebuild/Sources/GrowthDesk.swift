@@ -14,7 +14,7 @@ struct GrowthDesk: View {
     private var xp: Int { completed * 25 + days * 10 }
 
     var body: some View {
-        CompassList {
+        CompassList("GrowthDesk",["Skill tree", "Today's challenges", "Achievements"]) {
             HStack(spacing: 22) {
                 LevelDial(level: 1 + xp / 250, fraction: Double(xp % 250) / 250)
                     .frame(width: 110, height: 110)
@@ -59,7 +59,7 @@ struct GrowthDesk: View {
                         }.padding(.vertical, 6)
                     }
                 }
-            }
+            }.id("Skill tree")
             Section("Today's challenges") {
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
                 ForEach(habits) { habit in
@@ -77,13 +77,13 @@ struct GrowthDesk: View {
                 NavigationLink("Habits and priorities") { ProgressDesk() }
                 NavigationLink("Goals and checkpoints") { GoalDesk() }
                 NavigationLink("Practice recall") { PracticeDesk() }
-            }
+            }.id("Today's challenges")
             Section("Achievements") {
                 achievement("First step", completed >= 1)
                 achievement("Century", completed >= 100)
                 achievement("A week of practice", habits.contains { $0.streak(asOf: Date()) >= 7 })
                 achievement("All-rounder", Set(habits.filter { !$0.days.isEmpty }.map(\.area)).count == Self.areas.count)
-            }
+            }.id("Achievements")
         }.pageIdentity("GrowthDesk").navigationTitle("Growth").tint(Atlas.accent)
     }
 
@@ -150,7 +150,7 @@ struct PracticeDesk: View {
     private var clean: CharacterSet { .whitespacesAndNewlines }
 
     var body: some View {
-        CompassForm {
+        CompassForm("PracticeDesk",["Spaced recall", "Build a practice", "Card library"]) {
             if !status.isEmpty { Text(status) }
             NavigationLink("Practice lab and deck transfer") { PracticeLab() }
             Section("Spaced recall") {
@@ -174,7 +174,7 @@ struct PracticeDesk: View {
                         if save("Card added.") { question = ""; answer = "" }
                     }.disabled(question.trimmingCharacters(in: clean).isEmpty || answer.trimmingCharacters(in: clean).isEmpty || question.count > 250 || answer.count > 800)
                 }
-            }
+            }.id("Spaced recall")
             Section("Build a practice") {
                 Picker("Focus", selection: $mode) {
                     ForEach(["Learning","Career","Faith"], id: \.self) { Text($0) }
@@ -182,7 +182,7 @@ struct PracticeDesk: View {
                 TextField(mode == "Faith" ? "Reading or theme" : "Subject", text: $subject)
                 Stepper("\(minutes) minutes", value: $minutes, in: 1...720)
                 TextField("What stood out?", text: $reflection, axis: .vertical)
-                TextField("Optional next task for tomorrow", text: $next)
+                TextField("Optional next task for tomorrow", text: $next).guideField("Optional next task for tomorrow",empty:next.isEmpty)
                 Button("Save session") {
                     let category = mode == "Faith" ? "Faith" : "Learning (min)"
                     let note = "\(mode) · \(subject) · \(minutes) min\n\(reflection)"
@@ -196,7 +196,7 @@ struct PracticeDesk: View {
                 ForEach(records.filter { ["Faith","Learning (min)"].contains($0.category) }.prefix(5)) { row in
                     Text(row.note).font(.callout)
                 }
-            }
+            }.id("Build a practice")
             Section("Card library") {
                 ForEach(cards) { card in
                     VStack(alignment: .leading) {
@@ -204,7 +204,7 @@ struct PracticeDesk: View {
                         Text("\(card.remembered)/\(card.attempts) recalled · " + card.due.formatted(date: .abbreviated, time: .omitted)).font(.caption).fridayLens()
                     }.swipeActions { Button("Remove", role: .destructive) { removing = card } }
                 }
-            }
+            }.id("Card library")
         }.pageIdentity("PracticeDesk").navigationTitle("Practice").tint(Atlas.accent)
         .alert("Delete this card?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { card in
             Button("Delete", role: .destructive) { db.delete(card); _ = save("Card deleted.") }

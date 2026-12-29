@@ -23,7 +23,7 @@ struct HealthCoach: View {
     }
 
     var body: some View {
-        CompassList {
+        CompassList("HealthCoach",["Daily log • today", "Coaching and planning"]) {
             Section("Daily log • today") {
                 dashboard
                 DisclosureGroup("Set personal targets") {
@@ -34,7 +34,7 @@ struct HealthCoach: View {
                     Stepper("Sleep · \(sleep) min", value: $sleep, in: 0...1440, step: 15)
                     Stepper("Training · \(activity) min", value: $activity, in: 0...720, step: 5)
                 }
-            }
+            }.id("Daily log • today")
             NavigationLink("Wellness history and recovery") { WellnessHistory() }
             Section("Trends") { trends }
             Section("Coaching and planning") {
@@ -50,7 +50,7 @@ struct HealthCoach: View {
                 #if !PERSONAL_BUILD
                 NavigationLink("Apple Health • separate read-only data") { NativeHealthScreen() }
                 #endif
-            }
+            }.id("Coaching and planning")
         }.pageIdentity("HealthCoach").navigationTitle("Health").tint(Atlas.accent)
     }
 
@@ -137,7 +137,7 @@ private struct MealPlanner: View {
     }
 
     var body: some View {
-        CompassForm {
+        CompassForm("MealPlanner",["Daily targets", "Log actual intake"]) {
             Section("Daily targets") {
                 Stepper("Protein · \(protein) g", value: $protein, in: 0...500, step: 5)
                 Stepper("Energy · \(calories) kcal", value: $calories, in: 0...12000, step: 50)
@@ -146,11 +146,11 @@ private struct MealPlanner: View {
                     LabeledContent("Meal \(i + 1)", value: split(protein, at: i) + " g · " + split(calories, at: i) + " kcal")
                 }
                 Text("Even split of your own targets. A dash means no target.").font(.footnote)
-            }
+            }.id("Daily targets")
             Section("Log actual intake") {
-                TextField("Meal or snack", text: $food)
-                TextField("Protein grams", text: $grams).keyboardType(.numberPad)
-                TextField("Calories", text: $kcal).keyboardType(.numberPad)
+                TextField("Meal or snack", text: $food).guideField("Meal or snack",empty:food.isEmpty)
+                TextField("Protein grams", text: $grams).guideField("Protein grams",empty:grams.isEmpty).keyboardType(.numberPad)
+                TextField("Calories", text: $kcal).guideField("Calories",empty:kcal.isEmpty).keyboardType(.numberPad)
                 Button("Save meal") {
                     guard let p = Int(grams), let c = Int(kcal), (0...1000).contains(p), (0...30000).contains(c),
                           !food.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -164,7 +164,7 @@ private struct MealPlanner: View {
                     } catch { db.rollback(); message = error.localizedDescription }
                 }
                 Text(message).font(.footnote)
-            }
+            }.id("Log actual intake")
         }.pageIdentity("MealPlanner").navigationTitle("Nutrition")
     }
 }
@@ -176,7 +176,7 @@ private struct SmokingPlan: View {
     @Query private var entries: [DailyRecord]
 
     var body: some View {
-        CompassForm {
+        CompassForm("SmokingPlan",["Check-in", "Your weekly reduction plan"]) {
             Section("Check-in") {
                 NavigationLink("Record sessions") { DailyBook(category: "Smoking (sessions)") }
                 let start = Calendar.current.date(byAdding: .day, value: -6, to: Calendar.current.startOfDay(for: Date())) ?? Date()
@@ -186,7 +186,7 @@ private struct SmokingPlan: View {
                     Text("\(count) logged in the past seven days")
                     Button("Use logged count as baseline") { baseline = count }.disabled(!(1...500).contains(count))
                 }
-            }
+            }.id("Check-in")
             Section("Your weekly reduction plan") {
                 Stepper("Baseline · \(baseline)", value: $baseline, in: 0...500)
                 Stepper("Target · \(target)", value: $target, in: 0...500)
@@ -198,7 +198,7 @@ private struct SmokingPlan: View {
                     }
                 } else { Text("Set a baseline above the target to model a gradual reduction.") }
                 Text("A planning estimate using your inputs. Speak with a clinician for support quitting.").font(.caption)
-            }
+            }.id("Your weekly reduction plan")
         }.pageIdentity("SmokingPlan").navigationTitle("Smoking")
     }
 }

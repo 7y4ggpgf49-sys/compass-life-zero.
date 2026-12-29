@@ -27,11 +27,11 @@ struct VitalMind: View {
         return "What changed your energy today, and what would you try differently tomorrow?"
     }
     var body:some View {
-        CompassForm {
+        CompassForm("VitalMind",["Check in", "Situations · past 30 days"]) {
             if !status.isEmpty { Text(status) }
             Section("Check in") {
                 Stepper("Mood · \(mood)/10",value:$mood,in:1...10)
-                TextField("Situation or emotional trigger",text:$trigger)
+                TextField("Situation or emotional trigger",text:$trigger).guideField("Situation or emotional trigger",empty:trigger.isEmpty)
                 Text(prompt)
                 TextField("Optional journal reflection",text:$answer,axis:.vertical)
                 Button("Save mood and reflection") {
@@ -40,7 +40,7 @@ struct VitalMind: View {
                     if Vital.save(db,entries,status:&status) { answer = ""; trigger = "" }
                 }.disabled(Vital.clean(trigger).isEmpty)
                 NavigationLink("Breathing and grounding") { VitalPause() }
-            }
+            }.id("Check in")
             Section("Situations · past 30 days") {
                 if patterns.isEmpty { Text("Tag check-ins above to compare repeated situations.") }
                 ForEach(patterns,id:\.self) { Text($0) }
@@ -48,7 +48,7 @@ struct VitalMind: View {
                 let weekdays = moods.filter { !Calendar.current.isDateInWeekend($0.created) }
                 LabeledContent("Weekend mood",value:mean(weekends.map { Double($0.amount) }))
                 LabeledContent("Weekday mood",value:mean(weekdays.map { Double($0.amount) }))
-            }
+            }.id("Situations · past 30 days")
             relationship
         }.pageIdentity("VitalMind").navigationTitle("Mood patterns").scrollDismissesKeyboard(.interactively)
     }
@@ -82,7 +82,7 @@ struct VitalPause: View {
     @State private var status = ""
     private let cues = ["Notice five things you see.","Notice four textures you can feel.","Listen for three sounds.","Notice two scents.","Notice one taste or take a sip of water."]
     var body:some View {
-        CompassForm {
+        CompassForm("VitalPause",["One minute of breathing", "Grounding"]) {
             if !status.isEmpty { Text(status) }
             Section("One minute of breathing") {
                 Text("Sit comfortably. Breathe gently without holding. Return to your normal rhythm or stop if uncomfortable.")
@@ -98,7 +98,7 @@ struct VitalPause: View {
                     second = 0
                     running.toggle()
                 }
-            }
+            }.id("One minute of breathing")
             Section("Grounding") {
                 ProgressView("Step \(step+1) of 5",value:Double(step+1),total:5)
                 Text(cues[step]).font(.headline)
@@ -109,7 +109,7 @@ struct VitalPause: View {
                     } else { step += 1 }
                 }
                 Button("Start over") { step = 0 }
-            }
+            }.id("Grounding")
         }.pageIdentity("VitalPause").navigationTitle("Take a pause")
         .onChange(of:phase) { _,p in if p != .active { running = false } }
         .task(id:running) {
@@ -152,7 +152,7 @@ struct VitalHabits: View {
                 }
                 Stepper("\(quantity) units or sessions",value:$quantity,in:1...100)
                 VitalMoneyField("Total cost for this entry",$price)
-                TextField("Trigger or situation",text:$trigger)
+                TextField("Trigger or situation",text:$trigger).guideField("Trigger or situation",empty:trigger.isEmpty)
                 Toggle("Also post cost as an expense",isOn:$record)
                 Text("Smoking also updates the daily session count. Other habits get a check-in for today. Leave expense posting off if the purchase is already in your ledger.").font(.caption)
                 Button("Record activity") { save() }.disabled(Vital.clean(trigger).isEmpty)

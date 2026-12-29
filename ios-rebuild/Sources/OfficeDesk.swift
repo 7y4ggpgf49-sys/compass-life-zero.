@@ -130,8 +130,8 @@ struct OfficeDesk: View {
         .orbitSheet(isPresented: $replacing) {
             NavigationStack {
                 CompassForm {
-                    TextField("Find exact text", text: $find)
-                    TextField("Replace with", text: $replacement)
+                    TextField("Find exact text", text: $find).guideField("Find exact text",empty:find.isEmpty)
+                    TextField("Replace with", text: $replacement).guideField("Replace with",empty:replacement.isEmpty)
                     let count = find.isEmpty ? 0 : text.components(separatedBy: find).count - 1
                     Text("\(count) matches • case sensitive").fridayLens()
                     if count > 0, let first = text.range(of: find) {
@@ -247,7 +247,7 @@ struct OfficeDesk: View {
             }
         }.font(.subheadline)
         .alert("Fill from \(OfficeSheet.address(selected))",isPresented:$filling) {
-            TextField("Bottom-right cell, e.g. D10",text:$rangeEnd)
+            TextField("Bottom-right cell, e.g. D10",text:$rangeEnd).guideField("Bottom-right cell, e.g. D10",empty:rangeEnd.isEmpty)
             Button("Fill empty cells and format") { fill(style:false) }
             Button("Format only") { fill(style:true) }
             Button("Cancel",role:.cancel) {}
@@ -312,7 +312,7 @@ struct OfficeDesk: View {
         }
         .onChange(of: page) { _, _ in selected = 0 }
         .alert("Rename worksheet", isPresented: $rename) {
-            TextField("Worksheet name", text: $newName)
+            TextField("Worksheet name", text: $newName).guideField("Worksheet name",empty:newName.isEmpty)
             Button("Rename") {
                 let title = newName.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard OfficeSheet.validName(title), !sheets.indices.contains(where: {
@@ -362,7 +362,7 @@ struct OfficeDesk: View {
     private var grid: some View {
         ScrollViewReader { proxy in
         HStack {
-            TextField("Go to cell • A1–Z2000",text:$jump).textInputAutocapitalization(.characters).autocorrectionDisabled()
+            TextField("Go to cell • A1–Z2000",text:$jump).guideField("Go to cell • A1–Z2000",empty:jump.isEmpty).textInputAutocapitalization(.characters).autocorrectionDisabled()
             Button("Go") {
                 guard let index = OfficeSheet.index(jump.uppercased()) else { status = "Enter a cell from A1 through Z2000."; return }
                 selected = index

@@ -144,11 +144,11 @@ import Charts
         let days = (-6...0).compactMap { cal.date(byAdding:.day,value:$0,to:today) }.map {
             Day(id:$0,minutes:clock.model.totals(on:$0).minutes)
         }
-        CompassList {
+        CompassList("FocusClockStats",["Today", "Recent rounds"]) {
             Section("Today") {
                 LabeledContent("Focused",value:"\(totals.minutes) min")
                 LabeledContent("Completed rounds",value:String(totals.rounds))
-            }
+            }.id("Today")
             Section("Last seven days • \(days.reduce(0) { $0 + $1.minutes }) min") {
                 Chart(days) { day in
                     BarMark(x:.value("Day",day.id,unit:.day),y:.value("Minutes",day.minutes))
@@ -166,7 +166,7 @@ import Charts
                         Text(item.date.formatted()).font(.caption)
                     }
                 }
-            }
+            }.id("Recent rounds")
             if !clock.model.history.isEmpty {
                 Button("Clear focus history",role:.destructive) { clear = true }
             }

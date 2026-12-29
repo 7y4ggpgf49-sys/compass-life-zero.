@@ -14,8 +14,8 @@ struct CreditLog: View {
     var body: some View {
         CompassForm {
             Section("Manual scores • saved in Daily log") {
-                TextField("Score 300–850",text:$score).keyboardType(.numberPad)
-                TextField("Source and scoring model",text:$source)
+                TextField("Score 300–850",text:$score).guideField("Score 300–850",empty:score.isEmpty).keyboardType(.numberPad)
+                TextField("Source and scoring model",text:$source).guideField("Source and scoring model",empty:source.isEmpty)
                 DatePicker("Date",selection:$date,in:...Date.now,displayedComponents:.date)
                 Button("Save score") {
                     guard let value = Int(score), (300...850).contains(value),

@@ -42,6 +42,15 @@ final class FridayUITests:XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
     }
+    @MainActor func testPersonalWorkspaceConversations() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayCatalog","-singularity.page","YES","-compass.motion","NO","-singularity.speech","NO"]
+        app.launch()
+        let result = app.staticTexts["catalog.result"]
+        XCTAssertTrue(result.waitForExistence(timeout:360),app.debugDescription)
+        XCTAssertEqual(result.label,"Checked 64")
+    }
+
     @MainActor func testSettingsAndEveryRootTabWithFriday() {
         continueAfterFailure = false
         let app = XCUIApplication()

@@ -290,7 +290,7 @@ private struct GoogleCompose: View {
                 if let selected { to = selected }
             }
         }
-        .sheet(isPresented: $review) {
+        .orbitSheet(isPresented: $review) {
             NavigationStack {
                 CompassList {
                     Section("Configured Gmail account via " + origin) {

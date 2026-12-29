@@ -78,6 +78,7 @@
    "Outstanding bills",
    "Manage bill alerts",
    "Add a bill",
+   "Due before",
    "Record payment",
    "Edit bill",
    "Remove bill",
@@ -85,7 +86,9 @@
    "Remove",
    "Cancel"
   ],
-  "fields": []
+  "fields": [
+   "Due before"
+  ]
  },
  "BillForm": {
   "title": "Bill Form",
@@ -719,8 +722,7 @@
   "title": "Photos and PDF",
   "route": 7,
   "controls": [
-   "Edit a photo",
-   "Annotate a PDF"
+   "Edit a photo"
   ],
   "fields": []
  },
@@ -1201,13 +1203,15 @@
    "Project type",
    "Project name",
    "Create project",
+   "Project board",
    "Delete",
    "Project journal",
    "Cancel"
   ],
   "fields": [
    "Project type",
-   "Project name"
+   "Project name",
+   "Project board"
   ]
  },
  "ProjectDetail": {
@@ -1439,11 +1443,14 @@
   "title": "Tasks",
   "route": 15,
   "controls": [
+   "Due dates",
    "Open",
    "Completed",
    "Add task"
   ],
-  "fields": []
+  "fields": [
+   "Due dates"
+  ]
  },
  "TaskRow": {
   "title": "Task Row",
@@ -1626,7 +1633,9 @@
  "CalculationSheet": {
   "title": "Calculation Sheet",
   "route": null,
-  "controls": [],
+  "controls": [
+   "Clear inputs"
+  ],
   "fields": []
  },
  "TextMetrics": {
@@ -3840,6 +3849,18 @@
    "Find exact text",
    "Replace with"
   ]
+ },
+ "WorkspaceJourney": {
+  "title": "Workspace Journey",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FieldPresence": {
+  "title": "Field Presence",
+  "route": null,
+  "controls": [],
+  "fields": []
  },
  "RoutineReview": {
   "title": "Routine Review",

@@ -58,10 +58,10 @@ struct FridayCoaching: View {
     @State private var plan: FridayAdvisor.Schedule?
     @State private var saveable = false
     var body: some View {
-        CompassForm {
+        CompassForm("FridayCoaching",["Offline coaching", "Teach Friday"]) {
             Section("Offline coaching") {
                 Text("Optimize open tasks or enter ordered steps. Friday checks prerequisites, estimated work, breaks and deadlines. Calendar availability is not checked.").font(.caption)
-                TextField("Optional focus or goal",text:$focus)
+                TextField("Optional focus or goal",text:$focus).guideField("Optional focus or goal",empty:focus.isEmpty)
                 TextField("Optional • outline then draft then revise",text:$custom,axis:.vertical)
                 Stepper("Available • \(budget) minutes",value:$budget,in:15...480,step:15)
                 Stepper("Breaks • \(pause) minutes",value:$pause,in:0...30,step:5)
@@ -77,7 +77,7 @@ struct FridayCoaching: View {
                         status = ""
                     } catch { status = error.localizedDescription }
                 }
-            }
+            }.id("Offline coaching")
             if !status.isEmpty { Text(status) }
             if let plan {
                 Section("Last plan • \(plan.remaining) minutes free") {
@@ -103,7 +103,7 @@ struct FridayCoaching: View {
             Section("Teach Friday") {
                 Toggle("Learn from similar tasks",isOn:$similar)
                 Text("Day plans, risk checks and coaching can use two or more matching corrections when their estimates agree within 20%. An exact correction always wins.").font(.caption)
-                TextField("Exact title to correct",text:$correction)
+                TextField("Exact title to correct",text:$correction).guideField("Exact title to correct",empty:correction.isEmpty)
                 Stepper("Realistic duration • \(minutes) min",value:$minutes,in:1...480)
                 Button("Remember corrected duration") {
                     let context = ModelContext(db.container)
@@ -112,7 +112,7 @@ struct FridayCoaching: View {
                     catch { status = error.localizedDescription }
                 }.disabled(correction.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 Text("Try asking Friday “Plan my next hour”. The voice plan uses five-minute breaks.").font(.caption)
-            }
+            }.id("Teach Friday")
         }.pageIdentity("FridayCoaching").navigationTitle("Offline coach")
     }
 }

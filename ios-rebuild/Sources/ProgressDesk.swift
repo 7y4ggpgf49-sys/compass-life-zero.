@@ -209,7 +209,7 @@ struct ProgressDesk: View {
 
     private var habitList: some View {
         Section("Habits • last seven days") {
-            TextField("New habit", text: $habitName)
+            TextField("New habit", text: $habitName).guideField("New habit",empty:habitName.isEmpty)
             Picker("Skill", selection: $area) {
                 ForEach(GrowthDesk.areas, id: \.self) { Text($0) }
             }

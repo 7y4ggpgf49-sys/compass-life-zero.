@@ -71,7 +71,7 @@ struct PDFMarkupDesk: View {
                     }
                     .disabled(busy)
                 HStack {
-                    TextField("Find text", text: $search).focused($typing, equals: .search)
+                    TextField("Find text", text: $search).guideField("Find text",empty:search.isEmpty).focused($typing, equals: .search)
                         .onChange(of: search) { _, _ in lastMatch = nil }
                         .onSubmit { find() }
                     Button("Next") { find() }
@@ -93,7 +93,7 @@ struct PDFMarkupDesk: View {
                 }.padding(.horizontal)
                 HStack {
                     Button("Previous page") { viewer.goToPreviousPage(nil) }
-                    TextField("Page", text: $page).focused($typing, equals: .page).keyboardType(.numberPad).frame(maxWidth: 58)
+                    TextField("Page", text: $page).guideField("Page",empty:page.isEmpty).focused($typing, equals: .page).keyboardType(.numberPad).frame(maxWidth: 58)
                     Button("Go") {
                         typing = nil
                         guard let document = viewer.document, let number = Int(page),
@@ -107,7 +107,7 @@ struct PDFMarkupDesk: View {
                     pageMenu
                 }.font(.caption).padding(.horizontal)
                 HStack {
-                    TextField("Comment or text", text: $note).focused($typing, equals: .note)
+                    TextField("Comment or text", text: $note).guideField("Comment or text",empty:note.isEmpty).focused($typing, equals: .note)
                         .textFieldStyle(.roundedBorder)
                     Button("Comment", action: annotate)
                         .disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

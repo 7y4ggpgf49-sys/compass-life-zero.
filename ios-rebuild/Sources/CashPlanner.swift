@@ -63,25 +63,25 @@ struct CashPlanner: View {
     private var end: Date { cal.date(byAdding: .day, value: 89, to: today) ?? today }
 
     var body: some View {
-        CompassForm {
+        CompassForm("CashPlanner",["90-day forecast • USD", "One-time purchase • separate scenario", "Saved estimates"]) {
             NavigationLink("Savings and recurring costs") { SavingScenarios() }
             Section("90-day forecast • USD") {
-                TextField("Cash available now", text: $opening).keyboardType(.decimalPad)
-                TextField("Take-home pay per deposit", text: $paycheck).keyboardType(.decimalPad)
+                TextField("Cash available now", text: $opening).guideField("Cash available now",empty:opening.isEmpty).keyboardType(.decimalPad)
+                TextField("Take-home pay per deposit", text: $paycheck).guideField("Take-home pay per deposit",empty:paycheck.isEmpty).keyboardType(.decimalPad)
                 DatePicker("Next payday", selection: $payday, in: today...end, displayedComponents: .date)
                 Picker("Frequency", selection: $cadence) {
                     Text("Weekly").tag(7)
                     Text("Every two weeks").tag(14)
                     Text("Every four weeks").tag(28)
                 }
-                LabeledContent("Protected cash") { TextField("USD", text: $protected).keyboardType(.decimalPad) }
-                LabeledContent("Daily spending") { TextField("USD", text: $daily).keyboardType(.decimalPad) }
+                LabeledContent("Protected cash") { TextField("USD", text: $protected).guideField("USD",empty:protected.isEmpty).keyboardType(.decimalPad) }
+                LabeledContent("Daily spending") { TextField("USD", text: $daily).guideField("USD",empty:daily.isEmpty).keyboardType(.decimalPad) }
                 Text("Use a current balance including reserves, before the next deposit. Exclude bills from daily spending. Deposits post before same-day charges. Overdue bills count today.").font(.caption)
-            }
+            }.id("90-day forecast • USD")
             Section("One-time purchase • separate scenario") {
-                LabeledContent("Cost") { TextField("USD", text: $purchase).keyboardType(.decimalPad) }
+                LabeledContent("Cost") { TextField("USD", text: $purchase).guideField("USD",empty:purchase.isEmpty).keyboardType(.decimalPad) }
                 DatePicker("Purchase date", selection: $purchaseDay, in: today...end, displayedComponents: .date)
-            }
+            }.id("One-time purchase • separate scenario")
             if let plan = forecast() {
                 results(plan)
             } else {
@@ -94,7 +94,7 @@ struct CashPlanner: View {
                         ShareLink(item: row.note)
                     }
                 }
-            }
+            }.id("Saved estimates")
         }.pageIdentity("CashPlanner").navigationTitle("Cash planning").tint(Atlas.accent)
     }
 
@@ -191,11 +191,11 @@ private struct SavingScenarios: View {
     @State private var cuts = Set<String>()
 
     var body: some View {
-        CompassForm {
+        CompassForm("SavingScenarios",["Sinking fund • USD", "Emergency runway", "Recurring costs to reconsider"]) {
             Section("Sinking fund • USD") {
-                TextField("Future cost", text: $goal).keyboardType(.decimalPad)
-                LabeledContent("Already set aside") { TextField("USD", text: $saved).keyboardType(.decimalPad) }
-                TextField("Weekly deposit", text: $contribution).keyboardType(.decimalPad)
+                TextField("Future cost", text: $goal).guideField("Future cost",empty:goal.isEmpty).keyboardType(.decimalPad)
+                LabeledContent("Already set aside") { TextField("USD", text: $saved).guideField("USD",empty:saved.isEmpty).keyboardType(.decimalPad) }
+                TextField("Weekly deposit", text: $contribution).guideField("Weekly deposit",empty:contribution.isEmpty).keyboardType(.decimalPad)
                 Stepper("Deadline in \(weeks) weeks", value: $weeks, in: 1...520)
                 if let cost = BudgetMonth.limitCents(goal), let balance = amountUSD(saved), let add = amountUSD(contribution) {
                     let gap = max(0, cost - balance)
@@ -205,16 +205,16 @@ private struct SavingScenarios: View {
                     LabeledContent("If two deposits are missed", value: cash(balance + max(0, weeks - 2) * add))
                 }
                 Text("Assumes one deposit per week, no interest or withdrawals.").font(.caption)
-            }
+            }.id("Sinking fund • USD")
             Section("Emergency runway") {
-                TextField("Liquid emergency fund", text: $emergency).keyboardType(.decimalPad)
-                TextField("Monthly essential costs", text: $essential).keyboardType(.decimalPad)
+                TextField("Liquid emergency fund", text: $emergency).guideField("Liquid emergency fund",empty:emergency.isEmpty).keyboardType(.decimalPad)
+                TextField("Monthly essential costs", text: $essential).guideField("Monthly essential costs",empty:essential.isEmpty).keyboardType(.decimalPad)
                 Stepper("Target \(months) months", value: $months, in: 1...24)
                 if let fund = amountUSD(emergency), let expense = BudgetMonth.limitCents(essential) {
                     LabeledContent("Months covered", value: (Double(fund) / Double(expense)).formatted(.number.precision(.fractionLength(2))))
                     LabeledContent("Amount still needed", value: cash(max(0, expense * months - fund)))
                 }
-            }
+            }.id("Emergency runway")
             Section("Recurring costs to reconsider") {
                 let recurring = bills.filter { !$0.paid && ["weekly","biweekly","monthly"].contains($0.frequency) }
                 if recurring.isEmpty { Text("No open recurring bills.") }
@@ -229,7 +229,7 @@ private struct SavingScenarios: View {
                 LabeledContent("After selected cuts", value: cash(total - reduction))
                 LabeledContent("Monthly savings estimate", value: cash((reduction + 6) / 12))
                 Text("Assumes 52 weekly, 26 biweekly or 12 monthly charges per series. Selection does not cancel bills.").font(.caption)
-            }
+            }.id("Recurring costs to reconsider")
         }.pageIdentity("SavingScenarios").navigationTitle("Savings scenarios").tint(Atlas.accent)
     }
 

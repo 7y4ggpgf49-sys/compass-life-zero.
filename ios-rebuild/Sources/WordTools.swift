@@ -30,7 +30,7 @@ struct WordTools: View {
             }
             DisclosureGroup("Fill template fields") {
                 Text("Type a field such as {{name}} in a single text segment or table cell. Fill all matching fields at once.").font(.caption)
-                TextField("Field name",text:$field).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField("Field name",text:$field).guideField("Field name",empty:field.isEmpty).textInputAutocapitalization(.never).autocorrectionDisabled()
                 TextField("Replacement",text:$replacement,axis:.vertical)
                 Button("Use today’s date") { replacement = Date.now.formatted(date:.long,time:.omitted) }
                 Button("Review replacements") { merge(apply:false) }
@@ -317,7 +317,7 @@ private struct WordPageObject: View {
                 Stepper("Page \(number) of \(pdf.pageCount)",value:$number,in:1...pdf.pageCount)
                 Image(uiImage:page.thumbnail(of:CGSize(width:260,height:340),for:.cropBox))
                     .resizable().scaledToFit().accessibilityLabel("PDF page preview")
-                TextField("Alternative text",text:$caption)
+                TextField("Alternative text",text:$caption).guideField("Alternative text",empty:caption.isEmpty)
                 Button("Insert page") {
                     let image = page.thumbnail(of:CGSize(width:600,height:800),for:.cropBox)
                     do {

@@ -36,7 +36,7 @@ struct Project365Desk:View {
         let streak = Project365Plan.streak(days:completed,through:today)
         let chosen = day(selected)
         let pending = Project365Session.restore(start:start)
-        CompassForm {
+        CompassForm("Project365Desk",["Your year", "Training minutes • last seven days"]) {
             Section("Your year") {
                 ProgressView("Day \(today+1) of 365",value:Double(today+1),total:365)
                 LabeledContent("Days logged",value:"\(completed.count) of \(today+1)")
@@ -49,7 +49,7 @@ struct Project365Desk:View {
                 if let pending, !completed.contains(pending.index) {
                     Button("Resume unfinished day \(pending.index+1)") { session = pending }
                 }
-            }
+            }.id("Your year")
             DisclosureGroup("Weekly schedule") {
                 Picker("Training focus",selection:$goal) {
                     ForEach(Project365Plan.Goal.allCases,id:\.self) { Text($0.rawValue).tag($0) }
@@ -111,7 +111,7 @@ struct Project365Desk:View {
                 NavigationLink("Recovery ratings") { WellnessHistory() }
                 NavigationLink("Review Apple Health XML") { HealthXMLImport() }
                 Text("Minutes and effort come from your entries. Avoid logging an activity twice if you imported a daily total.").font(.caption)
-            }
+            }.id("Training minutes • last seven days")
         }
         .pageIdentity("Project365Desk").navigationTitle("Project 365")
         .onAppear { now = Date(); selected = today }

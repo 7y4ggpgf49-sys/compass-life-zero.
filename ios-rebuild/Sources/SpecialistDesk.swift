@@ -77,7 +77,7 @@ struct SpecialistDesk: View {
             MissionRecoveryList(records: records.filter { $0.category == "Mission progress" })
             if !templates.isEmpty { templateList }
             Section {
-                TextField("Mission title (optional)", text: $title)
+                TextField("Mission title (optional)", text: $title).guideField("Mission title (optional)",empty:title.isEmpty)
                 ForEach(Specialist.allCases) { role in
                     Toggle(role.rawValue, isOn: Binding(
                         get: { selected.contains(role) },

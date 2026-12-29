@@ -70,17 +70,17 @@ struct LifeDiscovery: View {
         }
     }
     var body: some View {
-        CompassForm {
+        CompassForm("LifeDiscovery",["Discover public sources", "Automatic monitoring"]) {
             Section("Discover public sources") {
                 TextField("Public topic or role",text:$topic,axis:.vertical)
                 TextField("Area or extra keywords",text:$location)
-                if [.price,.rent].contains(entry.kind) { TextField("Budget in USD",text:$budget).keyboardType(.decimalPad) }
+                if [.price,.rent].contains(entry.kind) { TextField("Budget in USD",text:$budget).guideField("Budget in USD",empty:budget.isEmpty).keyboardType(.decimalPad) }
                 ForEach(searches,id:\.self) { Text(verbatim:$0).font(.caption) }
                 Text("Sends both displayed queries to your configured research service. Remove personal details. Search excerpts can be stale, inaccurate or unrelated.").font(.caption)
                 Button("Run both searches") { Task { await discover() } }.disabled(topic.count < 2 || topic.count+location.count > 180 || !api.isConfigured)
                 if working { ProgressView() }
                 if !status.isEmpty { Text(verbatim:status) }
-            }
+            }.id("Discover public sources")
             Section("Automatic monitoring") {
                 Text("Save the first displayed query on this iPhone and send it to the configured server when Life projects opens, at most once a day. Up to five public queries. Your configured search provider may charge for requests.").font(.caption)
                 Button("Enable daily search on open") {
@@ -100,7 +100,7 @@ struct LifeDiscovery: View {
                 Text("Requires the news agent on a running server. Check Agents for changes. Travel news cannot guarantee route safety or replace emergency alerts.").font(.caption)
                 NavigationLink("Monitor public references") { ResearchMonitor(initialTopic:String(searches[0].prefix(120))) }
                 NavigationLink("Agent results and schedules") { AgentDesk() }
-            }
+            }.id("Automatic monitoring")
             if !hits.isEmpty {
                 Section("Ranked leads • \(hits.count)") {
                     if [.price,.rent].contains(entry.kind) {

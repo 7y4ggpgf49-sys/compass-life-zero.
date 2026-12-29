@@ -45,7 +45,7 @@ private struct PageIdentity:ViewModifier {
     @State private var instance = UUID()
     @Environment(\.orbitSession) private var session
     func body(content:Content) -> some View {
-        content.onAppear {
+        content.environment(\.guideScope,name).onAppear {
             guard let session else { return }
             session.visibleScreens.removeAll { $0.0 == instance }
             session.visibleScreens.append((instance,name))

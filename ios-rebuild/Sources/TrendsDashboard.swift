@@ -68,7 +68,7 @@ struct TrendsDashboard: View {
 
     var body: some View {
         let data = days(through: max(now, Date()))
-        CompassForm {
+        CompassForm("TrendsDashboard",["Review period", "Cash flow", "Wellness", "Tasks by due date"]) {
             Section("Review period") {
                 if typeSize.isAccessibilitySize { rangePicker.pickerStyle(.menu) }
                 else { rangePicker.pickerStyle(.segmented) }
@@ -80,18 +80,18 @@ struct TrendsDashboard: View {
                 }
                 Text("Select a bar or choose a day to inspect the same date across all three charts.")
                     .font(.footnote)
-            }
+            }.id("Review period")
             Section("Cash flow") {
                 metricPicker("Money", selection: $money, options: [.spending, .net])
                 chart(data, metric: money)
                 Text("Recorded income minus expenses gives net cash flow. Amounts come from your daily log, including imports.").font(.footnote)
                 NavigationLink("Monthly budget") { MonthlyBudget() }
-            }
+            }.id("Cash flow")
             Section("Wellness") {
                 metricPicker("Measure", selection: $wellness, options: [.training, .sleep, .water])
                 chart(data, metric: wellness)
                 NavigationLink("Wellness history") { WellnessHistory() }
-            }
+            }.id("Wellness")
             Section("Tasks by due date") {
                 let due = data.flatMap(\.tasks)
                 if !due.isEmpty {
@@ -102,7 +102,7 @@ struct TrendsDashboard: View {
                 }
                 chart(data, metric: .tasks)
                 Text("Tasks due through now, grouped by due date and shown with their current completion status.").font(.footnote)
-            }
+            }.id("Tasks by due date")
         }
         .pageIdentity("TrendsDashboard").navigationTitle("Daily trends")
         .tint(dashboardAccent)

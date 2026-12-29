@@ -8,18 +8,28 @@ import UniformTypeIdentifiers
 
 struct MediaDesk: View {
     var body: some View {
-        CompassList {
-            Section {
+        ScrollView {
+            VStack(alignment:.leading,spacing:20) {
                 NavigationLink { PhotoAdjustments() } label: {
-                    Label("Edit a photo", systemImage: "slider.horizontal.3")
+                    VStack(alignment:.leading,spacing:18) {
+                        LinearGradient(colors:[.indigo,.pink,.orange],startPoint:.leading,endPoint:.trailing)
+                            .mask(Image(systemName:"camera.filters").resizable().scaledToFit())
+                            .frame(height:108).accessibilityHidden(true)
+                        Label("Edit a photo",systemImage:"slider.horizontal.3").font(.title2.bold())
+                    }.padding(22).compassCard(28,refract:true).fridayLens()
                 }
                 NavigationLink { PDFMarkupDesk() } label: {
-                    Label("Annotate a PDF", systemImage: "highlighter")
+                    HStack(spacing:18) {
+                        Image(systemName:"doc.richtext").font(.largeTitle).foregroundStyle(.red)
+                        Text("Annotate a PDF").font(.headline)
+                        Spacer()
+                        Image(systemName:"highlighter")
+                    }.padding(22).compassCard(18).fridayLens()
                 }
-            } footer: {
                 Text("Edits stay on this device until you export or share. Save a copy before leaving the editor.")
-            }
-        }.pageIdentity("MediaDesk").navigationTitle("Photos and PDFs")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }.buttonStyle(.plain).padding()
+        }.background { CompassSky() }.pageIdentity("MediaDesk").navigationTitle("Photos and PDFs")
     }
 }
 

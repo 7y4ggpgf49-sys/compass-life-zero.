@@ -47,7 +47,7 @@ struct GuidedPractice: View {
                 Picker("Track", selection: $track) {
                     ForEach(tracks.keys.sorted(), id: \.self) { Text($0) }
                 }
-                TextField("Name your focus", text: $topic)
+                TextField("Name your focus", text: $topic).guideField("Name your focus",empty:topic.isEmpty)
                 DatePicker("First session", selection: $start, in: Date.now...)
                 Stepper("\(weeks) weeks", value: $weeks, in: 1...8)
                 Stepper("\(minutes) minutes per session", value: $minutes, in: 5...120, step: 5)
@@ -150,7 +150,7 @@ struct PracticeLab: View {
     }
 
     var body: some View {
-        CompassForm {
+        CompassForm("PracticeLab",["Next seven days", "Extra practice • missed cards", "Transfer questions and answers"]) {
             Section("Next seven days") {
                 let cal = Calendar.current
                 let today = cal.startOfDay(for: Date())
@@ -160,7 +160,7 @@ struct PracticeLab: View {
                     BarMark(x: .value("Due", day, unit: .day), y: .value("Cards", counts[day]?.count ?? 0)).foregroundStyle(Atlas.metal)
                 }.frame(height: 130)
                 Text("Today includes overdue cards. Future review results can change the schedule.").font(.caption)
-            }
+            }.id("Next seven days")
             Section("Extra practice • missed cards") {
                 if let card = drill.first {
                     Text(card.question).font(.headline).fridayLens()
@@ -177,7 +177,7 @@ struct PracticeLab: View {
                     }
                 }
                 Text("\(score) recalled out of \(reviewed) reviewed. Extra drills leave the due dates unchanged.").font(.caption)
-            }
+            }.id("Extra practice • missed cards")
             Section("Transfer questions and answers") {
                 TextField("Paste one tab-separated pair per line", text: $input, axis: .vertical).lineLimit(3...7)
                 let pairs = batch
@@ -191,7 +191,7 @@ struct PracticeLab: View {
                     catch { db.rollback(); message = error.localizedDescription }
                 }.disabled(pairs.isEmpty || pairs.count > 100)
                 if !cards.isEmpty { ShareLink(item: export) { Text("Share tab-separated deck text") } }
-            }
+            }.id("Transfer questions and answers")
             if !message.isEmpty { Text(message) }
         }.pageIdentity("PracticeLab").navigationTitle("Practice lab").tint(Atlas.accent)
     }

@@ -38,18 +38,18 @@ struct FridayCodeDesk:View {
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
     var body:some View {
-        CompassList {
+        CompassList("FridayCodeDesk",["Live commands", "Native source"]) {
             Section("Live commands") {
                 NavigationLink("Edit Friday phrases") { SourceEditor(source:nil) }
                 Text("Map your own words to commands. Friday still checks permissions and asks for confirmation.").font(.footnote)
-            }
+            }.id("Live commands")
             Section("Native source") {
                 Text("Edit an encrypted working copy and export it to Files. Swift changes require a new signed build. The installed app stays intact.").font(.footnote)
                 ForEach(sources,id:\.lastPathComponent) { file in
                     NavigationLink(file.lastPathComponent) { SourceEditor(source:file) }
                 }
                 if sources.isEmpty { Text("No matching source files.") }
-            }
+            }.id("Native source")
         }.pageIdentity("FridayCodeDesk").navigationTitle("Compass code").searchable(text:$search,prompt:"Find a Swift file")
     }
 }

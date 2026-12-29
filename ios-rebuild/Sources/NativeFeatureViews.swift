@@ -166,6 +166,7 @@ struct AssistantScreen: View {
             return try await proposal.answer(question)
         }
         if !actions.waiting {
+            if pageConsent, let answer = entity.guideInteraction(question) { return answer }
             if let help = WorkspaceKnowledge.answer(question,page:pageConsent ? entity.visibleGuide : nil) { return help }
             if let previous = lines.last,previous.role == "assistant",
                let follow = FridayDialogue.followUp(question,after:previous.text,topic:conversationTopic,pending:awaitingConfirmation) {
@@ -1297,14 +1298,14 @@ struct NativeReminderScreen: View {
     @State private var result = ""
 
     var body: some View {
-        CompassForm {
+        CompassForm("NativeReminderScreen",["Permission", "New reminder"]) {
             NavigationLink("Timers and Compass alerts") { NativeAlerts() }
             Section("Permission") {
                 Text(notifications.message).font(.caption)
                 Link("Manage or disable alerts in Settings", destination: URL(string:UIApplication.openNotificationSettingsURLString)!)
                 NavigationLink("Preview and schedule a series") { AlertSeries() }
                 Button("Enable notifications") { Task { await notifications.requestPermission() } }
-            }
+            }.id("Permission")
             Section("New reminder") {
                 TextField("Reminder", text: $title)
                 Picker("Repeat",selection: $frequency) {
@@ -1324,7 +1325,7 @@ struct NativeReminderScreen: View {
                     }
                 }
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
+            }.id("New reminder")
             AppleRemindersSection()
             NavigationLink("Manage Compass schedules") { AlertSchedule() }
             Section("Earlier alerts on this iPhone") {
@@ -1394,7 +1395,7 @@ struct NativeFinanceScreen: View {
     @EnvironmentObject private var backend: CompassBackend
 
     var body: some View {
-        CompassList {
+        CompassList("NativeFinanceScreen",["On this device", "Connected accounts", "Recent transactions", "Credit history"]) {
             Section("On this device") {
                 NavigationLink("Timers and bill alerts") { NativeAlerts() }
                 NavigationLink("Cash outlook and savings room") { CashOutlook() }
@@ -1404,7 +1405,7 @@ struct NativeFinanceScreen: View {
                 NavigationLink("Bills and subscriptions") { BillDesk() }
                 NavigationLink("Reconcile CSV") { LedgerImport() }
                 NavigationLink("Manual transactions") { DailyBook() }
-            }
+            }.id("On this device")
             FinanceMonitor()
             Section("Connected accounts") {
                 NavigationLink("Authorize and reconcile a bank") { BankDesk() }
@@ -1420,7 +1421,7 @@ struct NativeFinanceScreen: View {
                         }
                     }
                 }
-            }
+            }.id("Connected accounts")
             Section("Recent transactions") {
                 ForEach(backend.transactions.prefix(40)) { transaction in
                     HStack {
@@ -1432,7 +1433,7 @@ struct NativeFinanceScreen: View {
                         Text(transaction.amount, format: .currency(code: transaction.currency ?? "USD"))
                     }
                 }
-            }
+            }.id("Recent transactions")
             Section("Credit history") {
                 NavigationLink("Personal credit log and provider history") { CreditLog() }
                 ForEach(backend.creditRecords.suffix(12)) { record in
@@ -1441,7 +1442,7 @@ struct NativeFinanceScreen: View {
                 if backend.creditRecords.isEmpty {
                     Text("No credit records connected.").font(.caption).foregroundStyle(Atlas.muted)
                 }
-            }
+            }.id("Credit history")
             Section {
                 Text(backend.financeMessage)
                 Button("Sync transactions from linked bank") { pull = true; confirmRefresh = true }
@@ -1475,7 +1476,7 @@ struct NativeWatchScreen: View {
     private var activeGoals: Int { goals.filter { !$0.isComplete }.count }
 
     var body: some View {
-        CompassForm {
+        CompassForm("NativeWatchScreen",["Apple Watch", "Completion requests"]) {
             #if !PERSONAL_BUILD
             WatchWorkoutPanel()
             Section("Apple Watch") {
@@ -1490,7 +1491,7 @@ struct NativeWatchScreen: View {
                     watch.revoke(openTasks: open, goals: activeGoals)
                 }
                 Text("Clearing titles and briefings requires reconnection. Counts continue to sync.").font(.caption)
-            }
+            }.id("Apple Watch")
             .confirmationDialog("Share titles and due dates with your Watch and replace prior requests?", isPresented: $sharing, titleVisibility: .visible) {
                 Button("Share and review each request") { watch.share(tasks, goals: activeGoals) }
                 Button("Share and allow Watch completion until lock (max 1 hour)") { watch.share(tasks, goals: activeGoals, approve:true) }
@@ -1516,7 +1517,7 @@ struct NativeWatchScreen: View {
                         watch.resolve(key, openTasks: open, goals: activeGoals)
                     }
                 }
-            }
+            }.id("Completion requests")
             #else
             Text("Watch support requires the full edition.")
             #endif
@@ -1532,7 +1533,7 @@ struct NativeBackendSettingsScreen: View {
     @State private var errorMessage = ""
 
     var body: some View {
-        CompassForm {
+        CompassForm("NativeBackendSettingsScreen",["Private backend", "Security"]) {
             Section("Private backend") {
                 TextField("HTTPS backend URL", text: $url)
                     .textInputAutocapitalization(.never)
@@ -1552,7 +1553,7 @@ struct NativeBackendSettingsScreen: View {
                     .disabled(!backend.isConfigured)
                 Text(backend.connectionMessage).font(.caption)
                 if !errorMessage.isEmpty { Text(errorMessage).font(.caption).foregroundStyle(Atlas.muted) }
-            }
+            }.id("Private backend")
             if let status = backend.status {
                 Section("Connected AI • this session") {
                     if status.chatProvider == "Groq" {
@@ -1576,7 +1577,7 @@ struct NativeBackendSettingsScreen: View {
                 Text("The owner token is stored in the iPhone Keychain and is not written into the app source or repository. Use your private backend token only. Disconnect removes the saved token from this device.")
                     .font(.footnote).foregroundStyle(Atlas.muted)
                 Button("Disconnect backend", role: .destructive) { backend.disconnect() }
-            }
+            }.id("Security")
         }
         .scrollContentBackground(.hidden)
         .background { CompassSky() }
@@ -1609,12 +1610,12 @@ struct NativeDailyBriefingScreen: View {
         today.filter { !$0.isComplete }.sorted { $0.dueDate < $1.dueDate }
     }
     var body: some View {
-        CompassList {
+        CompassList("NativeDailyBriefingScreen",["Daily progress", "Suggested priorities"]) {
             Section("Daily progress") {
                 LabeledContent("Completed today’s scheduled tasks", value: "\(today.filter { $0.isComplete }.count)/\(today.count)")
                 LabeledContent("Overdue tasks", value: "\(overdue.count)")
                 LabeledContent("Completed goals", value: "\(goals.filter { $0.isComplete }.count)/\(goals.count)")
-            }
+            }.id("Daily progress")
             Section("Suggested priorities") {
                 if overdue.isEmpty && pending.isEmpty { Text("No overdue or pending tasks scheduled today.") }
                 ForEach(Array(overdue.sorted { $0.dueDate < $1.dueDate }.prefix(5))) { task in
@@ -1623,7 +1624,7 @@ struct NativeDailyBriefingScreen: View {
                 ForEach(Array(pending.prefix(5))) { task in
                     LabeledContent(task.title) { Text(task.dueDate, style: .time) }
                 }
-            }
+            }.id("Suggested priorities")
         }
         .pageIdentity("NativeDailyBriefingScreen").navigationTitle("Daily briefing")
     }

@@ -15,7 +15,7 @@ struct LifePlaceSearch: View {
     }
     var body: some View {
         DisclosureGroup("Scout a location") {
-            TextField("City, neighborhood or landmark",text:$query)
+            TextField("City, neighborhood or landmark",text:$query).guideField("City, neighborhood or landmark",empty:query.isEmpty)
             Picker("Find",selection:$subject) {
                 ForEach(["Attractions","Restaurants","Hotels","Parks","Scenic viewpoints","Museums","Gas stations","Campgrounds","Apartments"],id:\.self) { Text($0) }
             }

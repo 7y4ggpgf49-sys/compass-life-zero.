@@ -8,13 +8,13 @@ struct StorageAudit: View {
     @State private var status = ""
     @State private var security = ""
     var body:some View {
-        CompassList {
+        CompassList("StorageAudit",["Read-only data check", "Local encryption"]) {
             Section("Read-only data check") {
                 Text("Checks saved identifiers, task dependencies, goal links and routine rules. No entries are sent or deleted.")
                 Button("Scan saved records") { run() }.disabled(running)
                 if running { ProgressView() }
                 if !status.isEmpty { Text(status) }
-            }
+            }.id("Read-only data check")
             Section("Local encryption") {
                 Text("Checks authenticated device files and their repair copies. SwiftData uses iOS file protection. This check does not verify the database, preferences or cloud copies.")
                 Button("Verify encrypted device files") {
@@ -24,7 +24,7 @@ struct StorageAudit: View {
                     } catch { security = "Could not inspect files. Unlock this device and retry." }
                 }
                 if !security.isEmpty { Text(security) }
-            }
+            }.id("Local encryption")
             if !results.isEmpty {
                 Section("Review") {
                     ForEach(results,id:\.self) { Text($0) }

@@ -110,7 +110,7 @@ struct WordChartObject: View {
                     }
                 }
                 Stepper("Value column \(column+1)",value:$column,in:1...7)
-                TextField("Title",text:$title)
+                TextField("Title",text:$title).guideField("Title",empty:title.isEmpty)
                 Toggle("Line chart",isOn:$line)
             }
             if (2...20).contains(values.count) {
@@ -161,12 +161,12 @@ struct WordTemplateShelf: View {
     private let folder = URL.applicationSupportDirectory.appendingPathComponent("OfficeTemplates",isDirectory:true)
 
     var body: some View {
-        CompassForm {
+        CompassForm("WordTemplateShelf",["Save the current document", "Templates"]) {
             Section("Save the current document") {
-                TextField("Template name",text:$name)
+                TextField("Template name",text:$name).guideField("Template name",empty:name.isEmpty)
                 Button("Save on this iPhone") { save() }
                 Text("Keep up to 12 templates. Each copy includes your text, links and pictures. Use {{name}} fields for personalization.").font(.caption)
-            }
+            }.id("Save the current document")
             Section("Templates") {
                 if names.isEmpty { Text("No saved templates yet.") }
                 ForEach(names,id:\.self) { item in
@@ -175,7 +175,7 @@ struct WordTemplateShelf: View {
                             Button("Delete",role:.destructive) { pending = item; removing = true; confirming = true }
                         }
                 }
-            }
+            }.id("Templates")
             if busy { ProgressView() }
             if !status.isEmpty { Text(status) }
         }

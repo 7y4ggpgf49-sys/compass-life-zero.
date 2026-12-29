@@ -19,7 +19,7 @@ struct CommandCenterDesk: View {
 
     var body: some View {
         let pulse = FridayPulse.summary(tasks, goals, records, bills, plans)
-        CompassList {
+        CompassList("CommandCenterDesk",["Needs attention", "Work with Friday", "Reviews and alerts"]) {
             Section("Needs attention") {
                 Text(verbatim: pulse)
                 Button("Save current review") {
@@ -30,7 +30,7 @@ struct CommandCenterDesk: View {
                         status = "Saved in Daily log."
                     } catch { status = error.localizedDescription }
                 }
-            }
+            }.id("Needs attention")
             Section("Work with Friday") {
                 NavigationLink("Offline coach and corrections") { FridayCoaching() }
                 NavigationLink("Memory audit and history") { FridayMemoryAudit() }
@@ -43,7 +43,7 @@ struct CommandCenterDesk: View {
                 NavigationLink("People and memory history") { FridayMemoryDesk() }
                 NavigationLink("Specialists and mission recovery") { SpecialistDesk() }
                 NavigationLink("Review and repair routines") { RoutineDesk() }
-            }
+            }.id("Work with Friday")
             Section("Reviews and alerts") {
                 Toggle("Prepare an evening review", isOn: $automatic)
                 Text("When Compass is unlocked after 6 PM, save one summary per day in Daily log. It includes names, tasks and spending.").font(.caption)
@@ -82,7 +82,7 @@ struct CommandCenterDesk: View {
                 if let review = records.first(where: { $0.category == "Evening review" }) {
                     DisclosureGroup("Last review • " + review.created.formatted()) { Text(verbatim: review.note) }
                 }
-            }
+            }.id("Reviews and alerts")
         }
         .pageIdentity("CommandCenterDesk").navigationTitle("Command center")
         .onDisappear { if playback != nil { playback?.cancel(); voice.stop() } }
@@ -182,10 +182,10 @@ private struct FridayFollowUps: View {
     @State private var tracked: UUID?
     private let kinds = ["Awaiting reply", "Important date", "Follow up"]
     var body: some View {
-        CompassForm {
+        CompassForm("FridayFollowUps",["New tracker", "Check back on an existing task"]) {
             Section("New tracker") {
                 Picker("Type", selection:$kind) { ForEach(kinds,id:\.self) { Text($0) } }
-                TextField("Person, message, date or task",text:$title)
+                TextField("Person, message, date or task",text:$title).guideField("Person, message, date or task",empty:title.isEmpty)
                 DatePicker("Follow up",selection:$due,in:Date.now...)
                 Toggle("Notify on this iPhone",isOn:$alert)
                 Button("Add to Planner") {
@@ -202,7 +202,7 @@ private struct FridayFollowUps: View {
                 }.disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || due <= Date())
                 Text("Track outstanding messages manually. Mark the task done when the reply arrives. Scheduled alerts keep their original time.").font(.caption)
                 Text(status)
-            }
+            }.id("New tracker")
             Section("Check back on an existing task") {
                 Picker("Task",selection:$tracked) {
                     Text("Choose open task").tag(nil as UUID?)
@@ -219,7 +219,7 @@ private struct FridayFollowUps: View {
                     }
                     Text("The check-in uses this time even if you finish or reschedule the task.").font(.caption)
                 }
-            }
+            }.id("Check back on an existing task")
             ForEach(kinds,id:\.self) { label in
                 Section(label) {
                     ForEach(tasks.filter { !$0.isComplete && $0.title.hasPrefix(label + " • ") }) { task in

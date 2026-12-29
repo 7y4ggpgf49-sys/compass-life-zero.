@@ -40,15 +40,15 @@ struct CashOutlook:View {
         let totals = samples(now)
         let due = obligations(now)
         let buffer = Decimal(string:reserve,locale:.current) ?? 0
-        CompassForm {
+        CompassForm("CashOutlook",["Model a change", "Assumptions"]) {
             Section("Model a change") {
                 Picker("Days",selection:$days) {
                     ForEach([30,60,90,180],id:\.self) { Text("\($0)").tag($0) }
                 }.pickerStyle(.segmented)
                 Stepper("Reduce non-bill expenses by \(cut)%",value:$cut,in:0...40,step:5)
-                TextField("Reserve from new income (USD)",text:$reserve).keyboardType(.decimalPad)
+                TextField("Reserve from new income (USD)",text:$reserve).guideField("Reserve from new income (USD)",empty:reserve.isEmpty).keyboardType(.decimalPad)
                 LabeledContent("Unpaid bills with repeats",value:money(due))
-            }
+            }.id("Model a change")
             if let result = CashProjection.project(totals,days:days,bills:due,reserve:buffer*100,cut:cut) {
                 Section("Projected change in cash") {
                     LabeledContent("Lower income, higher costs",value:money(result.guarded))
@@ -78,7 +78,7 @@ struct CashOutlook:View {
             Section("Assumptions") {
                 Text("Uses the last three complete months of Daily log, scaled to your chosen period. Excludes expenses matching a paid bill’s name and category. Includes overdue bills and scheduled repeats. Unmatched payments can count twice. Check estimates against complete records. No transfers are made.")
                 NavigationLink("Review bills") { BillDesk() }
-            }
+            }.id("Assumptions")
         }.pageIdentity("CashOutlook").navigationTitle("Cash outlook").scrollDismissesKeyboard(.interactively)
     }
 }

@@ -53,6 +53,12 @@ struct BillDesk: View {
     @State private var adding = false
     @State private var removing: CompassBill?
     @State private var message = ""
+    @AppStorage("bills.window") private var horizon = 0
+    private var visibleBills:[CompassBill] {
+        let start = Calendar.current.startOfDay(for:Date())
+        let end = Calendar.current.date(byAdding:.day,value:max(0,horizon),to:start) ?? start
+        return open.filter { horizon == 0 || $0.due < end }
+    }
     private var open: [CompassBill] { bills.filter { !$0.paid } }
 
     var body: some View {
@@ -66,7 +72,17 @@ struct BillDesk: View {
                 NavigationLink("Manage bill alerts") { NativeAlerts() }
                 Button("Add a bill") { adding = true }
             }
-            ForEach(open) { bill in
+            Picker("Due before",selection:$horizon) {
+                Text("All").tag(0)
+                Text("Overdue").tag(-1)
+                Text("7 days").tag(7)
+                Text("30 days").tag(30)
+            }.pickerStyle(.segmented)
+            if horizon != 0 {
+                LabeledContent("In this window",value:billUSD(visibleBills.reduce(0){$0+$1.cents}))
+            }
+            if visibleBills.isEmpty { Text("No outstanding bills in this window.").foregroundStyle(.secondary) }
+            ForEach(visibleBills) { bill in
                 Section(bill.title) {
                     LabeledContent(bill.category, value: billUSD(bill.cents)).fridayLens()
                     Text(bill.due.formatted(date: .long, time: .omitted) + " · " + bill.frequency)
@@ -116,8 +132,8 @@ private struct BillForm: View {
         CompassForm {
             if paying { Text(title).font(.headline) }
             else {
-                TextField("Bill name", text: $title)
-                TextField("Category", text: $category)
+                TextField("Bill name", text: $title).guideField("Bill name",empty:title.isEmpty)
+                TextField("Category", text: $category).guideField("Category",empty:category.isEmpty)
                 Picker("Frequency", selection: $frequency) {
                     ForEach(["once", "weekly", "biweekly", "monthly"], id: \.self) { rule in
                         Text(rule.capitalized).tag(rule)

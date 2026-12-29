@@ -13,19 +13,19 @@ struct VitalLedger: View {
     @State private var status = ""
     private var selected:[DailyRecord] { rows.filter { $0.created >= Vital.start(days) && $0.created <= Date() } }
     var body:some View {
-        CompassList {
+        CompassList("VitalLedger",["Connect Chime", "Excel ledger"]) {
             Section("Connect Chime") {
                 Text("Use production Plaid Link, search for Chime and authorize in the provider’s flow. If the institution or account is unavailable, use a statement CSV with signed dollar amounts.").font(.footnote)
                 NavigationLink("Open secure bank linking") { BankDesk() }
                 NavigationLink("Import statement CSV") { LedgerImport() }
-            }
+            }.id("Connect Chime")
             Section("Excel ledger") {
                 Picker("Recorded days",selection:$days) { ForEach([7,30,90,365],id:\.self) { Text(String($0)).tag($0) } }
                 Text("Export includes transaction dates, descriptions and amounts in an unencrypted file. Use one worksheet with up to 999 entries and keep dates as YYYY-MM-DD text. Negative USD amounts are expenses.")
                 Button("Export \(selected.count) entries to XLSX") { write() }.disabled(!(1...999).contains(selected.count))
                 Button("Preview XLSX import") { picking = true }
                 if !status.isEmpty { Text(status) }
-            }
+            }.id("Excel ledger")
             if !pending.isEmpty {
                 Section("Check amounts and signs") {
                     Button("Import \(pending.count) new entries") {

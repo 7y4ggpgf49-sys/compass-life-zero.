@@ -92,7 +92,7 @@ struct WorkspaceEntry: Identifiable {
         return result
     }
     @MainActor var screen: some View {
-        destination.background { CompassSky() }
+        destination.background { CompassSky() }.pageIdentity(title)
     }
     @MainActor @ViewBuilder private var destination: some View {
         switch id {
@@ -279,7 +279,7 @@ struct WorkspaceGrid: View {
     }
     private var editor: some View {
         NavigationStack {
-            CompassList {
+            CompassList("WorkspaceGrid",["Pinned • drag to reorder", "Available"]) {
                 Section("Pinned • drag to reorder") {
                     ForEach(favorites,id:\.self) { id in
                         if let item = catalog.first(where:{ $0.id == id }) { Text(item.title) }
@@ -293,12 +293,12 @@ struct WorkspaceGrid: View {
                         list.remove(atOffsets:offsets)
                         pins = encode(list)
                     }
-                }
+                }.id("Pinned • drag to reorder")
                 Section("Available") {
                     ForEach(catalog.filter { !favorites.contains($0.id) }) { item in
                         Button { toggle(item.id) } label: { Label(item.title,systemImage:"plus.circle") }
                     }
-                }
+                }.id("Available")
             }.environment(\.editMode,.constant(.active))
                 .pageIdentity("WorkspaceGrid").navigationTitle("Pinned")
                 .toolbar { Button("Done") { customize = false } }

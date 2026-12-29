@@ -3,33 +3,33 @@ import SwiftData
 
 struct VitalityDesk: View {
     var body: some View {
-        CompassList {
+        CompassList("VitalityDesk",["Coaching", "Money", "Health and training", "Mind and habits", "Records"]) {
             Section("Coaching") {
                 NavigationLink { VitalCoach() } label: { Label("Progress coach and alerts",systemImage:"target") }
                 NavigationLink("Behavior patterns") { VitalPatterns() }
                 NavigationLink("Spending review") { VitalSignals() }
-            }
+            }.id("Coaching")
             Section("Money") {
                 NavigationLink { VitalBudget() } label: { Label("Spending and subscriptions",systemImage:"creditcard") }
                 NavigationLink { VitalGoals() } label: { Label("Savings, trips and splits",systemImage:"person.2") }
                 NavigationLink { VitalLedger() } label: { Label("Chime, banks and spreadsheets",systemImage:"tablecells") }
-            }
+            }.id("Money")
             Section("Health and training") {
                 NavigationLink { VitalMeals() } label: { Label("Meals and groceries",systemImage:"basket") }
                 NavigationLink { VitalTraining() } label: { Label("Project 365 and strength",systemImage:"dumbbell") }
                 NavigationLink("Health goals and boxing") { HealthCoach() }
                 NavigationLink("Build a training week") { TrainingReview() }
-            }
+            }.id("Health and training")
             Section("Mind and habits") {
                 NavigationLink { VitalMind() } label: { Label("Mood and sleep patterns",systemImage:"moon.stars") }
                 NavigationLink { VitalPause() } label: { Label("Breathing and grounding",systemImage:"wind") }
                 NavigationLink { VitalHabits() } label: { Label("Habit costs and triggers",systemImage:"repeat") }
                 NavigationLink("Habit streaks and goals") { ProgressDesk() }
-            }
+            }.id("Mind and habits")
             Section("Records") {
                 NavigationLink("Daily log and history") { DailyBook() }
                 Text("Saved entries appear in Daily log and encrypted backups. Check sync preferences before recording sensitive information.").font(.footnote)
-            }
+            }.id("Records")
         }.pageIdentity("VitalityDesk").navigationTitle("Life tracker").tint(Atlas.accent)
     }
 }

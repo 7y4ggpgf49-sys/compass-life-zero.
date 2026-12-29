@@ -10,7 +10,7 @@ struct AppleRemindersSection: View {
 
     var body: some View {
         Section("Apple Reminders") {
-            TextField("New Apple reminder", text: $title)
+            TextField("New Apple reminder", text: $title).guideField("New Apple reminder",empty:title.isEmpty)
             DatePicker("Due", selection: $due, in: Date.now...)
             Button("Save in default list with alert") {
                 perform {

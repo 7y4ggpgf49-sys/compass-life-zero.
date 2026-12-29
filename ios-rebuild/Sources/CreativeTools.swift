@@ -41,7 +41,7 @@ struct CreativeTools: View {
         ScrollView {
             VStack(spacing:14) {
                 design
-                TextField("Headline",text:$title)
+                TextField("Headline",text:$title).guideField("Headline",empty:title.isEmpty)
                 TextField("Caption",text:$caption,axis:.vertical)
                 Picker("Theme",selection:$theme) {
                     Text("Gold").tag(0); Text("Mint").tag(1); Text("Copper").tag(2); Text("Rose").tag(3)
@@ -140,7 +140,7 @@ struct SavedShortcuts: View {
     var body: some View {
         CompassForm {
             Text("Enter an existing Apple Shortcut’s exact name. Names are saved on this device. No input or Compass data is passed.")
-            TextField("Shortcut name",text:$name)
+            TextField("Shortcut name",text:$name).guideField("Shortcut name",empty:name.isEmpty)
             Button("Add shortcut") {
                 let title = name.trimmingCharacters(in:.whitespacesAndNewlines)
                 guard !title.isEmpty, title.count <= 120, !names.contains(title) else { status = "Use a unique name up to 120 characters."; return }

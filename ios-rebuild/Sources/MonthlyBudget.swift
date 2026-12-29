@@ -28,7 +28,7 @@ struct MonthlyBudget: View {
         let months = BudgetMonth.trend(rows.map {
             LedgerEntry(day: $0.created, description: "", cents: $0.category == "Expense" ? -$0.amount : $0.amount)
         }, through: now)
-        CompassForm {
+        CompassForm("MonthlyBudget",["Monthly spending limit • this device", "Six months • select a bar"]) {
             if let current = months.last {
                 Section(current.id.formatted(.dateTime.month(.wide).year())) {
                     if current.count == 0 {
@@ -60,7 +60,7 @@ struct MonthlyBudget: View {
             NavigationLink("Manage spending alerts") { NativeAlerts() }
             Section("Monthly spending limit • this device") {
                 LabeledContent("Each month", value: limit > 0 ? usd(limit) : "No limit")
-                TextField("New limit in USD", text: $input).keyboardType(.decimalPad)
+                TextField("New limit in USD", text: $input).guideField("New limit in USD",empty:input.isEmpty).keyboardType(.decimalPad)
                 Button("Save limit") {
                     guard let cents = BudgetMonth.limitCents(input) else {
                         error = "Enter $0.01 to $10,000,000 without thousands separators."
@@ -74,7 +74,7 @@ struct MonthlyBudget: View {
                 if limit > 0 {
                     Button("Remove limit", role: .destructive) { limit = 0; input = ""; error = "" }
                 }
-            }
+            }.id("Monthly spending limit • this device")
             Section("Six months • select a bar") {
                 if months.contains(where: { $0.count > 0 }) {
                     Picker("Trend", selection: $metric) {
@@ -98,7 +98,7 @@ struct MonthlyBudget: View {
                                        value: month.count == 0 ? "No entries" : usd(measure(month)))
                     }
                 } else { Text("No recent income or expense entries.") }
-            }
+            }.id("Six months • select a bar")
         }
         .tint(dashboardAccent)
         .pageIdentity("MonthlyBudget").navigationTitle("Monthly budget")

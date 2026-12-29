@@ -27,6 +27,8 @@ import UIKit
     @Published var orbitMic = UUID()
     @Published var orbitTurn = UUID()
     @Published var reviewMessage:String?
+    var emptyFields:[UUID:(String,String)] = [:]
+    var jumpTargets:[String:[String]] = [:]
     var visibleScreens:[(UUID,String)] = []
     @Published var modalHosts:[UUID] = []
     var orbitQuestion:String?

@@ -103,12 +103,12 @@ private struct ProfileApplication: View {
             Slider(value:$pitch,in:0.8...1.2,step:0.01) { Text("Pitch") }
             Slider(value:$speed,in:0.7...1.3,step:0.05) { Text("Speed") }
         case .budget:
-            TextField("Monthly USD limit",text:$amount).keyboardType(.decimalPad)
+            TextField("Monthly USD limit",text:$amount).guideField("Monthly USD limit",empty:amount.isEmpty).keyboardType(.decimalPad)
         case .health:
             Picker("Measure",selection:$metric) {
                 ForEach(metrics.indices,id:\.self) { index in Text(metrics[index]).tag(index) }
             }.onChange(of:metric) { _,_ in amount = "" }
-            TextField("Your chosen daily target",text:$amount).keyboardType(.numberPad)
+            TextField("Your chosen daily target",text:$amount).guideField("Your chosen daily target",empty:amount.isEmpty).keyboardType(.numberPad)
             Text("Enter a whole number up to \(maxima[metric]). Zero disables this target.").font(.caption)
         case .draft:
             Text("Copy this answer into an editable Studio draft.")
@@ -127,8 +127,8 @@ private struct ProfileApplication: View {
                 }
             }
             if destination == .goal {
-                TextField("Target number",text:$amount).keyboardType(.numberPad)
-                TextField("Unit",text:$detail)
+                TextField("Target number",text:$amount).guideField("Target number",empty:amount.isEmpty).keyboardType(.numberPad)
+                TextField("Unit",text:$detail).guideField("Unit",empty:detail.isEmpty)
             }
             if destination == .project || destination == .routine {
                 TextField("One step per line",text:$detail,axis:.vertical).lineLimit(3...12)

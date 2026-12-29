@@ -33,8 +33,8 @@ struct ResearchDesk: View {
                     ForEach(paths.keys.sorted(),id: \.self) { Text($0) }
                 }
                 if kind == "Weather" {
-                    TextField("US latitude",text: $lat)
-                    TextField("US longitude",text: $lon)
+                    TextField("US latitude",text: $lat).guideField("US latitude",empty:lat.isEmpty)
+                    TextField("US longitude",text: $lon).guideField("US longitude",empty:lon.isEmpty)
                 } else { TextField("Topic or question",text: $topic,axis: .vertical) }
                 if kind == "Analysis" {
                     Text("AI interpretation only. Your server can use Ollama, Groq or OpenRouter. Check claims against original sources.")
@@ -148,7 +148,7 @@ struct AgentDesk: View {
                     TextField("Public HTTPS address", text: $topic)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     Text("Only approved English Wikipedia, MDN or Python documentation pages. No login or query strings. Server browser support required. Page scripts are disabled.").font(.caption)
-                } else { TextField("Public topic",text: $topic) }
+                } else { TextField("Public topic",text: $topic).guideField("Public topic",empty:topic.isEmpty) }
                 Picker("Frequency",selection: $interval) {
                     ForEach(["once","daily","weekly"],id: \.self) { Text($0.capitalized) }
                 }
@@ -246,11 +246,11 @@ struct MailDesk: View {
         }
     }
     var body: some View {
-        CompassForm {
+        CompassForm("MailDesk",["New message", "Linked Gmail account"]) {
             NavigationLink("Linked Gmail and Google Calendar") { GoogleDesk() }
             NavigationLink("Contacts, calls, SMS and templates") { MessageDesk() }
             Section("New message") {
-                TextField("Subject",text: $subject)
+                TextField("Subject",text: $subject).guideField("Subject",empty:subject.isEmpty)
                 TextField("Message",text: $bodyText,axis: .vertical).lineLimit(3...12)
                 Text("This draft stays on this device until cleared. Sending in Apple Mail does not clear the local copy.").font(.caption)
                 if !subject.isEmpty || !bodyText.isEmpty {
@@ -260,7 +260,7 @@ struct MailDesk: View {
                     if MFMailComposeViewController.canSendMail() { composing = true }
                     else { status = "Set up Apple Mail to send messages." }
                 }
-            }
+            }.id("New message")
             Section("Linked Gmail account") {
                 Button("Load latest five messages") { Task {
                     do {
@@ -298,7 +298,7 @@ struct MailDesk: View {
                         } }
                     }
                 }
-            }
+            }.id("Linked Gmail account")
         }.pageIdentity("MailDesk").navigationTitle("Mail")
         .modifier(RememberEntry(key:"mail-composer",active:true,value:Binding(get:{
             SavedEntry(name:subject,details:bodyText)

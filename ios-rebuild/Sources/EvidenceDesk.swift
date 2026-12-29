@@ -33,12 +33,12 @@ struct EvidenceEditor: View {
     @State private var error = ""
 
     var body: some View {
-        CompassForm {
+        CompassForm("EvidenceEditor",["Check the original", "Evidence note"]) {
             Section("Check the original") {
                 Text(verbatim: source.title).fridayLens()
                 Link(destination: source.url) { Text(verbatim: source.id) }
                 Text("Record your own assessment. A search result alone does not verify a claim.").font(.caption)
-            }
+            }.id("Check the original")
             Section("Evidence note") {
                 TextField("Claim to investigate", text: $claim, axis: .vertical)
                 TextField("Relevant passage, location and caveats", text: $excerpt, axis: .vertical)
@@ -52,7 +52,7 @@ struct EvidenceEditor: View {
                 if revisit { DatePicker("Revisit", selection: $due, in: Date.now...) }
                 Button("Save in local evidence notebook") { save() }
                 if !error.isEmpty { Text(error) }
-            }
+            }.id("Evidence note")
         }.pageIdentity("EvidenceEditor").navigationTitle("Review source")
         .onAppear { if claim.isEmpty { claim = suggestedClaim } }
     }

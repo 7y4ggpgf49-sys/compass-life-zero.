@@ -12,7 +12,7 @@ struct SealedNotebook: View {
     @State private var message = ""
     @State private var removing:DailyRecord?
     var body:some View {
-        CompassForm {
+        CompassForm("SealedNotebook",["Encrypted with your recovery key", "Saved notes"]) {
             Section("Encrypted with your recovery key") {
                 Text("Keep the key separately. Changing or losing it can prevent access. Leaving clears unsaved text.").font(.caption)
                 TextField("Private note",text:$draft,axis:.vertical)
@@ -20,7 +20,7 @@ struct SealedNotebook: View {
                 Button("Seal note") { seal() }.disabled(draft.isEmpty || draft.utf8.count > 4096)
                 Text("\(draft.utf8.count) / 4096 bytes").font(.caption)
                 if !message.isEmpty { Text(message) }
-            }
+            }.id("Encrypted with your recovery key")
             if !opened.isEmpty {
                 Section("Revealed") {
                     Text(verbatim:opened)
@@ -32,7 +32,7 @@ struct SealedNotebook: View {
                     Button(row.created.formatted()) { reveal(row) }
                         .swipeActions { Button("Delete",role:.destructive) { removing = row } }
                 }
-            }
+            }.id("Saved notes")
         }
         .pageIdentity("SealedNotebook").navigationTitle("Sealed notes").privacySensitive()
         .onChange(of:phase) { _,p in if p != .active { clear() } }

@@ -31,6 +31,7 @@ struct ProjectDesk: View {
     @State private var title = ""
     @State private var shoot = false
     @State private var scheduled = Date()
+    @AppStorage("projects.segment") private var lane = 0
     @State private var deleting: CompassProject?
     @State private var error = ""
 
@@ -41,7 +42,7 @@ struct ProjectDesk: View {
                     Text("Milestones").tag(false)
                     Text("Photo shoot").tag(true)
                 }.pickerStyle(.segmented)
-                TextField("Project name", text: $title)
+                TextField("Project name", text: $title).guideField("Project name",empty:title.isEmpty)
                 DatePicker(shoot ? "Shoot" : "Deadline", selection: $scheduled)
                 Button("Create project") {
                     db.insert(CompassProject(title: title.trimmingCharacters(in: .whitespacesAndNewlines), shoot: shoot, scheduled: scheduled))
@@ -49,7 +50,13 @@ struct ProjectDesk: View {
                 }.disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
             }
-            ForEach(projects) { project in
+            Picker("Project board",selection:$lane) {
+                Text("All").tag(0)
+                Text("Shoots").tag(1)
+                Text("Milestones").tag(2)
+            }.pickerStyle(.segmented)
+            if projects.isEmpty { ContentUnavailableView("Plan a first project",systemImage:"flag.checkered") }
+            ForEach(projects.filter { lane == 0 || $0.shoot == (lane == 1) }) { project in
                 NavigationLink {
                     ProjectDetail(project: project)
                 } label: {
@@ -174,7 +181,7 @@ private struct ProjectDetail: View {
             let hours = String(format: "%.2f", Double(project.quarters) / 4)
             Stepper(hours + " hours", value: $project.quarters, in: 0...960)
             TextField("Hourly USD rate", text: $rate).keyboardType(.decimalPad)
-            TextField("Other expenses in USD", text: $extras).keyboardType(.decimalPad)
+            TextField("Other expenses in USD", text: $extras).guideField("Other expenses in USD",empty:extras.isEmpty).keyboardType(.decimalPad)
             Stepper("Markup \(project.markup)%", value: $project.markup, in: 0...100)
             Text(estimate ?? "Enter nonnegative amounts and keep the total at or below $1 million.").foregroundStyle(Atlas.accent)
             Button("Save rate and expenses") {

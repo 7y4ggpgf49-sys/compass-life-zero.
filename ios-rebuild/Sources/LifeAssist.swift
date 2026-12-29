@@ -71,7 +71,7 @@ struct LifeAssist: View {
     }
     @ViewBuilder private var relationships:some View {
         if entry.kind == .person {
-            TextField("Occasion",text:$occasion)
+            TextField("Occasion",text:$occasion).guideField("Occasion",empty:occasion.isEmpty)
             Button("Match gifts to interests and spending limit") { result = LifeWorkflows.gifts(entry,occasion:occasion) }
         }
         Picker("Message style",selection:$tone) {
@@ -82,9 +82,9 @@ struct LifeAssist: View {
     }
     @ViewBuilder private var vehicle:some View {
         Button("Review symptoms and diagnostic codes") { result = LifeWorkflows.vehicle(entry["Symptoms"]+"\n"+entry.notes) }
-        TextField("US model year",text:$year).keyboardType(.numberPad)
-        TextField("Make",text:$make)
-        TextField("Model",text:$model)
+        TextField("US model year",text:$year).guideField("US model year",empty:year.isEmpty).keyboardType(.numberPad)
+        TextField("Make",text:$make).guideField("Make",empty:make.isEmpty)
+        TextField("Model",text:$model).guideField("Model",empty:model.isEmpty)
         Button("Check US recalls with NHTSA") { Task { await recalls() } }
             .disabled(busy || !(1966...2100).contains(Int(year) ?? 0) || make.isEmpty || model.isEmpty)
         Text("Sends year, make and model only. Confirm open campaigns by VIN with the manufacturer.").font(.caption)

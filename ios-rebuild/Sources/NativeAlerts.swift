@@ -189,7 +189,7 @@ private struct AlertEditor:View {
     @State private var error = ""
     @State private var saving = false
     var body:some View {
-        CompassForm {
+        CompassForm("AlertEditor",["On this iPhone", "Other schedules"]) {
             Section("On this iPhone") {
                 TextField("What should Compass remind you about?",text:$title,axis:.vertical).focused($editing)
                 DatePicker("First alert",selection:$date,in:Date.now...)
@@ -208,11 +208,11 @@ private struct AlertEditor:View {
                     }
                 }.disabled(saving || title.isEmpty)
                 if !error.isEmpty { Text(error) }
-            }
+            }.id("On this iPhone")
             Section("Other schedules") {
                 NavigationLink("Apple Reminders and existing alerts") { NativeReminderScreen() }
                 Text("Apple Reminders and older alerts keep their own notification settings.").font(.footnote)
-            }
+            }.id("Other schedules")
         }.modifier(RememberEntry(key:"new-alert",active:true,value:Binding(get:{
             SavedEntry(name:title,details:"",date:date)
         },set:{ saved in title = saved.name; date = max(.now,saved.date ?? date) })))
@@ -224,7 +224,7 @@ private struct AlertEditor:View {
 struct AlertSchedule:View {
     @ObservedObject private var hub = AlertHub.shared
     var body:some View {
-        CompassList {
+        CompassList("AlertSchedule",["Reminders and snoozes", "Upcoming on this device"]) {
             Section("Reminders and snoozes") {
                 ForEach(hub.archive.reminders) { plan in
                     VStack(alignment:.leading) {
@@ -233,11 +233,11 @@ struct AlertSchedule:View {
                         Button("Cancel schedule",role:.destructive) { Task { await hub.cancel(plan.id) } }
                     }
                 }
-            }
+            }.id("Reminders and snoozes")
             Section("Upcoming on this device") {
                 ForEach(hub.upcoming) { AlertRow(plan:$0) }
                 Text("Daily and weekly reminders use iOS repeats when possible. Later starts and quiet hours use a rolling schedule. iOS allows up to 64 pending notifications per app. Opening Compass refreshes the next dates.").font(.caption)
-            }
+            }.id("Upcoming on this device")
         }.pageIdentity("AlertSchedule").navigationTitle("Schedules")
     }
 }
@@ -285,7 +285,7 @@ private struct AlertSettings:View {
         },set:{ date in minute.wrappedValue = cal.component(.hour,from:date)*60 + cal.component(.minute,from:date) })
     }
     var body:some View {
-        CompassForm {
+        CompassForm("AlertSettings",["Local delivery", "Quiet hours", "Check delivery"]) {
             Section("Local delivery") {
                 ForEach([AlertKind.reminder,.focus,.location]) { kind in
                     Toggle(kind.label,isOn:Binding(get:{ hub.isEnabled(kind) },set:{ enabled in Task { await hub.setEnabled(kind,enabled) } }))
@@ -297,7 +297,7 @@ private struct AlertSettings:View {
                 Toggle("App badge for observed unread alerts",isOn:setting(\.badge))
                 Stepper("Snooze · \(hub.archive.prefs.snooze) min",value:setting(\.snooze),in:5...60,step:5)
                 Text("iOS controls sounds and vibrations on the Lock Screen. Background delivery also depends on Focus and Scheduled Summary.").font(.footnote)
-            }
+            }.id("Local delivery")
             Section("Quiet hours") {
                 Toggle("Delay timed alerts",isOn:setting(\.quiet))
                 if hub.archive.prefs.quiet {
@@ -305,7 +305,7 @@ private struct AlertSettings:View {
                     DatePicker("Until",selection:time(\.end),displayedComponents:.hourAndMinute)
                     Text("Timed alerts wait until quiet hours end. Matching times disable the delay. Location crossings cannot be predicted, so location sounds stay off while this option is enabled. Older alerts and remote push are separate.").font(.caption)
                 }
-            }
+            }.id("Quiet hours")
             Section("Check delivery") {
                 LabeledContent("Lock Screen",value:hub.lockScreen ? "Allowed" : "Off")
                 LabeledContent("System sound",value:hub.soundsAvailable ? "Allowed" : "Off")
@@ -315,7 +315,7 @@ private struct AlertSettings:View {
                 Button("Refresh schedules") { Task { await hub.refresh() } }
                 Text("Quiet hours also apply to test alerts.").font(.caption)
                 if !hub.message.isEmpty { Text(hub.message) }
-            }
+            }.id("Check delivery")
         }.pageIdentity("AlertSettings").navigationTitle("Alert settings")
     }
 }

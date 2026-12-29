@@ -172,6 +172,7 @@ private struct NativeCompassTabView: View {
                 NativeAlerts().toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { alerts.openDashboard = false } } }
             }
         }
+        .environment(\.orbitSession,companion)
         .animation(reduce || !motion ? nil : .easeOut(duration:0.22),value:tab)
         .onChange(of:shortcut,initial:true) { _, value in
             if (0...4).contains(value) { tab = value; shortcut = -1; if value == 2 { companion.open() } }
@@ -421,16 +422,43 @@ struct TasksScreen: View {
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @State private var showingAdd = false
 
+    @AppStorage("tasks.horizon") private var horizon = 0
+    @State private var search = ""
+    private var shown:[CompassTask] {
+        tasks.filter { task in
+            guard search.isEmpty || task.title.localizedCaseInsensitiveContains(search) else { return false }
+            switch horizon {
+            case 1: return !task.isComplete && Calendar.current.isDateInToday(task.dueDate)
+            case 2: return !task.isComplete && task.dueDate < Date()
+            case 3: return task.isComplete
+            default: return true
+            }
+        }
+    }
     var body: some View {
         NavigationStack {
             CompassList {
-                Section("Open") {
-                    ForEach(tasks.filter { !$0.isComplete }) { TaskRow(task: $0) }
+                Picker("Due dates",selection:$horizon) {
+                    Text("All").tag(0)
+                    Text("Today").tag(1)
+                    Text("Late").tag(2)
+                    Text("Done").tag(3)
+                }.pickerStyle(.segmented)
+                if shown.isEmpty {
+                    ContentUnavailableView("No matching tasks",systemImage:"checklist",description:Text("Switch to All or add a task."))
+                } else {
+                    if horizon != 3 {
+                        Section("Open") {
+                            ForEach(shown.filter { !$0.isComplete }) { TaskRow(task:$0) }
+                        }
+                    }
+                    if horizon == 0 || horizon == 3 {
+                        Section("Completed") {
+                            ForEach(shown.filter(\.isComplete)) { TaskRow(task:$0) }
+                        }
+                    }
                 }
-                Section("Completed") {
-                    ForEach(tasks.filter(\.isComplete)) { TaskRow(task: $0) }
-                }
-            }
+            }.searchable(text:$search,prompt:"Find a task")
 
             .pageIdentity("TasksScreen").navigationTitle("Tasks")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus").accessibilityLabel("Add task") } } }
@@ -487,7 +515,7 @@ struct AddTaskSheet: View {
     var body: some View {
         NavigationStack {
             CompassForm {
-                TextField("What needs doing?", text: $title)
+                TextField("What needs doing?", text: $title).guideField("What needs doing?",empty:title.isEmpty)
                 DatePicker("Due date", selection: $dueDate)
                 if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
             }
@@ -535,6 +563,19 @@ struct GoalsScreen: View {
                 if goals.isEmpty {
                     ContentUnavailableView("No goals yet", systemImage: "scope", description: Text("Add one outcome you want to move toward."))
                 }
+                if !goals.isEmpty {
+                    let completed = goals.filter(\.isComplete).count
+                    HStack(spacing:20) {
+                        Gauge(value:Double(completed),in:0...Double(max(goals.count,1))) {
+                            Text("Done")
+                        } currentValueLabel: { Text(String(completed)) }
+                        .gaugeStyle(.accessoryCircularCapacity).tint(.teal)
+                        VStack(alignment:.leading) {
+                            Text("\(goals.count - completed) active goals").font(.title3.bold())
+                            Text("\(completed) of \(goals.count) complete").foregroundStyle(.secondary)
+                        }
+                    }.padding(.vertical,8).fridayLens()
+                }
                 ForEach(goals) { goal in
                     Button { goal.isComplete.toggle(); goal.updatedAt = .now } label: {
                         HStack(spacing: 12) {
@@ -573,7 +614,7 @@ private struct AddGoalSheet: View {
         NavigationStack {
             CompassForm {
                 if !saveError.isEmpty { Text(saveError) }
-                TextField("Goal", text: $title)
+                TextField("Goal", text: $title).guideField("Goal",empty:title.isEmpty)
                 TextField("Why does this matter?", text: $detail, axis: .vertical).lineLimit(2...4)
             }
             .modifier(RememberEntry(key:"new-goal",active:true,value:Binding(get:{

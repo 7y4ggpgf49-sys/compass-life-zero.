@@ -87,15 +87,15 @@ struct MessageDesk: View {
                 }
                 if channel == .email {
                     DisclosureGroup("Copy recipients") {
-                        TextField("Cc, comma separated", text: $cc).keyboardType(.emailAddress).textInputAutocapitalization(.never)
-                        TextField("Bcc, comma separated", text: $bcc).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                        TextField("Cc, comma separated", text: $cc).guideField("Cc, comma separated",empty:cc.isEmpty).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                        TextField("Bcc, comma separated", text: $bcc).guideField("Bcc, comma separated",empty:bcc.isEmpty).keyboardType(.emailAddress).textInputAutocapitalization(.never)
                     }
-                    TextField("Subject", text: $subject)
+                    TextField("Subject", text: $subject).guideField("Subject",empty:subject.isEmpty)
                 }
                 TextField("Write a message", text: $message, axis: .vertical)
                     .lineLimit(4...12)
                 if message.contains("{name}") || message.contains("{date}") {
-                    TextField("Name for {name}", text: $person)
+                    TextField("Name for {name}", text: $person).guideField("Name for {name}",empty:person.isEmpty)
                     Button("Fill name and today’s date") {
                         message = message.replacingOccurrences(of: "{date}", with: Date.now.formatted(date: .long, time: .omitted))
                             .replacingOccurrences(of: "{name}", with: person)
@@ -115,7 +115,7 @@ struct MessageDesk: View {
                 NavigationLink("Check unanswered messages") { FridayReplyDesk() }
                 Toggle("Track after sending",isOn:$track)
                 if track {
-                    TextField("Tracking label",text:$label)
+                    TextField("Tracking label",text:$label).guideField("Tracking label",empty:label.isEmpty)
                     Stepper("Follow up after \(hours) hours",value:$hours,in:1...168)
                     Text("After a successful composer submission, saves this label in Planner. For Mail, the entered email and subject are saved in Daily log for optional Gmail matching. Changes inside Apple’s composer are not visible to Compass.").font(.caption)
                 }

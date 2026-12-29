@@ -16,15 +16,15 @@ struct PDFTextEditor: View {
 
     var body: some View {
         NavigationStack {
-            CompassForm {
+            CompassForm("PDFTextEditor",["Rebuild as a text page", "Find and replace on this page"]) {
                 Section("Rebuild as a text page") {
                     Text("Check the extracted text and reading order. This replaces the layout, images, links and annotations on this page of the copy. Do not use for secure redaction.").font(.footnote)
                     TextEditor(text:$text).focused($typing).frame(minHeight:190).accessibilityLabel("Page contents")
                     Stepper("Font size \(Int(size)) pt", value:$size, in:6...36)
-                }
+                }.id("Rebuild as a text page")
                 Section("Find and replace on this page") {
-                    TextField("Find exact text",text:$needle).focused($typing)
-                    TextField("Replace with",text:$replacement).focused($typing)
+                    TextField("Find exact text",text:$needle).guideField("Find exact text",empty:needle.isEmpty).focused($typing)
+                    TextField("Replace with",text:$replacement).guideField("Replace with",empty:replacement.isEmpty).focused($typing)
                     Button("Replace all") {
                         let parts = text.components(separatedBy:needle)
                         guard parts.count > 1 else { message = "No matches."; return }
@@ -38,7 +38,7 @@ struct PDFTextEditor: View {
                     if let previous {
                         Button("Undo replacement") { text = previous; self.previous = nil; message = "" }
                     }
-                }
+                }.id("Find and replace on this page")
                 if !message.isEmpty { Text(message) }
                 Button("Review replacement") { render() }
             }

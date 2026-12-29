@@ -80,7 +80,7 @@ struct AddNativeMemorySheet: View {
     var body: some View {
         NavigationStack {
             CompassForm {
-                if prompt.isEmpty { TextField("Memory title", text: $title) }
+                if prompt.isEmpty { TextField("Memory title", text: $title).guideField("Memory title",empty:title.isEmpty) }
                 else { Text(prompt) }
                 if !message.isEmpty { Text(message).foregroundStyle(.red) }
                 TextField("What should Compass remember?", text: $content, axis: .vertical)

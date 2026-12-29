@@ -44,7 +44,7 @@ struct PackingTool: View {
     }
     var body: some View {
         CompassForm {
-            TextField("Trip name", text: $destination)
+            TextField("Trip name", text: $destination).guideField("Trip name",empty:destination.isEmpty)
             DatePicker("Departure", selection: $date)
             Toggle("Include photography kit", isOn: $kit)
             TextField("Extra items, one per line", text: $additions, axis: .vertical)

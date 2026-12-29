@@ -49,7 +49,7 @@ struct MailFollowUp: View {
                 }
             }
             Section {
-                TextField("Follow-up title", text: $title)
+                TextField("Follow-up title", text: $title).guideField("Follow-up title",empty:title.isEmpty)
                 DatePicker("When", selection: $date, in: Date.now...)
                 Button("Save follow-up in Compass Tasks") { saveTask() }
                 Button(reminderSaved ? "Added to Reminders" : "Add to default Apple Reminders list") {
@@ -63,7 +63,7 @@ struct MailFollowUp: View {
                         } catch { status = error.localizedDescription }
                     }
                 }.disabled(reminderSaved)
-                TextField("Event location", text: $location)
+                TextField("Event location", text: $location).guideField("Event location",empty:location.isEmpty)
                 if !addresses.isEmpty {
                     Menu("Use detected address") {
                         ForEach(addresses, id: \.self) { address in Button(address) { location = address } }

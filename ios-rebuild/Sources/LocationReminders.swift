@@ -115,7 +115,7 @@ struct LocationReminders: View {
             }
             if ready {
                 Section("Alert") {
-                    TextField("Reminder visible in notifications", text: $title)
+                    TextField("Reminder visible in notifications", text: $title).guideField("Reminder visible in notifications",empty:title.isEmpty)
                     Picker("Notify on", selection: $arrival) {
                         Text("Arrival").tag(true)
                         Text("Departure").tag(false)

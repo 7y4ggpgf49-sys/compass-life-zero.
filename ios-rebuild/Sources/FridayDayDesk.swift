@@ -53,7 +53,7 @@ struct FridayDayDesk: View {
 
     var body: some View {
         let lines = schedule()
-        CompassForm {
+        CompassForm("FridayDayDesk",["Day plan", "New milestone or subtask", "Project timelines"]) {
             Section("Day plan") {
                 DatePicker("Start",selection:$start)
                 DatePicker("Finish",selection:$end)
@@ -72,7 +72,7 @@ struct FridayDayDesk: View {
                         do { try context.save(); status = "Plan saved." } catch { status = error.localizedDescription }
                     }
                 }
-            }
+            }.id("Day plan")
             if !status.isEmpty { Text(status) }
             Section("New milestone or subtask") {
                 Picker("Parent",selection:$parent) {
@@ -83,11 +83,11 @@ struct FridayDayDesk: View {
                     Text("Use parent’s project").tag(nil as UUID?)
                     ForEach(goals.filter { !$0.isComplete }) { item in Text(item.title).tag(Optional(item.id)) }
                 }
-                TextField("Task title",text:$title)
+                TextField("Task title",text:$title).guideField("Task title",empty:title.isEmpty)
                 DatePicker("Deadline",selection:$due)
                 Text("A parent cannot be completed until its subtasks are finished.").font(.caption)
                 Button("Save task") { addTask() }.disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || due <= Date())
-            }
+            }.id("New milestone or subtask")
             Section("Project timelines") {
                 ForEach(goals) { item in
                     DisclosureGroup(item.title) {
@@ -106,7 +106,7 @@ struct FridayDayDesk: View {
                         }
                     }
                 }
-            }
+            }.id("Project timelines")
         }.pageIdentity("FridayDayDesk").navigationTitle("Day and projects")
         .onChange(of:start) { _,_ in busy = [] }
         .onChange(of:end) { _,_ in busy = [] }
@@ -175,20 +175,20 @@ struct FridayTimeAudit: View {
         let grouped = Dictionary(grouping:current,by:{ $0.note.lowercased() }).mapValues { entries in entries.reduce(0.0) { $0 + Double($1.amount) } }
         let largest = grouped.max { $0.value < $1.value }
         let strategy = previous.isEmpty ? "Set a baseline" : total > before ? "Reduce interruptions" : "Protect the improvement"
-        CompassForm {
+        CompassForm("FridayTimeAudit",["Record time", "Last seven days", "Routine performance"]) {
             Section("Record time") {
                 Picker("Type",selection:$kind) {
                     Text("Avoidable time").tag("Time lost")
                     Text("Productive work").tag("Work (min)")
                 }
-                TextField("Activity or task title",text:$activity)
+                TextField("Activity or task title",text:$activity).guideField("Activity or task title",empty:activity.isEmpty)
                 Stepper("\(minutes) minutes",value:$minutes,in:5...480,step:5)
                 Button("Log session") {
                     let context = ModelContext(db.container)
                     context.insert(DailyRecord(kind,activity,minutes))
                     do { try context.save(); activity = ""; status = "Saved." } catch { status = error.localizedDescription }
                 }.disabled(activity.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-            }
+            }.id("Record time")
             Section("Last seven days") {
                 Stepper("Value of an hour • $\(cost)",value:$cost,in:0...500,step:5)
                 Text("Avoidable time • \(Int(total)) min vs \(Int(before)) min in the prior week")
@@ -205,7 +205,7 @@ struct FridayTimeAudit: View {
                     }
                     Text("Three linked tasks spaced 30 minutes apart starting now.").font(.caption)
                 }
-            }
+            }.id("Last seven days")
             Text(status)
             Section("Routine performance") {
                 ForEach(routines) { routine in
@@ -219,7 +219,7 @@ struct FridayTimeAudit: View {
                         }
                     }
                 }
-            }
+            }.id("Routine performance")
         }.pageIdentity("FridayTimeAudit").navigationTitle("Time audit")
     }
 }

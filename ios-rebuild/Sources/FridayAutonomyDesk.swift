@@ -52,7 +52,7 @@ struct FridayAutonomyDesk: View {
     @State private var status = ""
 
     var body: some View {
-        CompassForm {
+        CompassForm("FridayAutonomyDesk",["Independent actions", "Try asking Friday", "Task risks", "Independent changes"]) {
             Section("Independent actions") {
                 Text("Allow Friday to create local Planner tasks from direct requests while Compass is unlocked. Select any additional permissions below. These changes may sync. A receipt is saved in Daily log, including task names and draft text.")
                 Toggle("Create tasks without confirmation",isOn:Binding(get:{ independent },set:{ value in
@@ -66,7 +66,7 @@ struct FridayAutonomyDesk: View {
                     Stepper("Limit per request • \(limit) actions",value:$limit,in:1...20)
                 }.disabled(!independent)
                 Text("If one step needs approval, Friday reviews the entire request. Financial and health entries, completions, journal entries, external changes and AI-generated plans stay subject to confirmation. Shortcuts and custom phrases do not use these permissions.").font(.caption)
-            }
+            }.id("Independent actions")
             Section("Try asking Friday") {
                 Text("Build project Launch with outline then draft then review")
                 Text("This creates a goal, three linked tasks at 30-minute intervals, and two prerequisites. A total of nine changes.").font(.caption)
@@ -82,7 +82,7 @@ struct FridayAutonomyDesk: View {
                 Text("Scan for problems")
                 Text("Prioritize urgent tasks")
                 Text("Prioritization covers up to five unblocked tasks overdue or due within 24 hours.").font(.caption)
-            }
+            }.id("Try asking Friday")
             Section("Task risks") {
                 Button("Refresh checks") { refresh() }
                 Text(status)
@@ -94,7 +94,7 @@ struct FridayAutonomyDesk: View {
                 }
                 NavigationLink("Check task links and priorities") { ProgressDesk() }
                 NavigationLink("Adjust time estimates") { FridayCoaching() }
-            }
+            }.id("Task risks")
             Section("Independent changes") {
                 if history.isEmpty { Text("No receipts saved.") }
                 ForEach(history) { record in
@@ -102,7 +102,7 @@ struct FridayAutonomyDesk: View {
                         Text(verbatim:record.note).textSelection(.enabled)
                     }
                 }
-            }
+            }.id("Independent changes")
         }
         .pageIdentity("FridayAutonomyDesk").navigationTitle("Friday permissions")
         .onAppear { refresh() }

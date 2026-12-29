@@ -109,7 +109,7 @@ struct VitalBudget: View {
     private var subscriptions:some View {
         let active = bills.filter { !$0.paid && $0.category == "Subscription" }
         return Section("Monthly subscriptions") {
-            TextField("Service",text:$subscription)
+            TextField("Service",text:$subscription).guideField("Service",empty:subscription.isEmpty)
             VitalMoneyField("Monthly fee",$fee)
             DatePicker("Next charge",selection:$due,displayedComponents:.date)
             Button("Add recurring bill") {
@@ -186,10 +186,10 @@ struct VitalGoals: View {
         if Vital.save(db,[row],status:&status) { title = ""; cost = "" }
     }
     var body: some View {
-        CompassForm {
+        CompassForm("VitalGoals",["Plan", "Savings"]) {
             if !status.isEmpty { Text(status) }
             Section("Plan") {
-                TextField("Goal, trip or shared purchase name",text:$title)
+                TextField("Goal, trip or shared purchase name",text:$title).guideField("Goal, trip or shared purchase name",empty:title.isEmpty)
                 VitalMoneyField("Target or shared total",$cost)
                 DatePicker("Savings deadline",selection:$deadline,in:Date.now...,displayedComponents:.date)
                 Button("Save target") {
@@ -198,7 +198,7 @@ struct VitalGoals: View {
                 }
                 Stepper("\(people) people including you",value:$people,in:2...30)
                 Text("Estimates and settlements stay separate from your spending ledger.").font(.caption)
-            }
+            }.id("Plan")
             trip
             splits
             Section("Savings") {
@@ -208,7 +208,7 @@ struct VitalGoals: View {
                         goal(row,date:Date(timeIntervalSince1970:stamp),saved:saved)
                     }
                 }
-            }
+            }.id("Savings")
         }.pageIdentity("VitalGoals").navigationTitle("Savings and splits").scrollDismissesKeyboard(.interactively)
     }
     private var trip:some View {

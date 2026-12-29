@@ -54,13 +54,13 @@ struct FridayDecisionDesk: View {
         return "\(problem)\n\(constraints)\n\(first.detail) • score \(a)\n\(second.detail) • score \(b)\n\(winner)" + (changes ? "\nSensitive to risk weighting. Recheck your assumptions." : "")
     }
     var body: some View {
-        CompassForm {
+        CompassForm("FridayDecisionDesk",["Decision", "Feedback"]) {
             Section("Decision") {
                 TextField("Objective",text:$problem,axis:.vertical)
                 TextField("Constraints and instructions",text:$constraints,axis:.vertical)
                 Toggle("Give risk extra weight",isOn:$cautious)
                 Text("Rate each factor 1–5. Benefit counts three times and urgency twice. Subtract cost and risk. Extra weighting triples the risk penalty.").font(.caption)
-            }
+            }.id("Decision")
             FridayOptionEditor(label:"Option A",option:$first)
             FridayOptionEditor(label:"Option B",option:$second)
             if valid {
@@ -99,7 +99,7 @@ struct FridayDecisionDesk: View {
                 ForEach(history) { row in
                     DisclosureGroup(row.created.formatted() + " • " + row.category) { Text(verbatim:row.note) }
                 }
-            }
+            }.id("Feedback")
         }.pageIdentity("FridayDecisionDesk").navigationTitle("Decisions")
         .onChange(of:assessment) { _,_ in job?.cancel(); answer = "" }
         .onDisappear { job?.cancel() }
@@ -134,22 +134,22 @@ struct FridayMemoryDesk: View {
         }
     }
     var body: some View {
-        CompassList {
+        CompassList("FridayMemoryDesk",["People", "Review", "Memories"]) {
             Section("People") {
-                TextField("Name",text:$name)
-                TextField("Relationship",text:$relation)
+                TextField("Name",text:$name).guideField("Name",empty:name.isEmpty)
+                TextField("Relationship",text:$relation).guideField("Relationship",empty:relation.isEmpty)
                 TextField("Details to remember",text:$detail,axis:.vertical)
                 Button("Add person to Memory") { addPerson() }.disabled(name.isEmpty || detail.isEmpty)
                 Text("People are ordinary saved memories and may sync with your vault.").font(.caption)
                 Text(status)
-            }
+            }.id("People")
             Section("Review") {
                 NavigationLink("Manage saved memories") { NativeMemoryScreen() }
                 Toggle("Show older memories only",isOn:$stale)
                 Stepper("Review after \(days) days",value:$days,in:30...365,step:30)
                 Toggle("Keep revisions of Friday corrections",isOn:$revisions)
                 Text("Future Friday corrections keep the old text in Daily log. Deleting a memory leaves this separate copy until you remove it.").font(.caption)
-            }
+            }.id("Review")
             Section("Memories") {
                 ForEach(visible) { note in
                     NavigationLink {
@@ -162,7 +162,7 @@ struct FridayMemoryDesk: View {
                         }
                     }
                 }
-            }
+            }.id("Memories")
             if !stale {
                 Section("Corrections, lessons and saved chats") {
                     ForEach(history.filter { search.isEmpty || $0.note.localizedCaseInsensitiveContains(search) }) { row in
@@ -198,7 +198,7 @@ private struct FridayMemoryLinks: View {
     var body: some View {
         let candidates = notes.filter { $0.id != note.id && MemoryPolicy.permitted($0.id) }
         let matches = MemoryRelevance.ranked(candidates.map { ($0.title,$0.content) },for:note.title + " " + note.content)
-        CompassList {
+        CompassList("FridayMemoryLinks",["Related by meaning", "Related by shared words"]) {
             Text(verbatim:note.content)
             Section("Related by meaning") {
                 Text(state).font(.caption)
@@ -207,13 +207,13 @@ private struct FridayMemoryLinks: View {
                         DisclosureGroup(row.title) { Text(verbatim:row.content) }
                     }
                 }
-            }
+            }.id("Related by meaning")
             Section("Related by shared words") {
                 if matches.isEmpty { Text("No shared terms found.") }
                 ForEach(matches.prefix(12),id:\.self) { index in
                     DisclosureGroup(candidates[index].title) { Text(verbatim:candidates[index].content) }
                 }
-            }
+            }.id("Related by shared words")
         }.pageIdentity("FridayMemoryLinks").navigationTitle(note.title)
         .task(id:note.updatedAt) {
             state = "Searching permitted memories on this device…"

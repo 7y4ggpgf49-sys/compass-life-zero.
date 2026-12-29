@@ -41,7 +41,7 @@ struct FridayMemoryAudit: View {
         notes.filter { MemoryPolicy.permitted($0.id) && (Date().timeIntervalSince($0.updatedAt) > 90*86400 || updated($0) != nil) }
     }
     var body: some View {
-        CompassList {
+        CompassList("FridayMemoryAudit",["Memory timeline", "Possible conflicts and memories over 90 days old", "Saved versions, corrections and chats"]) {
             Section("Memory timeline") {
                 Toggle("Keep versions of eligible memories",isOn:$enabled)
                     .onChange(of:enabled) { _,on in
@@ -49,7 +49,7 @@ struct FridayMemoryAudit: View {
                     }
                 Text("Captures eligible versions observed while Compass is active. Daily log copies may enter backups and remain after the original is removed. Turn off tracking before deleting snapshots.").font(.caption)
                 Text(status)
-            }
+            }.id("Memory timeline")
             Section("Possible conflicts and memories over 90 days old") {
                 ForEach(risks) { note in
                     Button {
@@ -64,7 +64,7 @@ struct FridayMemoryAudit: View {
                         }
                     }
                 }
-            }
+            }.id("Possible conflicts and memories over 90 days old")
             Section("Saved versions, corrections and chats") {
                 ForEach(history.filter { search.isEmpty || $0.note.localizedCaseInsensitiveContains(search) }) { row in
                     DisclosureGroup(row.created.formatted() + " • " + row.category) {
@@ -77,7 +77,7 @@ struct FridayMemoryAudit: View {
                         }
                     }
                 }
-            }
+            }.id("Saved versions, corrections and chats")
         }.searchable(text:$search).pageIdentity("FridayMemoryAudit").navigationTitle("Memory audit")
         .orbitSheet(item:$review) { note in
             NavigationStack {

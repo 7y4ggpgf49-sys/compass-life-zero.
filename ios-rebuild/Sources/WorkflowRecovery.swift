@@ -69,7 +69,7 @@ struct WorkflowRecoveryDesk:View {
     @EnvironmentObject private var watch:CompassWatchBridge
     @Query private var routines:[CompassRoutine]
     var body:some View {
-        CompassList {
+        CompassList("WorkflowRecoveryDesk",["Automatic recovery", "Encrypted local files"]) {
             NavigationLink("Check storage integrity") { StorageAudit() }
             Section("Automatic recovery") {
                 if !engine.notice.isEmpty {
@@ -90,14 +90,14 @@ struct WorkflowRecoveryDesk:View {
                         }
                     }
                 }
-            }
+            }.id("Automatic recovery")
             Section("Encrypted local files") {
                 Text("Alerts, timer history, code drafts, custom commands and Watch messages have device-bound encryption and a matching repair copy. Keep an exported database backup and its key separately.")
                 if let date = UserDefaults.standard.object(forKey:"compass.repair.last") as? Date {
                     LabeledContent("Last file repaired",value:date.formatted())
                 }
                 NavigationLink("Checkpoints and offline recovery") { LocalRecovery() }
-            }
+            }.id("Encrypted local files")
         }.pageIdentity("WorkflowRecoveryDesk").navigationTitle("Workflow recovery")
     }
 }

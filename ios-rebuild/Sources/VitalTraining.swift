@@ -48,7 +48,7 @@ struct VitalTraining: View {
                 ProgressView("\(days.count) of 365 days checked in",value:Double(days.count),total:365)
                 Text("Started " + first.created.formatted(date:.abbreviated,time:.omitted) + ". Recovery days count too.")
                 DatePicker("Check-in",selection:$date,in:...Date.now,displayedComponents:.date)
-                TextField("Training or rest reflection",text:$purpose)
+                TextField("Training or rest reflection",text:$purpose).guideField("Training or rest reflection",empty:purpose.isEmpty)
                 Button("Record day") {
                     let row = DailyRecord("Project 365 day",purpose,1)
                     row.created = cal.startOfDay(for:date)
@@ -62,7 +62,7 @@ struct VitalTraining: View {
                     }
                 }
             } else {
-                TextField("Your 365-day intention",text:$purpose)
+                TextField("Your 365-day intention",text:$purpose).guideField("Your 365-day intention",empty:purpose.isEmpty)
                 DatePicker("First day",selection:$start,in:...Date.now,displayedComponents:.date)
                 Button("Start Project 365") {
                     let row = DailyRecord("Project 365 start",purpose,0)
@@ -75,7 +75,7 @@ struct VitalTraining: View {
     private var strengthLog:some View {
         Section("Strength records") {
             Picker("Muscle group",selection:$region) { ForEach(regions,id:\.self) { Text($0) } }
-            TextField("Movement and variation",text:$exercise)
+            TextField("Movement and variation",text:$exercise).guideField("Movement and variation",empty:exercise.isEmpty)
             Stepper("\(sets) sets",value:$sets,in:1...20)
             Stepper("\(reps) reps",value:$reps,in:1...500)
             Stepper("\(weight.formatted()) lb",value:$weight,in:0...2000,step:2.5)
@@ -120,7 +120,7 @@ struct VitalTraining: View {
             Picker("Site",selection:$site) {
                 ForEach(["Left arm","Right arm","Left thigh","Right thigh","Chest","Waist"],id:\.self) { Text($0) }
             }
-            TextField("Circumference in cm",text:$measurement).keyboardType(.decimalPad)
+            TextField("Circumference in cm",text:$measurement).guideField("Circumference in cm",empty:measurement.isEmpty).keyboardType(.decimalPad)
             Button("Log measurement") {
                 guard let cm = Double(measurement.replacingOccurrences(of:",",with:".")), (1...300).contains(cm) else { status = "Enter 1–300 cm."; return }
                 if Vital.save(db,[DailyRecord("Circumference (mm)",site,Int((cm*10).rounded()))],status:&status) { measurement = "" }

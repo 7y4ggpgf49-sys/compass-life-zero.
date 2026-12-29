@@ -22,7 +22,7 @@ struct PermissionDesk: View {
     @State private var irish = false
     @Environment(\.openURL) private var open
     var body: some View {
-        CompassForm {
+        CompassForm("PermissionDesk",["Device permissions", "Readiness"]) {
             NavigationLink("Account security and privacy") { AccountSecurity() }
             Button("Reload device capabilities") { refreshID = UUID() }
             Text("App updates require installing a new signed build.").font(.caption)
@@ -39,7 +39,7 @@ struct PermissionDesk: View {
                 Button("Open iOS permissions") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { open(url) }
                 }
-            }
+            }.id("Device permissions")
             Section("Readiness") {
                 LabeledContent("On-device dictation",value: offline ? "Supported" : "Unavailable")
                 LabeledContent("Irish English voice",value: irish ? "Available" : "Fallback")
@@ -52,7 +52,7 @@ struct PermissionDesk: View {
                 Button("Send test greeting to free backup") { Task { await testBackup() } }.disabled(testing || backend.status?.freeBackup != true)
                 Text(backupResult)
                 Text("Capability checks do not verify a recording, cloud backup or model reply.").font(.caption)
-            }
+            }.id("Readiness")
         }.pageIdentity("PermissionDesk").navigationTitle("Permissions")
         .onChange(of:phase) { _,new in if new == .active { refreshID = UUID() } }
         .task(id: refreshID) {

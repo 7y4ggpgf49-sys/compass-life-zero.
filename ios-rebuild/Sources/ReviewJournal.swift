@@ -67,7 +67,7 @@ struct ReviewJournal: View {
     }
     var body: some View {
         let report = Self.summary(tasks,goals)
-        CompassForm {
+        CompassForm("ReviewJournal",["Today", "Evening review", "History"]) {
             Section("Today") {
                 NavigationLink("Priority review") { NativeDailyBriefingScreen() }
                 Text(report).textSelection(.enabled)
@@ -86,7 +86,7 @@ struct ReviewJournal: View {
                 }
                 Toggle("Save a daily report when active",isOn:$automatic)
                 Text("Automatic reports contain task and goal names and stay in Daily log until deleted.").font(.caption)
-            }
+            }.id("Today")
             Section("Evening review") {
                 TextField("What worked? What should change?",text:$reflection,axis:.vertical)
                 Button("Save reflection") { save("Reflection",reflection) }
@@ -94,7 +94,7 @@ struct ReviewJournal: View {
                 NavigationLink("Set a measurable next action") { FollowUpEditor(seed:"") }
                 NavigationLink("Complete or reopen actions") { TasksScreen() }
                 Text(status)
-            }
+            }.id("Evening review")
             Section("History") {
                 ForEach(records) { row in
                     DisclosureGroup(row.category + " • " + row.created.formatted()) {
@@ -103,7 +103,7 @@ struct ReviewJournal: View {
                         Button("Remove",role:.destructive) { db.delete(row); commit() }
                     }
                 }
-            }
+            }.id("History")
         }.pageIdentity("ReviewJournal").navigationTitle("Daily review")
     }
     private func save(_ category:String,_ value:String) {

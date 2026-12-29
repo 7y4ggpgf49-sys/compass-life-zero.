@@ -240,7 +240,7 @@ struct CombinedPlanner: View {
                     ShareLink(item: "Possible times (" + zone + ")\n" + summary) {
                         Label("Share times without event details", systemImage: "square.and.arrow.up")
                     }
-                    TextField("New event title", text: $title)
+                    TextField("New event title", text: $title).guideField("New event title",empty:title.isEmpty)
                     ForEach(offers, id: \.start) { slot in
                         Button(describe(slot)) { Task { await prepare(slot) } }
                             .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -334,7 +334,7 @@ private struct CalendarFollowUp: View {
                 Text("Follow up").tag(false)
             }.pickerStyle(.segmented)
             Stepper("\(offset) minutes " + (before ? "before start" : "after end"), value: $offset, in: 15...1440, step: 15)
-            TextField("Action", text: $title)
+            TextField("Action", text: $title).guideField("Action",empty:title.isEmpty)
             Text(due.formatted())
             if due <= Date() { Text("Choose a future time.") }
             Section {

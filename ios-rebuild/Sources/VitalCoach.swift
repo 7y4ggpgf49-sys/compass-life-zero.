@@ -21,7 +21,7 @@ struct VitalCoach: View {
     private var enabled:Bool { money || goals || plan || optimize }
     private var options:[Bool] { [money,goals,plan,optimize,notify,background] }
     var body:some View {
-        CompassForm {
+        CompassForm("VitalCoach",["On-device monitoring", "Review history"]) {
             Section("On-device monitoring") {
                 Toggle("Watch expenses, income, bills and savings",isOn:$money)
                 Toggle("Watch goal pace and deadlines",isOn:$goals)
@@ -36,7 +36,7 @@ struct VitalCoach: View {
                 Button("Refresh results now") { refresh() }.disabled(!enabled)
                 if !status.isEmpty { Text(status) }
                 if !result.isEmpty { Text(result) }
-            }
+            }.id("On-device monitoring")
             if money || goals {
                 Section("Action items") {
                     if let row = rows.first(where:{ $0.category == "Progress review" && Calendar.current.isDateInToday($0.created) }) {
@@ -52,7 +52,7 @@ struct VitalCoach: View {
                 ForEach(Array(rows.filter { ["Adaptive plan","Progress review"].contains($0.category) }.prefix(14))) { row in
                     DisclosureGroup(row.category + " · " + row.created.formatted(date:.abbreviated,time:.omitted)) { Text(row.note) }
                 }
-            }
+            }.id("Review history")
         }.pageIdentity("VitalCoach").navigationTitle("Progress coach")
         .onChange(of:notify) { _,on in
             if on {
@@ -139,13 +139,13 @@ struct VitalSignals: View {
     @State private var status = ""
     var body:some View {
         let flags = VitalMonitor.flags(rows,now:.now)
-        CompassForm {
+        CompassForm("VitalSignals",["Compare 28 days with the prior 28", "Excluded descriptions"]) {
             Section("Compare 28 days with the prior 28") {
                 Stepper("Review from " + Vital.usd(minimum),value:$minimum,in:500...100000,step:500)
                 Text("Descriptions group purchases. Flags highlight possible duplicates, rising costs, new large charges and frequent spending. Check whether each is essential. No payment is canceled.").font(.footnote)
                 if !status.isEmpty { Text(status) }
                 if flags.isEmpty { Text("No matching patterns at this threshold.") }
-            }
+            }.id("Compare 28 days with the prior 28")
             ForEach(flags) { flag in
                 Section(flag.id) {
                     Text(flag.reasons.joined(separator:" · "))
@@ -159,7 +159,7 @@ struct VitalSignals: View {
                 ForEach(rows.filter { $0.category == "Essential merchant" }) { row in
                     Button("Monitor " + row.note) { db.delete(row); _ = Vital.save(db,status:&status) }
                 }
-            }
+            }.id("Excluded descriptions")
         }.pageIdentity("VitalSignals").navigationTitle("Spending review")
     }
 }

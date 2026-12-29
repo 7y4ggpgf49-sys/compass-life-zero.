@@ -194,13 +194,30 @@ private struct CalculationSheet: View {
         return value.formatted(.number.precision(.fractionLength(0...8))) + " " + item.unit
     }
     var body: some View {
-        CompassForm {
-            ForEach(item.fields.indices,id: \.self) { i in
-                TextField(item.fields[i],text: $inputs[i]).keyboardType(.decimalPad)
-            }
-            Text(result).textSelection(.enabled)
-            Text("Estimate using constant inputs. No records or accounts are changed.").font(.caption)
-        }.pageIdentity("CalculationSheet").navigationTitle(item.name)
+        ScrollView {
+            VStack(alignment:.leading,spacing:18) {
+                Text(item.group).font(.caption.bold()).foregroundStyle(.secondary)
+                Text(item.fields.indices.contains(where:{inputs[$0].isEmpty}) ? "— " + item.unit : result)
+                    .font(.largeTitle.weight(.medium)).monospacedDigit()
+                    .frame(maxWidth:.infinity,alignment:.trailing).textSelection(.enabled)
+                    .contentTransition(.numericText()).padding(.vertical,12).fridayLens()
+                Divider()
+                ForEach(item.fields.indices,id: \.self) { i in
+                    VStack(alignment:.leading) {
+                        Text(verbatim:item.fields[i]).font(.caption.bold())
+                        TextField(item.fields[i],text:$inputs[i]).keyboardType(.decimalPad)
+                            .guideField(item.fields[i],empty:inputs[i].isEmpty)
+                            .font(.title2.monospacedDigit()).textFieldStyle(.roundedBorder)
+                    }
+                }
+                HStack {
+                    Button("Clear inputs") { inputs = ["","",""] }
+                    Spacer()
+                    ShareLink(item:result).disabled(item.fields.indices.contains { inputs[$0].isEmpty })
+                }
+                Text("Estimate using constant inputs. No records or accounts are changed.").font(.caption)
+            }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }.pageIdentity("CalculationSheet").navigationTitle(item.name)
     }
 }
 
@@ -222,7 +239,7 @@ private struct TravelTool: View {
     @State private var destination = ""
     var body: some View {
         CompassForm {
-            TextField("Destination",text: $destination)
+            TextField("Destination",text: $destination).guideField("Destination",empty:destination.isEmpty)
             if !destination.trimmingCharacters(in: .whitespaces).isEmpty, let url = route {
                 Link("Get directions in Apple Maps",destination: url)
             }

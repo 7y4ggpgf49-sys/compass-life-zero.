@@ -37,11 +37,42 @@ struct FridaySimulatorCheck:View {
     @StateObject private var probe = FrameProbe()
     @State private var tab = 0
     @State private var result = "Starting"
+    @State private var catalogID = 0
+    @State private var mounted = 0
+    @State private var catalogResult = ""
+    @ViewBuilder private var home: some View {
+        if let item = WorkspaceEntry.all.first(where:{ $0.id == catalogID }) {
+            NavigationStack {
+                item.screen.id(item.id).onAppear { mounted = item.id }
+            }.id(item.id)
+        } else { HomeScreen(tab:$tab) }
+    }
+    @MainActor private func walkRoutes() async {
+        for item in WorkspaceEntry.all {
+            catalogID = item.id
+            for _ in 0..<100 {
+                if mounted == item.id && owner.phase == .active && !owner.orbFrame.isEmpty { break }
+                try? await Task.sleep(for:.milliseconds(100))
+            }
+            guard mounted == item.id,!owner.orbFrame.isEmpty else { catalogResult = "Mount failed " + item.title; return }
+            owner.submitOrbit("Help here")
+            for _ in 0..<100 {
+                if owner.orbitQuestion == nil && !owner.busy && owner.text.hasPrefix(item.title + ".") { break }
+                try? await Task.sleep(for:.milliseconds(80))
+            }
+            guard owner.text.hasPrefix(item.title + "."),tab == 0 else {
+                catalogResult = "Context failed " + item.title + " / " + owner.visibleGuide
+                return
+            }
+            owner.text = ""
+        }
+        catalogResult = "Checked " + String(WorkspaceEntry.all.count)
+    }
     var body:some View {
         AssistantScreen { conversation in
             AnyView(
                 TabView(selection:$tab) {
-                    HomeScreen(tab:$tab).tag(0).tabItem { Text("Home") }
+                    home.tag(0).tabItem { Text("Home") }
                     PlannerScreen().tag(1).tabItem { Text("Planner") }
                     FridayHome(conversation:conversation).tag(2).tabItem { Text("Assistant") }
                     MoreScreen().tag(3).tabItem { Text("More") }
@@ -50,10 +81,12 @@ struct FridaySimulatorCheck:View {
                 .modifier(FridayAccess(tab:$tab))
             )
         }
+        .overlay { if !catalogResult.isEmpty { Text(catalogResult).accessibilityIdentifier("catalog.result") } }
         .environmentObject(owner).environmentObject(voice).environmentObject(api).environmentObject(wrist)
         .task {
             let flags = ProcessInfo.processInfo.arguments
-            if flags.contains("-FridayBubbleCheck") {
+            if flags.contains("-FridayCatalog") { await walkRoutes() }
+            else if flags.contains("-FridayBubbleCheck") {
                 for _ in 0..<120 {
                     if owner.phase == .active && !owner.orbFrame.isEmpty { break }
                     try? await Task.sleep(for:.milliseconds(100))

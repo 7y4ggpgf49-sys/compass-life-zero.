@@ -181,7 +181,7 @@ struct AlertSourcesPanel: View {
     @State private var busy = false
 
     var body:some View {
-        CompassForm {
+        CompassForm("AlertSourcesPanel",["Tasks", "Money", "Daily briefings"]) {
             Section {
                 Text("Choose which records Compass may use for local alerts. Source switches apply immediately. Save timing changes below.")
                 Text("Schedules use the latest saved records at refresh time. Schedules cover today and the next seven days. iOS may limit the number delivered.").font(.footnote)
@@ -192,7 +192,7 @@ struct AlertSourcesPanel: View {
                 source(.overdue)
                 clock("Follow-up time",value:$timing.overdueAt)
                 Text("Unfinished tasks get a follow-up at the next check time after their deadline. Refreshing can schedule another check on a later day.").font(.footnote)
-            }
+            }.id("Tasks")
             Section("Money") {
                 source(.bill)
                 Stepper("Days before due · \(timing.billDays)",value:$timing.billDays,in:0...14)
@@ -202,7 +202,7 @@ struct AlertSourcesPanel: View {
                 clock("Spending review",value:$timing.financeAt)
                 Text("Checks recorded weekly and monthly spending against 100% of your saved limits. The separate 90% alert in Spending plan can also be enabled.").font(.footnote)
                 NavigationLink("Review spending limits") { VitalBudget() }
-            }
+            }.id("Money")
             calendarSection
             Section("Daily briefings") {
                 source(.morning)
@@ -210,7 +210,7 @@ struct AlertSourcesPanel: View {
                 source(.evening)
                 clock("Evening",value:$timing.evening)
                 Text("Shows open tasks due today, earlier tasks and tomorrow’s workload. Counts are snapshots from the last refresh.").font(.footnote)
-            }
+            }.id("Daily briefings")
             Section {
                 Button("Save times and refresh") {
                     busy = true

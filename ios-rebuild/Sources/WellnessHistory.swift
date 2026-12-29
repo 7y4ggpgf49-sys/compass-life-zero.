@@ -35,7 +35,7 @@ struct WellnessHistory: View {
     }
 
     var body: some View {
-        CompassForm {
+        CompassForm("WellnessHistory",["Daily summary", "Privacy • this device"]) {
             if !message.isEmpty { Text(message) }
             Section("Daily summary") {
                 DatePicker("Review date", selection: $day, in: ...Date.now, displayedComponents: .date)
@@ -44,7 +44,7 @@ struct WellnessHistory: View {
                     LabeledContent(name, value: amount.map { display($0) } ?? "—")
                 }
                 Text("Daily averages for ratings, totals for other logs. A dash means no data. Apple Health live reads stay separate.").font(.caption)
-            }
+            }.id("Daily summary")
             recovery
             history
             goals
@@ -52,7 +52,7 @@ struct WellnessHistory: View {
             Section("Privacy • this device") {
                 Text("Remove imported XML totals only. Manual entries, Apple Health originals and exported backups remain untouched.")
                 Button("Remove \(imported.count) XML entries", role: .destructive) { remove = true }.disabled(imported.isEmpty)
-            }
+            }.id("Privacy • this device")
         }.pageIdentity("WellnessHistory").navigationTitle("Wellness").tint(Atlas.accent)
         .confirmationDialog("Delete all imported Apple Health totals on this device?", isPresented: $remove, titleVisibility: .visible) {
             Button("Delete imported totals", role: .destructive) {

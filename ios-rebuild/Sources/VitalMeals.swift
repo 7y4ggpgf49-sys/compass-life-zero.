@@ -70,7 +70,7 @@ struct VitalMeals: View {
             Menu("Choose a recipe portion") {
                 ForEach(items,id:\.self) { item in Button(item) { ingredient = item } }
             }
-            TextField("Ingredient and amount per portion",text:$ingredient)
+            TextField("Ingredient and amount per portion",text:$ingredient).guideField("Ingredient and amount per portion",empty:ingredient.isEmpty)
             Stepper("\(quantity) portions in stock",value:$quantity,in:1...100)
             Button("Add to pantry") {
                 let name = Vital.clean(ingredient)
@@ -130,7 +130,7 @@ struct VitalMeals: View {
         Section("Ideas for your time and budget") {
             Toggle("Plant based only",isOn:$vegan)
             Toggle("Use only available ingredients",isOn:$pantryOnly)
-            TextField("Exclude ingredient words, comma separated",text:$exclusions)
+            TextField("Exclude ingredient words, comma separated",text:$exclusions).guideField("Exclude ingredient words, comma separated",empty:exclusions.isEmpty)
             Stepper("Plan for \(portions) servings",value:$portions,in:1...20)
             Stepper("Up to \(maxPrep) minutes",value:$maxPrep,in:3...60)
             VitalMoneyField("Maximum per serving",$cap)
@@ -149,7 +149,7 @@ struct VitalMeals: View {
     }
     private var editor:some View {
         Section("One serving") {
-            TextField("Meal name",text:$name)
+            TextField("Meal name",text:$name).guideField("Meal name",empty:name.isEmpty)
             TextField("Ingredients with amounts, comma separated",text:$ingredients,axis:.vertical)
             VitalMoneyField("Estimated serving cost",$cost)
             ForEach(labels.indices,id:\.self) { i in

@@ -9,7 +9,7 @@ struct PersonalAppleDesk:View {
     @State private var waiting = false
     @AppStorage("personal.mirror.checked") private var last = 0.0
     var body:some View {
-        CompassList {
+        CompassList("PersonalAppleDesk",["Mirror iPhone alerts", "Use existing Watch workouts", "Personal edition"]) {
             Section("Mirror iPhone alerts") {
                 Text("In the iPhone Watch app, open Notifications and enable mirroring for Compass if listed. Wear and unlock your Watch. Start a test and lock the iPhone. iOS chooses which device receives it.")
                 Button("Test in 10 seconds") {
@@ -31,15 +31,15 @@ struct PersonalAppleDesk:View {
                     Button("Clear confirmation") { last = 0 }
                 }
                 NavigationLink("Configure alerts and briefings") { NativeAlerts() }
-            }
+            }.id("Mirror iPhone alerts")
             Section("Use existing Watch workouts") {
                 Text("Export your data from Apple Health on iPhone. Extract export.xml in Files and review it before importing. This is a manual import.")
                 NavigationLink("Review Apple Health XML") { HealthXMLImport() }
                 NavigationLink("Project 365 and workouts") { VitalTraining() }
-            }
+            }.id("Use existing Watch workouts")
             Section("Personal edition") {
                 Text("The Personal package excludes the Watch companion, widgets, HealthKit and Live Activities. Mirrored notifications cannot provide a live heart-rate stream.")
-            }
+            }.id("Personal edition")
         }.pageIdentity("PersonalAppleDesk").navigationTitle("Apple Watch options")
     }
 }

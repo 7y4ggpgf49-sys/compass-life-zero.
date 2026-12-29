@@ -50,7 +50,7 @@ struct DailyBook: View {
         (Double(cents)/100).formatted(.currency(code: "USD"))
     }
     var body: some View {
-        CompassForm {
+        CompassForm("DailyBook",["Last seven days • manual entries", "New entry • stored on this device", "History"]) {
             NavigationLink("Monthly budget and spending") { MonthlyBudget() }
             NavigationLink("Reconcile transactions from CSV") { LedgerImport() }
             Section("Last seven days • manual entries") {
@@ -62,7 +62,7 @@ struct DailyBook: View {
                         BarMark(x: .value("Day",item.created,unit: .day), y: .value(kind,Double(item.amount)/(money ? 100 : 1)))
                     }.frame(height: 120).foregroundStyle(.yellow)
                 }
-            }
+            }.id("Last seven days • manual entries")
             Section("New entry • stored on this device") {
                 DatePicker("Recorded", selection: $entryDate, in: ...Date.now)
                 Picker("Category", selection: Binding(get:{ kind },set:{ kind = $0; value = ""; error = "" })) {
@@ -72,7 +72,7 @@ struct DailyBook: View {
                 TextField("Notes",text: $note,axis: .vertical).lineLimit(2...10)
                 Button("Save entry") { save() }
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
-            }
+            }.id("New entry • stored on this device")
             Section("History") {
                 ForEach(rows.filter { $0.category != "Chat archive" && (search.isEmpty || ($0.category+" "+$0.note).localizedCaseInsensitiveContains(search)) }) { row in
                     VStack(alignment: .leading) {
@@ -84,7 +84,7 @@ struct DailyBook: View {
                         do { try db.save() } catch { db.rollback(); self.error = error.localizedDescription }
                     } }
                 }
-            }
+            }.id("History")
         }.modifier(RememberEntry(key:"daily-"+initialCategory.replacingOccurrences(of:"/",with:"-"),active:true,value:Binding(get:{
             SavedEntry(name:note,details:value,date:entryDate,category:kind)
         },set:{ saved in

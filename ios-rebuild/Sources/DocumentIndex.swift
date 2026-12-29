@@ -22,7 +22,7 @@ struct ResearchFiling: View {
                     ForEach(folders, id: \.self) { name in Button(name) { folder = name } }
                 }
             }
-            TextField("Folder name", text: $folder)
+            TextField("Folder name", text: $folder).guideField("Folder name",empty:folder.isEmpty)
             Button("Save local copy") {
                 let name = folder.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !name.isEmpty, name.count <= 60 else { message = "Enter a folder name up to 60 characters."; return }
@@ -210,7 +210,7 @@ private struct IndexedDocumentView: View {
     var body: some View {
         CompassList {
             Section {
-                TextField("Local tags, comma separated",text:$tags)
+                TextField("Local tags, comma separated",text:$tags).guideField("Local tags, comma separated",empty:tags.isEmpty)
                     .onAppear { tags = (row.documentTags ?? []).joined(separator:", ") }
                 Button("Save local tags") {
                     let values = tags.split(separator:",").map { $0.trimmingCharacters(in:.whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty }

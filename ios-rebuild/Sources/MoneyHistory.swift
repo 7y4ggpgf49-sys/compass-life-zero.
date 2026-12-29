@@ -103,21 +103,21 @@ struct MoneyHistory: View {
         }
     }
     var body: some View {
-        CompassForm {
+        CompassForm("MoneyHistory",["Monthly limits", "Personal balance sheet"]) {
             Section("Monthly limits") {
                 Text("Group Daily log expenses by a word in the description. The longest match wins. Rules apply to every month. Reuse a keyword to change its limit.")
                 TextField("Keyword, e.g. Travel",text:$phrase)
-                TextField("Monthly USD",text:$cap).keyboardType(.decimalPad)
+                TextField("Monthly USD",text:$cap).guideField("Monthly USD",empty:cap.isEmpty).keyboardType(.decimalPad)
                 Button("Save limit",action:addLimit)
-            }
+            }.id("Monthly limits")
             breakdown
             history
             Section("Personal balance sheet") {
                 DatePicker("As of",selection:$date,in:...Date.now)
-                TextField("Total assets in USD",text:$assets).keyboardType(.decimalPad)
-                TextField("Total debt in USD",text:$debts).keyboardType(.decimalPad)
+                TextField("Total assets in USD",text:$assets).guideField("Total assets in USD",empty:assets.isEmpty).keyboardType(.decimalPad)
+                TextField("Total debt in USD",text:$debts).guideField("Total debt in USD",empty:debts.isEmpty).keyboardType(.decimalPad)
                 Button("Record snapshot",action:addBalance)
-            }
+            }.id("Personal balance sheet")
         }.pageIdentity("MoneyHistory").navigationTitle("Money history").scrollDismissesKeyboard(.interactively)
             .alert("Check entry",isPresented:Binding(get:{ !error.isEmpty },set:{ if !$0 { error = "" } })) {
                 Button("OK") { error = "" }

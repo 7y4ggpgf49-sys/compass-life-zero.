@@ -60,16 +60,18 @@ extension View {
 
 // Keep native sections, swipe actions, search, selection and form controls.
 // Only the material under a row bends. Input and accessibility frames stay put.
-@MainActor func CompassList<Rows: View>(@ViewBuilder _ rows: () -> Rows) -> some View {
+@MainActor func CompassList<Rows: View>(_ key:String = "",_ stops:[String] = [],@ViewBuilder _ rows: () -> Rows) -> some View {
     List { rows().listRowBackground(CompassPane().fridayLens()) }
         .scrollContentBackground(.hidden).background { CompassSky() }
         .scrollDismissesKeyboard(.interactively)
+        .modifier(WorkspaceJourney(key:key,stops:stops))
 }
 
-@MainActor func CompassForm<Rows: View>(@ViewBuilder _ rows: () -> Rows) -> some View {
+@MainActor func CompassForm<Rows: View>(_ key:String = "",_ stops:[String] = [],@ViewBuilder _ rows: () -> Rows) -> some View {
     Form { rows().listRowBackground(CompassPane().fridayLens()) }
         .scrollContentBackground(.hidden).background { CompassSky() }
         .scrollDismissesKeyboard(.interactively)
+        .modifier(WorkspaceJourney(key:key,stops:stops))
 }
 
 struct GlassPreferences: View {

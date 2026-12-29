@@ -15,7 +15,8 @@ struct LifeModules: View {
     @State private var query = ""
     var body: some View {
         CompassList {
-            NavigationLink("Health and coaching") { HealthCoach() }
+            if query.isEmpty {
+                NavigationLink("Health and coaching") { HealthCoach() }
             NavigationLink("Growth and achievements") { GrowthDesk() }
             NavigationLink("Practice, faith and learning") { PracticeDesk() }
             NavigationLink("Projects and photography") { ProjectDesk() }
@@ -25,7 +26,10 @@ struct LifeModules: View {
                     .font(.headline).foregroundStyle(dashboardAccent).padding(.vertical, 10)
             }.listRowBackground(CompassPane().fridayLens())
             NavigationLink("Mood, energy and stress") { MoodEntry() }
-            ForEach(Self.categories.values.sorted().filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }, id: \.self) { category in
+            }
+            let matches = Self.categories.values.sorted().filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
+            if matches.isEmpty { ContentUnavailableView.search(text:query) }
+            ForEach(matches, id: \.self) { category in
                 NavigationLink(category) { DailyBook(category: category) }
             }
         }.searchable(text: $query).pageIdentity("LifeModules").navigationTitle("Life systems")
@@ -107,7 +111,7 @@ struct WeeklyInsights: View {
         let week = calendar.date(byAdding: .day,value: -6,to: today) ?? today
         let previous = calendar.date(byAdding: .day,value: -7,to: week) ?? week
         let recent = rows.filter { $0.created >= previous && $0.created <= now }
-        CompassList {
+        CompassList("WeeklyInsights",["Today's alerts", "Your daily targets • zero disables", "Recorded totals • this week / prior week"]) {
             comparison(recent, week: week).listRowBackground(CompassPane().fridayLens())
             Section("Today's alerts") {
                 LabeledContent("Overdue tasks",value: String(tasks.filter { !$0.isComplete && $0.dueDate < now }.count))
@@ -116,7 +120,7 @@ struct WeeklyInsights: View {
                 }
                 NavigationLink("Review bills") { BillDesk() }
                 NavigationLink("Set a reminder") { NativeReminderScreen() }
-            }
+            }.id("Today's alerts")
             Section("Your daily targets • zero disables") {
                 Stepper("Water · \(water) oz",value: $water,in: 0...500,step: 4)
                 Stepper("Protein · \(protein) g",value: $protein,in: 0...500,step: 5)
@@ -125,14 +129,14 @@ struct WeeklyInsights: View {
                     let sum = recent.filter { $0.created >= today && $0.category == metric }.reduce(0) { $0 + $1.amount }
                     if target > 0 { ProgressView(metric + " · \(sum) logged",value: Double(min(target,max(0,sum))),total: Double(target)) }
                 }
-            }
+            }.id("Your daily targets • zero disables")
             Section("Recorded totals • this week / prior week") {
                 Text("Seven days including today, compared with the preceding seven. A dash means no entries.").font(.caption)
                 ForEach(metrics,id: \.self) { metric in
                     let matches = recent.filter { $0.category == metric }
                     LabeledContent(metric, value: total(matches.filter { $0.created >= week }) + " / " + total(matches.filter { $0.created < week }))
                 }
-            }
+            }.id("Recorded totals • this week / prior week")
         }.tint(dashboardAccent).pageIdentity("WeeklyInsights").navigationTitle("Insights")
     }
     private func total(_ values: [DailyRecord]) -> String {

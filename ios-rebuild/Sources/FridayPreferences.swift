@@ -150,7 +150,7 @@ struct FridayPreferences:View {
     @AppStorage("singularity.x") private var x = 0.97
     @AppStorage("singularity.y") private var y = 0.10
     var body:some View {
-        CompassForm {
+        CompassForm("FridayPreferences",["Living Singularity", "Dialogue absorption", "Gravity and motion", "Awakening and conversation", "Interruptions"]) {
             Section("Living Singularity") {
                 Toggle("Show Friday",isOn:$visible)
                 Toggle("App animations",isOn:$motion)
@@ -182,13 +182,13 @@ struct FridayPreferences:View {
                     visible = true; owner.hiddenUntil = nil; x = 0.97; y = 0.10; owner.reset = UUID()
                 }
                 Text("Tap to type in place, double tap for voice, hold for commands or drag to move. Turn exploration off to stay near your chosen position.").font(.footnote)
-            }
+            }.id("Living Singularity")
             Section("Dialogue absorption") {
                 LabeledContent("Animation duration", value: String(format:"%.2f s",FridayBubblePolicy.duration(speed:bubbleSpeed)))
                 Slider(value:$bubbleSpeed,in:0.5...2,step:0.1).accessibilityLabel("Dialogue animation speed")
                 Text("Floating text uses the gravity and particle controls below. Pin to keep reading or hold Friday to reopen the last message.")
                     .font(.footnote)
-            }
+            }.id("Dialogue absorption")
             Section("Gravity and motion") {
                 LabeledContent("Accretion disk intensity",value:intensity.formatted(.percent))
                 Slider(value:$intensity,in:0...1,step:0.05).accessibilityLabel("Accretion disk intensity")
@@ -210,7 +210,7 @@ struct FridayPreferences:View {
                     size = 48; strength = 0.8; density = 0.7; travel = 1; radius = 110; audio = true; intensity = 0.82; gain = 1; distort = true
                 }
                 Text("Lensing applies to supported content. Reduce Motion, VoiceOver and the keyboard suspend gravity. Low Power Mode limits the frame rate and particle count.")
-            }
+            }.id("Gravity and motion")
             Section("Awakening and conversation") {
                 FridayConversationSetup()
                 Toggle("Wake on launch",isOn:$startup).onChange(of:startup) { _,value in
@@ -225,7 +225,7 @@ struct FridayPreferences:View {
                 Text("During a voice conversation, say “Friday, wait” or “Friday, stop”. Wait for listening to resume before continuing. Uses the microphone and on-device recognition during playback on supported routes.").font(.footnote)
                 Toggle("Recover interrupted audio",isOn:$recover)
                 Text("Tap Reply to type, or tap the microphone beside the dialogue to speak. Double-tap Friday to start or stop a voice turn. Enable microphone and speech access with a manual voice request first. Listening pauses during playback and when Compass leaves the foreground.").font(.footnote)
-            }
+            }.id("Awakening and conversation")
             Section("Interruptions") {
                 Toggle("Allow local page context",isOn:$page)
                 Toggle("Mute Friday",isOn:$muted)
@@ -233,7 +233,7 @@ struct FridayPreferences:View {
                 Toggle("Sleep",isOn:$sleeping)
                 Toggle("Focus",isOn:$focus)
                 Text("Sleep, Focus and active focus sessions pause suggestions and roaming. Direct requests remain available. Spoken suggestions can be heard by others.").font(.footnote)
-            }
+            }.id("Interruptions")
             FridayPersonalityPanel()
             NavigationLink("Action permissions and history") { FridayAutonomyDesk() }
         }

@@ -161,10 +161,10 @@ private struct ReviewedLearning: View {
     }
 
     var body: some View {
-        CompassForm {
+        CompassForm("ReviewedLearning",["Review saved conversations", "Review or correct a memory"]) {
             Section("Review saved conversations") {
                 Text("Compass finds possible preferences in lines marked user. Verify the author and wording. Nothing is learned until you save a note.").font(.caption)
-                TextField("Find a conversation", text: $query)
+                TextField("Find a conversation", text: $query).guideField("Find a conversation",empty:query.isEmpty)
                 ForEach(chats.filter { query.isEmpty || $0.note.localizedCaseInsensitiveContains(query) }.prefix(30)) { chat in
                     DisclosureGroup(chat.created.formatted()) {
                         let lines = turns(chat)
@@ -185,9 +185,9 @@ private struct ReviewedLearning: View {
                         }
                     }
                 }
-            }
+            }.id("Review saved conversations")
             Section("Review or correct a memory") {
-                TextField("Title or preference topic", text: $title)
+                TextField("Title or preference topic", text: $title).guideField("Title or preference topic",empty:title.isEmpty)
                 TextField("Reviewed wording", text: $content, axis: .vertical).lineLimit(2...10)
                 Picker("Save as", selection: $target) {
                     Text("New memory").tag(nil as UUID?)
@@ -201,7 +201,7 @@ private struct ReviewedLearning: View {
                 if undo != nil { Button("Undo last correction") { revert() } }
                 Text("Replacing a memory revokes its AI permission. Undo expires when you leave or make another correction. Saved memories can sync.").font(.caption)
                 if !message.isEmpty { Text(message) }
-            }
+            }.id("Review or correct a memory")
         }.pageIdentity("ReviewedLearning").navigationTitle("Reviewed learning")
         .confirmationDialog("Save reviewed wording?", isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil } }),
                             titleVisibility: .visible, presenting: review) { edit in

@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 31
+# Compass native 1.6 · Build 33
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -132,3 +132,9 @@ In Settings → Living Singularity settings → Awakening and conversation, choo
 Settings → Appearance adjusts surface transparency. Increased contrast or Reduce Transparency keeps the surfaces opaque. Check both light and dark system appearance, the More grid, native search, sheets, lists and the Settings switches.
 
 Friday's floating dialogue curves around the existing field. Tap Reply to open the keyboard in the active conversation, or tap the microphone to speak. Hold the microphone for Mute. Pin pauses automatic absorption. Open quick commands to reopen the last dialogue. Test near the corners and over light and dark content with large text. Check the curved text and final disk flare with motion enabled on an iPhone. The simulator cannot establish battery use or sustained frame rate.
+
+## Build 33 • Reply from your workspace
+
+Tap Friday or Reply for a multiline composer on the current page. The microphone dictates into the draft for review. Double-tap the orb for voice conversation. A tap on the floating dialogue itself still opens the full conversation. The previous Build 31 tab change for Reply is superseded.
+
+Allow page context in Living Singularity settings to ask “Help here”, “What is missing?” and “Jump to” followed by a section name on pages with a section strip. Hold a section button to choose where the page starts. Blank field checks cover participating fields and stay local. No field contents are copied to chat. System contact pickers, the camera, system message composers and permission prompts retain control of their own screens.

@@ -30,7 +30,7 @@ struct GoalDesk: View {
                 let count = goals.filter(\.isComplete).count
                 Text("\(count) of \(goals.count) complete").font(.title.bold()).foregroundStyle(Atlas.metal).fridayLens()
                 ProgressView(value: Double(count), total: Double(max(1,goals.count)))
-                TextField("New goal", text: $name)
+                TextField("New goal", text: $name).guideField("New goal",empty:name.isEmpty)
                 Button("Create goal") {
                     db.insert(CompassGoal(title: name.trimmingCharacters(in: .whitespacesAndNewlines)))
                     do { try db.save(); name = ""; error = "" }
@@ -96,12 +96,12 @@ private struct GoalEditor: View {
     }
 
     var body: some View {
-        CompassForm {
+        CompassForm("GoalEditor",["Checkpoint preview", "Linked tasks"]) {
             Section(goal.title) {
                 TextField("Details", text: $detail, axis: .vertical)
-                TextField("Target units", text: $target).keyboardType(.numberPad)
-                TextField("Completed units", text: $achieved).keyboardType(.numberPad)
-                TextField("Unit, e.g. chapters", text: $unit)
+                TextField("Target units", text: $target).guideField("Target units",empty:target.isEmpty).keyboardType(.numberPad)
+                TextField("Completed units", text: $achieved).guideField("Completed units",empty:achieved.isEmpty).keyboardType(.numberPad)
+                TextField("Unit, e.g. chapters", text: $unit).guideField("Unit, e.g. chapters",empty:unit.isEmpty)
                 DatePicker("Deadline", selection: $deadline)
                 Toggle("Goal complete", isOn: $completed)
                 Button("Save progress only") { save([]) }
@@ -118,13 +118,13 @@ private struct GoalEditor: View {
                 }
                 Button("Save and add missing checkpoints to Tasks") { save(steps) }.disabled(steps.isEmpty)
                 Text("Existing tasks stay in place. Completing tasks does not change your measured progress.").font(.caption)
-            }
+            }.id("Checkpoint preview")
             Section("Linked tasks") {
                 let ids = Set(plans.filter { $0.goalID == goal.id }.map(\.taskID))
                 ForEach(tasks.filter { ids.contains($0.id) }) { task in
                     Label(task.title, systemImage: task.isComplete ? "checkmark.circle" : "circle")
                 }
-            }
+            }.id("Linked tasks")
         }.pageIdentity("GoalEditor").navigationTitle("Goal details").tint(Atlas.accent)
         .onAppear {
             detail = goal.detail

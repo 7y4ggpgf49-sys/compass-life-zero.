@@ -14,19 +14,19 @@ struct AlertSeries: View {
         (0..<count).compactMap { Calendar.current.date(byAdding:.day,value:$0 * spacing,to:first) }
     }
     var body: some View {
-        CompassForm {
+        CompassForm("AlertSeries",["Local alerts", "Review dates"]) {
             Section("Local alerts") {
-                TextField("Reminder",text:$title)
+                TextField("Reminder",text:$title).guideField("Reminder",empty:title.isEmpty)
                 DatePicker("First",selection:$first,in:Date.now...)
                 Stepper("Every \(spacing) day(s)",value:$spacing,in:1...30)
                 Stepper("\(count) alerts",value:$count,in:2...14)
-            }
+            }.id("Local alerts")
             Section("Review dates") {
                 ForEach(dates,id:\.self) { date in Text(date.formatted()) }
                 Button("Schedule these dates") { Task { await schedule(dates,title) } }
                     .disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || dates.count != count)
                 Text(status)
-            }
+            }.id("Review dates")
             ForEach(saved.keys.sorted(),id:\.self) { key in
                 let items = saved[key] ?? []
                 Section(items.first?.content.body ?? "Series") {

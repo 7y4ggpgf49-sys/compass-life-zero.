@@ -196,7 +196,7 @@ private struct LocalPrivacyDesk: View {
     }
 
     var body: some View {
-        CompassForm {
+        CompassForm("LocalPrivacyDesk",["Friday on this device", "Review local retention"]) {
             Section("Friday on this device") {
                 Toggle("Use local commands only",isOn:$local)
                 Toggle("Archive new messages",isOn:$archive)
@@ -204,7 +204,7 @@ private struct LocalPrivacyDesk: View {
                 Text("\(MemoryAllowance.list(grants).count) unexpired AI memory permissions")
                 Button("Revoke all AI memory permissions",role:.destructive) { grants = Data() }
                 Text("These changes affect future requests. Use Manage AI memory access to grant individual notes again.").font(.caption)
-            }
+            }.id("Friday on this device")
             Section("Review local retention") {
                 Picker("Record type",selection:$category) {
                     ForEach(kinds,id:\.self) { Text($0) }
@@ -225,7 +225,7 @@ private struct LocalPrivacyDesk: View {
                     confirm = true
                 }.disabled(matches.isEmpty)
                 if !message.isEmpty { Text(message) }
-            }
+            }.id("Review local retention")
         }
         .pageIdentity("LocalPrivacyDesk").navigationTitle("Local privacy")
         .confirmationDialog("Permanently delete \(preview.count) local records from \(category)?",

@@ -18,7 +18,7 @@ struct CompassShowcase: View {
     private var active:Bool { running && visible && phase == .active }
     private var schedule:[CompassTask] { tasks.filter { Calendar.current.isDate($0.dueDate,inSameDayAs:day) } }
     var body: some View {
-        CompassList {
+        CompassList("CompassShowcase",["Workspaces", "Timeline", "Biometrics", "Creative studio"]) {
             Section {
                 vortex.frame(height:150).accessibilityHidden(true)
                 Slider(value:$swirl,in:1...6) { Text("Vortex twist") }
@@ -37,7 +37,7 @@ struct CompassShowcase: View {
                 NavigationLink("Life projects") { LifeProjectsDesk() }
                 NavigationLink("Money and wellness") { VitalityDesk() }
                 NavigationLink("Focus and alerts") { NativeAlerts() }
-            }
+            }.id("Workspaces")
             Section("Timeline") {
                 DatePicker("Day",selection:$day,displayedComponents:.date)
                 if schedule.isEmpty { Text("No tasks due on this date.") }
@@ -53,7 +53,7 @@ struct CompassShowcase: View {
                     }
                 }
                 NavigationLink("Compare with calendar") { CombinedPlanner() }
-            }
+            }.id("Timeline")
             #if !PERSONAL_BUILD
             Section("Biometrics") {
                 Button("Request Health access and refresh") {
@@ -63,7 +63,7 @@ struct CompassShowcase: View {
                 ForEach(health.readings) { reading in
                     LabeledContent(reading.id,value:reading.value)
                 }
-            }
+            }.id("Biometrics")
             #endif
             Section("Creative studio") {
                 NavigationLink("Drafts and scanning") { NativeStudio() }
@@ -71,7 +71,7 @@ struct CompassShowcase: View {
                 NavigationLink("Graphics") { CreativeTools() }
                 NavigationLink("Word and Excel") { OfficeDesk() }
                 NavigationLink("Document library") { DocumentIndex() }
-            }
+            }.id("Creative studio")
         }
         .pageIdentity("CompassShowcase").navigationTitle("Day in focus")
         .onAppear { visible = true }
