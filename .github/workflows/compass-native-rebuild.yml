@@ -101,9 +101,12 @@ jobs:
           set -euo pipefail
           cd ios-rebuild
           xcodegen generate --spec simulator.yml
-          xcodebuild -quiet -project CompassPersonal.xcodeproj -scheme CompassPersonal \
+          xcodebuild -project CompassPersonal.xcodeproj -scheme CompassPersonal \
             -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE_ID" \
-            -derivedDataPath personal-sim CODE_SIGN_IDENTITY="-" SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG PERSONAL_BUILD" build
+            -derivedDataPath personal-sim CODE_SIGN_IDENTITY="-" SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG PERSONAL_BUILD" build 2>&1 | tee "$RUNNER_TEMP/phone-sim.log" || {
+              grep "error:" "$RUNNER_TEMP/phone-sim.log" | head -20 | sed 's/^/::error::/' || true
+              exit 1
+            }
           APP=personal-sim/Build/Products/Debug-iphonesimulator/Compass.app
           test -s "$APP/CompassSources/FridayMotion.swift"
           test ! -d "$APP/Watch"
@@ -139,7 +142,7 @@ jobs:
         run: |
           set -euo pipefail
           cd ios-rebuild
-          xcodebuild -quiet -project CompassPersonal.xcodeproj -scheme CompassPersonal \
+          xcodebuild -project CompassPersonal.xcodeproj -scheme CompassPersonal \
             -configuration Debug -destination "platform=iOS Simulator,id=$DEVICE_ID" \
             -derivedDataPath personal-sim CODE_SIGN_IDENTITY="-" SWIFT_ACTIVE_COMPILATION_CONDITIONS="DEBUG PERSONAL_BUILD" \
             -parallel-testing-enabled NO test

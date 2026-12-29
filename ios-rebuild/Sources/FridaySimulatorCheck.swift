@@ -91,7 +91,7 @@ struct FridaySimulatorCheck:View {
             }
             let frame = owner.orbFrame
             try verify(frame.width >= 40 && frame.height >= 40 && owner.phase == .active,
-                       "orb bounds " + NSStringFromCGRect(frame) + ", phase " + String(describing:owner.phase))
+                       "orb bounds " + String(describing:frame) + ", phase " + String(describing:owner.phase))
             let identity = ObjectIdentifier(owner)
             probe.begin()
             if FridayGravity.supported && !UIAccessibility.isReduceMotionEnabled && !ProcessInfo.processInfo.isLowPowerModeEnabled {
@@ -129,7 +129,7 @@ struct FridaySimulatorCheck:View {
             try checkBackup(taskID:tasks[0].id)
             result = "PASS • 11-record encrypted recovery in both routine modes, navigation, confirmation, in-memory task readback, full conversation and bubble. " + metrics
         } catch { result = "FAIL • " + error.localizedDescription + " " + probe.end() }
-        result += " • " + NSStringFromCGRect(owner.orbFrame) + "\n"
+        result += " • " + String(describing:owner.orbFrame) + "\n"
         try? result.write(to:file,atomically:true,encoding:.utf8)
     }
 }
