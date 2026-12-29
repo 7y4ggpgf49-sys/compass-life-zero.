@@ -14,6 +14,7 @@ import CoreLocation
     @Published private(set) var upcoming:[AlertPlan] = []
     @Published private(set) var deferred = false
     @Published var message = ""
+    @Published var destination:Int?
     @Published var openDashboard = false
     private var busy = false
     private var again = false
@@ -262,8 +263,13 @@ import CoreLocation
                 archive.reminders.removeAll { ($0.id == origin && $0.repeatRule == .once) || $0.original == origin }
                 result = "Completed"
             }
+            destination = nil
             openDashboard = true
-        case UNNotificationDefaultActionIdentifier: result = "Opened"; openDashboard = true
+        case UNNotificationDefaultActionIdentifier:
+            Stability.shared.mark(.notification)
+            result = "Opened"
+            destination = plan.kind.destination
+            openDashboard = true
         case "cz.dismiss",UNNotificationDismissActionIdentifier: result = "Dismissed"
         default: feedback()
         }

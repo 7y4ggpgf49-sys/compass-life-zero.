@@ -2,6 +2,18 @@ import XCTest
 import UIKit
 
 final class FridayUITests:XCTestCase {
+    @MainActor func testIsolatedRelaunch() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["COMPASS_PROBE"] = UUID().uuidString
+        app.launchArguments = ["-Probe","-ProbeWrite"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Probe saved"].waitForExistence(timeout:25),app.debugDescription)
+        app.terminate()
+        app.launchArguments = ["-Probe"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Probe restored"].waitForExistence(timeout:25),app.debugDescription)
+    }
     @MainActor func testAssistantAndRoamingControls() {
         continueAfterFailure = false
         let app = XCUIApplication()

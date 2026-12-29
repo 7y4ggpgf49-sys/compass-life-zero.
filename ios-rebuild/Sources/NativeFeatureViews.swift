@@ -708,9 +708,9 @@ struct AssistantScreen: View {
     }
 
     private func relevantNotes(_ question: String) -> [CompassMemory] {
-        let notes = Array(approvedNotes.prefix(5))
+        let notes = approvedNotes
         let ranked = MemoryRelevance.ranked(notes.map { ($0.title, $0.content) }, for: question)
-        return ranked.map { notes[$0] }
+        return ranked.prefix(5).map { notes[$0] }
     }
 
     private func historyText(_ input: String) -> String {
@@ -841,6 +841,7 @@ struct AssistantScreen: View {
     }
 
     private func send(_ text: String, speakResponse: Bool = false, orbital:Bool = false) async {
+        Stability.shared.mark(.request)
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !working, !Task.isCancelled else { return }
         failedPrompt = nil

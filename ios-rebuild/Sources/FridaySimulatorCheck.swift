@@ -267,3 +267,50 @@ struct GravityCalibration:View {
     }
 }
 #endif
+
+#if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
+struct RelaunchProbe:View {
+    @State private var result = "Opening"
+    var body:some View {
+        Text(result).task {
+            do { result = try verify() }
+            catch { result = "Probe failed: "+error.localizedDescription }
+        }
+    }
+    @MainActor private func verify() throws -> String {
+        guard let raw = ProcessInfo.processInfo.environment["COMPASS_PROBE"], let uuid = UUID(uuidString:raw) else { throw CocoaError(.fileReadUnknown) }
+        let folder = URL.applicationSupportDirectory.appending(path:"probe-"+uuid.uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        let schema = Schema([CompassMemory.self,DailyRecord.self,CompassTask.self,TaskPlan.self,CompassGoal.self])
+        let config = ModelConfiguration(schema:schema,url:folder.appending(path:"isolated.store"),cloudKitDatabase:.none)
+        let store = try ModelContainer(for:schema,configurations:[config])
+        let db = ModelContext(store)
+        let prefs = UserDefaults.standard
+        let key = "probe."+raw
+        if ProcessInfo.processInfo.arguments.contains("-ProbeWrite") {
+            db.insert(CompassMemory(title:ProfileInterview.name,content:"Synthetic"))
+            db.insert(CompassMemory(title:"Preference",content:"Quiet"))
+            db.insert(DailyRecord("Chat archive","Synthetic conversation",0))
+            db.insert(DailyRecord("Expense","Fixture",120))
+            db.insert(CompassGoal(title:"Fixture"))
+            db.insert(CompassTask(id:uuid,title:"Fixture"))
+            db.insert(TaskPlan(taskID:uuid,priority:2,repeatDays:7))
+            try db.save()
+            prefs.set(true,forKey:key)
+            return "Probe saved"
+        }
+        let notes = try db.fetch(FetchDescriptor<CompassMemory>())
+        let records = try db.fetch(FetchDescriptor<DailyRecord>())
+        guard prefs.bool(forKey:key), notes.count == 2,
+              notes.contains(where:{ $0.title == ProfileInterview.name && $0.content == "Synthetic" }),
+              notes.contains(where:{ $0.content == "Quiet" }),
+              records.contains(where:{ $0.category == "Chat archive" && $0.note == "Synthetic conversation" }),
+              records.contains(where:{ $0.category == "Expense" && $0.amount == 120 }),
+              try db.fetch(FetchDescriptor<CompassTask>()).first?.id == uuid,
+              try db.fetch(FetchDescriptor<TaskPlan>()).first?.priority == 2,
+              try db.fetchCount(FetchDescriptor<CompassGoal>()) == 1 else { throw CocoaError(.fileReadCorruptFile) }
+        prefs.removeObject(forKey:key)
+        return "Probe restored"
+    }
+}
+#endif

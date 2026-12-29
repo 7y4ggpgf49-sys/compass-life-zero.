@@ -1428,6 +1428,12 @@
   ],
   "fields": []
  },
+ "RelaunchProbe": {
+  "title": "Relaunch Probe",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
  "FridayTouch": {
   "title": "Friday Touch",
   "route": null,
@@ -2743,6 +2749,7 @@
   "title": "Permissions and diagnostics",
   "route": 61,
   "controls": [
+   "Crash and stability",
    "Account security and privacy",
    "Reload device capabilities",
    "Daily briefing",
@@ -3188,7 +3195,10 @@
  "RootView": {
   "title": "Root View",
   "route": null,
-  "controls": [],
+  "controls": [
+   "Dismiss",
+   "Done"
+  ],
   "fields": []
  },
  "NativeCompassTabView": {
@@ -3510,6 +3520,28 @@
    "Even pace split sheet"
   ],
   "fields": []
+ },
+ "StabilityDesk": {
+  "title": "Crash and stability",
+  "route": null,
+  "controls": [
+   "Recovery • applies on next launch",
+   "Pause ",
+   "Isolated storage and endurance",
+   "Duration",
+   "Run storage test",
+   "Workspace inventory",
+   "Workspace",
+   "Check selected route",
+   "Check all registered routes",
+   "Local test alerts",
+   "Schedule test alerts",
+   "Remove test alerts"
+  ],
+  "fields": [
+   "Duration",
+   "Workspace"
+  ]
  },
  "StorageAudit": {
   "title": "Storage integrity",

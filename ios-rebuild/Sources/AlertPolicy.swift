@@ -2,6 +2,17 @@ import Foundation
 
 enum AlertKind:String,Codable,CaseIterable,Identifiable {
     case reminder, focus, task, overdue, bill, finance, calendar, morning, evening, location, test
+    var destination:Int? {
+        switch self {
+        case .task,.overdue: return 15
+        case .calendar: return 17
+        case .bill: return 37
+        case .finance: return 21
+        case .morning,.evening: return 48
+        case .focus: return 67
+        default: return nil
+        }
+    }
     var id:String { rawValue }
     var label:String {
         switch self {

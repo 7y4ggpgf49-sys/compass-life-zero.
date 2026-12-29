@@ -74,7 +74,7 @@ struct FridayLivingLayer:View {
         .onChange(of:owner.expanded) { _,v in if v { stopInitiative() } }
         .sheet(isPresented:Binding(get:{ owner.menu && owner.modalHosts.isEmpty },set:{ owner.menu = $0 })) { FridayQuickPanel(owner:owner).presentationDetents([.medium,.large]) }
         .task(id:owner.phase) {
-            guard owner.phase == .active else { return }
+            guard owner.phase == .active, Stability.Service.initiative.enabled else { return }
             if !owner.didWake && owner.awake && visible && !sleeping && !focus {
                 owner.restoreConversation(db:db)
                 owner.didWake = true
@@ -120,6 +120,7 @@ struct FridayLivingLayer:View {
         owner.listen()
     }
     private func promptIfAppropriate(startup:Bool = false) {
+        guard Stability.Service.initiative.enabled else { return }
         let arguments = ProcessInfo.processInfo.arguments
         guard !arguments.contains("-FridayCheck") || arguments.contains("-FridayWakeCheck") else { return }
         guard proactive == nil,

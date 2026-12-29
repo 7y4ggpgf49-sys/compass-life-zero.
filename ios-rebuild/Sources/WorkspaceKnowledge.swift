@@ -52,6 +52,7 @@ private struct PageIdentity:ViewModifier {
     @Environment(\.orbitSession) private var session
     func body(content:Content) -> some View {
         content.environment(\.guideScope,name).onAppear {
+            Stability.shared.mark(.navigation,page:name)
             guard let session else { return }
             session.visibleScreens.removeAll { $0.0 == instance }
             session.visibleScreens.append((instance,name))

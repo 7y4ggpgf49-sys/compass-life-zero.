@@ -1,0 +1,211 @@
+import SwiftUI
+import SwiftData
+import UserNotifications
+import os
+import Darwin
+
+// Every probe owns a temporary directory. No references to the production container.
+enum StabilityProbe {
+    static func roundTrip(count:Int) throws -> Double {
+        let folder = FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
+        try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+        defer { try? FileManager.default.removeItem(at:folder) }
+        let schema = Schema([CompassTask.self,CompassMemory.self,CompassGoal.self])
+        let config = ModelConfiguration(schema:schema,url:folder.appending(path:"test.store"),cloudKitDatabase:.none)
+        let start = ProcessInfo.processInfo.systemUptime
+        let id = UUID()
+        try autoreleasepool {
+            let store = try ModelContainer(for:schema,configurations:[config])
+            let db = ModelContext(store)
+            db.insert(CompassMemory(id:id,title:"Fixture",content:"Confirmed"))
+            db.insert(CompassGoal(title:"Test"))
+            for i in 0..<count { db.insert(CompassTask(title:"Test \(i)")) }
+            try db.save()
+            db.insert(CompassTask(title:"Uncommitted"))
+            db.rollback()
+        }
+        try autoreleasepool {
+            let store = try ModelContainer(for:schema,configurations:[config])
+            let db = ModelContext(store)
+            guard try db.fetchCount(FetchDescriptor<CompassTask>()) == count,
+                  try db.fetchCount(FetchDescriptor<CompassGoal>()) == 1,
+                  try db.fetch(FetchDescriptor<CompassMemory>()).first?.id == id else { throw CocoaError(.fileReadCorruptFile) }
+        }
+        return (ProcessInfo.processInfo.systemUptime-start)*1000
+    }
+    static func footprint() -> UInt64? {
+        var info = task_vm_info_data_t()
+        var size = mach_msg_type_number_t(MemoryLayout.size(ofValue:info)/MemoryLayout<integer_t>.stride)
+        let code = withUnsafeMutablePointer(to:&info) { ptr in
+            ptr.withMemoryRebound(to:integer_t.self,capacity:Int(size)) {
+                task_info(mach_task_self_,task_flavor_t(TASK_VM_INFO),$0,&size)
+            }
+        }
+        return code == KERN_SUCCESS ? info.phys_footprint / 1048576 : nil
+    }
+}
+
+@MainActor private final class FrameMeter:NSObject {
+    private var link:CADisplayLink?
+    var frames = 0
+    @objc private func tick() { frames += 1 }
+    func start() {
+        stop()
+        let display = CADisplayLink(target:self,selector:#selector(tick))
+        display.add(to:.main,forMode:.common)
+        link = display
+    }
+    func stop() { link?.invalidate(); link = nil; frames = 0 }
+}
+
+struct StabilityDesk:View {
+    @ObservedObject private var log = Stability.shared
+    @Environment(\.scenePhase) private var phase
+    @State private var duration = 30
+    @State private var job:Task<Void,Never>?
+    @State private var metrics = ""
+    @State private var status = ""
+    @State private var revision = 0
+    @State private var burst = 3
+    @State private var notificationStatus = ""
+    @State private var sending = false
+    @State private var selected = 15
+    private let prefix = "compass.stability."
+    private var export:String { (log.reports + log.runs).joined(separator:"\n\n") }
+    var body:some View {
+        List {
+            Section("Recovery • applies on next launch") {
+                ForEach(Stability.Service.allCases,id:\.self) { service in
+                    Toggle("Pause "+service.rawValue,isOn:Binding(get:{ !service.enabled },set:{ Stability.pause(service,$0); revision += 1 }))
+                }.id(revision)
+                Text("Two consecutive unclean foreground exits pause optional services. Force quitting can also leave a checkpoint. Unlock normally to access your records.").font(.caption)
+            }
+            Section("Isolated storage and endurance") {
+                Picker("Duration",selection:$duration) {
+                    Text("Quick • 30 s").tag(30)
+                    Text("Standard • 2 min").tag(120)
+                    Text("Extended • 5 min").tag(300)
+                    Text("Intensive • 15 min").tag(900)
+                    Text("Endurance • 30 min").tag(1800)
+                }.disabled(job != nil)
+                if job == nil {
+                    if log.point.remaining > 0 {
+                        Button("Resume remaining \(log.point.remaining) s") { start(log.point.remaining,previous:log.point.completed) }
+                    }
+                    Button("Run storage test") { start(duration,previous:0) }
+                }
+                Text(status)
+                Text(metrics).font(.caption.monospacedDigit())
+                Text("Saves synthetic tasks, a goal and a memory, rolls back an edit and reopens the temporary database. Display callbacks measure refresh opportunities, not GPU throughput.").font(.caption)
+            }
+            Section("Workspace inventory") {
+                Picker("Workspace",selection:$selected) {
+                    ForEach(WorkspaceEntry.all) { item in Text(item.title).tag(item.id) }
+                }
+                Button("Check selected route") { check(selected) }
+                Button("Check all registered routes") { check(nil) }
+                Text("Checks index and guide coverage only. Test controls and rendering separately on iPhone.").font(.caption)
+            }
+            Section("Local test alerts") {
+                Stepper("\(burst) test notifications",value:$burst,in:1...8)
+                Button("Schedule test alerts") { sending = true; Task { await notify() } }.disabled(sending)
+                Button("Remove test alerts") { cleanup(); notificationStatus = "Removal requested." }.disabled(sending)
+                Text(notificationStatus)
+            }
+            Section("Crash and hang history") {
+                Text("Apple may deliver MetricKit evidence later. Thermal codes 0 to 3 indicate nominal through critical.").font(.caption)
+                if let latest = log.reports.first {
+                    Button("Copy latest report") { UIPasteboard.general.string = latest }
+                    Button("Copy all reports") { UIPasteboard.general.string = log.reports.joined(separator:"\n\n") }
+                    Button("Copy repair request for Codex") { UIPasteboard.general.string = "Investigate these checkpoints and Apple diagnostics. Preserve all user data.\n"+export }
+                } else { Text("No exit reports received.") }
+                ForEach(log.reports,id:\.self) { Text($0).font(.caption).textSelection(.enabled) }
+            }
+            Section("Diagnostic history") {
+                ShareLink("Export diagnostics and test results",item:export).disabled(export.isEmpty)
+                ForEach(log.runs,id:\.self) { Text($0).font(.caption) }
+            }
+        }
+        .safeAreaInset(edge:.bottom) {
+            if job != nil { Button("Emergency stop",role:.destructive) { job?.cancel() }.buttonStyle(.borderedProminent).padding() }
+        }
+        .navigationTitle("Crash and stability")
+        .onDisappear { job?.cancel() }
+        .onChange(of:phase) { _,v in if v != .active { job?.cancel() } }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in job?.cancel() }
+    }
+    private func check(_ id:Int?) {
+        let items = WorkspaceEntry.all.filter { id == nil || $0.id == id }
+        let missing = items.filter { WorkspaceKnowledge.guide($0.title)?.route != $0.id || WorkspacePaths.steps[$0.id] == nil || UIImage(systemName:$0.icon) == nil }
+        log.finish("\(Date()) • \(items.count) routes • missing index, guide or symbol: "+(missing.isEmpty ? "none" : missing.map(\.title).joined(separator:", ")))
+    }
+    private func cleanup() {
+        let ids = (1...8).map { prefix+String($0) }
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers:ids)
+        center.removeDeliveredNotifications(withIdentifiers:ids)
+    }
+    private func notify() async {
+        defer { sending = false }
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        guard AlertPolicy.authorized(settings.authorizationStatus.rawValue) else { notificationStatus = "Allow notifications in Settings."; return }
+        let prefs = AlertHub.shared.archive.prefs
+        for i in 1...burst {
+            let time = Date().addingTimeInterval(Double(8+i*3))
+            guard AlertPolicy.adjusted(time,prefs) == time else { notificationStatus = "Test overlaps quiet hours."; return }
+        }
+        let pending = await center.pendingNotificationRequests()
+        guard pending.count + burst <= 60 else { notificationStatus = "Insufficient notification capacity."; return }
+        cleanup()
+        do {
+            for i in 1...burst {
+                let body = UNMutableNotificationContent()
+                body.title = "Compass diagnostic \(i)"
+                if AlertHub.shared.archive.prefs.sound { body.sound = .default }
+                try await center.add(UNNotificationRequest(identifier:prefix+String(i),content:body,trigger:UNTimeIntervalNotificationTrigger(timeInterval:Double(8+i*3),repeats:false)))
+            }
+            let queued = await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix(prefix) }.count
+            notificationStatus = "\(queued) queued • system sound \(settings.soundSetting == .enabled ? "enabled" : "unavailable"). Verify delivery manually."
+        } catch { cleanup(); notificationStatus = "Scheduling failed. Test requests removed." }
+    }
+    private func start(_ seconds:Int,previous:Int) {
+        guard job == nil else { return }
+        job = Task { @MainActor in
+            let meter = FrameMeter()
+            meter.start()
+            defer { meter.stop(); job = nil }
+            let process = ProcessInfo.processInfo
+            let end = process.systemUptime+Double(seconds)
+            var count = previous, errors = 0, stalls = 0
+            var result = "Finished"
+            var sample = process.systemUptime, cpu = clock()
+            log.checkpoint(seconds,count)
+            while process.systemUptime < end {
+                if Task.isCancelled { result = "Stopped"; break }
+                guard process.thermalState.rawValue < 2, os_proc_available_memory() > 128*1048576 else { result = "Stopped for thermal or memory pressure"; break }
+                do {
+                    let latency = try await Task.detached(priority:.utility) { try StabilityProbe.roundTrip(count:32) }.value
+                    count += 1
+                    if latency > 1000 { stalls += 1 }
+                    let remaining = max(0,Int(ceil(end-process.systemUptime)))
+                    log.checkpoint(remaining,count)
+                    let elapsed = max(0.001,process.systemUptime-sample)
+                    let usage = Double(clock()-cpu)/Double(CLOCKS_PER_SEC)/elapsed*100
+                    let footprint = StabilityProbe.footprint().map(String.init) ?? "?"
+                    metrics = "\(footprint) MB • CPU \(Int(usage))% • thermal \(process.thermalState.rawValue) • DB \(Int(latency)) ms • \(stalls) over 1 s"
+                    if elapsed >= 0.8 {
+                        metrics += " • display \(Int(Double(meter.frames)/elapsed)) Hz"
+                        meter.frames = 0; sample = process.systemUptime; cpu = clock()
+                    }
+                    status = "\(remaining) s left • \(count) verified cycles • one worker"
+                    try await Task.sleep(for:.seconds(1))
+                } catch is CancellationError { result = "Cancelled"; break }
+                catch { errors += 1; result = "Storage probe failed"; break }
+            }
+            status = "\(result) • \(count) cycles • \(errors) errors"
+            log.finish("\(Date()) • \(status) • \(metrics)")
+            if result == "Finished" { log.checkpoint(0,0) }
+        }
+    }
+}

@@ -4,6 +4,8 @@ import Security
 
 // Only for local state. Portable recovery exports use a separate, owner-held key.
 enum DeviceEnvelope {
+    // Legacy migration re-enters save while holding the lock. Serialize both copies as one generation.
+    private static let generation = NSRecursiveLock()
     private static let marker = Data("Compass-device-1\n".utf8)
     private static func key(create:Bool) throws -> SymmetricKey {
         let base:[String:Any] = [
@@ -46,6 +48,7 @@ enum DeviceEnvelope {
         try target.setResourceValues(values)
     }
     static func save<T:Encodable>(_ value:T,to url:URL) throws {
+        generation.lock(); defer { generation.unlock() }
         let bytes = try encode(JSONEncoder().encode(value),key:key(create:true),purpose:url.lastPathComponent)
         let mirror = url.appendingPathExtension("repair")
         // Invalidate the old generation before updating, so a deleted record cannot
@@ -55,6 +58,7 @@ enum DeviceEnvelope {
         try write(bytes,mirror)
     }
     static func load<T:Codable>(_ type:T.Type,from url:URL,legacy:Bool = false) throws -> T? {
+        generation.lock(); defer { generation.unlock() }
         let fm = FileManager.default
         let mirror = url.appendingPathExtension("repair")
         let primary = fm.fileExists(atPath:url.path)
@@ -79,7 +83,9 @@ enum DeviceEnvelope {
             } else if !backup || (try? Data(contentsOf:mirror)) != bytes {
                 // The primary authenticated and decoded successfully. Rebuild a
                 // missing or damaged mirror while the latest copy is readable.
-                try write(bytes,mirror)
+                // A failed mirror repair must not make an authenticated primary appear empty.
+                do { try write(bytes,mirror) }
+                catch { UserDefaults.standard.set(Date(),forKey:"compass.repair.pending") }
             }
             return value
         }
@@ -87,6 +93,7 @@ enum DeviceEnvelope {
     }
     /// Unlike load(), inspection never migrates files, creates a key or repairs a copy.
     static func inspectLocalFiles() throws -> (checked:Int,unreadable:Int,mirrorIssues:Int) {
+        generation.lock(); defer { generation.unlock() }
         let folder = file("timer").deletingLastPathComponent()
         let fm = FileManager.default
         var files = Set<URL>()
@@ -116,6 +123,7 @@ enum DeviceEnvelope {
     }
 
     static func remove(_ url:URL) throws {
+        generation.lock(); defer { generation.unlock() }
         for target in [url.appendingPathExtension("repair"),url] where FileManager.default.fileExists(atPath:target.path) {
             try FileManager.default.removeItem(at:target)
         }

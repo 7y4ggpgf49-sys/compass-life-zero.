@@ -23,6 +23,7 @@ struct PermissionDesk: View {
     @Environment(\.openURL) private var open
     var body: some View {
         CompassForm("PermissionDesk",["Device permissions", "Readiness"]) {
+            NavigationLink("Crash and stability") { StabilityDesk() }
             NavigationLink("Account security and privacy") { AccountSecurity() }
             Button("Reload device capabilities") { refreshID = UUID() }
             Text("App updates require installing a new signed build.").font(.caption)

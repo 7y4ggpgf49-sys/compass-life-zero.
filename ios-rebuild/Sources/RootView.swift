@@ -5,6 +5,10 @@ import SwiftData
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var inbox = FridayShortcutInbox.shared
+    @ObservedObject private var recovery = Stability.shared
+    @Environment(\.modelContext) private var context
+    @State private var showReport = false
+    @State private var saveFailure = false
     @State private var attemptedVoice:UUID?
     @State private var unlocked = false
     @State private var authenticating = false
@@ -23,6 +27,21 @@ struct RootView: View {
             }
         }
         .privacySensitive()
+        .safeAreaInset(edge:.top) {
+            if unlocked && (recovery.notice || Stability.safe || saveFailure) {
+                HStack {
+                    Button(saveFailure ? "Save failed • retry" : (Stability.safe ? "Recovery mode" : "Review interrupted session")) {
+                        if saveFailure { flush() } else { showReport = true }
+                    }
+                    if !Stability.safe && !saveFailure { Button("Dismiss") { recovery.notice = false } }
+                }.padding(8).background(.regularMaterial)
+            }
+        }
+        .sheet(isPresented:$showReport) {
+            NavigationStack { StabilityDesk().toolbar { Button("Done") { showReport = false; recovery.notice = false } } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in recovery.mark(.memoryWarning) }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.willTerminateNotification)) { _ in recovery.mark(.exit) }
         .accessibilityHidden(unlocked && scenePhase != .active)
         .overlay {
             if unlocked && scenePhase != .active {
@@ -43,7 +62,10 @@ struct RootView: View {
         .environmentObject(voice)
         .environmentObject(watch)
         .onChange(of: scenePhase) { _, phase in
+            if phase == .active { recovery.mark(.foreground) }
             if phase == .background {
+                showReport = false
+                recovery.mark(.background)
                 returning = unlocked
                 RoutineRefresh.schedule()
                 lock()
@@ -122,7 +144,15 @@ struct RootView: View {
         }
     }
 
+    private func flush() {
+        do {
+            if context.hasChanges { try context.save() }
+            saveFailure = false
+        } catch { recovery.mark(.saveFailed); saveFailure = true }
+    }
+
     private func lock() {
+        flush()
         inbox.cancelVoice()
         voice.stop()
         #if !PERSONAL_BUILD
@@ -165,11 +195,15 @@ private struct NativeCompassTabView: View {
         .tint(Atlas.accent)
         .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in
             guard let saved = notice.object as? ModelContext, saved.container === db.container else { return }
-            if phase == .active && alerts.background { Task { await alerts.refresh() } }
+            Stability.shared.mark(.save)
+            if Stability.Service.automation.enabled && phase == .active && alerts.background { Task { await alerts.refresh() } }
         }
         .orbitSheet(isPresented:$alerts.openDashboard) {
             NavigationStack {
-                NativeAlerts().toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { alerts.openDashboard = false } } }
+                Group {
+                    if let route = alerts.destination, let entry = WorkspaceEntry.all.first(where:{ $0.id == route }) { entry.screen }
+                    else { NativeAlerts() }
+                }.toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { alerts.openDashboard = false } } }
             }
         }
         .environment(\.orbitSession,companion)
@@ -178,8 +212,8 @@ private struct NativeCompassTabView: View {
             if (0...4).contains(value) { tab = value; shortcut = -1; if value == 2 { companion.open() } }
         }
         .task(id:phase) {
-            guard phase == .active else { return }
-            while !Task.isCancelled {
+            guard phase == .active, Stability.Service.automation.enabled else { return }
+            while !Task.isCancelled && Stability.Service.automation.enabled {
                 await alerts.refresh()
                 RecoveryRotation.check(db.container)
                 WorkflowRecovery.shared.process(db,watch:wrist)

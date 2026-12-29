@@ -26,6 +26,7 @@ import UIKit
     static func schedule() {
         let scheduler = BGTaskScheduler.shared
         scheduler.cancel(taskRequestWithIdentifier: identifier)
+        guard Stability.Service.automation.enabled else { return }
         #if !PERSONAL_BUILD
         let workouts = WatchWorkoutSync.enabled
         #else
@@ -44,6 +45,7 @@ import UIKit
 
     static func perform() async {
         schedule()
+        guard Stability.Service.automation.enabled else { return }
         guard !Task.isCancelled, UIApplication.shared.applicationState == .background,
               UIApplication.shared.isProtectedDataAvailable else { return }
         guard let container = try? CompassRebuiltApp.store.get() else { return }
@@ -71,6 +73,6 @@ import UIKit
         if !Task.isCancelled && VitalAlerts.background { try? await VitalAlerts.check(container) }
         // Run independently of the pause-routines switch. Only explicitly
         // approved vault sync may use the backend during this refresh.
-        await CompassNativeVaultSync.shared.backgroundRefresh(container)
+        if Stability.Service.synchronization.enabled { await CompassNativeVaultSync.shared.backgroundRefresh(container) }
     }
 }

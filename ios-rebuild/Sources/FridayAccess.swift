@@ -91,7 +91,7 @@ struct FridayAccess:ViewModifier {
                 owner.flushOrbitDraft()
                 if !enabled { try? DeviceEnvelope.remove(DeviceEnvelope.file("FridayDraft")) }
             }
-            .onChange(of:page,initial:true) { _,name in owner.area = name }
+            .onChange(of:page,initial:true) { _,name in owner.area = name; Stability.shared.mark(.navigation,page:name) }
             .onChange(of:owner.openRequest) { _,_ in
                 if tab != 2 {
                     owner.origin = owner.context

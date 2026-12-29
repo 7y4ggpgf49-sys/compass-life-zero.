@@ -14,7 +14,7 @@ struct VaultForegroundRetry: ViewModifier {
         content
             .task(id: phase) {
                 guard phase == .active else { return }
-                while !Task.isCancelled {
+                while !Task.isCancelled && Stability.Service.synchronization.enabled {
                     do { try await Task.sleep(for: .seconds(30)) } catch { return }
                     guard phase == .active else { return }
                     CompassNativeVaultSync.shared.checkWhenDue(context: context, backend: backend)
@@ -22,7 +22,7 @@ struct VaultForegroundRetry: ViewModifier {
             }
             .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in
                 guard let saved = notice.object as? ModelContext, saved.container === context.container else { return }
-                guard onSave, phase == .active else { return }
+                guard Stability.Service.synchronization.enabled, onSave, phase == .active else { return }
                 let sync = CompassNativeVaultSync.shared
                 guard !sync.syncing, sync.autoMinutes > 0, sync.review == nil else { return }
                 debounce?.cancel()
@@ -45,7 +45,8 @@ struct VaultForegroundRetry: ViewModifier {
             }
     }
 
-    @MainActor private func update(_ active: Bool) {
+    @MainActor private func update(_ requested: Bool) {
+        let active = requested && Stability.Service.synchronization.enabled
         if !active { debounce?.cancel(); debounce = nil }
         CompassNativeVaultSync.shared.setForeground(active, context: context, backend: backend)
         if active { CompassNativeVaultSync.shared.checkWhenDue(context: context, backend: backend) }

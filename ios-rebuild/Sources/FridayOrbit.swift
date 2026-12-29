@@ -116,7 +116,7 @@ struct OrbitHost:ViewModifier {
         content.environment(\.orbitSession,owner).environment(\.fridayGravity,owner.gravity)
             .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { frame = $0 }
             .overlay(alignment:.topLeading) {
-                if !frame.isEmpty {
+                if !frame.isEmpty && Stability.Service.effects.enabled {
                     if modal == nil {
                         FridayLivingLayer(owner:owner,settings:settings,screen:frame)
                     } else if owner.modalHosts.last == modal && owner.awake && enabled && owner.hiddenUntil == nil {

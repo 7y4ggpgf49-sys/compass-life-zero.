@@ -2,6 +2,10 @@ import Foundation
 
 @main enum AlertPolicyTest {
     static func main() throws {
+        precondition(AlertKind.task.destination == 15 && AlertKind.overdue.destination == 15)
+        precondition(AlertKind.bill.destination == 37 && AlertKind.finance.destination == 21)
+        precondition(AlertKind.calendar.destination == 17 && AlertKind.focus.destination == 67)
+        precondition(AlertKind.reminder.destination == nil && AlertKind.test.destination == nil)
         var cal = Calendar(identifier:.gregorian)
         cal.timeZone = TimeZone(identifier:"America/New_York")!
         func at(_ day:Int,_ hour:Int) -> Date {
