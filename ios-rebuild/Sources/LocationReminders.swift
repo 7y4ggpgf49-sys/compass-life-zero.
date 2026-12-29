@@ -32,6 +32,15 @@ final class ReminderLocation: NSObject, ObservableObject, CLLocationManagerDeleg
         if !permitted { locating = false }
     }
 
+    func requestPrecision() async {
+        guard permitted,!precise else { return }
+        do {
+            try await manager.requestTemporaryFullAccuracyAuthorization(withPurposeKey:"ReminderRegion")
+            refresh()
+            message = precise ? "Precise location available." : "Enable Precise Location in iOS Settings for reliable region monitoring."
+        } catch { message = "Unable to obtain precise location. Review iOS Settings." }
+    }
+
     func authorize() { manager.requestWhenInUseAuthorization() }
 
     func useHere() {
@@ -105,11 +114,18 @@ struct LocationReminders: View {
             }.padding().compassCard()
             Section {
                 LabeledContent("Location", value: location.label)
+                if !CLLocationManager.isMonitoringAvailable(for:CLCircularRegion.self) || location.access == .restricted {
+                    Text("Check Screen Time restrictions and device management policies. Region monitoring may be unavailable.")
+                } else if location.access == .denied {
+                    Text("Check Settings → Privacy & Security → Location Services, then allow Compass access.")
+                }
+                if !location.message.isEmpty { Text(location.message).font(.caption) }
                 if location.access == .notDetermined {
                     Button("Allow location while using Compass") { location.authorize() }
                 }
                 if location.permitted && !location.precise {
                     Text("Turn on Precise Location for region monitoring.")
+                    Button("Request temporary precision") { Task { await location.requestPrecision() } }
                 }
                 if !CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) {
                     Text("Region monitoring is unavailable on this device.")

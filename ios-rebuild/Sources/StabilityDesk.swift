@@ -70,6 +70,12 @@ struct StabilityDesk:View {
     @State private var notificationStatus = ""
     @State private var sending = false
     @State private var selected = 15
+    @Environment(\.orbitSession) private var companion
+    @State private var rendering = false
+    @State private var large = false
+    @State private var failed = Set<String>()
+    @State private var report = ""
+    @State private var checking = false
     private let prefix = "compass.stability."
     private var export:String { (log.reports + log.runs).joined(separator:"\n\n") }
     var body:some View {
@@ -80,6 +86,16 @@ struct StabilityDesk:View {
                 }.id(revision)
                 Text("Two consecutive unclean foreground exits pause optional services. Force quitting can also leave a checkpoint. Unlock normally to access your records.").font(.caption)
             }
+            Section("System checks") {
+                Button("Quick • command routing and dialogue") { runChecks(["Friday"]) }.disabled(checking || job != nil)
+                Button("Full • local automated checks") { runChecks(["Friday","Catalog","Storage","Access"]) }.disabled(checking || job != nil)
+                if !failed.isEmpty { Button("Retest failed checks") { runChecks(failed) }.disabled(checking || job != nil) }
+                if checking { ProgressView("Running local checks") }
+                if !report.isEmpty { Text(report).font(.caption) }
+                NavigationLink("Live account checks") { LiveAccess() }
+                NavigationLink("Storage integrity") { StorageAudit() }
+                Text("Live providers, Apple permissions, Watch delivery and GPU performance require separate verification. Local checks send no requests.").font(.caption)
+            }
             Section("Isolated storage and endurance") {
                 Picker("Duration",selection:$duration) {
                     Text("Quick • 30 s").tag(30)
@@ -88,7 +104,12 @@ struct StabilityDesk:View {
                     Text("Intensive • 15 min").tag(900)
                     Text("Endurance • 30 min").tag(1800)
                 }.disabled(job != nil)
-                if job == nil {
+                Toggle("Larger dataset • 1,000 tasks",isOn:$large).disabled(job != nil)
+                if let companion, Stability.Service.effects.enabled {
+                    Toggle("Exercise Friday rendering",isOn:$rendering).disabled(job != nil)
+                    if rendering && job != nil { GravityPreview(owner:companion) }
+                }
+                if job == nil && !checking {
                     if log.point.remaining > 0 {
                         Button("Resume remaining \(log.point.remaining) s") { start(log.point.remaining,previous:log.point.completed) }
                     }
@@ -134,6 +155,52 @@ struct StabilityDesk:View {
         .onChange(of:phase) { _,v in if v != .active { job?.cancel() } }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in job?.cancel() }
     }
+    private func runChecks(_ subset:Set<String>) {
+        guard !checking,job == nil else { return }
+        checking = true
+        Task { @MainActor in
+            defer { checking = false }
+            var lines:[String] = []
+            func record(_ name:String,_ pass:Bool) {
+                if pass { failed.remove(name) } else { failed.insert(name) }
+                lines.append(name + (pass ? " • automated check passed" : " • failed"))
+            }
+            if subset.contains("Friday") {
+                let routes = FridayRegistry.entries.allSatisfy { FridayRegistry.resolve($0.summary) == .summary($0.area) }
+                let sample = "Plan tomorrow with Friday"
+                let first = FridayBubblePolicy.passage(sample,from:0,limit:10)
+                let rest = FridayBubblePolicy.passage(sample,from:first.next ?? 0,limit:100)
+                let name = MemoryRelevance.preference("Call me Sam")
+                record("Friday",routes && first.value+rest.value == sample && name?.title == ProfileInterview.name)
+            }
+            if subset.contains("Catalog") {
+                let missing = WorkspaceEntry.all.filter { WorkspaceKnowledge.guide($0.title)?.route != $0.id || WorkspacePaths.steps[$0.id] == nil || UIImage(systemName:$0.icon) == nil }
+                record("Catalog",missing.isEmpty)
+                if !missing.isEmpty { lines.append("Inspect workspace IDs "+missing.map { String($0.id) }.joined(separator:", ")) }
+            }
+            if subset.contains("Access") {
+                let settings = await UNUserNotificationCenter.current().notificationSettings()
+                lines.append("Notifications • authorization code \(settings.authorizationStatus.rawValue), sound code \(settings.soundSetting.rawValue). Delivery untested.")
+                record("Access",AlertKind.allCases.compactMap(\.destination).allSatisfy { id in WorkspaceEntry.all.contains { $0.id == id } })
+            }
+            if subset.contains("Storage") {
+                guard ProcessInfo.processInfo.thermalState.rawValue < 2,os_proc_available_memory() > 134217728 else {
+                    lines.append("Storage • blocked by thermal or memory pressure")
+                    report = lines.joined(separator:"\n")
+                    log.finish("\(Date()) • "+report)
+                    return
+                }
+                do {
+                    let latency = try await Task.detached(priority:.utility) { try StabilityProbe.roundTrip(count:100) }.value
+                    record("Storage",true)
+                    lines.append("Temporary database reopen • \(Int(latency)) ms")
+                } catch { record("Storage",false) }
+            }
+            report = lines.joined(separator:"\n")
+            log.finish("\(Date()) • "+report)
+        }
+    }
+
     private func check(_ id:Int?) {
         let items = WorkspaceEntry.all.filter { id == nil || $0.id == id }
         let missing = items.filter { WorkspaceKnowledge.guide($0.title)?.route != $0.id || WorkspacePaths.steps[$0.id] == nil || UIImage(systemName:$0.icon) == nil }
@@ -171,6 +238,7 @@ struct StabilityDesk:View {
     }
     private func start(_ seconds:Int,previous:Int) {
         guard job == nil else { return }
+        let countPerCycle = large ? 1000 : 32
         job = Task { @MainActor in
             let meter = FrameMeter()
             meter.start()
@@ -185,7 +253,7 @@ struct StabilityDesk:View {
                 if Task.isCancelled { result = "Stopped"; break }
                 guard process.thermalState.rawValue < 2, os_proc_available_memory() > 128*1048576 else { result = "Stopped for thermal or memory pressure"; break }
                 do {
-                    let latency = try await Task.detached(priority:.utility) { try StabilityProbe.roundTrip(count:32) }.value
+                    let latency = try await Task.detached(priority:.utility) { try StabilityProbe.roundTrip(count:countPerCycle) }.value
                     count += 1
                     if latency > 1000 { stalls += 1 }
                     let remaining = max(0,Int(ceil(end-process.systemUptime)))
@@ -205,7 +273,7 @@ struct StabilityDesk:View {
             }
             status = "\(result) • \(count) cycles • \(errors) errors"
             log.finish("\(Date()) • \(status) • \(metrics)")
-            if result == "Finished" { log.checkpoint(0,0) }
+            if result == "Finished" || result == "Cancelled" || result == "Stopped" { log.checkpoint(0,0) }
         }
     }
 }

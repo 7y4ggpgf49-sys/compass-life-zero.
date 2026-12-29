@@ -4,6 +4,9 @@ import SwiftData
 struct WorkspaceEntry: Identifiable {
     let id: Int
     let title, icon, group, terms: String
+    @MainActor var symbol:String {
+        UIImage(systemName:icon) == nil ? "square.grid.2x2" : icon
+    }
     static func requested(_ phrase:String) -> Self? {
         let text = SpokenAction.normalized(phrase).lowercased()
         guard let prefix = ["open ", "go to ", "take me to ", "show my ", "navigate to ", "launch ", "switch to ", "bring up "].first(where:{ text.hasPrefix($0) }) else { return nil }
@@ -223,7 +226,7 @@ struct WorkspaceGrid: View {
             if compact || type.isAccessibilitySize {
                 VStack(alignment:.leading,spacing:8) {
                     HStack {
-                        Image(systemName:item.icon)
+                        Image(systemName:item.symbol)
                         if !type.isAccessibilitySize { Text(item.title) }
                         Spacer(minLength:4)
                         if pinned { Image(systemName:"pin.fill") }
@@ -233,7 +236,7 @@ struct WorkspaceGrid: View {
                 }.multilineTextAlignment(.leading).foregroundStyle(Atlas.accent)
                     .padding().compassCard(14).fridayLens()
             } else {
-                WorkspaceCard(title:item.title,icon:item.icon,index:item.id,pinned:pinned)
+                WorkspaceCard(title:item.title,icon:item.symbol,index:item.id,pinned:pinned)
             }
         }.buttonStyle(.plain)
         .accessibilityLabel(item.title)

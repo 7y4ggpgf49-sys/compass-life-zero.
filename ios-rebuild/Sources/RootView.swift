@@ -49,6 +49,7 @@ struct RootView: View {
             }
         }
         .task {
+            if scenePhase == .active { recovery.mark(.foreground) }
             if inbox.wantsVoice { beginVoiceUnlock() }
             else if RememberedDevice.active && !unlocked { await authenticate() }
         }
@@ -207,6 +208,7 @@ private struct NativeCompassTabView: View {
             }
         }
         .environment(\.orbitSession,companion)
+        .transaction { if !Stability.Service.effects.enabled { $0.disablesAnimations = true } }
         .animation(reduce || !motion ? nil : .easeOut(duration:0.22),value:tab)
         .onChange(of:shortcut,initial:true) { _, value in
             if (0...4).contains(value) { tab = value; shortcut = -1; if value == 2 { companion.open() } }
@@ -214,6 +216,7 @@ private struct NativeCompassTabView: View {
         .task(id:phase) {
             guard phase == .active, Stability.Service.automation.enabled else { return }
             while !Task.isCancelled && Stability.Service.automation.enabled {
+                Stability.shared.mark(.automation)
                 await alerts.refresh()
                 RecoveryRotation.check(db.container)
                 WorkflowRecovery.shared.process(db,watch:wrist)

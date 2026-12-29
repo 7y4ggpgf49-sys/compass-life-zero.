@@ -59,7 +59,7 @@ struct AssistantScreen: View {
     @State private var configured = false
     @AppStorage("friday.chooseModel") private var automaticModel = false
     @AppStorage("friday.device.ai") private var deviceAI = false
-    @AppStorage("friday.recover.chat") private var recoverChat = false
+    @AppStorage("friday.recover.chat") private var recoverChat = true
     @AppStorage("friday.listen.open") private var autoListen = false
     @AppStorage("singularity.sleep") private var fridaySleeping = false
     @AppStorage("singularity.focus") private var fridayFocus = false
@@ -969,7 +969,7 @@ struct AssistantScreen: View {
         let preview = ChatLine(local: true, role: "assistant", text: "")
         let passage = orbital ? "" : recall
         let notesEnabled = !orbital && includeMemory
-        let privateContext = notesEnabled || !passage.isEmpty
+        let privateContext = notesEnabled || !passage.isEmpty || workspaceNote != nil
         if !orbital { includeMemory = false; recall = "" }
         defer { lines.removeAll { $0.id == preview.id } }
         do {
@@ -1437,6 +1437,8 @@ struct NativeFinanceScreen: View {
     var body: some View {
         CompassList("NativeFinanceScreen",["On this device", "Connected accounts", "Recent transactions", "Credit history"]) {
             Section("On this device") {
+                NavigationLink("Assets, debts and savings goals") { BalanceDesk() }
+                NavigationLink("Interactive cash flow") { CashFlowHistory() }
                 NavigationLink("Timers and bill alerts") { NativeAlerts() }
                 NavigationLink("Cash outlook and savings room") { CashOutlook() }
                 NavigationLink("Monthly budget") { MonthlyBudget() }

@@ -163,6 +163,39 @@
    "Proposed new time"
   ]
  },
+ "BalanceDesk": {
+  "title": "Balances and savings",
+  "route": null,
+  "controls": [
+   "Tracked net worth",
+   "Cash flow and spending",
+   "New record • USD",
+   "Record",
+   "Account or goal name",
+   "Category",
+   "Save ",
+   "Done",
+   "Record change"
+  ],
+  "fields": [
+   "Record",
+   "Account or goal name",
+   "Category"
+  ]
+ },
+ "CashFlowHistory": {
+  "title": "Cash flow",
+  "route": null,
+  "controls": [
+   "Period",
+   "Period containing",
+   "Clear selection • "
+  ],
+  "fields": [
+   "Period",
+   "Period containing"
+  ]
+ },
  "BankDesk": {
   "title": "Bank reconciliation",
   "route": null,
@@ -1413,10 +1446,13 @@
   "title": "Command guide",
   "route": 66,
   "controls": [
+   "Show",
    "Draft with Friday",
    "Copy command"
   ],
-  "fields": []
+  "fields": [
+   "Show"
+  ]
  },
  "FridayReplyDesk": {
   "title": "Replies",
@@ -1517,8 +1553,12 @@
  "MemoryMap": {
   "title": "Memory Map",
   "route": null,
-  "controls": [],
-  "fields": []
+  "controls": [
+   "Explore a memory"
+  ],
+  "fields": [
+   "Explore a memory"
+  ]
  },
  "MemoryReview": {
   "title": "Memory review",
@@ -1797,9 +1837,12 @@
   "controls": [
    "Local transaction import",
    "Choose CSV",
+   "Undo last import",
+   "Undo import",
    "Review before saving",
    "Cancel",
-   "Inspect transactions"
+   "Inspect transactions",
+   "Exclude from import"
   ],
   "fields": [
    "Inspect transactions"
@@ -2040,6 +2083,7 @@
   "route": null,
   "controls": [
    "Allow location while using Compass",
+   "Request temporary precision",
    "Allow notifications",
    "Open iPhone settings",
    "Alert",
@@ -2049,8 +2093,7 @@
    "Latitude, e.g. 37.78",
    "Longitude, e.g. -122.41",
    "Repeat on each crossing",
-   "Review reminder",
-   "Refresh pending reminders"
+   "Review reminder"
   ],
   "fields": [
    "Reminder visible in notifications",
@@ -2510,6 +2553,8 @@
   "route": 21,
   "controls": [
    "On this device",
+   "Assets, debts and savings goals",
+   "Interactive cash flow",
    "Timers and bill alerts",
    "Cash outlook and savings room",
    "Monthly budget",
@@ -2518,9 +2563,7 @@
    "Bills and subscriptions",
    "Reconcile CSV",
    "Manual transactions",
-   "Connected accounts",
-   "Authorize and reconcile a bank",
-   "Recent transactions"
+   "Connected accounts"
   ],
   "fields": []
  },
@@ -2588,7 +2631,9 @@
    "Search related ideas",
    "Manage AI memory access",
    "Review duplicates and conflicts",
-   "Edit"
+   "Edit",
+   "Delete",
+   "Delete memory"
   ],
   "fields": []
  },
@@ -3568,16 +3613,16 @@
   "controls": [
    "Recovery • applies on next launch",
    "Pause ",
+   "System checks",
+   "Quick • command routing and dialogue",
+   "Full • local automated checks",
+   "Retest failed checks",
+   "Live account checks",
+   "Storage integrity",
    "Isolated storage and endurance",
    "Duration",
-   "Run storage test",
-   "Workspace inventory",
-   "Workspace",
-   "Check selected route",
-   "Check all registered routes",
-   "Local test alerts",
-   "Schedule test alerts",
-   "Remove test alerts"
+   "Larger dataset • 1,000 tasks",
+   "Exercise Friday rendering"
   ],
   "fields": [
    "Duration",
@@ -4003,19 +4048,20 @@
   "controls": [
    "Daily summary",
    "Review date",
+   "Weight • pounds",
+   "Weight in lb",
+   "Record weight for review date",
    "Privacy • this device",
    "Delete imported totals",
    "Recovery check-in • now",
    "How did you feel?",
    "Save self-ratings",
    "History ending on review date",
-   "Measure",
-   "Days",
-   "Personal weekly goal • through today",
-   "Use a maximum instead of a minimum"
+   "Measure"
   ],
   "fields": [
    "Review date",
+   "Weight in lb",
    "How did you feel?",
    "Measure",
    "Days",

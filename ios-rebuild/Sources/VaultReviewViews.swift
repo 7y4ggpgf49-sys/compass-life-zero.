@@ -33,6 +33,8 @@ struct VaultForegroundRetry: ViewModifier {
                         syncing:sync.syncing,queued:sync.queued,conflict:sync.review != nil,previous:previous,now:.now),
                           UIApplication.shared.isProtectedDataAvailable else { return }
                     previous = Date()
+                    guard Stability.Service.synchronization.enabled else { return }
+                    Stability.shared.mark(.sync)
                     sync.start(context:context,backend:backend)
                 }
             }

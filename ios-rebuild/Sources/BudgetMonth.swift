@@ -29,3 +29,40 @@ struct BudgetMonth: Identifiable {
         return NSDecimalNumber(decimal: number * 100).intValue
     }
 }
+
+struct BalancePoint:Codable,Identifiable {
+    let id:UUID
+    let account:UUID
+    let name:String
+    let kind:String
+    let category:String
+    let cents:Int
+    let basis:Int
+    let rate:Double
+    let payment:Int
+    let due:Date
+    let date:Date
+
+    var months:Int? {
+        guard cents >= 0,basis >= 0,payment > 0,rate.isFinite,(0...100).contains(rate) else { return nil }
+        if kind == "Savings" { return Int(ceil(max(0,Double(basis)-Double(cents))/Double(payment))) }
+        guard kind == "Debt" else { return nil }
+        var left = Double(cents)
+        for month in 0...1200 {
+            if left <= 0 { return month }
+            let interest = (left*rate/1200).rounded()
+            if interest >= Double(payment) { return nil }
+            left += interest-Double(payment)
+        }
+        return nil
+    }
+    static func latest(_ points:[Self]) -> [Self] {
+        var seen = Set<UUID>()
+        return points.sorted { $0.date > $1.date }.filter { seen.insert($0.account).inserted }
+    }
+    static func net(_ points:[Self]) -> Decimal {
+        latest(points).reduce(Decimal.zero) { result,p in
+            result + (p.kind == "Debt" ? -Decimal(p.cents) : p.kind == "Asset" ? Decimal(p.cents) : 0)
+        }
+    }
+}

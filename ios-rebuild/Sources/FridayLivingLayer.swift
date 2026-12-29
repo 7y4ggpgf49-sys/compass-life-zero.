@@ -57,6 +57,12 @@ struct FridayLivingLayer:View {
             nextReview = Date().addingTimeInterval(3)
             if !owner.busy && !owner.expanded && !owner.approach { owner.react(.celebrating,seconds:1.6) }
         }
+        .onChange(of:voice.speaking) { _,active in
+            Stability.shared.mark(.friday,mood:active ? .speaking : (voice.listening ? .listening : .idle))
+        }
+        .onChange(of:voice.listening) { _,active in
+            Stability.shared.mark(.friday,mood:active ? .listening : (voice.speaking ? .speaking : .idle))
+        }
         .onChange(of:visible) { _,value in if value { owner.awake = true } else { stopInitiative() } }
         .onChange(of:owner.area) { _,_ in nextReview = Date().addingTimeInterval(3) }
         .onChange(of:settings || owner.menu || !enabled) { _,blocked in
@@ -95,7 +101,7 @@ struct FridayLivingLayer:View {
                 if let until = owner.hiddenUntil,until <= Date() { owner.hiddenUntil = nil }
                 if Date() >= owner.eventUntil && owner.event != .idle { owner.event = .idle }
                 if proactive != nil && FridayPersonality.isQuiet { stopInitiative() }
-                if owner.greetingRequested && available && owner.text.isEmpty && enabled && greeting && FridayPersonality.allowsInitiative {
+                if owner.greetingRequested && available && owner.text.isEmpty {
                     owner.greetingRequested = false
                     promptIfAppropriate(startup:true)
                 } else { promptIfAppropriate() }

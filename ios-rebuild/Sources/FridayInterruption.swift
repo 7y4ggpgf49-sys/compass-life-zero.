@@ -26,7 +26,7 @@ import Speech
         }
         installed = true
         try engine.start()
-        task = recognizer.recognitionTask(with:request) { [weak self] result,_ in
+        task = recognizer.recognitionTask(with:request) { @Sendable [weak self] result,_ in
             guard let phrase = result?.bestTranscription.formattedString,
                   FridayDialogue.interruption(phrase,output:output) else { return }
             Task { @MainActor in

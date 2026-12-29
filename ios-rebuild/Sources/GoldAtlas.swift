@@ -95,9 +95,17 @@ struct MemoryMap: View {
     }
 
     var body: some View {
-        let nodes = Array(items.prefix(points.count))
+        let chosen = items.first { $0.id == selected }
+        let recent = Array(items.prefix(points.count))
+        let nodes = chosen.map { item in
+            recent.contains(where:{ $0.id == item.id }) ? recent : [item]+Array(recent.prefix(points.count-1))
+        } ?? recent
         let active = nodes.firstIndex { $0.id == selected } ?? 0
         VStack(alignment: .leading, spacing: 8) {
+            Picker("Explore a memory",selection:$selected) {
+                Text("Recent memories").tag(nil as UUID?)
+                ForEach(items) { item in Text(item.title).tag(Optional(item.id)) }
+            }
             Text("RECENT MEMORIES").font(.caption2.weight(.semibold)).tracking(2).foregroundStyle(amber)
             GeometryReader { geo in
                 let locations = points.map { CGPoint(x: $0.x * geo.size.width, y: $0.y * geo.size.height) }
@@ -135,6 +143,15 @@ struct MemoryMap: View {
                     Label(nodes[active].title, systemImage: "pencil").font(.headline).foregroundStyle(amber)
                 }.buttonStyle(.plain)
                 Text(nodes[active].content).lineLimit(type.isAccessibilitySize ? nil : 3)
+                let words = keywords(nodes[active])
+                let related = items.filter { $0.id != nodes[active].id && !keywords($0).isDisjoint(with:words) }
+                if !related.isEmpty {
+                    DisclosureGroup("Related memories • \(related.count)") {
+                        ForEach(related.prefix(20)) { match in
+                            Button(match.title) { selected = match.id }.buttonStyle(.borderless)
+                        }
+                    }
+                }
                 Text("Select a star to read it. Lines connect shared words.").font(.caption).foregroundStyle(.secondary)
             }
         }.padding(.vertical, 6)

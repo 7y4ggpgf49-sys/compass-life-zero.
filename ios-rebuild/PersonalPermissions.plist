@@ -12,7 +12,12 @@
 	<string>Compass captures a still photo only when you open the camera for editing.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Authenticate before opening Compass.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+    <dict>
+        <key>ReminderRegion</key>
+        <string>Compass needs a precise position to configure the arrival or departure reminder you requested.</string>
+    </dict>
+    <key>NSLocationWhenInUseUsageDescription</key>
 	<string>Compass uses your location to set arrival and departure reminders you choose.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Compass uses the microphone when you start voice input.</string>

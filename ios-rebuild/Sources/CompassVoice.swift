@@ -84,7 +84,16 @@ final class CompassVoice: NSObject, ObservableObject {
         super.init()
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(interrupted), name: AVAudioSession.interruptionNotification, object: audio)
+        center.addObserver(self,selector:#selector(mediaReset),name:AVAudioSession.mediaServicesWereResetNotification,object:nil)
         center.addObserver(self, selector: #selector(routeChanged), name: AVAudioSession.routeChangeNotification, object: audio)
+    }
+
+    @objc nonisolated private func mediaReset(_ notification:Notification) {
+        Task { @MainActor in
+            let resume = self.listening
+            self.stop("Audio services restarted. Tap the microphone to reconnect.")
+            if resume { self.recoveryID = self.generation; self.resumeAllowed = true }
+        }
     }
 
     @objc nonisolated private func interrupted(_ note: Notification) {
@@ -137,6 +146,7 @@ final class CompassVoice: NSObject, ObservableObject {
         rendering?.stopSpeaking(at:.immediate)
         rendering = nil
         speaking = false
+        levels = Array(repeating:0,count:24)
         let error: Error = reason.map { failure($0) as Error } ?? CancellationError()
         finish(.failure(error))
     }
@@ -253,7 +263,7 @@ final class CompassVoice: NSObject, ObservableObject {
         let pitch = (prefs.object(forKey: "compass.friday.pitch") as? NSNumber)?.floatValue ?? 0.94
         let speed = (prefs.object(forKey: "compass.friday.speed") as? NSNumber)?.floatValue ?? 1
         let cleaned = text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
-        let expression = (prefs.object(forKey:"friday.expression") as? NSNumber)?.floatValue ?? 0.5
+        let expression = min(1,max(0,(prefs.object(forKey:"friday.expression") as? NSNumber)?.floatValue ?? 0.5))
         let tokenizer = NLTokenizer(unit:.sentence)
         tokenizer.string = cleaned
         var sentences: [String] = []
@@ -282,6 +292,8 @@ final class CompassVoice: NSObject, ObservableObject {
             if useMeter && text.count < 600 {
                 if try await metered(utterance,id:id) { continue }
             }
+            guard id == generation,!Task.isCancelled else { throw CancellationError() }
+            if wasInterruptedByUser { break }
             useMeter = false
             levels = Array(repeating:0,count:24)
             synthesizer.speak(utterance)

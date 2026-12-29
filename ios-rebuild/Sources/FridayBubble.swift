@@ -104,8 +104,8 @@ struct FridayBubble:View {
                     .distortionEffect(ShaderLibrary.default.fridayArc(.float2(w,h),.float2(x,y),.float(energy)),
                                       maxSampleOffset:CGSize(width:0,height:16),isEnabled:active)
                     .distortionEffect(ShaderLibrary.default.fridayLens(.float2(x,y),.float(field),
-                                      .float(gain*(0.095+0.025*energy)),.float(energy),.float(energy*2)),
-                                      maxSampleOffset:CGSize(width:10,height:10),isEnabled:active)
+                                      .float(gain*(0.21+0.05*energy)),.float(energy),.float(energy*2)),
+                                      maxSampleOffset:CGSize(width:18,height:18),isEnabled:active)
             }
             .modifier(BubbleLens(progress:animate ? max(progress,sweep) : 0,offset:displacement,size:textSize,
                                  diameter:diameter,gravity:gravity,

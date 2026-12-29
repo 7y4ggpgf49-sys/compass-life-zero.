@@ -74,10 +74,10 @@ struct DailyBook: View {
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
             }.id("New entry • stored on this device")
             Section("History") {
-                ForEach(rows.filter { $0.category != "Chat archive" && (search.isEmpty || ($0.category+" "+$0.note).localizedCaseInsensitiveContains(search)) }) { row in
+                ForEach(rows.filter { $0.category != "Chat archive" && $0.category != "Balance history" && (search.isEmpty || ($0.category+" "+$0.note).localizedCaseInsensitiveContains(search)) }) { row in
                     VStack(alignment: .leading) {
                         Text(row.created.formatted()).font(.caption).foregroundStyle(.secondary)
-                        LabeledContent(row.category, value: ["Income","Expense","Inventory","Net worth","Category limit"].contains(row.category) ? dollars(row.amount) : row.amount == 0 ? "" : String(row.amount))
+                        LabeledContent(row.category, value: ["Income","Expense","Inventory","Net worth","Category limit"].contains(row.category) ? dollars(row.amount) : row.amount == 0 ? "" : row.category == "Weight (lb)" ? (Double(row.amount)/10).formatted() : String(row.amount))
                         if !row.note.isEmpty { Text(row.note).textSelection(.enabled) }
                     }.swipeActions { Button("Delete",role: .destructive) {
                         db.delete(row)

@@ -79,3 +79,10 @@ struct LedgerEntry: Hashable {
         return result + [field]
     }
 }
+
+extension LedgerEntry {
+    var matchKey:LedgerEntry {
+        let normalized = description.lowercased().split(whereSeparator:{ $0.isWhitespace }).joined(separator:" ")
+        return LedgerEntry(day:day,description:normalized,cents:cents)
+    }
+}

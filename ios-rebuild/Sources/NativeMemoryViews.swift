@@ -5,6 +5,7 @@ import UIKit
 struct NativeMemoryScreen: View {
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var memories: [CompassMemory]
     @Environment(\.modelContext) private var modelContext
+    @State private var removing:UUID?
     @State private var showingAdd = false
 
     @State private var search = ""
@@ -46,12 +47,22 @@ struct NativeMemoryScreen: View {
                 .swipeActions(edge: .leading) {
                     Button("Edit") { editing = memory }.tint(.blue)
                 }
+                .swipeActions(edge:.trailing,allowsFullSwipe:false) {
+                    Button("Delete",role:.destructive) { removing = memory.id }
+                }
             }
-            .onDelete { offsets in
-                let snapshot = results
-                for index in offsets { modelContext.delete(snapshot[index]) }
-                do { try modelContext.save(); message = "" }
-                catch { modelContext.rollback(); message = error.localizedDescription }
+        }
+        .confirmationDialog("Delete this memory and revoke Friday’s access?",isPresented:Binding(get:{ removing != nil },set:{ if !$0 { removing = nil } }),titleVisibility:.visible,presenting:removing) { id in
+            Button("Delete memory",role:.destructive) {
+                do {
+                    let transaction = ModelContext(modelContext.container)
+                    let rows = try transaction.fetch(FetchDescriptor<CompassMemory>(predicate:#Predicate { $0.id == id }))
+                    guard rows.count == 1,let row = rows.first else { message = "The memory changed. Refresh before deleting."; return }
+                    try VaultDisk.invalidateGrants([id])
+                    transaction.delete(row)
+                    try transaction.save()
+                    message = ""
+                } catch { message = error.localizedDescription }
             }
         }
         .scrollContentBackground(.hidden)

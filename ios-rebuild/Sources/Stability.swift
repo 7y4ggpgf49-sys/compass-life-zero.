@@ -41,6 +41,7 @@ struct StabilityPoint:Codable {
     @Published private(set) var reports:[String] = []
     @Published private(set) var runs:[String] = []
     private var started = false
+    private var stableTimer:Task<Void,Never>?
     func begin() {
         guard !started else { return }
         started = true
@@ -63,7 +64,10 @@ struct StabilityPoint:Codable {
     }
     func mark(_ event:StabilityEvent,page:String? = nil,mood:SingularityMood? = nil) {
         guard started else { return }
-        if let page { point.page = page }
+        if let page {
+            let safe = ["Home","Launch","More","Assistant","Settings","Planner"].contains(page) || WorkspaceKnowledge.guide(page) != nil
+            point.page = safe ? page : "Nested screen"
+        }
         if let mood { point.friday = String(describing:mood) }
         point.time = Date()
         point.event = event
@@ -72,9 +76,16 @@ struct StabilityPoint:Codable {
         point.trail = Array((point.trail + [event.rawValue]).suffix(18))
         switch event {
         case .background,.exit:
+            stableTimer?.cancel()
             point.active = false
             defaults.set(0,forKey:"stability.streak")
-        case .foreground: point.active = true
+        case .foreground:
+            point.active = true
+            stableTimer?.cancel()
+            stableTimer = Task { @MainActor in
+                do { try await Task.sleep(for:.seconds(90)) } catch { return }
+                if self.point.active { self.defaults.set(0,forKey:"stability.streak") }
+            }
         default: break
         }
         if let data = try? JSONEncoder().encode(point) { defaults.set(data,forKey:key) }
