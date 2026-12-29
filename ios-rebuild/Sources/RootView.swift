@@ -160,7 +160,8 @@ private struct NativeCompassTabView: View {
         .modifier(FridayAccess(tab:tab))
         .environmentObject(companion)
         .tint(Atlas.gold)
-        .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in
+            guard let saved = notice.object as? ModelContext, saved.container === db.container else { return }
             if phase == .active && alerts.background { Task { await alerts.refresh() } }
         }
         .sheet(isPresented:$alerts.openDashboard) {

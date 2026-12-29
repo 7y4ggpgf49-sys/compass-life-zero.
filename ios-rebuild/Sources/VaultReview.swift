@@ -143,8 +143,9 @@ struct VaultDisk {
     }
 
     // Recovery copies remain accessible offline if the owner token expires.
-    static func recovery() throws -> VaultDisk {
-        guard let encoded = CompassKeychain.readRecoveryKey(),
+    static func recovery(temporaryKey:String = "") throws -> VaultDisk {
+        let supplied = temporaryKey.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard let encoded = supplied.isEmpty ? CompassKeychain.readRecoveryKey() : supplied,
               let data = Data(base64Encoded: encoded), data.count == 32 else {
             throw VaultProblem("Import your recovery key to open conflict copies.")
         }
@@ -171,7 +172,10 @@ struct VaultDisk {
         }
         let url = try directory().appendingPathComponent(name)
         try sealed.write(to: url, options: [.atomic, .completeFileProtection])
-        guard try Data(contentsOf: url) == sealed else { throw VaultProblem("Checkpoint verification failed.") }
+        let persisted = try Data(contentsOf:url)
+        guard persisted == sealed,
+              try AES.GCM.open(AES.GCM.SealedBox(combined:persisted),using:key,authenticating:aad) == data
+        else { throw VaultProblem("Checkpoint verification failed.") }
     }
 
     func read<T: Decodable>(_ type: T.Type, name: String) throws -> T {

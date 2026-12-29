@@ -19,7 +19,7 @@ struct RecoveryExtras: Codable {
     struct Habit: Codable {
         let id: UUID
         let title: String
-        let area: String?
+        var area: String?
         let days: [String]
         let target: Int
     }
@@ -37,7 +37,7 @@ struct RecoveryExtras: Codable {
         let steps: [String]
         let next: Date
         let interval: Int
-        let paused: Bool
+        var paused: Bool
         let manualOnly: Bool?
         let history: [Date]
         let requiredTaskID: UUID?

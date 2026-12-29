@@ -114,6 +114,7 @@ private struct Mission: Identifiable, Decodable {
         let sources: [CompassSource]?
     }
     let id, input, status, due: String
+    let kind: String?
     let runs: [Run]
 }
 private struct QueueResponse: Decodable { let jobs: [Mission]; let enabled: Bool }
@@ -138,8 +139,12 @@ struct AgentDesk: View {
                     Text("Search").tag("search")
                     Text("News").tag("news")
                     Text("Public page").tag("browser")
+                    Text("Explore related pages").tag("explore")
                 }
-                if kind == "browser" {
+                if kind == "browser" || kind == "explore" {
+                    if kind == "explore" {
+                        Text("Each run reads the seed page and up to two linked pages on the same site. It saves excerpts and citations. Each page counts toward the daily limit.").font(.caption)
+                    }
                     TextField("Public HTTPS address", text: $topic)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     Text("Only approved English Wikipedia, MDN or Python documentation pages. No login or query strings. Server browser support required. Page scripts are disabled.").font(.caption)
@@ -158,6 +163,7 @@ struct AgentDesk: View {
             }
             ForEach(jobs) { job in
                 Section(job.input) {
+                    if job.kind == "explore" { Text("Includes up to two same-site links").font(.caption) }
                     Text(job.status.capitalized + " · " + job.due).font(.caption)
                     ForEach(job.runs.reversed(),id: \.at) { run in
                         Text(run.at).font(.caption)
@@ -178,7 +184,7 @@ struct AgentDesk: View {
         .onChange(of: kind) { _,_ in request = UUID() }
         .onChange(of: interval) { _,_ in request = UUID() }
         .confirmationDialog("Schedule \(kind) for \(topic) \(interval) starting \(due.formatted())?",isPresented: $confirm,titleVisibility: .visible) {
-            Button("Schedule public research") { Task { await load("schedule") } }
+            Button(kind == "explore" ? "Approve page and up to two same-site links per run" : "Schedule public research") { Task { await load("schedule") } }
         }
     }
     private func load(_ action: String = "") async {
@@ -188,7 +194,9 @@ struct AgentDesk: View {
         status = ""
         do {
             if action == "schedule" {
-                let _: Mission = try await api.post("/agents/schedule",body: ["confirm":"SCHEDULE PUBLIC AGENT","kind":kind,"input":topic,"repeat":interval,"due":due.ISO8601Format(),"requestId":request.uuidString])
+                var payload: [String:Any] = ["confirm":"SCHEDULE PUBLIC AGENT","kind":kind,"input":topic,"repeat":interval,"due":due.ISO8601Format(),"requestId":request.uuidString]
+                if kind == "explore" { payload["scope"] = "FOLLOW TWO SAME SITE LINKS" }
+                let _: Mission = try await api.post("/agents/schedule",body:payload)
                 status = "Scheduled. "
                 topic = ""
             }

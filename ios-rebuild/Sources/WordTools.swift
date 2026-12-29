@@ -199,6 +199,14 @@ struct WordParagraphSettings: View {
             Text("Rose").tag("FFE5E5")
         }
         Stepper("Heading level • \(draft.heading == 0 ? "Body" : String(draft.heading))",value:$draft.heading,in:0...9)
+        DisclosureGroup("Page flow and indents") {
+            Toggle("Keep paragraph on one page",isOn:$draft.keepLines)
+            Toggle("Avoid single lines across pages",isOn:Binding(get:{draft.widowControl ?? true},set:{ draft.widowControl = $0 }))
+            Stepper("Space before • \((draft.before ?? 0)/20) pt",value:Binding(get:{(draft.before ?? 0)/20},set:{ draft.before = 20*$0 }),in:0...1584)
+            Stepper("Right indent • \((draft.rightIndent ?? 0)/20) pt",value:Binding(get:{ (draft.rightIndent ?? 0)/20 },set:{ draft.rightIndent = 20*$0 }),in:0...144,step:6)
+            Stepper("First line • \((draft.firstLine ?? 0)/20) pt",value:Binding(get:{ (draft.firstLine ?? 0)/20 },set:{ draft.firstLine = 20*$0 }),in:-144...144,step:6)
+            Text("Negative first-line values create a hanging indent. Increase the left indent for space.").font(.caption)
+        }
         Toggle("Keep with next paragraph",isOn:$draft.keepNext)
         Toggle("Start on new page",isOn:$draft.pageBreakBefore)
         Stepper("Indent • \(Double(draft.indent ?? 0)/1440,specifier:"%.2f") in",value:Binding(get:{draft.indent ?? 0},set:{draft.indent = $0}),in:0...2880,step:180)

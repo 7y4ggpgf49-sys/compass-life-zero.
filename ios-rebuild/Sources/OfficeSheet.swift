@@ -1,6 +1,6 @@
 import Foundation
 
-struct OfficeSheet {
+struct OfficeSheet: Equatable {
     static let maximumSheets = 8
     var name = "Compass"
     static func validName(_ value: String) -> Bool {
@@ -341,7 +341,55 @@ struct OfficeSheet {
             throw OfficeIssue.formula
         }
 
+        private mutating func multiFilter(_ name:String,_ depth:Int) throws -> Double {
+            var target:Grid?
+            if name != "COUNTIFS" {
+                target = try grid()
+                guard take(",") else { throw OfficeIssue.formula }
+            }
+            var conditions = [(Grid,String,Double)]()
+            repeat {
+                let region = try grid()
+                if let size = target ?? conditions.first?.0 {
+                    guard region.rows == size.rows, region.cols == size.cols else { throw OfficeIssue.formula }
+                }
+                guard take(","), conditions.count < 8 else { throw OfficeIssue.formula }
+                if take("\"") {
+                    let op = comparison()
+                    let sign = take("-") ? -1.0 : 1.0
+                    guard let value = Double(token()), value.isFinite, take("\"") else { throw OfficeIssue.formula }
+                    conditions.append((region,op,value*sign))
+                } else {
+                    conditions.append((region,"=",try expression(depth)))
+                }
+            } while take(",")
+            guard take(")"), let size = conditions.first?.0 else { throw OfficeIssue.formula }
+            var sum = 0.0, count = 0.0
+            for row in 0..<size.rows {
+                columns: for col in 0..<size.cols {
+                    for (region,op,threshold) in conditions {
+                        let index = region.position(row,col)
+                        let sheet = calc.book[region.tab]
+                        guard !sheet.literal.contains(index), !sheet.cells[index].isEmpty,
+                              Double(sheet.cells[index]) != nil || sheet.cells[index].hasPrefix("="),
+                              Self.matches(try calc.cell(index,path,region.tab),op,threshold) else { continue columns }
+                    }
+                    if let target {
+                        let cell = target.position(row,col)
+                        let sheet = calc.book[target.tab]
+                        guard !sheet.literal.contains(cell), !sheet.cells[cell].isEmpty,
+                              Double(sheet.cells[cell]) != nil || sheet.cells[cell].hasPrefix("=") else { continue }
+                        sum += try calc.cell(cell,path,target.tab)
+                    }
+                    count += 1
+                }
+            }
+            if name == "COUNTIFS" { return count }
+            return name == "SUMIFS" ? sum : sum/count
+        }
+
         mutating func function(_ name:String,_ depth:Int) throws -> Double {
+            if ["SUMIFS","COUNTIFS","AVERAGEIFS"].contains(name) { return try multiFilter(name,depth) }
             if ["VLOOKUP","INDEX","MATCH","SUMPRODUCT"].contains(name) { return try lookup(name,depth) }
             if ["IF","COUNTIF","SUMIF","AVERAGEIF"].contains(name) { return try conditional(name,depth) }
             let aggregate = ["SUM","COUNT","MIN","MAX","PRODUCT","AVERAGE","MEDIAN","SUMSQ","STDEV","VAR","STDEVP","VARP"].contains(name)

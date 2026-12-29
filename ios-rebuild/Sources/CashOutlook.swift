@@ -1,0 +1,84 @@
+import SwiftUI
+import SwiftData
+
+struct CashOutlook:View {
+    @Query(filter:#Predicate<DailyRecord> { $0.category == "Expense" || $0.category == "Income" || $0.category == "Savings target" }) private var records:[DailyRecord]
+    @Query private var bills:[CompassBill]
+    @AppStorage("cash.outlook.days") private var days = 90
+    @AppStorage("cash.outlook.cut") private var cut = 0
+    @State private var reserve = ""
+    @Environment(\.calendar) private var cal
+    private func money(_ cents:Decimal) -> String { (cents/100).formatted(.currency(code:"USD")) }
+    private func samples(_ now:Date) -> [CashProjection.Sample] {
+        let paid = Set(bills.filter(\.paid).map { $0.title+" · "+$0.category })
+        return (1...3).compactMap { index in
+            guard let day = cal.date(byAdding:.month,value:-index,to:now),
+                  let month = cal.dateInterval(of:.month,for:day) else { return nil }
+            var result = CashProjection.Sample()
+            for log in records where log.created >= month.start && log.created < month.end {
+                if log.category == "Income" { result.income += Decimal(log.amount) }
+                if log.category == "Expense" && !paid.contains(log.note) { result.spending += Decimal(log.amount) }
+            }
+            return result
+        }
+    }
+    private func obligations(_ now:Date) -> Decimal {
+        guard let end = cal.date(byAdding:.day,value:days,to:cal.startOfDay(for:now)) else { return 0 }
+        var total = Decimal.zero
+        for bill in bills where !bill.paid {
+            var date = bill.due
+            while date < end {
+                total += Decimal(bill.cents)
+                guard let next = bill.nextDue(after:date),next > date else { break }
+                date = next
+            }
+        }
+        return total
+    }
+    var body:some View {
+        let now = Date()
+        let totals = samples(now)
+        let due = obligations(now)
+        let buffer = Decimal(string:reserve,locale:.current) ?? 0
+        Form {
+            Section("Model a change") {
+                Picker("Days",selection:$days) {
+                    ForEach([30,60,90,180],id:\.self) { Text("\($0)").tag($0) }
+                }.pickerStyle(.segmented)
+                Stepper("Reduce non-bill expenses by \(cut)%",value:$cut,in:0...40,step:5)
+                TextField("Reserve from new income (USD)",text:$reserve).keyboardType(.decimalPad)
+                LabeledContent("Unpaid bills with repeats",value:money(due))
+            }
+            if let result = CashProjection.project(totals,days:days,bills:due,reserve:buffer*100,cut:cut) {
+                Section("Projected change in cash") {
+                    LabeledContent("Lower income, higher costs",value:money(result.guarded))
+                    LabeledContent("Median month",value:money(result.typical))
+                    LabeledContent("Higher income, lower costs",value:money(result.strong))
+                    LabeledContent("Weekly savings room after reserve",value:money(result.weeklyRoom))
+                    if result.guarded < 0 {
+                        Text("The lower scenario falls short by " + money(-result.guarded) + ". Review bill dates before setting money aside.")
+                    }
+                }
+                Section("Compare one goal at a time") {
+                    ForEach(records.filter { $0.category == "Savings target" }) { goal in
+                        if let tags = goal.documentTags,tags.count == 2,let stamp = Double(tags[0]),stamp.isFinite,
+                           let saved = Int(tags[1]),saved >= 0,saved < goal.amount {
+                            let time = Date(timeIntervalSince1970:stamp).timeIntervalSince(now)
+                            let weekly = Decimal(goal.amount-saved) / Decimal(max(1,time/604800))
+                            LabeledContent(goal.note,value:time <= 0 ? "Past due" : money(weekly)+" / week")
+                            if time > 0 && weekly > result.weeklyRoom {
+                                Text("Exceeds the conservative weekly estimate by " + money(weekly-result.weeklyRoom)).font(.caption)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text("Enter a nonnegative reserve and record activity in all three prior calendar months to see estimates.")
+            }
+            Section("Assumptions") {
+                Text("Uses the last three complete months of Daily log, scaled to your chosen period. Excludes expenses matching a paid bill’s name and category. Includes overdue bills and scheduled repeats. Unmatched payments can count twice. Check estimates against complete records. No transfers are made.")
+                NavigationLink("Review bills") { BillDesk() }
+            }
+        }.navigationTitle("Cash outlook").scrollDismissesKeyboard(.interactively)
+    }
+}

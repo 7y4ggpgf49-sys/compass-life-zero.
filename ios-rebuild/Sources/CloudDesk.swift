@@ -169,10 +169,12 @@ private final class CloudAccount: ObservableObject {
         slots = try JSONDecoder().decode([Slot].self,from:data)
         return "Reviewed \(slots?.count ?? 0) of 3 recovery slots."
     }
-    func read() async throws -> LocalSnapshot {
+    func read(expectedCipher:String? = nil) async throws -> LocalSnapshot {
         guard let current else { throw CloudFailure("Review a saved slot first.") }
         let bytes = try await request(table + "?slot=eq.\(slot)&revision=eq.\(current.revision)&select=slot,revision,ciphertext")
-        guard let row = try JSONDecoder().decode([Slot].self,from:bytes).first, let cipher = row.ciphertext,
+        let rows = try JSONDecoder().decode([Slot].self,from:bytes)
+        guard rows.count == 1, let row = rows.first, row.slot == slot, row.revision == current.revision,
+              let cipher = row.ciphertext, expectedCipher == nil || expectedCipher == cipher,
               let sealed = Data(base64Encoded:cipher) else { throw CloudFailure("Remote copy changed. Review slots again.") }
         return try LocalSnapshot.open(sealed)
     }
@@ -196,7 +198,8 @@ private final class CloudAccount: ObservableObject {
         }
         slots?.removeAll { $0.slot == slot }
         slots?.append(Slot(slot:slot,revision:revision,ciphertext:nil))
-        _ = try await read()
+        checked = ""
+        _ = try await read(expectedCipher:cipher)
         checked = Date.now.formatted()
         return "Uploaded and verified slot \(slot)."
     }
@@ -273,6 +276,7 @@ struct CloudDesk: View {
                     }
                     Button("Lock this session") { lock() }
                     Button("Run diagnostics") {
+                        preview = nil; cloud.checked = ""; cloud.automatic = false
                         cloud.run {
                             let start = Date()
                             let summary = try await cloud.refresh()
@@ -303,7 +307,7 @@ struct CloudDesk: View {
                 cloud.run {
                     var results = [String]()
                     if cloud.delivery { results.append(try await cloud.refresh()) }
-                    if upload { results.append(try await cloud.upload(db)) }
+                    if upload { preview = nil; results.append(try await cloud.upload(db)) }
                     if check { results.append(try await verify()) }
                     return results.joined(separator:" • ")
                 }
@@ -352,6 +356,7 @@ struct CloudDesk: View {
                     if !cloud.checked.isEmpty { Text("Verified " + cloud.checked) }
                     if let preview {
                         Text("\(preview.vault.tasks.count) tasks, \(preview.vault.goals.count) goals, \(preview.vault.memories.count) memories and \(preview.entries.count) entries, plus recovery extras.")
+                        RecoveryRehearsal(snapshot:preview,resume:false)
                         Button("Restore missing records") { action = "Restore this verified copy locally with routines paused?" }
                     }
                     Toggle("Verify daily while open",isOn:$verifyDaily)
@@ -363,6 +368,7 @@ struct CloudDesk: View {
         }
     }
     private func verify() async throws -> String {
+        preview = nil; cloud.checked = ""
         preview = try await cloud.read()
         lastCheck = .now; cloud.checked = Date.now.formatted()
         return "Verified with the native recovery key."
@@ -422,8 +428,9 @@ struct CloudDesk: View {
             if let preview {
                 cloud.automatic = false
                 cloud.run {
+                    if db.hasChanges { try db.save() }
                     let added = try preview.restore(db.container,resume:false)
-                    return "Restored \(added) missing records."
+                    return preview.readBack(db.container,resume:false,added:added)
                 }
             }
         case "Move","Cancel","Schedule":

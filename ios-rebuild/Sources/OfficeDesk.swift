@@ -39,6 +39,11 @@ struct OfficeDesk: View {
     @State private var importing = false
     @State private var exporting = false
     @State private var file: OfficeFile?
+    @State private var openedWord:Data?
+    @State private var openedSheet:Data?
+    @State private var openedBlocks = [OfficeParagraph]()
+    @State private var openedLayout = WordLayout()
+    @State private var openedPages = [OfficeSheet]()
     @State private var type = OfficeFile.xlsx
     @State private var status = ""
     @State private var busy = false
@@ -54,7 +59,7 @@ struct OfficeDesk: View {
                 Button(word ? "Save DOCX" : "Save XLSX") { save(csv: false) }
                 if !word { Button("Save CSV") { save(csv: true) } }
             }
-            Text("Save a copy before leaving. Word supports one page layout, merged cells and inline pictures. Unsupported objects, linked media, complex styles and macros may be lost.")
+            Text(word ? "Unchanged DOCX copies preserve original bytes. Edited copies use one layout. Floating objects, tracked changes, footnotes, complex styles and macros may be lost." : "Unchanged XLSX copies preserve original bytes. Edited copies support numeric formulas and basic styles. Charts, merged worksheet cells, conditional formats, filters and macros may be lost.")
                 .font(.caption).foregroundStyle(.secondary)
             if !status.isEmpty { Text(status).font(.caption) }
             if word {
@@ -233,7 +238,7 @@ struct OfficeDesk: View {
                     }
                 }
                 Menu("Conditional examples") {
-                    ForEach(["=IF(A1>=10,1,0)","=SUMIF(A1:A5,\">0\",B1:B5)","=COUNTIF(A1:A5,\"<5\")","=AVERAGEIF(A1:A5,\">0\")"],id:\.self) { formula in
+                    ForEach(["=COUNTIFS(A1:A5,\">0\",B1:B5,\"<100\")","=SUMIFS(C1:C5,A1:A5,\">0\",B1:B5,\"<=5\")","=AVERAGEIFS(B1:B5,A1:A5,\">0\")","=IF(A1>=10,1,0)","=SUMIF(A1:A5,\">0\",B1:B5)","=COUNTIF(A1:A5,\"<5\")","=AVERAGEIF(A1:A5,\">0\")"],id:\.self) { formula in
                         Button(formula) { cellBinding(page,selected).wrappedValue = formula }
                             .disabled(!sheets[page].cells[selected].isEmpty)
                     }
@@ -396,6 +401,16 @@ struct OfficeDesk: View {
     }
 
     private func save(csv: Bool) {
+        if !csv {
+            let unchanged = word ? (layout == openedLayout && rich == openedBlocks) : sheets == openedPages
+            if unchanged, let bytes = word ? openedWord : openedSheet {
+                file = OfficeFile(bytes)
+                type = word ? OfficeFile.docx : OfficeFile.xlsx
+                status = "Saving the original file byte for byte. Original metadata and embedded content are retained."
+                exporting = true
+                return
+            }
+        }
         let source = text, values = sheets, active = page, document = word, styled = formatTitle, paragraphs = rich, paper = layout
         busy = true
         status = "Preparing file…"
@@ -423,7 +438,7 @@ struct OfficeDesk: View {
         Task {
             defer { busy = false }
             do {
-                let result = try await Task.detached { () throws -> (String, [OfficeSheet], [OfficeParagraph], WordLayout) in
+                let result = try await Task.detached { () throws -> (String, [OfficeSheet], [OfficeParagraph], WordLayout, Data?) in
                     let access = url.startAccessingSecurityScopedResource()
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
                     let handle = try FileHandle(forReadingFrom: url)
@@ -431,24 +446,29 @@ struct OfficeDesk: View {
                     guard let bytes = try handle.read(upToCount: 5_000_001), bytes.count <= 5_000_000 else { throw OfficeIssue.tooLarge }
                     if !document && url.pathExtension.lowercased() == "csv" {
                         guard bytes.count <= 300_000 else { throw OfficeIssue.tooLarge }
-                        return ("", [try OfficeSheet.csv(bytes)], [], WordLayout())
+                        return ("", [try OfficeSheet.csv(bytes)], [], WordLayout(), nil)
                     }
                     let reader = OfficeReader()
                     try reader.read(bytes, word: document)
                     guard reader.text.utf8.count <= 300_000 else { throw OfficeIssue.tooLarge }
-                    return (reader.text, reader.sheets, reader.document, reader.layout)
+                    return (reader.text, reader.sheets, reader.document, reader.layout, bytes)
                 }.value
                 if document {
                     previousText = nil; formatTitle = false
                     text = result.0
                     rich = result.2
                     layout = result.3
+                    openedBlocks = result.2
+                    openedLayout = result.3
+                    openedWord = result.4
                     status = "Opened editable blocks. Save as a new copy."
                 } else {
                     guard !result.1.isEmpty else { throw OfficeIssue.incompatible }
                     page = 0
                     selected = 0
                     sheets = result.1
+                    openedPages = result.1
+                    openedSheet = result.4
                     status = "Opened \(sheets.count) worksheet(s). Fix #ERROR formulas before saving XLSX."
                 }
             } catch { status = error.localizedDescription }

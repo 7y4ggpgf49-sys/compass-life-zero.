@@ -44,6 +44,7 @@ struct VitalTraining: View {
                let end = cal.date(byAdding:.day,value:365,to:cal.startOfDay(for:first.created)) {
                 let days = Set(rows.filter { $0.category == "Project 365 day" && $0.created >= cal.startOfDay(for:first.created) && $0.created < end && $0.created <= Date() }.map { DailyHabit.key($0.created) })
                 Text(first.note).font(.headline)
+                NavigationLink("Workout calendar and live session") { Project365Desk(start:first.created) }
                 ProgressView("\(days.count) of 365 days checked in",value:Double(days.count),total:365)
                 Text("Started " + first.created.formatted(date:.abbreviated,time:.omitted) + ". Recovery days count too.")
                 DatePicker("Check-in",selection:$date,in:...Date.now,displayedComponents:.date)

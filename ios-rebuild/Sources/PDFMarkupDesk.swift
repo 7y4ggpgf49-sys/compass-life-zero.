@@ -40,6 +40,8 @@ struct PDFMarkupDesk: View {
     private enum Field: Hashable { case search, page, note }
     @FocusState private var typing: Field?
     @State private var confirmReplace = false
+    @State private var originalBytes:Data?
+    @State private var confirmCover = false
     @State private var search = ""
     @State private var lastMatch: PDFSelection?
     @State private var page = ""
@@ -81,6 +83,7 @@ struct PDFMarkupDesk: View {
                             }
                             lineEdit = edit
                         }
+                        Button("Cover selection with typed text") { confirmCover = true }
                         Button("Rewrite page text") { beginRewrite() }
                         Button("Update existing annotation") { choosingAnnotation = true }
                         Button("Highlight") { highlight(.highlight) }
@@ -139,6 +142,9 @@ struct PDFMarkupDesk: View {
                 Button("Done") { typing = nil }
             }
         }
+        .confirmationDialog("Cover the selection with the text in the comment field? This keeps the original text searchable underneath the annotation. Never use it for redaction.",isPresented:$confirmCover,titleVisibility:.visible) {
+            Button("Apply visible overlay") { coverSelection() }
+        }
         .navigationTitle("PDF markup")
         .sheet(isPresented:Binding(get:{ editingPage != nil },set:{ if !$0 { editingPage = nil } })) {
             if let original = editingPage {
@@ -192,6 +198,7 @@ struct PDFMarkupDesk: View {
             page = ""
             search = ""
             lastMatch = nil
+            originalBytes = data
             viewer.document = document
             viewer.autoScales = true
             edits = []
@@ -239,6 +246,34 @@ struct PDFMarkupDesk: View {
         edits.append(.markup(additions))
         viewer.clearSelection()
         status = "Markup added."
+    }
+
+    private func coverSelection() {
+        let text = note.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard let selected = viewer.currentSelection, selected.pages.count == 1, let target = selected.pages.first,
+              target.rotation == 0, viewer.document?.allowsCommenting == true,
+              selected.selectionsByLine().count == 1, !text.isEmpty, text.count <= 300,
+              !text.contains(where:\.isNewline) else {
+            status = "Enter short text in the comment field and select one line on an unrotated page."; return
+        }
+        let rect = selected.bounds(for:target).intersection(target.bounds(for:.cropBox))
+        guard rect.width > 10, rect.height > 6 else { status = "Choose a larger text selection."; return }
+        let sample = (text as NSString).size(withAttributes:[.font:UIFont.systemFont(ofSize:12)])
+        let size = min(12*(rect.width-5)/max(1,sample.width),12*(rect.height-2)/max(1,sample.height))
+        guard size >= 4 else { status = "Shorten the text to fit this selection."; return }
+        let mark = PDFAnnotation(bounds:rect,forType:.freeText,withProperties:nil)
+        let border = PDFBorder(); border.lineWidth = 0
+        mark.border = border
+        mark.font = .systemFont(ofSize:size)
+        mark.fontColor = .black
+        mark.color = .white
+        mark.contents = text
+        mark.shouldPrint = true
+        target.addAnnotation(mark)
+        edits.append(.markup([mark]))
+        viewer.clearSelection()
+        note = ""; placing = false; typing = nil
+        status = "Added a removable text overlay. The original page text is still searchable."
     }
 
     private func annotate() {
@@ -458,6 +493,11 @@ struct PDFMarkupDesk: View {
 
     private func save() {
         guard note.isEmpty else { status = "Add or clear the pending note before export."; return }
+        if edits.isEmpty, let data = originalBytes, viewer.document?.allowsFormFieldEntry == false {
+            output = MediaCopy(data)
+            exporting = true
+            return
+        }
         guard let original = viewer.document, !original.isLocked, original.allowsCommenting,
               let data = original.dataRepresentation(), !data.isEmpty,
               let copy = PDFDocument(data: data), !copy.isLocked, copy.pageCount == original.pageCount,

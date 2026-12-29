@@ -37,6 +37,8 @@ final class CompassVoice: NSObject, ObservableObject {
 
     private let audio = AVAudioSession.sharedInstance()
     private let synthesizer = AVSpeechSynthesizer()
+    private var playback:AVAudioPlayer?
+    private var rendering:AVSpeechSynthesizer?
     private var recognizer: SFSpeechRecognizer?
     private var recoveryID: UUID?
     private var resumeAllowed: Bool?
@@ -99,7 +101,16 @@ final class CompassVoice: NSObject, ObservableObject {
         guard let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
               reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue ||
               reason == AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue else { return }
-        Task { @MainActor in self.stop("Audio device changed. Tap the microphone to use the new route.") }
+        Task { @MainActor in
+            let resume = self.listening && reason == AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue
+            self.stop("Audio device changed. Tap the microphone to use the new route.")
+            if resume {
+                let ticket = self.generation
+                self.recoveryID = ticket
+                try? await Task.sleep(for:.milliseconds(650))
+                if self.generation == ticket { self.resumeAllowed = true }
+            }
+        }
     }
 
     private func failure(_ description: String) -> NSError {
@@ -113,6 +124,10 @@ final class CompassVoice: NSObject, ObservableObject {
         recovering = false
         interruption = reason
         if speaking { synthesizer.stopSpeaking(at: .immediate) }
+        playback?.stop()
+        playback = nil
+        rendering?.stopSpeaking(at:.immediate)
+        rendering = nil
         speaking = false
         let error: Error = reason.map { failure($0) as Error } ?? CancellationError()
         finish(.failure(error))
@@ -141,6 +156,56 @@ final class CompassVoice: NSObject, ObservableObject {
         partial = ""
         result?.resume(with: outcome)
         result = nil
+    }
+
+    // AVSpeechSynthesizer's speaker path has no meter. Use the same configured
+    // utterance with its PCM writer and measure the signal actually being played.
+    nonisolated private static func sink(_ stream:FridayWaveform) -> (AVAudioBuffer) -> Void {
+        { buffer in
+            guard let pcm = buffer as? AVAudioPCMBuffer else { stream.reject(); return }
+            let frames = Int(pcm.frameLength)
+            guard frames > 0 else { stream.finish(); return }
+            let rate = Int(pcm.format.sampleRate)
+            guard pcm.format.channelCount == 1 else { stream.reject(); return }
+            if let samples = pcm.int16ChannelData?[0] {
+                stream.append(UnsafeBufferPointer(start:samples,count:frames),rate:rate)
+            } else if let samples = pcm.floatChannelData?[0] {
+                let values:[Int16] = (0..<frames).map { index in
+                    let sample = samples[index]
+                    return sample.isFinite ? Int16(max(-1,min(sample,1))*32767) : 0
+                }
+                values.withUnsafeBufferPointer { stream.append($0,rate:rate) }
+            } else { stream.reject() }
+        }
+    }
+    private func metered(_ utterance:AVSpeechUtterance,id:UUID) async throws -> Bool {
+        let stream = FridayWaveform()
+        let source = AVSpeechSynthesizer()
+        rendering = source
+        defer {
+            if generation == id { rendering = nil; playback = nil }
+            source.stopSpeaking(at:.immediate)
+        }
+        guard let copy = utterance.copy() as? AVSpeechUtterance else { return false }
+        source.write(copy,toBufferCallback:Self.sink(stream))
+        let end = Date().addingTimeInterval(4)
+        while !stream.ready && Date() < end {
+            try await Task.sleep(for:.milliseconds(25))
+            guard generation == id else { throw CancellationError() }
+        }
+        guard let bytes = stream.data(), let player = try? AVAudioPlayer(data:bytes) else { return false }
+        try Task.checkCancellation()
+        guard generation == id, UIApplication.shared.applicationState == .active else { throw CancellationError() }
+        player.isMeteringEnabled = true
+        playback = player
+        guard player.play() else { return false }
+        while player.isPlaying {
+            player.updateMeters()
+            levels = Array(levels.dropFirst()) + [FridayWaveform.strength(decibels:player.averagePower(forChannel:0))]
+            try await Task.sleep(for:.milliseconds(40))
+            guard generation == id else { throw CancellationError() }
+        }
+        return true
     }
 
     func speak(_ text: String) async throws {
@@ -173,7 +238,9 @@ final class CompassVoice: NSObject, ObservableObject {
         }
         if sentences.isEmpty || sentences.count >= 80 { sentences = [cleaned] }
         let chosen = fridayVoice()
+        levels = Array(repeating:0,count:24)
         speaking = true
+        var useMeter = !ProcessInfo.processInfo.isLowPowerModeEnabled && UserDefaults.standard.object(forKey:"friday.bar") as? Bool != false
         for (index,text) in sentences.enumerated() {
             let utterance = AVSpeechUtterance(string:text)
             let inflection: Float = text.hasSuffix("?") ? 0.1 : (index.isMultiple(of:2) ? 0.025 : -0.025)
@@ -182,6 +249,13 @@ final class CompassVoice: NSObject, ObservableObject {
             utterance.pitchMultiplier = min(1.2, max(0.8, pitch + expression * inflection))
             utterance.postUtteranceDelay = Double(expression) * 0.16
             utterance.voice = chosen
+            try Task.checkCancellation()
+            guard id == generation else { throw CancellationError() }
+            if useMeter && text.count < 600 {
+                if try await metered(utterance,id:id) { continue }
+            }
+            useMeter = false
+            levels = Array(repeating:0,count:24)
             synthesizer.speak(utterance)
         }
         repeat {

@@ -1257,12 +1257,15 @@ struct NativeHealthScreen: View {
 }
 
 struct NativeFinanceScreen: View {
+    @State private var confirmRefresh = false
+    @State private var pull = false
     @EnvironmentObject private var backend: CompassBackend
 
     var body: some View {
         List {
             Section("On this device") {
                 NavigationLink("Timers and bill alerts") { NativeAlerts() }
+                NavigationLink("Cash outlook and savings room") { CashOutlook() }
                 NavigationLink("Monthly budget") { MonthlyBudget() }
                 NavigationLink("Category limits and net worth") { MoneyHistory() }
                 NavigationLink("Income, debt and recurring expenses") { FinanceReview() }
@@ -1270,6 +1273,7 @@ struct NativeFinanceScreen: View {
                 NavigationLink("Reconcile CSV") { LedgerImport() }
                 NavigationLink("Manual transactions") { DailyBook() }
             }
+            FinanceMonitor()
             Section("Connected accounts") {
                 NavigationLink("Authorize and reconcile a bank") { BankDesk() }
                 if backend.accounts.isEmpty {
@@ -1308,9 +1312,9 @@ struct NativeFinanceScreen: View {
             }
             Section {
                 Text(backend.financeMessage)
-                Button("Sync transactions from linked bank") { Task { await backend.refreshFinance(sync: true) } }
+                Button("Sync transactions from linked bank") { pull = true; confirmRefresh = true }
                     .disabled(backend.busy || !backend.isConfigured)
-                Button("Refresh connected financial data") { Task { await backend.refreshFinance() } }
+                Button("Refresh connected financial data") { pull = false; confirmRefresh = true }
                     .disabled(backend.busy || !backend.isConfigured)
                 Text("Read-only view of accounts already linked to your Compass backend. Use Authorize and reconcile to manage read access. Compass cannot transfer money.")
                     .font(.footnote).foregroundStyle(NativeFeatureStyle.muted)
@@ -1319,6 +1323,9 @@ struct NativeFinanceScreen: View {
         .scrollContentBackground(.hidden)
         .background(Color.black)
         .navigationTitle("Finances")
+        .confirmationDialog("Request fresh provider data? Provider fees may apply.",isPresented:$confirmRefresh,titleVisibility:.visible) {
+            Button("Refresh") { Task { await backend.refreshFinance(sync:pull) } }
+        }
     }
 }
 

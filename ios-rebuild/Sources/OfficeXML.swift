@@ -249,6 +249,11 @@ struct OfficeParagraph: Equatable, Sendable {
     var indent: Int?
     var pageBreakBefore = false
     var keepNext = false
+    var keepLines = false
+    var widowControl:Bool?
+    var before:Int?
+    var rightIndent:Int?
+    var firstLine:Int?
     var table: [[String]]?
     var headerRow = false
     var banded = false
@@ -415,14 +420,20 @@ struct OfficeParagraph: Equatable, Sendable {
               (0...9).contains(heading) else { throw OfficeIssue.incompatible }
         var properties = ""
         if keepNext { properties += "<w:keepNext/>" }
+        if keepLines { properties += "<w:keepLines/>" }
         if pageBreakBefore { properties += "<w:pageBreakBefore/>" }
+        if let widowControl { properties += "<w:widowControl w:val=\"\(widowControl ? 1 : 0)\"/>" }
         if !callout.isEmpty {
             guard Self.fills.contains(callout) else { throw OfficeIssue.incompatible }
             properties += #"<w:pBdr><w:left w:val="single" w:sz="20" w:space="6" w:color="39557A"/></w:pBdr>"#
             properties += "<w:shd w:val=\"clear\" w:fill=\"\(callout)\"/>"
         }
-        if lineHeight != nil || after != nil {
+        if lineHeight != nil || after != nil || before != nil {
             var spacing = ""
+            if let before {
+                guard (0...31680).contains(before) else { throw OfficeIssue.incompatible }
+                spacing += " w:before=\"\(before)\""
+            }
             if let after {
                 guard (0...31680).contains(after) else { throw OfficeIssue.incompatible }
                 spacing += " w:after=\"\(after)\""
@@ -433,9 +444,16 @@ struct OfficeParagraph: Equatable, Sendable {
             }
             properties += "<w:spacing\(spacing)/>"
         }
-        if let indent {
-            guard (0...2880).contains(indent) else { throw OfficeIssue.incompatible }
-            properties += "<w:ind w:left=\"\(indent)\"/>"
+        if indent != nil || rightIndent != nil || firstLine != nil {
+            guard (0...2880).contains(indent ?? 0), (0...2880).contains(rightIndent ?? 0),
+                  (-2880...2880).contains(firstLine ?? 0) else { throw OfficeIssue.incompatible }
+            var attrs = ""
+            if let indent { attrs += " w:left=\"\(indent)\"" }
+            if let rightIndent { attrs += " w:right=\"\(rightIndent)\"" }
+            if let firstLine {
+                attrs += firstLine >= 0 ? " w:firstLine=\"\(firstLine)\"" : " w:hanging=\"\(-firstLine)\""
+            }
+            properties += "<w:ind\(attrs)/>"
         }
         properties += "<w:jc w:val=\"\(alignment)\"/>"
         if heading > 0 { properties += "<w:outlineLvl w:val=\"\(heading-1)\"/>" }
@@ -697,6 +715,11 @@ final class OfficeReader: NSObject, XMLParserDelegate {
                 if let level = Int(value), (0...8).contains(level) { paragraph.heading = level+1 }
             case "ind":
                 if let left = Int(attributes["w:left"] ?? attributes["left"] ?? ""), (0...2880).contains(left) { paragraph.indent = left }
+                if let right = Int(attributes["w:right"] ?? attributes["right"] ?? ""), (0...2880).contains(right) { paragraph.rightIndent = right }
+                if let first = Int(attributes["w:firstLine"] ?? attributes["firstLine"] ?? ""), (0...2880).contains(first) { paragraph.firstLine = first }
+                if let hanging = Int(attributes["w:hanging"] ?? attributes["hanging"] ?? ""), (1...2880).contains(hanging) { paragraph.firstLine = -hanging }
+            case "keepLines": paragraph.keepLines = enabled
+            case "widowControl": paragraph.widowControl = enabled
             case "keepNext": paragraph.keepNext = enabled
             case "pageBreakBefore": paragraph.pageBreakBefore = enabled
             case "tbl":
@@ -737,6 +760,7 @@ final class OfficeReader: NSObject, XMLParserDelegate {
             case "jc":
                 if ["left","right","center","both"].contains(value) { paragraph.alignment = value }
             case "spacing":
+                if let before = Int(attributes["w:before"] ?? attributes["before"] ?? ""), (0...31680).contains(before) { paragraph.before = before }
                 if (attributes["w:lineRule"] ?? attributes["lineRule"] ?? "auto") == "auto",
                    let line = Int(attributes["w:line"] ?? attributes["line"] ?? ""), (120...1200).contains(line) { paragraph.lineHeight = line }
                 if let after = Int(attributes["w:after"] ?? attributes["after"] ?? ""), (0...31680).contains(after) { paragraph.after = after }

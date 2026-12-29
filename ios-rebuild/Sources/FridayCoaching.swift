@@ -9,9 +9,11 @@ import SwiftData
         let rules = Dictionary(plans.map { ($0.taskID,$0) },uniquingKeysWith:{ a,_ in a })
         let completed = Set(tasks.filter(\.isComplete).map(\.id))
         let work = logs.filter { $0.category == "Work (min)" }.map { ($0.note,$0.amount) }
+        let corrections = logs.filter { $0.category == "Time correction" }.map { ($0.note,$0.amount) }
+        let generalize = UserDefaults.standard.bool(forKey:"friday.similarEstimates")
         func duration(_ title:String) -> Int {
-            let corrected = logs.first { $0.category == "Time correction" && $0.note.localizedCaseInsensitiveCompare(title) == .orderedSame && (1...480).contains($0.amount) }
-            return corrected?.amount ?? FridayStrategy.estimatedMinutes(title,samples:work)
+            FridayStrategy.correctedMinutes(title,corrections:corrections,generalize:generalize)
+                ?? FridayStrategy.estimatedMinutes(title,samples:work)
         }
         var input: [FridayAdvisor.Candidate] = []
         if custom.isEmpty {
@@ -49,6 +51,7 @@ struct FridayCoaching: View {
     @AppStorage("friday.coach.budget") private var budget = 60
     @State private var focus = ""
     @State private var custom = ""
+    @AppStorage("friday.similarEstimates") private var similar = false
     @State private var correction = ""
     @State private var minutes = 30
     @State private var status = ""
@@ -98,6 +101,8 @@ struct FridayCoaching: View {
                 }
             }
             Section("Teach Friday") {
+                Toggle("Learn from similar tasks",isOn:$similar)
+                Text("Day plans, risk checks and coaching can use two or more matching corrections when their estimates agree within 20%. An exact correction always wins.").font(.caption)
                 TextField("Exact title to correct",text:$correction)
                 Stepper("Realistic duration • \(minutes) min",value:$minutes,in:1...480)
                 Button("Remember corrected duration") {

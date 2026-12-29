@@ -20,7 +20,7 @@ struct LocalSnapshot: Codable {
     struct Entry: Codable, Hashable {
         let created: Date
         let category, note: String
-        let amount: Int
+        var amount: Int
         let sourceID: String?
         let tags: [String]?
         var draftSyncID: UUID?
@@ -80,7 +80,7 @@ struct LocalSnapshot: Codable {
         try snapshot.extras?.validate()
         return snapshot
     }
-    static func export(_ db: ModelContext) throws -> Data {
+    static func capture(_ db: ModelContext) throws -> Self {
         let tasks = try db.fetch(FetchDescriptor<CompassTask>()).map {
             NativeTaskRecord(id: $0.id,title: $0.title,dueDate: $0.dueDate,isComplete: $0.isComplete,createdAt: $0.createdAt,updatedAt: $0.updatedAt)
         }
@@ -92,7 +92,10 @@ struct LocalSnapshot: Codable {
         }
         let entries = try db.fetch(FetchDescriptor<DailyRecord>()).map(Entry.init)
         let vault = NativeVaultSnapshot(version: 1, exportedAt: .now, tasks: tasks, goals: goals, memories: memories)
-        let data = try JSONEncoder().encode(Self(vault: vault, entries: entries, extras: try RecoveryExtras(db)))
+        return Self(vault:vault,entries:entries,extras:try RecoveryExtras(db))
+    }
+    static func export(_ db: ModelContext) throws -> Data {
+        let data = try JSONEncoder().encode(capture(db))
         guard data.count < maxSize - 28, let sealed = try AES.GCM.seal(data,using: key(),authenticating: purpose).combined else {
             throw CocoaError(.fileWriteOutOfSpace)
         }
@@ -100,6 +103,9 @@ struct LocalSnapshot: Codable {
         return sealed
     }
     func restore(_ container: ModelContainer, resume: Bool) throws -> Int {
+        try insertRecords(container,resume:resume,rehearsal:false)
+    }
+    private func insertRecords(_ container: ModelContainer, resume: Bool, rehearsal: Bool) throws -> Int {
         let db = ModelContext(container)
         db.autosaveEnabled = false
         var tasks = Set(try db.fetch(FetchDescriptor<CompassTask>()).map(\.id))
@@ -137,13 +143,13 @@ struct LocalSnapshot: Codable {
             if r.category == "Draft" { row.draftSyncID = r.draftSyncID }
             row.created = r.created
             row.documentTags = r.tags
-            if row.category == "Specialist schedule", [0,1,7].contains(row.amount) { row.amount = -1 - row.amount }
+            row.amount = RecoveryComparison.scheduleAmount(row.category,row.amount)
             row.sourceID = r.sourceID
             db.insert(row)
             count += 1
         }
         if let extras { count += try extras.insertMissing(in: db, tasks: tasks, goals: goals, resume: resume) }
-        try VaultDisk.invalidateGrants(recoveredMemoryIDs)
+        if !rehearsal { try VaultDisk.invalidateGrants(recoveredMemoryIDs) }
         try db.save()
         return count
     }
@@ -192,11 +198,13 @@ struct LocalRecovery: View {
                             Text("Restored routines start paused unless enabled. Overdue active routines may create tasks on unlock. Missing prerequisite tasks keep routines waiting until you change their requirements.").font(.caption)
                         }
                     }
-                    Text("Existing IDs are skipped. Edited log entries may appear twice. Missing prerequisites stay blocked until repaired in Progress. Circular links are skipped.")
+                    RecoveryRehearsal(snapshot:preview,resume:resume)
+                    Text("Existing IDs are skipped. Edited log entries may appear twice. Missing prerequisites stay blocked until repaired in Progress. Circular links stop the import.")
                     Button("Restore missing records") {
                         do {
                             try db.save()
-                            message = "Added \(try preview.restore(db.container, resume: resume)) records."
+                            let count = try preview.restore(db.container,resume:resume)
+                            message = preview.readBack(db.container,resume:resume,added:count)
                             self.preview = nil
                         } catch { message = error.localizedDescription }
                     }
@@ -225,4 +233,95 @@ struct LocalRecovery: View {
             } catch { message = "Check the file and recovery key. " + error.localizedDescription }
         }
     }
+}
+
+extension LocalSnapshot {
+    /// Exercise the production insertion logic with autosave off and no grant
+    /// invalidations. A fresh context checks what actually survived the save.
+    @MainActor func rehearsal(resume:Bool) throws -> String {
+        let test = try ModelContainer(for: CompassTask.self, CompassGoal.self, CompassMemory.self,
+            DailyRecord.self, TaskPlan.self, DailyHabit.self, CompassBill.self, CompassRoutine.self,
+            GoalMetric.self, LearningCard.self, CompassProject.self,
+            configurations:ModelConfiguration(isStoredInMemoryOnly:true))
+        _ = try insertRecords(test,resume:resume,rehearsal:true)
+        return try compare(test,resume:resume,isolated:true)
+    }
+
+    func readBack(_ container:ModelContainer,resume:Bool,added:Int) -> String {
+        let prefix = "Added \(added) records. "
+        do { return prefix + (try compare(container,resume:resume,isolated:false)) }
+        catch { return prefix + "Could not verify the saved data. Keep the original backup." }
+    }
+
+    private func compare(_ container:ModelContainer,resume:Bool,isolated:Bool) throws -> String {
+        let actual = try Self.capture(ModelContext(container))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        var mismatches = [String]()
+        var total = 0
+        func check<Row:Encodable>(_ label:String,_ before:[Row],_ after:[Row]) throws {
+            func fingerprint(_ item:Row) throws -> Data {
+                Data(SHA256.hash(data:try encoder.encode(item)))
+            }
+            let missing = try RecoveryComparison.missing(before.map(fingerprint),among:after.map(fingerprint))
+            total += before.count
+            if missing > 0 || (isolated && before.count != after.count) {
+                mismatches.append("\(label) (\(before.count - missing)/\(before.count) matched)")
+            }
+        }
+        try check("Tasks",vault.tasks,actual.vault.tasks)
+        try check("Goals",vault.goals,actual.vault.goals)
+        try check("Memories",vault.memories,actual.vault.memories)
+        var expected = entries
+        for index in expected.indices {
+            let row = expected[index]
+            expected[index].amount = RecoveryComparison.scheduleAmount(row.category,row.amount)
+        }
+        try check("Entries",expected,actual.entries)
+        try check("Bills",extras?.bills ?? [],actual.extras?.bills ?? [])
+        var habits = extras?.habits ?? []
+        for index in habits.indices where habits[index].area == nil { habits[index].area = "Discipline" }
+        try check("Habits",habits,actual.extras?.habits ?? [])
+        try check("Plans",extras?.plans ?? [],actual.extras?.plans ?? [])
+        var routines = extras?.routines ?? []
+        if !resume { for index in routines.indices { routines[index].paused = true } }
+        try check("Routines",routines,actual.extras?.routines ?? [])
+        try check("Metrics",extras?.metrics ?? [],actual.extras?.metrics ?? [])
+        try check("Cards",extras?.cards ?? [],actual.extras?.cards ?? [])
+        try check("Projects",extras?.projects ?? [],actual.extras?.projects ?? [])
+        if mismatches.isEmpty { return "All \(total) backup records matched after applying safety settings." }
+        let reason = isolated ? "Some records could not be reproduced." : "Existing versions were kept."
+        return "\(reason) Check " + mismatches.joined(separator:", ") + ". Keep the original backup."
+    }
+}
+
+struct RecoveryRehearsal: View {
+    let snapshot:LocalSnapshot
+    let resume:Bool
+    @State private var result = ""
+    @State private var busy = false
+    @State private var runID = UUID()
+    var body:some View {
+        Button("Test a complete restore in memory") {
+            busy = true
+            result = ""
+            let id = UUID()
+            runID = id
+            let copy = snapshot, mode = resume
+            Task { @MainActor in
+                await Task.yield()
+                guard runID == id else { return }
+                do { result = try copy.rehearsal(resume:mode) }
+                catch { result = "Test restore failed. " + error.localizedDescription }
+                busy = false
+            }
+        }.disabled(busy)
+        if busy { ProgressView() }
+        if !result.isEmpty { Text(result) }
+        Text("The test writes to an empty temporary database and checks every saved field. No actions run. Sealed notes are compared as ciphertext and still need their original key.").font(.caption)
+            .onChange(of:resume) { _,_ in clear() }
+            .onChange(of:snapshot.vault.exportedAt) { _,_ in clear() }
+            .onDisappear { clear() }
+    }
+    private func clear() { runID = UUID(); result = ""; busy = false }
 }

@@ -191,6 +191,7 @@ final class CompassBackend: ObservableObject {
     private static let transport = URLSession(configuration: .ephemeral, delegate: BackendRedirectPolicy(), delegateQueue: nil)
 
     private func resetConnection() {
+        UserDefaults.standard.removeObject(forKey:"finance.monitor.origin")
         UserDefaults.standard.removeObject(forKey: "friday.style.destination")
         FridayReplyMonitor.shared.reset()
         UserDefaults.standard.removeObject(forKey:"friday.reply.origin")
@@ -291,6 +292,7 @@ final class CompassBackend: ObservableObject {
         modelMessage = "Checking Groq…"
         do {
             let catalog: Catalog = try await post("/chat/models")
+            guard id == connectionID, status?.chatProvider == "Groq" else { return }
             chatModels = catalog.models
             if !chatModels.contains(selectedModel) { selectedModel = "" }
             modelMessage = chatModels.isEmpty ? "No supported Groq models were advertised." : "Access depends on your Groq account."
@@ -357,6 +359,12 @@ final class CompassBackend: ObservableObject {
         if specialist == "General", let style = FridayStyle.forBackend(origin:baseURL) {
             body["fridayStyle"] = style
         }
+        let auto = automaticModel && selectedModel.isEmpty && status?.chatProvider == "Groq"
+        if auto && chatModels.isEmpty {
+            await discoverModels()
+            try Task.checkCancellation()
+            guard id == connectionID else { throw CancellationError() }
+        }
         if status?.chatProvider == "Groq" {
             if !selectedModel.isEmpty { body["groqModel"] = selectedModel }
             else if automaticModel, let choice = FridayStrategy.model(for: question, catalog: chatModels) {
@@ -364,31 +372,43 @@ final class CompassBackend: ObservableObject {
             }
         }
         let backupAllowed = allowBackup && useFreeBackup && status?.freeBackup == true
+        var started = false
+        var changed = false
+        let initialModel = selectedModel
         do {
-            var started = false
             for attempt in 0...2 {
                 try Task.checkCancellation()
-                guard id == connectionID else { throw CancellationError() }
+                guard id == connectionID, initialModel == selectedModel else { throw CancellationError() }
                 do {
-                    return try await streamChat(body) { text in
+                    let answer = try await streamChat(body) { text in
                         started = true
                         partial(text)
                     }
+                    if changed, let active = body["groqModel"] as? String {
+                        modelMessage = "Recovered using " + active
+                    }
+                    return answer
                 } catch {
                     let failure = error as NSError
                     guard recover, !started, attempt < 2, id == connectionID,
                           CompassRequestPolicy.transient(failure), failure.code != 429 else { throw error }
+                    if let alternate = FridayStrategy.alternateModel(body["groqModel"] as? String, catalog:chatModels,
+                            automatic:auto && !changed && selectedModel.isEmpty, started:started, error:failure) {
+                        body["groqModel"] = alternate
+                        changed = true
+                    }
                     try await Task.sleep(nanoseconds: UInt64(attempt + 1) * 1_000_000_000)
                 }
             }
             throw URLError(.unknown)
         } catch let error as NSError {
-            guard id == connectionID, backupAllowed, useFreeBackup, !Task.isCancelled,
+            guard id == connectionID, !started, initialModel == selectedModel, backupAllowed, useFreeBackup, !Task.isCancelled,
                   error.domain == "CompassBackend", [408, 429, 500, 502, 503, 504].contains(error.code)
             else { throw error }
             let reply: CompassChatReply = try await post("/chat/backup", body: [
                 "question": question, "confirm": "SEND QUESTION TO FREE BACKUP"
             ])
+            guard useFreeBackup, id == connectionID else { throw CancellationError() }
             guard !reply.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw URLError(.badServerResponse)
             }
@@ -417,6 +437,23 @@ final class CompassBackend: ObservableObject {
             creditRecords = result.records
             financeMessage = refresh ? "Credit feed refreshed." : "Loaded stored credit history."
         } catch { financeMessage = error.localizedDescription }
+    }
+
+    func cachedFinancialRecords(bank:Bool,credit:Bool) async throws {
+        guard !busy,isConfigured else { throw URLError(.resourceUnavailable) }
+        let token = connectionID
+        busy = true
+        defer { if token == connectionID { busy = false } }
+        let records:CompassBankRecords? = bank ? try await post("/bank/records") : nil
+        try Task.checkCancellation()
+        guard connectionID == token else { throw CancellationError() }
+        let scores:CompassCreditResponse? = credit ? try await post("/credit/records") : nil
+        try Task.checkCancellation()
+        guard connectionID == token else { throw CancellationError() }
+        transactions = records?.transactions ?? []
+        creditRecords = scores?.records ?? []
+        if !bank { accounts = [] }
+        financeMessage = "Cached transactions and scores checked. Balances need a separate refresh."
     }
 
     func refreshFinance(sync: Bool = false) async {

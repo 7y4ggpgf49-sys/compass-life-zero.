@@ -31,7 +31,7 @@ struct SingularityRenderer: View {
         case .celebrating: return (1.95,0.95)
         }
     }
-    private var rate:Double { moving && !reduce && phase == .active ? profile.rate : 0 }
+    private var rate:Double { moving && !reduce ? profile.rate : 0 }
 
     var body:some View {
         let speed = rate
@@ -147,7 +147,7 @@ struct SingularityBurst:View {
     @State private var started = Date.now
     @State private var done = false
     var body:some View {
-        let live = moving && !reduce && phase == .active
+        let live = moving && !reduce
         ZStack {
             if live && !done {
                 TimelineView(.animation(minimumInterval:1.0/60)) { tick in

@@ -74,7 +74,6 @@ struct FridayHitZone:UIViewRepresentable {
     @Published var text = ""
     @Published var burst = UUID()
     @Published var reset = UUID()
-    @Published var ready = false
     @Published var keyboard = CGFloat.greatestFiniteMagnitude
     var suggestion:String?
     var pending:String?

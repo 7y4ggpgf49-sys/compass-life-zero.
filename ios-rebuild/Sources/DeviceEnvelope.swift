@@ -40,6 +40,7 @@ enum DeviceEnvelope {
     private static func write(_ data:Data,_ url:URL) throws {
         try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
         try data.write(to:url,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication])
+        guard try Data(contentsOf:url) == data else { throw CocoaError(.fileWriteUnknown) }
         var target = url, values = URLResourceValues()
         values.isExcludedFromBackup = true
         try target.setResourceValues(values)
@@ -75,11 +76,45 @@ enum DeviceEnvelope {
             if candidate == mirror {
                 try write(bytes,url)
                 UserDefaults.standard.set(Date(),forKey:"compass.repair.last")
-            } else if !backup { try write(bytes,mirror) }
+            } else if !backup || (try? Data(contentsOf:mirror)) != bytes {
+                // The primary authenticated and decoded successfully. Rebuild a
+                // missing or damaged mirror while the latest copy is readable.
+                try write(bytes,mirror)
+            }
             return value
         }
         throw CocoaError(.fileReadCorruptFile)
     }
+    /// Unlike load(), inspection never migrates files, creates a key or repairs a copy.
+    static func inspectLocalFiles() throws -> (checked:Int,unreadable:Int,mirrorIssues:Int) {
+        let folder = file("timer").deletingLastPathComponent()
+        let fm = FileManager.default
+        var files = Set<URL>()
+        if fm.fileExists(atPath:folder.path) {
+            for path in try fm.contentsOfDirectory(at:folder,includingPropertiesForKeys:nil,options:.skipsHiddenFiles) {
+                files.insert(path.pathExtension == "repair" ? path.deletingPathExtension() : path)
+            }
+        }
+        for name in ["WatchInbox.json","FocusAlerts-v1.json"] {
+            let url = URL.applicationSupportDirectory.appending(path:name)
+            if fm.fileExists(atPath:url.path) || fm.fileExists(atPath:url.appendingPathExtension("repair").path) {
+                files.insert(url)
+            }
+        }
+        guard !files.isEmpty else { return (0,0,0) }
+        let secret = try key(create:false)
+        var failed = 0, divergent = 0
+        for path in files {
+            guard let bytes = try? Data(contentsOf:path),
+                  (try? decode(bytes,key:secret,purpose:path.lastPathComponent)) != nil else {
+                failed += 1
+                continue
+            }
+            if (try? Data(contentsOf:path.appendingPathExtension("repair"))) != bytes { divergent += 1 }
+        }
+        return (files.count,failed,divergent)
+    }
+
     static func remove(_ url:URL) throws {
         for target in [url.appendingPathExtension("repair"),url] where FileManager.default.fileExists(atPath:target.path) {
             try FileManager.default.removeItem(at:target)

@@ -3,6 +3,7 @@ import SwiftData
 import UniformTypeIdentifiers
 
 struct ArchiveImport: View {
+    @Environment(\.scenePhase) private var phase
     @Environment(\.modelContext) private var context
     @State private var picker = false
     @State private var file: Data?
@@ -27,10 +28,15 @@ struct ArchiveImport: View {
                     Text("\(preview.tasks.count) tasks · \(preview.goals.count) goals · \(preview.compass?.memories?.count ?? 0) memories")
                     Text("\(preview.logs?.count ?? 0) logs · \(preview.bills?.count ?? 0) bills · \(preview.chat?.count ?? 0) chat messages")
                     Text("Logs, bills and read-only chat history stay local. Numeric log quantities round to whole units. Chat history is never forwarded to AI.")
-                    Text("Existing IDs are skipped. Date-only tasks use 9 AM local time. Goal progress appears in the details. Encrypted sync includes tasks, goals and memories.")
+                    Text("Existing IDs are skipped. Date-only tasks use 9 AM local time. Goal progress appears in the details. New goals with a date and supported whole numbers also get a local progress tracker. Encrypted sync includes tasks, goals and memories.")
                     Button("Add missing records") {
                         do {
-                            let count = try preview.insert(into:context.container) { try preview.insertHistory(in: $0) }
+                            if context.hasChanges { try context.save() }
+                            let count = try preview.insert(into:context.container,beforeSave:{ db,goals,memories in
+                                let n = try preview.insertHistory(in:db,newGoals:goals)
+                                try VaultDisk.invalidateGrants(memories)
+                                return n
+                            })
                             status = "Added \(count) records."
                             self.preview = nil
                         } catch { status = "Import failed. Check the backup format." }
@@ -39,6 +45,8 @@ struct ArchiveImport: View {
                 }
             }
         }.disabled(busy).navigationTitle("Import backup")
+        .privacySensitive()
+        .onChange(of:phase) { _,phase in if phase == .background { generation = UUID(); passphrase = ""; file = nil; preview = nil } }
         .onDisappear { generation = UUID(); passphrase = ""; file = nil; preview = nil }
         .fileImporter(isPresented:$picker,allowedContentTypes:[.json]) { result in
             file = nil
@@ -77,7 +85,7 @@ struct ArchiveImport: View {
 }
 
 extension CompassArchive {
-    @MainActor func insertHistory(in db: ModelContext) throws -> Int {
+    @MainActor func insertHistory(in db: ModelContext,newGoals:Set<UUID>) throws -> Int {
         let parser = DateFormatter()
         parser.locale = Locale(identifier: "en_US_POSIX")
         parser.calendar = Calendar(identifier: .gregorian)
@@ -95,8 +103,17 @@ extension CompassArchive {
         var seen = Set(try db.fetch(FetchDescriptor<DailyRecord>()).compactMap(\.sourceID))
         var existing = Set(try db.fetch(FetchDescriptor<CompassBill>()).map(\.id))
         var added = 0
+        var metrics = Set(try db.fetch(FetchDescriptor<GoalMetric>()).map(\.goalID))
+        for goal in goals where newGoals.contains(goal.id) {
+            guard let date = goal.date, !date.isEmpty, let values = goal.nativeCounts,
+                  metrics.insert(goal.id).inserted else { continue }
+            db.insert(GoalMetric(goalID:goal.id,target:values.target,achieved:values.achieved,
+                                 unit:"units",deadline:try day(date)))
+            added += 1
+        }
         for log in logs ?? [] where seen.insert("web:" + log.id).inserted {
-            let label = LifeModules.categories[log.type] ?? log.type
+            // A web extension must never supply a native automation or sealed-note category.
+            let label = LifeModules.categories[log.type] ?? ("Web log · " + log.type)
             let cash = ["vehicle","expense","travel","inventory","income"].contains(log.type)
             let hours = ["sleep","work"].contains(log.type)
             var fields = [log.note, log.category, log.focus].compactMap { $0 }

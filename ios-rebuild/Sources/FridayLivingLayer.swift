@@ -14,6 +14,7 @@ struct FridayLivingLayer:View {
     @AppStorage("singularity.mute") private var muted = false
     @AppStorage("singularity.speech") private var spoken = false
     @State private var proactive:Task<Void,Never>?
+    @State private var nextReview = Date()
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     private var moving:Bool { motion && !reduced && owner.phase == .active }
     var body:some View {
@@ -40,7 +41,8 @@ struct FridayLivingLayer:View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for:UIResponder.keyboardWillHideNotification)) { _ in owner.keyboard = .greatestFiniteMagnitude }
-        .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in
+            guard let saved = notice.object as? ModelContext, saved.container === db.container else { return }
             if !owner.busy && !owner.expanded { owner.react(.celebrating,seconds:1.6) }
         }
         .onChange(of:owner.phase) { _,value in if value != .active { stopInitiative() } }
@@ -87,6 +89,8 @@ struct FridayLivingLayer:View {
               !voice.speaking,!voice.listening,owner.text.isEmpty,owner.keyboard > 2000,
               Date().timeIntervalSince(owner.lastInteraction) > 15,FocusClock.shared.model.session == nil,
               FridayPersonality.allowsInitiative,owner.window?.base?.rootViewController?.presentedViewController == nil else { return }
+        guard nextReview <= Date() else { return }
+        nextReview = Date().addingTimeInterval(60)
         do {
             guard let message = try FridayPersonality.suggestion(db:db,area:owner.context ?? "") else { return }
             owner.react(.observing)
@@ -135,7 +139,6 @@ private struct SingularityField:View {
     @AppStorage("singularity.mute") private var muted = false
     @State private var point:CGPoint?
     @State private var dragStart:CGPoint?
-    @State private var obstacles:[CGRect] = []
     @State private var bubbleSize = CGSize(width:260,height:120)
     @State private var nextExplore = Date().addingTimeInterval(8)
     private var diameter:CGFloat { min(80,max(40,size)) }
@@ -204,7 +207,6 @@ private struct SingularityField:View {
     }
     private func settle(_ goal:CGPoint,in b:CGRect,animate:Bool) {
         let list = owner.obstacles()
-        if list != obstacles { obstacles = list }
         let target = SingularityPolicy.place(goal,within:b,diameter:diameter,avoiding:list)
         guard target != point else { return }
         withAnimation(animate ? .easeInOut(duration:1.45) : nil) { point = target }

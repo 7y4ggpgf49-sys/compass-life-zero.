@@ -6,6 +6,7 @@ struct StorageAudit: View {
     @State private var results:[String] = []
     @State private var running = false
     @State private var status = ""
+    @State private var security = ""
     var body:some View {
         List {
             Section("Read-only data check") {
@@ -13,6 +14,16 @@ struct StorageAudit: View {
                 Button("Scan saved records") { run() }.disabled(running)
                 if running { ProgressView() }
                 if !status.isEmpty { Text(status) }
+            }
+            Section("Local encryption") {
+                Text("Checks authenticated device files and their repair copies. SwiftData uses iOS file protection. This check does not verify the database, preferences or cloud copies.")
+                Button("Verify encrypted device files") {
+                    do {
+                        let result = try DeviceEnvelope.inspectLocalFiles()
+                        security = "\(result.checked) files checked. \(result.unreadable) could not be authenticated. \(result.mirrorIssues) missing or different repair copies."
+                    } catch { security = "Could not inspect files. Unlock this device and retry." }
+                }
+                if !security.isEmpty { Text(security) }
             }
             if !results.isEmpty {
                 Section("Review") {

@@ -16,3 +16,7 @@ check_suite Sources/SingularityPolicy.swift Tests/SingularityPolicyTest.swift
 check_suite Sources/FridayPersonalityPolicy.swift Tests/FridayPersonalityTest.swift
 check_suite Sources/FridayRegistry.swift Tests/FridayRegistryTest.swift
 check_suite -O Sources/SingularityOrbits.swift Tests/SingularityOrbitTest.swift
+check_suite Sources/FridayWaveform.swift Tests/FridayWaveformTest.swift
+check_suite Sources/CashProjection.swift Tests/ProjectionTest.swift
+if [[ "$(uname -s)" == Darwin ]]; then check_suite Sources/LedgerCSV.swift Sources/BankReconcile.swift Tests/BankTest.swift; fi
+check_suite Sources/Project365Plan.swift Tests/Project365Test.swift

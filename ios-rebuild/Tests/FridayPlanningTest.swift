@@ -35,6 +35,22 @@ enum FridayPlanningTest {
         precondition(FridayStrategy.model(for:"Hello", catalog:["fast-8b","versatile-70b"]) == "fast-8b")
         precondition(FridayStrategy.estimatedMinutes("Email client", samples:[]) == 15)
         precondition(FridayStrategy.estimatedMinutes("Email client", samples:[("Client notes",45)]) == 45)
+        let models = ["openai/gpt-oss-20b","openai/gpt-oss-120b"]
+        precondition(FridayStrategy.model(for:"What is a planet?",catalog:models) == models[0])
+        precondition(FridayStrategy.model(for:"Audit a budget",catalog:models) == models[1])
+        precondition(FridayStrategy.model(for:"Hello",catalog:Array(models.reversed())) == models[0])
+        let outage = NSError(domain:"CompassBackend",code:503)
+        precondition(FridayStrategy.alternateModel(models[1],catalog:models,automatic:true,started:false,error:outage) == models[0])
+        precondition(FridayStrategy.alternateModel(models[1],catalog:models,automatic:false,started:false,error:outage) == nil)
+        precondition(FridayStrategy.alternateModel(models[1],catalog:models,automatic:true,started:true,error:outage) == nil)
+        precondition(FridayStrategy.alternateModel(models[1],catalog:models,automatic:true,started:false,error:NSError(domain:"CompassBackend",code:429)) == nil)
+        let work = "Draft weekly report Wednesday"
+        let corrections = [("Draft weekly report Monday",40),("Draft weekly report Tuesday",45)]
+        precondition(FridayStrategy.correctedMinutes(work,corrections:corrections,generalize:false) == nil)
+        precondition(FridayStrategy.correctedMinutes(work,corrections:corrections,generalize:true) == 45)
+        precondition(FridayStrategy.correctedMinutes(work,corrections:corrections + [(work,70)],generalize:true) == 70)
+        precondition(FridayStrategy.correctedMinutes(work,corrections:corrections + [("Draft weekly report Friday",80)],generalize:true) == nil)
+        precondition(FridayStrategy.correctedMinutes(work,corrections:[corrections[0],corrections[0]],generalize:true) == nil)
         let start = Date(timeIntervalSince1970:1000)
         let busy = [DateInterval(start:start.addingTimeInterval(300), duration:600)]
         precondition(FridayStrategy.slot(from:start,minutes:10,end:start.addingTimeInterval(1800),busy:busy)?.start == start.addingTimeInterval(900))

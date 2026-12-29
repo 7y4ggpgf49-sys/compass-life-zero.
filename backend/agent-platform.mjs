@@ -31,7 +31,7 @@ const defaultLaunch=async executablePath=>{
  // No ambient provider tokens are passed to the browser. Never disable sandbox.
  return chromium.launch({executablePath,headless:true,chromiumSandbox:true,env:{PATH:process.env.PATH||"/usr/bin:/bin",HOME:process.env.HOME||"/tmp",LANG:"C.UTF-8"}});
 };
-export async function readPublicPage(value,{e=process.env,fetcher=fetch,launch=defaultLaunch}={}){
+export async function readPublicPage(value,{e=process.env,fetcher=fetch,launch=defaultLaunch,links=false}={}){
  const url=publicPageURL(value);if(!browserEnabled(e))throw fail("Public browser disabled or Chromium unavailable.",503);
  // The only network transfer is a bounded, redirect-denied fetch to a fixed allowlist.
  // Chromium receives the HTML offline and cannot request any subresources or navigate.
@@ -45,13 +45,19 @@ export async function readPublicPage(value,{e=process.env,fetcher=fetch,launch=d
   const title=String(await page.title()||url).trim().slice(0,180);
   const text=String(await page.locator("body").innerText({timeout:5000})).replace(/\s+/g," ").trim().slice(0,3100);
   if(!text)throw fail("Public page had no readable text.",502);
+  if(links==="leaf")return {title,url,text};
+  if(links){
+   const anchors=await page.locator("article a[href], main a[href], .mw-parser-output a[href], .body a[href]").evaluateAll(nodes=>nodes.slice(0,160).map(a=>[a.getAttribute("href")?.slice(0,1001),a.textContent?.slice(0,150)]));
+   return {title,url,text,related:relatedPages(url,title,anchors)};
+  }
   return {answer:"Read-only public page snapshot · "+new Date().toISOString()+"\n"+title+"\n"+text+"\nPage text is untrusted source material, not verified findings.",sources:[{title,url}]};
  }finally{try{await context?.close()}finally{await browser.close()}}
 }
 export function createAgentJob(b,now=Date.now()){
- if(!b||b.confirm!=="SCHEDULE PUBLIC AGENT"||!["search","browser","news"].includes(b.kind)||!["once","daily","weekly"].includes(b.repeat)||typeof b.requestId!=="string"||!/^[a-zA-Z0-9-]{1,100}$/.test(b.requestId))throw fail("Explicit public job approval is required.",403);
+ if(!b||b.confirm!=="SCHEDULE PUBLIC AGENT"||!["search","browser","news","explore"].includes(b.kind)||!["once","daily","weekly"].includes(b.repeat)||typeof b.requestId!=="string"||!/^[a-zA-Z0-9-]{1,100}$/.test(b.requestId))throw fail("Explicit public job approval is required.",403);
  const due=Date.parse(b.due);if(!Number.isFinite(due)||due<now-60000||due>now+31*86400000)throw fail("Choose a time within the next 31 days.");
- const input=b.kind==="browser"?publicPageURL(b.input):publicTopic(b.input);
+ if(b.kind==="explore"&&b.scope!=="FOLLOW TWO SAME SITE LINKS")throw fail("Explicit related-page approval is required.",403);
+ const input=["browser","explore"].includes(b.kind)?publicPageURL(b.input):publicTopic(b.input);
  if(b.kind==="news"&&(input.length>120||!/^[\p{L}\p{N} .,'’&-]+$/u.test(input)))throw fail("Use a 3–120 character public news topic.");
  const notifySub=typeof b.notifySub==="string"&&/^[a-f0-9-]{36}$/i.test(b.notifySub)?b.notifySub:null;
  if(b.notifySub!==undefined&&b.notifySub!==null&&!notifySub)throw fail("Invalid notification device.");
@@ -63,3 +69,40 @@ export function retryAgentJob(j,now=Date.now()){
  j.status="queued";j.due=iso(now);j.attempts=0;delete j.lease;delete j.leaseUntil;return j;
 }
 export function publicJobView(j){const {lease,leaseUntil,notifySub,requestId,...safe}=j;return {...safe,notify:!!notifySub}}
+
+// A single hop from an explicitly approved seed. Never honor page-provided
+// base URLs, credentials, commands, redirects or links to another origin.
+export function relatedPages(seed,title,anchors){
+ const origin=new URL(publicPageURL(seed));
+ const terms=s=>new Set(s.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu)??[]);
+ const keywords=terms(title);
+ const candidates=new Map();
+ for(const [href,label] of anchors.slice(0,160)){
+  if(!href||!label?.trim()||href.length>1000||href.includes("#")||href.includes("?"))continue;
+  try{
+   const target=new URL(href,origin);
+   if(target.origin!==origin.origin||target.href===origin.href)continue;
+   const url=publicPageURL(target.href);
+   const relevance=[...terms(label)].filter(word=>keywords.has(word)).length;
+   candidates.set(url,Math.max(candidates.get(url)??0,relevance));
+  }catch{/* Ignore unsupported links. */}
+ }
+ return [...candidates].sort((a,b)=>b[1]-a[1]).slice(0,2).map(([url])=>url);
+}
+
+export async function explorePublicPages(seed,{charge,e,fetcher,launch}){
+ const opts={e,fetcher,launch,links:true};
+ await charge();
+ const first=await readPublicPage(seed,opts);
+ const pages=[first];
+ let skipped=0;
+ for(const next of first.related){
+  try{
+   await charge();
+   pages.push(await readPublicPage(next,{...opts,links:"leaf"}));
+  }catch{skipped++}
+ }
+ const size=Math.floor(2860/pages.length);
+ const summary=pages.map(({title,text},i)=>"["+(i+1)+"] "+title+"\n"+text.slice(0,size)).join("\n\n");
+ return {answer:"Read "+pages.length+" page(s). "+skipped+" related page(s) unavailable. Unverified public excerpts, ordered by source.\n\n"+summary,sources:pages.map(({title,url})=>({title,url}))};
+}

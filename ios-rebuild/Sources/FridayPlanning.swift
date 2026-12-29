@@ -117,6 +117,31 @@ extension MemoryRelevance {
 }
 
 enum FridayStrategy {
+    // Corrections arrive newest first. A single edit overrides an exact title.
+    // Generalize only when two separate similar titles agree within 20%.
+    static func correctedMinutes(_ title:String, corrections:[(String,Int)], generalize:Bool) -> Int? {
+        func key(_ text:String) -> String {
+            text.lowercased().split(whereSeparator: { $0.isWhitespace }).joined(separator:" ")
+        }
+        let target = key(title)
+        guard !target.isEmpty else { return nil }
+        let words = MemoryRelevance.tokens(title)
+        var seen = Set<String>()
+        var neighbors = [Int]()
+        for (name, minutes) in corrections where (1...480).contains(minutes) {
+            let candidate = key(name)
+            if target == candidate { return minutes }
+            guard generalize, words.count >= 3, neighbors.count < 5, seen.insert(candidate).inserted else { continue }
+            let other = MemoryRelevance.tokens(candidate)
+            let count = words.intersection(other).count
+            guard count >= 3, count * 5 >= 3 * words.union(other).count,
+                  candidate.split(separator:" ").first == target.split(separator:" ").first else { continue }
+            neighbors.append(minutes)
+        }
+        guard neighbors.count >= 2, let low = neighbors.min(), let high = neighbors.max(), high * 5 <= low * 6 else { return nil }
+        return neighbors.sorted()[neighbors.count / 2]
+    }
+
     static func estimatedMinutes(_ title: String, samples: [(String, Int)]) -> Int {
         let tokens = MemoryRelevance.tokens(title)
         let times = samples.filter { (1...480).contains($0.1) && !MemoryRelevance.tokens($0.0).isDisjoint(with: tokens) }.map(\.1).sorted()
@@ -138,12 +163,25 @@ enum FridayStrategy {
     }
 
     static func model(for prompt: String, catalog: [String]) -> String? {
-        let complex = prompt.count > 280 || ["compare", "tradeoff", "analyze", "plan", "reason", "evaluate", "explain"].contains { prompt.localizedCaseInsensitiveContains($0) }
+        let tokens = Set(prompt.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init))
+        let complex = prompt.count > 280 || !tokens.isDisjoint(with: ["compare","tradeoff","analyze","plan","reason","evaluate","explain","debug","calculate","forecast","reconcile","prioritize","dependencies","optimize","audit"])
         let preferred = complex ? ["70b", "120b", "reason", "versatile", "32b"] : ["instant", "8b", "mini", "20b"]
         for key in preferred {
-            if let result = catalog.first(where: { $0.localizedCaseInsensitiveContains(key) }) { return result }
+            if let result = catalog.first(where: { model in
+                let components = model.lowercased().split { !$0.isLetter && !$0.isNumber }
+                return components.contains { String($0) == key }
+            }) { return result }
         }
-        return nil
+        return catalog.first
+    }
+
+    // Only an automatic selection may move to another discovered model.
+    // Keep the caller’s retry budget and never replace a partially read answer.
+    static func alternateModel(_ current:String?, catalog:[String], automatic:Bool,
+                               started:Bool, error:NSError) -> String? {
+        guard automatic, !started, let current, catalog.contains(current),
+              error.domain == "CompassBackend", [500,502,503,504].contains(error.code) else { return nil }
+        return catalog.first { $0 != current }
     }
 
     static func score(benefit: Int, urgency: Int, cost: Int, risk: Int, cautious: Bool) -> Int {

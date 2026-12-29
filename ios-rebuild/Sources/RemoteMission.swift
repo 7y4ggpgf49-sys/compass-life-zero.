@@ -7,9 +7,11 @@ private extension Specialist {
         case .planner, .projects: return "Planner"
         case .finance: return "Budget coach"
         case .research: return "Researcher"
-        case .chief: return "Editor"
+        case .chief: return "Chief reviewer"
         case .creative: return "Editor"
-        case .career, .wellness, .fitness: return "General"
+        case .career: return "Career"
+        case .wellness: return "Wellness"
+        case .fitness: return "Fitness"
         }
     }
 
@@ -37,6 +39,7 @@ struct RemoteMission: View {
     @State private var restored = false
     @State private var invalid = false
     @State private var confirmTeam = false
+    @State private var independent = false
     @EnvironmentObject private var backend: CompassBackend
     @Environment(\.modelContext) private var db
     @Environment(\.scenePhase) private var phase
@@ -175,6 +178,8 @@ struct RemoteMission: View {
             }
             .disabled(!canSend(text))
             if roles.count - outputs.count >= 2 {
+                Toggle("Independent opinions",isOn:$independent)
+                Text("With independent opinions, only the final Chief of Staff receives excerpts from other roles. The first question below still includes any handoff you entered.").font(.caption)
                 Button("Run remaining specialists…") { confirmTeam = true }
                     .disabled(!canSend(text) || objective.utf16.count > 600)
                     .confirmationDialog("Send up to \(roles.count - outputs.count) questions?", isPresented: $confirmTeam, titleVisibility: .visible) {
@@ -183,7 +188,7 @@ struct RemoteMission: View {
                             submit(role, question: text, team: true)
                         }
                     } message: {
-                        Text("Send this question first. Each following specialist receives the objective and excerpts of answers generated in this sequence, which may repeat private context. Only reports and recovery progress are written. Stops on interruption or error.")
+                        Text(independent ? "Send this question first, then just the objective and role instructions. A final Chief of Staff also receives excerpts from this sequence that could contain private information." : "Send this question first. Each following specialist receives the objective and excerpts of answers generated in this sequence, which may repeat private context. Only reports and recovery progress are written. Stops on interruption or error.")
                     }
                 if objective.utf16.count > 600 { Text("Shorten the objective to 600 UTF-16 units for team mode.").font(.caption) }
             }
@@ -205,6 +210,8 @@ struct RemoteMission: View {
         let origin = backend.baseURL
         let chosenModel = model
         let start = outputs.count
+        let provider = backend.status?.chatProvider
+        let separate = independent
         requestID = token
         status = ""
         partial = ""
@@ -217,7 +224,7 @@ struct RemoteMission: View {
                 while let current = step {
                     try Task.checkCancellation()
                     guard token == requestID, phase == .active, !forceLocal, backend.isConfigured,
-                          origin == backend.baseURL, chosenModel == model, prompt.utf16.count <= 2000 else {
+                          origin == backend.baseURL, provider == backend.status?.chatProvider, chosenModel == model, prompt.utf16.count <= 2000 else {
                         status = "Mission paused. Review the next question and provider."
                         return
                     }
@@ -230,7 +237,8 @@ struct RemoteMission: View {
                     guard save(response), team, let following = step else { return }
                     partial = ""
                     status = "Saved. Preparing the next specialist."
-                    handoff = FridayPlanning.digest(Array(outputs.dropFirst(start)), units: 900)
+                    let summary = FridayPlanning.digest(Array(outputs.dropFirst(start)), units: 900)
+                    handoff = separate && following != .chief ? "" : summary
                     prompt = question(following)
                 }
             } catch {

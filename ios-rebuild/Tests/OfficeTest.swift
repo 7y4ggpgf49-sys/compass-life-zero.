@@ -15,6 +15,10 @@ enum OfficeTest {
         let decoded = OfficeReader()
         try decoded.read(rich,word:true)
         precondition(decoded.document == styled)
+        let flow = OfficeParagraph(runs:[OfficeRun(text:"Hanging indent")],indent:720,keepLines:true,widowControl:false,before:240,rightIndent:180,firstLine:-360)
+        let flowDoc = try OfficeXML.export(text:flow.text,sheets:[],word:true,styled:[flow])
+        try decoded.read(flowDoc,word:true)
+        precondition(decoded.document == [flow])
         let workflow = WordRecipe(contents:true)
         let (outlined,paper) = try workflow.apply(OfficeParagraph.plain("# Brief\n## Delivery\n{{today}}",title:false),
                                                     layout:WordLayout(header:"{{today}}"),date:"May 2")
@@ -84,6 +88,11 @@ enum OfficeTest {
         var lookup = OfficeSheet()
         lookup.cells[0] = "1"; lookup.cells[1] = "8"
         lookup.cells[26] = "2"; lookup.cells[27] = "12"
+        lookup.cells[4] = "=SUMIFS(B1:B2,A1:A2,\">1\",B1:B2,\"<20\")"
+        lookup.cells[5] = "=AVERAGEIFS(B1:B2,A1:A2,\">0\")"
+        lookup.cells[6] = "=COUNTIFS(A1:A2,\">0\",B1:B2,\"<=10\")"
+        let filtered = try [4,5,6].map { try lookup.evaluate($0) }
+        precondition(filtered == [12,10,1])
         lookup.cells[2] = "=VLOOKUP(2,A1:B2,2,0)"
         lookup.cells[3] = "=INDEX(A1:B2,MATCH(1,A1:A2,0),2)"
         lookup.cells[OfficeSheet.capacity-1] = "=SUMPRODUCT(A1:A2,B1:B2)"

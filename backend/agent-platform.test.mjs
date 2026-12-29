@@ -33,3 +33,34 @@ test("public news schedules validate and reject private topics",()=>{
  assert.throws(()=>createAgentJob({...base,kind:"news",input:"my bank account"},now));
  assert.throws(()=>createAgentJob({...base,kind:"news",input:"a".repeat(121)},now));
 });
+
+import {explorePublicPages,relatedPages} from "./agent-platform.mjs";
+test("related-page research requires separate approval and limits scope to two same-origin links",async()=>{
+ const input="https://en.wikipedia.org/wiki/Eclipse",job={...base,input,kind:"explore"};
+ assert.throws(()=>createAgentJob(job,now),/approval/);
+ const approved=createAgentJob({...job,scope:"FOLLOW TWO SAME SITE LINKS"},now);
+ assert.equal(claimJob([approved],now+1000).kind,"explore");
+ const anchors=[["#home","Home"],["https://docs.python.org/3/page","Eclipse"],["/wiki/Foo?state=abc","Eclipse"],["/wiki/Special:Export","Export"],["http://127.0.0.1/wiki/Secret","Eclipse"],["/wiki/Shadow","Shadow"],["/wiki/Moon","Moon"],["./Lunar_eclipse","Lunar eclipse"],["./Lunar_eclipse","Lunar eclipse"]];
+ const urls=["https://en.wikipedia.org/wiki/Lunar_eclipse","https://en.wikipedia.org/wiki/Shadow"];
+ assert.deepEqual(relatedPages(input,"Eclipse",anchors),urls);
+ const seen=[];
+ let charged=0,scans=0;
+ const result=await explorePublicPages(input,{
+  e:{ENABLE_AGENT_BROWSER:"true",AGENT_CHROMIUM_PATH:process.execPath},
+  charge:async()=>{charged++},
+  fetcher:async(url,opts)=>{
+   seen.push(url);assert.equal(opts.redirect,"error");
+   return new Response("<p>article</p>",{status:url===urls[1]?404:200,headers:{"Content-Type":"text/html"}});
+  },
+  launch:async()=>({async newContext(){
+   return {async route(){},async newPage(){return {
+    async setContent(){},async title(){return "Eclipse"},
+    locator(){return {async innerText(){return "Article body"},async evaluateAll(){scans++;return anchors}}}
+   }},async close(){}}
+  },async close(){}})
+ });
+ assert.deepEqual(seen,[input,...urls]);
+ assert.equal(scans,1);assert.equal(charged,3);
+ assert.deepEqual(result.sources.map(s=>s.url),[input,urls[0]]);
+ assert.match(result.answer,/1 related page\(s\) unavailable/);
+});

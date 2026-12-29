@@ -8,6 +8,8 @@ struct FridayDayDesk: View {
     @Query private var plans:[TaskPlan]
     @Query(sort:\CompassGoal.title) private var goals:[CompassGoal]
     @Query(filter:#Predicate<DailyRecord> { $0.category == "Work (min)" }) private var work:[DailyRecord]
+    @Query(filter:#Predicate<DailyRecord> { $0.category == "Time correction" }) private var changes:[DailyRecord]
+    @AppStorage("friday.similarEstimates") private var similar = false
     @State private var start = Date()
     @State private var end = Calendar.current.date(bySettingHour:20,minute:0,second:0,of:.now) ?? .now
     @State private var busy:[DateInterval] = []
@@ -21,6 +23,7 @@ struct FridayDayDesk: View {
 
     private var open: [CompassTask] { tasks.filter { !$0.isComplete } }
     private func schedule() -> [String] {
+        let corrections = changes.sorted { $0.created > $1.created }.map { ($0.note,$0.amount) }
         let entries = work.map { ($0.note,$0.amount) }
         let details = Dictionary(plans.map { ($0.taskID,$0) }, uniquingKeysWith: { a,_ in a })
         let active = open.filter { $0.dueDate <= end }
@@ -34,7 +37,7 @@ struct FridayDayDesk: View {
         var cursor = start
         while let i = remaining.firstIndex(where: { done.isSuperset(of: details[$0.id]?.requirements ?? []) }) {
             let task = remaining.remove(at:i)
-            let estimate = FridayStrategy.estimatedMinutes(task.title,samples:entries)
+            let estimate = FridayStrategy.correctedMinutes(task.title,corrections:corrections,generalize:similar) ?? FridayStrategy.estimatedMinutes(task.title,samples:entries)
             guard let block = FridayStrategy.slot(from:cursor,minutes:estimate,end:end,busy:busy) else {
                 lines.append("No room • \(task.title) • \(estimate) min")
                 continue
@@ -58,7 +61,7 @@ struct FridayDayDesk: View {
                 Button("Reserve busy times from Apple Calendar") {
                     Task { await loadBusy() }
                 }.disabled(start >= end || end.timeIntervalSince(start) > 86400)
-                Text("\(busy.count) calendar blocks loaded. Estimates use matching Work logs or title keywords. Due times stay unchanged.").font(.caption)
+                Text("\(busy.count) calendar blocks loaded. Estimates use coaching corrections, Work logs or title keywords. Due times stay unchanged.").font(.caption)
                 if start >= end { Text("Choose a finish after the start.") }
                 else if lines.isEmpty { Text("No open tasks due by the finish time.") }
                 else {

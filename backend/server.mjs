@@ -2,7 +2,7 @@ import {fridayVoice} from "./friday-voice.mjs";
 import {securityReview} from "./security-review.mjs";
 import http from "node:http";
 import {editMonitor,acknowledgeRun,adjustSchedule,scheduleFailure,createResearchJob,claimJob,finishJob,createMetrics} from "./scheduler.mjs";
-import {browserDomains,browserEnabled,publicTopic,readPublicPage,createAgentJob,sameAgentJob,retryAgentJob,publicJobView} from "./agent-platform.mjs";
+import {browserDomains,browserEnabled,publicTopic,readPublicPage,explorePublicPages,createAgentJob,sameAgentJob,retryAgentJob,publicJobView} from "./agent-platform.mjs";
 import {createLimiter,validOrigin,takeDailyQuota,readJsonObject} from "./guard.mjs";
 import {groqChat,groqModels} from "./groq.mjs";
 import {freeChat} from "./free-router.mjs";
@@ -60,6 +60,10 @@ const headers=()=>({Authorization:"Bearer "+E.OPENAI_API_KEY,"OpenAI-Safety-Iden
 function extract(x){const sources=[],parts=[];for(const i of x.output||[])for(const c of i.content||[])if(c.type==="output_text"){parts.push(String(c.text||""));for(const a of c.annotations||[])if(a.type==="url_citation"&&/^https?:\/\//i.test(a.url||"")&&!sources.some(s=>s.url===a.url))sources.push({url:a.url,title:String(a.title||a.url).slice(0,200)})}return {answer:parts.join("\n").slice(0,12000),sources:sources.slice(0,20)}}
 function history(x){return Array.isArray(x)?x.slice(-8).filter(a=>a&&["user","assistant"].includes(a.role)&&typeof a.content==="string").map(a=>({role:a.role,content:a.content.slice(0,1500)})):[]}
 const specialties=new Map([
+ ["Chief reviewer","Review supplied recommendations for conflicting evidence, hidden assumptions and feasibility. Identify approval gates and recommend one next step. Do not imply tasks were executed."],
+ ["Career","Map the objective to skills, milestones, evidence of progress and open questions. Do not invent experience or qualifications."],
+ ["Wellness","Explain observations conservatively. Avoid diagnoses or treatment recommendations. Separate observations from inferences."],
+ ["Fitness","Use gradual progressions with rest, adaptations and stopping guidance. Do not prescribe injury treatment."],
  ["Planner","Plan with concrete dependencies, deadlines, preparation time and conflicts. Use only supplied availability. Do not assume appointments."],
  ["Researcher","Separate evidence, inference and open questions. Use citations only from supplied reference material. Do not invent sources or claim live search."],
  ["Editor","Produce an editable draft suited to the stated audience. Preserve facts and flag missing names or dates."],
@@ -107,6 +111,7 @@ async function dispatch(){return mutate(async s=>{for(const j of s.jobs.filter(j
  try{if(a.apple)await sendApple(E,a.apple);else await webpush.sendNotification(a.value,JSON.stringify({title:"Compass",body:"A scheduled Compass reminder is ready."}),{TTL:3600,timeout:10000});j.status="sent"}catch(e){j.attempts++;if([404,410].includes(e.statusCode)){s.subs=s.subs.filter(x=>x.id!==a.id);j.status="expired"}else if(j.attempts>=3)j.status="failed";else j.due=new Date(Date.now()+60000*j.attempts).toISOString()}}s.jobs=s.jobs.filter(j=>j.status==="queued"||Date.parse(j.due)>Date.now()-7*86400000).slice(-200)})}
 const tickets=new Map(),metrics=createMetrics();
 const schedulerEnabled=flag("ENABLE_BACKGROUND_RESEARCH")&&world.publicResearch;
+const reasoningCooldowns=new Map();
 const agentJobsEnabled=flag("ENABLE_AGENT_JOBS"),agentBrowser=agentJobsEnabled&&browserEnabled(E),agentNews=agentJobsEnabled&&flag("ENABLE_PUBLIC_NEWS"),agentFallback=flag("ENABLE_AGENT_FREE_FALLBACK");
 async function runResearchJob(){
  if(!schedulerEnabled||!(state.researchJobs||[]).some(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()||j.status==="running"&&Date.parse(j.leaseUntil)<=Date.now()))return;
@@ -114,7 +119,7 @@ async function runResearchJob(){
  let result;try{await use("scheduled-public",10);const a=await publicSearch(claim.question,{e:{ENABLE_PUBLIC_RESEARCH:"true",ENABLE_BRAVE_SEARCH:"false"}});result={ok:true,...a}}catch(error){result=scheduleFailure(error)}
  await mutate(s=>finishJob(s.researchJobs??=[],claim,result));
 }
-function agentProvider(kind){return agentJobsEnabled&&(kind==="search"?world.publicResearch:kind==="browser"?agentBrowser:kind==="news"?agentNews:false)}
+function agentProvider(kind){return agentJobsEnabled&&(kind==="search"?world.publicResearch:["browser","explore"].includes(kind)?agentBrowser:kind==="news"?agentNews:false)}
 async function runAgentJob(){
  if(!agentJobsEnabled||!(state.agentJobs||[]).some(j=>j.status==="queued"&&Date.parse(j.due)<=Date.now()||j.status==="running"&&Date.parse(j.leaseUntil)<=Date.now()))return;
  const claim=await mutate(s=>claimJob(s.agentJobs??=[]));if(!claim)return;
@@ -122,7 +127,24 @@ async function runAgentJob(){
  try{
   if(!agentProvider(claim.kind))throw err("Agent provider disabled",503);
   await use("public-agent",12);
-  const a=claim.kind==="news"?(await use("public-news",10),newsJobReport(await publicNews(claim.input))):claim.kind==="browser"?(await use("public-browser",5),await readPublicPage(claim.input,{e:E})):await publicSearch(claim.input,{e:{ENABLE_PUBLIC_RESEARCH:"true",ENABLE_BRAVE_SEARCH:"false"}});
+  let a;
+  switch(claim.kind){
+   case "news":
+    await use("public-news",10);
+    a=newsJobReport(await publicNews(claim.input));
+    break;
+   case "explore":
+    a=await explorePublicPages(claim.input,{e:E,charge:()=>use("public-browser",5)});
+    break;
+   case "browser":
+    await use("public-browser",5);
+    a=await readPublicPage(claim.input,{e:E});
+    break;
+   case "search":
+    a=await publicSearch(claim.input,{e:{ENABLE_PUBLIC_RESEARCH:"true",ENABLE_BRAVE_SEARCH:"false"}});
+    break;
+   default:throw err("Unsupported agent provider",400);
+  }
   result={ok:true,...a};
  }catch(error){result=scheduleFailure(error)}
  const committed=await mutate(s=>finishJob(s.agentJobs??=[],claim,result));
@@ -193,7 +215,7 @@ async function route(path,b){switch(path){
   if(local)adapters.push({name:"local Ollama",run:async()=>{await use("local",100);const a=await (await remote("http://127.0.0.1:11434/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:E.OLLAMA_MODEL,stream:false,messages,options:{num_predict:700}})})).json();return {answer:String(a.message?.content||""),sources:[]}}});
   if(groq)adapters.push({name:"Groq",run:async()=>{await use("groq",60);return groqChat({apiKey:E.GROQ_API_KEY,model:E.GROQ_MODEL||"openai/gpt-oss-20b",messages,onRetry:()=>use("groq",60),onStatus:d=>{aiDiagnostic={...d,at:new Date().toISOString()}}})}});
   if(backup)adapters.push({name:"OpenRouter free",run:async()=>{await use("free-backup",45);return freeChat({apiKey:E.OPENROUTER_API_KEY,question})}});
-  return freeAgentReason({adapters,allowFallback:agentFallback&&b.allowFallback===true});
+  return freeAgentReason({adapters,cooldowns:reasoningCooldowns,allowFallback:agentFallback&&b.allowFallback===true});
  }
  case "/research/jobs":return {enabled:schedulerEnabled,jobs:(state.researchJobs||[]).map(({lease,leaseUntil,...j})=>j)};
  case "/research/schedule":{if(!schedulerEnabled)throw err("Background public research disabled",503);const job=createResearchJob(b);return mutate(s=>{const a=s.researchJobs??=[];if(a.length>=20)throw err("Research queue limit reached",409);if(a.some(j=>["queued","running","paused"].includes(j.status)&&j.question.toLowerCase()===job.question.toLowerCase()&&j.repeat===job.repeat))throw err("Duplicate public schedule",409);a.push(job);return {id:job.id,due:job.due}})}
@@ -228,6 +250,12 @@ async function route(path,b){switch(path){
  if(sender!==gmail)throw err("Gmail account changed. Review again.",409);
  const out=await sender.send(b);await mutate(s=>{const a=s.mailReceipts.find(x=>x.requestId===requestId);a.status="sent";a.id=out.id});return out;
  }
+ case "/finance/availability":return {
+  mode,bank:!!bank,credit:!!credit,links:state.items.length,
+  automaticBank:!!bank&&flag("ENABLE_BANK_AUTO_SYNC")&&state.items.length>0,
+  automaticCredit:!!credit&&flag("ENABLE_CREDIT_AUTO_SYNC"),
+  bankLast:state.bankLast||null,creditLast:state.creditLast||null
+ };
  case "/bank/balances":{if(!bank)throw err("Bank disabled",503);await use("bank-balances",5);const accounts=[];for(const i of state.items){const a=await plaid("/accounts/get",{access_token:i.token});for(const v of (a.accounts||[]).slice(0,30))accounts.push({name:String(v.name||"Account").slice(0,120),mask:String(v.mask||"").slice(0,8),currency:v.balances?.iso_currency_code||null,current:Number.isFinite(v.balances?.current)?v.balances.current:null,available:Number.isFinite(v.balances?.available)?v.balances.available:null,type:String(v.type||"")})}return {accounts,cached:true,readAt:new Date().toISOString()}};
  case "/bank/link":if(b.expectedMode!==undefined&&b.expectedMode!==mode)throw err("Bank mode changed. Refresh first.",409);await use("bank-link",5);{if(!E.BACKEND_ORIGIN)throw err("Configure BACKEND_ORIGIN",503);const a=await plaid("/link/token/create",{user:{client_user_id:owner},client_name:"Compass",products:["transactions"],country_codes:["US"],language:"en",transactions:{days_requested:90}});for(const [k,v] of tickets)if(v<Date.now())tickets.delete(k);const ticket=randomBytes(32).toString("hex");tickets.set(ticket,Date.now()+600000);return {linkToken:a.link_token,ticket}}
  case "/bank/exchange":if(typeof b.publicToken!=="string"||!b.publicToken.startsWith("public-")||b.publicToken.length>500)throw err("Invalid public token");return mutate(async s=>{if(s.items.length>=5)throw err("Connection limit reached");const a=await plaid("/item/public_token/exchange",{public_token:b.publicToken});if(!s.items.some(i=>i.id===a.item_id))s.items.push({id:a.item_id,token:a.access_token,cursor:"",transactions:[]});return {connected:true}});

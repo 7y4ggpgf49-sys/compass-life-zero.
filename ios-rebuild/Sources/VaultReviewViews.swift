@@ -20,7 +20,8 @@ struct VaultForegroundRetry: ViewModifier {
                     CompassNativeVaultSync.shared.checkWhenDue(context: context, backend: backend)
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { _ in
+            .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in
+                guard let saved = notice.object as? ModelContext, saved.container === context.container else { return }
                 guard onSave, phase == .active else { return }
                 let sync = CompassNativeVaultSync.shared
                 guard !sync.syncing, sync.autoMinutes > 0, sync.review == nil else { return }
@@ -118,18 +119,25 @@ struct VaultCheckpoints: View {
     @State private var selected = ""
     @State private var message = ""
     @State private var confirm = false
+    @State private var temporaryKey = ""
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         List {
             Section("On this device") {
                 Text("Conflict copies open with the recovery key used at sync time. Restoring creates a separate record with a new ID. Restored daily amounts count toward totals again. Check for an existing copy first. Task dependencies are not duplicated.")
+                SecureField("Previous recovery key (optional)",text:$temporaryKey)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .onChange(of:temporaryKey) { _,_ in names = []; selected = ""; loaded = nil; message = ""; confirm = false }
+                Button("Look up conflict copies") { refresh() }
+                Text("A previous key opens copies for this session only. It does not change your active sync key.").font(.caption)
                 if names.isEmpty { Text("No saved conflicts for this key.") }
                 ForEach(names, id: \.self) { name in
                     Button(dateLabel(name)) {
                         selected = name
                         loaded = nil
                         do {
-                            loaded = try VaultDisk.recovery().read(VaultDisk.Checkpoint.self, name: name)
+                            loaded = try VaultDisk.recovery(temporaryKey:temporaryKey).read(VaultDisk.Checkpoint.self, name: name)
                             message = ""
                         } catch { message = error.localizedDescription }
                     }
@@ -142,16 +150,19 @@ struct VaultCheckpoints: View {
                         if let phone = row.phone { version("iPhone", phone) }
                         if let cloud = row.cloud { version("Cloud", cloud) }
                     }
-                    Button("Delete encrypted checkpoint", role: .destructive) { confirm = true }
+                    if temporaryKey.isEmpty { Button("Delete encrypted checkpoint", role: .destructive) { confirm = true } }
                 }
             }
         }
         .navigationTitle("Conflict copies")
+        .privacySensitive()
         .onAppear { refresh() }
+        .onChange(of:phase) { _,next in if next == .background { clear() } }
+        .onDisappear { clear() }
         .confirmationDialog("Permanently remove this local checkpoint?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Delete checkpoint", role: .destructive) {
                 do {
-                    try VaultDisk.recovery().removeCheckpoint(selected)
+                    try VaultDisk.recovery(temporaryKey:temporaryKey).removeCheckpoint(selected)
                     loaded = nil
                     refresh()
                 } catch { message = error.localizedDescription }
@@ -170,8 +181,12 @@ struct VaultCheckpoints: View {
         }
     }
 
+    private func clear() {
+        temporaryKey = ""; names = []; selected = ""; loaded = nil; message = ""; confirm = false
+    }
+
     private func refresh() {
-        do { names = try VaultDisk.recovery().checkpoints(); message = "" }
+        do { names = try VaultDisk.recovery(temporaryKey:temporaryKey).checkpoints(); message = "" }
         catch { message = error.localizedDescription }
     }
 

@@ -116,3 +116,22 @@ struct VaultLogEntry: Codable, Equatable {
         return groups.contains(group)
     }
 }
+
+/// Count each occurrence independently. A duplicated row cannot hide a missing
+/// row and SwiftData may return the same collection in a different order.
+enum RecoveryComparison {
+    static func missing<T:Hashable>(_ expected:[T],among actual:[T]) -> Int {
+        var counts = [T:Int]()
+        for item in actual { counts[item,default:0] += 1 }
+        var missing = 0
+        for item in expected {
+            if let count = counts[item], count > 0 { counts[item] = count - 1 }
+            else { missing += 1 }
+        }
+        return missing
+    }
+
+    static func scheduleAmount(_ category:String,_ amount:Int) -> Int {
+        category == "Specialist schedule" && [0,1,7].contains(amount) ? -1 - amount : amount
+    }
+}

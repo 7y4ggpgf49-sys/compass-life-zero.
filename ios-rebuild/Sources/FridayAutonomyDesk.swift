@@ -11,10 +11,11 @@ import SwiftData
         let settings = Dictionary(plans.map { ($0.taskID,$0) },uniquingKeysWith:{ first,_ in first })
         let completed = Set(tasks.filter(\.isComplete).map(\.id))
         let samples = logs.filter { $0.category == "Work (min)" }.map { ($0.note,$0.amount) }
-        let corrections = logs.filter { $0.category == "Time correction" && (1...480).contains($0.amount) }.sorted { $0.created > $1.created }
+        let corrections = logs.filter { $0.category == "Time correction" && (1...480).contains($0.amount) }.sorted { $0.created > $1.created }.map { ($0.note,$0.amount) }
+        let similar = UserDefaults.standard.bool(forKey:"friday.similarEstimates")
         let work = tasks.filter { !$0.isComplete }.map { task in
-            let learned = corrections.first { $0.note.localizedCaseInsensitiveCompare(task.title) == .orderedSame }
-            let minutes = learned?.amount ?? FridayStrategy.estimatedMinutes(task.title,samples:samples)
+            let learned = FridayStrategy.correctedMinutes(task.title, corrections:corrections, generalize:similar)
+            let minutes = learned ?? FridayStrategy.estimatedMinutes(task.title,samples:samples)
             return FridayDiagnostics.Work(id:task.id,title:task.title,due:task.dueDate,minutes:minutes,requires:settings[task.id]?.requirements ?? [])
         }
         return FridayDiagnostics.risks(work,completed:completed,now:.now)
