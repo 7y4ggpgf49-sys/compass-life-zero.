@@ -12,6 +12,14 @@ enum OfficeTest {
             OfficeRun(text:"One\t",bold:true,italic:true,halfPoints:36,color:"007766",font:"Arial"),
             OfficeRun(text:"& two\nthree",underline:true,strike:true)])]
         let rich = try OfficeXML.export(text:styled[0].text,sheets:[],word:true,styled:styled)
+        var testSheet35 = OfficeSheet()
+        testSheet35.cells[0] = "=1+1"; testSheet35.bold.insert(0)
+        var officeDraft35 = OfficeCheckpoint(word:true,rich:styled,layout:WordLayout(),formatTitle:false,text:styled[0].text,
+            sheets:[testSheet35],page:0,selected:0,openedWord:rich,openedSheet:nil,openedBlocks:styled,openedLayout:WordLayout(),openedPages:[])
+        let savedOffice35 = try JSONDecoder().decode(OfficeCheckpoint.self,from:JSONEncoder().encode(officeDraft35))
+        precondition(savedOffice35.valid && savedOffice35 == officeDraft35)
+        officeDraft35.selected = OfficeSheet.capacity
+        precondition(!officeDraft35.valid)
         let decoded = OfficeReader()
         try decoded.read(rich,word:true)
         precondition(decoded.document == styled)

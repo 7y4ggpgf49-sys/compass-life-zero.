@@ -1,6 +1,6 @@
 import Foundation
 
-struct OfficeSheet: Equatable {
+struct OfficeSheet: Codable, Equatable {
     static let maximumSheets = 8
     var name = "Compass"
     static func validName(_ value: String) -> Bool {
@@ -71,7 +71,7 @@ struct OfficeSheet: Equatable {
         self = copy
     }
 
-    enum Format: Int, CaseIterable {
+    enum Format: Int, Codable, CaseIterable {
         case general, decimal, percent, dollars, thousands
         var title: String { ["General","Decimal","Percent","USD","Thousands"][rawValue] }
         var numberID: Int { [0,2,10,164,3][rawValue] }

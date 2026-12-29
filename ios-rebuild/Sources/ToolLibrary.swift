@@ -217,7 +217,11 @@ private struct CalculationSheet: View {
                 }
                 Text("Estimate using constant inputs. No records or accounts are changed.").font(.caption)
             }.padding()
-        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }.pageIdentity("CalculationSheet").navigationTitle(item.name)
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+        .modifier(RememberEntry(key:"calculator-" + item.name.utf8.map { String($0,radix:16) }.joined(),active:true,value:Binding(get:{
+            SavedEntry(name:"",details:"",inputs:inputs)
+        },set:{ saved in if let values = saved.inputs,values.count == 3 { inputs = values } })))
+        .pageIdentity("CalculationSheet").navigationTitle(item.name)
     }
 }
 

@@ -41,7 +41,9 @@ struct MessageDesk: View {
     @State private var attachments: [LetterAttachment] = []
     @State private var person = ""
     @State private var recipient = ""
+    private let standalone:Bool
     init(replySubject: String? = nil) {
+        standalone = replySubject == nil
         if let replySubject {
             _channel = State(initialValue: .email)
             _subject = State(initialValue: replySubject.lowercased().hasPrefix("re:") ? replySubject : "Re: " + replySubject)
@@ -144,6 +146,13 @@ struct MessageDesk: View {
                 if !status.isEmpty { Text(status).font(.callout).textSelection(.enabled) }
             }
         }
+        .modifier(RememberEntry(key:"outgoing-message",active:standalone,value:Binding(get:{
+            SavedEntry(name:subject,details:message,category:channel.rawValue)
+        },set:{ saved in
+            subject = saved.name; message = saved.details
+            if let savedChannel = MessageChannel(rawValue:saved.category ?? "") { channel = savedChannel }
+            status = "Draft restored. Choose recipients and attachments again."
+        })))
         .pageIdentity("MessageDesk").navigationTitle("Compose")
         .onChange(of: channel) { _, _ in status = ""; clearDelivery() }
         .sheet(isPresented: $picking) {
@@ -168,6 +177,11 @@ struct MessageDesk: View {
             SystemMessageComposer(channel: choice, recipient: recipient, cc: cc, bcc: bcc, attachments: attachments, subject: subject, text: message) { result, sent in
                 reviewing = nil
                 status = result
+                defer {
+                    if sent && standalone {
+                        message = ""; subject = ""; clearDelivery()
+                    }
+                }
                 if sent && track {
                     track = false
                     let context = ModelContext(db.container)

@@ -79,21 +79,29 @@ struct AddNativeMemorySheet: View {
 
     var body: some View {
         NavigationStack {
-            CompassForm {
-                if prompt.isEmpty { TextField("Memory title", text: $title).guideField("Memory title",empty:title.isEmpty) }
-                else { Text(prompt) }
-                if !message.isEmpty { Text(message).foregroundStyle(.red) }
-                TextField("What should Compass remember?", text: $content, axis: .vertical)
-                    .lineLimit(3...8)
-            }
+            ScrollView {
+                VStack(alignment:.leading,spacing:16) {
+                    Label("Memory",systemImage:"bookmark").foregroundStyle(.secondary)
+                    if prompt.isEmpty { TextField("Memory title", text: $title).guideField("Memory title",empty:title.isEmpty).font(.title2.bold()) }
+                    else { Text(prompt).font(.headline) }
+                    if !message.isEmpty { Text(message).foregroundStyle(.red) }
+                    Text("What should Compass remember?").font(.subheadline)
+                    TextEditor(text:$content).frame(minHeight:240).scrollContentBackground(.hidden)
+                        .accessibilityLabel("What should Compass remember?").padding(12).compassCard()
+                    Text("\(content.count) characters").font(.caption).monospacedDigit()
+                }.padding()
+            }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
             .onAppear {
                 title = original?.title ?? prompt
                 content = original?.content ?? ""
             }
+            .modifier(RememberEntry(key:"new-memory",active:original == nil && prompt.isEmpty,value:Binding(get:{
+                SavedEntry(name:title,details:content)
+            },set:{ entry in title = entry.name; content = entry.details })))
             .pageIdentity("AddNativeMemorySheet").navigationTitle("Save memory")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { title = ""; content = ""; dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -115,6 +123,7 @@ struct AddNativeMemorySheet: View {
                                 modelContext.insert(CompassMemory(title: cleanTitle, content: cleanContent))
                             }
                             try modelContext.save()
+                            title = ""; content = ""
                             dismiss()
                         } catch { modelContext.rollback(); message = error.localizedDescription }
                     }

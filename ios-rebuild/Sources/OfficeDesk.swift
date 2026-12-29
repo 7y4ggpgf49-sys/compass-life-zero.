@@ -47,6 +47,54 @@ struct OfficeDesk: View {
     @State private var type = OfficeFile.xlsx
     @State private var status = ""
     @State private var busy = false
+    @Environment(\.scenePhase) private var phase
+    @State private var recovered = false
+    @State private var discard = false
+    @State private var lastSaved:OfficeCheckpoint?
+    private var fileURL:URL { DeviceEnvelope.file("office-workspace-v1") }
+    private var checkpoint:OfficeCheckpoint {
+        OfficeCheckpoint(word:word,rich:rich,layout:layout,formatTitle:formatTitle,text:text,
+            sheets:sheets,page:page,selected:selected,openedWord:openedWord,openedSheet:openedSheet,
+            openedBlocks:openedBlocks,openedLayout:openedLayout,openedPages:openedPages)
+    }
+    private func restoreOffice() {
+        guard !recovered else { return }
+        do {
+            if let draft = try DeviceEnvelope.load(OfficeCheckpoint.self,from:fileURL) {
+                guard draft.valid else { throw CocoaError(.fileReadCorruptFile) }
+                word = draft.word; rich = draft.rich; layout = draft.layout
+                formatTitle = draft.formatTitle; text = draft.text
+                sheets = draft.sheets; page = draft.page; selected = draft.selected
+                openedWord = draft.openedWord; openedSheet = draft.openedSheet
+                openedBlocks = draft.openedBlocks; openedLayout = draft.openedLayout
+                openedPages = draft.openedPages
+                lastSaved = draft
+                status = "Recovered local work. Export to update a file."
+            } else { lastSaved = checkpoint }
+            recovered = true
+        } catch { status = "Office recovery unavailable. Autosave paused. Export your work before leaving." }
+    }
+    private func persistOffice() {
+        guard recovered else { return }
+        let current = checkpoint
+        guard current != lastSaved,current.valid else { return }
+        do {
+            try DeviceEnvelope.save(current,to:fileURL)
+            lastSaved = current
+        } catch { status = "Local autosave failed. Export a copy before leaving." }
+    }
+    private func discardOffice() {
+        do {
+            try DeviceEnvelope.remove(fileURL)
+            rich = nil; text = ""; formatTitle = false; previousText = nil; layout = WordLayout()
+            sheets = [OfficeSheet()]; page = 0; selected = 0
+            openedWord = nil; openedSheet = nil; openedLayout = WordLayout()
+            openedBlocks = []; openedPages = []
+            lastSaved = checkpoint; recovered = true
+            status = "Local working copies cleared."
+        } catch { status = "Unable to remove working copies." }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Picker("Workspace", selection: $word) {
@@ -54,6 +102,11 @@ struct OfficeDesk: View {
                 Text("Document").tag(true)
             }.pickerStyle(.segmented)
             HStack {
+                Button(role:.destructive) { discard = true } label: { Image(systemName:"trash") }
+                    .accessibilityLabel("Clear both local working copies")
+                    .confirmationDialog("Remove this phone’s working document and workbook? Exported files are unchanged.",isPresented:$discard,titleVisibility:.visible) {
+                        Button("Clear both working copies",role:.destructive) { discardOffice() }
+                    }
                 Button("Open copy") { asking = true }
                 Spacer()
                 Button(word ? "Save DOCX" : "Save XLSX") { save(csv: false) }
@@ -88,6 +141,13 @@ struct OfficeDesk: View {
                 grid
             }
         }
+        .onAppear { restoreOffice() }
+        .task(id:checkpoint) {
+            do { try await Task.sleep(for:.seconds(1)) } catch { return }
+            persistOffice()
+        }
+        .onChange(of:phase) { _,value in if value != .active { persistOffice() } }
+        .onDisappear { persistOffice() }
         .padding().pageIdentity("OfficeDesk").navigationTitle("Office")
         .disabled(busy)
         .confirmationDialog("Opening a file replaces the current editor contents. Save first to keep edits.", isPresented: $asking, titleVisibility: .visible) {

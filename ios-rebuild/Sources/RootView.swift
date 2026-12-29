@@ -514,11 +514,20 @@ struct AddTaskSheet: View {
 
     var body: some View {
         NavigationStack {
-            CompassForm {
-                TextField("What needs doing?", text: $title).guideField("What needs doing?",empty:title.isEmpty)
-                DatePicker("Due date", selection: $dueDate)
-                if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
-            }
+            ScrollView {
+                VStack(alignment:.leading,spacing:18) {
+                    TextField("What needs doing?", text:$title,axis:.vertical)
+                        .guideField("What needs doing?",empty:title.isEmpty).font(.title2.bold())
+                    HStack {
+                        Button("In an hour") { dueDate = Date.now.addingTimeInterval(3600) }
+                        Button("Tomorrow") { dueDate = Calendar.current.date(byAdding:.day,value:1,to:Date.now) ?? dueDate }
+                    }.buttonStyle(.bordered)
+                    DatePicker("Due date",selection:$dueDate).datePickerStyle(.graphical)
+                        .padding(8).compassCard()
+                    Label(dueDate.formatted(),systemImage:"clock").fridayLens(.deadline)
+                    if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
+                }.padding()
+            }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
              .onAppear {
                 if let original { title = original.title; dueDate = original.dueDate }
                 else if let selectedDate { dueDate = Calendar.current.date(bySettingHour:9,minute:0,second:0,of:selectedDate) ?? selectedDate }
@@ -612,11 +621,21 @@ private struct AddGoalSheet: View {
 
     var body: some View {
         NavigationStack {
-            CompassForm {
-                if !saveError.isEmpty { Text(saveError) }
-                TextField("Goal", text: $title).guideField("Goal",empty:title.isEmpty)
-                TextField("Why does this matter?", text: $detail, axis: .vertical).lineLimit(2...4)
-            }
+            ScrollView {
+                VStack(alignment:.leading,spacing:18) {
+                    if !saveError.isEmpty { Text(saveError).foregroundStyle(.red) }
+                    Label("Outcome",systemImage:"scope").font(.headline)
+                    TextField("Goal",text:$title,axis:.vertical).guideField("Goal",empty:title.isEmpty)
+                        .font(.title.bold()).padding().compassCard(18,refract:true)
+                    TextField("Why does this matter?",text:$detail,axis:.vertical)
+                        .lineLimit(4...12).padding().compassCard()
+                    if !title.isEmpty {
+                        Label(title,systemImage:"flag.checkered").font(.headline).fridayLens()
+                        Text(detail).foregroundStyle(.secondary)
+                        ShareLink(item:title + "\n" + detail)
+                    }
+                }.padding()
+            }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
             .modifier(RememberEntry(key:"new-goal",active:true,value:Binding(get:{
                 SavedEntry(name:title,details:detail)
             },set:{ saved in title = saved.name; detail = saved.details })))
@@ -664,6 +683,7 @@ struct SettingsScreen: View {
                 }
                 GlassPreferences()
                 Section("Privacy") {
+                    NavigationLink("Remembered access and drafts") { RememberedAccess() }
                     RememberDevicePanel()
                     NavigationLink("Workflow recovery") { WorkflowRecoveryDesk() }
                     NavigationLink("Permissions and diagnostics") { PermissionDesk() }

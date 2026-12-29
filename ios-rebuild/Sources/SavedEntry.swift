@@ -6,6 +6,7 @@ struct SavedEntry: Codable, Equatable {
     var date:Date?
     var category:String?
     var frequency:String?
+    var inputs:[String]?
 }
 struct RememberEntry:ViewModifier {
     let key:String
@@ -18,7 +19,7 @@ struct RememberEntry:ViewModifier {
     private func flush() {
         guard active,loaded else { return }
         do {
-            if value.name.isEmpty && value.details.isEmpty { try DeviceEnvelope.remove(file) }
+            if value.name.isEmpty && value.details.isEmpty && (value.inputs ?? []).allSatisfy({ $0.isEmpty }) { try DeviceEnvelope.remove(file) }
             else { try DeviceEnvelope.save(value,to:file) }
             failed = false
         } catch { failed = true }

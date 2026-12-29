@@ -2528,14 +2528,14 @@
   "title": "Save memory",
   "route": null,
   "controls": [
+   "Memory",
    "Memory title",
    "What should Compass remember?",
    "Cancel",
    "Save"
   ],
   "fields": [
-   "Memory title",
-   "What should Compass remember?"
+   "Memory title"
   ]
  },
  "NativeVaultSettingsScreen": {
@@ -2564,6 +2564,8 @@
   "route": 6,
   "controls": [
    "Workspace",
+   "Clear both local working copies",
+   "Clear both working copies",
    "Open copy",
    "Save CSV",
    "Convert to plain text",
@@ -2572,9 +2574,7 @@
    "Value or formula",
    "Choose file",
    "Document tools",
-   "Layout, tables, pictures and fields",
-   "Bold 18 pt first line in DOCX",
-   "Find and replace"
+   "Layout, tables, pictures and fields"
   ],
   "fields": [
    "Workspace",
@@ -2937,6 +2937,24 @@
   ],
   "fields": []
  },
+ "RememberedAccess": {
+  "title": "Remembered access",
+  "route": null,
+  "controls": [
+   "This iPhone",
+   "Apple permissions and diagnostics",
+   "Sign-ins",
+   "Google Calendar access",
+   "Gmail access",
+   "Bank access and cached records",
+   "Friday",
+   "Review memory access",
+   "Review action permissions",
+   "Working copies",
+   "Check local storage"
+  ],
+  "fields": []
+ },
  "RemoteMission": {
   "title": "AI mission",
   "route": null,
@@ -3212,6 +3230,8 @@
   "route": null,
   "controls": [
    "What needs doing?",
+   "In an hour",
+   "Tomorrow",
    "Due date",
    "Cancel",
    "Save"
@@ -3233,6 +3253,7 @@
   "title": "New goal",
   "route": null,
   "controls": [
+   "Outcome",
    "Goal",
    "Why does this matter?",
    "Cancel",
@@ -3250,6 +3271,7 @@
    "Friday",
    "Living Singularity settings",
    "Privacy",
+   "Remembered access and drafts",
    "Workflow recovery",
    "Permissions and diagnostics",
    "Protected by Face ID or device passcode",
@@ -3257,8 +3279,7 @@
    "App",
    "Start Friday outside Compass",
    "Apple Watch options",
-   "Friday action permissions",
-   "Friday commands and source code"
+   "Friday action permissions"
   ],
   "fields": []
  },

@@ -98,7 +98,13 @@ private final class CloudAccount: ObservableObject {
             try forget()
             throw CloudFailure("No renewable session returned. Sign in again.")
         }
-        if remembers { try persist(record) }
+        if remembers {
+            do { try persist(record) }
+            catch {
+                expireLocal()
+                throw CloudFailure("Cannot save this session. Unlock your iPhone or turn off remembering and sign in again.")
+            }
+        }
         activate(record)
         return remembers ? "Signed in on this iPhone." : "Signed in for this screen."
     }
@@ -375,7 +381,7 @@ struct CloudDesk: View {
                     Button("Revoke other cloud sessions",role:.destructive) {
                         action = "Revoke other cloud sessions? This phone stays signed in. Other access tokens may work until expiry."
                     }
-                    Button("Lock and forget this session") { cloud.changePersistence(false); lock() }
+                    Button("Lock and forget this session") { lock(); cloud.changePersistence(false) }
                     Button("Run diagnostics") {
                         preview = nil; cloud.checked = ""; cloud.automatic = false
                         cloud.run {

@@ -10,7 +10,7 @@ check_suite() {
 check_suite Sources/SpokenAction.swift Sources/FridayNavigation.swift Tests/FridayNavigationTest.swift
 check_suite Sources/ReliabilityPolicy.swift Tests/ReliabilityPolicyTest.swift
 if [[ "$(uname -s)" == Darwin ]]; then
-  check_suite Sources/OfficePackage.swift Sources/OfficeSheet.swift Sources/OfficeXML.swift Tests/OfficeTest.swift
+  check_suite Sources/OfficePackage.swift Sources/OfficeSheet.swift Sources/OfficeXML.swift Sources/OfficeCheckpoint.swift Tests/OfficeTest.swift
 fi
 check_suite Sources/SingularityPolicy.swift Tests/SingularityPolicyTest.swift
 check_suite Sources/FridayBubblePolicy.swift Tests/FridayBubbleTest.swift

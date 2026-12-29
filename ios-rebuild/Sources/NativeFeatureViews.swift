@@ -1292,6 +1292,9 @@ struct NativeCalendarScreen: View {
         }
         .scrollContentBackground(.hidden)
         .background { CompassSky() }
+        .modifier(RememberEntry(key:"apple-calendar",active:true,value:Binding(get:{
+            SavedEntry(name:title,details:"",date:start)
+        },set:{ entry in title = entry.name; start = entry.date ?? start })))
         .pageIdentity("NativeCalendarScreen").navigationTitle("Calendar")
         .orbitSheet(item: $editing, onDismiss: { Task { await calendar.requestAndLoad() } }) { selection in
             CalendarEditor(selection: selection, store: calendar.store) { editing = nil }
@@ -1358,6 +1361,12 @@ struct NativeReminderScreen: View {
         }
         .scrollContentBackground(.hidden)
         .background { CompassSky() }
+        .modifier(RememberEntry(key:"reminder",active:true,value:Binding(get:{
+            SavedEntry(name:title,details:"",date:date)
+        },set:{ entry in
+            title = entry.name
+            if let saved = entry.date { date = frequency == "Once" ? max(Date.now,saved) : saved }
+        })))
         .pageIdentity("NativeReminderScreen").navigationTitle("Reminders")
     }
 }

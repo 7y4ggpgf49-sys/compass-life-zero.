@@ -1,6 +1,6 @@
 import Foundation
 
-struct OfficeRun: Equatable, Sendable {
+struct OfficeRun: Codable, Equatable, Sendable {
     var text = ""
     var bold = false
     var italic = false
@@ -58,7 +58,7 @@ struct OfficeRun: Equatable, Sendable {
     }
 }
 
-struct WordLayout: Equatable, Sendable {
+struct WordLayout: Codable, Equatable, Sendable {
     var paper = "Letter"
     var landscape = false
     var margin = 1440
@@ -104,7 +104,7 @@ struct WordLayout: Equatable, Sendable {
     }
 }
 
-struct WordImage: Equatable, Sendable {
+struct WordImage: Codable, Equatable, Sendable {
     let bytes: Data
     let ext: String
     var caption: String
@@ -240,7 +240,7 @@ private final class WordMedia: NSObject, XMLParserDelegate {
     }
 }
 
-struct OfficeParagraph: Equatable, Sendable {
+struct OfficeParagraph: Codable, Equatable, Sendable {
     var alignment = "left"
     var after: Int?
     var runs: [OfficeRun] = []
