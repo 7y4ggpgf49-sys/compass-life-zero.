@@ -214,9 +214,13 @@ final class FridayUITests:XCTestCase {
         let second = percent.label
         XCTAssertNotEqual(first,second)
         XCTAssertEqual(slider.value as? String,second)
-        slider.adjust(toNormalizedSliderPosition:0.35)
-        XCTAssertNotEqual(percent.label,second)
+        let thumb = slider.coordinate(withNormalizedOffset:CGVector(dx:0.80,dy:0.5))
+        let left = slider.coordinate(withNormalizedOffset:CGVector(dx:0.35,dy:0.5))
+        thumb.press(forDuration:0.18,thenDragTo:left,withVelocity:.slow,thenHoldForDuration:0.15)
         let saved = percent.label
+        XCTAssertNotEqual(saved,second)
+        XCTAssertNotEqual(saved,first)
+        XCTAssertEqual(slider.value as? String,saved)
         app.tabBars.buttons["Home"].tap()
         settings.tap()
         XCTAssertTrue(percent.wait(for:\.label,toEqual:saved,timeout:12))

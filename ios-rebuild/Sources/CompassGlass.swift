@@ -75,15 +75,41 @@ extension View {
 }
 
 private final class GlassTrack:UISlider {
-    // The native thumb keeps its accessibility and drag behavior. Allow a
-    // single tap anywhere on the track without claiming scrolling gestures.
-    @objc func jump(_ tap:UITapGestureRecognizer) {
+    // A horizontal drag can start anywhere along the track, even if the
+    // thumb moved during the last layout pass. Vertical pans stay with List.
+    private lazy var scrub:UIPanGestureRecognizer = {
+        let gesture = UIPanGestureRecognizer(target:self,action:#selector(scrubbed(_:)))
+        gesture.maximumNumberOfTouches = 1
+        return gesture
+    }()
+    var isScrubbing:Bool { scrub.state == .began || scrub.state == .changed }
+    func installGestures() {
+        addGestureRecognizer(scrub)
+        let tap = UITapGestureRecognizer(target:self,action:#selector(jump(_:)))
+        tap.require(toFail:scrub)
+        addGestureRecognizer(tap)
+    }
+    override func gestureRecognizerShouldBegin(_ gesture:UIGestureRecognizer) -> Bool {
+        if gesture === scrub {
+            let speed = scrub.velocity(in:self)
+            return isEnabled && abs(speed.x) > abs(speed.y)
+        }
+        return super.gestureRecognizerShouldBegin(gesture)
+    }
+    @objc private func scrubbed(_ gesture:UIPanGestureRecognizer) {
+        guard isEnabled,isScrubbing || gesture.state == .ended else { return }
+        select(at:gesture.location(in:self).x)
+    }
+    @objc private func jump(_ tap:UITapGestureRecognizer) {
         guard isEnabled,tap.state == .ended else { return }
+        select(at:tap.location(in:self).x)
+    }
+    private func select(at x:CGFloat) {
         let track = trackRect(forBounds:bounds)
         let start = thumbRect(forBounds:bounds,trackRect:track,value:minimumValue).midX
         let end = thumbRect(forBounds:bounds,trackRect:track,value:maximumValue).midX
         guard start != end else { return }
-        let fraction = min(1,max(0,(tap.location(in:self).x-start)/(end-start)))
+        let fraction = min(1,max(0,(x-start)/(end-start)))
         value = Float((fraction*20).rounded()/20)
         sendActions(for:.valueChanged)
     }
@@ -96,9 +122,7 @@ private struct TransparencySlider: UIViewRepresentable {
 
     func makeUIView(context:Context) -> UISlider {
         let slider = GlassTrack()
-        let tap = UITapGestureRecognizer(target:slider,action:#selector(GlassTrack.jump(_:)))
-        tap.cancelsTouchesInView = false
-        slider.addGestureRecognizer(tap)
+        slider.installGestures()
         slider.accessibilityIdentifier = "glass.transparency"
         slider.accessibilityLabel = "Glass transparency"
         slider.addAction(UIAction { [weak slider, binding = $clarity] _ in
@@ -111,7 +135,7 @@ private struct TransparencySlider: UIViewRepresentable {
 
     func updateUIView(_ slider:UISlider,context:Context) {
         slider.isEnabled = context.environment.isEnabled
-        if !slider.isTracking { slider.value = Float(clarity) }
+        if !slider.isTracking && (slider as? GlassTrack)?.isScrubbing != true { slider.value = Float(clarity) }
     }
 }
 
