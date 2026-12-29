@@ -62,6 +62,7 @@ struct RememberDevicePanel:View {
 struct FridayAccess:ViewModifier {
     @Binding var tab:Int
     @State private var previous = 0
+    @State private var viewport = CGRect.zero
     @ObservedObject private var area = FridayLocation.shared
     @ObservedObject private var inbox = FridayShortcutInbox.shared
     @Environment(\.scenePhase) private var phase
@@ -76,13 +77,14 @@ struct FridayAccess:ViewModifier {
         }
     }
     func body(content:Content) -> some View {
-        ZStack {
-            content.environment(\.fridayGravity,owner.gravity)
-            // No ancestor gestures. Settings always owns its entire touch area.
-            FridayLivingLayer(owner:owner,settings:tab == 4)
-                .allowsHitTesting(tab != 4)
-                .zIndex(1)
-        }
+        content.environment(\.fridayGravity,owner.gravity)
+            .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { viewport = $0 }
+            .overlay(alignment:.topLeading) {
+                if !viewport.isEmpty {
+                    FridayLivingLayer(owner:owner,settings:tab == 4,screen:viewport)
+                        .allowsHitTesting(tab != 4)
+                }
+            }
             .onChange(of:tab,initial:true) { old,new in
                 if new == 2 {
                     if old != 2 { previous = old }

@@ -5,6 +5,7 @@ import UIKit
 struct FridayLivingLayer:View {
     @ObservedObject var owner:LivingFriday
     let settings:Bool
+    let screen:CGRect
     @EnvironmentObject private var voice:CompassVoice
     @Environment(\.modelContext) private var db
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -31,14 +32,12 @@ struct FridayLivingLayer:View {
     var body:some View {
         ZStack {
             if visible && owner.awake && owner.hiddenUntil == nil && !owner.preview {
-                SingularityField(owner:owner,moving:moving && !owner.menu,lowPower:lowPower,settings:settings,vortex:vortex)
+                SingularityField(owner:owner,moving:moving && !owner.menu,lowPower:lowPower,settings:settings,screen:screen,vortex:vortex)
                     .allowsHitTesting(!settings && !owner.menu && owner.keyboard > 2000)
                     .ignoresSafeArea(.keyboard)
                     .transition(.scale(scale:0.8).combined(with:.opacity))
             }
         }
-        .frame(maxWidth:.infinity,maxHeight:.infinity)
-        .privacySensitive()
         .animation(moving ? .easeInOut(duration:0.27) : nil,value:owner.expanded)
         .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange)) { _ in
             lowPower = Self.conserve
@@ -210,6 +209,7 @@ private struct SingularityField:View {
     let moving:Bool
     let lowPower:Bool
     let settings:Bool
+    let screen:CGRect
     let vortex:Bool
     @EnvironmentObject private var voice:CompassVoice
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -242,8 +242,7 @@ private struct SingularityField:View {
         CGPoint(x:b.minX+b.width*x,y:b.minY+b.height*y)
     }
     var body:some View {
-        GeometryReader { proxy in
-            let screen = proxy.frame(in:.global)
+        Group {
             let bottom = owner.expanded ? min(screen.maxY-112,owner.keyboard-84) : screen.maxY
             let inset:CGFloat = settings ? 134 : (owner.expanded ? 55 : 0)
             let safe = screen.insetBy(dx:0,dy:min(inset,screen.height/3))
@@ -254,17 +253,12 @@ private struct SingularityField:View {
             let available = CGRect(x:screen.minX+8,y:screen.minY+6,width:screen.width-16,
                                            height:max(110,min(owner.keyboard,screen.maxY)-screen.minY-12))
             let anchor = SingularityPolicy.bubble(center:center,size:bubbleSize,screen:available,diameter:diameter)
-            let card = CGRect(x:anchor.x-origin.x-bubbleSize.width/2,y:anchor.y-origin.y-bubbleSize.height/2,
+            let card = CGRect(x:anchor.x-center.x+(diameter-bubbleSize.width)/2,y:anchor.y-center.y+(diameter-bubbleSize.height)/2,
                               width:bubbleSize.width,height:bubbleSize.height)
-            let region = FridayTouchRegion(center:CGPoint(x:center.x-origin.x,y:center.y-origin.y),
+            let region = FridayTouchRegion(center:CGPoint(x:diameter/2,y:diameter/2),
                                            diameter:diameter,bubble:showBubble ? card : nil)
-            ZStack(alignment:.topLeading) {
-                if enabled && !lowPower && FridayGravity.supported && density > 0 {
-                    InfallField(radius:radius,diameter:diameter,density:vortex ? 1 : density)
-                        .rotationEffect(.degrees(vortex ? -260 : 0))
-                        .position(x:center.x-origin.x,y:center.y-origin.y)
-                        .allowsHitTesting(false)
-                }
+            // Only the circular body contributes layout. The field and message
+            // draw relative to it without a transparent window-sized sibling.
                 ZStack {
                     LivingOrb(owner:owner,diameter:diameter,moving:moving && !voiceOver && !sleeping,lowPower:lowPower)
                         .rotationEffect(.degrees(vortex ? -540 : 0))
@@ -279,22 +273,30 @@ private struct SingularityField:View {
                     .frame(width:diameter,height:diameter)
                     .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.orbFrame = $0 }
                     .onDisappear { owner.orbFrame = .zero }
-                    .offset(x:center.x-origin.x-diameter/2,y:center.y-origin.y-diameter/2)
+                    .background {
+                        if enabled && !lowPower && FridayGravity.supported && density > 0 {
+                            InfallField(radius:radius,diameter:diameter,density:vortex ? 1 : density)
+                                .rotationEffect(.degrees(vortex ? -260 : 0))
+                                .allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                    }
+            .overlay(alignment:.topLeading) {
                 if showBubble {
-                    FridayBubble(owner:owner,offset:CGSize(width:center.x-anchor.x,height:center.y-anchor.y),
+                    FridayBubble(owner:owner,identity:owner.burst,offset:CGSize(width:center.x-anchor.x,height:center.y-anchor.y),
                                  size:bubbleSize,diameter:diameter,moving:moving && !voiceOver,lowPower:lowPower)
                         .id(owner.burst)
                         .frame(width:min(292,available.width))
+                        .fixedSize(horizontal:false,vertical:true)
                         .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.bubbleFrame = $0 }
                         .onDisappear { owner.bubbleFrame = .zero }
                         .background(GeometryReader { geometry in
                             Color.clear.onChange(of:geometry.size,initial:true) { _,v in bubbleSize = v }
                         }.allowsHitTesting(false))
-                        .position(x:anchor.x-origin.x,y:anchor.y-origin.y)
+                        .privacySensitive()
+                        .offset(x:card.minX,y:card.minY)
                         .transition(.identity)
                 }
             }
-            .frame(width:screen.width,height:screen.height,alignment:.topLeading)
             .contentShape(.interaction,region)
             .onChange(of:bounds,initial:true) { _,b in
                 let start = flight?.position ?? owner.gravity.lastPosition ?? saved(b)
@@ -332,6 +334,7 @@ private struct SingularityField:View {
                         .onChange(of:tick.date) { _,_ in advance(bounds) }
                 }.allowsHitTesting(false).accessibilityHidden(true)
             }
+            .offset(x:center.x-origin.x-diameter/2,y:center.y-origin.y-diameter/2)
         }
     }
     private var uptime:Double { ProcessInfo.processInfo.systemUptime }

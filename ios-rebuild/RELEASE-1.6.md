@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 25
+# Compass native 1.6 · Build 26
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -114,3 +114,5 @@ Wake, greetings, proactive suggestions and speaking are on by default. Automatic
 ## Build 24 • Overlay boundaries and awakening regression
 
 The root overlay limits interaction to the moving circle and visible bubble. Decorative views stay hidden from accessibility navigation. A launch test checks one foreground greeting with automatic audio off. Check speech, device permissions and real frame pacing separately.
+
+Build 26 gives the floating layout only the diameter of the orb. Bubble transitions are tied to the individual message so a departing view cannot interrupt its replacement.

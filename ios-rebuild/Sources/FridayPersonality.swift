@@ -23,7 +23,8 @@ import UIKit
     }
 
     private static func flag(_ key:String, fallback:Bool = false) -> Bool {
-        prefs.object(forKey:"friday.initiative." + key) as? Bool ?? fallback
+        let name = "friday.initiative." + key
+        return prefs.object(forKey:name) == nil ? fallback : prefs.bool(forKey:name)
     }
     private static func number(_ key:String,_ fallback:Int) -> Int {
         prefs.object(forKey:"friday.initiative." + key) as? Int ?? fallback

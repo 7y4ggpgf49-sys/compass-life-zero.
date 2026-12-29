@@ -29,6 +29,7 @@ private struct BubbleLens:AnimatableModifier {
 
 struct FridayBubble:View {
     @ObservedObject var owner:LivingFriday
+    let identity:UUID
     let offset,size:CGSize
     let diameter:CGFloat
     let moving,lowPower:Bool
@@ -82,9 +83,13 @@ struct FridayBubble:View {
             }
         }
         .task(id:Gate(policy:policy,message:owner.text,animated:animate)) {
-            await present(policy,id:owner.burst)
+            await present(policy,id:identity)
         }
-        .onDisappear { owner.touchingBubble = false; owner.absorbing = false }
+        .onDisappear {
+            guard owner.burst == identity else { return }
+            owner.touchingBubble = false
+            owner.absorbing = false
+        }
     }
     @ViewBuilder private var controls:some View {
         Button(owner.bubblePinned ? "Unpin" : "Pin") {
@@ -98,6 +103,7 @@ struct FridayBubble:View {
         }.accessibilityIdentifier("friday.bubble.dismiss").frame(minHeight:44)
     }
     @MainActor private func present(_ gate:FridayBubblePolicy,id:UUID) async {
+        guard !Task.isCancelled,owner.burst == id else { return }
         let duration = FridayBubblePolicy.duration(speed:speed)
         if !entered {
             entered = true
