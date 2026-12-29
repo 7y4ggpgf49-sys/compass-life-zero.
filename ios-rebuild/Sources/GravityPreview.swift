@@ -55,8 +55,8 @@ struct GravityPreview:View {
                 Divider().overlay(Atlas.gold.opacity(0.35))
             }
             .frame(maxWidth:.infinity,maxHeight:.infinity)
-            .distortionEffect(lens,maxSampleOffset:CGSize(width:22,height:22),
-                              isEnabled:active && !lowPower && FridayGravity.supported && distort && strength > 0)
+            .distortionEffect(lens,maxSampleOffset:CGSize(width:54,height:54),
+                              isEnabled:active && FridayGravity.supported && distort && strength > 0)
             if active && !lowPower && FridayGravity.supported && density > 0 {
                 InfallField(radius:CGFloat(radius),diameter:diameter,density:density)
                     .position(center)

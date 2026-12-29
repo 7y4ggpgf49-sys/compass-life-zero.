@@ -72,6 +72,9 @@ struct FridayPreferences:View {
     @EnvironmentObject private var owner:LivingFriday
     @AppStorage("friday.bar") private var visible = true
     @AppStorage("singularity.diameter") private var size = 48.0
+    @AppStorage("compass.motion") private var motion = true
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @AppStorage("gravity.radius") private var radius = 110.0
     @AppStorage("gravity.strength") private var strength = 0.8
     @AppStorage("gravity.density") private var density = 0.7
@@ -92,6 +95,28 @@ struct FridayPreferences:View {
         Form {
             Section("Living Singularity") {
                 Toggle("Show Friday",isOn:$visible)
+                Toggle("App animations",isOn:$motion)
+                Button("Start rotation, gravity and roaming") {
+                    visible = true
+                    owner.hiddenUntil = nil
+                    sleeping = false
+                    focus = false
+                    motion = true
+                    distort = true
+                    roam = true
+                    intensity = max(0.82,intensity)
+                    strength = 1
+                    radius = max(110,radius)
+                    density = max(0.7,density)
+                    owner.manualUntil = .distantPast
+                    owner.reset = UUID()
+                }.disabled(reduce || voiceOver)
+                if reduce { Text("iOS Reduce Motion is on. Turn it off in Accessibility → Motion to see rotation and gravity.") }
+                else if voiceOver { Text("Roaming and distortion are paused for VoiceOver.") }
+                else if !motion { Text("App animations are off. Turn them on to see the disk rotate.") }
+                else if sleeping || focus { Text("Sleep or Focus is pausing movement. Review Interruptions below.") }
+                else if !roam { Text("Exploration is off. Drag Friday to move the lens.") }
+                if !distort || strength == 0 { Text("Page distortion is off. Enable it and raise gravity strength to see the pull.") }
                 LabeledContent("Diameter",value:"\(Int(size)) pt")
                 Slider(value:$size,in:30...80,step:1).accessibilityIdentifier("friday.diameter").accessibilityLabel("Friday diameter").accessibilityValue("\(Int(size)) points")
                 Toggle("Explore open space",isOn:$roam)
@@ -120,7 +145,7 @@ struct FridayPreferences:View {
                 Button("Restore gravity defaults") {
                     size = 48; strength = 0.8; density = 0.7; travel = 1; radius = 110; audio = true; intensity = 0.82; gain = 1; distort = true
                 }
-                Text("Lensing applies to supported content. Reduce Motion, VoiceOver, Low Power Mode and the keyboard suspend gravity.")
+                Text("Lensing applies to supported content. Reduce Motion, VoiceOver and the keyboard suspend gravity. Low Power Mode limits the frame rate and particle count.")
             }
             Section("Interruptions") {
                 Toggle("Allow local page context",isOn:$page)

@@ -48,7 +48,7 @@ private struct GravitySurface:ViewModifier {
             .float(Float(sample?.radius ?? 110)),.float(Float(sample?.strength ?? 0)),
             .float(Float(sample?.motion ?? 0)),.float(Float(sample?.phase ?? 0)))
         content
-            .distortionEffect(shader,maxSampleOffset:CGSize(width:22,height:22),isEnabled:sample != nil)
+            .distortionEffect(shader,maxSampleOffset:CGSize(width:54,height:54),isEnabled:sample != nil)
             .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { rect in
                 frame = rect
                 field?.surfaces[identifier] = rect

@@ -9,7 +9,7 @@ struct SingularityRenderer: View {
     let lowPower:Bool
     @AppStorage("gravity.disk") private var intensity = 0.82
     @AppStorage("gravity.density") private var density = 0.7
-    @State private var clock = SingularityClock()
+    @StateObject private var clock = FridayDisplay()
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduce
     private static let metal:Bool = {
@@ -20,7 +20,7 @@ struct SingularityRenderer: View {
     private var profile:(rate:Double,energy:Double) {
         switch state {
         case .sleeping: return (0.16,0.02)
-        case .idle: return (0.55,0.24)
+        case .idle: return (1.0,0.24)
         case .curiosity: return (0.83,0.51)
         case .greeting: return (1.12,0.74)
         case .listening: return (0.9,0.42)
@@ -39,30 +39,25 @@ struct SingularityRenderer: View {
         let speed = rate
         let signal = amplitude.isFinite ? min(1,max(0,amplitude)) : 0
         let energy = min(1,profile.energy + signal*0.66)
-        TimelineView(.animation(minimumInterval:1.0/(lowPower ? 20.0 : (signal > 0.2 ? 120.0 : 60.0)),paused:speed == 0)) { _ in
-            let t = clock.value(at:ProcessInfo.processInfo.systemUptime)
-            SingularityFrame(t:t,energy:energy,ember:state == .warning ? 1 : 0,lowPower:lowPower,metal:Self.metal,density:density,diskGain:intensity*1.55)
-                .animation(speed == 0 ? nil : .easeOut(duration:0.12),value:energy)
-        }
-        .frame(width:diameter,height:diameter)
-        .clipped().allowsHitTesting(false)
-        .onChange(of:speed,initial:true) { _,value in clock.set(rate:value,at:ProcessInfo.processInfo.systemUptime) }
-        .onDisappear { clock.set(rate:0,at:ProcessInfo.processInfo.systemUptime) }
+        SingularityFrame(t:clock.angleTime,energy:energy,ember:state == .warning ? 1 : 0,
+                         lowPower:lowPower,metal:Self.metal,density:density,diskGain:intensity*1.55)
+            .frame(width:diameter,height:diameter)
+            .clipped().allowsHitTesting(false)
+            .onAppear { clock.configure(rate:speed,lowPower:lowPower) }
+            .onChange(of:speed) { _,value in clock.configure(rate:value,lowPower:lowPower) }
+            .onChange(of:lowPower) { _,value in clock.configure(rate:speed,lowPower:value) }
+            .onDisappear { clock.stop() }
     }
 }
 
-private struct SingularityFrame:View, Animatable {
+private struct SingularityFrame:View {
     let t:Double
     var energy:Double
     let ember:Double
     let lowPower,metal:Bool
     let density,diskGain:Double
-    var animatableData:Double {
-        get { energy }
-        set { energy = newValue }
-    }
-    private var roll:Double { -0.32 + 0.23*sin(t*0.37) + 0.07*sin(t*0.93) }
-    private var pitch:Double { 0.26 + 0.135*sin(t*0.63) + 0.045*energy }
+    private var roll:Double { -0.32 + 0.93*t + 0.16*sin(t*0.91) }
+    private var pitch:Double { 0.32 + 0.18*sin(t*1.23) + 0.045*energy }
     private var pulse:Double { 0.936 + 0.048*energy + 0.014*sin(t*1.6) }
     var body:some View {
         ZStack {

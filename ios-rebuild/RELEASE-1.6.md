@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 17
+# Compass native 1.6 · Build 18
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -82,3 +82,7 @@ A circular native touch surface separates single tap, double tap, press and drag
 ## Build 17 • Settings and gravity
 
 Settings has a fixed Hide Friday action and a visibility switch in its first section. The companion is decorative on Settings. All touch input there belongs to the page. Open Living Singularity settings to preview size (30–80 pt), distortion (60–180 pt radius), gravity (0–100%), disk brightness, density, speed and voice response. The preview uses the same Metal shaders and does not activate the microphone. Motion and lensing remain subject to accessibility, keyboard and power settings. Real device validation is required.
+
+## Build 18 • Rotation and visible lensing
+
+Settings → Living Singularity settings → Start rotation, gravity and roaming enables movement and restores visible effects. iOS Reduce Motion and VoiceOver remain respected. Low Power Mode runs a reduced-rate disk and lighter lens instead of turning gravity off. The body uses display-linked rotation. The heavier spiral pixel displacement is limited to participating SwiftUI content. The keyboard, sliders and system controls keep their original hit targets. Measure frame rate and power use on the phone before treating this as device-verified.

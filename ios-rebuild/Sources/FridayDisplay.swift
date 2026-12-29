@@ -1,0 +1,42 @@
+import UIKit
+import Combine
+
+/// Drives only the disk renderer. SwiftUI can pause a timeline when the
+/// surrounding content is static. The display link advances from frame time.
+@MainActor final class FridayDisplay:ObservableObject {
+    @MainActor private final class Target:NSObject {
+        weak var owner:FridayDisplay?
+        @objc func frame(_ link:CADisplayLink) {
+            guard let owner else { link.invalidate(); return }
+            owner.advance(link.timestamp)
+        }
+    }
+    @Published private(set) var angleTime = 0.0
+    private var display:CADisplayLink?
+    private var previous:Double?
+    private var rate = 0.0
+    func configure(rate:Double,lowPower:Bool) {
+        self.rate = rate
+        guard rate > 0 else { stop(); return }
+        if display == nil {
+            let target = Target()
+            target.owner = self
+            let link = CADisplayLink(target:target,selector:#selector(Target.frame(_:)))
+            display = link
+            link.add(to:.main,forMode:.common)
+        }
+        display?.preferredFrameRateRange = lowPower
+            ? CAFrameRateRange(minimum:15,maximum:30,preferred:20)
+            : CAFrameRateRange(minimum:30,maximum:120,preferred:60)
+    }
+    func stop() {
+        display?.invalidate()
+        display = nil
+        previous = nil
+    }
+    private func advance(_ timestamp:Double) {
+        defer { previous = timestamp }
+        guard let previous else { return }
+        angleTime += min(0.15,max(0,timestamp-previous))*rate
+    }
+}

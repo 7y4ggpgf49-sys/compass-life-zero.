@@ -5,6 +5,7 @@ import UIKit
 /// Its parent and the areas outside the circle stay available to app controls.
 struct FridayTouch:UIViewRepresentable {
     let owner:LivingFriday
+    let diameter:CGFloat
     let pan:(CGPoint,Bool) -> Void
 
     final class Surface:UIView {
@@ -36,6 +37,10 @@ struct FridayTouch:UIViewRepresentable {
             addGestureRecognizer(drag)
         }
         required init?(coder:NSCoder) { nil }
+        override var accessibilityFrame:CGRect {
+            get { UIAccessibility.convertToScreenCoordinates(bounds,in:self) }
+            set { super.accessibilityFrame = newValue }
+        }
         override func point(inside point:CGPoint,with event:UIEvent?) -> Bool {
             hypot(point.x-bounds.midX,point.y-bounds.midY) <= min(bounds.width,bounds.height)/2
         }
@@ -57,6 +62,9 @@ struct FridayTouch:UIViewRepresentable {
             default: break
             }
         }
+    }
+    func sizeThatFits(_ proposal:ProposedViewSize,uiView:Surface,context:Context) -> CGSize? {
+        CGSize(width:diameter,height:diameter)
     }
     func makeUIView(context:Context) -> Surface { Surface(frame:.zero) }
     func updateUIView(_ view:Surface,context:Context) {

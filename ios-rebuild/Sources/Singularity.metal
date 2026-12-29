@@ -32,7 +32,7 @@ static float compassDisk(float r, float2 azimuth, float t, float power, float fo
     // Circular differential rotation. Use a direction vector so noise is
     // continuous across the angular seam. Attenuate fine bands at small sizes.
     float invR = 0.46f/max(r,0.38f);
-    float phase = t * invR * sqrt(invR) - 5.0f*r;
+    float phase = 2.4f*t * invR * sqrt(invR) - 5.0f*r;
     float2 flow = float2(cos(phase),sin(phase));
     float2 dir = float2(dot(azimuth,flow),dot(azimuth,float2(-flow.y,flow.x)));
     // Shear neighbouring strata at different speeds. Advected noise warps
@@ -91,6 +91,8 @@ static float compassDisk(float r, float2 azimuth, float t, float power, float fo
     float fog = (.09f + .38f*equator)*envelope;
     float glow = (2.8f*ring+.37f*halo)*light + fog;
     float flicker = 1.f+.13f*sin(1.07f*t+.58f*sin(.47f*t))+.065f*wave;
+    float streak = pow(saturate(dot(radial,float2(cos(2.7f*t),sin(2.7f*t)))),12.f);
+    emission += streak * (1.9f*ring+.53f*halo);
     float intensity = (emission*diskGain*flicker + glow*(.63f+.52f*energy+.31f*diskGain)) * smoothstep(shadow-.012f,shadow+.002f,b);
     intensity *= 1.0f-smoothstep(.86f,1.0f,b);
     // HDR-like shoulder: amber haze, molten gold and near-white hot filaments.
@@ -110,12 +112,14 @@ static float compassDisk(float r, float2 azimuth, float t, float power, float fo
     if (d2 >= radius*radius || d2 < .0001f || strength <= 0.f) return position;
     float d = sqrt(d2);
     float u = d/radius;
-    float falloff = (1.f-u)*(1.f-u);
-    float ripple = motion * sin(23.f*u-phase) * 0.115f;
-    float shift = min(22.f, strength * falloff * min(d,24.f) * (0.8f+ripple));
-    float whirl = .28f + .12f*sin(phase*.5f+u*6.f);
-    float2 tangent = float2(-offset.y,offset.x);
-    return position + (offset + tangent*whirl)*(shift/d);
+    float falloff = 1.f-smoothstep(.08f,1.f,u);
+    float ripple = (.15f+.19f*motion)*sin(19.f*u-phase);
+    float shift = strength*falloff*min(d*1.18f,32.f)*(1.f+.24f*ripple);
+    float twist = strength*falloff*falloff*(.83f+.12f*sin(phase*.5f+u*6.f));
+    float2 axis = float2(cos(twist),sin(twist));
+    float2 bent = offset*axis.x+float2(-offset.y,offset.x)*axis.y;
+    float2 delta = bent*(1.f+shift/d)-offset;
+    return position + delta * min(1.f,54.f/max(length(delta),.001f));
 }
 
 // Solve the inverse trajectory in a warped polar grid. Each angular lane

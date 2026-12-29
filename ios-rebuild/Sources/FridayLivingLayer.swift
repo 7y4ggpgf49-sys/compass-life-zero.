@@ -133,7 +133,7 @@ private struct SingularityField:View {
     @State private var nextExplore = 0.0
     private var diameter:CGFloat { min(80,max(30,size)) }
     private var pinned:Bool {
-        sleeping || focus || !moving || lowPower || voiceOver || !roam ||
+        sleeping || focus || !moving || voiceOver || !roam ||
         voice.listening || voice.speaking || owner.busy || !owner.text.isEmpty ||
         FocusClock.shared.model.session != nil || owner.manualUntil > Date()
     }
@@ -150,7 +150,7 @@ private struct SingularityField:View {
             let center = SingularityPolicy.clamp(flight?.position ?? saved(bounds),bounds)
             let origin = screen.origin
             ZStack(alignment:.topLeading) {
-                if enabled && FridayGravity.supported && density > 0 {
+                if enabled && !lowPower && FridayGravity.supported && density > 0 {
                     InfallField(radius:radius,diameter:diameter,density:density)
                         .position(x:center.x-origin.x,y:center.y-origin.y)
                         .allowsHitTesting(false)
@@ -159,7 +159,7 @@ private struct SingularityField:View {
                     LivingOrb(owner:owner,diameter:diameter,moving:moving && !voiceOver && !sleeping,lowPower:lowPower)
                         .allowsHitTesting(false).accessibilityHidden(true)
                     if !settings && owner.keyboard > 2000 {
-                        FridayTouch(owner:owner) { offset,finished in
+                        FridayTouch(owner:owner,diameter:diameter) { offset,finished in
                             drag(center,bounds,offset:offset,finished:finished)
                         }.frame(width:diameter,height:diameter).contentShape(Circle())
                     }
@@ -167,7 +167,7 @@ private struct SingularityField:View {
                     .frame(width:diameter,height:diameter)
                     .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.orbFrame = $0 }
                     .onDisappear { owner.orbFrame = .zero }
-                    .position(x:center.x-origin.x,y:center.y-origin.y)
+                    .offset(x:center.x-origin.x-diameter/2,y:center.y-origin.y-diameter/2)
                 if !settings && !owner.text.isEmpty && !muted && owner.keyboard > 2000 {
                     let available = CGRect(x:screen.minX+8,y:screen.minY+6,width:screen.width-16,
                                            height:max(110,min(owner.keyboard,screen.maxY)-screen.minY-12))
@@ -184,6 +184,7 @@ private struct SingularityField:View {
                 }
             }
             .frame(width:screen.width,height:screen.height,alignment:.topLeading)
+            .accessibilityElement(children:.contain)
             .animation(moving ? .easeOut(duration:0.25) : nil,value:owner.text.isEmpty)
             .onChange(of:bounds,initial:true) { _,b in
                 let start = flight?.position ?? owner.gravity.lastPosition ?? saved(b)
@@ -207,7 +208,7 @@ private struct SingularityField:View {
             .onChange(of:radius) { _,_ in refreshLens() }
             .onDisappear { owner.gravity.frames.send(nil) }
             .background {
-                TimelineView(.animation(minimumInterval:1.0/60,paused:!enabled)) { tick in
+                TimelineView(.animation(minimumInterval:1.0/(lowPower ? 20.0 : 60.0),paused:!enabled)) { tick in
                     Color.clear.allowsHitTesting(false)
                         .onChange(of:tick.date) { _,_ in advance(bounds) }
                 }.allowsHitTesting(false).accessibilityHidden(true)
@@ -215,7 +216,7 @@ private struct SingularityField:View {
         }
     }
     private var uptime:Double { ProcessInfo.processInfo.systemUptime }
-    private var enabled:Bool { moving && !lowPower && !voiceOver && !sleeping && !focus && owner.keyboard > 2000 }
+    private var enabled:Bool { moving && !voiceOver && !sleeping && !focus && owner.keyboard > 2000 }
     private var radius:CGFloat { CGFloat(min(180,max(60,reach))) }
     private func refreshLens() {
         guard let f = flight else { return }
@@ -227,13 +228,16 @@ private struct SingularityField:View {
         let motion = min(1,f.speed/130)
         let controlScale = settings || uptime < owner.gravity.interactingUntil ? 0.16 : 1.0
         let frame = FridayGravity.Frame(center:f.position,radius:radius,strength:CGFloat(min(1,strength)*controlScale),
-                                        motion:motion,phase:motion == 0 ? 0 : CGFloat(uptime.truncatingRemainder(dividingBy:Double.pi))*8)
+                                        motion:motion,phase:CGFloat(uptime.truncatingRemainder(dividingBy:Double.pi))*8)
         if owner.gravity.frames.value != frame { owner.gravity.frames.send(frame) }
     }
     private func advance(_ b:CGRect) {
         guard enabled,dragStart == nil,var f = flight else { return }
         let now = uptime
-        if now < nextReview && f.orbit == nil && f.velocity == .zero && f.position == f.target { return }
+        if now < nextReview && f.orbit == nil && f.velocity == .zero && f.position == f.target {
+            if !lowPower && distort && strength > 0 { refreshLens() }
+            return
+        }
         if now >= nextReview {
             nextReview = now + 0.32
             let avoid = owner.obstacles()
@@ -253,7 +257,12 @@ private struct SingularityField:View {
                     owner.react(.observing)
                 } else {
                     var goal = CGPoint(x:CGFloat.random(in:b.minX...b.maxX),y:CGFloat.random(in:b.minY...b.maxY))
-                    if mode <= 2 {
+                    if mode >= 3, let card = elements.randomElement() {
+                        // Pass through rendered content, then settle clear of controls.
+                        let dx = card.midX-mid.x, dy = card.midY-mid.y
+                        let reach = 85/max(1,hypot(dx,dy))
+                        goal = CGPoint(x:card.midX+dx*reach,y:card.midY+dy*reach)
+                    } else if mode <= 2 {
                         goal.x = Bool.random() ? b.minX : b.maxX
                         goal.y = Bool.random() ? b.minY : b.maxY
                     } else if safe != mid { goal = safe }

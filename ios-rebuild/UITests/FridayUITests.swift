@@ -10,7 +10,9 @@ final class FridayUITests:XCTestCase {
         let orb = app.descendants(matching:.any).matching(identifier:"friday.orb").firstMatch
         XCTAssertTrue(orb.waitForExistence(timeout:20))
         XCTAssertTrue(orb.isHittable)
-        XCTAssertGreaterThanOrEqual(orb.frame.width,40)
+        XCTAssertGreaterThanOrEqual(orb.frame.width,30)
+        XCTAssertLessThanOrEqual(orb.frame.width,80)
+        XCTAssertLessThanOrEqual(orb.frame.height,80)
         orb.tap()
         let commands = app.buttons["friday.commands"]
         XCTAssertTrue(commands.waitForExistence(timeout:15), app.debugDescription)
@@ -39,7 +41,7 @@ final class FridayUITests:XCTestCase {
     @MainActor func testSettingsAndEveryRootTabWithFriday() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayTouch","-friday.bar","YES"]
+        app.launchArguments = ["-FridayCheck","-FridayTouch"]
         app.launch()
         let tabs = app.tabBars
         let settings = tabs.buttons["Settings"]
@@ -51,9 +53,9 @@ final class FridayUITests:XCTestCase {
         let control = app.buttons["friday.visibility"]
         XCTAssertTrue(control.isHittable)
         control.tap()
-        XCTAssertEqual(control.label,"Show Friday")
+        XCTAssertTrue(control.wait(for: \.label, toEqual: "Show Friday", timeout: 6))
         toggle.coordinate(withNormalizedOffset:CGVector(dx:0.9,dy:0.5)).tap()
-        XCTAssertEqual(control.label,"Hide Friday")
+        XCTAssertTrue(control.wait(for: \.label, toEqual: "Hide Friday", timeout: 6))
         app.buttons["friday.preferences"].tap()
         let slider = app.sliders["friday.diameter"]
         XCTAssertTrue(slider.waitForExistence(timeout:10))
@@ -74,6 +76,22 @@ final class FridayUITests:XCTestCase {
         composer.tap()
         composer.typeText("Friday input check")
         XCTAssertTrue(app.buttons["friday.send"].isEnabled)
+    }
+
+    @MainActor func testDiskChangesPixelsWithoutRoaming() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO","-gravity.density","0"]
+        app.launch()
+        let orb = app.descendants(matching:.any).matching(identifier:"friday.orb").firstMatch
+        XCTAssertTrue(orb.waitForExistence(timeout:25))
+        let position = orb.frame
+        XCTAssertLessThanOrEqual(position.width,80)
+        let first = orb.screenshot()
+        Thread.sleep(forTimeInterval:0.85)
+        let second = orb.screenshot()
+        XCTAssertEqual(position,orb.frame)
+        XCTAssertNotEqual(first.pngRepresentation,second.pngRepresentation)
     }
 
     @MainActor func testMetalBendsOnlyNearbyPixels() throws {
