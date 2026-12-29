@@ -59,6 +59,17 @@ struct BankDesk: View {
 
     var body: some View {
         CompassList {
+            if let snapshot {
+                VStack(alignment:.leading,spacing:8) {
+                    Label(live ? "Linked institutions" : "Test institutions",systemImage:"building.columns").font(.headline)
+                    ForEach(snapshot.items) { link in
+                        let total = snapshot.items.reduce(0.0) { $0 + Double($1.count) }
+                        ProgressView(value:Double(link.count),total:max(1,total)) {
+                            Text("…"+String(link.id.suffix(6)))
+                        } currentValueLabel: { Text("\(link.count) records") }
+                    }
+                }.padding().compassCard().privacySensitive()
+            }
             Section("Read-only Plaid access") {
                 Text(backend.baseURL).font(.caption)
                 Button("Check service and load cached transactions") { Task { await fetch(false) } }

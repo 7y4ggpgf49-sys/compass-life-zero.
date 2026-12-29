@@ -3,6 +3,7 @@
   "title": "Account security",
   "route": null,
   "controls": [
+   "Check connected accounts",
    "Local privacy and storage",
    "Offline backup and recovery",
    "Owner account",
@@ -13,8 +14,7 @@
    "End all security reviews",
    "Private backend inventory",
    "Verify key against cloud copy",
-   "Recent API activity",
-   "Errors only"
+   "Recent API activity"
   ],
   "fields": []
  },
@@ -881,6 +881,7 @@
   "title": "Debt comparison",
   "route": null,
   "controls": [
+   "Share of balance",
    "Scenario • temporary",
    "Debt name",
    "Balance USD",
@@ -934,6 +935,7 @@
   "title": "Focus history",
   "route": null,
   "controls": [
+   "Focus time today",
    "Today",
    "Recent rounds",
    "Clear focus history",
@@ -974,6 +976,7 @@
   "title": "Listen to alerts",
   "route": null,
   "controls": [
+   "Reading alerts",
    "Compass alerts",
    "Category",
    "Read first ten aloud",
@@ -1310,8 +1313,8 @@
    "Dialogue absorption",
    "Dialogue animation speed",
    "Gravity and motion",
-   "Accretion disk intensity",
-   "Distort interface"
+   "Subtle",
+   "Original"
   ],
   "fields": []
  },
@@ -1964,6 +1967,7 @@
    "Include a live Plaid account read",
    "Cancel checks",
    "Check connections",
+   "Share status summary",
    "Manage server credentials",
    "Manage Google connections",
    "Manage bank links",
@@ -2101,6 +2105,7 @@
   "title": "Memory organizer",
   "route": null,
   "controls": [
+   "Reset filters",
    "Learn from saved chats",
    "On this device",
    "Show",
@@ -2341,11 +2346,14 @@
   "title": "Schedules",
   "route": null,
   "controls": [
+   "Show schedules",
    "Reminders and snoozes",
    "Cancel schedule",
    "Upcoming on this device"
   ],
-  "fields": []
+  "fields": [
+   "Show schedules"
+  ]
  },
  "AlertHistory": {
   "title": "Alert history",
@@ -2369,10 +2377,10 @@
    "App badge for observed unread alerts",
    "Quiet hours",
    "Delay timed alerts",
+   "Quiet hours per day",
    "From",
    "Until",
-   "Check delivery",
-   "Test local alert in 10 seconds"
+   "Check delivery"
   ],
   "fields": [
    "From",
@@ -2698,6 +2706,7 @@
   "title": "Edit Paragraph",
   "route": null,
   "controls": [
+   "Alignment preview ",
    "Alignment",
    "Add text segment",
    "Save"
@@ -2932,6 +2941,7 @@
   "title": "Project Detail",
   "route": null,
   "controls": [
+   "All steps finished",
    "Project name",
    "Add to checklist",
    "Remove",
@@ -3105,11 +3115,7 @@
  "ReviewTools": {
   "title": "Review tools",
   "route": null,
-  "controls": [
-   "Adaptive training and strength",
-   "Evidence review",
-   "Decision assistant"
-  ],
+  "controls": [],
   "fields": []
  },
  "TrainingReview": {
@@ -3134,11 +3140,14 @@
   "title": "Evidence review",
   "route": null,
   "controls": [
+   "Find a report",
    "Reports with links",
    "Research",
    "My assessments"
   ],
-  "fields": []
+  "fields": [
+   "Find a report"
+  ]
  },
  "EvidenceForm": {
   "title": "Inspect sources",
@@ -3367,6 +3376,7 @@
   "title": "Requirements",
   "route": null,
   "controls": [
+   "Clear both requirements",
    "Save and check requirements",
    "Cancel"
   ],
@@ -3376,6 +3386,7 @@
   "title": "Routine Review",
   "route": null,
   "controls": [
+   "Dates under review",
    "Next 14 days • nominal schedule",
    "Create displayed occurrences",
    "Automatic runs while active",
@@ -3425,6 +3436,7 @@
   "title": "Sealed notes",
   "route": null,
   "controls": [
+   "Hide text",
    "Encrypted with your recovery key",
    "Private note",
    "Seal note",
@@ -3622,6 +3634,7 @@
   "title": "Conflict copies",
   "route": null,
   "controls": [
+   "Opened",
    "On this device",
    "Previous recovery key (optional)",
    "Look up conflict copies",
@@ -3811,6 +3824,7 @@
   "title": "Habit costs",
   "route": null,
   "controls": [
+   "Smoking",
    "Log a habit or smoking episode",
    "Activity",
    "Trigger or situation",
@@ -4071,6 +4085,8 @@
   "title": "PDF page",
   "route": null,
   "controls": [
+   "First",
+   "Last",
    "Open PDF",
    "PDF page preview",
    "Alternative text",
@@ -4119,6 +4135,8 @@
   "title": "Personal records",
   "route": null,
   "controls": [
+   "Local matches",
+   "Clear search",
    "Include completed",
    "Search memory text",
    "Tasks",

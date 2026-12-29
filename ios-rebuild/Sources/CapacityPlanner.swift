@@ -37,6 +37,18 @@ struct CapacityPlanner: View {
     }
     var body: some View {
         CompassForm {
+            if !preview.isEmpty {
+                let days = Dictionary(grouping:preview) { Calendar.current.startOfDay(for:$0.new) }
+                VStack(alignment:.leading) {
+                    Text("Proposed moves per day").font(.headline)
+                    ForEach(days.keys.sorted(),id:\.self) { date in
+                        let count = days[date]?.count ?? 0
+                        ProgressView(value:Double(count),total:Double(max(count,capacity))) {
+                            Text(date,style:.date)
+                        } currentValueLabel: { Text(String(count)) }
+                    }
+                }.padding().compassCard()
+            }
             Text("Spread overdue tasks across the next seven days, counting existing open tasks. Original clock times are kept where possible, even if already past today. Alerts and calendar events stay unchanged.")
             Stepper("Daily capacity • \(capacity)",value:$capacity,in:1...20)
                 .onChange(of:capacity) { _,_ in preview = []; status = "" }

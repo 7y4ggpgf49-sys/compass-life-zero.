@@ -71,6 +71,14 @@ struct LifeDiscovery: View {
     }
     var body: some View {
         CompassForm("LifeDiscovery",["Discover public sources", "Automatic monitoring"]) {
+            if !hits.isEmpty {
+                let publishers = Set(hits.compactMap { $0.source.url.host })
+                HStack {
+                    Label("\(publishers.count) domains",systemImage:"globe")
+                    Spacer()
+                    Text("\(selected.count) selected").monospacedDigit()
+                }.padding().compassCard().fridayLens()
+            }
             Section("Discover public sources") {
                 TextField("Public topic or role",text:$topic,axis:.vertical)
                 TextField("Area or extra keywords",text:$location)

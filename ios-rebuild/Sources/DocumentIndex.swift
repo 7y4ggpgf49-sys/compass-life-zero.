@@ -213,6 +213,17 @@ private struct IndexedDocumentView: View {
 
     var body: some View {
         CompassList {
+            VStack(alignment:.leading,spacing:8) {
+                Text(row.created.formatted()).font(.caption)
+                Text("\(row.note.count) characters · \(row.note.utf8.count.formatted()) bytes").monospacedDigit()
+                if let tags = row.documentTags,!tags.isEmpty {
+                    ScrollView(.horizontal,showsIndicators:false) {
+                        HStack { ForEach(tags.indices,id:\.self) { index in
+                            Text(tags[index]).font(.caption).padding(8).compassCard()
+                        } }
+                    }
+                }
+            }.padding().compassCard()
             Section {
                 TextField("Local tags, comma separated",text:$tags).guideField("Local tags, comma separated",empty:tags.isEmpty)
                     .onAppear { tags = (row.documentTags ?? []).joined(separator:", ") }

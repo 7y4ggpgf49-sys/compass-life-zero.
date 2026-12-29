@@ -142,8 +142,16 @@ private struct MealPlanner: View {
                 Stepper("Protein · \(protein) g", value: $protein, in: 0...500, step: 5)
                 Stepper("Energy · \(calories) kcal", value: $calories, in: 0...12000, step: 50)
                 Stepper("\(meals) meals", value: $meals, in: 2...6)
-                ForEach(0..<meals, id: \.self) { i in
-                    LabeledContent("Meal \(i + 1)", value: split(protein, at: i) + " g · " + split(calories, at: i) + " kcal")
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack {
+                        ForEach(0..<meals,id:\.self) { i in
+                            VStack(alignment:.leading,spacing:6) {
+                                Text("Meal \(i+1)").font(.headline)
+                                Text(split(protein,at:i) + " g protein")
+                                Text(split(calories,at:i) + " kcal")
+                            }.padding().compassCard().accessibilityElement(children:.combine)
+                        }
+                    }
                 }
                 Text("Even split of your own targets. A dash means no target.").font(.footnote)
             }.id("Daily targets")
@@ -194,7 +202,10 @@ private struct SmokingPlan: View {
                 if baseline > target {
                     ForEach(1...weeks, id: \.self) { week in
                         let change = Double((target - baseline) * week) / Double(weeks)
-                        LabeledContent("Week \(week)", value: "\(Int((Double(baseline) + change).rounded())) sessions")
+                        let value = Int((Double(baseline)+change).rounded())
+                        ProgressView(value:Double(value),total:Double(max(1,max(baseline,target)))) {
+                            Text("Week \(week)")
+                        } currentValueLabel: { Text("\(value) sessions") }
                     }
                 } else { Text("Set a baseline above the target to model a gradual reduction.") }
                 Text("A planning estimate using your inputs. Speak with a clinician for support quitting.").font(.caption)

@@ -295,6 +295,18 @@ private struct TaskPlanEditor: View {
 
     var body: some View {
         CompassForm {
+                if !prerequisites.isEmpty {
+                    let dependencies = tasks.filter { prerequisites.contains($0.id) }
+                    let done = dependencies.filter(\.isComplete).count
+                    VStack(alignment:.leading) {
+                        ProgressView(value:Double(done),total:Double(prerequisites.count)) {
+                            Text("\(done) of \(prerequisites.count) prerequisites finished")
+                        }
+                        ForEach(dependencies.filter { !$0.isComplete }) { dependency in
+                            Label(dependency.title,systemImage:"arrow.turn.down.right")
+                        }
+                    }.padding().compassCard()
+                }
             Section(task.title) {
                 Picker("Goal", selection: $goal) {
                     Text("None").tag(nil as UUID?)

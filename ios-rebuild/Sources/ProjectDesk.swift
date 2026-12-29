@@ -124,6 +124,16 @@ private struct ProjectDetail: View {
 
     var body: some View {
         CompassForm {
+            if !project.steps.isEmpty {
+                VStack(alignment:.leading,spacing:10) {
+                    ProgressView(value:Double(project.done.count),total:Double(project.steps.count)) {
+                        Text("\(project.done.count) of \(project.steps.count) complete")
+                    }
+                    if let next = project.steps.first(where:{ !project.done.contains($0) }) {
+                        Label(next,systemImage:project.shoot ? "camera" : "arrow.right.circle").font(.headline)
+                    } else { Label("All steps finished",systemImage:"checkmark.circle") }
+                }.padding().compassCard().fridayLens()
+            }
             Section {
                 TextField("Project name", text: $project.title)
                 DatePicker(project.shoot ? "Shoot" : "Deadline", selection: $project.scheduled)

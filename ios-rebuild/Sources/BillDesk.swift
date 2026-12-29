@@ -130,6 +130,11 @@ private struct BillForm: View {
 
     var body: some View {
         CompassForm {
+            VStack(alignment:.leading,spacing:8) {
+                Label(paying ? "Payment review" : "Scheduled amount",systemImage:paying ? "checkmark.seal" : "calendar")
+                Text(amount.isEmpty ? "—" : amount).font(.largeTitle.bold()).monospacedDigit()
+                Text(date.formatted(date:.long,time:.omitted) + " · " + frequency.capitalized)
+            }.padding().compassCard().fridayLens(.deadline)
             if paying { Text(title).font(.headline) }
             else {
                 TextField("Bill name", text: $title).guideField("Bill name",empty:title.isEmpty)

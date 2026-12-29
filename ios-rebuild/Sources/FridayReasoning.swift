@@ -53,8 +53,21 @@ struct FridayDecisionDesk: View {
         let changes = (a > b) != (first.score(!cautious) > second.score(!cautious))
         return "\(problem)\n\(constraints)\n\(first.detail) • score \(a)\n\(second.detail) • score \(b)\n\(winner)" + (changes ? "\nSensitive to risk weighting. Recheck your assumptions." : "")
     }
+    private func optionScore(_ option:FridayOption) -> some View {
+        VStack(alignment:.leading) {
+            Text(option.name).font(.headline)
+            Text("Score \(option.score(cautious))").monospacedDigit()
+            Text("Cost \(option.cost)/5 · Risk \(option.risk)/5").font(.caption)
+        }.padding(12).compassCard()
+    }
     var body: some View {
         CompassForm("FridayDecisionDesk",["Decision", "Feedback"]) {
+            if valid {
+                ViewThatFits(in:.horizontal) {
+                    HStack { optionScore(first); optionScore(second) }
+                    VStack { optionScore(first); optionScore(second) }
+                }
+            }
             Section("Decision") {
                 TextField("Objective",text:$problem,axis:.vertical)
                 TextField("Constraints and instructions",text:$constraints,axis:.vertical)
@@ -135,6 +148,11 @@ struct FridayMemoryDesk: View {
     }
     var body: some View {
         CompassList("FridayMemoryDesk",["People", "Review", "Memories"]) {
+            HStack {
+                Label("\(notes.count) memories",systemImage:"bookmark")
+                Spacer()
+                Label("\(history.count) history items",systemImage:"clock")
+            }.font(.footnote).padding().compassCard()
             Section("People") {
                 TextField("Name",text:$name).guideField("Name",empty:name.isEmpty)
                 TextField("Relationship",text:$relation).guideField("Relationship",empty:relation.isEmpty)
@@ -199,7 +217,11 @@ private struct FridayMemoryLinks: View {
         let candidates = notes.filter { $0.id != note.id && MemoryPolicy.permitted($0.id) }
         let matches = MemoryRelevance.ranked(candidates.map { ($0.title,$0.content) },for:note.title + " " + note.content)
         CompassList("FridayMemoryLinks",["Related by meaning", "Related by shared words"]) {
-            Text(verbatim:note.content)
+            VStack(alignment:.leading,spacing:10) {
+                Label(note.title,systemImage:"point.3.connected.trianglepath.dotted").font(.headline)
+                Text(verbatim:note.content).textSelection(.enabled)
+                Text("\(candidates.count) eligible memories · \(related.count) semantic matches").font(.caption)
+            }.padding().compassCard().privacySensitive()
             Section("Related by meaning") {
                 Text(state).font(.caption)
                 ForEach(related,id: \.self) { id in

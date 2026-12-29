@@ -13,6 +13,12 @@ struct SealedNotebook: View {
     @State private var removing:DailyRecord?
     var body:some View {
         CompassForm("SealedNotebook",["Encrypted with your recovery key", "Saved notes"]) {
+            HStack {
+                Image(systemName:opened.isEmpty ? "lock.shield" : "lock.open").font(.title)
+                Text("\(notes.count) sealed notes")
+                Spacer()
+                if !opened.isEmpty { Button("Hide text") { opened = "" }.buttonStyle(.bordered) }
+            }.padding().compassCard()
             Section("Encrypted with your recovery key") {
                 Text("Keep the key separately. Changing or losing it can prevent access. Leaving clears unsaved text.").font(.caption)
                 TextField("Private note",text:$draft,axis:.vertical)

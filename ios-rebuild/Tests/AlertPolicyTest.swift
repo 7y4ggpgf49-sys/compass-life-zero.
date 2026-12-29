@@ -10,7 +10,9 @@ import Foundation
         for status in [0,1,5,-1] { precondition(!AlertPolicy.authorized(status)) }
         for status in [2,3,4] { precondition(AlertPolicy.authorized(status)) }
         var state = AlertArchive()
+        precondition(state.prefs.quietMinutes == 0)
         state.prefs.quiet = true
+        precondition(state.prefs.quietMinutes == 540)
         precondition(AlertPolicy.adjusted(at(7,22),state.prefs,calendar:cal) == at(8,7))
         precondition(AlertPolicy.adjusted(at(8,7),state.prefs,calendar:cal) == at(8,7))
         state.prefs.start = 600
@@ -18,6 +20,11 @@ import Foundation
         precondition(AlertPolicy.adjusted(at(7,10),state.prefs,calendar:cal) == at(7,12))
         let daily = AlertPlan(id:"a",title:"daily",date:at(7,11),kind:.reminder,repeatRule:.daily)
         let weekly = AlertPlan(id:"b",title:"weekly",date:at(7,15),kind:.reminder,repeatRule:.weekly)
+        let sample = AlertPlan(id:"test-once",title:"once",date:at(7,13),kind:.reminder)
+        precondition(ScheduleFilter.once.visible([weekly,sample,daily]) == [sample])
+        precondition(ScheduleFilter.repeating.visible([weekly,sample,daily]) == [daily,weekly])
+        precondition(ScheduleFilter.all.visible([weekly,sample,daily]) == [daily,sample,weekly])
+        precondition(state.prefs.quietMinutes == 120)
         let past = AlertPlan(id:"c",title:"past",date:at(4,9),kind:.focus)
         state.reminders = [daily,weekly,past]
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

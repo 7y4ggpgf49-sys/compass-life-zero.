@@ -69,6 +69,21 @@ private struct LifeWorkspace: View {
         let subset = entries.filter { group.isEmpty || $0.group == group }
         let shown = subset.filter { (filter.isEmpty || $0.kind.id == filter) && (search.isEmpty || $0.summary.localizedCaseInsensitiveContains(search)) }
         CompassList {
+            ScrollView(.horizontal,showsIndicators:false) {
+                HStack {
+                    ForEach(area.kinds) { kind in
+                        let count = subset.filter { $0.kind == kind }.count
+                        Button {
+                            filter = filter == kind.id ? "" : kind.id
+                        } label: {
+                            VStack(alignment:.leading) {
+                                Label(String(count),systemImage:area.icon).font(.title3.bold())
+                                Text(kind.form.label).font(.caption)
+                            }.padding(12).compassCard()
+                        }.buttonStyle(.plain).accessibilityAddTraits(filter == kind.id ? .isSelected : [])
+                    }
+                }
+            }
             Section {
                 Menu {
                     ForEach(area.kinds) { kind in Button(kind.form.label) { newKind = kind } }

@@ -28,6 +28,17 @@ struct VitalMind: View {
     }
     var body:some View {
         CompassForm("VitalMind",["Check in", "Situations · past 30 days"]) {
+            ScrollView(.horizontal,showsIndicators:false) {
+                HStack {
+                    ForEach(1...10,id:\.self) { score in
+                        Button { mood = score } label: {
+                            Text(String(score)).frame(width:44,height:44)
+                                .background(mood == score ? Color.accentColor.opacity(0.2) : Color.clear,in:Circle())
+                        }.buttonStyle(.plain).accessibilityLabel("Mood \(score) of 10")
+                        .accessibilityAddTraits(mood == score ? .isSelected : [])
+                    }
+                }
+            }
             if !status.isEmpty { Text(status) }
             Section("Check in") {
                 Stepper("Mood · \(mood)/10",value:$mood,in:1...10)
@@ -88,6 +99,13 @@ struct VitalPause: View {
                 Text("Sit comfortably. Breathe gently without holding. Return to your normal rhythm or stop if uncomfortable.")
                 if running {
                     VStack(spacing:12) {
+                        ZStack {
+                            Circle().stroke(.teal.opacity(0.25),lineWidth:3)
+                            Circle().fill(.teal.opacity(0.35))
+                                .scaleEffect(reduce ? 1.0 : 0.45 + 0.55 * (second%10 < 4 ? Double(second%10)/4 : Double(10-second%10)/6))
+                                .animation(reduce ? nil : .linear(duration:1),value:second)
+                            Text("\(min(6,1+second/10)) / 6").font(.title2.monospacedDigit())
+                        }.frame(width:140,height:140).accessibilityLabel("Cycle \(min(6,1+second/10)) of six")
                         Text(second%10 < 4 ? "Breathe in gently" : "Breathe out slowly").font(.title2)
                         ProgressView(value:(second%10 < 4 ? Double(second%10)/4 : Double(10-second%10)/6),total:1)
                             .animation(reduce ? nil : .linear(duration:0.8),value:second)
@@ -144,6 +162,15 @@ struct VitalHabits: View {
     }
     var body:some View {
         CompassForm {
+            ScrollView(.horizontal,showsIndicators:false) {
+                HStack {
+                    Button("Smoking") { selected = nil }
+                    ForEach(habits) { item in
+                        Button(item.title) { selected = item.id }
+                            .accessibilityAddTraits(selected == item.id ? .isSelected : [])
+                    }
+                }.buttonStyle(.bordered)
+            }
             if !status.isEmpty { Text(status) }
             Section("Log a habit or smoking episode") {
                 Picker("Activity",selection:$selected) {

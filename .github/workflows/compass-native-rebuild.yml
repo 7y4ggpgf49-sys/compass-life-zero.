@@ -54,7 +54,7 @@ jobs:
           if grep -RE 'WKWebView|SFSafariViewController|import WebKit' Sources WatchSources WidgetSources WristWidget; then exit 1; fi
   simulator:
     runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-26' }}
-    timeout-minutes: 65
+    timeout-minutes: ${{ inputs.runner == 'macos-15-intel' && 100 || 75 }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:

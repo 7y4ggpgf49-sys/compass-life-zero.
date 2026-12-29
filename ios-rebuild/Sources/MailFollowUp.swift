@@ -29,6 +29,15 @@ struct MailFollowUp: View {
 
     var body: some View {
         CompassForm {
+            ScrollView(.horizontal,showsIndicators:false) {
+                HStack {
+                    ForEach([1,2,7],id:\.self) { days in
+                        Button("In \(days) days") {
+                            date = Calendar.current.date(byAdding:.day,value:days,to:Date()) ?? date
+                        }
+                    }
+                }.buttonStyle(.bordered)
+            }
             Section("On-device review") {
                 Text(String(contents.prefix(500))).textSelection(.enabled)
                 if detected.isEmpty { Text("No upcoming dates detected. Set a date below.").font(.caption) }

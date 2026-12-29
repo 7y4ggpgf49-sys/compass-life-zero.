@@ -295,6 +295,12 @@ private struct RoutineRequirementEditor: View {
     var body: some View {
         NavigationStack {
             CompassForm {
+                VStack(alignment:.leading,spacing:8) {
+                    Label(task == nil ? "No required task" : (tasks.first { $0.id == task }?.title ?? "Missing task"),systemImage:"checklist")
+                    Label(log ?? "No required log",systemImage:"book")
+                    Button("Clear both requirements") { task = nil; log = nil }
+                        .disabled(task == nil && log == nil)
+                }.padding().compassCard()
                 RoutineRequirements(tasks: tasks, categories: categories, task: $task, log: $log)
                 Text("Saving may start a due routine immediately.").font(.caption)
                 Button("Save and check requirements") { save(task, log) }

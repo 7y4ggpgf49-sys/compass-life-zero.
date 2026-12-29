@@ -134,26 +134,34 @@ private struct SourceEditor:View {
         .onChange(of:phase) { _,next in if next != .active { save(apply:false) } }
         .orbitSheet(isPresented:$tools) {
             NavigationStack {
-                CompassForm {
-                    TextField("Find exact text",text:$find)
-                    TextField("Replace with",text:$replacement)
-                    if !find.isEmpty {
-                        let rows = text.components(separatedBy:"\n")
-                        let matches = rows.indices.filter { rows[$0].contains(find) }
-                        Section("\(matches.count) matching lines") {
+                ScrollView {
+                    LazyVStack(alignment:.leading,spacing:14) {
+                        TextField("Find exact text",text:$find).textFieldStyle(.roundedBorder)
+                        TextField("Replace with",text:$replacement).textFieldStyle(.roundedBorder)
+                        if !find.isEmpty {
+                            let rows = text.components(separatedBy:"\n")
+                            let matches = rows.indices.filter { rows[$0].contains(find) }
+                            Text("\(matches.count) matching lines").font(.headline)
+                            Button("Replace all in working copy") {
+                                applyReplacement(text.replacingOccurrences(of:find,with:replacement))
+                            }.compassAction().disabled(matches.isEmpty || find == replacement || !ready)
                             ForEach(matches.prefix(40),id:\.self) { index in
-                                Text(verbatim:"\(index+1)  "+String(rows[index].prefix(240))).font(.caption.monospaced())
+                                let revised = rows[index].replacingOccurrences(of:find,with:replacement)
+                                VStack(alignment:.leading,spacing:8) {
+                                    Text("Line \(index+1)").font(.caption.bold())
+                                    Text(verbatim:"− " + String(rows[index].prefix(240))).foregroundStyle(.secondary)
+                                    Text(verbatim:"+ " + String(revised.prefix(240)))
+                                    Button("Replace on line \(index+1)") {
+                                        var updated = rows
+                                        updated[index] = revised
+                                        applyReplacement(updated.joined(separator:"\n"))
+                                    }.disabled(!ready || revised == rows[index])
+                                }.font(.callout.monospaced()).padding().compassCard()
                             }
+                            if matches.count > 40 { Text("Preview limited to the first 40 lines. Replace all changes every match.") }
                         }
-                        Button("Replace all in working copy") {
-                            beforeReplacement = text
-                            text = text.replacingOccurrences(of:find,with:replacement)
-                            message = "Updated draft. Undo replacement is available under Options."
-                            showOriginal = false
-                            tools = false
-                        }.disabled(matches.isEmpty || find == replacement || !ready)
-                    }
-                }
+                    }.padding()
+                }.background { CompassSky() }
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .scrollDismissesKeyboard(.interactively)
                 .pageIdentity("SourceEditor").navigationTitle("Find and replace")
@@ -166,6 +174,13 @@ private struct SourceEditor:View {
         .confirmationDialog("Reset to the bundled copy?",isPresented:$reset,titleVisibility:.visible) {
             Button("Reset draft",role:.destructive) { text = original; showOriginal = false; save(apply:false) }
         }
+    }
+    private func applyReplacement(_ result:String) {
+        beforeReplacement = text
+        text = result
+        message = "Updated draft. Undo replacement is available under Options."
+        showOriginal = false
+        tools = false
     }
     private func save(apply:Bool) {
         guard ready else { return }

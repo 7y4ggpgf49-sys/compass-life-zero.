@@ -22,7 +22,18 @@ struct AlertSeries: View {
                 Stepper("\(count) alerts",value:$count,in:2...14)
             }.id("Local alerts")
             Section("Review dates") {
-                ForEach(dates,id:\.self) { date in Text(date.formatted()) }
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack {
+                        ForEach(dates,id:\.self) { date in
+                            VStack {
+                                Text(date.formatted(.dateTime.weekday(.abbreviated)))
+                                Text(date.formatted(.dateTime.day())).font(.title.bold())
+                                Text(date.formatted(.dateTime.month(.abbreviated).year()))
+                                Text(date,style:.time).font(.caption)
+                            }.padding(10).compassCard().accessibilityElement(children:.combine)
+                        }
+                    }
+                }
                 Button("Schedule these dates") { Task { await schedule(dates,title) } }
                     .disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || dates.count != count)
                 Text(status)

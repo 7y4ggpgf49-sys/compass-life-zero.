@@ -327,8 +327,13 @@ private struct CalendarFollowUp: View {
     }
     var body: some View {
         CompassForm {
-            Text(event.title).bold().fridayLens()
-            Text(event.label).fridayLens()
+            VStack(alignment:.leading,spacing:8) {
+                Label(event.title,systemImage:"calendar").font(.headline)
+                Text(event.label)
+                Divider()
+                Label("\(offset) minutes " + (before ? "before" : "after"),systemImage:before ? "arrow.up.backward" : "arrow.down.forward")
+            }.padding().compassCard().fridayLens(.deadline)
+            HStack { ForEach([15,30,60,1440],id:\.self) { n in Button(n == 1440 ? "1 d" : "\(n) m") { offset = n } } }.buttonStyle(.bordered)
             Picker("Plan", selection: $before) {
                 Text("Prepare").tag(true)
                 Text("Follow up").tag(false)

@@ -34,6 +34,11 @@ struct AccountSecurity: View {
 
     var body: some View {
         CompassList {
+            NavigationLink {
+                LiveAccess()
+            } label: {
+                Label("Check connected accounts",systemImage:"checkmark.shield")
+            }
             NavigationLink("Local privacy and storage") { LocalPrivacyDesk() }
             NavigationLink("Offline backup and recovery") { LocalRecovery() }
             Section("Owner account") {
@@ -197,6 +202,11 @@ private struct LocalPrivacyDesk: View {
 
     var body: some View {
         CompassForm("LocalPrivacyDesk",["Friday on this device", "Review local retention"]) {
+            VStack(alignment:.leading,spacing:8) {
+                Label(local ? "Local commands" : "Connected commands allowed",systemImage:local ? "iphone" : "network")
+                Label(archive ? "Archive on" : "Archive off",systemImage:archive ? "archivebox" : "lock")
+                Label(handsFree ? "Continue listening" : "Single reply",systemImage:handsFree ? "mic" : "mic.slash")
+            }.padding().compassCard()
             Section("Friday on this device") {
                 Toggle("Use local commands only",isOn:$local)
                 Toggle("Archive new messages",isOn:$archive)

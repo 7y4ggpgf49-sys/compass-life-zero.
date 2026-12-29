@@ -112,6 +112,13 @@ struct FridayLaunchSettings:View {
     @AppStorage("compass.friday.review") private var review = false
     var body:some View {
         CompassForm("FridayLaunchSettings",["Start a conversation", "Without opening the app", "Use a custom phrase or button"]) {
+            HStack {
+                Image(systemName:"mic.circle").font(.largeTitle)
+                VStack(alignment:.leading) {
+                    Text(permission ? "Authenticated shortcuts enabled" : "Quick requests off").font(.headline)
+                    Text(review ? "Review dictation" : (handsFree ? "Continue after replies" : "One turn at a time"))
+                }
+            }.padding().compassCard()
             Section("Start a conversation") {
                 Text("Say “Siri, start Friday in Compass.” Unlock if asked, then wait for the microphone. Allow Speech Recognition and Microphone in Settings the first time.")
                 Toggle("Listen again after each reply",isOn:$handsFree).disabled(review)

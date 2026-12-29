@@ -91,6 +91,11 @@ struct RoutineRules: View {
 
     var body: some View {
         CompassForm {
+            VStack(alignment:.leading,spacing:8) {
+                Label(routine.title,systemImage:routine.paused ? "pause.circle" : "repeat.circle").font(.headline)
+                Text(routine.paused ? "Paused" : "Next scheduled time · " + routine.next.formatted())
+                Text(background ? "Background refresh requested" : "Foreground execution")
+            }.padding().compassCard().fridayLens()
             if !message.isEmpty { Text(message) }
             if loaded {
                 schedule

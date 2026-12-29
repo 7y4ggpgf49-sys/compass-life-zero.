@@ -14,6 +14,13 @@ struct WordAutomation: View {
 
     var body: some View {
         CompassForm {
+            let tables = blocks.filter { $0.table != nil }.count
+            let images = blocks.filter { $0.image != nil }.count
+            VStack(alignment:.leading) {
+                Label("\(blocks.count) document blocks",systemImage:"doc.richtext").font(.headline)
+                Text("\(tables) tables · \(images) images · \(layout.columns) columns")
+                if let preview { Text("\(preview.count) blocks after formatting") }
+            }.padding().compassCard()
             Section("Reusable formatting") {
                 Toggle("Convert # through ###### prefixes to headings",isOn:$recipe.headings)
                 Toggle("Style headings in navy",isOn:$recipe.emphasize)
@@ -162,6 +169,9 @@ struct WordTemplateShelf: View {
 
     var body: some View {
         CompassForm("WordTemplateShelf",["Save the current document", "Templates"]) {
+            ProgressView(value:Double(names.count),total:12) {
+                Text("\(names.count) of 12 template slots used")
+            }.padding().compassCard()
             Section("Save the current document") {
                 TextField("Template name",text:$name).guideField("Template name",empty:name.isEmpty)
                 Button("Save on this iPhone") { save() }

@@ -1,4 +1,8 @@
-# Compass native 1.6 · Build 36
+# Compass native 1.6 · Build 37
+
+## Build 37
+
+Use the connection checks below to get a status-only report on this iPhone. Review new alert schedules with the Once or Repeating filter. Use Unread only and title search to find past notifications. Cash planning displays changes around a zero line, with underlying amounts kept in text. Word templates, working-copy code edits and photo controls preserve explicit export and review actions.
 
 ## Build 36
 

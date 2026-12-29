@@ -192,6 +192,18 @@ private struct SavingScenarios: View {
 
     var body: some View {
         CompassForm("SavingScenarios",["Sinking fund • USD", "Emergency runway", "Recurring costs to reconsider"]) {
+            if let target = BudgetMonth.limitCents(goal),target > 0,let current = amountUSD(saved),current >= 0 {
+                HStack {
+                    Gauge(value:Double(min(target,current)),in:0...Double(target)) {
+                        Text("Saved")
+                    } currentValueLabel: { Text((Double(current)/Double(target)).formatted(.percent)) }
+                        .gaugeStyle(.accessoryCircular)
+                    VStack(alignment:.leading) {
+                        Text("Left to set aside").font(.caption)
+                        Text((Decimal(max(0,target-current))/100).formatted(.currency(code:"USD"))).font(.title2.monospacedDigit())
+                    }
+                }.padding().compassCard()
+            }
             Section("Sinking fund • USD") {
                 TextField("Future cost", text: $goal).guideField("Future cost",empty:goal.isEmpty).keyboardType(.decimalPad)
                 LabeledContent("Already set aside") { TextField("USD", text: $saved).guideField("USD",empty:saved.isEmpty).keyboardType(.decimalPad) }

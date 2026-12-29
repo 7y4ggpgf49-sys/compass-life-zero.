@@ -182,6 +182,13 @@ struct AlertSourcesPanel: View {
 
     var body:some View {
         CompassForm("AlertSourcesPanel",["Tasks", "Money", "Daily briefings"]) {
+            let channels:[AlertKind] = [.task,.overdue,.bill,.calendar,.finance,.morning,.evening]
+            let enabled = channels.filter { hub.isEnabled($0) }
+            VStack(alignment:.leading,spacing:8) {
+                Text("\(enabled.count) of \(channels.count) automatic sources").font(.headline)
+                ProgressView(value:Double(enabled.count),total:Double(channels.count))
+                Text(enabled.map(\.label).joined(separator:" · ")).font(.caption)
+            }.padding().compassCard().fridayLens()
             Section {
                 Text("Choose which records Compass may use for local alerts. Source switches apply immediately. Save timing changes below.")
                 Text("Schedules use the latest saved records at refresh time. Schedules cover today and the next seven days. iOS may limit the number delivered.").font(.footnote)

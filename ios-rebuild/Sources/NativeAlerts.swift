@@ -43,6 +43,8 @@ private struct ApplePushPanel: View {
 
     var body: some View {
         CompassForm {
+            Label(device.token.isEmpty ? "No remote device token" : "Device token available",systemImage:"antenna.radiowaves.left.and.right")
+                .padding().compassCard()
             Section("Apple push check-in") {
                 Button("Register with Apple") {
                     Task {
@@ -192,12 +194,22 @@ private struct AlertEditor:View {
         CompassForm("AlertEditor",["On this iPhone", "Other schedules"]) {
             Section("On this iPhone") {
                 TextField("What should Compass remind you about?",text:$title,axis:.vertical).focused($editing)
+                HStack {
+                    ForEach([15,30,60],id:\.self) { delay in
+                        Button("+\(delay) min") { date = Date().addingTimeInterval(Double(delay*60)) }
+                            .accessibilityLabel("In \(delay) minutes")
+                    }
+                }.buttonStyle(.bordered)
                 DatePicker("First alert",selection:$date,in:Date.now...)
                 Picker("Repeat",selection:$rule) {
                     ForEach(AlertRepeat.allCases,id:\.self) { Text($0.rawValue.capitalized).tag($0) }
                 }
                 let delivery = AlertPolicy.adjusted(date,hub.archive.prefs)
-                if delivery != date { Text("After quiet hours · " + delivery.formatted()) }
+                VStack(alignment:.leading) {
+                    Label(delivery == date ? "First alert" : "After quiet hours",systemImage:"bell.badge")
+                    Text(delivery.formatted()).font(.headline)
+                    if !title.isEmpty { Text(title).lineLimit(3) }
+                }.padding().compassCard().fridayLens(.deadline)
                 Button("Schedule reminder") {
                     editing = false
                     saving = true
@@ -223,10 +235,14 @@ private struct AlertEditor:View {
 
 struct AlertSchedule:View {
     @ObservedObject private var hub = AlertHub.shared
+    @State private var filter = ScheduleFilter.all
     var body:some View {
         CompassList("AlertSchedule",["Reminders and snoozes", "Upcoming on this device"]) {
+            Picker("Show schedules",selection:$filter) {
+                ForEach(ScheduleFilter.allCases,id:\.self) { item in Text(item.rawValue).tag(item) }
+            }.pickerStyle(.segmented)
             Section("Reminders and snoozes") {
-                ForEach(hub.archive.reminders) { plan in
+                ForEach(filter.visible(hub.archive.reminders)) { plan in
                     VStack(alignment:.leading) {
                         Text(verbatim:plan.title)
                         Text(plan.repeatRule.rawValue.capitalized + " · from " + plan.date.formatted()).font(.caption)
@@ -235,7 +251,7 @@ struct AlertSchedule:View {
                 }
             }.id("Reminders and snoozes")
             Section("Upcoming on this device") {
-                ForEach(hub.upcoming) { AlertRow(plan:$0) }
+                ForEach(filter.visible(hub.upcoming)) { AlertRow(plan:$0) }
                 Text("Daily and weekly reminders use iOS repeats when possible. Later starts and quiet hours use a rolling schedule. iOS allows up to 64 pending notifications per app. Opening Compass refreshes the next dates.").font(.caption)
             }.id("Upcoming on this device")
         }.pageIdentity("AlertSchedule").navigationTitle("Schedules")
@@ -245,14 +261,19 @@ struct AlertSchedule:View {
 private struct AlertHistory:View {
     @ObservedObject private var hub = AlertHub.shared
     @State private var confirm = false
+    @AppStorage("history.unread.only") private var unreadOnly = false
+    @State private var query = ""
     var body:some View {
         CompassList {
+            Toggle("Unread only · \(hub.unread)",isOn:$unreadOnly)
+            let filtered = hub.archive.history.filter { (!unreadOnly || !$0.read) && (query.isEmpty || $0.plan.title.localizedCaseInsensitiveContains(query)) }
+            if filtered.isEmpty { ContentUnavailableView("No matching alerts",systemImage:"bell.slash") }
             Section {
                 Button("Mark all read") { hub.mark() }.disabled(hub.unread == 0)
                 Button("Clear history",role:.destructive) { confirm = true }
                 Text("Includes the latest 150 alerts seen by Compass. iOS can remove notifications before the app observes them.").font(.caption)
             }
-            ForEach(hub.archive.history) { item in
+            ForEach(filtered) { item in
                 Button { hub.mark(item.id) } label: {
                     VStack(alignment:.leading,spacing:6) {
                         if !item.read { Label("Unread",systemImage:"circle.fill").font(.caption).foregroundStyle(Atlas.accent) }
@@ -261,7 +282,7 @@ private struct AlertHistory:View {
                     }
                 }.buttonStyle(.plain)
             }
-        }.pageIdentity("AlertHistory").navigationTitle("Alert history")
+        }.searchable(text:$query,prompt:"Search alert titles").pageIdentity("AlertHistory").navigationTitle("Alert history")
         .confirmationDialog("Clear local alert history and delivered dashboard notifications?",isPresented:$confirm,titleVisibility:.visible) {
             Button("Clear history",role:.destructive) { Task { await hub.clearHistory() } }
         }
@@ -301,6 +322,13 @@ private struct AlertSettings:View {
             Section("Quiet hours") {
                 Toggle("Delay timed alerts",isOn:setting(\.quiet))
                 if hub.archive.prefs.quiet {
+                    let prefs = hub.archive.prefs
+                    let minutes = prefs.quietMinutes
+                    Gauge(value:Double(minutes),in:0...1440) {
+                        Label("Quiet hours per day",systemImage:"moon.fill")
+                    } currentValueLabel: {
+                        Text("\(minutes / 60) h \(minutes % 60) min")
+                    }.tint(.indigo)
                     DatePicker("From",selection:time(\.start),displayedComponents:.hourAndMinute)
                     DatePicker("Until",selection:time(\.end),displayedComponents:.hourAndMinute)
                     Text("Timed alerts wait until quiet hours end. Matching times disable the delay. Location crossings cannot be predicted, so location sounds stay off while this option is enabled. Older alerts and remote push are separate.").font(.caption)

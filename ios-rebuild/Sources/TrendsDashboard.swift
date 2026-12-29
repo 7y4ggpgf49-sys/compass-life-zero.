@@ -199,6 +199,13 @@ private struct TrendDetails: View {
 
     var body: some View {
         CompassList {
+            if let value = day.value(metric) {
+                VStack(alignment:.leading) {
+                    Text(metric.rawValue).font(.caption)
+                    Text(metric.display(value)).font(.largeTitle.bold()).monospacedDigit()
+                    ShareLink(item:day.id.formatted(date:.long,time:.omitted) + " · " + metric.rawValue + " · " + metric.display(value))
+                }.padding().compassCard().fridayLens()
+            }
             Section(day.id.formatted(date: .long, time: .omitted)) {
                 if metric == .tasks {
                     if day.tasks.isEmpty { Text("No tasks due.") }

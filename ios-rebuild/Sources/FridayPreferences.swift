@@ -68,6 +68,10 @@ struct FridayQuickPanel:View {
     var body:some View {
         NavigationStack {
             CompassList {
+                if !muted && !owner.lastBubble.isEmpty {
+                    Text(verbatim:owner.lastBubble).lineLimit(3).font(.callout)
+                        .padding().compassCard().privacySensitive()
+                }
                 Section(owner.context ?? "Quick commands") {
                     if !owner.lastBubble.isEmpty {
                         Button("Reopen last dialogue") {
@@ -193,6 +197,14 @@ struct FridayPreferences:View {
                     .font(.footnote)
             }.id("Dialogue absorption")
             Section("Gravity and motion") {
+                Text("Adjust gravity, particle density and disk brightness together.").font(.caption)
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack {
+                        Button("Subtle") { strength = 0.3; density = 0.25; intensity = 0.55 }
+                        Button("Original") { strength = 0.8; density = 0.7; intensity = 0.82 }
+                        Button("Vivid") { strength = 1; density = 1; intensity = 1 }
+                    }.buttonStyle(.bordered)
+                }
                 LabeledContent("Accretion disk intensity",value:intensity.formatted(.percent))
                 Slider(value:$intensity,in:0...1,step:0.05).accessibilityLabel("Accretion disk intensity")
                 if FridayGravity.supported {

@@ -37,6 +37,12 @@ private struct EditParagraph: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         CompassForm {
+                if draft.table == nil {
+                    Text(draft.text).frame(maxWidth:.infinity,alignment:draft.alignment == "right" ? .trailing : draft.alignment == "center" ? .center : .leading)
+                        .multilineTextAlignment(draft.alignment == "right" ? .trailing : draft.alignment == "center" ? .center : .leading)
+                        .padding(.bottom,CGFloat(max(0,draft.after ?? 0))/20).padding().compassCard()
+                        .accessibilityLabel("Alignment preview " + draft.text)
+                }
             if draft.table != nil { WordTableEditor(draft:$draft) }
             else {
             WordParagraphSettings(draft:$draft)

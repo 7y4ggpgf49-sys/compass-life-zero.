@@ -18,7 +18,12 @@ struct RememberedAccess:View {
                 NavigationLink("Apple permissions and diagnostics") { PermissionDesk() }
             }
             Section("Sign-ins") {
-                NavigationLink("Live account checks") { LiveAccess() }
+                NavigationLink { LiveAccess() } label: {
+                    VStack(alignment:.leading,spacing:6) {
+                        Label("Live account checks",systemImage:"checkmark.shield").font(.headline)
+                        Text("Check the server and provider access without sending a message or changing a record.").font(.footnote).foregroundStyle(.secondary)
+                    }.padding().compassCard()
+                }
                 NavigationLink {
                     CloudDesk()
                 } label: {

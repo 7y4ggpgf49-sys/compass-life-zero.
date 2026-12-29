@@ -12,6 +12,19 @@ struct SportCoach: View {
 
     var body: some View {
         CompassForm("SportCoach",["Interval builder", "Session load • latest 12 rated sessions", "Even pace split sheet"]) {
+            VStack(alignment:.leading,spacing:8) {
+                Text("Session timeline").font(.headline)
+                GeometryReader { box in
+                    let unit = box.size.width/CGFloat(rounds*work+(rounds-1)*rest)
+                    HStack(spacing:0) {
+                        ForEach(0..<rounds,id:\.self) { n in
+                            Rectangle().fill(.blue).frame(width:CGFloat(work)*unit)
+                            if n < rounds-1 { Rectangle().fill(.mint).frame(width:CGFloat(rest)*unit) }
+                        }
+                    }
+                }.frame(height:22).accessibilityHidden(true)
+                Text("\(rounds*work) seconds active · \((rounds-1)*rest) seconds resting")
+            }.padding().compassCard().fridayLens()
             Section("Interval builder") {
                 Stepper("\(rounds) rounds", value: $rounds, in: 2...20)
                 Stepper("\(work) seconds active", value: $work, in: 30...300, step: 15)

@@ -1633,6 +1633,19 @@ struct NativeDailyBriefingScreen: View {
     }
     var body: some View {
         CompassList("NativeDailyBriefingScreen",["Daily progress", "Suggested priorities"]) {
+            if !today.isEmpty {
+                let closed = today.filter(\.isComplete).count
+                HStack(spacing:16) {
+                    Gauge(value:Double(closed),in:0...Double(today.count)) {
+                        Text("Done")
+                    } currentValueLabel: { Text(String(closed)) }
+                    .gaugeStyle(.accessoryCircular)
+                    VStack(alignment:.leading) {
+                        Text(Date.now.formatted(.dateTime.weekday(.wide).day().month())).font(.headline)
+                        Text("\(today.count-closed) left today · \(overdue.count) overdue")
+                    }
+                }.padding().compassCard().fridayLens(.deadline)
+            }
             Section("Daily progress") {
                 LabeledContent("Completed today’s scheduled tasks", value: "\(today.filter { $0.isComplete }.count)/\(today.count)")
                 LabeledContent("Overdue tasks", value: "\(overdue.count)")

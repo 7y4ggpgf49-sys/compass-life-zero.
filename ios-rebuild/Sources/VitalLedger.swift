@@ -14,6 +14,17 @@ struct VitalLedger: View {
     private var selected:[DailyRecord] { rows.filter { $0.created >= Vital.start(days) && $0.created <= Date() } }
     var body:some View {
         CompassList("VitalLedger",["Connect Chime", "Excel ledger"]) {
+            HStack {
+                ForEach(["Income","Expense"],id:\.self) { kind in
+                    let records = selected.filter { $0.category == kind }
+                    VStack(alignment:.leading) {
+                        Text(kind).font(.caption)
+                        let cents = records.reduce(Decimal.zero) { $0 + Decimal($1.amount) }
+                        Text((cents/100).formatted(.currency(code:"USD"))).font(.headline).monospacedDigit()
+                        Text("\(records.count) entries").font(.caption)
+                    }.padding().frame(maxWidth:.infinity).compassCard()
+                }
+            }
             Section("Connect Chime") {
                 Text("Use production Plaid Link, search for Chime and authorize in the provider’s flow. If the institution or account is unavailable, use a statement CSV with signed dollar amounts.").font(.footnote)
                 NavigationLink("Open secure bank linking") { BankDesk() }

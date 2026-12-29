@@ -140,6 +140,11 @@ struct VitalSignals: View {
     var body:some View {
         let flags = VitalMonitor.flags(rows,now:.now)
         CompassForm("VitalSignals",["Compare 28 days with the prior 28", "Excluded descriptions"]) {
+            HStack {
+                Label("\(flags.count) review flags",systemImage:"waveform.path.ecg").font(.headline)
+                Spacer()
+                Text(Vital.usd(minimum)).monospacedDigit()
+            }.padding().compassCard()
             Section("Compare 28 days with the prior 28") {
                 Stepper("Review from " + Vital.usd(minimum),value:$minimum,in:500...100000,step:500)
                 Text("Descriptions group purchases. Flags highlight possible duplicates, rising costs, new large charges and frequent spending. Check whether each is essential. No payment is canceled.").font(.footnote)

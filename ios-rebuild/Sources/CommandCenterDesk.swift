@@ -183,6 +183,17 @@ private struct FridayFollowUps: View {
     private let kinds = ["Awaiting reply", "Important date", "Follow up"]
     var body: some View {
         CompassForm("FridayFollowUps",["New tracker", "Check back on an existing task"]) {
+            ScrollView(.horizontal,showsIndicators:false) {
+                HStack {
+                    ForEach(kinds,id:\.self) { option in
+                        let number = tasks.filter { !$0.isComplete && $0.title.hasPrefix(option + " • ") }.count
+                        Button { kind = option } label: {
+                            VStack { Text(number.formatted()).font(.title2.bold()); Text(option).font(.caption) }
+                                .padding(12).compassCard()
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
             Section("New tracker") {
                 Picker("Type", selection:$kind) { ForEach(kinds,id:\.self) { Text($0) } }
                 TextField("Person, message, date or task",text:$title).guideField("Person, message, date or task",empty:title.isEmpty)

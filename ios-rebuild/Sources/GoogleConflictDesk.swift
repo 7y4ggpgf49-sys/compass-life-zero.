@@ -28,6 +28,12 @@ struct GoogleConflictDesk: View {
 
     var body:some View {
         CompassList {
+            if !matches.isEmpty {
+                let movable = matches.filter { !$0.options.isEmpty }.count
+                ProgressView(value:Double(movable),total:Double(matches.count)) {
+                    Text("\(movable) of \(matches.count) conflicts have alternative times")
+                }.padding().compassCard().fridayLens(.deadline)
+            }
             Section("Overlapping events") {
                 Text("Checks busy events over the next 75 days. Move only future timed Google events you organize without guests or recurrence. Shared, locked and all-day events still block time.")
                 Toggle("Include Apple conflicts",isOn:$includeApple)

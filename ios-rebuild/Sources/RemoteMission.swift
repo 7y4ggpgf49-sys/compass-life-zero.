@@ -74,6 +74,11 @@ struct RemoteMission: View {
 
     var body: some View {
         CompassForm {
+            if !roles.isEmpty {
+                ProgressView(value:Double(min(outputs.count,roles.count)),total:Double(roles.count)) {
+                    Label(paused ? "Paused" : (step?.rawValue ?? "Reports ready"),systemImage:paused ? "pause.circle" : "person.3")
+                }.padding().compassCard().fridayLens()
+            }
             Section("Mission • \(outputs.count) of \(roles.count) saved") {
                 ForEach(roles.indices, id: \.self) { index in
                     if outputs.indices.contains(index) {

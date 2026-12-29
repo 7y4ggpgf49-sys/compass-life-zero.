@@ -228,6 +228,14 @@ private struct WordMailMerge: View {
 
     var body: some View {
         CompassForm {
+            if !csv.isEmpty {
+                let lines = csv.split(whereSeparator:\.isNewline)
+                VStack(alignment:.leading) {
+                    Text("CSV input · \(lines.count) nonempty lines").font(.headline)
+                    if let first = lines.first { Text(verbatim:String(first.prefix(240))).font(.system(.caption,design:.monospaced)) }
+                    Text("Check the parsed preview before export.").font(.caption)
+                }.padding().compassCard()
+            }
             Section("One letter per row") {
                 Text("Add fields such as {{name}} to the body of the template. Paste comma-separated rows with matching column names or open a CSV from Files. Up to 99 recipients and 26 columns.")
                 Button("Open CSV") { typing = false; choosing = true }
@@ -311,6 +319,14 @@ private struct WordPageObject: View {
     @State private var error = ""
     var body: some View {
         CompassForm {
+            if let pdf,pdf.pageCount > 0 {
+                HStack {
+                    Button("First") { number = 1 }.disabled(number == 1)
+                    ProgressView(value:Double(number),total:Double(pdf.pageCount))
+                        .accessibilityLabel("Page \(number) of \(pdf.pageCount)")
+                    Button("Last") { number = pdf.pageCount }.disabled(number == pdf.pageCount)
+                }.buttonStyle(.bordered)
+            }
             Button("Open PDF") { choosing = true }
             Text("Insert a picture of one page. Text, links and other pages stay in the original PDF.").font(.caption)
             if let pdf, let page = pdf.page(at:number-1) {

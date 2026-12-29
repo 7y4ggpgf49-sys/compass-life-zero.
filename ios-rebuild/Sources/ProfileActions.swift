@@ -7,6 +7,12 @@ struct ProfileActions: View {
 
     var body: some View {
         CompassList {
+            if !prompts.isEmpty {
+                let answered = prompts.filter { prompt in notes.contains { $0.title == prompt } }.count
+                ProgressView(value:Double(answered),total:Double(prompts.count)) {
+                    Text("\(answered) of \(prompts.count) profile questions answered")
+                }.padding().compassCard()
+            }
             Text("Choose a saved answer and review its use. Each action is separate. Editing or deleting the original memory later leaves applied changes intact.")
             ForEach(prompts.indices, id: \.self) { index in
                 if let note = notes.first(where: { $0.title == prompts[index] }) {
@@ -70,6 +76,11 @@ private struct ProfileApplication: View {
 
     var body: some View {
         CompassForm {
+            HStack {
+                Label("Saved answer",systemImage:"person.crop.circle")
+                Image(systemName:"arrow.right")
+                Text(destination.rawValue).bold()
+            }.padding().compassCard().fridayLens()
             Section("Saved answer") { Text(answer).textSelection(.enabled) }
             Section("Choose a destination") {
                 Picker("Use for",selection:$destination) {

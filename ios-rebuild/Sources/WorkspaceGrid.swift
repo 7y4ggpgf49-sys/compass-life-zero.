@@ -346,6 +346,13 @@ private struct RecordFinder: View {
     private var query: String { term.trimmingCharacters(in:.whitespacesAndNewlines) }
     var body: some View {
         CompassList {
+            if !query.isEmpty {
+                HStack {
+                    Label("Local matches",systemImage:"magnifyingglass")
+                    Spacer()
+                    Button("Clear search") { term = "" }.buttonStyle(.bordered)
+                }
+            }
             Section {
                 Toggle("Include completed",isOn:$closed)
                 Toggle("Search memory text",isOn:$showNotes)

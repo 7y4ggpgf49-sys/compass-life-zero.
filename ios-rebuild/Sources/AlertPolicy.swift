@@ -136,3 +136,19 @@ enum AlertPolicy {
         return Array(result.values.sorted { $0.date == $1.date ? $0.id < $1.id : $0.date < $1.date }.prefix(capacity))
     }
 }
+
+enum ScheduleFilter:String,CaseIterable {
+    case all = "All", once = "Once", repeating = "Repeating"
+    func visible(_ plans:[AlertPlan]) -> [AlertPlan] {
+        plans.filter { plan in
+            switch self {
+            case .all:return true
+            case .once:return plan.repeatRule == .once
+            case .repeating:return plan.repeatRule != .once
+            }
+        }.sorted { a,b in a.date == b.date ? a.id < b.id : a.date < b.date }
+    }
+}
+extension AlertPreferences {
+    var quietMinutes:Int { quiet ? (end-start+1440)%1440 : 0 }
+}

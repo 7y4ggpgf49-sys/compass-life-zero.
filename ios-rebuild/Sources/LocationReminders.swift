@@ -91,6 +91,18 @@ struct LocationReminders: View {
 
     var body: some View {
         CompassForm {
+            HStack(spacing:20) {
+                ZStack {
+                    Circle().fill(.blue.opacity(0.13))
+                    Circle().stroke(.blue,style:StrokeStyle(lineWidth:2,dash:[4,4]))
+                    Image(systemName:arrival ? "arrow.down.right.circle" : "arrow.up.left.circle").font(.title)
+                }.frame(width:84,height:84).accessibilityHidden(true)
+                VStack(alignment:.leading) {
+                    Text(arrival ? "When I arrive" : "When I leave").font(.headline)
+                    Text("\(radius) m radius")
+                    Text(recurring ? "Every crossing" : "One alert").font(.caption)
+                }
+            }.padding().compassCard()
             Section {
                 LabeledContent("Location", value: location.label)
                 if location.access == .notDetermined {

@@ -54,6 +54,12 @@ struct FridayDayDesk: View {
     var body: some View {
         let lines = schedule()
         CompassForm("FridayDayDesk",["Day plan", "New milestone or subtask", "Project timelines"]) {
+            let window = max(0,Int(end.timeIntervalSince(start)/60))
+            VStack(alignment:.leading) {
+                Text("Planning window").font(.caption)
+                Text("\(window/60) h \(window%60) min").font(.title.monospacedDigit())
+                Text("\(busy.count) calendar blocks loaded · \(gap) min between tasks")
+            }.padding().compassCard().fridayLens(.deadline)
             Section("Day plan") {
                 DatePicker("Start",selection:$start)
                 DatePicker("Finish",selection:$end)
@@ -176,6 +182,14 @@ struct FridayTimeAudit: View {
         let largest = grouped.max { $0.value < $1.value }
         let strategy = previous.isEmpty ? "Set a baseline" : total > before ? "Reduce interruptions" : "Protect the improvement"
         CompassForm("FridayTimeAudit",["Record time", "Last seven days", "Routine performance"]) {
+            HStack {
+                VStack(alignment:.leading) {
+                    Text(kind).font(.caption)
+                    Text("\(minutes / 60) h \(minutes % 60) min").monospacedDigit().font(.title)
+                }
+                Spacer()
+                Image(systemName:kind == "Time lost" ? "hourglass" : "clock.badge.checkmark").font(.largeTitle)
+            }.padding().compassCard().fridayLens()
             Section("Record time") {
                 Picker("Type",selection:$kind) {
                     Text("Avoidable time").tag("Time lost")

@@ -146,6 +146,15 @@ private struct DebtComparison: View {
 
     var body: some View {
         CompassForm("DebtComparison",["Scenario • temporary", "Fixed monthly budget"]) {
+            if !debts.isEmpty {
+                let total = debts.reduce(0.0) { $0 + Double($1.balance) }
+                Section("Share of balance") {
+                    ForEach(debts.sorted { $0.balance > $1.balance }) { debt in
+                        let ratio = Double(debt.balance)/max(1,total)
+                        ProgressView(value:ratio) { Text(debt.name) } currentValueLabel: { Text(ratio.formatted(.percent)) }
+                    }
+                }
+            }
             Section("Scenario • temporary") {
                 TextField("Debt name", text: $name).guideField("Debt name",empty:name.isEmpty)
                 TextField("Balance USD", text: $balance).guideField("Balance USD",empty:balance.isEmpty).keyboardType(.decimalPad)
@@ -240,7 +249,11 @@ private struct BillReview: View {
                 TextField("Bill name", text: $title).guideField("Bill name",empty:title.isEmpty)
                 DatePicker("Due", selection: $due, in: Date.now...)
                 Stepper("Remind \(lead) days before", value: $lead, in: 0...14)
-                Text("Create a local task for " + reminder.formatted())
+                VStack(alignment:.leading,spacing:8) {
+                    Label(reminder.formatted(),systemImage:"checklist")
+                    Text("\(lead) days until payment").font(.caption)
+                    Label(due.formatted(),systemImage:"calendar.badge.clock")
+                }.padding().compassCard().fridayLens(.deadline)
                 Text("Appears in Tasks. No payment or push notification is sent.").font(.caption)
                 Button("Save bill task") {
                     guard reminder > Date() else { status = "Choose a future reminder."; return }

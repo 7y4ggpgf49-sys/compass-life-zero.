@@ -19,6 +19,12 @@ struct LiveAccess:View {
     private func reset() {
         run = nil; checking = nil; completed = nil; results = [:]; includeBank = false
     }
+    private var report:String {
+        let summary = AccessProbe.allCases.map { item in
+            item.rawValue + " — " + (results[item]?.description ?? "Unchecked")
+        }
+        return (["Compass connection checks",completed?.formatted() ?? ""] + summary).joined(separator:"\n")
+    }
     private func symbol(_ probe:AccessProbe) -> String {
         switch results[probe] {
         case .verified?:return "checkmark.shield.fill"
@@ -40,7 +46,11 @@ struct LiveAccess:View {
                     Button("Check connections") { results = [:]; completed = nil; run = UUID() }
                         .compassAction().disabled(!backend.isConfigured)
                 }
-                if let completed { Text("Checked " + completed.formatted()).font(.caption) }
+                if let completed {
+                    Text("Checked " + completed.formatted()).font(.caption)
+                    ShareLink(item:report) { Label("Share status summary",systemImage:"square.and.arrow.up") }
+                    Text("Includes check results only. No email addresses, server address, access tokens or balances.").font(.caption)
+                }
                 VStack(alignment:.leading,spacing:14) {
                     ForEach(AccessProbe.allCases) { probe in
                         HStack {

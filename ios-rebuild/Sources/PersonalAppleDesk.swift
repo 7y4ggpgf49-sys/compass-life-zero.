@@ -10,6 +10,12 @@ struct PersonalAppleDesk:View {
     @AppStorage("personal.mirror.checked") private var last = 0.0
     var body:some View {
         CompassList("PersonalAppleDesk",["Mirror iPhone alerts", "Use existing Watch workouts", "Personal edition"]) {
+            HStack(spacing:16) {
+                Image(systemName:"iphone")
+                Image(systemName:"arrow.right")
+                Image(systemName:"applewatch")
+                Text(last > 0 ? "Previously confirmed by you" : "Mirroring unconfirmed").font(.footnote)
+            }.padding().compassCard().accessibilityElement(children:.combine)
             Section("Mirror iPhone alerts") {
                 Text("In the iPhone Watch app, open Notifications and enable mirroring for Compass if listed. Wear and unlock your Watch. Start a test and lock the iPhone. iOS chooses which device receives it.")
                 Button("Test in 10 seconds") {

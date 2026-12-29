@@ -37,6 +37,18 @@ struct RoutineReview: View {
     }
     var body: some View {
         CompassForm("RoutineReview",["Next 14 days • nominal schedule", "Previous run"]) {
+            if !dates.isEmpty {
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack {
+                        ForEach(dates.prefix(14),id:\.self) { date in
+                            VStack {
+                                Text(date.formatted(.dateTime.weekday(.abbreviated)))
+                                Text(date.formatted(.dateTime.day().month())).bold()
+                            }.padding(10).compassCard().accessibilityElement(children:.combine)
+                        }
+                    }
+                }.accessibilityLabel("Dates under review")
+            }
             Section("Next 14 days • nominal schedule") {
                 Text("Paused routines and unmet conditions do not create tasks. Missed dates combine into one run.")
                 ForEach(dates,id:\.self) { day in Text(day.formatted()) }

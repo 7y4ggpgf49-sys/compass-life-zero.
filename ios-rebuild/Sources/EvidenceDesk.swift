@@ -173,7 +173,11 @@ private struct EvidenceReport: View {
     var body: some View {
         let report = digest + (analysis.isEmpty ? "" : "\n\nAI interpretation • check against originals\n" + analysis)
         CompassForm {
-            Text(verbatim: report).textSelection(.enabled)
+            VStack(alignment:.leading,spacing:12) {
+                Label("Report · \(report.split(whereSeparator:{ $0.isWhitespace }).count) words",systemImage:"doc.text")
+                    .font(.caption)
+                Text(verbatim:report).textSelection(.enabled)
+            }.padding().compassCard()
             ShareLink(item: report)
             ResearchFiling(content: report)
             Section("Optional connected analysis") {

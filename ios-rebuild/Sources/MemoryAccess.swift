@@ -31,6 +31,10 @@ struct MemoryAccess: View {
         let active = MemoryAllowance.selected(data,notes:notes)
         let policies = MemoryPolicy.read(policyData)
         CompassList {
+            VStack(alignment:.leading) {
+                ProgressView(value:Double(active.count),total:5) { Text("\(active.count) of 5 memory permissions") }
+                ForEach(active) { note in Label(note.title,systemImage:"lock.open") }
+            }.padding().compassCard().privacySensitive()
             Section {
                 Text("Choose up to five memories for Friday on this device. Sharing also requires the next-request switch in Assistant settings. Editing a note ends its permission. Expiry leaves the note in Memory.")
                 Picker("New permissions last",selection:$days) {

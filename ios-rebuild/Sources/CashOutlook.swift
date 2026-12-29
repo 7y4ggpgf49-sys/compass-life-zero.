@@ -51,6 +51,24 @@ struct CashOutlook:View {
             }.id("Model a change")
             if let result = CashProjection.project(totals,days:days,bills:due,reserve:buffer*100,cut:cut) {
                 Section("Projected change in cash") {
+                    let values = [result.guarded,result.typical,result.strong]
+                    let scale = max(1,values.map { abs(NSDecimalNumber(decimal:$0).doubleValue) }.max() ?? 1)
+                    HStack(alignment:.center,spacing:12) {
+                        ForEach(values.indices,id:\.self) { index in
+                            let value = NSDecimalNumber(decimal:values[index]).doubleValue
+                            VStack {
+                                Text(["Lower","Median","Higher"][index]).font(.caption)
+                                GeometryReader { box in
+                                    let half = box.size.height/2
+                                    let height = half * CGFloat(abs(value)/scale)
+                                    Rectangle().fill(.secondary).frame(height:1).offset(y:half)
+                                    RoundedRectangle(cornerRadius:4).fill(value < 0 ? Color.orange : Color.teal)
+                                        .frame(height:height).offset(y:value < 0 ? half : half-height)
+                                }.frame(height:100)
+                                Text(money(values[index])).font(.caption2).monospacedDigit()
+                            }
+                        }
+                    }.accessibilityHidden(true).fridayLens()
                     LabeledContent("Lower income, higher costs",value:money(result.guarded))
                     LabeledContent("Median month",value:money(result.typical))
                     LabeledContent("Higher income, lower costs",value:money(result.strong))

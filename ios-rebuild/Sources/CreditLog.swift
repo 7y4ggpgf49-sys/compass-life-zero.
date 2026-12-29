@@ -13,6 +13,14 @@ struct CreditLog: View {
     @State private var refresh = false
     var body: some View {
         CompassForm {
+            if let points = Int(score), (300...850).contains(points) {
+                Gauge(value:Double(points),in:300...850) {
+                    Text("Manual entry")
+                } currentValueLabel: {
+                    Text(String(points)).monospacedDigit()
+                } minimumValueLabel: { Text("300") } maximumValueLabel: { Text("850") }
+                .gaugeStyle(.accessoryLinearCapacity).tint(.blue)
+            }
             Section("Manual scores • saved in Daily log") {
                 TextField("Score 300–850",text:$score).guideField("Score 300–850",empty:score.isEmpty).keyboardType(.numberPad)
                 TextField("Source and scoring model",text:$source).guideField("Source and scoring model",empty:source.isEmpty)

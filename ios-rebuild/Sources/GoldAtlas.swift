@@ -181,6 +181,12 @@ struct MemoryReview: View {
     var body: some View {
         let grouped = Dictionary(grouping: memories, by: topic).filter { $0.value.count > 1 }
         CompassForm {
+            if !originals.isEmpty {
+                VStack(alignment:.leading) {
+                    Label("\(originals.count) source memories",systemImage:"square.stack")
+                    Text("Merged draft · \(draft.count) characters").monospacedDigit()
+                }.padding().compassCard()
+            }
             Text("Matching titles and preference topics can signal duplicates or conflicting notes. Review their text before combining them.")
             if !warning.isEmpty { Text(warning).foregroundStyle(.red) }
             if replacement != nil {

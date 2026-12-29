@@ -51,6 +51,12 @@ struct MemoryLearning: View {
             return first != second ? first : a.updatedAt > b.updatedAt
         }
         CompassList {
+            HStack {
+                Label("\(visible.count) shown",systemImage:"bookmark")
+                Spacer()
+                Button("Reset filters") { filter = "Active"; category = "All topics"; search = "" }
+                    .buttonStyle(.bordered).disabled(filter == "Active" && category == "All topics" && search.isEmpty)
+            }
             NavigationLink("Learn from saved chats") { ReviewedLearning() }
             Section("On this device") {
                 Picker("Show", selection: $filter) {
@@ -170,6 +176,10 @@ private struct ReviewedLearning: View {
 
     var body: some View {
         CompassForm("ReviewedLearning",["Review saved conversations", "Review or correct a memory"]) {
+            if !chats.isEmpty && !query.isEmpty {
+                let count = chats.filter { $0.note.localizedCaseInsensitiveContains(query) }.count
+                LabeledContent("Matching chats",value:count.formatted())
+            }
             Section("Review saved conversations") {
                 Text("Compass finds possible preferences in lines marked user. Verify the author and wording. Nothing is learned until you save a note.").font(.caption)
                 TextField("Find a conversation", text: $query).guideField("Find a conversation",empty:query.isEmpty)

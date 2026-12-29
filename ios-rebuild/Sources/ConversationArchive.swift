@@ -61,6 +61,9 @@ struct ConversationRecall: View {
     var body: some View {
         NavigationStack {
             CompassList {
+                ProgressView(value:Double(min(1000,excerpt.utf16.count)),total:1000) {
+                    Text("\(results.count) matching chats")
+                } currentValueLabel: { Text("\(excerpt.utf16.count) / 1,000") }
                 Section("Collect passages") {
                     Text("Add passages from one or more chats, then edit the excerpt. Local commands, personal details and AI replies can all appear in saved chats.").font(.caption)
                     if results.isEmpty { Text("No saved chats match.") }

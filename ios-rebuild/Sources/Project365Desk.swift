@@ -159,6 +159,21 @@ private struct Project365Session:View {
 
     var body:some View {
         CompassForm {
+            if !day.rest {
+                let regions = Dictionary(grouping:day.moves,by:\.region)
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack {
+                        ForEach(regions.keys.sorted(),id:\.self) { region in
+                            let items = regions[region] ?? []
+                            VStack {
+                                Text(region).font(.headline)
+                                Text("\(items.count) exercises")
+                                Text("\(items.reduce(0) { $0 + $1.completed }) sets done").font(.caption)
+                            }.padding(10).compassCard().accessibilityElement(children:.combine)
+                        }
+                    }
+                }
+            }
             Section(day.title) {
                 Text(day.date.formatted(date:.long,time:.omitted)).fridayLens()
                 Toggle("Take a recovery day",isOn:$day.rest)

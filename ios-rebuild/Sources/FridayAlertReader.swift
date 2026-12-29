@@ -15,6 +15,12 @@ struct FridayAlertReader: View {
     }
     var body: some View {
         CompassList {
+            HStack {
+                Image(systemName:reading == nil ? "speaker.wave.2" : "waveform").font(.title)
+                Text("\(entries.count) alerts in queue").font(.headline)
+                Spacer()
+                if reading != nil { ProgressView().accessibilityLabel("Reading alerts") }
+            }.padding().compassCard()
             Picker("Compass alerts",selection:$scope) {
                 Text("Unread").tag(0)
                 Text("History").tag(1)

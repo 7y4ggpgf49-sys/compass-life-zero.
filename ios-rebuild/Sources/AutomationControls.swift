@@ -72,6 +72,19 @@ struct AutomationControls: View {
 
     var body: some View {
         CompassList {
+            if !jobs.isEmpty {
+                let groups = Dictionary(grouping:jobs,by:\.status)
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack {
+                        ForEach(groups.keys.sorted(),id:\.self) { key in
+                            VStack(alignment:.leading) {
+                                Text(String(groups[key]?.count ?? 0)).font(.title2.bold())
+                                Text(key.capitalized).font(.caption)
+                            }.padding().compassCard().accessibilityElement(children:.combine)
+                        }
+                    }
+                }
+            }
             Section {
                 Picker("Queue",selection:$group) {
                     Text("Agents").tag("agents")

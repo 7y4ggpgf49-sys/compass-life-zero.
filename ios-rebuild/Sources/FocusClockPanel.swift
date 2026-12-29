@@ -145,6 +145,18 @@ import Charts
             Day(id:$0,minutes:clock.model.totals(on:$0).minutes)
         }
         CompassList("FocusClockStats",["Today", "Recent rounds"]) {
+            VStack(alignment:.leading,spacing:10) {
+                Label("Focus time today",systemImage:"timer").font(.headline)
+                Text("\(totals.minutes/60) h \(totals.minutes%60) min").font(.largeTitle.monospacedDigit())
+                if totals.rounds > 0 {
+                    HStack {
+                        ForEach(0..<min(totals.rounds,16),id:\.self) { _ in
+                            Capsule().fill(.teal).frame(maxWidth:14,minHeight:22,maxHeight:22)
+                        }
+                        if totals.rounds > 16 { Text("+\(totals.rounds-16)") }
+                    }.accessibilityLabel("\(totals.rounds) rounds completed")
+                }
+            }.padding().compassCard()
             Section("Today") {
                 LabeledContent("Focused",value:"\(totals.minutes) min")
                 LabeledContent("Completed rounds",value:String(totals.rounds))

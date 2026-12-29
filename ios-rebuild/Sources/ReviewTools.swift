@@ -2,12 +2,32 @@ import SwiftUI
 import SwiftData
 
 struct ReviewTools: View {
+    private func path(_ icon:String,_ name:String,_ detail:String) -> some View {
+        HStack(alignment:.top,spacing:14) {
+            Image(systemName:icon).font(.title2)
+            VStack(alignment:.leading,spacing:6) {
+                Text(name).font(.headline)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName:"chevron.right")
+        }.multilineTextAlignment(.leading).padding().compassCard().fridayLens()
+    }
     var body: some View {
-        CompassList {
-            NavigationLink("Adaptive training and strength") { TrainingReview() }
-            NavigationLink("Evidence review") { SourceReview() }
-            NavigationLink("Decision assistant") { DecisionReview() }
-        }.pageIdentity("ReviewTools").navigationTitle("Review tools")
+        ScrollView {
+            VStack(alignment:.leading,spacing:20) {
+                Text("What are you reviewing?").font(.title2.bold())
+                NavigationLink { TrainingReview() } label: {
+                    path("figure.strengthtraining.traditional","Adaptive training and strength","Log a session and compare effort with recent training.")
+                }
+                NavigationLink { SourceReview() } label: {
+                    path("text.magnifyingglass","Evidence review","Inspect linked reports before recording your conclusions.")
+                }
+                NavigationLink { DecisionReview() } label: {
+                    path("scalemass","Decision assistant","Compare bills, spending goals and commitments.")
+                }
+            }.padding()
+        }.background { CompassSky() }.pageIdentity("ReviewTools").navigationTitle("Review tools")
     }
 }
 
@@ -49,6 +69,15 @@ struct TrainingReview: View {
 
     var body: some View {
         CompassForm("TrainingReview",["Record completed training", "Seven-day training draft"]) {
+            HStack {
+                Gauge(value:Double(effort),in:0...10) {
+                    Text("Effort")
+                } currentValueLabel: { Text(String(effort)) }.gaugeStyle(.accessoryCircular)
+                VStack(alignment:.leading) {
+                    Text("Session load").font(.caption)
+                    Text("\(effort*minutes) · minutes × effort").font(.headline)
+                }
+            }.padding().compassCard()
             if !message.isEmpty { Text(message) }
             Section("Record completed training") {
                 Stepper("\(minutes) minutes", value: $minutes, in: 1...360)
@@ -125,12 +154,18 @@ struct TrainingReview: View {
 
 private struct SourceReview: View {
     @Query(sort: \DailyRecord.created, order: .reverse) private var records: [DailyRecord]
+    @State private var sourceSearch = ""
     var body: some View {
         CompassList("SourceReview",["Reports with links", "My assessments"]) {
+            let reports = records.filter { $0.category == "Draft" && !Self.urls($0.note).isEmpty }
+            if !reports.isEmpty {
+                Label("\(reports.count) reports with sources",systemImage:"books.vertical").font(.headline)
+                TextField("Find a report",text:$sourceSearch)
+            }
             Section("Reports with links") {
                 Text("Save a report from Research to Studio. Open and compare its sources before recording your assessment. Distinct hosts alone cannot establish independence.")
                 NavigationLink("Research") { ResearchDesk() }
-                ForEach(records.filter { $0.category == "Draft" }) { record in
+                ForEach(reports.filter { sourceSearch.isEmpty || $0.note.localizedCaseInsensitiveContains(sourceSearch) }) { record in
                     let links = Self.urls(record.note)
                     if !links.isEmpty {
                         NavigationLink(String(record.note.prefix(90))) {
@@ -174,6 +209,11 @@ private struct EvidenceForm: View {
 
     var body: some View {
         CompassForm("EvidenceForm",["Sources I inspected", "My assessment"]) {
+            if !urls.isEmpty {
+                ProgressView(value:Double(selected.count),total:Double(urls.count)) {
+                    Text("\(selected.count) of \(urls.count) sources inspected")
+                }.padding().compassCard()
+            }
             Text(verbatim: report.note).textSelection(.enabled)
             Section("Sources I inspected") {
                 ForEach(urls, id: \.self) { url in
@@ -217,6 +257,12 @@ private struct DecisionReview: View {
             Section("Review before spending") {
                 let today = Calendar.current.startOfDay(for: Date())
                 let due = bills.filter { !$0.paid && Calendar.current.startOfDay(for: $0.due) <= today }
+                let unpaid = bills.filter { !$0.paid }.count
+                if unpaid > 0 {
+                    Gauge(value:Double(due.count),in:0...Double(unpaid)) {
+                        Text("Due now among unpaid bills")
+                    } currentValueLabel: { Text("\(due.count) of \(unpaid)") }.tint(.orange)
+                }
                 if due.isEmpty { Text("No recorded unpaid bills due through today.") }
                 ForEach(due) { bill in
                     LabeledContent(bill.title, value: (Decimal(bill.cents) / 100).formatted(.currency(code: "USD")))
