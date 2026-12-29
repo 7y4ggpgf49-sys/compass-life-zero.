@@ -113,7 +113,7 @@ struct AdaptivePlanner: View {
                     clock("From", $from)
                     clock("Until", $until)
                     Button("Reserve every week") {
-                        func reserve(_ day:Int,_ a:Int,_ b:Int) {
+                        @MainActor func reserve(_ day:Int,_ a:Int,_ b:Int) {
                             if a < b && !options.reserved.contains(where:{ $0.weekday == day && $0.start == a && $0.end == b }) {
                                 options.reserved.append(.init(weekday:day,start:a,end:b))
                             }

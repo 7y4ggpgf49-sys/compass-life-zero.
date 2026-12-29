@@ -29,7 +29,7 @@ struct FridayLivingLayer:View {
     }
     @State private var lowPower = FridayLivingLayer.conserve
     private var moving:Bool { motion && !reduced && owner.phase == .active }
-    var body:some View {
+    private var display:some View {
         ZStack {
             if owner.modalHosts.isEmpty && visible && owner.awake && owner.hiddenUntil == nil && !owner.preview {
                 SingularityField(owner:owner,moving:moving && !owner.menu,lowPower:lowPower,settings:settings,screen:screen,vortex:vortex)
@@ -57,6 +57,10 @@ struct FridayLivingLayer:View {
             nextReview = Date().addingTimeInterval(3)
             if !owner.busy && !owner.expanded && !owner.approach { owner.react(.celebrating,seconds:1.6) }
         }
+    }
+
+    private var responsiveDisplay:some View {
+        display
         .onChange(of:voice.speaking) { _,active in
             Stability.shared.mark(.friday,mood:active ? .speaking : (voice.listening ? .listening : .idle))
         }
@@ -73,40 +77,46 @@ struct FridayLivingLayer:View {
             stopInitiative()
             voice.stop()
         }
+    }
+
+    var body:some View {
+        responsiveDisplay
         .onChange(of:owner.phase) { _,value in if value != .active { stopInitiative(); if voice.listening || voice.speaking || value == .background { voice.stop() } } }
         .onChange(of:sleeping) { _,v in if v { stopInitiative(); voice.stop() } }
         .onChange(of:muted) { _,v in if v { stopInitiative(); voice.stop() } }
         .onChange(of:focus) { _,v in if v { stopInitiative(); voice.stop() } }
         .onChange(of:owner.expanded) { _,v in if v { stopInitiative() } }
         .sheet(isPresented:Binding(get:{ owner.menu && owner.modalHosts.isEmpty },set:{ owner.menu = $0 })) { FridayQuickPanel(owner:owner).presentationDetents([.medium,.large]) }
-        .task(id:owner.phase) {
-            guard owner.phase == .active, Stability.Service.initiative.enabled else { return }
-            if !owner.didWake && owner.awake && visible && !sleeping && !focus {
-                owner.restoreConversation(db:db)
-                owner.greetingRequested = true
-                owner.react(.greeting)
-                if moving && !lowPower && !UIAccessibility.isVoiceOverRunning {
-                    vortex = true
-                    do { try await Task.sleep(for:.milliseconds(35)) } catch { vortex = false; return }
-                    withAnimation(.easeOut(duration:1.15)) { vortex = false }
-                }
-                do { try await Task.sleep(for:.milliseconds(1350)) } catch { return }
-                owner.didWake = true
-                if available && owner.text.isEmpty {
-                    owner.greetingRequested = false
-                    promptIfAppropriate(startup:true)
-                }
+        .task(id:owner.phase) { await runWhileActive() }
+    }
+
+    @MainActor private func runWhileActive() async {
+        guard owner.phase == .active, Stability.Service.initiative.enabled else { return }
+        if !owner.didWake && owner.awake && visible && !sleeping && !focus {
+            owner.restoreConversation(db:db)
+            owner.greetingRequested = true
+            owner.react(.greeting)
+            if moving && !lowPower && !UIAccessibility.isVoiceOverRunning {
+                vortex = true
+                do { try await Task.sleep(for:.milliseconds(35)) } catch { vortex = false; return }
+                withAnimation(.easeOut(duration:1.15)) { vortex = false }
             }
-            while !Task.isCancelled {
-                if let until = owner.hiddenUntil,until <= Date() { owner.hiddenUntil = nil }
-                if Date() >= owner.eventUntil && owner.event != .idle { owner.event = .idle }
-                if proactive != nil && FridayPersonality.isQuiet { stopInitiative() }
-                if owner.greetingRequested && available && owner.text.isEmpty {
-                    owner.greetingRequested = false
-                    promptIfAppropriate(startup:true)
-                } else { promptIfAppropriate() }
-                do { try await Task.sleep(for:.seconds(3)) } catch { return }
+            do { try await Task.sleep(for:.milliseconds(1350)) } catch { return }
+            owner.didWake = true
+            if available && owner.text.isEmpty {
+                owner.greetingRequested = false
+                promptIfAppropriate(startup:true)
             }
+        }
+        while !Task.isCancelled {
+            if let until = owner.hiddenUntil,until <= Date() { owner.hiddenUntil = nil }
+            if Date() >= owner.eventUntil && owner.event != .idle { owner.event = .idle }
+            if proactive != nil && FridayPersonality.isQuiet { stopInitiative() }
+            if owner.greetingRequested && available && owner.text.isEmpty {
+                owner.greetingRequested = false
+                promptIfAppropriate(startup:true)
+            } else { promptIfAppropriate() }
+            do { try await Task.sleep(for:.seconds(3)) } catch { return }
         }
     }
     private func stopInitiative() {
@@ -300,7 +310,8 @@ struct SingularityField:View {
             .onChange(of:owner.sweeping) { _,_ in refreshLens() }
             .onChange(of:owner.absorbing) { _,_ in refreshLens() }
             .onChange(of:owner.text.isEmpty) { _,empty in
-                if empty { nextExplore = 0; nextReview = 0 }
+                if empty { nextExplore = 0; nextReview = 0; lastTick = uptime }
+                else { destination = nil; flight?.park(in:bounds) }
             }
             .onChange(of:distort) { _,_ in refreshLens() }
             .onChange(of:strength) { _,_ in refreshLens() }
@@ -313,7 +324,7 @@ struct SingularityField:View {
     private func motionClock(_ bounds:CGRect) -> some View {
         let resting = flight?.velocity == .zero && flight?.orbit == nil && flight?.target == flight?.position
         let interval:TimeInterval = resting ? 0.1 : (lowPower ? 0.05 : 1.0/60.0)
-        return TimelineView(.animation(minimumInterval:interval,paused:!enabled || !roam || owner.keyboardReply || owner.reviewMessage != nil)) { tick in
+        return TimelineView(.animation(minimumInterval:interval,paused:!enabled || !roam || !owner.text.isEmpty || owner.keyboardReply || owner.reviewMessage != nil)) { tick in
             Color.clear.onChange(of:tick.date) { _,_ in advance(bounds) }
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
@@ -391,7 +402,7 @@ struct SingularityField:View {
         if owner.gravity.frames.value != frame { owner.gravity.frames.send(frame) }
     }
     private func advance(_ b:CGRect) {
-        guard enabled,roam,!owner.keyboardReply,owner.reviewMessage == nil,dragStart == nil,var f = flight else { return }
+        guard enabled,roam,owner.text.isEmpty,!owner.keyboardReply,owner.reviewMessage == nil,dragStart == nil,var f = flight else { return }
         let now = uptime
         if now < nextReview && f.orbit == nil && f.velocity == .zero && f.position == f.target {
             return

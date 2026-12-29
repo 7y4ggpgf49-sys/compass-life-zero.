@@ -92,7 +92,11 @@ struct FridayBubble:View {
         let gain = Float(gravity)
         let displacement = CGSize(width:offset.width,height:offset.height+22)
         let textSize = CGSize(width:size.width,height:max(1,size.height-44))
-        return Text(verbatim:message)
+        // Reserve the entire passage while it streams so Pin and Reply never shift under a finger.
+        return ZStack {
+            Text(verbatim:passage.value).hidden().accessibilityHidden(true)
+            Text(verbatim:message)
+        }
             .font(.callout.weight(.semibold)).foregroundStyle(ink)
             .multilineTextAlignment(.center).lineLimit(type.isAccessibilitySize ? 2 : 5)
             .frame(maxWidth:.infinity).padding(.horizontal,10).padding(.vertical,17)
@@ -170,7 +174,7 @@ struct FridayBubble:View {
             }.accessibilityLabel(owner.dismissRequested ? "Cancel" : "Dismiss")
                 .accessibilityIdentifier("friday.bubble.dismiss")
         }.controlSize(.regular).dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .frame(height:44).opacity(owner.absorbing ? 0 : 1)
+            .frame(height:44).opacity(owner.absorbing ? 0 : 1).allowsHitTesting(!owner.absorbing)
             .animation(animate ? .easeOut(duration:0.17) : nil,value:owner.absorbing)
     }
     @MainActor private func advancePassage() async {

@@ -24,50 +24,8 @@ struct LedgerImport: View {
                 if loading { ProgressView() }
                 if !message.isEmpty { Text(message) }
             }
-            if !undo.isEmpty {
-                Button("Undo last import",role:.destructive) { undoConfirm = true }
-                    .confirmationDialog("Remove the unchanged rows from this import?",isPresented:$undoConfirm) {
-                        Button("Undo import",role:.destructive) { undoImport() }
-                    }
-            }
-            if !skipped.isEmpty {
-                DisclosureGroup("Review duplicate candidates • \(skipped.count)") {
-                    ForEach(Array(skipped.enumerated()),id:\.offset) { _,row in
-                        Text(row.day.formatted(date:.abbreviated,time:.omitted)+" • "+row.description+" • "+(Decimal(row.cents)/100).formatted(.currency(code:"USD")))
-                    }
-                }
-            }
-            if !reviews.isEmpty {
-                DisclosureGroup("Import history") {
-                    ForEach(reviews.prefix(30)) { row in Text(row.created.formatted()+" • "+row.note) }
-                }
-            }
-            if !pending.isEmpty {
-                Section("Review before saving") {
-                    Text("Skipped \(duplicates) matches by day, description and amount. Add identical purchases manually in Daily log.")
-                    LabeledContent("Net", value: (Double(pending.reduce(0) { $0 + $1.cents }) / 100).formatted(.currency(code: "USD")))
-                    Button("Save \(pending.count) to Daily log") { commit() }
-                    Button("Cancel", role: .cancel) { pending = [] }
-                }
-                Picker("Inspect transactions",selection:$sign) {
-                    Text("All").tag(0)
-                    Text("Outflow").tag(1)
-                    Text("Inflow").tag(2)
-                }.pickerStyle(.segmented)
-                let subset = pending.filter { sign == 0 || (sign == 1 ? $0.cents < 0 : $0.cents > 0) }
-                if sign != 0 {
-                    LabeledContent("Visible subtotal",value:(Double(subset.reduce(0) { $0 + $1.cents }) / 100).formatted(.currency(code:"USD")))
-                    Text("This filter only changes the preview. Save includes every reviewed row.").font(.footnote)
-                }
-                ForEach(subset, id: \.self) { entry in
-                    VStack(alignment: .leading) {
-                        Text(entry.description)
-                        Button("Exclude from import") { pending.removeAll { $0 == entry } }.buttonStyle(.borderless)
-                        Text(entry.day.formatted(date: .abbreviated, time: .omitted) + "  " +
-                             (Double(entry.cents) / 100).formatted(.currency(code: "USD")))
-                    }
-                }
-            }
+            reviewHistory
+            previewRows
         }
         .pageIdentity("LedgerImport").navigationTitle("Reconcile CSV")
         .fileImporter(isPresented: $picking, allowedContentTypes: [.commaSeparatedText, .plainText]) { result in
@@ -84,6 +42,61 @@ struct LedgerImport: View {
                     duplicates = rows.count - pending.count
                     if pending.isEmpty { message = "All rows match existing entries." }
                 } catch { message = error.localizedDescription }
+            }
+        }
+    }
+
+    private func description(_ row:LedgerEntry) -> String {
+        let value = (Decimal(row.cents)/100).formatted(.currency(code:"USD"))
+        return row.day.formatted(date:.abbreviated,time:.omitted)+" • "+row.description+" • "+value
+    }
+
+    @ViewBuilder private var reviewHistory:some View {
+        if !undo.isEmpty {
+            Button("Undo last import",role:.destructive) { undoConfirm = true }
+                .confirmationDialog("Remove the unchanged rows from this import?",isPresented:$undoConfirm) {
+                    Button("Undo import",role:.destructive) { undoImport() }
+                }
+        }
+        if !skipped.isEmpty {
+            DisclosureGroup("Review duplicate candidates • \(skipped.count)") {
+                ForEach(Array(skipped.enumerated()),id:\.offset) { _,row in
+                    Text(description(row))
+                }
+            }
+        }
+        if !reviews.isEmpty {
+            DisclosureGroup("Import history") {
+                ForEach(reviews.prefix(30)) { row in Text(row.created.formatted()+" • "+row.note) }
+            }
+        }
+    }
+
+    @ViewBuilder private var previewRows:some View {
+        if !pending.isEmpty {
+            Section("Review before saving") {
+                Text("Skipped \(duplicates) matches by day, description and amount. Add identical purchases manually in Daily log.")
+                LabeledContent("Net", value: (Double(pending.reduce(0) { $0 + $1.cents }) / 100).formatted(.currency(code: "USD")))
+                Button("Save \(pending.count) to Daily log") { commit() }
+                Button("Cancel", role: .cancel) { pending = [] }
+            }
+            Picker("Inspect transactions",selection:$sign) {
+                Text("All").tag(0)
+                Text("Outflow").tag(1)
+                Text("Inflow").tag(2)
+            }.pickerStyle(.segmented)
+            let subset = pending.filter { sign == 0 || (sign == 1 ? $0.cents < 0 : $0.cents > 0) }
+            if sign != 0 {
+                LabeledContent("Visible subtotal",value:(Double(subset.reduce(0) { $0 + $1.cents }) / 100).formatted(.currency(code:"USD")))
+                Text("This filter only changes the preview. Save includes every reviewed row.").font(.footnote)
+            }
+            ForEach(subset, id: \.self) { entry in
+                VStack(alignment: .leading) {
+                    Text(entry.description)
+                    Button("Exclude from import") { pending.removeAll { $0 == entry } }.buttonStyle(.borderless)
+                    Text(entry.day.formatted(date: .abbreviated, time: .omitted) + "  " +
+                         (Double(entry.cents) / 100).formatted(.currency(code: "USD")))
+                }
             }
         }
     }

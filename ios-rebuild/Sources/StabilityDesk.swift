@@ -161,7 +161,7 @@ struct StabilityDesk:View {
         Task { @MainActor in
             defer { checking = false }
             var lines:[String] = []
-            func record(_ name:String,_ pass:Bool) {
+            @MainActor func record(_ name:String,_ pass:Bool) {
                 if pass { failed.remove(name) } else { failed.insert(name) }
                 lines.append(name + (pass ? " • automated check passed" : " • failed"))
             }

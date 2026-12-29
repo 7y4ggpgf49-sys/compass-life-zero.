@@ -115,8 +115,13 @@ final class FridayUITests:XCTestCase {
             "-friday.initiative.receipts","empty","-friday.automic","NO","-singularity.speech","NO"]
         app.launch()
         let pin = app.buttons["friday.bubble.pin"]
+        continueAfterFailure = false
         XCTAssertTrue(pin.waitForExistence(timeout:30),app.debugDescription)
+        XCTAssertTrue(pin.wait(for:\.isHittable,toEqual:true,timeout:8))
+        let initial = pin.frame
+        XCTAssertTrue(app.frame.contains(initial))
         pin.tap()
+        XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
         XCTAssertTrue(pin.wait(for:\.label,toEqual:"Unpin",timeout:6))
         XCTAssertFalse(app.buttons["friday.commands"].exists)
         app.buttons["friday.bubble.dismiss"].tap()
