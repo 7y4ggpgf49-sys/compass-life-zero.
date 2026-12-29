@@ -16,7 +16,7 @@ final class FridayUITests:XCTestCase {
         orb.tap()
         let commands = app.buttons["friday.commands"]
         XCTAssertTrue(commands.waitForExistence(timeout:15), app.debugDescription)
-        XCTAssertTrue(app.buttons["friday.voice"].isHittable)
+        XCTAssertTrue(app.buttons["friday.voice"].isHittable,app.debugDescription)
         commands.tap()
         let close = app.buttons["Close"]
         XCTAssertTrue(close.waitForExistence(timeout:5))
@@ -49,12 +49,12 @@ final class FridayUITests:XCTestCase {
         settings.tap()
         let toggle = app.switches["friday.enabled"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout:12),app.debugDescription)
-        XCTAssertTrue(toggle.isHittable)
+        XCTAssertTrue(toggle.isHittable,app.debugDescription)
         let control = app.buttons["friday.visibility"]
         XCTAssertTrue(control.isHittable)
         control.tap()
         XCTAssertTrue(control.wait(for: \.label, toEqual: "Show Friday", timeout: 6))
-        toggle.coordinate(withNormalizedOffset:CGVector(dx:0.9,dy:0.5)).tap()
+        toggle.tap()
         XCTAssertTrue(control.wait(for: \.label, toEqual: "Hide Friday", timeout: 6))
         app.buttons["friday.preferences"].tap()
         let slider = app.sliders["friday.diameter"]
@@ -76,6 +76,28 @@ final class FridayUITests:XCTestCase {
         composer.tap()
         composer.typeText("Friday input check")
         XCTAssertTrue(app.buttons["friday.send"].isEnabled)
+    }
+
+    @MainActor func testPinDismissReopenAndExpand() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayBubbleCheck","-singularity.roam","NO"]
+        app.launch()
+        let pin = app.buttons["friday.bubble.pin"]
+        XCTAssertTrue(pin.waitForExistence(timeout:25),app.debugDescription)
+        pin.tap()
+        XCTAssertTrue(pin.wait(for:\.label,toEqual:"Unpin",timeout:6))
+        app.buttons["friday.bubble.dismiss"].tap()
+        XCTAssertTrue(pin.waitForNonExistence(timeout:10))
+        let orb = app.descendants(matching:.any).matching(identifier:"friday.orb").firstMatch
+        orb.press(forDuration:0.8)
+        let reopen = app.buttons["Reopen last bubble"]
+        XCTAssertTrue(reopen.waitForExistence(timeout:8),app.debugDescription)
+        reopen.tap()
+        XCTAssertTrue(pin.waitForExistence(timeout:8))
+        XCTAssertEqual(pin.label,"Unpin")
+        app.buttons["friday.bubble.expand"].tap()
+        XCTAssertTrue(app.buttons["friday.commands"].waitForExistence(timeout:10))
     }
 
     @MainActor func testManualDragAndReopen() {

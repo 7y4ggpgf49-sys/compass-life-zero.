@@ -82,7 +82,6 @@ struct FridayAccess:ViewModifier {
             FridayLivingLayer(owner:owner,settings:tab == 4)
                 .allowsHitTesting(tab != 4)
                 .accessibilityHidden(tab == 4)
-                .accessibilityElement(children:.contain)
                 .zIndex(1)
         }
             .onChange(of:tab,initial:true) { old,new in

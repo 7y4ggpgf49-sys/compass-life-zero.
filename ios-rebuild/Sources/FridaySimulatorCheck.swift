@@ -47,7 +47,16 @@ struct FridaySimulatorCheck:View {
         }
         .modifier(FridayAccess(tab:$tab))
         .environmentObject(owner).environmentObject(voice).environmentObject(api).environmentObject(wrist)
-        .task { if !ProcessInfo.processInfo.arguments.contains("-FridayTouch") { await run() } }
+        .task {
+            let flags = ProcessInfo.processInfo.arguments
+            if flags.contains("-FridayBubbleCheck") {
+                for _ in 0..<120 {
+                    if owner.phase == .active && !owner.orbFrame.isEmpty { break }
+                    try? await Task.sleep(for:.milliseconds(100))
+                }
+                owner.say("Your task is saved for tomorrow.",proactive:true)
+            } else if !flags.contains("-FridayTouch") { await run() }
+        }
     }
 
     // Use a one-time key. Never read or replace an installed recovery key.

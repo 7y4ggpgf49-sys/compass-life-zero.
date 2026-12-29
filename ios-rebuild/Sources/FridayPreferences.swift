@@ -10,7 +10,10 @@ struct FridayHome:View {
                 }.accessibilityLabel("Minimize Friday").accessibilityIdentifier("friday.minimize")
                 Spacer()
                 Button { owner.listen() } label: {
-                    FridayWave(live:true).frame(width:60,height:44).contentShape(Rectangle())
+                    Capsule().fill(Atlas.gold.opacity(0.14))
+                        .frame(width:76,height:44)
+                        .overlay { FridayWave(live:true).frame(width:54,height:30).allowsHitTesting(false) }
+                        .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Start or stop listening").accessibilityIdentifier("friday.voice")
                 Spacer()
                 Button { owner.menu = true } label: {

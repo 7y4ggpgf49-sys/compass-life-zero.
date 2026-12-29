@@ -610,8 +610,16 @@ struct SettingsScreen: View {
         NavigationStack {
             List {
                 Section("Friday") {
-                    Toggle("Show Living Singularity",isOn:$fridayBar)
-                        .accessibilityIdentifier("friday.enabled")
+                    HStack {
+                        Text("Show Living Singularity").accessibilityHidden(true)
+                        Spacer()
+                        Toggle("Show Living Singularity",isOn:$fridayBar)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .fixedSize()
+                            .accessibilityLabel("Show Living Singularity")
+                            .accessibilityIdentifier("friday.enabled")
+                    }.accessibilityElement(children:.contain)
                     NavigationLink("Living Singularity settings") { FridayPreferences() }
                         .accessibilityIdentifier("friday.preferences")
                 }

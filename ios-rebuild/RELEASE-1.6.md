@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 20
+# Compass native 1.6 · Build 21
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -98,3 +98,7 @@ On iPhone, test the visible rotation with roaming off, then turn roaming on and 
 The bubble uses a Metal layer effect on its actual SwiftUI content. The default animation lasts 1.5 seconds in each direction. Pin holds the message, Dismiss starts absorption after speech finishes, and holding Friday opens the option to reopen the most recent bubble from this session. Tap a message to expand the conversation. Visual dismissal never writes to the chat archive or permanent memory. Reduce Motion and VoiceOver skip the animation.
 
 Check the bubble near each screen edge and while dragging Friday. Confirm that speaking, a held touch, pinning, and voice input interrupt the reading timer. Measure on hardware with the default particle density and Low Power Mode.
+
+## Build 21 • Native control targets
+
+Friday’s voice waveform now draws over a separate button surface. The Settings visibility switch has an independent accessibility target. The simulator suite exercises pinning, dismissal, reopening and conversation expansion through native controls.

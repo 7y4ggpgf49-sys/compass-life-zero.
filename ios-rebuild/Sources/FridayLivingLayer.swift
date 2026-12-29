@@ -194,7 +194,6 @@ private struct SingularityField:View {
                 }
             }
             .frame(width:screen.width,height:screen.height,alignment:.topLeading)
-            .accessibilityElement(children:.contain)
             .onChange(of:bounds,initial:true) { _,b in
                 let start = flight?.position ?? owner.gravity.lastPosition ?? saved(b)
                 let p = SingularityPolicy.clamp(start,b)
