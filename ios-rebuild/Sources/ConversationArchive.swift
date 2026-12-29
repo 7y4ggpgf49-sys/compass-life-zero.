@@ -5,6 +5,7 @@ struct ConversationArchive: View {
     @Environment(\.modelContext) private var db
     @Query(filter: #Predicate<DailyRecord> { $0.category == "Chat archive" }, sort: \DailyRecord.created, order: .reverse)
     private var entries: [DailyRecord]
+    @State private var deleting:PersistentIdentifier?
     @State private var search = ""
     @State private var message = ""
     @AppStorage("archive.days") private var days = 0
@@ -36,10 +37,21 @@ struct ConversationArchive: View {
                         Text(String(entry.note.prefix(140))).lineLimit(2)
                     }
                 }
-            }.onDelete { offsets in
-                let snapshot = filtered
-                for index in offsets { db.delete(snapshot[index]) }
-                do { try db.save() } catch { db.rollback(); message = error.localizedDescription }
+                .swipeActions(edge:.trailing,allowsFullSwipe:false) {
+                    Button("Delete",role:.destructive) { deleting = entry.persistentModelID }
+                }
+            }
+        }
+        .confirmationDialog("Delete this saved transcript?",isPresented:Binding(get:{ deleting != nil },set:{ if !$0 { deleting = nil } }),titleVisibility:.visible,presenting:deleting) { id in
+            Button("Delete transcript",role:.destructive) {
+                guard let row = entries.first(where:{ $0.persistentModelID == id }) else { return }
+                let key = row.sourceID
+                db.delete(row)
+                do {
+                    try db.save()
+                    let prefs = UserDefaults.standard
+                    if let key,prefs.string(forKey:"friday.lastChat") == key { prefs.removeObject(forKey:"friday.lastChat") }
+                } catch { db.rollback(); message = error.localizedDescription }
             }
         }.pageIdentity("ConversationArchive").navigationTitle("Saved chats").searchable(text: $search)
     }

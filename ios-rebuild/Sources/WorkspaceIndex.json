@@ -623,7 +623,9 @@
   "title": "Saved chats",
   "route": 39,
   "controls": [
-   "Saved within"
+   "Saved within",
+   "Delete",
+   "Delete transcript"
   ],
   "fields": [
    "Saved within"
@@ -3318,6 +3320,8 @@
    "Apple Calendar",
    "Reminders",
    "Timeline",
+   "Undo deletion of ",
+   "Delete",
    "Add task"
   ],
   "fields": [
@@ -3361,6 +3365,7 @@
    "Due date",
    "Priority",
    "Repeat",
+   "Clear prerequisites",
    "Cancel",
    "Save"
   ],
@@ -3375,6 +3380,9 @@
   "title": "Goals",
   "route": 16,
   "controls": [
+   "Measurements, milestones and progress history",
+   "Delete",
+   "Delete goal and keep tasks",
    "Add goal"
   ],
   "fields": []

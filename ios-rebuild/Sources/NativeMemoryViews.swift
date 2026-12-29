@@ -87,6 +87,8 @@ struct AddNativeMemorySheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var content = ""
+    @State private var started = false
+    @State private var revision:Date?
 
     var body: some View {
         NavigationStack {
@@ -103,6 +105,8 @@ struct AddNativeMemorySheet: View {
                 }.padding()
             }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
             .onAppear {
+                guard !started else { return }; started = true
+                revision = original?.updatedAt
                 title = original?.title ?? prompt
                 content = original?.content ?? ""
             }
@@ -127,10 +131,13 @@ struct AddNativeMemorySheet: View {
                                 return
                             }
                             if let original {
+                                guard original.modelContext != nil,original.updatedAt == revision else { message = "This memory changed. Reopen before saving."; return }
+                                try VaultDisk.invalidateGrants([original.id])
                                 original.title = cleanTitle
                                 original.content = cleanContent
                                 original.updatedAt = .now
                             } else {
+                                guard prompt.isEmpty || !records.contains(where:{ $0.title == prompt }) else { message = "An answer already exists. Reopen the question to edit it."; return }
                                 modelContext.insert(CompassMemory(title: cleanTitle, content: cleanContent))
                             }
                             try modelContext.save()

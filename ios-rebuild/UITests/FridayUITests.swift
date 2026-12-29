@@ -165,6 +165,27 @@ final class FridayUITests:XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
     }
 
+    @MainActor func testRepeatedReplyAndCancel() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO"]
+        app.launch()
+        let orb = app.descendants(matching:.any).matching(identifier:"friday.orb").firstMatch
+        let field = app.descendants(matching:.any).matching(identifier:"orbit.input").firstMatch
+        for _ in 0..<3 {
+            XCTAssertTrue(orb.waitForExistence(timeout:25))
+            XCTAssertTrue(orb.wait(for:\.isHittable,toEqual:true,timeout:12))
+            orb.tap()
+            XCTAssertTrue(field.waitForExistence(timeout:12))
+            field.typeText("Test")
+            let cancel = app.buttons["orbit.cancel"]
+            XCTAssertTrue(cancel.wait(for:\.isHittable,toEqual:true,timeout:10))
+            cancel.tap()
+            XCTAssertTrue(field.waitForNonExistence(timeout:12))
+            XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
+        }
+    }
+
     @MainActor func testLongConversationKeepsFullTextAsPassagesAdvance() {
         let app = XCUIApplication()
         app.launchArguments = ["-FridayCheck","-FridayBubbleCheck","-FridayLongReply","-singularity.roam","NO","-gravity.bubbleSpeed","2"]

@@ -25,10 +25,16 @@ import UIKit
     @Published var keyboardReply = false
     private static let orbitURL = DeviceEnvelope.file("FridayOrbitDraft")
     private var draftWrite:Task<Void,Never>?
-    @Published var orbitDraft:String = {
-        guard UserDefaults.standard.bool(forKey:"friday.archive") else { return "" }
-        return (try? DeviceEnvelope.load(String.self,from:LivingFriday.orbitURL)) ?? ""
-    }() {
+    private var draftReadable = false
+    init() {
+        guard UserDefaults.standard.bool(forKey:"friday.archive") else { return }
+        do {
+            let previous = try DeviceEnvelope.load(String.self,from:Self.orbitURL)
+            _orbitDraft = Published(initialValue:previous ?? "")
+            draftReadable = true
+        } catch { draftSaveFailed = true }
+    }
+    @Published var orbitDraft = "" {
         didSet {
             draftWrite?.cancel()
             if orbitDraft.isEmpty { flushOrbitDraft(); return }
@@ -40,10 +46,30 @@ import UIKit
     }
     func flushOrbitDraft() {
         do {
-            if orbitDraft.isEmpty || !UserDefaults.standard.bool(forKey:"friday.archive") {
+            guard UserDefaults.standard.bool(forKey:"friday.archive") else { return }
+            if !draftReadable {
+                let previous = try DeviceEnvelope.load(String.self,from:Self.orbitURL)
+                if let previous, !previous.isEmpty,previous != orbitDraft {
+                    guard orbitDraft.isEmpty else { draftSaveFailed = true; return }
+                    draftReadable = true
+                    orbitDraft = previous
+                    draftSaveFailed = false
+                    return
+                }
+                draftReadable = true
+            }
+            if orbitDraft.isEmpty {
                 try DeviceEnvelope.remove(Self.orbitURL)
             } else { try DeviceEnvelope.save(orbitDraft,to:Self.orbitURL) }
             draftSaveFailed = false
+        } catch { draftSaveFailed = true }
+    }
+    func archiveChanged(_ enabled:Bool) {
+        draftWrite?.cancel()
+        if enabled { flushOrbitDraft(); return }
+        do {
+            if draftReadable { try DeviceEnvelope.remove(Self.orbitURL) }
+            draftReadable = false
         } catch { draftSaveFailed = true }
     }
     @Published var draftSaveFailed = false

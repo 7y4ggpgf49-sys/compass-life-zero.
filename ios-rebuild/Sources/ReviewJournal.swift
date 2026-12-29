@@ -13,7 +13,7 @@ enum PreferenceCapture {
         let query = FetchDescriptor<CompassMemory>(predicate:#Predicate { $0.content == input })
         guard (try? context.fetchCount(query)) == 0 else { return }
         context.insert(CompassMemory(title:"Conversation preference",content:input))
-        try? context.save()
+        do { try context.save() } catch { Stability.shared.mark(.saveFailed) }
     }
 }
 

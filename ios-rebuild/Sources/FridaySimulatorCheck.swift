@@ -292,6 +292,13 @@ struct RelaunchProbe:View {
             db.insert(CompassMemory(title:"Preference",content:"Quiet"))
             db.insert(DailyRecord("Chat archive","Synthetic conversation",0))
             db.insert(DailyRecord("Expense","Fixture",120))
+            db.insert(DailyRecord("Stress","Fixture",3))
+            let point = BalancePoint(id:UUID(),account:uuid,name:"Test debt",kind:"Debt",category:"Test",cents:3000,basis:0,rate:0,payment:300,due:Date(),date:Date())
+            db.insert(DailyRecord("Balance history",String(decoding:try JSONEncoder().encode(point),as:UTF8.self),point.cents))
+            let draft = folder.appending(path:"test-draft")
+            try DeviceEnvelope.save("Synthetic draft",to:draft)
+            // Damage only the test file. The authenticated mirror should survive launch.
+            try Data("interrupted".utf8).write(to:draft,options:.atomic)
             db.insert(CompassGoal(title:"Fixture"))
             db.insert(CompassTask(id:uuid,title:"Fixture"))
             db.insert(TaskPlan(taskID:uuid,priority:2,repeatDays:7))
@@ -309,6 +316,12 @@ struct RelaunchProbe:View {
               try db.fetch(FetchDescriptor<CompassTask>()).first?.id == uuid,
               try db.fetch(FetchDescriptor<TaskPlan>()).first?.priority == 2,
               try db.fetchCount(FetchDescriptor<CompassGoal>()) == 1 else { throw CocoaError(.fileReadCorruptFile) }
+        let draft = folder.appending(path:"test-draft")
+        guard try DeviceEnvelope.load(String.self,from:draft) == "Synthetic draft",
+              try Data(contentsOf:draft) == Data(contentsOf:draft.appendingPathExtension("repair")),
+              records.contains(where:{ $0.category == "Stress" && $0.amount == 3 }),
+              let row = records.first(where:{ $0.category == "Balance history" }),
+              try JSONDecoder().decode(BalancePoint.self,from:Data(row.note.utf8)).months == 10 else { throw CocoaError(.fileReadCorruptFile) }
         let undo = try TaskRemoval.delete(uuid,in:store)
         let empty = ModelContext(store)
         guard try empty.fetchCount(FetchDescriptor<CompassTask>()) == 0,

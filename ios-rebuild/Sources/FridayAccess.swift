@@ -88,8 +88,7 @@ struct FridayAccess:ViewModifier {
                 owner.expanded = new == 2
             }
             .onChange(of:archive) { _,enabled in
-                owner.flushOrbitDraft()
-                if !enabled { try? DeviceEnvelope.remove(DeviceEnvelope.file("FridayDraft")) }
+                owner.archiveChanged(enabled)
             }
             .onChange(of:page,initial:true) { _,name in owner.area = name; Stability.shared.mark(.navigation,page:name) }
             .onChange(of:owner.openRequest) { _,_ in

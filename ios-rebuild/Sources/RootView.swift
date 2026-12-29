@@ -411,6 +411,8 @@ struct PlannerScreen: View {
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Environment(\.modelContext) private var modelContext
     @State private var showingAdd = false
+    @State private var removing:UUID?
+    @State private var removed:TaskRemoval?
     @AppStorage("planner.period") private var period = 0
     @State private var chosenDay: Date?
     @State private var failure = ""
@@ -450,16 +452,26 @@ struct PlannerScreen: View {
                     if visible.isEmpty {
                         ContentUnavailableView("Nothing scheduled", systemImage: "calendar", description: Text("Add a task to start planning."))
                     }
-                    ForEach(visible) { TaskRow(task: $0) }
-                        .onDelete { offsets in
-                            let snapshot = visible
-                            for index in offsets { modelContext.delete(snapshot[index]) }
-                            do { try modelContext.save(); failure = "" }
-                            catch { modelContext.rollback(); failure = error.localizedDescription }
+                    if let removed {
+                        Button("Undo deletion of "+removed.title) {
+                            do { try removed.restore(in:modelContext.container); self.removed = nil; failure = "" }
+                            catch { failure = error.localizedDescription }
                         }
+                    }
+                    ForEach(visible) { item in
+                        TaskRow(task:item).swipeActions(edge:.trailing,allowsFullSwipe:false) {
+                            Button("Delete",role:.destructive) { removing = item.id }
+                        }
+                    }
                 }
             }
 
+            .confirmationDialog("Delete task and plan?",isPresented:Binding(get:{ removing != nil },set:{ if !$0 { removing = nil } }),titleVisibility:.visible,presenting:removing) { id in
+                Button("Delete",role:.destructive) {
+                    do { removed = try TaskRemoval.delete(id,in:modelContext.container); failure = "" }
+                    catch { failure = error.localizedDescription }
+                }
+            }
             .pageIdentity("PlannerScreen").navigationTitle("Planner")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus").accessibilityLabel("Add task") } } }
             .orbitSheet(isPresented: $showingAdd) { AddTaskSheet(tomorrow: period == 2, selectedDate:chosenDay) }
@@ -630,6 +642,7 @@ struct AddTaskSheet: View {
                         }
                         if interval > 0 { Stepper("Every \(interval) days",value:$interval,in:1...366) }
                         DisclosureGroup("Finish first • \(prerequisites.count)") {
+                            if !prerequisites.isEmpty { Button("Clear prerequisites") { prerequisites = [] } }
                             ForEach(candidates.filter { !$0.isComplete }) { item in
                                 Toggle(item.title,isOn:Binding(get:{ prerequisites.contains(item.id) },set:{ on in
                                     if on { prerequisites.insert(item.id) } else { prerequisites.remove(item.id) }
@@ -647,11 +660,17 @@ struct AddTaskSheet: View {
                 else if tomorrow { dueDate = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now }
             }
             .modifier(RememberEntry(key:"new-task",active:original == nil,value:Binding(get:{
-                SavedEntry(name:title,details:"",date:dueDate)
-            },set:{ saved in title = saved.name; dueDate = saved.date ?? dueDate })))
+                SavedEntry(name:title,details:"",date:dueDate,category:String(priority),frequency:String(interval),inputs:prerequisites.map(\.uuidString).sorted())
+            },set:{ saved in
+                title = saved.name
+                dueDate = saved.date ?? dueDate
+                priority = min(2,max(0,Int(saved.category ?? "") ?? 1))
+                interval = min(366,max(-1,Int(saved.frequency ?? "") ?? 0))
+                prerequisites = Set((saved.inputs ?? []).compactMap(UUID.init(uuidString:)))
+            })))
             .pageIdentity("AddTaskSheet").navigationTitle(original == nil ? "New task" : "Edit task").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { title = ""; dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { title = ""; prerequisites = []; dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -670,7 +689,7 @@ struct AddTaskSheet: View {
                             modelContext.insert(task)
                             modelContext.insert(plan)
                         }
-                        do { try modelContext.save(); title = ""; dismiss() }
+                        do { try modelContext.save(); title = ""; prerequisites = []; dismiss() }
                         catch { modelContext.rollback(); failure = error.localizedDescription }
                     }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -682,6 +701,8 @@ struct AddTaskSheet: View {
 }
 
 struct GoalsScreen: View {
+    @State private var deleting:UUID?
+    @State private var issue = ""
     @Query(sort: \CompassGoal.createdAt, order: .reverse) private var goals: [CompassGoal]
     @Environment(\.modelContext) private var modelContext
     @State private var showingAdd = false
@@ -689,6 +710,8 @@ struct GoalsScreen: View {
     var body: some View {
         NavigationStack {
             CompassList {
+                NavigationLink("Measurements, milestones and progress history") { GoalDesk() }
+                if !issue.isEmpty { Text(issue).foregroundStyle(.red) }
                 if goals.isEmpty {
                     ContentUnavailableView("No goals yet", systemImage: "scope", description: Text("Add one outcome you want to move toward."))
                 }
@@ -706,7 +729,12 @@ struct GoalsScreen: View {
                     }.padding(.vertical,8).fridayLens()
                 }
                 ForEach(goals) { goal in
-                    Button { goal.isComplete.toggle(); goal.updatedAt = .now } label: {
+                    Button {
+                        goal.isComplete.toggle()
+                        goal.updatedAt = .now
+                        do { try modelContext.save(); issue = "" }
+                        catch { modelContext.rollback(); issue = error.localizedDescription }
+                    } label: {
                         HStack(spacing: 12) {
                             Image(systemName: goal.isComplete ? "checkmark.circle.fill" : "circle").foregroundStyle(Atlas.accent)
                             VStack(alignment: .leading, spacing: 4) {
@@ -719,12 +747,27 @@ struct GoalsScreen: View {
                         }
                     }
                     .buttonStyle(.plain)
-                }
-                .onDelete { offsets in
-                    for index in offsets { modelContext.delete(goals[index]) }
+                    .swipeActions(edge:.trailing,allowsFullSwipe:false) {
+                        Button("Delete",role:.destructive) { deleting = goal.id }
+                    }
                 }
             }
-
+            .confirmationDialog("Delete goal, measurements and progress history?",isPresented:Binding(get:{ deleting != nil },set:{ if !$0 { deleting = nil } }),titleVisibility:.visible,presenting:deleting) { id in
+                Button("Delete goal and keep tasks",role:.destructive) {
+                    do {
+                        let tx = ModelContext(modelContext.container)
+                        let matches = try tx.fetch(FetchDescriptor<CompassGoal>(predicate:#Predicate { $0.id == id }))
+                        guard matches.count == 1,let item = matches.first else { issue = "Goal changed. Check storage integrity."; return }
+                        for plan in try tx.fetch(FetchDescriptor<TaskPlan>()) where plan.goalID == id { plan.goalID = nil }
+                        for metric in try tx.fetch(FetchDescriptor<GoalMetric>()) where metric.goalID == id { tx.delete(metric) }
+                        let key = "goal-progress:"+id.uuidString
+                        for row in try tx.fetch(FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.sourceID == key && $0.category == "Goal progress" })) { tx.delete(row) }
+                        tx.delete(item)
+                        try tx.save()
+                        issue = ""
+                    } catch { issue = error.localizedDescription }
+                }
+            }
             .pageIdentity("GoalsScreen").navigationTitle("Goals")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { showingAdd = true } label: { Image(systemName: "plus").accessibilityLabel("Add goal") } } }
             .orbitSheet(isPresented: $showingAdd) { AddGoalSheet() }

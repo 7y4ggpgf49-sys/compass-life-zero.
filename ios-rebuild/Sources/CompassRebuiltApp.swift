@@ -10,6 +10,7 @@ struct CompassRebuiltApp: App {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-FridayCheck") || args.contains("-GravityCalibration") || args.contains("-Probe") { return }
         #endif
+        UserDefaults.standard.register(defaults:["friday.archive":true])
         Stability.shared.begin()
     }
     @State private var retry = 0

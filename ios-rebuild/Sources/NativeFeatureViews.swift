@@ -30,16 +30,27 @@ struct AssistantScreen: View {
     @AppStorage("friday.lastChat") private var lastChat = ""
     @State private var destination:WorkspaceEntry?
     @State private var restoredChat = ""
+    @State private var draftReadable = false
     private var draftURL: URL { DeviceEnvelope.file("FridayDraft") }
     private func saveDraft() {
-        guard archiveEnabled else { return }
+        guard archiveEnabled,draftReadable else { return }
         do {
             if draft.isEmpty { try DeviceEnvelope.remove(draftURL) } else { try DeviceEnvelope.save(draft,to:draftURL) }
         } catch { errorMessage = "Draft not saved. " + error.localizedDescription }
     }
     private func restoreSession() {
         guard archiveEnabled else { return }
-        if draft.isEmpty, let stored = try? DeviceEnvelope.load(String.self,from:draftURL) { draft = stored }
+        if !draftReadable {
+            do {
+                let previous = try DeviceEnvelope.load(String.self,from:draftURL)
+                if let previous,!previous.isEmpty,!draft.isEmpty,draft != previous {
+                    errorMessage = "An earlier draft is saved. Your current text will not overwrite it."
+                } else {
+                    if draft.isEmpty { draft = previous ?? "" }
+                    draftReadable = true
+                }
+            } catch { errorMessage = "Saved draft unavailable. It will be preserved. Unlock and reopen Compass." }
+        }
         let key = lastChat
         guard !key.isEmpty, key != restoredChat, key != "chat:" + archiveID.uuidString else { return }
         let query = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.sourceID == key && $0.category == "Chat archive" })
@@ -268,6 +279,20 @@ struct AssistantScreen: View {
             .onAppear {
                 configured = backend.isConfigured
                 restoreSession()
+            }
+            .onChange(of:archiveEnabled) { _,enabled in
+                if enabled { restoreSession(); saveDraft() }
+                else {
+                    if draftReadable {
+                        do { try DeviceEnvelope.remove(draftURL) }
+                        catch { errorMessage = "Could not remove saved draft." }
+                    }
+                    draftReadable = false
+                    lastChat = ""
+                }
+                archiveStart = lines.count
+                archiveID = UUID()
+                hasCheckpoint = false
             }
             .onChange(of:entity.listeningRequest) { _,_ in receiveCompanion() }
             .onChange(of:entity.command) { _,_ in receiveCompanion() }
@@ -614,13 +639,7 @@ struct AssistantScreen: View {
                     Toggle("Include relevant selected memories in next AI chat", isOn: $includeMemory).disabled(localOnly || approvedNotes.isEmpty)
                     Toggle("Save new messages and resume my draft on this device",isOn:$archiveEnabled)
                         .disabled(working || voiceSession != nil)
-                        .onChange(of:archiveEnabled) { _, _ in
-                            if archiveEnabled { saveDraft() }
-                            else { try? DeviceEnvelope.remove(draftURL); lastChat = "" }
-                            archiveStart = lines.count
-                            archiveID = UUID()
-                            hasCheckpoint = false
-                        }
+
                     Text("Applies to future chats too. Saved chats are included in exported recovery files.").font(.caption)
 
                     NavigationLink("Action permissions and history") { FridayAutonomyDesk() }
