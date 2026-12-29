@@ -41,6 +41,7 @@ struct FridayBubble:View {
     @GestureState private var touching = false
     @State private var progress = 1.0
     @State private var entered = false
+    @State private var revealed = 0
     private var animate:Bool { moving && FridayGravity.supported && !voiceOver }
     private var policy:FridayBubblePolicy {
         .init(speaking:voice.speaking,listening:voice.listening,working:owner.busy,
@@ -56,7 +57,7 @@ struct FridayBubble:View {
     var body:some View {
         VStack(alignment:.leading,spacing:0) {
             Button { owner.open() } label: {
-                Text(verbatim:owner.text).foregroundStyle(.white).font(.callout)
+                Text(verbatim:animate && !owner.suggestionTopic.isEmpty && !owner.bubblePinned ? String(owner.text.prefix(max(1,revealed))) : owner.text).foregroundStyle(.white).font(.callout)
                     .multilineTextAlignment(.leading).lineLimit(5).frame(maxWidth:.infinity,alignment:.leading)
             }.accessibilityHint("Expand conversation").accessibilityIdentifier("friday.bubble.expand")
             ViewThatFits(in:.horizontal) {
@@ -73,6 +74,13 @@ struct FridayBubble:View {
         .onChange(of:touching) { _,held in owner.touchingBubble = held }
         .modifier(BubbleLens(progress:animate ? progress : 0,offset:offset,size:size,diameter:diameter,
                              gravity:gravity,count:FridayBubblePolicy.particles(density:density,conserve:lowPower)))
+        .task(id:owner.burst) {
+            guard animate,!owner.suggestionTopic.isEmpty else { return }
+            while revealed < owner.text.count {
+                revealed += 4
+                do { try await Task.sleep(for:.milliseconds(70)) } catch { return }
+            }
+        }
         .task(id:Gate(policy:policy,message:owner.text,animated:animate)) {
             await present(policy,id:owner.burst)
         }
@@ -82,6 +90,7 @@ struct FridayBubble:View {
         Button(owner.bubblePinned ? "Unpin" : "Pin") {
             owner.dismissRequested = false
             owner.bubblePinned.toggle()
+            if owner.bubblePinned { owner.respondToSuggestion(true) }
         }.accessibilityIdentifier("friday.bubble.pin").frame(minWidth:44,minHeight:44)
         Button("Mute") { muted = true; owner.text = "" }.frame(minWidth:44,minHeight:44)
         Button(owner.dismissRequested ? "Cancel" : "Dismiss") {

@@ -3,6 +3,16 @@ import Foundation
 @main enum FridayPersonalityTest {
     static func main() {
         typealias Policy = FridayPersonalityPolicy
+        for mask in 0..<64 {
+            func flag(_ n:Int) -> Bool { mask & (1 << n) != 0 }
+            let input = Policy.automaticInput(enabled:flag(0),authorized:flag(1),active:flag(2),silent:flag(3),speaking:flag(4),working:flag(5))
+            precondition(input == (mask == 7))
+        }
+        precondition(Policy.preference(-3,accepted:false) == -3)
+        precondition(Policy.preference(2,accepted:true) == 3)
+        precondition(Policy.adjusted(20,affinity:-3,frequency:0) < 0)
+        precondition(Policy.adjusted(90,affinity:-3,frequency:-1) == 90)
+        print("64 automatic microphone states and initiative ranking passed")
         precondition(Policy.quiet(minute:22*60,start:22*60,end:7*60))
         precondition(Policy.quiet(minute:60,start:22*60,end:7*60))
         precondition(!Policy.quiet(minute:7*60,start:22*60,end:7*60))

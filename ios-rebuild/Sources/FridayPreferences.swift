@@ -83,7 +83,7 @@ struct FridayQuickPanel:View {
                 Section {
                     Toggle("Sleep",isOn:$sleeping)
                     Toggle("Focus",isOn:$focus)
-                    Toggle("Mute bubbles",isOn:$muted)
+                    Toggle("Mute Friday",isOn:$muted)
                     Button("Hide for 15 minutes") {
                         voice.stop()
                         owner.hiddenUntil = Date().addingTimeInterval(900)
@@ -130,7 +130,14 @@ struct FridayPreferences:View {
     @AppStorage("singularity.sleep") private var sleeping = false
     @AppStorage("singularity.focus") private var focus = false
     @AppStorage("singularity.mute") private var muted = false
-    @AppStorage("singularity.speech") private var speech = false
+    @AppStorage("singularity.speech") private var speech = true
+    @AppStorage("friday.startup") private var startup = true
+    @AppStorage("friday.greeting") private var greeting = true
+    @AppStorage("friday.automic") private var autoMic = false
+    @AppStorage("compass.friday.repeat") private var continuous = false
+    @AppStorage("friday.follow.pages") private var follow = false
+    @AppStorage("compass.audio.recover") private var recover = false
+    @AppStorage("compass.friday.review") private var review = false
     @AppStorage("singularity.x") private var x = 0.97
     @AppStorage("singularity.y") private var y = 0.10
     var body:some View {
@@ -195,9 +202,21 @@ struct FridayPreferences:View {
                 }
                 Text("Lensing applies to supported content. Reduce Motion, VoiceOver and the keyboard suspend gravity. Low Power Mode limits the frame rate and particle count.")
             }
+            Section("Awakening and conversation") {
+                Toggle("Wake on launch",isOn:$startup).onChange(of:startup) { _,value in
+                    if value { owner.awake = true }
+                }
+                if !owner.awake { Button("Wake Friday now") { owner.awake = true; visible = true } }
+                Toggle("Greet me after unlocking",isOn:$greeting).disabled(!startup)
+                Toggle("Start listening automatically",isOn:$autoMic)
+                Toggle("Listen again after replies",isOn:$continuous).disabled(review)
+                Toggle("Continue across pages",isOn:$follow).disabled(!continuous || review)
+                Toggle("Recover interrupted audio",isOn:$recover)
+                Text("Automatic listening opens Assistant after startup or a spoken invitation. Enable microphone and speech access with a manual voice request first. Listening pauses during playback and when Compass leaves the foreground.").font(.footnote)
+            }
             Section("Interruptions") {
                 Toggle("Allow local page context",isOn:$page)
-                Toggle("Mute bubbles",isOn:$muted)
+                Toggle("Mute Friday",isOn:$muted)
                 Toggle("Speak suggestions aloud",isOn:$speech)
                 Toggle("Sleep",isOn:$sleeping)
                 Toggle("Focus",isOn:$focus)

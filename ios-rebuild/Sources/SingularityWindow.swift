@@ -36,6 +36,7 @@ import UIKit
                 streaming = false
                 touchingBubble = false
                 queuedBubble = nil
+                suggestionTopic = ""
             }
         }
     }
@@ -49,7 +50,29 @@ import UIKit
     @Published var burst = UUID()
     @Published var reset = UUID()
     @Published var keyboard = CGFloat.greatestFiniteMagnitude
-    var suggestion:String?
+    @Published var awake = UserDefaults.standard.object(forKey:"friday.startup") as? Bool ?? true
+    @Published var approach = false
+    var didWake = false
+    var suggestionTopic = ""
+    var suggestions:[String] = []
+    private(set) var restoredConversation:(id:String,text:String)?
+    func restoreConversation(db:ModelContext) {
+        let prefs = UserDefaults.standard
+        guard prefs.bool(forKey:"friday.archive"),let key = prefs.string(forKey:"friday.lastChat"),
+              key.hasPrefix("chat:") else { return }
+        var query = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.sourceID == key && $0.category == "Chat archive" })
+        query.fetchLimit = 1
+        if let saved = try? db.fetch(query).first { restoredConversation = (key,saved.note) }
+    }
+    func takeConversation(id:String,verified:String) -> String {
+        defer { restoredConversation = nil }
+        if let saved = restoredConversation,saved.id == id,saved.text == verified { return saved.text }
+        return verified
+    }
+    func respondToSuggestion(_ accepted:Bool) {
+        FridayPersonality.feedback(suggestionTopic,accepted:accepted)
+        suggestionTopic = ""
+    }
     var pending:String?
     var needsMic = false
     var lastInteraction = Date()
@@ -59,6 +82,8 @@ import UIKit
         UserDefaults.standard.bool(forKey:"singularity.page") ? area : nil
     }
     func open() {
+        awake = true
+        respondToSuggestion(true)
         lastInteraction = Date()
         hiddenUntil = nil
         openRequest = UUID()
@@ -88,7 +113,8 @@ import UIKit
     func say(_ value:String,stream:Bool = false,proactive:Bool = false) {
         guard !value.isEmpty, phase == .active else { return }
         if proactive {
-            suggestion = value
+            suggestions.append(value)
+            if suggestions.count > 20 { suggestions.removeFirst() }
             announcement = UUID()
         }
         guard !expanded, !menu, hiddenUntil == nil,
@@ -106,6 +132,7 @@ import UIKit
     }
     func finishBubble(_ id:UUID) {
         guard burst == id,absorbing else { return }
+        if dismissRequested { respondToSuggestion(false) }
         let next = queuedBubble
         queuedBubble = nil
         text = ""

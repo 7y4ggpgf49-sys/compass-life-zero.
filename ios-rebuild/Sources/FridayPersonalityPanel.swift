@@ -7,7 +7,11 @@ struct FridayPersonalityPanel: View {
     @AppStorage("friday.style.irish") private var irish = true
     @AppStorage("friday.style.destination") private var destination = ""
     @AppStorage("compass.backend.url") private var origin = ""
-    @AppStorage("friday.initiative.enabled") private var enabled = false
+    @AppStorage("friday.initiative.enabled") private var enabled = true
+    @AppStorage("friday.initiative.calendar") private var calendar = false
+    @AppStorage("friday.initiative.casual") private var casual = true
+    @AppStorage("friday.initiative.recommend") private var recommend = 0
+    @AppStorage("friday.initiative.setup") private var setup = true
     @AppStorage("friday.initiative.tasks") private var tasks = true
     @AppStorage("friday.initiative.reminders") private var reminders = true
     @AppStorage("friday.initiative.goals") private var goals = false
@@ -45,7 +49,11 @@ struct FridayPersonalityPanel: View {
             Toggle("Suggest next steps in Compass",isOn:$enabled)
             Toggle("Task deadlines",isOn:$tasks)
             Toggle("Upcoming reminders",isOn:$reminders)
-            Toggle("Goal deadlines",isOn:$goals)
+            Toggle("Goal progress and deadlines",isOn:$goals)
+            Toggle("Calendar conflicts and free time",isOn:$calendar)
+            if calendar { Text("Uses calendars already authorized for full access. No event titles are spoken.").font(.caption) }
+            Toggle("Suggest missing setup",isOn:$setup)
+            Toggle("Casual conversation",isOn:$casual)
             Toggle("Match approved memories locally",isOn:$memory)
             if memory {
                 NavigationLink("Manage approved memories") { MemoryAccess() }
@@ -56,6 +64,12 @@ struct FridayPersonalityPanel: View {
         }
         if enabled {
             Section("Frequency") {
+                Picker("Recommendations",selection:$recommend) {
+                    Text("Fewer").tag(-1)
+                    Text("Balanced").tag(0)
+                    Text("More").tag(1)
+                }
+                Text("Pin or open a suggestion to favor its topic. Dismiss it for fewer similar interruptions.").font(.caption)
                 Picker("Minimum gap",selection:$interval) {
                     ForEach(FridayPersonalityPolicy.intervals,id:\.self) { minutes in
                         Text("\(minutes) minutes").tag(minutes)

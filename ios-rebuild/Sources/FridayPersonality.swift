@@ -1,14 +1,26 @@
 import CryptoKit
+import EventKit
 import SwiftData
 import UIKit
 
 /// The foreground overlay calls this only while unlocked. Suggestions are
-/// deterministic local lookups; they never start chat, speech or an action.
+/// local candidates. Only selected conversation starters can use on-device writing.
 @MainActor enum FridayPersonality {
     private typealias Policy = FridayPersonalityPolicy
     private static let prefs = UserDefaults.standard
     private static let historyKey = "friday.initiative.receipts"
     private static var pending: Policy.Receipt?
+    private(set) static var topic = ""
+    static func feedback(_ category:String,accepted:Bool) {
+        guard !category.isEmpty else { return }
+        let key = "friday.initiative.affinity." + category
+        let value = Policy.preference(prefs.integer(forKey:key),accepted:accepted)
+        prefs.set(value,forKey:key)
+        if !accepted {
+            prefs.set(Date().addingTimeInterval(Double(max(1,-value))*1800).timeIntervalSince1970,
+                      forKey:"friday.initiative.cooldown." + category)
+        }
+    }
 
     private static func flag(_ key:String, fallback:Bool = false) -> Bool {
         prefs.object(forKey:"friday.initiative." + key) as? Bool ?? fallback
@@ -37,7 +49,7 @@ import UIKit
     }
 
     static var allowsInitiative:Bool {
-        guard flag("enabled") else { return false }
+        guard flag("enabled",fallback:true) else { return false }
         return Policy.allowed(now:Date(),enabled:true,silenced:isQuiet,interval:number("interval",60),
                               limit:number("limit",3),records:history)
     }
@@ -51,7 +63,7 @@ import UIKit
         if let data = try? JSONEncoder().encode(records) { prefs.set(data,forKey:historyKey) }
     }
 
-    static func suggestion(db:ModelContext,area:String) throws -> String? {
+    static func suggestion(db:ModelContext,area:String,greeting:Bool = false,hasChat:Bool = false) throws -> String? {
         pending = nil
         let place = area.lowercased()
         guard allowsInitiative, !["settings","privacy","password","lock","vault","security"].contains(where:{ place.contains($0) }) else { return nil }
@@ -60,10 +72,18 @@ import UIKit
         let details = flag("details")
         let formal = style.tone == .direct || style.tone == .professional
         var candidates:[Policy.Candidate] = []
+        var topics:[String:String] = [:]
         var context = Policy.words(area)
         func add(_ id:String,_ score:Int,_ text:String) {
             let token = SHA256.hash(data:Data(id.utf8)).prefix(16).map { String(format:"%02x",$0) }.joined()
-            candidates.append(.init(token:token,score:score,text:text))
+            let category = String(id.prefix(while:{ $0 != "." }))
+            let preference = number("affinity." + category,0)
+            let frequency = category == "casual" || category == "hello" ? 0 : number("recommend",0)
+            let rank = Policy.adjusted(score,affinity:preference,frequency:frequency)
+            if frequency < 0 && score < 35 && category != "hello" && category != "casual" { return }
+            if score < 85 && (prefs.double(forKey:"friday.initiative.cooldown." + category) > now.timeIntervalSince1970 || rank <= 0) { return }
+            topics[token] = category
+            candidates.append(.init(token:token,score:rank,text:text))
         }
         func deadline(_ id:String,_ name:String,_ date:Date,_ score:Int) {
             let minutes = max(1,Int(ceil(date.timeIntervalSince(now)/60)))
@@ -132,8 +152,64 @@ import UIKit
                 add("note.\(id).\(grant.revision.timeIntervalSince1970)",min(55,25+overlap.count*5),"\(name) may be relevant here. \(next)")
             }
         }
+        if flag("calendar"),EKEventStore.authorizationStatus(for:.event) == .fullAccess {
+            let store = EKEventStore()
+            let end = now.addingTimeInterval(6*3600)
+            let events = store.events(matching:store.predicateForEvents(withStart:now,end:end,calendars:nil))
+                .filter { !$0.isAllDay && $0.availability != .free && $0.status != .canceled }
+                .sorted { $0.startDate < $1.startDate }
+            for (first,second) in zip(events,events.dropFirst()) {
+                let minutes = Int(second.startDate.timeIntervalSince(first.endDate)/60)
+                if minutes < 0 {
+                    let time = second.startDate.formatted(date:.omitted,time:.shortened)
+                    add("conflict.\(second.startDate.timeIntervalSince1970)",92,"Two events overlap at \(time). Would you like to review the conflict in Planner?")
+                } else if minutes >= 25 && first.endDate > now {
+                    let time = first.endDate.formatted(date:.omitted,time:.shortened)
+                    add("gap.\(first.endDate.timeIntervalSince1970)",32,"There’s a \(minutes)-minute gap between calendar events at \(time). Would a short focus session fit?")
+                }
+            }
+        }
+        if flag("goals") {
+            var metrics = FetchDescriptor<GoalMetric>(sortBy:[SortDescriptor(\.deadline)])
+            metrics.fetchLimit = 40
+            for metric in try db.fetch(metrics) where metric.target > 0 && metric.achieved > 0 {
+                let fraction = min(1,Double(metric.achieved)/Double(metric.target))
+                let milestone = Int(4*fraction)*25
+                guard milestone > 0 else { continue }
+                let id = metric.goalID
+                var query = FetchDescriptor<CompassGoal>(predicate:#Predicate { $0.id == id })
+                query.fetchLimit = 1
+                guard let goal = try db.fetch(query).first else { continue }
+                let name = Policy.title(goal.title,allowed:details) ?? "One of your goals"
+                add("progress.\(id).\(milestone)",38,"\(name) has reached \(Int(100*fraction))%. Want to review what helped?")
+            }
+        }
+        let hour = Calendar.current.component(.hour,from:now)
+        let period = hour < 12 ? "morning" : (hour < 17 ? "afternoon" : "evening")
+        let weekday = now.formatted(.dateTime.weekday(.wide))
+        if greeting {
+            let opener = hasChat && style.curious ? "Good \(period). Would you like to pick up our saved conversation?" : formal ? "Good \(period)." : "Good \(period), how’s your \(weekday) going?"
+            add("hello.\(period)",22,opener)
+        }
+        if flag("setup",fallback:true),flag("tasks",fallback:true) {
+            var query = FetchDescriptor<CompassTask>()
+            query.fetchLimit = 1
+            if try db.fetch(query).isEmpty {
+                add("setup.planner",16,"Planner has no tasks yet. What would you like to get done this \(period)?")
+            }
+        }
+        if !greeting && flag("casual",fallback:true) && !formal && style.curious {
+            let preference = number("affinity.casual",0)
+            let subject = ["something you’re looking forward to","a small win","a change of pace","a new idea"].randomElement() ?? "your plans"
+            let line = style.wit > 0 && preference >= 0 && Bool.random()
+                ? "I’m trying to keep my gravitational pull under control this \(weekday). What’s pulling your attention?"
+                : "What comes to mind when you think of \(subject) this \(period)?"
+            add("casual.\(period)",12,line)
+        }
         guard let choice = Policy.choose(candidates,history:records,now:now) else { return nil }
         pending = .init(token:choice.token,date:now)
+        topic = topics[choice.token] ?? ""
+        if greeting && topic != "hello" { return "Good \(period). " + choice.text }
         return choice.text
     }
 }

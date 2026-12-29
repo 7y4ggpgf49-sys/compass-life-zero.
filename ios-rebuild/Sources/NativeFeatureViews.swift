@@ -46,7 +46,7 @@ struct AssistantScreen: View {
         guard !key.isEmpty, key != restoredChat, key != "chat:" + archiveID.uuidString else { return }
         let query = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.sourceID == key && $0.category == "Chat archive" })
         if let record = try? ModelContext(db.container).fetch(query).first {
-            lines = [ChatLine(local:true,role:"assistant",text:"Previous saved chat • local only\n" + record.note)]
+            lines = [ChatLine(local:true,role:"assistant",text:"Previous saved chat • local only\n" + entity.takeConversation(id:key,verified:record.note))]
             archiveStart = lines.count
             archiveID = UUID()
             hasCheckpoint = false
@@ -63,6 +63,13 @@ struct AssistantScreen: View {
     @AppStorage("friday.device.ai") private var deviceAI = false
     @AppStorage("friday.recover.chat") private var recoverChat = false
     @AppStorage("friday.listen.open") private var autoListen = false
+    @AppStorage("singularity.sleep") private var fridaySleeping = false
+    @AppStorage("singularity.focus") private var fridayFocus = false
+    @AppStorage("singularity.mute") private var fridayMuted = false
+    private var automaticVoiceAllowed:Bool {
+        autoListen && CompassVoice.inputGranted && !fridaySleeping && !fridayFocus && !fridayMuted &&
+        !FridayPersonality.isQuiet && !voice.speaking && !voice.listening && !entity.needsMic
+    }
     @AppStorage("friday.relevantHistory") private var relevantHistory = false
     @State private var deviceHistory: [[String:String]] = []
     private var localOnly: Bool { forceLocal || !configured || deviceAI }
@@ -346,7 +353,7 @@ struct AssistantScreen: View {
                 configured = backend.isConfigured
                 processShortcut()
                 receiveCompanion()
-                if entity.expanded && autoListen && voicePhase == .active && voiceSession == nil && !working && !awaitingConfirmation
+                if entity.expanded && automaticVoiceAllowed && voicePhase == .active && voiceSession == nil && !working && !awaitingConfirmation
                     && !preferencesOpen && !contextReview && !recallPicker && draft.isEmpty {
                     voiceSession = Task { await dictate() }
                 }
@@ -358,7 +365,7 @@ struct AssistantScreen: View {
             .onChange(of:entity.announcement) { _,_ in receiveCompanion() }
             .onChange(of:entity.expanded) { _,open in
                 if !open { composerFocused = false }
-                else if autoListen && !working && entity.pending == nil && voiceSession == nil && !awaitingConfirmation && draft.isEmpty && !preferencesOpen && destination == nil && voicePhase == .active {
+                else if automaticVoiceAllowed && !working && entity.pending == nil && voiceSession == nil && !awaitingConfirmation && draft.isEmpty && !preferencesOpen && destination == nil && voicePhase == .active {
                     voiceSession = Task { await dictate() }
                 }
             }
@@ -464,7 +471,15 @@ struct AssistantScreen: View {
                     .toolbar { Button("Done") { contextReview = false } }
                 }
             }
-            .onDisappear { assistantVisible = false; composerFocused = false; messageJob?.cancel(); stopVoice() }
+            .onDisappear {
+                assistantVisible = false
+                composerFocused = false
+                if !(followPages && handsFree && voiceSession != nil && voicePhase == .active && !awaitingConfirmation) {
+                    messageJob?.cancel()
+                    stopVoice()
+                }
+            }
+            .onChange(of:fridaySleeping || fridayMuted || fridayFocus) { _,off in if off { stopVoice() } }
             .onChange(of: voicePhase) { _, phase in
                 if phase == .active { processShortcut(); receiveCompanion() }
                 if phase == .background { messageJob?.cancel(); includeMemory = false; recall = ""; recallPicker = false; failedPrompt = nil; contextReview = false }
@@ -706,9 +721,12 @@ struct AssistantScreen: View {
 
     private func receiveCompanion() {
         guard voicePhase == .active else { return }
-        if let suggestion = entity.suggestion {
-            entity.suggestion = nil
-            lines.append(ChatLine(local:true,role:"assistant",text:suggestion))
+        if !entity.suggestions.isEmpty {
+            for suggestion in entity.suggestions {
+                lines.append(ChatLine(local:true,role:"assistant",text:suggestion))
+            }
+            entity.suggestions.removeAll()
+            checkpoint()
         }
         if entity.needsMic {
             entity.needsMic = false
@@ -1037,6 +1055,11 @@ struct AssistantScreen: View {
             repeat {
                 try Task.checkCancellation()
                 guard voicePhase == .active else { return }
+                // Keep capture strictly half-duplex, including Bluetooth output latency.
+                if handsFree {
+                    try await Task.sleep(for:.milliseconds(400))
+                    guard !voice.speaking,voicePhase == .active else { return }
+                }
                 let transcript = try await voice.listenOnce(localOnly: alertProposal != nil || localOnly || !allowOnlineSpeech, allowRecovery: !awaitingConfirmation)
                 try Task.checkCancellation()
                 guard voicePhase == .active else { return }
@@ -1083,7 +1106,7 @@ struct AssistantScreen: View {
                         }
                     }
                 }
-            } while (handsFree || awaitingConfirmation) && errorMessage == nil
+            } while (handsFree || awaitingConfirmation) && errorMessage == nil && !fridaySleeping && !fridayMuted && !fridayFocus && !FridayPersonality.isQuiet
         } catch is CancellationError {
             return
         } catch {

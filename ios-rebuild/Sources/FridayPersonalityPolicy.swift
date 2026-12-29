@@ -46,6 +46,16 @@ struct FridayStyle {
 }
 
 enum FridayPersonalityPolicy {
+    static func preference(_ current:Int,accepted:Bool) -> Int {
+        min(3,max(-3,current + (accepted ? 1 : -1)))
+    }
+    static func adjusted(_ score:Int,affinity:Int,frequency:Int) -> Int {
+        if score >= 85 { return score }
+        return score + min(3,max(-3,affinity))*9 + min(1,max(-1,frequency))*12
+    }
+    static func automaticInput(enabled:Bool,authorized:Bool,active:Bool,silent:Bool,speaking:Bool,working:Bool) -> Bool {
+        enabled && authorized && active && !silent && !speaking && !working
+    }
     static let intervals = [10,30,60,120,240]
     static func quiet(minute:Int,start:Int,end:Int) -> Bool {
         guard (0..<1440).contains(minute), (0..<1440).contains(start), (0..<1440).contains(end) else { return true }

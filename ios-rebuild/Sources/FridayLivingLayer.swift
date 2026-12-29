@@ -13,7 +13,13 @@ struct FridayLivingLayer:View {
     @AppStorage("singularity.sleep") private var sleeping = false
     @AppStorage("singularity.focus") private var focus = false
     @AppStorage("singularity.mute") private var muted = false
-    @AppStorage("singularity.speech") private var spoken = false
+    @AppStorage("singularity.speech") private var spoken = true
+    @AppStorage("friday.greeting") private var greeting = true
+    @AppStorage("friday.automic") private var autoMic = false
+    @AppStorage("compass.friday.repeat") private var continuous = false
+    @AppStorage("friday.initiative.enabled") private var enabled = true
+    @State private var vortex = false
+    @State private var initiativeID = UUID()
     @State private var proactive:Task<Void,Never>?
     @State private var nextReview = Date()
     private static var conserve:Bool {
@@ -24,8 +30,8 @@ struct FridayLivingLayer:View {
     private var moving:Bool { motion && !reduced && owner.phase == .active }
     var body:some View {
         ZStack {
-            if visible && owner.hiddenUntil == nil && !owner.preview {
-                SingularityField(owner:owner,moving:moving && !owner.menu,lowPower:lowPower,settings:settings)
+            if visible && owner.awake && owner.hiddenUntil == nil && !owner.preview {
+                SingularityField(owner:owner,moving:moving && !owner.menu,lowPower:lowPower,settings:settings,vortex:vortex)
                     .allowsHitTesting(!settings && !owner.menu && owner.keyboard > 2000)
                     .ignoresSafeArea(.keyboard)
                     .transition(.scale(scale:0.8).combined(with:.opacity))
@@ -49,45 +55,115 @@ struct FridayLivingLayer:View {
         .onReceive(NotificationCenter.default.publisher(for:UIResponder.keyboardWillHideNotification)) { _ in owner.keyboard = .greatestFiniteMagnitude }
         .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in
             guard let saved = notice.object as? ModelContext, saved.container === db.container else { return }
-            if !owner.busy && !owner.expanded { owner.react(.celebrating,seconds:1.6) }
+            nextReview = Date().addingTimeInterval(3)
+            if !owner.busy && !owner.expanded && !owner.approach { owner.react(.celebrating,seconds:1.6) }
         }
-        .onChange(of:owner.phase) { _,value in if value != .active { stopInitiative() } }
-        .onChange(of:sleeping) { _,v in if v { stopInitiative() } }
-        .onChange(of:muted) { _,v in if v { stopInitiative() } }
-        .onChange(of:focus) { _,v in if v { stopInitiative() } }
+        .onChange(of:visible) { _,value in if value { owner.awake = true } else { stopInitiative() } }
+        .onChange(of:owner.area) { _,_ in nextReview = Date().addingTimeInterval(3) }
+        .onChange(of:settings || owner.menu || !enabled) { _,blocked in
+            if blocked && proactive != nil { stopInitiative() }
+        }
+        .onDisappear { stopInitiative(); voice.stop() }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+            stopInitiative()
+            voice.stop()
+        }
+        .onChange(of:owner.phase) { _,value in if value != .active { stopInitiative(); if voice.listening || voice.speaking || value == .background { voice.stop() } } }
+        .onChange(of:sleeping) { _,v in if v { stopInitiative(); voice.stop() } }
+        .onChange(of:muted) { _,v in if v { stopInitiative(); voice.stop() } }
+        .onChange(of:focus) { _,v in if v { stopInitiative(); voice.stop() } }
         .onChange(of:owner.expanded) { _,v in if v { stopInitiative() } }
         .sheet(isPresented:$owner.menu) { FridayQuickPanel(owner:owner).presentationDetents([.medium,.large]) }
         .task(id:owner.phase) {
             guard owner.phase == .active else { return }
+            if !owner.didWake && owner.awake && visible && !sleeping && !focus {
+                owner.restoreConversation(db:db)
+                owner.didWake = true
+                owner.react(.greeting)
+                if moving && !lowPower && !UIAccessibility.isVoiceOverRunning {
+                    vortex = true
+                    do { try await Task.sleep(for:.milliseconds(35)) } catch { vortex = false; return }
+                    withAnimation(.easeOut(duration:1.15)) { vortex = false }
+                }
+                do { try await Task.sleep(for:.milliseconds(1350)) } catch { return }
+                promptIfAppropriate(startup:true)
+            }
             while !Task.isCancelled {
                 if let until = owner.hiddenUntil,until <= Date() { owner.hiddenUntil = nil }
                 if Date() >= owner.eventUntil && owner.event != .idle { owner.event = .idle }
+                if proactive != nil && FridayPersonality.isQuiet { stopInitiative() }
                 promptIfAppropriate()
                 do { try await Task.sleep(for:.seconds(3)) } catch { return }
             }
         }
     }
     private func stopInitiative() {
+        initiativeID = UUID()
+        owner.approach = false
         if proactive != nil { proactive?.cancel(); proactive = nil; voice.stop() }
         owner.text = ""
     }
-    private func promptIfAppropriate() {
-        guard !settings,visible,!owner.expanded,!owner.menu,owner.hiddenUntil == nil,!owner.busy,!muted,!sleeping,!focus,
-              !voice.speaking,!voice.listening,owner.text.isEmpty,owner.keyboard > 2000,
-              Date().timeIntervalSince(owner.lastInteraction) > 15,FocusClock.shared.model.session == nil,
-              FridayPersonality.allowsInitiative,owner.window?.rootViewController?.presentedViewController == nil else { return }
-        guard nextReview <= Date() else { return }
-        nextReview = Date().addingTimeInterval(60)
+    private var available:Bool {
+        !settings && visible && owner.awake && !owner.expanded && !owner.menu && !owner.preview &&
+        owner.hiddenUntil == nil && !owner.busy && !muted && !sleeping && !focus &&
+        !voice.speaking && !voice.listening && !voice.recovering && owner.keyboard > 2000 &&
+        owner.phase == .active && owner.window?.rootViewController?.presentedViewController == nil &&
+        !FridayPersonality.isQuiet
+    }
+    private func beginInput() {
+        guard available,!owner.bubblePinned,!owner.touchingBubble,!owner.dismissRequested,
+              FridayPersonalityPolicy.automaticInput(enabled:autoMic,authorized:CompassVoice.inputGranted,
+                active:owner.phase == .active,silent:FridayPersonality.isQuiet,speaking:voice.speaking,working:owner.busy)
+        else { return }
+        owner.suggestionTopic = ""
+        owner.listen()
+    }
+    private func promptIfAppropriate(startup:Bool = false) {
+        guard !ProcessInfo.processInfo.arguments.contains("-FridayCheck"),proactive == nil,
+              owner.text.isEmpty, startup || (nextReview <= Date() && Date().timeIntervalSince(owner.lastInteraction) > 15),
+              available else { return }
+        nextReview = Date().addingTimeInterval(120)
+        guard enabled,(!startup || greeting),FridayPersonality.allowsInitiative else {
+            if startup { beginInput() }
+            return
+        }
         do {
-            guard let message = try FridayPersonality.suggestion(db:db,area:owner.context ?? "") else { return }
-            owner.react(.observing)
-            owner.say(message,proactive:true)
-            FridayPersonality.didPresent()
-            if spoken {
-                proactive = Task {
-                    defer { proactive = nil }
-                    guard !Task.isCancelled,!FridayPersonality.isQuiet,!voice.listening,!voice.speaking else { return }
-                    try? await voice.speak(message)
+            guard let seed = try FridayPersonality.suggestion(db:db,area:owner.context ?? "",greeting:startup,hasChat:owner.restoredConversation != nil) else {
+                if startup { beginInput() }
+                return
+            }
+            let topic = FridayPersonality.topic
+            let token = UUID()
+            initiativeID = token
+            owner.approach = true
+            owner.react(startup ? .greeting : .observing)
+            proactive = Task { @MainActor in
+                defer {
+                    if initiativeID == token { owner.approach = false; proactive = nil }
+                }
+                var message = seed
+                if ["casual","hello"].contains(topic), CompassIntelligence.available {
+                    let request = "Compose one fresh, short conversational opening inspired by this context. Ask at most one question. Never invent facts, give commands or imply a task was done. Return only your sentence. " + seed
+                    if let result = try? await CompassIntelligence.reply(request,history:[]),result.count <= 240 {
+                        message = result
+                    }
+                }
+                do { try await Task.sleep(for:.milliseconds(650)) } catch { return }
+                guard initiativeID == token,available,owner.text.isEmpty,FridayPersonality.allowsInitiative else { return }
+                owner.approach = false
+                owner.suggestionTopic = topic
+                owner.say(message,proactive:true)
+                FridayPersonality.didPresent()
+                if spoken {
+                    do {
+                        try await Task.sleep(for:.milliseconds(350))
+                        guard initiativeID == token,available,!owner.text.isEmpty,!owner.dismissRequested else { return }
+                        try await voice.speak(message)
+                    } catch { return }
+                }
+                if autoMic && (startup || (continuous && spoken)) {
+                    do { try await Task.sleep(for:.milliseconds(500)) } catch { return }
+                    if initiativeID == token { beginInput() }
                 }
             }
         } catch { owner.react(.warning) }
@@ -118,6 +194,7 @@ private struct SingularityField:View {
     let moving:Bool
     let lowPower:Bool
     let settings:Bool
+    let vortex:Bool
     @EnvironmentObject private var voice:CompassVoice
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @AppStorage("singularity.diameter") private var size = 48.0
@@ -159,12 +236,15 @@ private struct SingularityField:View {
             let origin = screen.origin
             ZStack(alignment:.topLeading) {
                 if enabled && !lowPower && FridayGravity.supported && density > 0 {
-                    InfallField(radius:radius,diameter:diameter,density:density)
+                    InfallField(radius:radius,diameter:diameter,density:vortex ? 1 : density)
+                        .rotationEffect(.degrees(vortex ? -260 : 0))
                         .position(x:center.x-origin.x,y:center.y-origin.y)
                         .allowsHitTesting(false)
                 }
                 ZStack {
                     LivingOrb(owner:owner,diameter:diameter,moving:moving && !voiceOver && !sleeping,lowPower:lowPower)
+                        .rotationEffect(.degrees(vortex ? -540 : 0))
+                        .scaleEffect(vortex ? 0.04 : 1)
                         .allowsHitTesting(false).accessibilityHidden(true)
                     if !settings && owner.keyboard > 2000 {
                         FridayTouch(owner:owner,diameter:diameter) { offset,finished in
@@ -260,7 +340,10 @@ private struct SingularityField:View {
             let mid = f.position
             let safe = SingularityPolicy.place(mid,within:b,diameter:diameter,avoiding:avoid)
             let interacting = now < owner.gravity.interactingUntil
-            if !roam || pinned || interacting {
+            if owner.approach && roam && !interacting && owner.manualUntil <= Date() {
+                let edge = mid.x < b.midX ? b.minX : b.maxX
+                destination = SingularityPolicy.place(CGPoint(x:edge,y:b.midY),within:b,diameter:diameter,avoiding:avoid)
+            } else if !roam || pinned || interacting {
                 destination = nil
                 if safe != mid || f.orbit != nil || f.target != mid { f.steer(safe) }
             } else if now >= nextExplore || (f.speed < 30 && safe != mid) {

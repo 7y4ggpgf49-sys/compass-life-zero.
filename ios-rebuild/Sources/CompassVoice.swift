@@ -6,6 +6,10 @@ import UIKit
 
 @MainActor
 final class CompassVoice: NSObject, ObservableObject {
+    static var inputGranted:Bool {
+        AVAudioApplication.shared.recordPermission == .granted &&
+        SFSpeechRecognizer.authorizationStatus() == .authorized
+    }
     @Published private(set) var listening = false
     @Published private(set) var speaking = false
     @Published private(set) var partial = ""
