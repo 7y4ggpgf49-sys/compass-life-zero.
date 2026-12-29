@@ -64,6 +64,11 @@ private struct SourceEditor:View {
     @State private var exporting = false
     @State private var reset = false
     @State private var phrase = ""
+    @State private var tools = false
+    @State private var find = ""
+    @State private var replacement = ""
+    @State private var beforeReplacement:String?
+    @FocusState private var testing:Bool
     @FocusState private var keyboard:Bool
     @Environment(\.scenePhase) private var phase
     private var name:String { source?.lastPathComponent ?? "Friday phrases" }
@@ -72,7 +77,7 @@ private struct SourceEditor:View {
         VStack(alignment:.leading,spacing:8) {
             if source == nil {
                 HStack {
-                    TextField("Test phrase",text:$phrase).textFieldStyle(.roundedBorder)
+                    TextField("Test phrase",text:$phrase).focused($testing).textFieldStyle(.roundedBorder)
                     Button("Preview") {
                         do { message = try CommandAliases.parse(text)[SpokenAction.normalized(phrase).lowercased()] ?? "No match" }
                         catch { message = error.localizedDescription }
@@ -83,11 +88,22 @@ private struct SourceEditor:View {
                 Button(showOriginal ? "Edit draft" : "View original") { keyboard = false; showOriginal.toggle() }
                 Spacer()
                 Menu("Options") {
+                    Button("Find and replace") { tools = true }
+                    Button("Check file") {
+                        do {
+                            if source == nil { message = "\(try CommandAliases.parse(text).count) valid command mappings" }
+                            else { message = FridayNavigation.diagnostics(text) + "\nPattern scan only. Compile in Xcode to verify." }
+                        } catch { message = error.localizedDescription }
+                    }
+                    Button("Undo replacement") {
+                        if let old = beforeReplacement { text = old; beforeReplacement = nil }
+                    }.disabled(beforeReplacement == nil)
                     Button("Export to Files") { exporting = true }
                     Button("Reset draft",role:.destructive) { reset = true }
                 }
             }
-            Text(message).font(.caption).foregroundStyle(Atlas.gold)
+            ScrollView { Text(message).font(.caption).foregroundStyle(Atlas.gold).frame(maxWidth:.infinity,alignment:.leading) }
+                .frame(maxHeight:message.count > 100 ? 106 : 48)
             if showOriginal {
                 ScrollView { Text(verbatim:original).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading) }.font(.system(.caption,design:.monospaced))
             } else {
@@ -98,7 +114,7 @@ private struct SourceEditor:View {
         }.padding(.horizontal).navigationTitle(name).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement:.primaryAction) { Button(source == nil ? "Apply" : "Save") { keyboard = false; save(apply:true) }.disabled(!ready || showOriginal) }
-            ToolbarItemGroup(placement:.keyboard) { Spacer(); Button("Done") { keyboard = false } }
+            ToolbarItemGroup(placement:.keyboard) { Spacer(); Button("Done") { keyboard = false; testing = false } }
         }
         .onAppear {
             guard !ready else { return }
@@ -116,6 +132,34 @@ private struct SourceEditor:View {
         }
         .onDisappear { save(apply:false) }
         .onChange(of:phase) { _,next in if next != .active { save(apply:false) } }
+        .sheet(isPresented:$tools) {
+            NavigationStack {
+                Form {
+                    TextField("Find exact text",text:$find)
+                    TextField("Replace with",text:$replacement)
+                    if !find.isEmpty {
+                        let rows = text.components(separatedBy:"\n")
+                        let matches = rows.indices.filter { rows[$0].contains(find) }
+                        Section("\(matches.count) matching lines") {
+                            ForEach(matches.prefix(40),id:\.self) { index in
+                                Text(verbatim:"\(index+1)  "+String(rows[index].prefix(240))).font(.caption.monospaced())
+                            }
+                        }
+                        Button("Replace all in working copy") {
+                            beforeReplacement = text
+                            text = text.replacingOccurrences(of:find,with:replacement)
+                            message = "Updated draft. Undo replacement is available under Options."
+                            showOriginal = false
+                            tools = false
+                        }.disabled(matches.isEmpty || find == replacement || !ready)
+                    }
+                }
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .scrollDismissesKeyboard(.interactively)
+                .navigationTitle("Find and replace")
+                .toolbar { Button("Close") { tools = false } }
+            }
+        }
         .fileExporter(isPresented:$exporting,document:SourceCopy(text),contentType:.plainText,defaultFilename:name) { result in
             if case .failure(let error) = result { message = error.localizedDescription }
         }

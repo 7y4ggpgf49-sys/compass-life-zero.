@@ -77,6 +77,7 @@ struct DayCompass: View {
                 }
                 if !stacked { Spacer(minLength:0) }
                 ZStack {
+                    CompassSweep().frame(width:108,height:108)
                     ForEach(0..<60,id:\.self) { tick in
                         Capsule().fill(Atlas.gold.opacity(tick % 5 == 0 ? 1 : 0.45))
                             .frame(width:1,height:tick % 5 == 0 ? 8 : 3).offset(y:-48)

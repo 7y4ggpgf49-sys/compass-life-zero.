@@ -10,6 +10,7 @@ struct CommandCenterDesk: View {
     @Query(sort: \CompassGoal.updatedAt) private var goals: [CompassGoal]
     @Query(sort: \DailyRecord.created, order: .reverse) private var records: [DailyRecord]
     @Query(sort: \CompassBill.due) private var bills: [CompassBill]
+    @Query private var plans:[TaskPlan]
     @AppStorage("friday.evening") private var automatic = false
     @AppStorage("friday.backgroundReviews") private var duringRefresh = false
     @AppStorage("friday.monitor") private var monitor = false
@@ -17,7 +18,7 @@ struct CommandCenterDesk: View {
     @State private var playback: Task<Void, Never>?
 
     var body: some View {
-        let pulse = FridayPulse.summary(tasks, goals, records, bills)
+        let pulse = FridayPulse.summary(tasks, goals, records, bills, plans)
         List {
             Section("Needs attention") {
                 Text(verbatim: pulse)
@@ -89,7 +90,7 @@ struct CommandCenterDesk: View {
 }
 
 @MainActor enum FridayPulse {
-    static func summary(_ tasks:[CompassTask], _ goals:[CompassGoal], _ records:[DailyRecord], _ bills:[CompassBill]) -> String {
+    static func summary(_ tasks:[CompassTask], _ goals:[CompassGoal], _ records:[DailyRecord], _ bills:[CompassBill], _ plans:[TaskPlan]) -> String {
         let calendar = Calendar.current
         let now = Date()
         let today = calendar.startOfDay(for: now)
@@ -118,6 +119,9 @@ struct CommandCenterDesk: View {
         let change = ((current - last) / 100).formatted(.currency(code:"USD"))
         rows.append("Recorded spending • " + (current / 100).formatted(.currency(code:"USD")) + " in seven days, change " + change + " vs prior week.")
         if current > last && last > 0 { rows.append("Review the increase against your budget.") }
+        let risks = FridayRiskInspection.check(tasks:tasks,plans:plans,logs:records)
+        for risk in risks.prefix(3) { rows.append(risk.reason + " • " + risk.solution) }
+        if risks.count > 3 { rows.append("Additional risks are available in Friday permissions.") }
         return rows.joined(separator:"\n")
     }
 
@@ -137,7 +141,7 @@ struct CommandCenterDesk: View {
         let existing = try db.fetchCount(FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.sourceID == key }))
         guard alert || existing == 0 else { return }
         let report = try summary(db.fetch(FetchDescriptor<CompassTask>()), db.fetch(FetchDescriptor<CompassGoal>()),
-                                 db.fetch(FetchDescriptor<DailyRecord>()), db.fetch(FetchDescriptor<CompassBill>()))
+                                 db.fetch(FetchDescriptor<DailyRecord>()), db.fetch(FetchDescriptor<CompassBill>()), db.fetch(FetchDescriptor<TaskPlan>()))
         if evening && existing == 0 {
             let record = DailyRecord("Evening review", report, 0)
             record.sourceID = key

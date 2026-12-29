@@ -15,6 +15,20 @@ enum OfficeTest {
         let decoded = OfficeReader()
         try decoded.read(rich,word:true)
         precondition(decoded.document == styled)
+        let workflow = WordRecipe(contents:true)
+        let (outlined,paper) = try workflow.apply(OfficeParagraph.plain("# Brief\n## Delivery\n{{today}}",title:false),
+                                                    layout:WordLayout(header:"{{today}}"),date:"May 2")
+        precondition(outlined.count == 6 && outlined[3].heading == 1 && outlined[4].heading == 2)
+        precondition(outlined[3].runs.first?.bold == true && outlined.last?.text == "May 2")
+        precondition(paper.header == "May 2" && paper.pageNumbers)
+        let automated = try OfficeXML.export(text:outlined.map(\.text).joined(separator:"\n"),sheets:[],word:true,styled:outlined,layout:paper)
+        try decoded.read(automated,word:true)
+        precondition(decoded.document == outlined && decoded.layout == paper)
+        let linkedText = OfficeRun(text:"Web source",underline:true,highlight:"yellow",baseline:"superscript",link:"https://example.org/info?a=1&b=2")
+        let richLink = try OfficeXML.export(text:linkedText.text,sheets:[],word:true,styled:[OfficeParagraph(runs:[linkedText])])
+        try decoded.read(richLink,word:true)
+        precondition(decoded.document.first?.runs.first == linkedText)
+        reject { _ = try OfficeXML.export(text:"bad",sheets:[],word:true,styled:[OfficeParagraph(runs:[OfficeRun(text:"bad",link:"file:///private")])]) }
         let photoBytes = Data(base64Encoded:"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgSPkPAAHLAWRRDtICAAAAAElFTkSuQmCC")!
         let photo = try WordImage(bytes:photoBytes,caption:"Example & test",width:127000,height:127000)
         let layout = WordLayout(paper:"A4",landscape:true,margin:720,columns:2,header:"A & B",footer:"Draft <1>",pageNumbers:true)
@@ -55,8 +69,8 @@ enum OfficeTest {
         combined.table?[0][1] = "Hidden data"
         reject { _ = try combined.xml(width:8000,imageID:0) }
         var sales = OfficeSheet(name:"Sam's sales"), totals = OfficeSheet(name:"Totals")
-        sales.cells[7992] = "2"
-        sales.cells[7993] = "4"
+        sales.cells[25974] = "2"
+        sales.cells[25975] = "4"
         totals.cells[0] = "=SUM('Sam''s sales'!A1000:B1000)"
         totals.cells[1] = "=ROUNDUP('Sam''s sales'!A1000/3,1)"
         totals.cells[2] = "=VARP('Sam''s sales'!A1000:B1000)+SUMSQ(2,3)"
@@ -67,39 +81,54 @@ enum OfficeTest {
         precondition(linkedResults == [6,0.7,14])
         totals.cells[0] = "='Sam''s sales'!A1"
         reject { _ = try sales.evaluate(0,workbook:[sales,totals]) }
+        var lookup = OfficeSheet()
+        lookup.cells[0] = "1"; lookup.cells[1] = "8"
+        lookup.cells[26] = "2"; lookup.cells[27] = "12"
+        lookup.cells[2] = "=VLOOKUP(2,A1:B2,2,0)"
+        lookup.cells[3] = "=INDEX(A1:B2,MATCH(1,A1:A2,0),2)"
+        lookup.cells[OfficeSheet.capacity-1] = "=SUMPRODUCT(A1:A2,B1:B2)"
+        precondition(OfficeSheet.address(OfficeSheet.capacity-1) == "Z2000")
+        let expanded = try OfficeXML.export(text:"",sheets:[lookup],word:false)
+        try decoded.read(expanded,word:false)
+        let answers = try [2,3,OfficeSheet.capacity-1].map { try decoded.sheet.evaluate($0) }
+        precondition(answers == [12,8,32])
+        for invalid in ["=INDEX(A1:B2,0,2)","=MATCH(1,A1:A2,1)","=SUMPRODUCT(A1:A2,B1:B3)"] {
+            lookup.cells[2] = invalid
+            reject { _ = try lookup.evaluate(2) }
+        }
         var series = OfficeSheet()
         series.cells[0] = "10"
-        series.cells[8] = "20"
+        series.cells[26] = "20"
         series.cells[1] = "=IF(A1>10,A1+$A$1,0)"
         series.bold.insert(1)
         series.formats[1] = .dollars
-        try series.fill(from:1,through:9,onlyStyle:false)
-        precondition(series.cells[9] == "=IF(A2>10,A2+$A$1,0)" && series.bold.contains(9) && series.formats[9] == .dollars)
+        try series.fill(from:1,through:27,onlyStyle:false)
+        precondition(series.cells[27] == "=IF(A2>10,A2+$A$1,0)" && series.bold.contains(27) && series.formats[27] == .dollars)
         series.cells[2] = "=SUMIF(A1:A2,\">=20\",B1:B2)"
         series.cells[3] = "=AVERAGEIF(A1:A2,\"<>10\")"
         series.cells[4] = "=COUNTIF(A1:A2,\"<20\")"
         let sampleBook = try OfficeXML.export(text:"",sheets:[series],word:false)
         let sampleReader = OfficeReader()
         try sampleReader.read(sampleBook,word:false)
-        let check = try [1,9,2,3,4].map { try sampleReader.sheet.evaluate($0) }
+        let check = try [1,27,2,3,4].map { try sampleReader.sheet.evaluate($0) }
         precondition(check == [0,30,30,20,1])
-        reject { try series.fill(from:1,through:17,onlyStyle:false) }
-        precondition(series.cells[17].isEmpty)
+        reject { try series.fill(from:1,through:53,onlyStyle:false) }
+        precondition(series.cells[53].isEmpty)
         var maths = OfficeSheet()
         maths.cells[0] = "10"
-        maths.cells[8] = "=A1*2+3"
-        maths.cells[16] = "=ROUND(SUM(A1:A2)*1.08,2)"
-        maths.cells[17] = "=MEDIAN(A1:A3)"
-        maths.cells[18] = "=POWER(2,3)+MOD(9,4)+INT(-1.5)"
-        maths.cells[19] = "=SQRT(81)+PRODUCT(2,3)+ABS(-4)"
-        maths.formats[16] = .dollars
-        maths.formats[17] = .percent
-        maths.bold = [0,16,32]
+        maths.cells[26] = "=A1*2+3"
+        maths.cells[52] = "=ROUND(SUM(A1:A2)*1.08,2)"
+        maths.cells[53] = "=MEDIAN(A1:A3)"
+        maths.cells[54] = "=POWER(2,3)+MOD(9,4)+INT(-1.5)"
+        maths.cells[55] = "=SQRT(81)+PRODUCT(2,3)+ABS(-4)"
+        maths.formats[52] = .dollars
+        maths.formats[53] = .percent
+        maths.bold = [0,52,104]
         let workbookBytes = try OfficeXML.export(text:"",sheets:[maths],word:false)
         let workbookReader = OfficeReader()
         try workbookReader.read(workbookBytes,word:false)
         let roundtrip = workbookReader.sheet
-        let results = try [16,17,18,19].map { try roundtrip.evaluate($0) }
+        let results = try [52,53,54,55].map { try roundtrip.evaluate($0) }
         precondition(results == [35.64,23,7,19])
         precondition(roundtrip.formats == maths.formats && roundtrip.bold == maths.bold)
         for invalid in ["=SUM(A1:A5)","=1/0","=1+","=INDIRECT(A1)","=A1!B3","=SUM(A1:B2)junk"] {
@@ -111,7 +140,7 @@ enum OfficeTest {
         first.cells[1] = "=A1*3"
         var stats = OfficeSheet()
         stats.cells[0] = "2"
-        stats.cells[8] = "8"
+        stats.cells[26] = "8"
         for (name, expected) in [("COUNT",2.0),("AVERAGE",5.0),("MIN",2.0),("MAX",8.0)] {
             stats.cells[1] = "=\(name)(A1:A3)"
             let answer = try stats.evaluate(1)
@@ -152,7 +181,7 @@ enum OfficeTest {
         reject { try reader.read(workbook("../worksheets/sheet7.xml"), word: false) }
         reject { try reader.read(workbook("https://example.org/sheet7.xml"), word: false) }
         reject { try reader.read(workbook("worksheets/sheet7.xml", xml: #"<worksheet><c r="A1"/><c r="A1"/></worksheet>"#), word: false) }
-        reject { try reader.read(workbook("worksheets/sheet7.xml", xml: #"<worksheet><c r="A1001"/></worksheet>"#), word: false) }
+        reject { try reader.read(workbook("worksheets/sheet7.xml", xml: #"<worksheet><c r="A2001"/></worksheet>"#), word: false) }
         let doc = try OfficeXML.export(text: "Text & data\nMore", sheet: first, word: true)
         try reader.read(doc, word: true)
         precondition(reader.text == "Text & data\nMore")

@@ -59,6 +59,20 @@ private struct RunControls: View {
     @Binding var run: OfficeRun
     var body: some View {
         TextField("Text",text:$run.text,axis:.vertical)
+        TextField("Optional HTTPS hyperlink",text:$run.link)
+            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+        if !run.link.isEmpty && !OfficeRun.validLink(run.link) {
+            Text("Use an HTTPS link without credentials before exporting.").foregroundStyle(.red)
+        }
+        Picker("Highlight",selection:$run.highlight) {
+            Text("None").tag("")
+            ForEach(OfficeRun.highlights,id:\.self) { Text($0.capitalized).tag($0) }
+        }
+        Picker("Baseline",selection:$run.baseline) {
+            Text("Normal").tag("")
+            Text("Superscript").tag("superscript")
+            Text("Subscript").tag("subscript")
+        }
         Toggle("Bold",isOn:$run.bold)
         Toggle("Italic",isOn:$run.italic)
         Toggle("Underline",isOn:$run.underline)

@@ -9,6 +9,8 @@ import SwiftData
         var id: UUID? = nil
         var priorDate: Date? = nil
         var priorPriority: Int? = nil
+        var related: UUID? = nil
+        var links: [UUID] = []
     }
 
     private let commands: [SpokenAction]
@@ -40,7 +42,10 @@ import SwiftData
         return "Review these Compass changes.\n" + rows + "\n" + prompt
     }
 
-    func apply(in container: ModelContainer) throws -> String {
+    func apply(in container: ModelContainer, independent: Bool = false) throws -> String {
+        if independent && !FridayAuthority.current.permits(commands) {
+            throw TaskProgress.Problem("Action permissions changed. Nothing was saved.")
+        }
         let now = Date()
         guard expires > now, DailyHabit.key(now) == day else { throw TaskProgress.Problem("This proposal expired. Ask again.") }
         let transaction = ModelContext(container)
@@ -50,7 +55,12 @@ import SwiftData
                 throw TaskProgress.Problem("A record changed after review. Ask again.")
             }
             try Task.checkCancellation()
+            if independent {
+                let receipt = changes.map(\.line).joined(separator:"\n")
+                transaction.insert(DailyRecord("Friday actions", receipt, changes.count))
+            }
             try transaction.save()
+            if independent { return "Saved \(changes.count) independent changes in Compass.\n" + changes.map(\.line).joined(separator:"\n") }
             return changes.count == 1 ? "Saved. " + changes[0].line : "Saved all \(changes.count) changes in Compass."
         } catch {
             transaction.rollback()
@@ -61,8 +71,8 @@ import SwiftData
     private func stage(in db: ModelContext, now: Date) throws -> [Change] {
         var tasks = try db.fetch(FetchDescriptor<CompassTask>())
         var plans = try db.fetch(FetchDescriptor<TaskPlan>())
-        let habits = try db.fetch(FetchDescriptor<DailyHabit>())
-        let goals = try db.fetch(FetchDescriptor<CompassGoal>())
+        var habits = try db.fetch(FetchDescriptor<DailyHabit>())
+        var goals = try db.fetch(FetchDescriptor<CompassGoal>())
         var result: [Change] = []
         var moved = Set<UUID>()
         var promoted = Set<UUID>()
@@ -77,6 +87,16 @@ import SwiftData
             return item
         }
 
+        func settings(for task: CompassTask) throws -> TaskPlan {
+            let existing = plans.filter { $0.taskID == task.id }
+            guard existing.count <= 1 else { throw TaskProgress.Problem("Resolve duplicate task settings in Progress first.") }
+            if let rule = existing.first { return rule }
+            let rule = TaskPlan(taskID:task.id)
+            plans.append(rule)
+            db.insert(rule)
+            return rule
+        }
+
         for (index, action) in commands.enumerated() {
             switch action {
             case .task(let title, let due):
@@ -87,6 +107,52 @@ import SwiftData
                 db.insert(task)
                 tasks.append(task)
                 result.append(Change(line: "Add task \(title) for \(due.formatted()).", id: task.id))
+            case .rename(let name,let title):
+                let task = try taskNamed(name)
+                guard !tasks.contains(where: { !$0.isComplete && $0.id != task.id && matches($0.title,title) }) else {
+                    throw TaskProgress.Problem("An open task with the new title already exists.")
+                }
+                result.append(Change(line:"Rename \(task.title) to \(title).",id:task.id,priorDate:task.dueDate))
+                task.title = title
+                task.updatedAt = now
+            case .newGoal(let title):
+                guard !goals.contains(where:{ !$0.isComplete && matches($0.title,title) }) else { throw TaskProgress.Problem("An open goal already has that name.") }
+                let goal = CompassGoal(id:insertIDs[index],title:title)
+                db.insert(goal)
+                goals.append(goal)
+                result.append(Change(line:"Create goal \(title).",id:goal.id))
+            case .newHabit(let title):
+                guard !habits.contains(where:{ matches($0.title,title) }) else { throw TaskProgress.Problem("A habit already has that name.") }
+                let habit = DailyHabit(title:title,target:5)
+                habit.id = insertIDs[index]
+                db.insert(habit)
+                habits.append(habit)
+                result.append(Change(line:"Create habit \(title) with a five-day weekly target.",id:habit.id))
+            case .journal(let text), .draft(let text):
+                let draft: Bool
+                if case .draft = action { draft = true } else { draft = false }
+                let category = draft ? "Draft" : "Journal"
+                db.insert(DailyRecord(category,text,0))
+                result.append(Change(line:"Save \(category) • \(text)"))
+            case .linkGoal(let name,let target):
+                let task = try taskNamed(name)
+                let candidates = goals.filter { !$0.isComplete && matches($0.title,target) }
+                guard candidates.count == 1, let goal = candidates.first else { throw TaskProgress.Problem("Use the exact name of one open goal.") }
+                let plan = try settings(for:task)
+                guard plan.goalID == nil else { throw TaskProgress.Problem("This task is already linked. Review the current project in Progress.") }
+                result.append(Change(line:"Link \(task.title) to goal \(goal.title).",id:task.id,related:goal.id))
+                plan.goalID = goal.id
+            case .prerequisite(let name,let required):
+                let task = try taskNamed(name)
+                let prerequisite = try taskNamed(required)
+                let plan = try settings(for:task)
+                guard task.id != prerequisite.id, !plan.requirements.contains(prerequisite.id),
+                      prerequisite.dueDate < task.dueDate else { throw TaskProgress.Problem("Use a different, earlier prerequisite that has not already been linked.") }
+                let existing = plan.requirements
+                try TaskProgress.validate(task,after:existing + [prerequisite.id],plans:plans,tasks:tasks,requireComplete:false)
+                result.append(Change(line:"Require \(prerequisite.title) before \(task.title).",id:task.id,related:prerequisite.id,links:existing))
+                if plan.prerequisiteID == nil { plan.prerequisiteID = prerequisite.id }
+                else { plan.additionalPrerequisites = (plan.additionalPrerequisites ?? []) + [prerequisite.id] }
             case .record(let label, let amount, let note):
                 let money = label == "Income" || label == "Expense"
                 let value = money ? (Decimal(amount) / 100).formatted(.currency(code: "USD")) : String(amount)
@@ -109,23 +175,22 @@ import SwiftData
                 goal.updatedAt = now
             case .move(let name, let date):
                 let task = try taskNamed(name)
-                guard date > now, !insertIDs.contains(task.id), moved.insert(task.id).inserted else {
+                guard date > now, moved.insert(task.id).inserted else {
                     throw TaskProgress.Problem("Move an existing task once, to a future time.")
                 }
                 result.append(Change(line: "Move \(task.title) from \(task.dueDate.formatted()) to \(date.formatted()).", id: task.id, priorDate: task.dueDate))
                 task.dueDate = date
                 task.updatedAt = now
-            case .prioritize(let name):
+            case .prioritize(let name), .setPriority(let name,_):
                 let task = try taskNamed(name)
-                let settings = plans.filter { $0.taskID == task.id }
-                guard settings.count <= 1, promoted.insert(task.id).inserted else {
-                    throw TaskProgress.Problem("Check duplicate priority settings for “\(name)”.")
-                }
-                let plan = settings.first ?? TaskPlan(taskID: task.id)
-                guard plan.priority != 2 else { throw TaskProgress.Problem("“\(name)” already has high priority.") }
-                result.append(Change(line: "Make \(task.title) high priority.", id: task.id, priorDate: task.dueDate, priorPriority: plan.priority))
-                if settings.isEmpty { db.insert(plan); plans.append(plan) }
-                plan.priority = 2
+                let level: Int
+                if case .setPriority(_,let value) = action { level = value } else { level = 2 }
+                guard (0...2).contains(level), promoted.insert(task.id).inserted else { throw TaskProgress.Problem("Choose only one priority per task.") }
+                let plan = try settings(for:task)
+                guard plan.priority != level else { throw TaskProgress.Problem("“\(name)” already has that priority.") }
+                let label = ["low","normal","high"][level]
+                result.append(Change(line:"Make \(task.title) \(label) priority.",id:task.id,priorDate:task.dueDate,priorPriority:plan.priority))
+                plan.priority = level
             case .finish(let name):
                 let task = try taskNamed(name)
                 let settings = plans.filter { $0.taskID == task.id }
@@ -139,6 +204,12 @@ import SwiftData
                 task.updatedAt = now
             case .event, .reminder, .clarify:
                 throw TaskProgress.Problem("Run calendar or reminder requests separately.")
+            }
+        }
+        for plan in plans where moved.contains(plan.taskID) || !moved.isDisjoint(with:plan.requirements) {
+            guard let item = tasks.first(where:{ $0.id == plan.taskID && !$0.isComplete }) else { continue }
+            if tasks.contains(where:{ plan.requirements.contains($0.id) && !$0.isComplete && $0.dueDate >= item.dueDate }) {
+                throw TaskProgress.Problem("The new times conflict with prerequisites. Adjust both deadlines together.")
             }
         }
         return result

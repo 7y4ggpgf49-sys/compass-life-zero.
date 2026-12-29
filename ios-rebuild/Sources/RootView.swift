@@ -209,7 +209,7 @@ private struct HomeScreen: View {
                     }.buttonStyle(.plain)
                     Button { tab = 2 } label: {
                         HStack {
-                            Image(systemName:"waveform").font(.title2).accessibilityHidden(true)
+                            FridayWave(live:true).frame(width:52,height:28).background(Color.black,in:Capsule()).accessibilityHidden(true)
                             Text("Talk to Friday").font(.headline)
                             Spacer()
                             if !typeSize.isAccessibilitySize { Image(systemName:"arrow.up.right").accessibilityHidden(true) }
@@ -225,6 +225,11 @@ private struct HomeScreen: View {
                         quickLinks
                     }
                     if totals {
+                        NavigationLink { WorkloadDesk() } label: {
+                            Label("Workload by date",systemImage:"chart.bar.xaxis").font(.headline)
+                                .frame(maxWidth:.infinity,alignment:.leading).padding(14)
+                                .background(Atlas.panel,in:RoundedRectangle(cornerRadius:16))
+                        }.tint(Atlas.gold)
                         NavigationLink { TrendsDashboard() } label: {
                             Label("Explore daily trends", systemImage:"chart.xyaxis.line").font(.headline)
                                 .frame(maxWidth:.infinity, alignment:.leading).padding(14)
@@ -596,11 +601,11 @@ private struct SettingsScreen: View {
                     NativeSettingsLinks()
                 }
                 Section("App") {
-                    Toggle("Show Friday across tabs",isOn:$fridayBar)
+                    Toggle("Show Friday at the top of each tab",isOn:$fridayBar)
                     NavigationLink("Friday commands and source code") { FridayCodeDesk() }
                     NavigationLink("Focus and alerts") { NativeAlerts() }
-                    Toggle("Dashboard motion",isOn:$motion).disabled(reduce)
-                    if reduce { Text("Reduce Motion is enabled in iOS. Dashboard animations are paused.").font(.footnote) }
+                    Toggle("App animations",isOn:$motion).disabled(reduce)
+                    if reduce { Text("Reduce Motion is enabled in iOS. App animations are paused.").font(.footnote) }
                     LabeledContent("Version", value: version)
                     LabeledContent("Browser dependency", value: "None")
                     LabeledContent("Storage", value: "Local with optional sync")

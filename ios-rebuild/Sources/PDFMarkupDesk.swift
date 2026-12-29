@@ -77,7 +77,7 @@ struct PDFMarkupDesk: View {
                         Button("Replace selection in place") {
                             guard let (doc,current,_) = editablePage(), canRewrite(doc,current),
                                   let edit = PDFLineEdit(viewer.currentSelection,page:current) else {
-                                status = "Select one line on an unrotated, unrestricted text page without form fields."; return
+                                status = "Select up to 20 lines on an unrotated, unrestricted text page without form fields."; return
                             }
                             lineEdit = edit
                         }
@@ -472,6 +472,7 @@ struct PDFMarkupDesk: View {
         }
         for index in 0..<original.pageCount {
             guard let sourcePage = original.page(at: index), let outputPage = copy.page(at: index),
+                  sourcePage.string == outputPage.string,
                   (sourcePage.rotation + 360) % 360 == (outputPage.rotation + 360) % 360,
                   sourcePage.annotations.count == outputPage.annotations.count,
                   sourcePage.annotations.compactMap({ $0.type }).sorted() == outputPage.annotations.compactMap({ $0.type }).sorted(),

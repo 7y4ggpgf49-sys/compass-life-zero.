@@ -31,7 +31,7 @@ import UIKit
         #else
         let workouts = false
         #endif
-        guard workouts || VitalMonitor.background || AlertHub.shared.background || routinesEnabled || FridayPulse.background || VitalAlerts.background || CompassNativeVaultSync.shared.backgroundEnabled else { return }
+        guard RecoveryRotation.background || workouts || VitalMonitor.background || AlertHub.shared.background || routinesEnabled || FridayPulse.background || VitalAlerts.background || CompassNativeVaultSync.shared.backgroundEnabled else { return }
         let request = BGAppRefreshTaskRequest(identifier:identifier)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 900)
         do {
@@ -47,11 +47,16 @@ import UIKit
         guard !Task.isCancelled, UIApplication.shared.applicationState == .background,
               UIApplication.shared.isProtectedDataAvailable else { return }
         guard let container = try? CompassRebuiltApp.store.get() else { return }
+        if RecoveryRotation.background { RecoveryRotation.check(container) }
         if VitalMonitor.background { await VitalMonitor.check(container,background:true) }
         #if !PERSONAL_BUILD
         await WatchWorkoutSync.refresh(container)
         #endif
+        guard !Task.isCancelled, UIApplication.shared.applicationState == .background,
+              UIApplication.shared.isProtectedDataAvailable else { return }
         if AlertHub.shared.background { await AlertHub.shared.refresh() }
+        guard !Task.isCancelled, UIApplication.shared.applicationState == .background,
+              UIApplication.shared.isProtectedDataAvailable else { return }
         if routinesEnabled {
             do {
                 try CompassRoutine.process(container, backgroundIDs:allowed)
@@ -60,7 +65,9 @@ import UIKit
                 UserDefaults.standard.set("Check incomplete. Compass will retry when open.", forKey:status)
             }
         }
-        if !Task.isCancelled && FridayPulse.background { try? FridayPulse.process(container) }
+        if !Task.isCancelled && FridayPulse.background {
+            WorkflowRecovery.shared.run("Friday check") { try FridayPulse.process(container) }
+        }
         if !Task.isCancelled && VitalAlerts.background { try? await VitalAlerts.check(container) }
         // Run independently of the pause-routines switch. Only explicitly
         // approved vault sync may use the backend during this refresh.

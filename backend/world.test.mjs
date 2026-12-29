@@ -23,3 +23,14 @@ test("public research deduplicates sources and rejects credential-bearing URLs",
  const a=await publicSearch("topic",{e:{ENABLE_BRAVE_SEARCH:"true",BRAVE_SEARCH_API_KEY:"test"},fetcher:async()=>json({web:{results:[{title:"Safe",url:"https://example.com/"},{title:"Repeat",url:"https://example.com/"},{title:"Credentials",url:"https://name:secret@example.com/"}]}})});
  assert.equal(a.sources.length,1);assert.equal(a.sources[0].title,"Safe");assert.equal(a.fallback,false);
 });
+test("Gmail reply tracking limits metadata lookups and preserves order",async()=>{
+ const env={ENABLE_GMAIL:"true",GMAIL_CLIENT_ID:"test",GMAIL_CLIENT_SECRET:"test",GMAIL_REFRESH_TOKEN:"test"};
+ const g=createGmail(env,async u=>{
+  if(u.includes("oauth2.googleapis.com"))return json({access_token:"test",expires_in:3600});
+  if(u.includes("messages?")){assert.ok(u.endsWith("maxResults=10"));return json({messages:Array.from({length:15},(_,i)=>({id:String(i)}))})}
+  assert.ok(u.includes("format=metadata"));
+  return json({id:u.match(/messages\/(\d+)/)[1]});
+ });
+ await assert.rejects(g.inbox(99));
+ assert.deepEqual((await g.inbox(10)).map(x=>x.id),Array.from({length:10},(_,i)=>String(i)));
+});

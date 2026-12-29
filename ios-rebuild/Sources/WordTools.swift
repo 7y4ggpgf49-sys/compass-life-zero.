@@ -35,6 +35,12 @@ struct WordTools: View {
                 Button("Use today’s date") { replacement = Date.now.formatted(date:.long,time:.omitted) }
                 Button("Review replacements") { merge(apply:false) }
             }
+            NavigationLink("Automate formatting and fields") {
+                WordAutomation(blocks:$paragraphs,layout:$layout)
+            }
+            NavigationLink("Chart from table") {
+                WordChartObject(tables:paragraphs.filter { $0.table != nil },append:append)
+            }.disabled(!paragraphs.contains(where:{ $0.table != nil }) || paragraphs.compactMap(\.image).count >= 12)
             NavigationLink("Mail merge from CSV") {
                 WordMailMerge(template:paragraphs,layout:layout)
             }
@@ -214,7 +220,7 @@ private struct WordMailMerge: View {
     var body: some View {
         Form {
             Section("One letter per row") {
-                Text("Add fields such as {{name}} to the body of the template. Paste comma-separated rows with matching column names or open a CSV from Files. Up to 49 recipients and 8 columns.")
+                Text("Add fields such as {{name}} to the body of the template. Paste comma-separated rows with matching column names or open a CSV from Files. Up to 99 recipients and 26 columns.")
                 Button("Open CSV") { typing = false; choosing = true }
                 TextField("name,city\nAlex,Boston",text:$csv,axis:.vertical)
                     .lineLimit(3...8)

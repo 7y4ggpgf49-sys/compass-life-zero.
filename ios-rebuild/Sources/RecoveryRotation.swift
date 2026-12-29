@@ -3,6 +3,9 @@ import SwiftData
 
 @MainActor enum RecoveryRotation {
     static let enabled = "recovery.automatic.enabled"
+    static var background:Bool {
+        UserDefaults.standard.bool(forKey:enabled) && UserDefaults.standard.bool(forKey:"recovery.background")
+    }
     static let notice = "recovery.automatic.message"
     private static let last = "recovery.automatic.last"
     private static let folder = URL.applicationSupportDirectory.appending(path:"ProtectedCheckpoints",directoryHint:.isDirectory)
@@ -47,14 +50,36 @@ struct RecoveryRotationPanel: View {
     @Environment(\.modelContext) private var db
     @Binding var preview: LocalSnapshot?
     @AppStorage("recovery.automatic.enabled") private var enabled = false
+    @AppStorage("recovery.background") private var background = false
     @AppStorage("recovery.automatic.message") private var notice = ""
     @State private var confirm = false
+    @State private var checkpoints:[URL] = []
+    private func refresh() { checkpoints = RecoveryRotation.copies() }
     var body: some View {
         Section("Protected checkpoints") {
             Toggle("Save encrypted checkpoints",isOn:$enabled)
-                .onChange(of:enabled) { _,on in if on { RecoveryRotation.check(db.container,force:true) } }
-            Text("Requires your vault key. Keeps the latest three copies on this device, up to one every six hours while open. Copies can retain deleted entries. Export to Files and keep the key separately for a replacement phone.").font(.caption)
-            Button("Save checkpoint now") { RecoveryRotation.check(db.container,force:true) }
+                .onChange(of:enabled) { _,on in
+                    if on { RecoveryRotation.check(db.container,force:true); refresh() }
+                    else { background = false }
+                    RoutineRefresh.schedule()
+                }
+            Toggle("Also check during iOS background refresh",isOn:$background)
+                .disabled(!enabled)
+                .onChange(of:background) { _,_ in RoutineRefresh.schedule() }
+            Text("Requires your vault key. Keeps the latest three copies on this device, up to one automatic copy every six hours while open or during approved refresh with protected data available. Copies can retain deleted entries. Export to Files and keep the key separately for a replacement phone.").font(.caption)
+            Button("Save checkpoint now") { RecoveryRotation.check(db.container,force:true); refresh() }
+            DisclosureGroup("Review a specific checkpoint") {
+                ForEach(checkpoints,id:\.self) { url in
+                    let stamp = Double(url.deletingPathExtension().lastPathComponent) ?? 0
+                    Button(Date(timeIntervalSince1970:stamp/1000).formatted(date:.abbreviated,time:.standard)) {
+                        preview = nil
+                        do {
+                            preview = try LocalSnapshot.open(Data(contentsOf:url))
+                            notice = "Verified. Review the selected backup below."
+                        } catch { notice = "Unreadable with the current key. Try a different copy." }
+                    }
+                }
+            }.onAppear { refresh() }
             Button("Review newest readable copy") {
                 preview = nil
                 do { preview = try RecoveryRotation.newest(); notice = "Verified. Review the timestamp and contents before adding missing items." }
@@ -63,7 +88,7 @@ struct RecoveryRotationPanel: View {
             Button("Delete checkpoints",role:.destructive) { confirm = true }
                 .confirmationDialog("Permanently delete local checkpoints and stop rotation?",isPresented:$confirm,titleVisibility:.visible) {
                     Button("Delete local checkpoints",role:.destructive) {
-                        do { enabled = false; preview = nil; try RecoveryRotation.clear(); notice = "Removed." }
+                        do { enabled = false; preview = nil; try RecoveryRotation.clear(); refresh(); notice = "Removed." }
                         catch { notice = error.localizedDescription }
                     }
                 }

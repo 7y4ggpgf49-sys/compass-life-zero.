@@ -24,6 +24,7 @@ struct GoogleAgenda: Decodable {
     struct Appointment: Identifiable, Decodable {
         let id, title, start, end: String
         let allDay, free: Bool?
+        let moveTag: String?
         static func parse(_ value: String) -> Date? {
             let format = ISO8601DateFormatter()
             if let date = format.date(from: value) { return date }
@@ -76,6 +77,7 @@ struct GoogleDesk: View {
                     Label("Calendar read access verified", systemImage: "checkmark.shield")
                     NavigationLink("Compare Apple and Google calendars") { CombinedPlanner() }
                     if calendar?.writeConfigured == true {
+                        NavigationLink("Resolve Google conflicts") { GoogleConflictDesk() }
                         NavigationLink("Review a new Google event") { GoogleEventEditor() }
                     }
                 }

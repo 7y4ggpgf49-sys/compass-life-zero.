@@ -22,7 +22,8 @@ struct AssistantGoldField: ViewModifier {
     @State private var touched = Date.distantPast
     @State private var sent = Date.distantPast
 
-    private var animate: Bool { visible && phase == .active && !reduceMotion && !lowPower }
+    @AppStorage("compass.motion") private var motion = true
+    private var animate: Bool { motion && visible && phase == .active && !reduceMotion && !lowPower }
 
     func body(content: Content) -> some View {
         content

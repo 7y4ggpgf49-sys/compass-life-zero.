@@ -68,7 +68,16 @@ export function createGmail(e=process.env,fetcher=fetch){
  function record(m,full=false){const h=n=>clean((m.payload?.headers||[]).find(x=>x.name.toLowerCase()===n)?.value,350);return {id:m.id,from:h("from"),subject:h("subject")||"(no subject)",date:h("date"),snippet:clean(m.snippet,500),...(full?{body:plainPart(m.payload)||"No inline plain-text body. Open Gmail to view this message."}:{})}}
  return {
   async check(){await call("profile?fields=messagesTotal");return {authorized:true,sendConfigured:flags.gmailSend}},
-  async inbox(){const a=await call("messages?labelIds=INBOX&maxResults=5");return Promise.all((a.messages||[]).slice(0,5).map(async m=>record(await call("messages/"+id(m.id)+"?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date"))));},
+  async inbox(limit=5){
+   if(![5,10,20].includes(limit))throw error("Choose 5, 10 or 20 headers");
+   const list=await call("messages?labelIds=INBOX&maxResults="+limit);
+   const messages=(list.messages||[]).slice(0,limit),result=[];
+   for(let i=0;i<messages.length;i+=5){
+    const chunk=messages.slice(i,i+5);
+    result.push(...await Promise.all(chunk.map(async m=>record(await call("messages/"+id(m.id)+"?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date")))));
+   }
+   return result;
+  },
   async read(b){return record(await call("messages/"+id(b.id)+"?format=full"),true)},
   async send(b){if(!flags.gmailSend)throw error("Gmail sending disabled",503);const a=await call("messages/send",{raw:mailRaw(b)});if(typeof a.id!=="string")throw error("Delivery result unknown; verify in Gmail Sent before retrying.",502);return {id:a.id,sent:true}}
  };

@@ -127,6 +127,30 @@ private final class CloudAccount: ObservableObject {
         return "Password changed. Sign in with the new password. Your native encryption key is unchanged."
     }
 
+    func sendSignInCode(_ email:String) async throws -> String {
+        guard user == nil, email.contains("@") else { throw CloudFailure("Enter your account email.") }
+        try await request("/auth/v1/otp","POST",["email":email,"create_user":false],login:true)
+        return "Check your email for the sign-in code. Use only a code you requested."
+    }
+
+    func verifySignInCode(_ email:String,_ code:String) async throws -> String {
+        guard user == nil, VaultSyncPolicy.validCode(code) else { throw CloudFailure("Check your sign-in code.") }
+        let data = try await request("/auth/v1/verify","POST",["type":"email","email":email,"token":code],login:true)
+        let reply = try JSONDecoder().decode(Login.self,from:data)
+        guard let access = reply.access_token, !access.isEmpty, let account = reply.user,
+              account.email?.lowercased() == email.lowercased() else {
+            throw CloudFailure("This code could not verify the selected account.")
+        }
+        token = access
+        user = account.id
+        return "Signed in for this screen. The native recovery key is still required to open backups."
+    }
+
+    func revokeOthers() async throws -> String {
+        try await request("/auth/v1/logout?scope=others","POST")
+        return "Other cloud refresh sessions revoked. Existing access tokens can remain active until expiry."
+    }
+
     func signIn(_ email:String,_ password:String,signup:Bool) async throws -> String {
         let data = try await request(signup ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password","POST",["email":email,"password":password],login:true)
         let login = try JSONDecoder().decode(Login.self,from:data)
@@ -244,6 +268,9 @@ struct CloudDesk: View {
             if cloud.user == nil { login } else {
                 Section("Signed in • " + email) {
                     Button("Sign out") { cloud.run { try await cloud.logout() } }
+                    Button("Revoke other cloud sessions",role:.destructive) {
+                        action = "Revoke other cloud sessions? This phone stays signed in. Other access tokens may work until expiry."
+                    }
                     Button("Lock this session") { lock() }
                     Button("Run diagnostics") {
                         cloud.run {
@@ -260,7 +287,7 @@ struct CloudDesk: View {
             }
         }.disabled(cloud.busy).navigationTitle("Compass Cloud")
         .confirmationDialog(action,isPresented:Binding(get:{!action.isEmpty},set:{if !$0 {action = ""}}),titleVisibility:.visible) {
-            Button("Confirm",role:action.hasPrefix("Delete") || action.hasPrefix("Cancel") ? .destructive : nil) { perform(action) }
+            Button("Confirm",role:action.hasPrefix("Delete") || action.hasPrefix("Cancel") || action.hasPrefix("Revoke") ? .destructive : nil) { perform(action) }
         }.onDisappear { lock() }
         .onChange(of:phase) { _,value in if value == .background { lock() } }
         .onChange(of:cloud.user) { _,value in if value == nil { reset() } }
@@ -290,6 +317,7 @@ struct CloudDesk: View {
             SecureField("Password",text:$password)
             Button("Sign in") { authenticate(false) }
             Button("Create account") { action = "Create a cloud account for \(email)?" }
+            CloudCodeSignIn(cloud:cloud,email:email.trimmingCharacters(in:.whitespacesAndNewlines),password:$password)
             PasswordRecovery(cloud:cloud,email:email.trimmingCharacters(in:.whitespacesAndNewlines))
             NavigationLink("Manage native recovery key") { NativeVaultSettingsScreen() }
         }
@@ -386,6 +414,7 @@ struct CloudDesk: View {
     private func perform(_ label:String) {
         switch label.split(separator:" ").first {
         case "Create": authenticate(true)
+        case "Revoke": cloud.run { try await cloud.revokeOthers() }
         case "Upload": preview = nil; cloud.run { try await cloud.upload(db) }
         case "Automatically": preview = nil; cloud.automatic = true
         case "Delete": preview = nil; verifyDaily = false; cloud.run { try await cloud.remove() }
@@ -444,5 +473,36 @@ private struct PasswordRecovery: View {
         code = ""
         password = ""
         confirmation = ""
+    }
+}
+
+private struct CloudCodeSignIn: View {
+    @ObservedObject var cloud:CloudAccount
+    let email:String
+    @Binding var password:String
+    @Environment(\.scenePhase) private var phase
+    @State private var code = ""
+    @State private var open = false
+
+    var body:some View {
+        DisclosureGroup("Sign in with an email code",isExpanded:$open) {
+            Text("Existing accounts only. Requires numeric email sign-in codes on the Compass Supabase project. Enter your email above.").font(.footnote)
+            Button("Request sign-in code") {
+                password = ""
+                code = ""
+                cloud.run { try await cloud.sendSignInCode(email) }
+            }.disabled(!email.contains("@"))
+            SecureField("Email sign-in code",text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
+            Button("Verify and sign in") {
+                let verification = code
+                code = ""
+                password = ""
+                cloud.run { try await cloud.verifySignInCode(email,verification) }
+            }.disabled(!email.contains("@") || !VaultSyncPolicy.validCode(code))
+        }
+        .onChange(of:email) { _,_ in code = "" }
+        .onChange(of:open) { _,_ in code = "" }
+        .onChange(of:phase) { _,state in if state == .background { code = "" } }
+        .onDisappear { code = "" }
     }
 }

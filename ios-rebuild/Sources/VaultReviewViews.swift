@@ -7,6 +7,9 @@ struct VaultForegroundRetry: ViewModifier {
     @Environment(\.scenePhase) private var phase
     @EnvironmentObject private var backend: CompassBackend
 
+    @AppStorage("compass.sync.onSave") private var onSave = false
+    @State private var debounce:Task<Void,Never>?
+    @State private var previous:Date?
     func body(content: Content) -> some View {
         content
             .task(id: phase) {
@@ -15,6 +18,21 @@ struct VaultForegroundRetry: ViewModifier {
                     do { try await Task.sleep(for: .seconds(30)) } catch { return }
                     guard phase == .active else { return }
                     CompassNativeVaultSync.shared.checkWhenDue(context: context, backend: backend)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { _ in
+                guard onSave, phase == .active else { return }
+                let sync = CompassNativeVaultSync.shared
+                guard !sync.syncing, sync.autoMinutes > 0, sync.review == nil else { return }
+                debounce?.cancel()
+                let wait = max(12,60 + (previous?.timeIntervalSinceNow ?? -60))
+                debounce = Task { @MainActor in
+                    do { try await Task.sleep(for:.seconds(wait)) } catch { return }
+                    guard ReliabilityPolicy.maySend(enabled:onSave,active:phase == .active,interval:sync.autoMinutes,
+                        syncing:sync.syncing,queued:sync.queued,conflict:sync.review != nil,previous:previous,now:.now),
+                          UIApplication.shared.isProtectedDataAvailable else { return }
+                    previous = Date()
+                    sync.start(context:context,backend:backend)
                 }
             }
             .onAppear { update(phase == .active) }
@@ -27,6 +45,7 @@ struct VaultForegroundRetry: ViewModifier {
     }
 
     @MainActor private func update(_ active: Bool) {
+        if !active { debounce?.cancel(); debounce = nil }
         CompassNativeVaultSync.shared.setForeground(active, context: context, backend: backend)
         if active { CompassNativeVaultSync.shared.checkWhenDue(context: context, backend: backend) }
     }
@@ -171,6 +190,7 @@ struct VaultSyncOptions: View {
     @AppStorage("compass.sync.backgroundStatus") private var backgroundStatus = ""
     @AppStorage("routine.refresh.error") private var scheduleError = ""
     @State private var groups = Set<VaultLogGroup>()
+    @AppStorage("compass.sync.onSave") private var onSave = false
     @State private var minutes = 0
     @State private var confirm = false
     @State private var status = ""
@@ -187,6 +207,8 @@ struct VaultSyncOptions: View {
                 }
             }
             Group {
+                Toggle("Also sync after local saves",isOn:$onSave).disabled(sync.autoMinutes == 0)
+                Text("Requires a saved foreground interval. Checks your approved selection after 12 seconds without another save, at most once a minute while unlocked. Automatic changes still stop for conflicts.").font(.caption)
                 Toggle("Allow encrypted background sync", isOn:$background)
                 Text("iOS may sync your saved selection while Compass is closed and the device is unlocked. Timing is up to iOS, at most once every 15 minutes. No background approvals or deletions.").font(.footnote)
                 if background && !scheduleError.isEmpty { Text(scheduleError).font(.caption) }
@@ -219,7 +241,7 @@ struct VaultSyncOptions: View {
         .disabled(sync.syncing || sync.review != nil || !sync.hasRecoveryKey || !backend.isConfigured)
         .onAppear { load() }
         .onChange(of: sync.backgroundEnabled) { _,_ in load() }
-        .onChange(of: sync.autoMinutes) { _,_ in load() }
+        .onChange(of: sync.autoMinutes) { _,value in if value == 0 { onSave = false }; load() }
         .onChange(of: sync.logGroups) { _,_ in load() }
         .onChange(of: sync.includeDrafts) { _,_ in load() }
         .onChange(of: backend.baseURL) { _,_ in load() }

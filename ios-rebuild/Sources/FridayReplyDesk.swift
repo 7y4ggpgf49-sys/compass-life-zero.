@@ -8,6 +8,8 @@ struct FridayReplyDesk: View {
     @Query(filter:#Predicate<DailyRecord> { $0.category == "Reply tracker" }) private var metadata:[DailyRecord]
     @ObservedObject private var scanner = FridayReplyMonitor.shared
     @AppStorage("friday.reply.origin") private var origin = ""
+    @AppStorage("friday.reply.limit") private var limit = 5
+    @AppStorage("friday.reply.interval") private var minutes = 15
     @State private var status = ""
     private var pending:[CompassTask] { tasks.filter { !$0.isComplete && $0.title.hasPrefix("Awaiting reply • ") } }
     var body: some View {
@@ -20,7 +22,16 @@ struct FridayReplyDesk: View {
                 scanner.reset()
                 if enabled { Task { await scanner.check(db.container,api:api) } }
             })).disabled(!api.isConfigured)
-            Text("Checks the five latest inbox headers every 15 minutes while Compass is open and has pending tracked email. Matches are suggestions only.").font(.caption)
+            Picker("Recent Gmail headers",selection:$limit) {
+                ForEach([5,10,20],id:\.self) { Text("\($0)").tag($0) }
+            }
+            Picker("Check while open",selection:$minutes) {
+                ForEach([15,30,60,120],id:\.self) { Text("\($0) min").tag($0) }
+            }
+            Text("Checks only while unlocked with tracked email pending. Server quotas apply. Review matches before closing tasks.").font(.caption)
+            Section("Due for follow-up") {
+                Text("\(pending.filter { $0.dueDate < Date() }.count) overdue · \(pending.count) waiting")
+            }
             Button("Compare latest Gmail messages now") { Task { await scanner.check(db.container,api:api,manual:true) } }.disabled(scanner.busy || !api.isConfigured || metadata.isEmpty)
             Text(scanner.status)
             Text("Matches sender, subject and a newer timestamp on this device. Verify possible replies before closing. No sent details are uploaded.").font(.caption)
@@ -62,8 +73,11 @@ struct FridayReplyDesk: View {
     }
     func check(_ container:ModelContainer,api:CompassBackend,manual:Bool = false) async {
         guard !busy, !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
+        let requested = UserDefaults.standard.integer(forKey:"friday.reply.limit")
+        let count = [5,10,20].contains(requested) ? requested : 5
+        let interval = max(15,UserDefaults.standard.integer(forKey:"friday.reply.interval"))
         let origin = api.baseURL
-        guard manual || (!origin.isEmpty && UserDefaults.standard.string(forKey:"friday.reply.origin") == origin && Date().timeIntervalSince(last) >= 900) else { return }
+        guard manual || (!origin.isEmpty && UserDefaults.standard.string(forKey:"friday.reply.origin") == origin && Date().timeIntervalSince(last) >= 60 * Double(interval)) else { return }
         let token = generation
         busy = true
         defer { busy = false }
@@ -75,7 +89,7 @@ struct FridayReplyDesk: View {
             let pending = try db.fetch(FetchDescriptor<CompassTask>(predicate:#Predicate { !$0.isComplete })).filter { ids.contains("reply:" + $0.id.uuidString) }
             guard !pending.isEmpty else { candidates = []; return }
             last = Date()
-            let inbox:Inbox = try await api.post("/gmail/inbox")
+            let inbox:Inbox = try await api.post("/gmail/inbox",body:["limit":count])
             guard token == generation, origin == api.baseURL, !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
             candidates.removeAll()
             let formatter = DateFormatter()
@@ -91,7 +105,7 @@ struct FridayReplyDesk: View {
                     if FridayAdvisor.matchesReply(sender:mail.from,subject:mail.subject,expected:parts[0],original:parts[1]) { candidates.insert(task.id) }
                 }
             }
-            status = "\(candidates.count) possible replies. No match does not rule out a reply."
+            status = "Checked \(inbox.messages.count) headers at \(Date().formatted(date:.omitted,time:.shortened)). \(candidates.count) possible replies. No match does not rule out a reply."
         } catch { status = error.localizedDescription }
     }
 }

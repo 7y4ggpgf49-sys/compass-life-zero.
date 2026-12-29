@@ -59,6 +59,12 @@ extension VoiceJournal {
             let command = part.lowercased()
             if let recentTask, ["prioritize it", "prioritise it", "prioritize that task"].contains(command) {
                 resolved = "prioritize task " + recentTask
+            } else if let recentTask, command.hasPrefix("rename it to ") {
+                resolved = "rename task " + recentTask + " to " + String(part.dropFirst("rename it to ".count))
+            } else if let recentTask, command.hasPrefix("link it to goal ") {
+                resolved = "link task " + recentTask + " to goal " + String(part.dropFirst("link it to goal ".count))
+            } else if let recentTask, command.hasPrefix("make it depend on ") {
+                resolved = "make task " + recentTask + " depend on " + String(part.dropFirst("make it depend on ".count))
             } else if let recentTask, command.hasPrefix("move it to ") {
                 resolved = "move task " + recentTask + " to " + part.dropFirst("move it to ".count)
             }
@@ -66,7 +72,8 @@ extension VoiceJournal {
             switch action {
             case .event, .reminder, .clarify: return []
             case .task(let name, _), .prioritize(let name), .move(let name, _): recentTask = name
-            case .record, .checkIn, .finish, .finishGoal: recentTask = nil
+            case .rename(_,let name), .linkGoal(let name,_), .prerequisite(let name,_), .setPriority(let name,_): recentTask = name
+            case .record, .checkIn, .finish, .finishGoal, .newHabit, .newGoal, .draft, .journal: recentTask = nil
             }
             actions.append(action)
         }

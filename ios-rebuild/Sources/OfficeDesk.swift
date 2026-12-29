@@ -155,14 +155,14 @@ struct OfficeDesk: View {
         if template == "Copy" { tab = sheets[page] }
         if template == "Budget" {
             tab.cells[0...3] = ["Category","Planned","Actual","Remaining"]
-            for row in 2...20 { tab.cells[(row-1)*8+3] = "=B\(row)-C\(row)" }
-            tab.cells[160...163] = ["Totals","=SUM(B2:B20)","=SUM(C2:C20)","=B21-C21"]
+            for row in 2...20 { tab.cells[(row-1)*OfficeSheet.width+3] = "=B\(row)-C\(row)" }
+            tab.cells[520...523] = ["Totals","=SUM(B2:B20)","=SUM(C2:C20)","=B21-C21"]
         }
         if template == "Project tracker" {
             tab.cells[0...5] = ["Milestone","Owner","Due","Status","Estimated hours","Actual hours"]
-            tab.cells[392] = "Totals"
-            tab.cells[396] = "=SUM(E2:E49)"
-            tab.cells[397] = "=SUM(F2:F49)"
+            tab.cells[1274] = "Totals"
+            tab.cells[1278] = "=SUM(E2:E49)"
+            tab.cells[1279] = "=SUM(F2:F49)"
         }
         var index = 1
         while sheets.contains(where: { $0.name.lowercased() == "\(template) \(index)".lowercased() }) { index += 1 }
@@ -197,7 +197,7 @@ struct OfficeDesk: View {
                 Button("Fill rectangular range…") { rangeEnd = ""; filling = true }
                 Button("Copy format down column") {
                     let style = sheets[page].formats[selected], strong = sheets[page].bold.contains(selected)
-                    for i in stride(from:selected+8,to:OfficeSheet.capacity,by:8) {
+                    for i in stride(from:selected+OfficeSheet.width,to:OfficeSheet.capacity,by:OfficeSheet.width) {
                         sheets[page].formats[i] = style
                         if strong { sheets[page].bold.insert(i) } else { sheets[page].bold.remove(i) }
                     }
@@ -212,9 +212,9 @@ struct OfficeDesk: View {
             Menu("Functions") {
                 ForEach(["SUM","AVERAGE","COUNT","MIN","MAX","PRODUCT","MEDIAN","SUMSQ","STDEV","STDEVP","VAR","VARP"],id:\.self) { name in
                     Button(name + " above") {
-                        let start = OfficeSheet.address(selected % 8), end = OfficeSheet.address(selected-8)
+                        let start = OfficeSheet.address(selected % OfficeSheet.width), end = OfficeSheet.address(selected-OfficeSheet.width)
                         cellBinding(page,selected).wrappedValue = "=\(name)(\(start):\(end))"
-                    }.disabled(selected < 8 || !sheets[page].cells[selected].isEmpty)
+                    }.disabled(selected < OfficeSheet.width || !sheets[page].cells[selected].isEmpty)
                 }
                 Menu("Reference another sheet") {
                     ForEach(sheets.indices,id:\.self) { i in
@@ -226,6 +226,12 @@ struct OfficeDesk: View {
                         }
                     }
                 }.disabled(sheets.count < 2)
+                Menu("Numeric lookup examples") {
+                    ForEach(["=VLOOKUP(10,A1:C20,3,0)","=MATCH(10,A1:A20,0)","=INDEX(A1:C20,2,3)","=SUMPRODUCT(A1:A20,B1:B20)"],id:\.self) { formula in
+                        Button(formula) { cellBinding(page,selected).wrappedValue = formula }
+                            .disabled(!sheets[page].cells[selected].isEmpty)
+                    }
+                }
                 Menu("Conditional examples") {
                     ForEach(["=IF(A1>=10,1,0)","=SUMIF(A1:A5,\">0\",B1:B5)","=COUNTIF(A1:A5,\"<5\")","=AVERAGEIF(A1:A5,\">0\")"],id:\.self) { formula in
                         Button(formula) { cellBinding(page,selected).wrappedValue = formula }
@@ -251,7 +257,7 @@ struct OfficeDesk: View {
             let source = sheets
             try sheets[page].fill(from:selected,through:end,onlyStyle:style,workbook:source)
             status = "Range filled."
-        } catch { status = "Nothing changed. Use a valid range through H1000, empty destinations and valid formula references." }
+        } catch { status = "Nothing changed. Use a valid range through Z2000, empty destinations and valid formula references." }
     }
 
     private var worksheetControls: some View {
@@ -347,7 +353,22 @@ struct OfficeDesk: View {
         }
     }
 
+    @State private var jump = ""
     private var grid: some View {
+        ScrollViewReader { proxy in
+        HStack {
+            TextField("Go to cell • A1–Z2000",text:$jump).textInputAutocapitalization(.characters).autocorrectionDisabled()
+            Button("Go") {
+                guard let index = OfficeSheet.index(jump.uppercased()) else { status = "Enter a cell from A1 through Z2000."; return }
+                selected = index
+                status = ""
+                proxy.scrollTo(index / OfficeSheet.width,anchor:.center)
+                Task { @MainActor in
+                    await Task.yield()
+                    proxy.scrollTo(OfficeSheet.address(index),anchor:.center)
+                }
+            }
+        }
         ScrollView([.vertical, .horizontal]) {
             LazyVStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 2) {
@@ -357,18 +378,20 @@ struct OfficeDesk: View {
                 ForEach(0..<OfficeSheet.rows, id: \.self) { row in
                     HStack(spacing: 2) {
                         Text(String(row + 1)).frame(width: 32)
-                        ForEach(0..<8, id: \.self) { col in
-                            let index = row * 8 + col
+                        ForEach(0..<OfficeSheet.width, id: \.self) { col in
+                            let index = row * OfficeSheet.width + col
                             let value = sheets[page].formatted(index,workbook:sheets)
                             Button { selected = index } label: {
                                 Text(value).bold(sheets[page].bold.contains(index)).lineLimit(1).frame(width: 100, height: 44)
                                     .background(index == selected ? Color.yellow.opacity(0.4) : Color.gray.opacity(0.2))
                             }.buttonStyle(.plain)
                             .accessibilityLabel(OfficeSheet.address(index) + " " + value)
+                            .id(OfficeSheet.address(index))
                         }
-                    }
+                    }.id(row)
                 }
             }
+        }
         }
     }
 

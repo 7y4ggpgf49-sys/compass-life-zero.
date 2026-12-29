@@ -41,9 +41,10 @@ import Foundation
         return "Add \(name) to Compass for \(due.formatted())? " + prompt
     }
 
-    func respond(_ question: String, context: ModelContext, calendar: CompassCalendar, backend: CompassBackend?) async throws -> String? {
+    func respond(_ question: String, context: ModelContext, calendar: CompassCalendar, backend: CompassBackend?, allowIndependent: Bool = false) async throws -> String? {
         let input = SpokenAction.normalized(question)
         let reply = input.lowercased()
+        let canRun = allowIndependent && !waiting
         let previous = pending
         let plan = draftPlan
         let edit = preference
@@ -58,6 +59,14 @@ import Foundation
         }
         let confirmed = ["yes","confirm","yes please","do it","go ahead","yes confirm"].contains(reply)
         let db = ModelContext(context.container)
+        func dispatch(_ commands:[SpokenAction]) throws -> String {
+            guard canRun, FridayAuthority.current.permits(commands) else {
+                return try proposeLocal(commands,in:context.container,listen:true)
+            }
+            try Task.checkCancellation()
+            let execution = try FridayBatch(commands:commands,in:context.container)
+            return try execution.apply(in:context.container,independent:true)
+        }
         if let edit {
             guard reply == "confirm" else { return "Memory change cancelled." }
             try Task.checkCancellation()
@@ -85,16 +94,40 @@ import Foundation
                 let verb = change.existingID == nil ? "Save" : "Replace"
                 return "\(verb) \(change.title) with “\(change.value)” in Memory? This can sync with your vault. Say confirm or cancel."
             }
+            if let project = FridayAuthority.project(input) {
+                guard !project.isEmpty else { return "Try build project Launch with outline then draft then review. Use two to six different short steps." }
+                return try dispatch(project)
+            }
+            if ["scan for problems","check for problems","what is at risk","what's at risk","find schedule conflicts","review task risks"].contains(reply) {
+                let issues = try FridayRiskInspection.check(db)
+                guard !issues.isEmpty else { return "No task conflicts detected from the recorded estimates and dependencies." }
+                return issues.prefix(6).map { $0.reason + ". " + $0.solution }.joined(separator:"\n")
+            }
+            if ["prioritize urgent tasks","prioritise urgent tasks","prioritize tasks due today","escalate urgent tasks"].contains(reply) {
+                let actions = try FridayRiskInspection.priorities(db, today:reply.hasSuffix("today"))
+                guard !actions.isEmpty else { return "No unblocked urgent tasks need higher priority." }
+                return try dispatch(actions)
+            }
+            if ["show my goals","read my goals","list my goals"].contains(reply) {
+                let open = try db.fetch(FetchDescriptor<CompassGoal>(predicate:#Predicate { !$0.isComplete },sortBy:[SortDescriptor(\.updatedAt,order:.reverse)]))
+                return open.isEmpty ? "No open goals." : open.prefix(12).map(\.title).joined(separator:", ")
+            }
             if let titles = FridayPlanning.sequence(input) {
                 guard !titles.isEmpty else { return "Say queue tasks followed by two to twenty distinct short titles separated by then." }
                 let start = Date()
                 let proposal = ActionPlan.chain(titles, start: start)
+                var commands:[SpokenAction] = []
+                for (index, step) in proposal.steps.enumerated() {
+                    commands.append(.task(step.title,step.due))
+                    if index > 0 { commands.append(.prerequisite(step.title,titles[index-1])) }
+                }
+                if canRun && FridayAuthority.current.permits(commands) { return try dispatch(commands) }
                 draftPlan = (proposal,start.addingTimeInterval(300))
                 waiting = true
                 return proposal.preview + " Say confirm or cancel."
             }
             if let commands = VoiceJournal.batch(input) {
-                return try proposeLocal(commands, in: context.container, listen: true)
+                return try dispatch(commands)
             }
             if let local = try LocalBrief.answer(reply,db:db) { return local }
             if let prefix = ["make a plan to ","create a plan to ","break down ","plan a project to "].first(where:reply.hasPrefix) {
@@ -106,8 +139,15 @@ import Foundation
                 waiting = true
                 return proposal.preview + " Say confirm or cancel."
             }
-            guard let parsed = VoiceJournal.parse(input) ?? SpokenAction.parse(question) else { return nil }
-            command = parsed
+            let now = Date()
+            guard let parsed = VoiceJournal.parse(input) ?? SpokenAction.parse(question,now:now) else { return nil }
+            switch parsed {
+            case .task(let title,let due):
+                return try dispatch([.task(title,due == now ? now.addingTimeInterval(3600) : due)])
+            case .rename, .setPriority, .newGoal, .linkGoal, .prerequisite, .newHabit, .draft, .journal, .move, .prioritize:
+                return try dispatch([parsed])
+            default: command = parsed
+            }
         }
         func review(_ description: String, id: UUID? = nil) -> String {
             pending = Pending(action:command,taskID:id,expires:Date().addingTimeInterval(90))
@@ -116,6 +156,8 @@ import Foundation
         }
         try Task.checkCancellation()
         switch command {
+        case .rename, .setPriority, .newGoal, .linkGoal, .prerequisite, .newHabit, .draft, .journal, .prioritize, .move:
+            return "Ask again to prepare an updated local action."
         case .checkIn(let name):
             let habits = try db.fetch(FetchDescriptor<DailyHabit>()).filter { $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame }
             guard habits.count == 1, let habit = habits.first else { return "Use the exact name of one habit in Progress." }
@@ -135,17 +177,6 @@ import Foundation
             goal.updatedAt = .now
             try db.save()
             return "Completed your goal \(goal.title)."
-        case .prioritize(let name):
-            let tasks = try db.fetch(FetchDescriptor<CompassTask>()).filter { !$0.isComplete && $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame }
-            guard tasks.count == 1, let task = tasks.first else { return "Use the exact name of one open task." }
-            guard confirmed else { return review("Make \(task.title) high priority?",id:task.id) }
-            guard previous?.taskID == task.id else { return "That task changed. Ask again." }
-            let existing = try db.fetch(FetchDescriptor<TaskPlan>()).first { $0.taskID == task.id }
-            let settings = existing ?? TaskPlan(taskID:task.id)
-            if existing == nil { db.insert(settings) }
-            settings.priority = 2
-            try db.save()
-            return "Set \(task.title) to high priority."
         case .record(let label,let amount,let note):
             let money = label == "Income" || label == "Expense"
             let value = money ? (Decimal(amount)/100).formatted(.currency(code:"USD")) : String(amount)
@@ -153,16 +184,6 @@ import Foundation
             db.insert(DailyRecord(label,note,amount))
             try db.save()
             return "Logged " + value + " in " + label + "."
-        case .move(let title,let when):
-            let open = try db.fetch(FetchDescriptor<CompassTask>(predicate:#Predicate { !$0.isComplete }))
-            let matches = open.filter { $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame }
-            guard matches.count == 1, let task = matches.first else { return "Choose one matching task in Planner." }
-            guard confirmed else { return review("Move " + task.title + " to " + when.formatted() + "?",id:task.id) }
-            guard when > Date(), previous?.taskID == task.id else { return "The task or time changed. Ask again." }
-            task.dueDate = when
-            task.updatedAt = .now
-            try db.save()
-            return "Moved " + task.title + " to " + when.formatted() + "."
         case .clarify(let prompt): return prompt
         case .task(let name,let when):
             let open = try db.fetch(FetchDescriptor<CompassTask>(predicate:#Predicate { !$0.isComplete }))

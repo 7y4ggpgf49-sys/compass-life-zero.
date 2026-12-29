@@ -1,0 +1,138 @@
+import SwiftUI
+import SwiftData
+import Charts
+
+// Keep the timeline local so clock ticks never refetch or rebuild the dashboard.
+struct FridayWave:View {
+    var live = false
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("compass.motion") private var motion = true
+    var body: some View {
+        let running = motion && !reduce && phase == .active
+        TimelineView(.animation(minimumInterval:1.0 / 24,paused:!running)) { time in
+            Canvas { context,size in
+                let t = running ? time.date.timeIntervalSinceReferenceDate * (live ? 7 : 3) : 0.7
+                let w = size.width / 13
+                for i in 0..<13 {
+                    let x = Double(i)
+                    let envelope = sin((x+1) * .pi / 14)
+                    let h = size.height * (0.12 + envelope * (0.49 + 0.36 * sin(t - x * 0.83)))
+                    let rect = CGRect(x:w*x,y:(size.height-h)/2,width:w*0.65,height:h)
+                    context.fill(Path(roundedRect:rect,cornerRadius:w),with:.color(Atlas.gold.opacity(0.5+0.5*envelope)))
+                }
+            }
+        }.accessibilityHidden(true).allowsHitTesting(false)
+    }
+}
+
+struct CompassSweep:View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("compass.motion") private var motion = true
+    var body: some View {
+        if motion && !reduce && phase == .active {
+            TimelineView(.animation(minimumInterval:1.0/24)) { clock in
+                let angle = clock.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy:6) * 60
+                ZStack {
+                    Circle().trim(from:0,to:0.31)
+                        .stroke(AngularGradient(colors:[.clear,Atlas.gold],center:.center,startAngle:.zero,endAngle:.degrees(112)),lineWidth:2)
+                    Circle().fill(.white).frame(width:5,height:5).offset(x:54)
+                        .shadow(color:Atlas.gold,radius:4).rotationEffect(.degrees(111.6))
+                }.rotationEffect(.degrees(angle))
+            }.allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
+struct WorkloadDesk:View {
+    @Query(sort:\CompassTask.dueDate) private var tasks:[CompassTask]
+    @Environment(\.calendar) private var calendar
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @AppStorage("compass.motion") private var motion = true
+    @AppStorage("workload.days") private var length = 7
+    @AppStorage("workload.filter") private var mode = 0
+    @State private var selection:Int?
+    @State private var appeared = false
+    @State private var now = Date()
+    @Environment(\.scenePhase) private var phase
+    private struct Bucket:Identifiable {
+        let id:Int
+        let day:Date
+        let items:[CompassTask]
+    }
+    private var series:[Bucket] {
+        let start = calendar.startOfDay(for:now)
+        let filtered = tasks.filter { mode == 0 ? !$0.isComplete : (mode == 1 ? $0.isComplete : true) }
+        let groups = Dictionary(grouping:filtered) { calendar.startOfDay(for:$0.dueDate) }
+        return (0..<length).compactMap { i in
+            guard let date = calendar.date(byAdding:.day,value:i-length/2,to:start) else { return nil }
+            return Bucket(id:i,day:date,items:groups[date] ?? [])
+        }
+    }
+    var body:some View {
+        let data = series
+        let selected = data.first { $0.id == (selection ?? length/2) }
+        let overdue = tasks.filter { !$0.isComplete && $0.dueDate < now }
+        List {
+            Section("Tasks by due date") {
+                Picker("Date window",selection:$length) {
+                    ForEach([7,15,31],id:\.self) { Text("\($0) days").tag($0) }
+                }.pickerStyle(.segmented).onChange(of:length) { _,_ in selection = nil }
+                Picker("Show",selection:$mode) {
+                    Text("Open").tag(0)
+                    Text("Done").tag(1)
+                    Text("All").tag(2)
+                }.pickerStyle(.segmented)
+                Chart(data) { day in
+                    BarMark(x:.value("Day",day.id),y:.value("Tasks",appeared ? day.items.count : 0))
+                        .foregroundStyle(day.id == selected?.id ? Color.white : Atlas.gold)
+                        .cornerRadius(4)
+                        .accessibilityLabel(day.day.formatted(date:.abbreviated,time:.omitted))
+                        .accessibilityValue("\(day.items.count) tasks")
+                }
+                .chartXAxis {
+                    AxisMarks(values:[0,length/2,length-1]) { tick in
+                        AxisValueLabel {
+                            if let id = tick.as(Int.self),let point = data.first(where:{$0.id == id}) {
+                                Text(point.day,format:.dateTime.month().day())
+                            }
+                        }
+                    }
+                }
+                .chartXSelection(value:$selection)
+                .frame(height:180)
+                .animation(motion && !reduce ? .easeOut(duration:0.6) : nil,value:appeared)
+                .animation(motion && !reduce ? .easeInOut(duration:0.3) : nil,value:mode)
+                .onAppear { appeared = true }
+                Picker("Inspect day",selection:Binding(get:{selection ?? length/2},set:{selection = $0})) {
+                    ForEach(data) { point in Text(point.day,format:.dateTime.weekday().month().day()).tag(point.id) }
+                }
+                if let peak = data.max(by:{$0.items.count < $1.items.count}), !peak.items.isEmpty {
+                    LabeledContent("Busiest date",value:"\(peak.day.formatted(.dateTime.month().day())) · \(peak.items.count)")
+                }
+            }
+            if let selected {
+                Section("\(selected.items.count) due on \(selected.day.formatted(date:.abbreviated,time:.omitted))") {
+                    ForEach(selected.items) { task in
+                        Label(task.title,systemImage:task.isComplete ? "checkmark.circle.fill" : "circle")
+                    }
+                }
+            }
+            Section("\(overdue.count) overdue across all dates") {
+                ForEach(overdue.prefix(10)) { task in
+                    LabeledContent(task.title,value:task.dueDate.formatted(date:.abbreviated,time:.shortened))
+                }
+                NavigationLink("Manage tasks") { TasksScreen() }
+                NavigationLink("Money and wellness charts") { TrendsDashboard() }
+            }
+        }
+        .navigationTitle("Workload")
+        .task(id:phase) {
+            while phase == .active && !Task.isCancelled {
+                now = .now
+                do { try await Task.sleep(for:.seconds(60)) } catch { return }
+            }
+        }
+    }
+}

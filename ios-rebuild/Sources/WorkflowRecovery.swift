@@ -4,13 +4,33 @@ import SwiftData
 @MainActor final class WorkflowRecovery:ObservableObject {
     static let shared = WorkflowRecovery()
     private let key = "workflow.failures.v1"
+    private let file = DeviceEnvelope.file("workflow-retry.v2")
+    @Published private(set) var notice = ""
+    private var readable = false
     @Published private(set) var delays:[String:RetryPlan] = [:]
     private init() {
-        if let data = UserDefaults.standard.data(forKey:key),
-           let saved = try? JSONDecoder().decode([String:RetryPlan].self,from:data) { delays = saved }
+        load()
+    }
+    func load() {
+        do {
+            if let archive = try DeviceEnvelope.load([String:RetryPlan].self,from:file) {
+                delays = archive
+            } else if let data = UserDefaults.standard.data(forKey:key) {
+                delays = try JSONDecoder().decode([String:RetryPlan].self,from:data)
+                try DeviceEnvelope.save(delays,to:file)
+            }
+            UserDefaults.standard.removeObject(forKey:key)
+            readable = true
+            notice = ""
+        } catch {
+            readable = false
+            notice = "Retry state could not be read. Unlock the device and reload. Saved files were preserved."
+        }
     }
     private func save() {
-        if let data = try? JSONEncoder().encode(delays) { UserDefaults.standard.set(data,forKey:key) }
+        guard readable else { return }
+        do { try DeviceEnvelope.save(delays,to:file); notice = "" }
+        catch { notice = "Retry changes are in memory only. Check free storage." }
     }
     func reset(_ id:String) { delays.removeValue(forKey:id); save() }
     func eligible(_ id:String,_ now:Date) -> Bool { delays[id]?.ready(now) ?? true }
@@ -29,11 +49,15 @@ import SwiftData
         catch { failed(id,.now) }
     }
     func process(_ db:ModelContext,watch:CompassWatchBridge) {
+        if !readable { load() }
         let container = db.container
         #if !PERSONAL_BUILD
         run("Watch") { try watch.processApproved(db) }
         #endif
         run("Routines") { try CompassRoutine.process(container) }
+        if FridayPulse.background && delays["Friday check"] != nil {
+            run("Friday check") { try FridayPulse.process(container) }
+        }
         run("Review") { try ReviewJournal.prepare(container) }
         run("Specialists") { try ScheduledMissions.process(container) }
     }
@@ -46,7 +70,12 @@ struct WorkflowRecoveryDesk:View {
     @Query private var routines:[CompassRoutine]
     var body:some View {
         List {
+            NavigationLink("Check storage integrity") { StorageAudit() }
             Section("Automatic recovery") {
+                if !engine.notice.isEmpty {
+                    Text(engine.notice)
+                    Button("Reload encrypted retries") { engine.load() }
+                }
                 Text("When a local workflow fails, Compass retries it after 1, 2, 4 and up to 60 minutes while active. Other jobs continue. Remote requests and confirmation steps still require your approval.")
                 if engine.delays.isEmpty { Label("No retries waiting",systemImage:"checkmark.circle") }
                 ForEach(engine.delays.keys.sorted(),id:\.self) { id in

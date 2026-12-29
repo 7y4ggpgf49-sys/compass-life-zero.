@@ -216,7 +216,7 @@ async function route(path,b){switch(path){
  case "/gmail/check":if(!world.gmail)throw err("Gmail authorization not configured",503);await use("gmail-read",30);return gmail.check();
  case "/research/scholarly":if(!flag("ENABLE_PUBLIC_RESEARCH"))throw err("Public research disabled",503);await use("public-search",20);return scholarlySearch(b.question);
  case "/chat":return chat(b);case "/research":if(world.publicResearch||world.webSearch){await use("public-search",20);return publicSearch(b.question)}return chat(b,true);case "/voice":return rtc(b);
- case "/gmail/inbox":if(!world.gmail)throw err("Gmail disabled",503);await use("gmail-read",30);return {messages:await gmail.inbox()};
+ case "/gmail/inbox":if(!world.gmail)throw err("Gmail disabled",503);await use("gmail-read",30);return {messages:await gmail.inbox(b?.limit)};
  case "/gmail/read":if(!world.gmail)throw err("Gmail disabled",503);await use("gmail-read",30);return gmail.read(b);
  case "/gmail/send":{
  if(!world.gmailSend)throw err("Gmail send disabled",503);if(b.confirm!=="SEND EXACT EMAIL"||typeof b.requestId!=="string"||!/^[a-f0-9-]{36}$/i.test(b.requestId))throw err("Explicit send confirmation required");

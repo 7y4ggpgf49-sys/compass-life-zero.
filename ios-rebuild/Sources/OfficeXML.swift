@@ -9,6 +9,16 @@ struct OfficeRun: Equatable, Sendable {
     var halfPoints: Int?
     var color: String?
     var font: String?
+    var highlight = ""
+    var baseline = ""
+    var link = ""
+    static let highlights = ["yellow","green","cyan","magenta","lightGray","darkYellow"]
+    static func validLink(_ value:String) -> Bool {
+        guard value.utf8.count <= 1500, !value.contains(where: \.isWhitespace),
+              let url = URL(string:value),url.scheme?.lowercased() == "https",
+              let host = url.host, !host.isEmpty, url.user == nil, url.password == nil else { return false }
+        return true
+    }
 
     static func validColor(_ hex: String) -> Bool {
         hex.utf8.count == 6 && hex.utf8.allSatisfy { (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }
@@ -32,7 +42,15 @@ struct OfficeRun: Equatable, Sendable {
             guard (2...1638).contains(halfPoints) else { throw OfficeIssue.incompatible }
             attributes += "<w:sz w:val=\"\(halfPoints)\"/>"
         }
+        if !highlight.isEmpty {
+            guard Self.highlights.contains(highlight) else { throw OfficeIssue.incompatible }
+            attributes += "<w:highlight w:val=\"\(highlight)\"/>"
+        }
         if underline { attributes += "<w:u w:val=\"single\"/>" }
+        if !baseline.isEmpty {
+            guard ["superscript","subscript"].contains(baseline) else { throw OfficeIssue.incompatible }
+            attributes += "<w:vertAlign w:val=\"\(baseline)\"/>"
+        }
         let wrap = "</w:t><w:br/><w:t xml:space=\"preserve\">"
         let escaped = OfficeXML.escape(text).replacingOccurrences(of: "\n", with: wrap)
             .replacingOccurrences(of: "\t", with: "</w:t><w:tab/><w:t xml:space=\"preserve\">")
@@ -167,6 +185,7 @@ private final class RunningPartReader: NSObject, XMLParserDelegate {
 }
 
 private final class WordMedia: NSObject, XMLParserDelegate {
+    private(set) var links = [String:String]()
     private var paths = [String:String]()
     private var package = Data()
     private var total = 0
@@ -182,6 +201,14 @@ private final class WordMedia: NSObject, XMLParserDelegate {
         guard parser.parse(), parser.parserError == nil else { throw OfficeIssue.incompatible }
     }
     func parser(_ parser:XMLParser,didStartElement name:String,namespaceURI:String?,qualifiedName:String?,attributes:[String:String]) {
+        if name.split(separator:":").last == "Relationship",
+           attributes["Type"]?.hasSuffix("/hyperlink") == true,
+           attributes["TargetMode"] == "External", let id = attributes["Id"],
+           let target = attributes["Target"], OfficeRun.validLink(target) {
+            guard links[id] == nil else { parser.abortParsing(); return }
+            links[id] = target
+            return
+        }
         guard name.split(separator:":").last == "Relationship",
               let kind = attributes["Type"]?.split(separator:"/").last, ["header","footer","image"].contains(String(kind)),
               (attributes["TargetMode"] ?? "Internal") == "Internal",
@@ -269,13 +296,13 @@ struct OfficeParagraph: Equatable, Sendable {
         guard !template.isEmpty, csv.count <= 300_000,
               template.map(\.text).joined(separator:"\n").utf8.count <= 300_000 else { throw OfficeIssue.tooLarge }
         let sheet = try OfficeSheet.csv(csv)
-        guard sheet.cells.dropFirst(400).allSatisfy(\.isEmpty) else { throw OfficeIssue.tooLarge }
-        let fields = sheet.cells.prefix(8).map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }
+        guard sheet.cells.dropFirst(OfficeSheet.width * 100).allSatisfy(\.isEmpty) else { throw OfficeIssue.tooLarge }
+        let fields = sheet.cells.prefix(OfficeSheet.width).map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }
         let names = fields.filter { !$0.isEmpty }
         guard !names.isEmpty, Set(names).count == names.count else { throw OfficeIssue.incompatible }
         var result = [Self](), letters = 0, size = 0
-        for row in 1..<50 {
-            let values = Array(sheet.cells[(row*8)..<(row*8+8)])
+        for row in 1..<100 {
+            let values = Array(sheet.cells[(row*OfficeSheet.width)..<((row+1)*OfficeSheet.width)])
             if values.allSatisfy(\.isEmpty) { continue }
             var body = template
             var substitutions = 0
@@ -382,7 +409,7 @@ struct OfficeParagraph: Equatable, Sendable {
         }
     }
 
-    func xml(width:Int, imageID:Int) throws -> String {
+    func xml(width:Int, imageID:Int, block:Int = 0) throws -> String {
         if let table { return try tableXML(table,width:width) }
         guard ["left","right","center","both"].contains(alignment), !runs.isEmpty || image != nil,
               (0...9).contains(heading) else { throw OfficeIssue.incompatible }
@@ -412,7 +439,11 @@ struct OfficeParagraph: Equatable, Sendable {
         }
         properties += "<w:jc w:val=\"\(alignment)\"/>"
         if heading > 0 { properties += "<w:outlineLvl w:val=\"\(heading-1)\"/>" }
-        let content = try runs.map { try $0.xml() }.joined()
+        let content = try runs.enumerated().map { number, run -> String in
+            let piece = try run.xml()
+            if run.link.isEmpty { return piece }
+            return "<w:hyperlink r:id=\"link\(block)_\(number)\">\(piece)</w:hyperlink>"
+        }.joined()
         let drawing = image?.drawing(imageID) ?? ""
         return "<w:p><w:pPr>\(properties)</w:pPr>\(drawing)\(content)</w:p>"
     }
@@ -478,7 +509,12 @@ enum OfficeXML {
                     media.append(("word/" + path,image.bytes))
                     links += "<Relationship Id=\"rId\(id)\" Type=\"\(rel)/image\" Target=\"\(path)\"/>"
                 }
-                paragraphs += try expected[index].xml(width:layout.bodyWidth,imageID:media.count)
+                for (number,run) in expected[index].runs.enumerated() where !run.link.isEmpty {
+                    guard OfficeRun.validLink(run.link), links.utf8.count < 1_990_000 else { throw OfficeIssue.incompatible }
+                    let target = escape(run.link).replacingOccurrences(of:"\"",with:"&quot;")
+                    links += "<Relationship Id=\"link\(index)_\(number)\" Type=\"\(rel)/hyperlink\" Target=\"\(target)\" TargetMode=\"External\"/>"
+                }
+                paragraphs += try expected[index].xml(width:layout.bodyWidth,imageID:media.count,block:index)
                 guard paragraphs.utf8.count < 2_000_000 else { throw OfficeIssue.tooLarge }
             }
             for kind in layout.runningParts {
@@ -514,7 +550,7 @@ enum OfficeXML {
                 var xml = "<worksheet xmlns=\"\(ns)\"><sheetData>"
                 for row in 0..<OfficeSheet.rows {
                     xml += "<row r=\"\(row+1)\">"
-                    for i in row*8..<(row*8+8) where !sheet.cells[i].isEmpty || sheet.style(i) != 0 {
+                    for i in row*OfficeSheet.width..<((row+1)*OfficeSheet.width) where !sheet.cells[i].isEmpty || sheet.style(i) != 0 {
                         let raw = sheet.cells[i]
                         xml += "<c r=\"\(OfficeSheet.address(i))\" s=\"\(sheet.style(i))\""
                         if !sheet.literal.contains(i), raw.hasPrefix("=") {
@@ -571,6 +607,7 @@ final class OfficeReader: NSObject, XMLParserDelegate {
     private(set) var document: [OfficeParagraph] = []
     private(set) var layout = WordLayout()
     private var media = WordMedia()
+    private var activeLink = ""
     private var drawing = false, imageWidth = 0, imageHeight = 0, alt = ""
     private var inTable = false, headerRow = false, banded = false, keepRows = false
     private var runningIDs = [String:String]()
@@ -639,7 +676,10 @@ final class OfficeReader: NSObject, XMLParserDelegate {
             case "p":
                 paragraphs += 1
                 guard paragraphs <= 5000 else { parser.abortParsing(); return }
-                paragraph = OfficeParagraph()
+                paragraph = OfficeParagraph(); activeLink = ""
+            case "hyperlink": activeLink = media.links[attributes["r:id"] ?? attributes["id"] ?? ""] ?? ""
+            case "highlight": if OfficeRun.highlights.contains(value) { run.highlight = value }
+            case "vertAlign": if ["superscript","subscript"].contains(value) { run.baseline = value }
             case "headerReference","footerReference":
                 if (attributes["w:type"] ?? attributes["type"]) == "default",
                    let id = attributes["r:id"] ?? attributes["id"] {
@@ -703,7 +743,7 @@ final class OfficeReader: NSObject, XMLParserDelegate {
             case "r":
                 runCount += 1
                 guard runCount <= 15000 else { parser.abortParsing(); return }
-                run = OfficeRun(); hasRun = true
+                run = OfficeRun(link:activeLink); hasRun = true
             case "b": run.bold = enabled
             case "i": run.italic = enabled
             case "u": run.underline = enabled
@@ -750,6 +790,7 @@ final class OfficeReader: NSObject, XMLParserDelegate {
         part = ""
         if word {
             switch name {
+            case "hyperlink": activeLink = ""
             case "drawing":
                 guard paragraph.image != nil else { parser.abortParsing(); return }
                 drawing = false; hasRun = false
@@ -907,5 +948,67 @@ private final class WorkbookStyles: NSObject, XMLParserDelegate {
     func parser(_ parser: XMLParser, didEndElement name:String, namespaceURI:String?, qualifiedName:String?) {
         if name == "font" { inFont = false }
         if name == "cellXfs" { inStyles = false }
+    }
+}
+
+/// Formatting preferences only. Values and document text stay in the open editor.
+struct WordRecipe: Codable, Equatable {
+    var headings = true
+    var emphasize = true
+    var banding = true
+    var dateFields = true
+    var contents = false
+    var numbers = true
+    var keepTogether = true
+
+    func apply(_ original:[OfficeParagraph],layout:WordLayout,date:String) throws -> ([OfficeParagraph],WordLayout) {
+        var blocks = original, paper = layout
+        if dateFields {
+            blocks = try OfficeParagraph.merge(blocks,field:"today",value:date).0
+            paper.header = paper.header.replacingOccurrences(of:"{{today}}",with:date)
+            paper.footer = paper.footer.replacingOccurrences(of:"{{today}}",with:date)
+        }
+        if numbers { paper.pageNumbers = true }
+        var outline = [OfficeParagraph]()
+        for index in blocks.indices {
+            var block = blocks[index]
+            if block.table != nil {
+                if banding {
+                    block.banded = true
+                    if !block.down.contains(where:{ $0 < 16 }) { block.headerRow = true }
+                }
+                if keepTogether { block.keepRows = true }
+            } else {
+                if headings, let first = block.runs.first {
+                    let level = first.text.prefix(while: { $0 == "#" }).count
+                    if (1...6).contains(level), first.text.dropFirst(level).hasPrefix(" "), first.text.count > level+1 {
+                        block.runs[0].text.removeFirst(level+1)
+                        block.heading = level
+                    }
+                }
+                if block.heading > 0 {
+                    if keepTogether { block.keepNext = true }
+                    if emphasize {
+                        block.after = 160
+                        for i in block.runs.indices {
+                            block.runs[i].halfPoints = max(24,40-4*block.heading)
+                            block.runs[i].bold = true
+                            block.runs[i].color = "183650"
+                        }
+                    }
+                    if contents && !block.text.isEmpty {
+                        outline.append(OfficeParagraph(runs:[OfficeRun(text:block.text)],indent:min(2880,240*(block.heading-1))))
+                    }
+                }
+            }
+            blocks[index] = block
+        }
+        if !outline.isEmpty {
+            guard blocks.count + outline.count + 1 <= 5000 else { throw OfficeIssue.tooLarge }
+            outline.insert(OfficeParagraph(runs:[OfficeRun(text:"Contents",bold:true,halfPoints:32)],keepNext:true),at:0)
+            blocks.insert(contentsOf:outline,at:0)
+        }
+        guard blocks.map(\.text).joined(separator:"\n").utf8.count <= 300_000 else { throw OfficeIssue.tooLarge }
+        return (blocks,paper)
     }
 }

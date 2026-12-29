@@ -75,17 +75,18 @@ struct FridayAccess:ViewModifier {
         }
     }
     func body(content:Content) -> some View {
-        content.safeAreaInset(edge:.bottom,spacing:0) {
+        content.safeAreaInset(edge:.top,spacing:0) {
             if enabled && tab != 2 {
                 HStack {
                     Button { show = true } label: {
-                        Label("Ask Friday",systemImage:"waveform").font(.headline)
+                        HStack { FridayWave().frame(width:54,height:30); Text("Ask Friday").font(.headline) }
                             .frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
                     }
                     Button { code = true } label: {
                         Image(systemName:"chevron.left.forwardslash.chevron.right").frame(width:48,height:44)
                     }.accessibilityLabel("Edit Friday phrases and Compass code")
-                }.buttonStyle(.plain).foregroundStyle(Atlas.gold).padding(.horizontal,20).background(.ultraThinMaterial)
+                }.buttonStyle(.plain).foregroundStyle(Atlas.gold).padding(.horizontal,20).background(.black)
+                .overlay(alignment:.bottom) { Rectangle().fill(Atlas.gold.opacity(0.32)).frame(height:1) }
             }
         }
         .sheet(isPresented:$show) {
@@ -95,7 +96,7 @@ struct FridayAccess:ViewModifier {
                     Spacer()
                     Button("Done") { show = false }
                 }.padding(.horizontal).frame(minHeight:44)
-                AssistantScreen(startContext:location)
+                AssistantScreen(startContext:location,leaveOverlay:{show = false})
             }.tint(Atlas.gold)
             .sheet(isPresented:$nestedCode) { editor }
         }

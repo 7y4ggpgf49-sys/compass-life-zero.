@@ -48,8 +48,8 @@ struct TrendsDashboard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var phase
     @AppStorage("saved.TrendsDashboard.length") private var length = 7
-    @State private var money = TrendMetric.spending
-    @State private var wellness = TrendMetric.training
+    @AppStorage("trends.money") private var money = TrendMetric.spending
+    @AppStorage("trends.wellness") private var wellness = TrendMetric.training
     @State private var selected: Date?
     @State private var now = Date()
 

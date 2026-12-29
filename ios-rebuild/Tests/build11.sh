@@ -13,3 +13,4 @@ check_suite Sources/LifeProjectPlan.swift Sources/LifeWorkflows.swift Tests/Life
 if [[ "$(uname -s)" == Darwin ]]; then
   check_suite Sources/DeviceEnvelope.swift Tests/EnvelopeTest.swift
 fi
+check_suite Sources/SpokenAction.swift Sources/VoiceJournal.swift Sources/LedgerCSV.swift Sources/BudgetMonth.swift Sources/TaskDependencies.swift Sources/FridayAuthority.swift Tests/FridayAuthorityTest.swift

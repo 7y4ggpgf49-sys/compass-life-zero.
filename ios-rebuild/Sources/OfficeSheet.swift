@@ -10,18 +10,19 @@ struct OfficeSheet {
             !value.hasPrefix("'") && !value.hasSuffix("'")
     }
 
-    static let columns = Array("ABCDEFGH").map(String.init)
-    static let rows = 1000
+    static let columns = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ").map(String.init)
+    static let rows = 2000
+    static let width = columns.count
     static let capacity = rows * columns.count
     var cells = Array(repeating: "", count: OfficeSheet.capacity)
     // Imported text must not become an active formula or lose leading zeroes.
     var literal = Set<Int>()
-    static func address(_ index: Int) -> String { columns[index % 8] + String(index / 8 + 1) }
+    static func address(_ index: Int) -> String { columns[index % OfficeSheet.width] + String(index / OfficeSheet.width + 1) }
     static func index(_ value: String) -> Int? {
         guard let col = columns.firstIndex(of: String(value.prefix(1))),
               let row = Int(value.dropFirst()), (1...rows).contains(row),
-              address((row-1)*8+col) == value else { return nil }
-        return (row-1)*8+col
+              address((row-1)*OfficeSheet.width+col) == value else { return nil }
+        return (row-1)*OfficeSheet.width+col
     }
 
     static func reference(_ token:String) -> Int? {
@@ -33,13 +34,13 @@ struct OfficeSheet {
 
     mutating func fill(from start:Int, through end:Int, onlyStyle:Bool,workbook:[OfficeSheet] = []) throws {
         guard cells.indices.contains(start),cells.indices.contains(end),
-              start/8 <= end/8,start%8 <= end%8 else { throw OfficeIssue.formula }
+              start/OfficeSheet.width <= end/OfficeSheet.width,start%OfficeSheet.width <= end%OfficeSheet.width else { throw OfficeIssue.formula }
         let formula = cells[start].hasPrefix("=") && !literal.contains(start)
         if formula && !onlyStyle { guard !cells[start].contains("!") else { throw OfficeIssue.formula }; _ = try evaluate(start,workbook:workbook) }
         var copy = self
-        for row in start/8...end/8 {
-            for col in start%8...end%8 {
-                let i = row*8 + col
+        for row in start/OfficeSheet.width...end/OfficeSheet.width {
+            for col in start%OfficeSheet.width...end%OfficeSheet.width {
+                let i = row*OfficeSheet.width + col
                 if i == start { continue }
                 copy.formats[i] = formats[start]
                 if bold.contains(start) { copy.bold.insert(i) } else { copy.bold.remove(i) }
@@ -53,9 +54,9 @@ struct OfficeSheet {
                     if let source = Self.reference(word) {
                         let xFixed = word.hasPrefix("$")
                         let yFixed = word.dropFirst(xFixed ? 2 : 1).hasPrefix("$")
-                        let x = source%8 + (xFixed ? 0 : col-start%8)
-                        let y = source/8 + (yFixed ? 0 : row-start/8)
-                        guard x < 8, y < Self.rows else { throw OfficeIssue.formula }
+                        let x = source%OfficeSheet.width + (xFixed ? 0 : col-start%OfficeSheet.width)
+                        let y = source/OfficeSheet.width + (yFixed ? 0 : row-start/OfficeSheet.width)
+                        guard x < OfficeSheet.width, y < Self.rows else { throw OfficeIssue.formula }
                         result += (xFixed ? "$" : "") + Self.columns[x] + (yFixed ? "$" : "") + String(y+1)
                     } else { result += word }
                     word = ""
@@ -103,7 +104,7 @@ struct OfficeSheet {
     private final class Calculation {
         let book:[OfficeSheet]
         var cache = [Int:Double]()
-        var budget = 20000
+        var budget = 150000
         init(sheet:OfficeSheet,workbook:[OfficeSheet]) {
             book = [sheet] + workbook.filter { $0.name.uppercased() != sheet.name.uppercased() }
         }
@@ -232,7 +233,7 @@ struct OfficeSheet {
             }
             let sourceTab = try qualifier() ?? tab
             guard let start = OfficeSheet.reference(token()), take(":"),
-                  let end = OfficeSheet.reference(token()), start/8 <= end/8, start%8 <= end%8, take(",") else { throw OfficeIssue.formula }
+                  let end = OfficeSheet.reference(token()), start/OfficeSheet.width <= end/OfficeSheet.width, start%OfficeSheet.width <= end%OfficeSheet.width, take(",") else { throw OfficeIssue.formula }
             let op: String, threshold: Double
             if take("\"") {
                 op = comparison()
@@ -247,14 +248,14 @@ struct OfficeSheet {
             if name != "COUNTIF", take(",") {
                 sumTab = try qualifier() ?? tab
                 guard let a = OfficeSheet.reference(token()),take(":"),let b = OfficeSheet.reference(token()),
-                      b/8-a/8 == end/8-start/8,b%8-a%8 == end%8-start%8 else { throw OfficeIssue.formula }
+                      b/OfficeSheet.width-a/OfficeSheet.width == end/OfficeSheet.width-start/OfficeSheet.width,b%OfficeSheet.width-a%OfficeSheet.width == end%OfficeSheet.width-start%OfficeSheet.width else { throw OfficeIssue.formula }
                 offset = a - start
             }
             guard take(")") else { throw OfficeIssue.formula }
             var sum = 0.0, count = 0.0
-            for row in start/8...end/8 {
-                for col in start%8...end%8 {
-                    let i = row*8+col, j = i+offset
+            for row in start/OfficeSheet.width...end/OfficeSheet.width {
+                for col in start%OfficeSheet.width...end%OfficeSheet.width {
+                    let i = row*OfficeSheet.width+col, j = i+offset
                     let raw = calc.book[sourceTab].cells[i]
                     guard !calc.book[sourceTab].literal.contains(i), !raw.isEmpty,
                           Double(raw) != nil || raw.hasPrefix("="),
@@ -272,7 +273,76 @@ struct OfficeSheet {
             return name == "SUMIF" ? sum : sum/count
         }
 
+        private struct Grid {
+            let tab, first, rows, cols: Int
+            func position(_ row:Int,_ col:Int) -> Int { first + row * OfficeSheet.width + col }
+        }
+        private mutating func grid() throws -> Grid {
+            let sheet = try qualifier() ?? tab
+            guard let a = OfficeSheet.reference(token()),take(":"),let b = OfficeSheet.reference(token()) else { throw OfficeIssue.formula }
+            let w = OfficeSheet.width
+            guard b/w >= a/w, b%w >= a%w else { throw OfficeIssue.formula }
+            return Grid(tab:sheet,first:a,rows:b/w-a/w+1,cols:b%w-a%w+1)
+        }
+        private mutating func ordinal(_ maxValue:Int,_ depth:Int) throws -> Int {
+            let value = try expression(depth)
+            guard value >= 1, value <= Double(maxValue), value == floor(value) else { throw OfficeIssue.formula }
+            return Int(value)-1
+        }
+        private mutating func lookup(_ name:String,_ depth:Int) throws -> Double {
+            if name == "INDEX" {
+                let range = try grid()
+                guard take(",") else { throw OfficeIssue.formula }
+                let row = try ordinal(range.rows,depth)
+                guard take(",") else { throw OfficeIssue.formula }
+                let col = try ordinal(range.cols,depth)
+                guard take(")") else { throw OfficeIssue.formula }
+                return try calc.cell(range.position(row,col),path,range.tab)
+            }
+            if name == "SUMPRODUCT" {
+                let a = try grid()
+                guard take(",") else { throw OfficeIssue.formula }
+                let b = try grid()
+                guard a.rows == b.rows, a.cols == b.cols, take(")") else { throw OfficeIssue.formula }
+                var result = 0.0
+                for row in 0..<a.rows {
+                    for col in 0..<a.cols {
+                        let lhs = try calc.cell(a.position(row,col),path,a.tab)
+                        result += lhs * (try calc.cell(b.position(row,col),path,b.tab))
+                    }
+                }
+                return result
+            }
+            let key = try expression(depth)
+            guard take(",") else { throw OfficeIssue.formula }
+            let range = try grid()
+            guard take(",") else { throw OfficeIssue.formula }
+            let column:Int
+            if name == "MATCH" {
+                guard range.cols == 1 || range.rows == 1 else { throw OfficeIssue.formula }
+                column = 0
+            } else {
+                column = try ordinal(range.cols,depth)
+                guard take(",") else { throw OfficeIssue.formula }
+            }
+            let mode = token()
+            guard (mode == "0" || mode == "FALSE"), take(")") else { throw OfficeIssue.formula }
+            let across = name == "MATCH" && range.rows == 1
+            let source = calc.book[range.tab]
+            for offset in 0..<(across ? range.cols : range.rows) {
+                let index = range.position(across ? 0 : offset,across ? offset : 0)
+                let value = source.cells[index]
+                guard !source.literal.contains(index), Double(value) != nil || value.hasPrefix("=") else { continue }
+                if try calc.cell(index,path,range.tab) == key {
+                    if name == "MATCH" { return Double(offset+1) }
+                    return try calc.cell(range.position(offset,column),path,range.tab)
+                }
+            }
+            throw OfficeIssue.formula
+        }
+
         mutating func function(_ name:String,_ depth:Int) throws -> Double {
+            if ["VLOOKUP","INDEX","MATCH","SUMPRODUCT"].contains(name) { return try lookup(name,depth) }
             if ["IF","COUNTIF","SUMIF","AVERAGEIF"].contains(name) { return try conditional(name,depth) }
             let aggregate = ["SUM","COUNT","MIN","MAX","PRODUCT","AVERAGE","MEDIAN","SUMSQ","STDEV","VAR","STDEVP","VARP"].contains(name)
             let scalar = ["ABS","ROUND","SQRT","MOD","POWER","INT","ROUNDUP","ROUNDDOWN","SIGN","EXP","LN","LOG10","TRUNC","PI"].contains(name)
@@ -284,10 +354,10 @@ struct OfficeSheet {
                 let sourceTab = try qualifier() ?? tab
                 if let first = OfficeSheet.reference(token()), take(":") {
                     guard aggregate,
-                          let last = OfficeSheet.reference(token()), first/8 <= last/8, first%8 <= last%8 else { throw OfficeIssue.formula }
-                    for row in first/8...last/8 {
-                        for column in first%8...last%8 {
-                            let i = row*8+column, raw = calc.book[sourceTab].cells[i]
+                          let last = OfficeSheet.reference(token()), first/OfficeSheet.width <= last/OfficeSheet.width, first%OfficeSheet.width <= last%OfficeSheet.width else { throw OfficeIssue.formula }
+                    for row in first/OfficeSheet.width...last/OfficeSheet.width {
+                        for column in first%OfficeSheet.width...last%OfficeSheet.width {
+                            let i = row*OfficeSheet.width+column, raw = calc.book[sourceTab].cells[i]
                             guard !calc.book[sourceTab].literal.contains(i), !raw.isEmpty,
                                   Double(raw) != nil || raw.hasPrefix("=") else { continue }
                             values.append(try calc.cell(i,path,sourceTab))
@@ -344,10 +414,10 @@ struct OfficeSheet {
 
     func csv(workbook:[OfficeSheet] = []) throws -> Data {
         var lines = [String]()
-        let end = (cells.lastIndex(where: { !$0.isEmpty }) ?? 0)/8
+        let end = (cells.lastIndex(where: { !$0.isEmpty }) ?? 0)/OfficeSheet.width
         for row in 0...end {
             var fields = [String]()
-            for i in (row*8)..<(row*8+8) {
+            for i in (row*OfficeSheet.width)..<(row*OfficeSheet.width+OfficeSheet.width) {
                 var value = cells[i]
                 if !literal.contains(i), value.hasPrefix("=") { value = String(try evaluate(i,workbook:workbook)) }
                 if Double(value) == nil, let first = value.trimmingCharacters(in: .whitespacesAndNewlines).first,
@@ -365,10 +435,10 @@ struct OfficeSheet {
         var sheet = OfficeSheet(), row = 0, col = 0, quoted = false, closing = false
         var value = ""
         func commit() throws {
-            guard row < Self.rows, col < 8 else { throw OfficeIssue.tooLarge }
-            sheet.cells[row*8+col] = value
+            guard row < Self.rows, col < OfficeSheet.width else { throw OfficeIssue.tooLarge }
+            sheet.cells[row*OfficeSheet.width+col] = value
             if value.hasPrefix("=") || (value.hasPrefix("0") && value.count > 1 && !value.hasPrefix("0.")) {
-                sheet.literal.insert(row*8+col)
+                sheet.literal.insert(row*OfficeSheet.width+col)
             }
             value = ""
             closing = false

@@ -53,9 +53,17 @@ struct LocalSnapshot: Codable {
         }
         return SymmetricKey(data: bytes)
     }
-    static func open(_ data: Data) throws -> LocalSnapshot {
+    static func open(_ data: Data,temporaryKey:String = "") throws -> LocalSnapshot {
         guard data.count <= maxSize else { throw CocoaError(.fileReadTooLarge) }
-        let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: data),using: key(),authenticating: purpose)
+        let secret:SymmetricKey
+        if temporaryKey.isEmpty { secret = try key() }
+        else {
+            guard let bytes = Data(base64Encoded:temporaryKey.trimmingCharacters(in:.whitespacesAndNewlines)), bytes.count == 32 else {
+                throw VaultProblem("Enter the original 32-byte recovery key for this file.")
+            }
+            secret = SymmetricKey(data:bytes)
+        }
+        let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: data),using: secret,authenticating: purpose)
         let snapshot = try JSONDecoder().decode(Self.self,from: plain)
         guard snapshot.vault.version == 1, snapshot.entries.allSatisfy({ (-1_000_000_000...1_000_000_000).contains($0.amount) }) else {
             throw CocoaError(.fileReadCorruptFile)
@@ -64,6 +72,10 @@ struct LocalSnapshot: Codable {
               Set(snapshot.vault.goals.map(\.id)).count == snapshot.vault.goals.count,
               Set(snapshot.vault.memories.map(\.id)).count == snapshot.vault.memories.count else {
             throw VaultProblem("Duplicate core record IDs. Restore stopped before saving any changes.")
+        }
+        guard ReliabilityPolicy.duplicates(snapshot.entries.compactMap(\.draftSyncID)) == 0,
+              ReliabilityPolicy.duplicates(snapshot.entries.compactMap(\.logSyncID)) == 0 else {
+            throw VaultProblem("Duplicate synchronized entry IDs. Restore stopped before changing local records.")
         }
         try snapshot.extras?.validate()
         return snapshot
@@ -144,9 +156,12 @@ struct LocalRecovery: View {
     @State private var exporting = false
     @State private var choosing = false
     @State private var resume = false
+    @State private var temporaryKey = ""
+    @Environment(\.scenePhase) private var scenePhase
     @State private var message = ""
     var body: some View {
         Form {
+            NavigationLink("Check storage integrity") { StorageAudit() }
             NavigationLink("Sealed personal notes") { SealedNotebook() }
             RecoveryRotationPanel(preview:$preview)
             Section("Offline encrypted copy") {
@@ -159,6 +174,9 @@ struct LocalRecovery: View {
                         exporting = true
                     } catch { message = error.localizedDescription }
                 }
+                SecureField("Original key for an older backup (optional)",text:$temporaryKey)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                Text("An entered key is used only to open the selected file. This does not replace your current key. Leave blank to use the saved key.").font(.caption)
                 Button("Check a saved copy") { preview = nil; resume = false; choosing = true }
                 Text(message)
             }
@@ -186,19 +204,22 @@ struct LocalRecovery: View {
                 }
             }
         }.navigationTitle("Local recovery")
+        .onChange(of:scenePhase) { _,phase in if phase == .background { temporaryKey = ""; preview = nil; resume = false } }
+        .onDisappear { temporaryKey = "" }
         .fileExporter(isPresented: $exporting,document: file,contentType: .data,defaultFilename: "Compass.compass") { result in
             defer { file = nil }
             do { _ = try result.get(); message = "Exported. Check the saved copy before relying on it." }
             catch { message = error.localizedDescription }
         }
         .fileImporter(isPresented: $choosing,allowedContentTypes: [.data]) { result in
+            defer { temporaryKey = "" }
             do {
                 let url = try result.get()
                 let scoped = url.startAccessingSecurityScopedResource()
                 defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                 let handle = try FileHandle(forReadingFrom:url)
                 defer { try? handle.close() }
-                preview = try LocalSnapshot.open(handle.read(upToCount: LocalSnapshot.maxSize + 1) ?? Data())
+                preview = try LocalSnapshot.open(handle.read(upToCount: LocalSnapshot.maxSize + 1) ?? Data(),temporaryKey:temporaryKey)
                 message = "Verified. No data changed."
             } catch { message = "Check the file and recovery key. " + error.localizedDescription }
         }

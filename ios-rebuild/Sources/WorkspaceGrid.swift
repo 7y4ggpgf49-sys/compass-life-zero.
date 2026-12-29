@@ -6,13 +6,17 @@ struct WorkspaceEntry: Identifiable {
     let title, icon, group, terms: String
     static func requested(_ phrase:String) -> Self? {
         let text = SpokenAction.normalized(phrase).lowercased()
-        guard let prefix = ["open ", "go to ", "take me to ", "show my "].first(where:{ text.hasPrefix($0) }) else { return nil }
+        guard let prefix = ["open ", "go to ", "take me to ", "show my ", "navigate to ", "launch ", "switch to ", "bring up "].first(where:{ text.hasPrefix($0) }) else { return nil }
         let name = text == "show my code" ? "code" : String(text.dropFirst(prefix.count))
             .replacingOccurrences(of:"^my ",with:"",options:.regularExpression)
         let aliases = ["code":"compass code","friday code":"compass code","alerts":"focus and alerts",
                        "focus":"focus and alerts","money":"finances","email":"mail",
                        "spreadsheets":"documents and spreadsheets","command center":"friday command center"]
-        return all.first { $0.title.lowercased() == (aliases[name] ?? name) }
+        let extras = ["workload dashboard":"workload","friday settings":"action permissions","reply tracker":"replies","documents and sheets":"documents and spreadsheets","word":"documents and spreadsheets","excel":"documents and spreadsheets","pdf":"photos and pdf","planner comparison":"calendar comparison","analytics":"daily trends","code editor":"compass code","automation":"routines","habits":"progress and habits","notifications":"focus and alerts","budget":"finances","focus timer":"focus and alerts","permissions":"permissions and diagnostics","connection":"private ai connection"]
+        let key = extras[name] ?? aliases[name] ?? name
+        if let match = all.first(where:{ $0.title.lowercased() == key }) { return match }
+        let matches = all.filter { $0.terms.split(separator:" ").contains(Substring(key)) }
+        return matches.count == 1 ? matches.first : nil
     }
     static var all: [Self] {
         var result: [Self] = []
@@ -72,6 +76,13 @@ struct WorkspaceEntry: Identifiable {
         result.append(WorkspaceEntry(id:53,title:"Focus and alerts",icon:"bell",group:"Planning",terms:"push live activity timer pomodoro quiet notifications reminders"))
         result.append(WorkspaceEntry(id:54,title:"Day in focus",icon:"circle.hexagongrid",group:"Planning",terms:"tour timeline biometric studio"))
         result.append(WorkspaceEntry(id:55,title:"Compass code",icon:"chevron.left.forwardslash.chevron.right",group:"Utilities",terms:"friday rules code editor source"))
+        result.append(Self(id:56,title:"Workload",icon:"chart.bar.xaxis",group:"Planning",terms:"dashboard capacity"))
+        result.append(Self(id:57,title:"Action permissions",icon:"checkmark.shield",group:"Research & AI",terms:"autonomy history"))
+        result.append(Self(id:58,title:"Replies",icon:"envelope.badge",group:"Connect",terms:"tracker"))
+        result.append(Self(id:59,title:"Memory audit",icon:"clock.arrow.circlepath",group:"Research & AI",terms:"timeline"))
+        result.append(Self(id:60,title:"Workflow recovery",icon:"arrow.clockwise",group:"Utilities",terms:"retry"))
+        result.append(Self(id:61,title:"Permissions and diagnostics",icon:"stethoscope",group:"Utilities",terms:"diagnostics"))
+        result.append(Self(id:62,title:"Private AI connection",icon:"network",group:"Connect",terms:"backend"))
         return result
     }
     @ViewBuilder var screen: some View {
@@ -132,6 +143,13 @@ struct WorkspaceEntry: Identifiable {
         case 53: NativeAlerts()
         case 54: CompassShowcase()
         case 55: FridayCodeDesk()
+        case 56: WorkloadDesk()
+        case 57: FridayAutonomyDesk()
+        case 58: FridayReplyDesk()
+        case 59: FridayMemoryAudit()
+        case 60: WorkflowRecoveryDesk()
+        case 61: PermissionDesk()
+        case 62: NativeBackendSettingsScreen()
         default: EmptyView()
         }
     }

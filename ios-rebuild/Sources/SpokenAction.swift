@@ -11,6 +11,14 @@ enum SpokenAction: Equatable {
     case move(String,Date)
     case reminder(String, Date)
     case event(String, Date, Int)
+    case rename(String,String)
+    case setPriority(String,Int)
+    case newGoal(String)
+    case linkGoal(String,String)
+    case prerequisite(String,String)
+    case newHabit(String)
+    case draft(String)
+    case journal(String)
     case clarify(String)
 
     static func normalized(_ raw: String) -> String {
@@ -27,6 +35,45 @@ enum SpokenAction: Equatable {
             s.range(of: pattern, options:[.regularExpression,.caseInsensitive])
         }
         let trim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn:",:"))
+        let edits: [(String, String, (String,String) -> SpokenAction)] = [
+            ("rename task ", " to ", Self.rename),
+            ("link task ", " to goal ", Self.linkGoal),
+            ("assign task ", " to goal ", Self.linkGoal),
+            ("make task ", " depend on ", Self.prerequisite)
+        ]
+        let lower = text.lowercased()
+        for (prefix,separator,build) in edits where lower.hasPrefix(prefix) {
+            let payload = text.dropFirst(prefix.count)
+            guard let split = payload.range(of:separator,options:.caseInsensitive) else { return .clarify("Use an exact task name and a destination.") }
+            let name = payload[..<split.lowerBound].trimmingCharacters(in:trim)
+            var value = payload[split.upperBound...].trimmingCharacters(in:trim)
+            if prefix == "make task ", value.lowercased().hasPrefix("task ") { value = String(value.dropFirst(5)) }
+            guard (1...120).contains(name.count), (1...120).contains(value.count),
+                  !value.contains("://"), !text.contains(where:\.isNewline) else { return .clarify("Use short, single-line names.") }
+            return build(name,value)
+        }
+        let additions: [(String,(String) -> SpokenAction)] = [
+            ("create goal ", Self.newGoal), ("add goal ", Self.newGoal),
+            ("create habit ", Self.newHabit), ("add habit ", Self.newHabit),
+            ("save draft ", Self.draft), ("save studio draft ", Self.draft),
+            ("journal ", Self.journal), ("add journal entry ", Self.journal),
+            ("lower priority of task ", { .setPriority($0,0) }),
+            ("reset priority of task ", { .setPriority($0,1) })
+        ]
+        for (prefix,build) in additions where lower.hasPrefix(prefix) {
+            let title = text.dropFirst(prefix.count).trimmingCharacters(in:trim)
+            guard !title.isEmpty, title.count <= (prefix.contains("draft") || prefix.contains("journal") ? 1200 : 120) else {
+                return .clarify("Use a shorter, nonempty title or entry.")
+            }
+            return build(title)
+        }
+        if lower.hasPrefix("follow up with ") {
+            let body = String(text.dropFirst("follow up with ".count))
+            guard case let .reminder(name,due)? = parse("Remind me to contact " + body,now:now,calendar:calendar), name.hasPrefix("contact ") else {
+                return .clarify("Try follow up with Alex tomorrow at 3 PM.")
+            }
+            return .task("Awaiting reply • " + String(name.dropFirst("contact ".count)),due)
+        }
         let changes: [(String, (String) -> SpokenAction)] = [
             (#"^(?:check in for|log|complete) (?:my )?habit "#, Self.checkIn),
             (#"^(?:prioritize|prioritise) (?:my |the )?task "#, Self.prioritize),
