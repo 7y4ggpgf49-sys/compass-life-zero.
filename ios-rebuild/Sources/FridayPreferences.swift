@@ -112,7 +112,10 @@ struct FridayQuickPanel:View {
         owner.menu = false
         Task { @MainActor in
             try? await Task.sleep(for:.milliseconds(460))
-            if owner.phase == .active && !Task.isCancelled { owner.run(command) }
+            if owner.phase == .active && !Task.isCancelled {
+                guard owner.orbitDraft.isEmpty, owner.reviewMessage == nil else { owner.compose(); return }
+                owner.submitOrbit(command)
+            }
         }
     }
 }

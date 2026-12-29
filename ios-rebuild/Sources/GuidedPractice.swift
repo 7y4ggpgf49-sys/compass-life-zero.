@@ -52,6 +52,21 @@ struct GuidedPractice: View {
                 Stepper("\(weeks) weeks", value: $weeks, in: 1...8)
                 Stepper("\(minutes) minutes per session", value: $minutes, in: 5...120, step: 5)
                 let rows = schedule
+                LabeledContent("Planned time",value:"\(rows.count * minutes) min")
+                ScrollView(.horizontal) {
+                    HStack {
+                        ForEach(rows) { day in
+                            Button {
+                                start = day.due
+                            } label: {
+                                VStack {
+                                    Text(day.due.formatted(.dateTime.weekday(.short)))
+                                    Text(day.due.formatted(.dateTime.day().month(.abbreviated))).bold()
+                                }.padding(10).compassCard(15)
+                            }.accessibilityHint("Move the first session to this date")
+                        }
+                    }
+                }.buttonStyle(.plain)
                 DisclosureGroup("Preview \(rows.count) tasks") {
                     ForEach(rows) { row in Text(row.due.formatted() + "\n" + row.title) }
                 }

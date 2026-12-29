@@ -9,6 +9,7 @@ struct LedgerImport: View {
     @State private var message = ""
     @State private var duplicates = 0
     @State private var loading = false
+    @State private var sign = 0
 
     var body: some View {
         CompassList {
@@ -26,7 +27,17 @@ struct LedgerImport: View {
                     Button("Save \(pending.count) to Daily log") { commit() }
                     Button("Cancel", role: .cancel) { pending = [] }
                 }
-                ForEach(pending, id: \.self) { entry in
+                Picker("Inspect transactions",selection:$sign) {
+                    Text("All").tag(0)
+                    Text("Outflow").tag(1)
+                    Text("Inflow").tag(2)
+                }.pickerStyle(.segmented)
+                let subset = pending.filter { sign == 0 || (sign == 1 ? $0.cents < 0 : $0.cents > 0) }
+                if sign != 0 {
+                    LabeledContent("Visible subtotal",value:(Double(subset.reduce(0) { $0 + $1.cents }) / 100).formatted(.currency(code:"USD")))
+                    Text("This filter only changes the preview. Save includes every reviewed row.").font(.footnote)
+                }
+                ForEach(subset, id: \.self) { entry in
                     VStack(alignment: .leading) {
                         Text(entry.description)
                         Text(entry.day.formatted(date: .abbreviated, time: .omitted) + "  " +

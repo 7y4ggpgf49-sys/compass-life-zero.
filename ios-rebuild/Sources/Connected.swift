@@ -122,7 +122,17 @@ private struct CancelResult: Decodable { let cancelled: Bool }
 
 struct AgentDesk: View {
     @EnvironmentObject private var api: CompassBackend
+    @AppStorage("agents.outcome") private var outcome = 0
     @State private var jobs: [Mission] = []
+    private var queue:[Mission] {
+        jobs.filter { job in
+            switch outcome {
+            case 1: return job.runs.isEmpty
+            case 2: return job.runs.last?.ok == false
+            default: return true
+            }
+        }
+    }
     @State private var topic = ""
     @State private var kind = "search"
     @State private var interval = "once"
@@ -161,7 +171,15 @@ struct AgentDesk: View {
                 Text(status)
                 if busy { ProgressView() }
             }
-            ForEach(jobs) { job in
+            if !jobs.isEmpty {
+                Picker("Run history",selection:$outcome) {
+                    Text("All").tag(0)
+                    Text("Not run").tag(1)
+                    Text("Failed").tag(2)
+                }.pickerStyle(.segmented)
+                if queue.isEmpty { Text("No agents match this outcome.") }
+            }
+            ForEach(queue) { job in
                 Section(job.input) {
                     if job.kind == "explore" { Text("Includes up to two same-site links").font(.caption) }
                     Text(job.status.capitalized + " · " + job.due).font(.caption)
@@ -251,7 +269,10 @@ struct MailDesk: View {
             NavigationLink("Contacts, calls, SMS and templates") { MessageDesk() }
             Section("New message") {
                 TextField("Subject",text: $subject).guideField("Subject",empty:subject.isEmpty)
-                TextField("Message",text: $bodyText,axis: .vertical).lineLimit(3...12)
+                TextEditor(text:$bodyText).frame(minHeight:150)
+                    .accessibilityLabel("Message").guideField("Message",empty:bodyText.isEmpty)
+                Text("\(bodyText.split(whereSeparator: { $0.isWhitespace }).count) words")
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 Text("This draft stays on this device until cleared. Sending in Apple Mail does not clear the local copy.").font(.caption)
                 if !subject.isEmpty || !bodyText.isEmpty {
                     Button("Clear local draft",role:.destructive) { subject = ""; bodyText = "" }

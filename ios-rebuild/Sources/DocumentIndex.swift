@@ -101,6 +101,10 @@ struct DocumentIndex: View {
                 Text("Indexes saved drafts, reports, chats and selected files. Imports store extracted text in Daily log, including private details. Originals remain in Files. Text, PDF, DOCX, XLSX and CSV up to 5 MB.")
             }
             Section("\(found.count) results") {
+                if found.isEmpty && !busy {
+                    if items.isEmpty { ContentUnavailableView("No indexed documents",systemImage:"doc.text.magnifyingglass") }
+                    else { Button("Reset document filters") { search = ""; duplicatesOnly = false; filterTag = ""; category = "" } }
+                }
                 ForEach(found) { row in
                     NavigationLink {
                         IndexedDocumentView(row: row)

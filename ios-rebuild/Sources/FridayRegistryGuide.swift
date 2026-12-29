@@ -1,11 +1,13 @@
 import SwiftUI
 
 struct FridayRegistryGuide: View {
+    @Environment(\.orbitSession) private var session
+    @AppStorage("friday.bar") private var enabled = true
     @State private var query = ""
     @State private var copied = ""
     var body: some View {
         CompassList {
-            Text("Tap a phrase to copy it into Friday. Each workspace link opens in Compass. Changes to sensitive records and external actions require review.")
+            Text("Tap to copy a phrase. Hold it to prepare a draft with Friday. Each workspace link opens in Compass. Changes to sensitive records and external actions require review.")
             if !copied.isEmpty { Text("Copied • " + copied).font(.caption) }
             ForEach(FridayRegistry.entries,id:\.workspace) { entry in
                 let examples = [entry.summary,entry.example] + entry.additional
@@ -14,6 +16,14 @@ struct FridayRegistryGuide: View {
                         ForEach(examples,id:\.self) { phrase in
                             Button { UIPasteboard.general.string = phrase; copied = phrase } label: {
                                 Label(phrase,systemImage:"doc.on.doc")
+                            }.contextMenu {
+                                if let session,enabled {
+                                    Button("Draft with Friday") {
+                                        session.orbitDraft += (session.orbitDraft.isEmpty ? "" : " ") + phrase
+                                        session.compose()
+                                    }.disabled(session.busy || session.reviewMessage != nil)
+                                }
+                                Button("Copy command") { UIPasteboard.general.string = phrase; copied = phrase }
                             }
                         }
                         if entry.workspace != 66, let page = WorkspaceEntry.all.first(where: { $0.id == entry.workspace }) {

@@ -35,7 +35,13 @@ struct WorkspaceKnowledge: Decodable {
 }
 
 extension LivingFriday {
-    var visibleGuide:String { visibleScreens.last?.1 ?? area }
+    var visibleGuide:String {
+        let name = visibleScreens.last?.1 ?? area
+        if let previous = visibleScreens.dropLast().last?.1,
+           let id = WorkspaceKnowledge.guide(name)?.route,
+           WorkspaceKnowledge.pages[previous]?.route == id { return previous }
+        return name
+    }
 }
 
 // Record only a source-defined page identifier, never the navigation

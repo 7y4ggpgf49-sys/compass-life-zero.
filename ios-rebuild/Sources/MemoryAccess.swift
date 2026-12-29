@@ -80,6 +80,14 @@ struct LocalSemanticSearch: View {
         CompassList {
             TextField("Search by idea or phrase",text:$query).onSubmit { search() }
             Button("Find related memories on device") { search() }.disabled(query.isEmpty || job != nil)
+            if job != nil {
+                ProgressView("Matching notes")
+                Button("Stop search") { job?.cancel(); job = nil; state = "Search cancelled." }
+            } else if notes.isEmpty {
+                ContentUnavailableView("No saved notes",systemImage:"brain",description:Text("Add a memory before searching by meaning."))
+            } else if !state.isEmpty && results.isEmpty {
+                Button("Clear search") { query = ""; state = "" }
+            }
             Text(state).font(.footnote)
             ForEach(results,id:\.self) { id in
                 if let note = notes.first(where:{ $0.id == id }) {

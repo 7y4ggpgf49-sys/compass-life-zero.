@@ -34,13 +34,13 @@ import UIKit
     var orbitQuestion:String?
     var direct = false
     func compose() {
-        guard !busy else { return }
+        guard !busy || inConversation else { return }
         awake = true
         lastInteraction = Date()
         respondToSuggestion(true)
         menu = false
         direct = true
-        if inConversation { voiceStop = UUID() }
+        if inConversation && reviewMessage == nil { voiceStop = UUID() }
         keyboardReply = true
     }
     func submitOrbit(_ input:String) {
@@ -115,6 +115,8 @@ import UIKit
         UserDefaults.standard.bool(forKey:"singularity.page") ? area : nil
     }
     func open() {
+        direct = false
+        keyboardReply = false
         awake = true
         respondToSuggestion(true)
         lastInteraction = Date()
@@ -169,6 +171,7 @@ import UIKit
         let next = queuedBubble
         queuedBubble = nil
         text = ""
+        if !inConversation && reviewMessage == nil { direct = false }
         lastInteraction = Date()
         if let next { say(next.0,stream:next.1) }
     }

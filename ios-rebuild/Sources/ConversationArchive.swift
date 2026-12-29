@@ -7,11 +7,25 @@ struct ConversationArchive: View {
     private var entries: [DailyRecord]
     @State private var search = ""
     @State private var message = ""
-    private var filtered: [DailyRecord] { entries.filter { search.isEmpty || $0.note.localizedCaseInsensitiveContains(search) } }
+    @AppStorage("archive.days") private var days = 0
+    private var filtered: [DailyRecord] {
+        let start = Calendar.current.date(byAdding:.day,value:-days,to:.now) ?? .now
+        return entries.filter {
+            (days == 0 || $0.created >= start) && (search.isEmpty || $0.note.localizedCaseInsensitiveContains(search))
+        }
+    }
     var body: some View {
         CompassList {
             Text("Saved on this device only. Opening a conversation does not send it to a provider.").font(.caption)
             if !message.isEmpty { Text(message) }
+            Picker("Saved within",selection:$days) {
+                Text("Week").tag(7)
+                Text("Month").tag(30)
+                Text("All time").tag(0)
+            }.pickerStyle(.segmented)
+            if filtered.isEmpty {
+                ContentUnavailableView("No saved chats here", systemImage:"text.bubble",description:Text("Clear the filters or enable chat archiving in Friday settings."))
+            }
             ForEach(filtered) { entry in
                 NavigationLink {
                     ScrollView { Text(entry.note).textSelection(.enabled).padding() }

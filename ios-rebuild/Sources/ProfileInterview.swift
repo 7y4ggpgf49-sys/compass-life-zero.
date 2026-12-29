@@ -12,6 +12,7 @@ struct ProfileInterview: View {
         "How should Compass sound?", "What should stay private?"
     ]
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var memories: [CompassMemory]
+    @AppStorage("profile.remaining") private var unanswered = false
     @State private var selection: Question?
     private struct Question: Identifiable { let id: String }
 
@@ -27,7 +28,12 @@ struct ProfileInterview: View {
             }
             NavigationLink("Apply answers to Compass") { ProfileActions(prompts: questions) }
             Text("Skip any question. Answers are saved as memories and can be shared through encrypted sync or chat when you opt in. Delete them in Memory. Answers do not grant permissions or change settings.")
-            ForEach(questions, id: \.self) { prompt in
+            Toggle("Only unanswered questions",isOn:$unanswered)
+            let prompts = questions.filter { q in !unanswered || !memories.contains { $0.title == q } }
+            if prompts.isEmpty {
+                Label("Every topic has an answer",systemImage:"checkmark.seal").foregroundStyle(.green)
+            }
+            ForEach(prompts, id: \.self) { prompt in
                 Button { selection = Question(id: prompt) } label: {
                     VStack(alignment: .leading) {
                         Text(prompt)

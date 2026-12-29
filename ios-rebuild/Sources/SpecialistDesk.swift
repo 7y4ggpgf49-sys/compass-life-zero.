@@ -78,6 +78,16 @@ struct SpecialistDesk: View {
             if !templates.isEmpty { templateList }
             Section {
                 TextField("Mission title (optional)", text: $title).guideField("Mission title (optional)",empty:title.isEmpty)
+                HStack {
+                    Label("\(selected.count) specialists",systemImage:"person.3.fill")
+                    Spacer()
+                    Menu("Team") {
+                        Button("Planner only") { selected = [.planner] }
+                        Button("Research only") { selected = [.research] }
+                        Button("All roles") { selected = Set(Specialist.allCases) }
+                        Button("Clear selection") { selected = [] }
+                    }
+                }
                 ForEach(Specialist.allCases) { role in
                     Toggle(role.rawValue, isOn: Binding(
                         get: { selected.contains(role) },

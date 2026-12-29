@@ -61,6 +61,7 @@ struct OrbitComposer:View {
                         writing = false
                         if owner.inConversation { owner.voiceStop = UUID() }
                         owner.keyboardReply = false
+                        if owner.text.isEmpty { owner.direct = false }
                         owner.lastInteraction = Date()
                     }.accessibilityIdentifier("orbit.cancel")
                     Spacer()

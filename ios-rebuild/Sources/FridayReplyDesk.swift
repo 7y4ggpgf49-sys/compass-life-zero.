@@ -11,6 +11,16 @@ struct FridayReplyDesk: View {
     @AppStorage("friday.reply.limit") private var limit = 5
     @AppStorage("friday.reply.interval") private var minutes = 15
     @State private var status = ""
+    @AppStorage("replies.bucket") private var bucket = 0
+    private var shown:[CompassTask] {
+        pending.filter { task in
+            switch bucket {
+            case 1: return task.dueDate < Date()
+            case 2: return scanner.candidates.contains(task.id)
+            default: return true
+            }
+        }
+    }
     private var pending:[CompassTask] { tasks.filter { !$0.isComplete && $0.title.hasPrefix("Awaiting reply • ") } }
     var body: some View {
         CompassList {
@@ -36,7 +46,13 @@ struct FridayReplyDesk: View {
             Text(scanner.status)
             Text("Matches sender, subject and a newer timestamp on this device. Verify possible replies before closing. No sent details are uploaded.").font(.caption)
             Text(status)
-            ForEach(pending) { task in
+            Picker("Follow-up status",selection:$bucket) {
+                Text("Waiting").tag(0)
+                Text("Overdue").tag(1)
+                Text("Possible replies").tag(2)
+            }.pickerStyle(.segmented)
+            if shown.isEmpty { ContentUnavailableView("No matching follow-ups",systemImage:"tray") }
+            ForEach(shown) { task in
                 VStack(alignment:.leading) {
                     Text(task.title)
                     Text(scanner.candidates.contains(task.id) ? "Possible Gmail reply" : task.dueDate < Date() ? "Follow up now" : "Check by " + task.dueDate.formatted())

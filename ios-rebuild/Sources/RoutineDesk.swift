@@ -97,6 +97,7 @@ import UIKit
 
 struct RoutineDesk: View {
     @Environment(\.modelContext) private var db
+    @AppStorage("routine.shelf") private var shelf = 0
     @Query(sort: \CompassRoutine.next) private var routines: [CompassRoutine]
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Query(sort: \DailyRecord.created, order: .reverse) private var records: [DailyRecord]
@@ -153,7 +154,13 @@ struct RoutineDesk: View {
                     .disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || !(1...12).contains(items.count))
             }
             if !message.isEmpty { Text(message) }
-            ForEach(routines) { routine in
+            Picker("Automation queue",selection:$shelf) {
+                Text("All").tag(0)
+                Text("Scheduled").tag(1)
+                Text("Paused").tag(2)
+            }.pickerStyle(.segmented)
+            if routines.isEmpty { Text("Add an ordered list to schedule your first routine.").foregroundStyle(.secondary) }
+            ForEach(routines.filter { shelf == 0 || $0.paused == (shelf == 2) }) { routine in
                 Section(routine.title) {
                     Text(routine.steps.joined(separator:" → "))
                     Text(routine.paused ? "Paused" : "Next · " + routine.next.formatted()).font(.caption).fridayLens()
