@@ -43,7 +43,7 @@ struct VitalTraining: View {
             if let first = rows.first(where:{ $0.category == "Project 365 start" }),
                let end = cal.date(byAdding:.day,value:365,to:cal.startOfDay(for:first.created)) {
                 let days = Set(rows.filter { $0.category == "Project 365 day" && $0.created >= cal.startOfDay(for:first.created) && $0.created < end && $0.created <= Date() }.map { DailyHabit.key($0.created) })
-                Text(first.note).font(.headline)
+                Text(first.note).font(.headline).fridayLens()
                 NavigationLink("Workout calendar and live session") { Project365Desk(start:first.created) }
                 ProgressView("\(days.count) of 365 days checked in",value:Double(days.count),total:365)
                 Text("Started " + first.created.formatted(date:.abbreviated,time:.omitted) + ". Recovery days count too.")
@@ -87,7 +87,7 @@ struct VitalTraining: View {
             DisclosureGroup("Heaviest sets by movement and rep count") {
                 ForEach(records,id:\.self) { Text($0) }
             }
-            Text("Sets by muscle group · 28 days").font(.headline)
+            Text("Sets by muscle group · 28 days").font(.headline).fridayLens()
             Chart(regions,id:\.self) { name in
                 BarMark(x:.value("Sets",groupCount(name)),y:.value("Group",name)).foregroundStyle(Atlas.gold)
             }.frame(height:205)

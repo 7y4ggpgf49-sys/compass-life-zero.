@@ -131,7 +131,7 @@ struct CombinedPlanner: View {
             if entries.isEmpty { Text("No events returned in this period.") }
             ForEach(entries) { item in
                 DisclosureGroup(item.title) {
-                    Text(item.label)
+                    Text(item.label).fridayLens(.deadline)
                     Text(item.source + (item.mirrored ? " • matching Google title and time" : "") + (item.busy ? " • busy" : " • free"))
                     actions(item)
                 }
@@ -177,10 +177,10 @@ struct CombinedPlanner: View {
                 DisclosureGroup(pair.a.title + " / " + pair.b.title) {
                     let start = max(pair.a.span.start, pair.b.span.start)
                     let end = min(pair.a.span.end, pair.b.span.end)
-                    Text("Overlap • \(Int(ceil(end.timeIntervalSince(start) / 60))) min")
+                    Text("Overlap • \(Int(ceil(end.timeIntervalSince(start) / 60))) min").fridayLens()
                     ForEach([pair.a, pair.b]) { item in
-                        Text(item.source + " • " + item.title).bold()
-                        Text(item.label).font(.caption)
+                        Text(item.source + " • " + item.title).bold().fridayLens()
+                        Text(item.label).font(.caption).fridayLens()
                         actions(item)
                         if let event = item.apple, !event.isAllDay, !item.mirrored,
                            !event.hasRecurrenceRules, event.calendar?.allowsContentModifications == true {
@@ -327,8 +327,8 @@ private struct CalendarFollowUp: View {
     }
     var body: some View {
         Form {
-            Text(event.title).bold()
-            Text(event.label)
+            Text(event.title).bold().fridayLens()
+            Text(event.label).fridayLens()
             Picker("Plan", selection: $before) {
                 Text("Prepare").tag(true)
                 Text("Follow up").tag(false)

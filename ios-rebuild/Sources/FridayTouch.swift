@@ -31,6 +31,10 @@ struct FridayTouch:UIViewRepresentable {
             hold.minimumPressDuration = 0.48
             let drag = UIPanGestureRecognizer(target:self,action:#selector(dragged(_:)))
             drag.maximumNumberOfTouches = 1
+            // Once the finger moves, the long press cannot also open the sheet.
+            hold.allowableMovement = 6
+            single.require(toFail:drag)
+            double.require(toFail:drag)
             addGestureRecognizer(single)
             addGestureRecognizer(double)
             addGestureRecognizer(hold)

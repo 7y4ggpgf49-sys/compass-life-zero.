@@ -226,7 +226,7 @@ struct HomeScreen: View {
                     }.fridayLens()
                     Button { tab = 1 } label: {
                         DayCompass(done:today.filter(\.isComplete).count,total:today.count)
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(.plain).fridayLens(.control)
                     Button { tab = 2 } label: {
                         HStack {
                             FridayWave(live:true).frame(width:52,height:28).background(Color.black,in:Capsule()).accessibilityHidden(true)
@@ -236,7 +236,7 @@ struct HomeScreen: View {
                         }.padding(16).foregroundStyle(.black)
                             .background(Atlas.gold,in:RoundedRectangle(cornerRadius:20)).fridayLens()
                             .multilineTextAlignment(.leading)
-                    }
+                    }.fridayLens(.control)
                     if shortcuts {
                         NavigationLink { CompassShowcase() } label: {
                             Label("Day in focus",systemImage:"circle.hexagongrid").font(.headline)
@@ -278,7 +278,7 @@ struct HomeScreen: View {
                                     }
                                     Spacer()
                                 }
-                                .padding(14).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 14)).fridayLens()
+                                .padding(14).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 14)).fridayLens(.deadline)
                             }
                         }
                     }

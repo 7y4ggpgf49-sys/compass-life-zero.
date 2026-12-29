@@ -54,13 +54,13 @@ struct ProjectDesk: View {
                     ProjectDetail(project: project)
                 } label: {
                     VStack(alignment: .leading, spacing: 9) {
-                        Label(project.title, systemImage: project.shoot ? "camera.aperture" : "flag.checkered")
+                        Label(project.title, systemImage: project.shoot ? "camera.aperture" : "flag.checkered").fridayLens()
                             .font(.title3.weight(.semibold)).foregroundStyle(Atlas.metal)
-                        Text(project.scheduled.formatted()).font(.caption)
+                        Text(project.scheduled.formatted()).font(.caption).fridayLens(.deadline)
                         ProgressView(value: Double(project.done.count), total: Double(max(1, project.steps.count)))
-                        Text("\(project.done.count)/\(project.steps.count) " + (project.shoot ? "shots" : "milestones")).font(.caption)
+                        Text("\(project.done.count)/\(project.steps.count) " + (project.shoot ? "shots" : "milestones")).font(.caption).fridayLens()
                         if let next = project.steps.first(where: { !project.done.contains($0) }) {
-                            Text("Next • " + next).font(.subheadline)
+                            Text("Next • " + next).font(.subheadline).fridayLens()
                         }
                     }.padding(.vertical, 12)
                 }.swipeActions { Button("Delete", role: .destructive) { deleting = project } }

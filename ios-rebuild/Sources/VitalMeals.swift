@@ -184,7 +184,7 @@ struct VitalMeals: View {
             if budget > 0 { LabeledContent(total > budget ? "Over budget" : "Remaining",value:Vital.usd(abs(budget-total))) }
             ForEach(groups.keys.sorted(),id:\.self) { key in
                 let meals = groups[key] ?? []
-                Text(key).font(.headline)
+                Text(key).font(.headline).fridayLens()
                 ForEach(meals) { row in
                     if let tags = row.documentTags, tags.count > 5 {
                         DisclosureGroup(row.note + " × " + tags[0] + " · " + Vital.usd(row.amount)) {

@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 18
+# Compass native 1.6 · Build 19
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -86,3 +86,9 @@ Settings has a fixed Hide Friday action and a visibility switch in its first sec
 ## Build 18 • Rotation and visible lensing
 
 Settings → Living Singularity settings → Start rotation, gravity and roaming enables movement and restores visible effects. iOS Reduce Motion and VoiceOver remain respected. Low Power Mode runs a reduced-rate disk and lighter lens instead of turning gravity off. The body uses display-linked rotation. The heavier spiral pixel displacement is limited to participating SwiftUI content. The keyboard, sliders and system controls keep their original hit targets. Measure frame rate and power use on the phone before treating this as device-verified.
+
+## Build 19 • Motion, routing and lens coverage
+
+The gold disk has a brighter orbiting filament. Friday steers around visible controls, can park near a current chat message, focus timer or deadline, and maintains momentum when the viewport changes. More calendar, project, financial, training, memory and document views bend locally. Editor controls retain their native drawing and touch targets. Settings excludes the companion from touch and accessibility navigation. Serious thermal pressure uses the reduced animation budget.
+
+On iPhone, test the visible rotation with roaming off, then turn roaming on and watch a task row bend and recover. Drag Friday and reopen the conversation. Check typing, scrolling, sliders and Hide Friday in Settings. Compare Low Power Mode and Reduce Motion. Use Instruments on a paired Mac to measure frame pacing and energy use before claiming device performance.

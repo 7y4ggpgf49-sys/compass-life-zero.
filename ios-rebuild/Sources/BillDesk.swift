@@ -68,9 +68,9 @@ struct BillDesk: View {
             }
             ForEach(open) { bill in
                 Section(bill.title) {
-                    LabeledContent(bill.category, value: billUSD(bill.cents))
+                    LabeledContent(bill.category, value: billUSD(bill.cents)).fridayLens()
                     Text(bill.due.formatted(date: .long, time: .omitted) + " · " + bill.frequency)
-                        .foregroundStyle(bill.due < Calendar.current.startOfDay(for: Date()) ? Color.orange : Color.primary)
+                        .foregroundStyle(bill.due < Calendar.current.startOfDay(for: Date()) ? Color.orange : Color.primary).fridayLens(.deadline)
                     NavigationLink("Record payment") { BillForm(bill: bill, paying: true) }
                     NavigationLink("Edit bill") { BillForm(bill: bill) }
                     Button("Remove bill", role: .destructive) { removing = bill }

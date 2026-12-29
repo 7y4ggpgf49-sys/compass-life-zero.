@@ -43,6 +43,11 @@ static float compassDisk(float r, float2 azimuth, float t, float power, float fo
     float strands = sin(98.0f*r + 7.3f*smoke + dir.x*2.0f);
     float wave = 0.31f + 1.15f*smoke + 0.34f*strands*saturate(1.2f-footprint*28.0f);
     float edge = smoothstep(.40f-footprint,.45f+footprint,r)*(1.0f-smoothstep(.71f,.93f+footprint,r));
+    // Follow a luminous knot through the same bent rays as the disk.
+    // Its trailing filament shears at the local orbital velocity.
+    float knotAngle = 2.9f*t + 3.6f*r + .35f*sin(1.3f*t);
+    float trace = dot(azimuth,float2(cos(knotAngle),sin(knotAngle)));
+    wave += 1.4f*smoothstep(.73f,1.f,trace)*smoothstep(.41f,.58f,r);
     float beaming = (1.05f - 0.48f*azimuth.x*sqrt(invR));
     return wave * edge * beaming * invR * invR * (1.12f+power*0.75f);
 }

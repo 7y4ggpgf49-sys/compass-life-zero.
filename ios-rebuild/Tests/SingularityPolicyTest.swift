@@ -7,6 +7,18 @@ import CoreGraphics
     static func main() {
         precondition(SingularityPolicy.mood(listening:true,speaking:false,busy:false,working:false,sleeping:true,event:.idle) == .listening)
         precondition(SingularityPolicy.mood(listening:false,speaking:false,busy:true,working:true,sleeping:false,event:.idle) == .working)
+        let area = CGRect(x:0,y:0,width:400,height:600)
+        let control = CGRect(x:150,y:240,width:100,height:60)
+        let left = CGPoint(x:30,y:270), right = CGPoint(x:370,y:270)
+        let around = SingularityPolicy.waypoint(from:left,to:right,in:area,diameter:48,avoiding:[control])
+        precondition(around != left && around != right && area.contains(around))
+        precondition(!control.insetBy(dx:-30,dy:-30).contains(around))
+        let clear = SingularityPolicy.waypoint(from:left,to:right,in:area,diameter:48,avoiding:[])
+        precondition(clear == right)
+        let parked = SingularityPolicy.beside(control,from:left,in:area,diameter:48,avoiding:[])
+        precondition(parked.x < control.minX-24 && parked.y == control.midY)
+        let wall = CGRect(x:170,y:0,width:30,height:600)
+        precondition(SingularityPolicy.waypoint(from:left,to:right,in:area,diameter:48,avoiding:[wall]) == left)
         let start = Date()
         for size in [CGSize(width:440,height:956),CGSize(width:956,height:440),CGSize(width:320,height:568)] {
             for d:CGFloat in [30,40,48,56,80] {

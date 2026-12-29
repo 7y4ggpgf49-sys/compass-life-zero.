@@ -326,6 +326,7 @@ struct AssistantScreen: View {
                 }
                 .padding()
                 .background(.black.opacity(0.85))
+                .fridayLens(.control)
             }
             .modifier(AssistantGoldField(level: voice.levels.last ?? 0, listening: voice.listening,
                                          speaking: voice.speaking, turn: lines.count))
@@ -624,7 +625,7 @@ struct AssistantScreen: View {
             .textSelection(.enabled)
             .background(assistant ? Color(white: 0.075).opacity(0.95) : Color(red: 0.20, green: 0.17, blue: 0.11), in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(NativeFeatureStyle.gold.opacity(assistant ? 0.2 : 0.46)))
-            .fridayLens(message:true)
+            .fridayLens(.message)
             .anchorPreference(key: AssistantBubbleBounds.self, value: .bounds) { $0 }
             .frame(maxWidth: 310, alignment: assistant ? .leading : .trailing)
     }
@@ -1133,7 +1134,7 @@ struct NativeCalendarScreen: View {
                 }
                 ForEach(Array(calendar.events.enumerated()), id: \.offset) { _, event in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(event.title ?? "Untitled event").font(.headline)
+                        Text(event.title ?? "Untitled event").font(.headline).fridayLens(.deadline)
                         Text(event.startDate.formatted(date: .abbreviated, time: .shortened) + " · " + event.endDate.formatted(date: .omitted, time: .shortened))
                             .font(.caption).foregroundStyle(NativeFeatureStyle.muted)
                         if event.calendar?.allowsContentModifications == true {
@@ -1284,10 +1285,10 @@ struct NativeFinanceScreen: View {
                 }
                 ForEach(backend.accounts) { account in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(account.name).font(.headline)
+                        Text(account.name).font(.headline).fridayLens()
                         if let mask = account.mask { Text("•••• \(mask)").font(.caption).foregroundStyle(NativeFeatureStyle.muted) }
                         if let current = account.current {
-                            Text(current, format: .currency(code: account.currency ?? "USD")).font(.title3.weight(.semibold))
+                            Text(current, format: .currency(code: account.currency ?? "USD")).font(.title3.weight(.semibold)).fridayLens()
                         }
                     }
                 }

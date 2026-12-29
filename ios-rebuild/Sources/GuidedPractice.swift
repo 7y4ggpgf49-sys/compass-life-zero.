@@ -163,7 +163,7 @@ struct PracticeLab: View {
             }
             Section("Extra practice • missed cards") {
                 if let card = drill.first {
-                    Text(card.question).font(.headline)
+                    Text(card.question).font(.headline).fridayLens()
                     if revealed {
                         Text(card.answer)
                         Button("Recalled") { mark(true) }

@@ -81,6 +81,7 @@ struct FridayAccess:ViewModifier {
             // No ancestor gestures. Settings always owns its entire touch area.
             FridayLivingLayer(owner:owner,settings:tab == 4)
                 .allowsHitTesting(tab != 4)
+                .accessibilityHidden(tab == 4)
                 .accessibilityElement(children:.contain)
                 .zIndex(1)
         }

@@ -16,7 +16,11 @@ struct FridayLivingLayer:View {
     @AppStorage("singularity.speech") private var spoken = false
     @State private var proactive:Task<Void,Never>?
     @State private var nextReview = Date()
-    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    private static var conserve:Bool {
+        let info = ProcessInfo.processInfo
+        return info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical
+    }
+    @State private var lowPower = FridayLivingLayer.conserve
     private var moving:Bool { motion && !reduced && owner.phase == .active }
     var body:some View {
         ZStack {
@@ -31,7 +35,10 @@ struct FridayLivingLayer:View {
         .privacySensitive()
         .animation(moving ? .easeInOut(duration:0.27) : nil,value:owner.expanded)
         .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange)) { _ in
-            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+            lowPower = Self.conserve
+        }
+        .onReceive(NotificationCenter.default.publisher(for:ProcessInfo.thermalStateDidChangeNotification)) { _ in
+            lowPower = Self.conserve
         }
         .onReceive(NotificationCenter.default.publisher(for:UIResponder.keyboardWillChangeFrameNotification)) { note in
             if let rect = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
@@ -126,6 +133,7 @@ private struct SingularityField:View {
     @AppStorage("gravity.travel") private var travel = 1.0
     @AppStorage("gravity.density") private var density = 0.7
     @State private var flight:FridayFlight?
+    @State private var destination:CGPoint?
     @State private var lastTick = 0.0
     @State private var nextReview = 0.0
     @State private var dragStart:CGPoint?
@@ -189,8 +197,13 @@ private struct SingularityField:View {
             .onChange(of:bounds,initial:true) { _,b in
                 let start = flight?.position ?? owner.gravity.lastPosition ?? saved(b)
                 let p = SingularityPolicy.clamp(start,b)
-                flight = FridayFlight(p)
-                settle(p,in:b,animate:false)
+                if var current = flight, enabled {
+                    current.position = p
+                    current.target = SingularityPolicy.clamp(current.target,b)
+                    flight = current
+                } else { settle(p,in:b,animate:false) }
+                destination = nil
+                nextReview = 0
                 refreshLens()
             }
             .onChange(of:owner.reset) { _,_ in settle(saved(bounds),in:bounds,animate:false) }
@@ -235,7 +248,6 @@ private struct SingularityField:View {
         guard enabled,dragStart == nil,var f = flight else { return }
         let now = uptime
         if now < nextReview && f.orbit == nil && f.velocity == .zero && f.position == f.target {
-            if !lowPower && distort && strength > 0 { refreshLens() }
             return
         }
         if now >= nextReview {
@@ -243,13 +255,18 @@ private struct SingularityField:View {
             let avoid = owner.obstacles()
             let mid = f.position
             let safe = SingularityPolicy.place(mid,within:b,diameter:diameter,avoiding:avoid)
-            if !roam || pinned {
+            let interacting = now < owner.gravity.interactingUntil
+            if !roam || pinned || interacting {
+                destination = nil
                 if safe != mid || f.orbit != nil || f.target != mid { f.steer(safe) }
             } else if now >= nextExplore || (f.speed < 30 && safe != mid) {
-                let elements = owner.gravity.surfaces.values.filter { b.contains(CGPoint(x:$0.midX,y:$0.midY)) }
+                let elements = owner.gravity.surfaces.values.filter { rect in
+                    b.contains(CGPoint(x:rect.midX,y:rect.midY)) && !avoid.contains(rect)
+                }
                 let mode = Int.random(in:0..<8)
                 if let anchor = elements.randomElement(),mode == 0 {
                     let pivot = CGPoint(x:anchor.midX,y:anchor.midY)
+                    destination = nil
                     f.orbit = pivot
                     f.angle = atan2(mid.y-pivot.y,mid.x-pivot.x)
                     f.clockwise = Bool.random() ? 1 : -1
@@ -266,16 +283,26 @@ private struct SingularityField:View {
                         goal.x = Bool.random() ? b.minX : b.maxX
                         goal.y = Bool.random() ? b.minY : b.maxY
                     } else if safe != mid { goal = safe }
-                    f.steer(SingularityPolicy.place(goal,within:b,diameter:diameter,avoiding:avoid))
+                    destination = SingularityPolicy.place(goal,within:b,diameter:diameter,avoiding:avoid)
                     nextExplore = now + Double.random(in:1.9...4.1)/max(0.5,travel)
                     if !owner.busy { owner.react(.curiosity) }
                 }
             }
-            if owner.expanded && (voice.speaking || owner.busy),roam,let message = owner.gravity.latestMessage,
-               message.intersects(b) {
-                let edge = message.midX < b.midX ? message.maxX+diameter : message.minX-diameter
-                let near = CGPoint(x:edge,y:message.midY)
-                f.steer(SingularityPolicy.place(near,within:b,diameter:diameter,avoiding:avoid))
+            if roam && !interacting && owner.manualUntil <= Date() && !voice.listening {
+                let cue:FridayGravity.Landmark?
+                if voice.speaking || owner.busy { cue = .message }
+                else if FocusClock.shared.model.session != nil { cue = .focus }
+                else if owner.event == .warning || !owner.text.isEmpty { cue = .deadline }
+                else { cue = nil }
+                if let cue,let anchor = owner.gravity.visible(cue,inside:b) {
+                    destination = SingularityPolicy.beside(anchor,from:mid,in:b,diameter:diameter,avoiding:avoid)
+                }
+            }
+            if let goal = destination {
+                f.steer(SingularityPolicy.waypoint(from:mid,to:goal,in:b,diameter:diameter,avoiding:avoid))
+            } else if f.orbit != nil && safe != mid {
+                f.steer(safe)
+                nextExplore = now + 0.8
             }
         }
         f.step(now-lastTick,bounds:b,rate:CGFloat(travel))
@@ -290,6 +317,7 @@ private struct SingularityField:View {
         refreshLens()
     }
     private func drag(_ center:CGPoint,_ b:CGRect,offset:CGPoint,finished:Bool) {
+        destination = nil
         if dragStart == nil { dragStart = center; owner.react(.following) }
         let p = dragStart ?? center
         let destination = SingularityPolicy.clamp(CGPoint(x:p.x+offset.x,y:p.y+offset.y),b)

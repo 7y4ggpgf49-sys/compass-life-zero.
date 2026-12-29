@@ -35,7 +35,7 @@ struct EvidenceEditor: View {
     var body: some View {
         Form {
             Section("Check the original") {
-                Text(verbatim: source.title)
+                Text(verbatim: source.title).fridayLens()
                 Link(destination: source.url) { Text(verbatim: source.id) }
                 Text("Record your own assessment. A search result alone does not verify a claim.").font(.caption)
             }

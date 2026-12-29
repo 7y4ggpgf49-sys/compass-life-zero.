@@ -73,13 +73,13 @@ struct OfficeDesk: View {
                     }),layout:$layout)
                 } else {
                 documentTools
-                TextEditor(text: Binding(get: { text }, set: { text = $0; previousText = nil })).accessibilityLabel("Document text")
+                TextEditor(text: Binding(get: { text }, set: { text = $0; previousText = nil })).accessibilityLabel("Document text").fridayLens(.control)
                 }
             } else {
                 worksheetControls
                 formatBar
                 HStack {
-                    Text(OfficeSheet.address(selected)).foregroundStyle(.yellow)
+                    Text(OfficeSheet.address(selected)).foregroundStyle(.yellow).fridayLens()
                     TextField("Value or formula", text: cellBinding(page, selected))
                         .textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
                 }
@@ -124,7 +124,7 @@ struct OfficeDesk: View {
                 }
             }
             Spacer()
-            Text("\(text.split(whereSeparator: { $0.isWhitespace }).count) words • \(text.count) characters")
+            Text("\(text.split(whereSeparator: { $0.isWhitespace }).count) words • \(text.count) characters").fridayLens()
                 .font(.caption).foregroundStyle(.secondary)
         }
         .sheet(isPresented: $replacing) {
@@ -133,7 +133,7 @@ struct OfficeDesk: View {
                     TextField("Find exact text", text: $find)
                     TextField("Replace with", text: $replacement)
                     let count = find.isEmpty ? 0 : text.components(separatedBy: find).count - 1
-                    Text("\(count) matches • case sensitive")
+                    Text("\(count) matches • case sensitive").fridayLens()
                     if count > 0, let first = text.range(of: find) {
                         Text(String(text[..<first.lowerBound].suffix(60)) + replacement + String(text[first.upperBound...].prefix(60)))
                     }

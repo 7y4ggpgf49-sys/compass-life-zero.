@@ -44,6 +44,54 @@ struct SingularityPolicy {
         }
         return best ?? CGPoint(x:start.x < bounds.midX ? bounds.minX : bounds.maxX,y:start.y)
     }
+    /// Park beside the visible landmark without sitting on its text.
+    static func beside(_ rect:CGRect,from p:CGPoint,in bounds:CGRect,diameter:CGFloat,avoiding obstacles:[CGRect]) -> CGPoint {
+        let clearance = max(44,diameter)/2 + 9
+        let edges = [CGPoint(x:rect.minX-clearance,y:rect.midY),CGPoint(x:rect.maxX+clearance,y:rect.midY),
+                     CGPoint(x:rect.midX,y:rect.minY-clearance),CGPoint(x:rect.midX,y:rect.maxY+clearance)]
+        let blocked = obstacles + [rect]
+        let choices = edges.filter { bounds.contains($0) && place($0,within:bounds,diameter:diameter,avoiding:blocked) == $0 }
+        return choices.min { hypot($0.x-p.x,$0.y-p.y) < hypot($1.x-p.x,$1.y-p.y) }
+            ?? place(p,within:bounds,diameter:diameter,avoiding:blocked)
+    }
+
+    /// Find the first blocked section and steer around a reachable corner.
+    /// The destination stays unchanged for the next route review.
+    static func waypoint(from p:CGPoint,to goal:CGPoint,in bounds:CGRect,diameter:CGFloat,avoiding obstacles:[CGRect]) -> CGPoint {
+        let r = max(44,diameter)/2 + 6
+        let blocked = obstacles.map { $0.insetBy(dx:-r,dy:-r) }.filter { !$0.contains(p) }
+        func entry(_ q:CGPoint,_ rect:CGRect) -> CGFloat? {
+            var lo:CGFloat = 0, hi:CGFloat = 1
+            for (start,delta,a,b) in [(p.x,q.x-p.x,rect.minX,rect.maxX),(p.y,q.y-p.y,rect.minY,rect.maxY)] {
+                if abs(delta) < 0.001 {
+                    if start < a || start > b { return nil }
+                } else {
+                    let u = (a-start)/delta, v = (b-start)/delta
+                    lo = max(lo,min(u,v))
+                    hi = min(hi,max(u,v))
+                }
+            }
+            return lo <= hi ? lo : nil
+        }
+        var first:CGFloat = 2
+        var wall = CGRect.null
+        for rect in blocked {
+            if let t = entry(goal,rect), t < first { wall = rect; first = t }
+        }
+        guard !wall.isNull else { return goal }
+        var best = p
+        var cost = CGFloat.infinity
+        for x in [wall.minX-14,wall.maxX+14] {
+            for y in [wall.minY-14,wall.maxY+14] {
+                let q = clamp(CGPoint(x:x,y:y),bounds)
+                let leg = hypot(q.x-p.x,q.y-p.y)
+                guard leg > 6,!blocked.contains(where:{ entry(q,$0) != nil }) else { continue }
+                let score = leg + hypot(q.x-goal.x,q.y-goal.y)
+                if score < cost { cost = score; best = q }
+            }
+        }
+        return best
+    }
     static func bubble(center:CGPoint,size:CGSize,screen:CGRect,diameter:CGFloat) -> CGPoint {
         let above = center.y-diameter/2-12-size.height/2
         let below = center.y+diameter/2+12+size.height/2

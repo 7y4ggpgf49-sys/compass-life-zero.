@@ -78,6 +78,23 @@ final class FridayUITests:XCTestCase {
         XCTAssertTrue(app.buttons["friday.send"].isEnabled)
     }
 
+    @MainActor func testManualDragAndReopen() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO","-singularity.y","0.1"]
+        app.launch()
+        let orb = app.descendants(matching:.any).matching(identifier:"friday.orb").firstMatch
+        XCTAssertTrue(orb.waitForExistence(timeout:25))
+        let initial = orb.frame
+        let end = app.coordinate(withNormalizedOffset:CGVector(dx:0.15,dy:0.68))
+        orb.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).press(forDuration:0.12,thenDragTo:end)
+        let moved = orb.frame
+        XCTAssertGreaterThan(hypot(initial.midX-moved.midX,initial.midY-moved.midY),45)
+        XCTAssertLessThanOrEqual(moved.width,80)
+        orb.tap()
+        XCTAssertTrue(app.buttons["friday.commands"].waitForExistence(timeout:10))
+    }
+
     @MainActor func testDiskChangesPixelsWithoutRoaming() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -111,11 +128,16 @@ final class FridayUITests:XCTestCase {
         app.buttons["Bend"].tap()
         XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout:5))
         let bent = grid.screenshot().image
+        app.buttons["Move field"].tap()
+        let shifted = grid.screenshot().image
+        XCTAssertEqual(try region(plain,offset:175),try region(shifted,offset:175))
+        XCTAssertNotEqual(try region(plain,offset:2),try region(shifted,offset:2))
         app.buttons["Restore"].tap()
         XCTAssertTrue(app.buttons["Bend"].waitForExistence(timeout:5))
         let after = grid.screenshot().image
         XCTAssertNotEqual(try region(plain,offset:175),try region(bent,offset:175))
         XCTAssertEqual(try region(plain,offset:2),try region(bent,offset:2))
         XCTAssertEqual(try region(plain,offset:175),try region(after,offset:175))
+        XCTAssertEqual(try region(plain,offset:2),try region(after,offset:2))
     }
 }

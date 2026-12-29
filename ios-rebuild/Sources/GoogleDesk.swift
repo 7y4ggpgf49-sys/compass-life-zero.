@@ -95,10 +95,10 @@ struct GoogleDesk: View {
                         if events.isEmpty { Text("No events returned.") }
                         ForEach(events.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }) { event in
                             VStack(alignment: .leading) {
-                                Text(event.title)
+                                Text(event.title).fridayLens(.deadline)
                                 if event.allDay == true { Text("All day • " + event.start + " until " + event.end + " (exclusive)").font(.caption) }
                                 else if let range = event.range {
-                                    Text(range.start.formatted() + " – " + range.end.formatted()).font(.caption)
+                                    Text(range.start.formatted() + " – " + range.end.formatted()).font(.caption).fridayLens()
                                 } else { Text(event.start + " – " + event.end).font(.caption) }
                             }
                         }

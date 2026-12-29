@@ -81,7 +81,7 @@ struct WorkflowRecoveryDesk:View {
                 ForEach(engine.delays.keys.sorted(),id:\.self) { id in
                     if let delay = engine.delays[id] {
                         VStack(alignment:.leading) {
-                            Text(routines.first { $0.id.uuidString == id }?.title ?? id).font(.headline)
+                            Text(routines.first { $0.id.uuidString == id }?.title ?? id).font(.headline).fridayLens()
                             Text("\(delay.failures) failures • retry after " + delay.next.formatted())
                             Button("Retry now") {
                                 engine.reset(id)

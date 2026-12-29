@@ -83,7 +83,7 @@ struct FridayCoaching: View {
                 Section("Last plan • \(plan.remaining) minutes free") {
                     ForEach(plan.timeline) { item in
                         VStack(alignment:.leading) {
-                            Text(item.task.title).font(.headline)
+                            Text(item.task.title).font(.headline).fridayLens(.deadline)
                             Text("\(item.task.minutes) minutes • finish \(item.end.formatted())")
                             Text(item.reason).font(.caption)
                             Button("Correct estimate") { correction = item.task.title; minutes = item.task.minutes }

@@ -28,7 +28,7 @@ struct GoalDesk: View {
         List {
             Section {
                 let count = goals.filter(\.isComplete).count
-                Text("\(count) of \(goals.count) complete").font(.title.bold()).foregroundStyle(Atlas.metal)
+                Text("\(count) of \(goals.count) complete").font(.title.bold()).foregroundStyle(Atlas.metal).fridayLens()
                 ProgressView(value: Double(count), total: Double(max(1,goals.count)))
                 TextField("New goal", text: $name)
                 Button("Create goal") {
@@ -45,10 +45,10 @@ struct GoalDesk: View {
                         GoalEditor(goal: goal, metric: metric)
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            Label(goal.title, systemImage: goal.isComplete ? "checkmark.seal.fill" : "target")
+                            Label(goal.title, systemImage: goal.isComplete ? "checkmark.seal.fill" : "target").fridayLens()
                             if let metric {
                                 ProgressView(value: Double(min(metric.achieved,metric.target)), total: Double(metric.target))
-                                Text("\(metric.achieved)/\(metric.target) \(metric.unit) · " + metric.deadline.formatted(date: .abbreviated, time: .omitted)).font(.caption)
+                                Text("\(metric.achieved)/\(metric.target) \(metric.unit) · " + metric.deadline.formatted(date: .abbreviated, time: .omitted)).font(.caption).fridayLens(.deadline)
                             }
                         }.padding(.vertical, 6)
                     }
@@ -114,7 +114,7 @@ private struct GoalEditor: View {
                     Text("Use a positive whole-number target, a lower completed amount and a deadline in the next 365 days for an open goal.").font(.caption)
                 }
                 ForEach(steps) { step in
-                    Text(step.title + "\n" + step.due.formatted()).font(.callout)
+                    Text(step.title + "\n" + step.due.formatted()).font(.callout).fridayLens(.deadline)
                 }
                 Button("Save and add missing checkpoints to Tasks") { save(steps) }.disabled(steps.isEmpty)
                 Text("Existing tasks stay in place. Completing tasks does not change your measured progress.").font(.caption)

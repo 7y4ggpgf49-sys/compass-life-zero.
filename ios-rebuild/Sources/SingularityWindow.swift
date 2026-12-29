@@ -89,7 +89,7 @@ import UIKit
     // or rendered pixels are collected or transmitted.
     func obstacles() -> [CGRect] {
         guard let window else { return [] }
-        var result:[CGRect] = []
+        var result = gravity.controls
         var count = 0
         func inspect(_ view:UIView) {
             guard !(view is FridayTouch.Surface), !view.isHidden,view.alpha > 0.05,count < 450 else { return }

@@ -46,7 +46,7 @@ struct GrowthDesk: View {
                             Image(systemName: symbols[i]).frame(width: 26).foregroundStyle(Atlas.gold)
                             VStack(alignment: .leading) {
                                 HStack {
-                                    Text(branch).font(.headline)
+                                    Text(branch).font(.headline).fridayLens()
                                     Spacer()
                                     Text("LV \(1 + count / 10)").font(.caption.monospacedDigit())
                                 }

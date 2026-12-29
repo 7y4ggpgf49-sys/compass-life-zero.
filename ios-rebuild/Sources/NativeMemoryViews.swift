@@ -37,7 +37,7 @@ struct NativeMemoryScreen: View {
             if !message.isEmpty { Text(message).foregroundStyle(.red) }
             ForEach(results) { memory in
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(memory.title).font(.headline)
+                    Text(memory.title).font(.headline).fridayLens()
                     Text(memory.content).font(.subheadline).foregroundStyle(.secondary)
                     Text("Updated " + memory.updatedAt.formatted(date: .abbreviated, time: .shortened))
                         .font(.caption2).foregroundStyle(.tertiary)

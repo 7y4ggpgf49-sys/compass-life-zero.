@@ -48,7 +48,7 @@ private struct LifeRow: View {
     let item:LifeEntry
     var body: some View {
         VStack(alignment:.leading,spacing:4) {
-            Text(verbatim:item.title).font(.headline)
+            Text(verbatim:item.title).font(.headline).fridayLens()
             Text(verbatim:[item.group,item.kind.form.label,item.state].filter{ !$0.isEmpty }.joined(separator:" • ")).font(.caption)
             Text(item.scheduled.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundStyle(.secondary)
             if let amount = item.measure { Text(verbatim:amount).font(.subheadline).monospacedDigit() }

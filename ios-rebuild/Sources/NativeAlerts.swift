@@ -141,7 +141,7 @@ struct NativeAlerts:View {
     private var upcoming:some View {
         VStack(alignment:.leading,spacing:12) {
             HStack {
-                Text("Up next").font(.headline)
+                Text("Up next").font(.headline).fridayLens()
                 Spacer()
                 NavigationLink("Manage") { AlertSchedule() }
             }

@@ -96,7 +96,7 @@ struct FridaySimulatorCheck:View {
                        "orb bounds " + String(describing:frame) + ", phase " + String(describing:owner.phase))
             let identity = ObjectIdentifier(owner)
             probe.begin()
-            if FridayGravity.supported && !UIAccessibility.isReduceMotionEnabled && !ProcessInfo.processInfo.isLowPowerModeEnabled {
+            if !UIAccessibility.isReduceMotionEnabled && !ProcessInfo.processInfo.isLowPowerModeEnabled {
                 let initial = owner.orbFrame
                 var moved = false
                 for _ in 0..<90 {
@@ -157,6 +157,10 @@ struct GravityCalibration:View {
             .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { rect = $0 }
             .accessibilityElement(children:.ignore)
             .accessibilityLabel("Calibration grid").accessibilityIdentifier("gravity.grid")
+            Button("Move field") {
+                let point = CGPoint(x:rect.minX+48,y:rect.midY)
+                gravity.frames.send(.init(center:point,radius:110,strength:1,motion:1,phase:1))
+            }.disabled(!active)
             Button(active ? "Restore" : "Bend") {
                 active.toggle()
                 let point = CGPoint(x:rect.midX,y:rect.midY)
