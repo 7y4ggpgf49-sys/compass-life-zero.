@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class FridayUITests:XCTestCase {
     @MainActor func testAssistantAndRoamingControls() {
@@ -34,5 +35,29 @@ final class FridayUITests:XCTestCase {
         let shot = XCTAttachment(screenshot:app.screenshot())
         shot.lifetime = .keepAlways
         add(shot)
+    }
+    @MainActor func testMetalBendsOnlyNearbyPixels() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-GravityCalibration"]
+        app.launch()
+        let grid = app.descendants(matching:.any).matching(identifier:"gravity.grid").firstMatch
+        XCTAssertTrue(grid.waitForExistence(timeout:12))
+        func region(_ image:UIImage,offset:CGFloat) throws -> Data {
+            let source = try XCTUnwrap(image.cgImage)
+            let k = CGFloat(source.width)/300
+            let box = CGRect(x:offset*k,y:130*k,width:35*k,height:40*k).integral
+            let crop = try XCTUnwrap(source.cropping(to:box))
+            return try XCTUnwrap(UIImage(cgImage:crop).pngData())
+        }
+        let plain = grid.screenshot().image
+        app.buttons["Bend"].tap()
+        XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout:5))
+        let bent = grid.screenshot().image
+        app.buttons["Restore"].tap()
+        XCTAssertTrue(app.buttons["Bend"].waitForExistence(timeout:5))
+        let after = grid.screenshot().image
+        XCTAssertNotEqual(try region(plain,offset:175),try region(bent,offset:175))
+        XCTAssertEqual(try region(plain,offset:2),try region(bent,offset:2))
+        XCTAssertEqual(try region(plain,offset:175),try region(after,offset:175))
     }
 }

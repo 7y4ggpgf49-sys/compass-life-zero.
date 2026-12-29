@@ -28,6 +28,7 @@ struct FridayHitZone:UIViewRepresentable {
 }
 
 @MainActor final class LivingFriday:ObservableObject {
+    let gravity = FridayGravity()
     weak var orb:UIView?
     weak var bubble:UIView?
     var window:UIWindow? { orb?.window ?? bubble?.window }

@@ -9,7 +9,9 @@ struct CompassRebuiltApp: App {
     var body: some Scene {
         WindowGroup {
             #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
-            if ProcessInfo.processInfo.arguments.contains("-FridayCheck") {
+            if ProcessInfo.processInfo.arguments.contains("-GravityCalibration") {
+                GravityCalibration()
+            } else if ProcessInfo.processInfo.arguments.contains("-FridayCheck") {
                 FridaySimulatorCheck().modelContainer(FridaySimulatorCheck.fixture).preferredColorScheme(.dark)
             } else { normalRoot }
             #else

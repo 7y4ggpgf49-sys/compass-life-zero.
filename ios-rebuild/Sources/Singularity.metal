@@ -92,3 +92,47 @@ static float compassDisk(float r, float2 azimuth, float t, float power, float fo
     float alpha = max(1.0f-smoothstep(shadow+.02f,shadow+.17f,b),max(rgb.r,max(rgb.g,rgb.b)));
     return half4(half3(saturate(rgb)),half(saturate(alpha))) * color.a;
 }
+
+// Inverse sampling draws edge features toward the mass. The compact support
+// and zero slope at its boundary remove the need for a persistent texture.
+[[ stitchable ]] float2 fridayLens(float2 position, float2 center, float radius,
+                                   float strength, float motion, float phase) {
+    float2 offset = position-center;
+    float d2 = dot(offset,offset);
+    if (d2 >= radius*radius || d2 < .0001f || strength <= 0.f) return position;
+    float d = sqrt(d2);
+    float u = d/radius;
+    float falloff = (1.f-u)*(1.f-u);
+    float ripple = motion * sin(23.f*u-phase) * 0.115f;
+    float shift = min(22.f, strength * falloff * min(d,24.f) * (0.8f+ripple));
+    return position + offset*(shift/d);
+}
+
+// Solve the inverse trajectory in a warped polar grid. Each angular lane
+// has its own clock and repeated births. Radius decreases as time^(2/3)
+// toward impact, so the same temporal tail stretches as it falls.
+[[ stitchable ]] half4 fridayInfall(float2 position, half4 color, float4 box, float t,
+                                     float horizon, float density, float energy) {
+    float2 p = position-box.xy-box.zw*.5f;
+    float d = length(p);
+    float span = box.z*.5f-horizon;
+    float r = (d-horizon)/span;
+    if (r <= 0.f || r >= 1.f || density <= 0.f) return half4(0);
+    float lanes = floor(12.f+27.f*density);
+    float turn = atan2(p.y,p.x)*0.15915494f + .19f*log(.08f+r);
+    float slot = fract(turn)*lanes;
+    float lane = floor(slot);
+    float seed = compassNoise(float2(lane,8.9f));
+    float speed = .22f+.14f*seed+.06f*energy;
+    float birth = t*speed + compassNoise(float2(lane,4.3f));
+    float jitter = compassNoise(float2(lane,floor(birth)));
+    float side = abs(fract(slot)-(.28f+.44f*jitter))*6.2831853f*d/lanes;
+    float delay = r*sqrt(r) - (1.f-fract(birth));
+    float width = mix(.24f,.72f,r)*(.75f+seed*.5f);
+    float point = exp2(-abs(delay)*220.f);
+    float stream = delay > 0.f ? exp2(-delay*(19.f+95.f*r)) : 0.f;
+    float light = (point+.62f*stream)*exp2(-side*side/(width*width));
+    float alpha = saturate(light*(.42f+.54f*seed+.2f*energy)) * smoothstep(0.f,.05f,r)
+                * (1.f-smoothstep(.75f,1.f,r))*smoothstep(0.f,.09f,fract(birth));
+    return half4(1.h,.71h,.26h,1.h)*half(alpha)*color.a;
+}

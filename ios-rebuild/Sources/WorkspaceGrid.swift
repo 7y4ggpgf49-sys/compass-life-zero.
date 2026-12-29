@@ -228,7 +228,7 @@ struct WorkspaceGrid: View {
                     }
                     if type.isAccessibilitySize { Text(item.title).fixedSize(horizontal:false,vertical:true) }
                 }.multilineTextAlignment(.leading).foregroundStyle(Atlas.gold)
-                    .padding().background(Atlas.panel,in:RoundedRectangle(cornerRadius:14))
+                    .padding().background(Atlas.panel,in:RoundedRectangle(cornerRadius:14)).fridayLens()
             } else {
                 WorkspaceCard(title:item.title,icon:item.icon,index:item.id,pinned:pinned)
             }

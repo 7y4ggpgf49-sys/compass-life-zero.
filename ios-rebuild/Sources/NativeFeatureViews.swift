@@ -222,7 +222,7 @@ struct AssistantScreen: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 12) {
-                            if lines.isEmpty { welcome.padding(.top, 38) }
+                            if lines.isEmpty { welcome.fridayLens().padding(.top, 38) }
                             ForEach(lines) { line in
                                 HStack {
                                     if line.role == "assistant" { bubble(line.text, assistant: true); Spacer(minLength: 28) }
@@ -623,6 +623,7 @@ struct AssistantScreen: View {
             .textSelection(.enabled)
             .background(assistant ? Color(white: 0.075).opacity(0.95) : Color(red: 0.20, green: 0.17, blue: 0.11), in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(NativeFeatureStyle.gold.opacity(assistant ? 0.2 : 0.46)))
+            .fridayLens(message:true)
             .anchorPreference(key: AssistantBubbleBounds.self, value: .bounds) { $0 }
             .frame(maxWidth: 310, alignment: assistant ? .leading : .trailing)
     }

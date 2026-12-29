@@ -96,7 +96,7 @@ import Charts
             .accessibilityLabel(paused ? "Paused" : "Remaining time")
             .accessibilityValue("\(left/60) minutes, \(left%60) seconds")
             VStack(alignment:.leading,spacing:8) {
-                Text(s.label).font(.headline)
+                Text(s.label).font(.headline).fridayLens()
                 if paused { Text("Paused").font(.caption) }
                 else { Text("Ends \(s.end.formatted(date:.omitted,time:.shortened))").font(.caption) }
                 if s.pomodoro {

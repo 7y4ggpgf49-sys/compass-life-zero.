@@ -95,7 +95,7 @@ struct DayCompass: View {
         }.frame(minHeight:176)
         .background(RadialGradient(colors:[.brown.opacity(0.42),.black],center:.topTrailing,startRadius:0,endRadius:330))
         .clipShape(RoundedRectangle(cornerRadius:26))
-        .overlay(RoundedRectangle(cornerRadius:26).stroke(Atlas.gold.opacity(contrast == .increased ? 0.8 : 0.34)))
+        .overlay(RoundedRectangle(cornerRadius:26).stroke(Atlas.gold.opacity(contrast == .increased ? 0.8 : 0.34))).fridayLens()
         .accessibilityElement(children:.ignore)
         .accessibilityLabel("Today’s planner")
         .accessibilityValue(total == 0 ? "No tasks scheduled" : "\(done) of \(total) tasks complete")
@@ -142,7 +142,7 @@ struct WorkspaceCard: View {
         .padding(15).frame(maxWidth:.infinity,minHeight:110,alignment:.leading)
         .background { backdrop }
         .clipShape(RoundedRectangle(cornerRadius:19))
-        .overlay(RoundedRectangle(cornerRadius:19).stroke(Color.white.opacity(contrast == .increased ? 0.65 : 0.15)))
+        .overlay(RoundedRectangle(cornerRadius:19).stroke(Color.white.opacity(contrast == .increased ? 0.65 : 0.15))).fridayLens()
     }
 }
 
@@ -172,7 +172,7 @@ struct WeekRail: View {
                             Capsule().frame(width:CGFloat(min(count,5) * 3 + 3),height:3).opacity(count == 0 ? 0.14 : 1)
                         }.padding(.vertical,12).frame(minWidth:max(44,dayWidth),maxWidth:.infinity)
                             .foregroundStyle(selected ? Color.black : Atlas.gold)
-                            .background(selected ? Atlas.gold : Atlas.panel,in:Capsule())
+                            .background(selected ? Atlas.gold : Atlas.panel,in:Capsule()).fridayLens()
                             .overlay(Capsule().stroke(Atlas.gold.opacity(selected ? 1 : 0.25), lineWidth:selected ? 2 : 1))
                     }.buttonStyle(.plain)
                     .accessibilityLabel(date.formatted(date:.long,time:.omitted) + ", \(count) open tasks")

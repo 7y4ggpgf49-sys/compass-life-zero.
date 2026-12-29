@@ -223,7 +223,7 @@ private struct HomeScreen: View {
                             Text(profile.first(where: { $0.title == ProfileInterview.name })?.content ?? "Personalize your day")
                                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         }
-                    }
+                    }.fridayLens()
                     Button { tab = 1 } label: {
                         DayCompass(done:today.filter(\.isComplete).count,total:today.count)
                     }.buttonStyle(.plain)
@@ -234,7 +234,7 @@ private struct HomeScreen: View {
                             Spacer()
                             if !typeSize.isAccessibilitySize { Image(systemName:"arrow.up.right").accessibilityHidden(true) }
                         }.padding(16).foregroundStyle(.black)
-                            .background(Atlas.gold,in:RoundedRectangle(cornerRadius:20))
+                            .background(Atlas.gold,in:RoundedRectangle(cornerRadius:20)).fridayLens()
                             .multilineTextAlignment(.leading)
                     }
                     if shortcuts {
@@ -248,12 +248,12 @@ private struct HomeScreen: View {
                         NavigationLink { WorkloadDesk() } label: {
                             Label("Workload by date",systemImage:"chart.bar.xaxis").font(.headline)
                                 .frame(maxWidth:.infinity,alignment:.leading).padding(14)
-                                .background(Atlas.panel,in:RoundedRectangle(cornerRadius:16))
+                                .background(Atlas.panel,in:RoundedRectangle(cornerRadius:16)).fridayLens()
                         }.tint(Atlas.gold)
                         NavigationLink { TrendsDashboard() } label: {
                             Label("Explore daily trends", systemImage:"chart.xyaxis.line").font(.headline)
                                 .frame(maxWidth:.infinity, alignment:.leading).padding(14)
-                                .background(Atlas.gold.opacity(0.12), in:RoundedRectangle(cornerRadius:16))
+                                .background(Atlas.gold.opacity(0.12), in:RoundedRectangle(cornerRadius:16)).fridayLens()
                         }.tint(Atlas.gold)
                         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:12)) : AnyLayout(HStackLayout(spacing:12))
                         layout {
@@ -278,7 +278,7 @@ private struct HomeScreen: View {
                                     }
                                     Spacer()
                                 }
-                                .padding(14).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 14))
+                                .padding(14).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 14)).fridayLens()
                             }
                         }
                     }
@@ -294,7 +294,7 @@ private struct HomeScreen: View {
                                 }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(16).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 16))
+                            .padding(16).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 16)).fridayLens()
                         } else {
                             EmptyPanel(symbol: "scope", title: "Set a direction", detail: "Add a goal to keep your priorities visible.")
                         }
@@ -343,7 +343,7 @@ private struct HomeScreen: View {
             .multilineTextAlignment(.leading).foregroundStyle(Atlas.gold)
             .padding(.horizontal,10).padding(.vertical,6)
             .frame(maxWidth:.infinity,minHeight:48,alignment:.leading)
-            .background(Atlas.panel,in:RoundedRectangle(cornerRadius:14))
+            .background(Atlas.panel,in:RoundedRectangle(cornerRadius:14)).fridayLens()
     }
 
     private var greeting: String {
@@ -456,7 +456,7 @@ private struct TaskRow: View {
                         .font(.caption).foregroundStyle(Atlas.muted)
                 }
                 Spacer()
-            }
+            }.fridayLens()
         }
         .buttonStyle(.plain)
         .accessibilityLabel(task.title + ", due " + task.dueDate.formatted(date:.abbreviated,time:.shortened))
@@ -613,7 +613,7 @@ private struct SettingsScreen: View {
                     RememberDevicePanel()
                     NavigationLink("Workflow recovery") { WorkflowRecoveryDesk() }
                     NavigationLink("Permissions and diagnostics") { PermissionDesk() }
-                    Label("Protected by Face ID or device passcode", systemImage: "faceid")
+                    Label("Protected by Face ID or device passcode", systemImage: "faceid").fridayLens()
                     Text("Tasks and goals are stored on this device. You can enable encrypted sync in Connections.")
                         .font(.footnote).foregroundStyle(Atlas.muted)
                 }
@@ -665,7 +665,7 @@ private struct MetricCard: View {
         .accessibilityLabel(title)
         .accessibilityValue(value)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 16))
+        .padding(16).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 16)).fridayLens()
     }
 }
 
@@ -691,6 +691,6 @@ private struct EmptyPanel: View {
             Text(detail).font(.subheadline).foregroundStyle(Atlas.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 16))
+        .padding(16).background(Atlas.panel, in: RoundedRectangle(cornerRadius: 16)).fridayLens()
     }
 }

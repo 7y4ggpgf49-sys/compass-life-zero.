@@ -38,6 +38,10 @@ jobs:
             sudo xcode-select -s "$sdk/Contents/Developer"
           fi
           xcodebuild -version
+          if ! xcrun --sdk iphoneos metal --version; then
+            xcodebuild -downloadComponent MetalToolchain
+            xcrun --sdk iphoneos metal --version
+          fi
           xcrun --sdk iphoneos --show-sdk-version
       - name: Generate iPhone-only project
         run: |

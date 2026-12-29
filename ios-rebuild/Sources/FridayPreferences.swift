@@ -2,11 +2,6 @@ import SwiftUI
 
 struct FridayHome:View {
     @EnvironmentObject private var owner:LivingFriday
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    @AppStorage("compass.motion") private var motion = true
-    @AppStorage("singularity.diameter") private var size = 56.0
-    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-
     var body:some View {
         VStack(spacing:0) {
             HStack {
@@ -15,9 +10,7 @@ struct FridayHome:View {
                 }.accessibilityLabel("Minimize Friday").accessibilityIdentifier("friday.minimize")
                 Spacer()
                 Button { owner.listen() } label: {
-                    LivingOrb(owner:owner,diameter:min(80,max(40,size)),
-                              moving:owner.expanded && owner.phase == .active && motion && !reduce,lowPower:lowPower)
-                        .background(FridayHitZone())
+                    FridayWave(live:true).frame(width:60,height:44).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel("Start or stop listening").accessibilityIdentifier("friday.voice")
                 Spacer()
                 Button { owner.menu = true } label: {
@@ -26,9 +19,6 @@ struct FridayHome:View {
             }
             .padding(.horizontal).foregroundStyle(Atlas.gold)
             AssistantScreen(startContext:owner.context == nil ? nil : owner.origin,leaveOverlay:{ owner.minimize() })
-        }
-        .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange)) { _ in
-            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
     }
 }
@@ -81,7 +71,12 @@ struct FridayQuickPanel:View {
 struct FridayPreferences:View {
     @EnvironmentObject private var owner:LivingFriday
     @AppStorage("friday.bar") private var visible = true
-    @AppStorage("singularity.diameter") private var size = 56.0
+    @AppStorage("singularity.diameter") private var size = 48.0
+    @AppStorage("gravity.radius") private var radius = 110.0
+    @AppStorage("gravity.strength") private var strength = 0.8
+    @AppStorage("gravity.density") private var density = 0.7
+    @AppStorage("gravity.travel") private var travel = 1.0
+    @AppStorage("gravity.audio") private var audio = true
     @AppStorage("singularity.roam") private var roam = true
     @AppStorage("singularity.page") private var page = false
     @AppStorage("singularity.sleep") private var sleeping = false
@@ -101,6 +96,23 @@ struct FridayPreferences:View {
                     visible = true; owner.hiddenUntil = nil; x = 0.97; y = 0.10; owner.reset = UUID()
                 }
                 Text("Tap for full conversation, double tap for voice, hold for commands or drag to move. Turn exploration off to stay near your chosen position.").font(.footnote)
+            }
+            Section("Gravity and motion") {
+                if FridayGravity.supported {
+                    LabeledContent("Distortion radius",value:"\(Int(radius)) pt")
+                    Slider(value:$radius,in:60...175,step:5).accessibilityLabel("Distortion radius")
+                    LabeledContent("Gravity strength",value:strength.formatted(.percent))
+                    Slider(value:$strength,in:0...1.5,step:0.05).accessibilityLabel("Gravity strength")
+                } else { Text("Metal lensing is unavailable on this device. Friday uses Canvas.") }
+                LabeledContent("Particle density",value:density.formatted(.percent))
+                Slider(value:$density,in:0...1,step:0.05).accessibilityLabel("Particle density")
+                LabeledContent("Roaming speed",value:travel.formatted(.percent))
+                Slider(value:$travel,in:0.5...2,step:0.1).accessibilityLabel("Roaming speed").disabled(!roam)
+                Toggle("React to voice amplitude",isOn:$audio)
+                Button("Restore gravity defaults") {
+                    size = 48; strength = 0.8; density = 0.7; travel = 1; radius = 110; audio = true
+                }
+                Text("Lensing applies to supported content. Reduce Motion, VoiceOver, Low Power Mode and the keyboard suspend gravity.")
             }
             Section("Interruptions") {
                 Toggle("Allow local page context",isOn:$page)

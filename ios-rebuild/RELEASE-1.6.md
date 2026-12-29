@@ -1,4 +1,4 @@
-# Compass native 1.6 · Build 14
+# Compass native 1.6 · Build 15
 
 Use the branch compass-1-6-native in Codemagic. Keep a verified offline backup and your current installation. Use your original signing team and personal app identifier. GitHub IPAs require signing. See README.md and RELEASE-1.5.md for prior setup, vault compatibility and rollback.
 
@@ -68,3 +68,9 @@ Say “Siri, start Friday in Compass”. Authenticate and allow speech recogniti
 ## Build 14 • Assistant tab repair
 
 Open Assistant for the conversation, keyboard, microphone and send control. Tap the black hole above the chat for voice or the sliders for quick commands, settings, history and code. Minimize to return to your previous tab. The roaming control is attached to the app view itself and no longer creates another window. If you previously disabled the roaming control, use Settings → Living Singularity settings → Return to the upper right.
+
+## Build 15 • Gravity
+
+Friday roams on the Assistant tab as well. The waveform above chat controls listening. On another tab, tap the black hole for chat, double tap for voice, hold for commands or drag it to reposition. Living Singularity settings include gravity, radius, density, speed, voice amplitude, personality, initiative and quiet periods. Existing saved sizes take precedence over the 48 pt default.
+
+The Metal effect samples participating cards, text and graphics in their original places. System views, keyboards and unmodified surfaces stay flat. Low Power Mode, VoiceOver and Reduce Motion suspend lensing. Save a backup and verify upgrade, touch handling, motion, thermals and energy on your iPhone.

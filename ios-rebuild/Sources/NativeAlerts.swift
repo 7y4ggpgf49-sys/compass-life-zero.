@@ -103,7 +103,7 @@ struct NativeAlerts:View {
                 NavigationLink { AlertEditor() } label: {
                     Label("New reminder",systemImage:"plus.circle.fill")
                         .font(.headline).frame(maxWidth:.infinity).padding(15)
-                        .foregroundStyle(Color.black).background(Atlas.gold,in:RoundedRectangle(cornerRadius:17))
+                        .foregroundStyle(Color.black).background(Atlas.gold,in:RoundedRectangle(cornerRadius:17)).fridayLens()
                 }
                 upcoming
                 VStack(spacing:0) {
@@ -165,7 +165,7 @@ struct NativeAlerts:View {
 private extension View {
     func alertCard() -> some View {
         frame(maxWidth:.infinity,alignment:.leading).padding(16)
-            .background(Color.white.opacity(0.065),in:RoundedRectangle(cornerRadius:20))
+            .background(Color.white.opacity(0.065),in:RoundedRectangle(cornerRadius:20)).fridayLens()
     }
 }
 private struct AlertRow:View {

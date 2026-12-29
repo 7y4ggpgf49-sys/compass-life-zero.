@@ -7,6 +7,7 @@ struct SingularityRenderer: View {
     let amplitude:Double
     let moving:Bool
     let lowPower:Bool
+    @AppStorage("gravity.density") private var density = 0.7
     @State private var clock = SingularityClock()
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -39,7 +40,7 @@ struct SingularityRenderer: View {
         let energy = min(1,profile.energy + signal*0.66)
         TimelineView(.animation(minimumInterval:1.0/(lowPower ? 20.0 : 60.0),paused:speed == 0)) { _ in
             let t = clock.value(at:ProcessInfo.processInfo.systemUptime)
-            SingularityFrame(t:t,energy:energy,ember:state == .warning ? 1 : 0,lowPower:lowPower,metal:Self.metal)
+            SingularityFrame(t:t,energy:energy,ember:state == .warning ? 1 : 0,lowPower:lowPower,metal:Self.metal,density:density)
                 .animation(speed == 0 ? nil : .easeOut(duration:0.12),value:energy)
         }
         .frame(width:diameter,height:diameter)
@@ -54,6 +55,7 @@ private struct SingularityFrame:View, Animatable {
     var energy:Double
     let ember:Double
     let lowPower,metal:Bool
+    let density:Double
     var animatableData:Double {
         get { energy }
         set { energy = newValue }
@@ -111,7 +113,7 @@ private struct SingularityFrame:View, Animatable {
     }
 
     private func particles(_ c:inout GraphicsContext,radius:Double) {
-        let count = SingularityOrbits.budget(diameter:radius*2,lowPower:lowPower)
+        let count = Int(Double(SingularityOrbits.budget(diameter:radius*2,lowPower:lowPower)) * min(1,max(0,density)))
         let trail = 0.036+energy*0.12
         let gold = Color(red:1,green:0.74-ember*0.34,blue:0.25)
         var small = Path(), bright = Path(), tail = Path(), tip = Path()

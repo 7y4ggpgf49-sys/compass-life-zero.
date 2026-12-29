@@ -92,6 +92,16 @@ struct FridaySimulatorCheck:View {
             guard let host = owner.window else { throw CocoaError(.fileNoSuchFile) }
             try verify(owner.orb?.window === host && !host.isHidden && (owner.orb?.bounds.width ?? 0) >= 40,"visible orb")
             probe.begin()
+            if FridayGravity.supported && !UIAccessibility.isReduceMotionEnabled && !ProcessInfo.processInfo.isLowPowerModeEnabled {
+                let initial = owner.gravity.lastPosition
+                var moved = false
+                for _ in 0..<90 {
+                    try await Task.sleep(for:.milliseconds(100))
+                    if let start = initial,let next = owner.gravity.lastPosition,
+                       hypot(start.x-next.x,start.y-next.y) > 4 { moved = true; break }
+                }
+                try verify(moved,"autonomous motion")
+            }
             let actions = FridayActions()
             let calendar = CompassCalendar()
             let page = try await FridayRegistry.handle("Open Tasks",context:nil,db:db,actions:actions,calendar:calendar)
@@ -118,6 +128,36 @@ struct FridaySimulatorCheck:View {
             result = "PASS • 11-record encrypted recovery in both routine modes, navigation, confirmation, in-memory task readback, full conversation and bubble. " + metrics
         } catch { result = "FAIL • " + error.localizedDescription + " " + probe.end() }
         try? result.write(to:file,atomically:true,encoding:.utf8)
+    }
+}
+
+/// A static grid of live SwiftUI paths isolates sampling from particle motion.
+/// The UI test compares the same screen regions before, during and after lensing.
+struct GravityCalibration:View {
+    @State private var gravity = FridayGravity()
+    @State private var rect = CGRect.zero
+    @State private var active = false
+    var body:some View {
+        VStack {
+            Canvas { context,size in
+                for i in 0..<30 {
+                    let line = CGRect(x:CGFloat(i)*10,y:0,width:3,height:size.height)
+                    context.fill(Path(line),with:.color(.white))
+                }
+            }
+            .frame(width:300,height:300)
+            .background(.black)
+            .fridayLens()
+            .environment(\.fridayGravity,gravity)
+            .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { rect = $0 }
+            .accessibilityElement(children:.ignore)
+            .accessibilityLabel("Calibration grid").accessibilityIdentifier("gravity.grid")
+            Button(active ? "Restore" : "Bend") {
+                active.toggle()
+                let point = CGPoint(x:rect.midX,y:rect.midY)
+                gravity.frames.send(active ? .init(center:point,radius:110,strength:1,motion:0,phase:0) : nil)
+            }
+        }
     }
 }
 #endif
