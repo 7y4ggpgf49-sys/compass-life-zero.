@@ -111,6 +111,25 @@ import UIKit
     @Published var listeningRequest = UUID()
     @Published var command = UUID()
     @Published var announcement = UUID()
+    @Published var activity:SingularityMood?
+    func presentation(_ voice:CompassVoice) -> SingularityMood {
+        let prefs = UserDefaults.standard
+        let mood = SingularityPolicy.mood(listening:voice.listening,speaking:voice.speaking,busy:busy,
+            working:action,sleeping:prefs.bool(forKey:"singularity.sleep"),event:event,
+            research:consultingResearcher,approval:reviewMessage != nil)
+        if voice.listening || voice.speaking || consultingResearcher { return mood }
+        if busy {
+            if streaming { return .presenting }
+            if let activity { return activity }
+            return mood
+        }
+        if mood != .idle { return mood }
+        if keyboardReply || inConversation { return .waiting }
+        if prefs.bool(forKey:"singularity.focus") || prefs.bool(forKey:"singularity.mute") { return .quiet }
+        if !text.isEmpty { return .presenting }
+        if prefs.bool(forKey:"compass.assistant.forceLocal") { return .offline }
+        return .idle
+    }
     @Published var busy = false
     @Published var action = false
     @Published var consultingResearcher = false

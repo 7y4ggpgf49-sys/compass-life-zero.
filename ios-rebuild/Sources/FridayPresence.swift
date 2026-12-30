@@ -28,9 +28,9 @@ enum FridayEnergy:String,CaseIterable {
     var key:String { "presence.color."+rawValue }
     static func forMood(_ mood:SingularityMood) -> Self {
         switch mood {
-        case .listening,.working: return .input
-        case .researching,.thinking: return .reasoning
-        case .speaking: return .output
+        case .listening,.working,.understanding,.organizing,.navigating: return .input
+        case .researching,.thinking,.planning: return .reasoning
+        case .speaking,.presenting: return .output
         case .celebrating: return .verified
         case .approval: return .approval
         case .warning,.recovering: return .error
@@ -63,9 +63,9 @@ struct FridayPose {
     let mood:SingularityMood
     var stride:Double { sin(time*5)*travel }
     var breath:Double { sin(time*1.8)*0.48 }
-    var resting:Bool { mood == .sleeping }
+    var resting:Bool { mood == .sleeping || mood == .quiet || mood == .waiting }
     var blink:Double {
-        if resting { return 0 }
+        if mood == .sleeping { return 0 }
         let phase = (time+0.32*sin(time*0.72)).truncatingRemainder(dividingBy:4.6)
         return 1-max(0,1-abs(phase-3.9)/0.115)*min(1,expression*1.6)
     }

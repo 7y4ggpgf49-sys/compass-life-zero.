@@ -71,7 +71,10 @@ struct FridayLivingLayer:View {
             Stability.shared.mark(.friday,mood:active ? .listening : (voice.speaking ? .speaking : .idle))
         }
         .onChange(of:visible) { _,value in if value { owner.awake = true } else { stopInitiative() } }
-        .onChange(of:owner.area) { _,_ in nextReview = Date().addingTimeInterval(3) }
+        .onChange(of:owner.area) { _,_ in
+            nextReview = Date().addingTimeInterval(3)
+            if !owner.busy && owner.event == .idle { owner.react(.navigating,seconds:1) }
+        }
         .onChange(of:settings || owner.menu || !enabled) { _,blocked in
             if blocked && proactive != nil { stopInitiative() }
         }
@@ -216,7 +219,7 @@ struct LivingOrb:View {
     @EnvironmentObject private var voice:CompassVoice
     @AppStorage("singularity.sleep") private var sleeping = false
     var body:some View {
-        let mood = SingularityPolicy.mood(listening:voice.listening,speaking:voice.speaking,busy:owner.busy,working:owner.action,sleeping:sleeping,event:owner.event,research:owner.consultingResearcher,approval:owner.reviewMessage != nil)
+        let mood = owner.presentation(voice)
         let level = audio && (voice.listening || voice.speaking) ? min(1,Double(voice.levels.last ?? 0)*voiceGain) : 0
         FridayPortrait(diameter:diameter,state:mood,amplitude:level,frequency:voice.brightness,
                        moving:moving,lowPower:lowPower,dispersing:owner.absorbing || owner.sweeping,
@@ -383,7 +386,7 @@ struct SingularityField:View {
                 .scaleEffect(vortex ? 0.04 : 1)
                 .allowsHitTesting(false).accessibilityHidden(true)
             if !owner.keyboardReply && owner.reviewMessage == nil {
-                FridayTouch(owner:owner,diameter:diameter) { offset,finished in
+                FridayTouch(owner:owner,diameter:diameter,status:owner.presentation(voice).rawValue) { offset,finished in
                     drag(center,bounds,offset:offset,finished:finished)
                 }.frame(width:diameter,height:diameter).contentShape(Circle())
             }
@@ -394,7 +397,8 @@ struct SingularityField:View {
     }
 
     private var uptime:Double { ProcessInfo.processInfo.systemUptime }
-    private var enabled:Bool { moving && !voiceOver && !sleeping && !focus && owner.keyboard > 2000 }
+    @AppStorage("presence.still") private var still = false
+    private var enabled:Bool { moving && !still && !voiceOver && !sleeping && !focus && owner.keyboard > 2000 }
     private func refreshLens() {
         if let flight { owner.gravity.lastPosition = flight.position }
     }

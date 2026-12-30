@@ -150,20 +150,80 @@
    "Icons"
   ]
  },
+ "AppleLinkMonitor": {
+  "title": "Apple Link Monitor",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "AppleCalendarRefresh": {
+  "title": "Apple Calendar Refresh",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "AppleReminderEditor": {
+  "title": "Apple Reminders",
+  "route": null,
+  "controls": [
+   "Details",
+   "Title",
+   "Notes",
+   "List",
+   "Priority",
+   "Include time",
+   "Due",
+   "Repeat",
+   "Alert at due time",
+   "Review save",
+   "Delete from Reminders",
+   "Close"
+  ],
+  "fields": [
+   "Title",
+   "Notes",
+   "List",
+   "Priority",
+   "Due",
+   "Repeat"
+  ]
+ },
  "AppleRemindersSection": {
   "title": "Apple Reminders Section",
   "route": null,
   "controls": [
    "Apple Reminders",
+   "Task completion links",
    "New Apple reminder",
    "Due",
    "Save in default list with alert",
+   "Choose list, notes, priority and repeat",
    "Load next seven days",
+   "Linked to a Compass task",
+   "Link to existing task",
+   "Review or edit",
    "Mark complete"
   ],
   "fields": [
    "New Apple reminder",
    "Due"
+  ]
+ },
+ "AppleLinkDesk": {
+  "title": "Task links",
+  "route": null,
+  "controls": [
+   "Reload protected links",
+   "On this iPhone",
+   "Sync linked completions",
+   "Check and sync now",
+   "Unlink, keep both records",
+   "Choose an open task",
+   "Filter tasks",
+   "Authorize this pair"
+  ],
+  "fields": [
+   "Filter tasks"
   ]
  },
  "ArchiveImport": {
@@ -747,6 +807,50 @@
  },
  "MailSheet": {
   "title": "Mail Sheet",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "ConnectionCommandCenter": {
+  "title": "Connections",
+  "route": null,
+  "controls": [
+   "Integration library",
+   "Latest check failed",
+   "Private diagnostics",
+   "Resume previously authorized sync",
+   "Connection health",
+   "Automatic private server checks",
+   "Also check Groq model availability",
+   "Run or retry live checks",
+   "Permissions and device access",
+   "Action permissions",
+   "Encrypted sync",
+   "Conflict review required"
+  ],
+  "fields": []
+ },
+ "ConnectionDetail": {
+  "title": "Connection Detail",
+  "route": null,
+  "controls": [
+   "Verification",
+   "Check access or repair with Friday",
+   "Recorded checks",
+   "Google consent and revocation",
+   "Google tools",
+   "Server credentials and provider settings",
+   "Sign-in and session recovery",
+   "Review synchronization",
+   "Calendar",
+   "Reminders",
+   "Focus and alerts",
+   "Link or reconcile accounts"
+  ],
+  "fields": []
+ },
+ "ConnectionLifecycle": {
+  "title": "Connection Lifecycle",
   "route": null,
   "controls": [],
   "fields": []
@@ -1496,14 +1600,14 @@
    "Appearance Studio",
    "Life review",
    "Friday Life Setup",
+   "Startup & Verification",
+   "Connection Command Center",
    "List Friday commands",
    "Open code editor",
    "Start a conversation here",
    "Sleep",
    "Focus",
-   "Mute Friday",
-   "Hide for 15 minutes",
-   "Appearance and personality"
+   "Mute Friday"
   ],
   "fields": []
  },
@@ -3638,10 +3742,10 @@
    "Choose dock destinations",
    "Appearance Studio",
    "Friday Life Setup",
+   "Startup & Verification",
    "Financial summary",
    "Health summary",
-   "Health before finances",
-   "Quick links"
+   "Health before finances"
   ],
   "fields": []
  },
@@ -3747,6 +3851,7 @@
   "controls": [
    "Friday",
    "Friday Life Setup",
+   "Startup & Verification",
    "Living Intelligence settings",
    "Appearance Studio and Live Editor",
    "Privacy",
@@ -3755,8 +3860,7 @@
    "Permissions and diagnostics",
    "Protected by Face ID or device passcode",
    "Connections",
-   "App",
-   "Start Friday outside Compass"
+   "Connection Command Center"
   ],
   "fields": []
  },
@@ -4133,6 +4237,76 @@
    "While unlocked"
   ]
  },
+ "VerificationHost": {
+  "title": "Verification Host",
+  "route": null,
+  "controls": [
+   "Done"
+  ],
+  "fields": []
+ },
+ "VerificationCenter": {
+  "title": "Startup & Verification",
+  "route": null,
+  "controls": [
+   "Build ",
+   "Next steps",
+   "Review failure • ",
+   "Resume • ",
+   "Continue Life Setup",
+   "Run automatic diagnostics",
+   "Connections and recovery",
+   "Crash, notification and endurance tests",
+   "Review this build",
+   "Retest unresolved failures",
+   "Preview report for this selection",
+   "Generate Codex Repair Directive"
+  ],
+  "fields": [
+   "Mode",
+   "Workspace",
+   "Category",
+   "Result"
+  ]
+ },
+ "VerificationDetail": {
+  "title": "Verification",
+  "route": null,
+  "controls": [
+   "Pass",
+   "Fail",
+   "Blocked",
+   "Next test",
+   "Verify",
+   "Read instructions aloud",
+   "Open feature and guide me",
+   "Review connection or retry a probe",
+   "Actual behavior or comment",
+   "Not applicable",
+   "Request retest",
+   "Configuration"
+  ],
+  "fields": [
+   "Actual behavior or comment",
+   "Configuration"
+  ]
+ },
+ "VerificationExport": {
+  "title": "Verification Export",
+  "route": null,
+  "controls": [
+   "Copy text",
+   "Save",
+   "Previous",
+   "Next",
+   "File format",
+   "Try again",
+   "Done"
+  ],
+  "fields": [
+   "File format"
+  ]
+ },
  "VitalBudget": {
   "title": "Spending plan",
   "route": null,
@@ -4389,6 +4563,7 @@
   "route": null,
   "controls": [
    "Watch workout sync",
+   "Stop workout import",
    "Refresh workouts",
    "Pause import",
    "Allow automatic workout import"

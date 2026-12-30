@@ -4,6 +4,7 @@ import CoreGraphics
 #endif
 
 enum SingularityMood:String,CaseIterable {
+    case understanding, planning, navigating, organizing, presenting, waiting, quiet, offline
     case curiosity, idle, greeting, listening, thinking, speaking, working, observing, celebrating, warning, sleeping, following, researching, approval, recovering
 }
 

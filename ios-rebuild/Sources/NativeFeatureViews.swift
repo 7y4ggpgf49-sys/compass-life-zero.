@@ -144,6 +144,16 @@ struct AssistantScreen: View {
     }
     @MainActor private func navigate(_ input:String) throws -> String? {
         let key = SpokenAction.normalized(input).lowercased()
+        if ["open verification","open startup","open verification center","continue testing","test compass"].contains(key) {
+            VerificationStore.shared.showing = true
+            return "Review setup and recorded test results in Startup & Verification."
+        }
+        if ["check readiness","what needs testing","show readiness"].contains(key) {
+            let store = VerificationStore.shared
+            guard !store.items.isEmpty else { return "The verification checklist is unavailable. Open Startup & Verification to retry." }
+            let counts = store.book.counts(store.items.map(\.id))
+            return "Recorded results • \(counts[.pass,default:0]) passed, \(counts[.fail,default:0]) failed, \(counts[.blocked,default:0]) blocked and \(counts[.retest,default:0]) need retesting. Say open verification to review them."
+        }
         if ["turn on animations","enable animations","turn off animations","disable animations"].contains(key) {
             animations = key == "turn on animations" || key == "enable animations"
             if !animations { return "App animations are off." }
@@ -933,6 +943,7 @@ struct AssistantScreen: View {
         failedPrompt = nil
         working = true
         entity.busy = true
+        entity.activity = .understanding
         entity.action = awaitingConfirmation || FridayRegistry.resolve(question) != nil || SpokenAction.parse(question) != nil
         entity.lastInteraction = Date()
         let prior = lines.last?.id
@@ -947,6 +958,7 @@ struct AssistantScreen: View {
             messageJob = nil
             entity.busy = false
             entity.action = false
+            entity.activity = nil
             if Task.isCancelled {
                 // Preserve submitted turns when iOS suspends a provider response.
                 if lines.last?.role == "user" { checkpoint() }
@@ -991,6 +1003,7 @@ struct AssistantScreen: View {
                     return
                 }
             }
+            entity.activity = entity.action ? .working : .understanding
             if let answer = try await localReply(question) {
                 if awaitingConfirmation && !entity.direct { destination = nil }
                 else if destination != nil { pageStatus = answer }
@@ -1009,6 +1022,7 @@ struct AssistantScreen: View {
             if speakResponse { try? await voice.speak(failure) }
             return
         }
+        entity.activity = nil
         let intent = LocalIntent.parse(SpokenAction.normalized(question))
         if intent == .online { PreferenceCapture.saveIfEnabled(question,in:db.container) }
         if intent != .online || localOnly {
@@ -1039,6 +1053,7 @@ struct AssistantScreen: View {
                 } else if intent == .online && !configured && !forceLocal && conversationTopic != nil && conversationTurns < 3 && !question.contains("?") && CompassIntelligence.localFirst(question) {
                     answer = FridayDialogue.localFollowUp(question,turn:conversationTurns)
                     conversationTurns += 1
+                    entity.react(.offline)
                     responseStatus = "Offline conversation"
                 } else if intent == .online {
                     answer = configured ? "Local mode is on. Turn off Local commands only for AI questions." :
@@ -1107,6 +1122,8 @@ struct AssistantScreen: View {
             }
             let hint = "\nResponse style: " + responseStyle
             if responseStyle != "Default", outbound.utf16.count + hint.utf16.count <= 2000 { outbound += hint }
+            if specialist == "Planner" { entity.activity = .planning }
+            if specialist == "Editor" { entity.activity = .organizing }
             entity.consultingResearcher = specialist == "Researcher"
             defer { entity.consultingResearcher = false }
             let answer = try await backend.ask(outbound, history: history, allowBackup: !privateContext,
@@ -1415,6 +1432,7 @@ struct NativeCalendarScreen: View {
             SavedEntry(name:title,details:"",date:start)
         },set:{ entry in title = entry.name; start = entry.date ?? start })))
         .pageIdentity("NativeCalendarScreen").navigationTitle("Calendar")
+        .modifier(AppleCalendarRefresh(service:calendar,editing:editing != nil || saving))
         .orbitSheet(item: $editing, onDismiss: { Task { await calendar.requestAndLoad() } }) { selection in
             CalendarEditor(selection: selection, store: calendar.store) { editing = nil }
         }

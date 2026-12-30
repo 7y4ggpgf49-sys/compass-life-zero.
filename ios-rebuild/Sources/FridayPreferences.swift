@@ -94,6 +94,8 @@ struct FridayQuickPanel:View {
                     NavigationLink("Appearance Studio") { AppearanceStudio() }
                     NavigationLink("Life review") { LifePulseDesk() }
                     NavigationLink("Friday Life Setup") { LifeSetup() }
+                    NavigationLink("Startup & Verification") { VerificationCenter() }
+                    NavigationLink("Connection Command Center") { ConnectionCommandCenter() }
                     Button("List Friday commands") { submit("List Friday commands") }
                     Button("Open code editor") { submit("Open code editor") }
                 }

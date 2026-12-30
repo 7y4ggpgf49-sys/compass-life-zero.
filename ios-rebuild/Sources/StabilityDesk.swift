@@ -59,6 +59,9 @@ enum StabilityProbe {
 }
 
 struct StabilityDesk:View {
+    var automatic = false
+    @State private var started = false
+    @State private var spacing = 3
     @ObservedObject private var log = Stability.shared
     @Environment(\.scenePhase) private var phase
     @State private var duration = 30
@@ -135,12 +138,21 @@ struct StabilityDesk:View {
             }
             Section("Local test alerts") {
                 Stepper("\(burst) test notifications",value:$burst,in:1...8).disabled(sending)
+                Stepper("Every \(spacing) seconds",value:$spacing,in:2...60).disabled(sending)
                 if sending {
                     Button("Cancel notification test",role:.destructive) { deliveryTask?.cancel() }
                 } else {
                     Button("Schedule test alerts") {
                         sending = true
                         deliveryTask = Task { await notify(burst) }
+                    }
+                }
+                Button("Check delivered diagnostics") {
+                    Task {
+                        let rows = await UNUserNotificationCenter.current().deliveredNotifications()
+                        let count = rows.filter { $0.request.identifier.hasPrefix(prefix) }.count
+                        notificationStatus = count == 0 ? "No matching alerts currently in Notification Center. Delivery unverified." : "\(count) found in Notification Center. Sound and haptics still need confirmation."
+                        VerificationStore.shared.observe("notification.Delivered",count > 0 ? .pass : .blocked,"Currently delivered "+String(count))
                     }
                 }
                 Button("Remove test alerts") { cleanup(); notificationStatus = "Removal requested." }.disabled(sending)
@@ -164,6 +176,13 @@ struct StabilityDesk:View {
             if job != nil { Button("Emergency stop",role:.destructive) { job?.cancel() }.buttonStyle(.borderedProminent).padding() }
         }
         .navigationTitle("Crash and stability")
+        .task {
+            await VerificationStore.shared.start()
+            guard automatic,!started else { return }
+            started = true
+            guard !Task.isCancelled,phase == .active else { return }
+            runChecks(["Friday","Catalog","Storage","Access","Studio"])
+        }
         .onDisappear { stopTests() }
         .onChange(of:phase) { _,v in if v != .active { stopTests() } }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in stopTests() }
@@ -176,15 +195,18 @@ struct StabilityDesk:View {
     private func runChecks(_ subset:Set<String>) {
         guard !checking,job == nil else { return }
         checking = true
+        VerificationStore.shared.running = subset
         localTask = Task { @MainActor in
             defer {
                 if Task.isCancelled { report = "Checks cancelled. Remaining tests unverified." }
+                VerificationStore.shared.running = []
                 checking = false
                 localTask = nil
             }
             guard !Task.isCancelled else { return }
             var lines:[String] = []
             @MainActor func record(_ name:String,_ pass:Bool) {
+                VerificationStore.shared.probe(name,pass ? .pass : .fail)
                 if pass { failed.remove(name) } else { failed.insert(name) }
                 lines.append(name + (pass ? " • automated check passed" : " • failed"))
             }
@@ -214,8 +236,10 @@ struct StabilityDesk:View {
                 lines.append("Notifications • authorization code \(settings.authorizationStatus.rawValue), sound code \(settings.soundSetting.rawValue). Delivery untested.")
                 record("Access",(AlertKind.allCases.compactMap(\.destination)+ReminderTopic.allCases.compactMap(\.destination)).allSatisfy { id in WorkspaceEntry.all.contains { $0.id == id } })
             }
+            guard !Task.isCancelled else { return }
             if subset.contains("Storage") {
                 guard ProcessInfo.processInfo.thermalState.rawValue < 2,os_proc_available_memory() > 134217728 else {
+                    VerificationStore.shared.probe("Storage",.blocked,"Thermal or memory pressure")
                     lines.append("Storage • blocked by thermal or memory pressure")
                     report = lines.joined(separator:"\n")
                     log.finish("\(Date()) • "+report)
@@ -256,7 +280,7 @@ struct StabilityDesk:View {
         guard AlertPolicy.authorized(settings.authorizationStatus.rawValue) else { notificationStatus = "Allow notifications in Settings."; return }
         let prefs = AlertHub.shared.archive.prefs
         for i in 1...burst {
-            let time = Date().addingTimeInterval(Double(8+i*3))
+            let time = Date().addingTimeInterval(Double(8+i*spacing))
             guard AlertPolicy.adjusted(time,prefs) == time else { notificationStatus = "Test overlaps quiet hours."; return }
         }
         let pending = await center.pendingNotificationRequests()
@@ -268,11 +292,12 @@ struct StabilityDesk:View {
                 let body = UNMutableNotificationContent()
                 body.title = "Compass diagnostic \(i)"
                 if AlertHub.shared.archive.prefs.sound { body.sound = .default }
-                try await center.add(UNNotificationRequest(identifier:prefix+String(i),content:body,trigger:UNTimeIntervalNotificationTrigger(timeInterval:Double(8+i*3),repeats:false)))
+                try await center.add(UNNotificationRequest(identifier:prefix+String(i),content:body,trigger:UNTimeIntervalNotificationTrigger(timeInterval:Double(8+i*spacing),repeats:false)))
             }
             let queued = await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix(prefix) }.count
             try Task.checkCancellation()
             guard queued == burst else { cleanup(); notificationStatus = "Queue mismatch. Test alerts removed."; return }
+            VerificationStore.shared.observe("notification.Scheduled",.pass,"Verified pending requests "+String(queued))
             notificationStatus = "\(queued) queued • system sound \(settings.soundSetting == .enabled ? "enabled" : "unavailable"). Verify delivery manually."
         } catch { cleanup(); notificationStatus = "Scheduling failed. Test requests removed." }
     }
@@ -313,6 +338,8 @@ struct StabilityDesk:View {
             }
             status = "\(result) • \(count) cycles • \(errors) errors"
             log.finish("\(Date()) • \(status) • \(metrics)")
+            let outcome:TestVerdict = errors > 0 ? .fail : (result == "Finished" && count > previous ? .pass : .blocked)
+            VerificationStore.shared.observe("duration."+String(seconds),outcome,status+" • "+metrics)
             if result == "Finished" || result == "Cancelled" || result == "Stopped" { log.checkpoint(0,0) }
         }
     }

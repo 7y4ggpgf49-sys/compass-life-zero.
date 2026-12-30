@@ -32,9 +32,11 @@ struct FridayPortrait:View {
     @AppStorage("gravity.disk") private var brightness = 0.82
     @AppStorage("gravity.density") private var density = 0.7
     @State private var pressure = false
+    @State private var constrained = FridayLivingLayer.conserve
+    @AppStorage("compass.motion") private var motion = true
     @State private var formed = false
-    private var stillImage:Bool { !moving || reduce || reader || still || phase != .active || state == .sleeping }
-    private var conserve:Bool { lowPower || pressure || quality == 0 }
+    private var stillImage:Bool { !moving || !motion || reduce || reader || still || phase != .active || state == .sleeping }
+    private var conserve:Bool { lowPower || pressure || constrained || quality == 0 }
     private var speed:Double { min(1,hypot(velocity.x,velocity.y)/95) }
     private var form:FridayForm {
         .resolve(preferred:preferred,automatic:automatic,compact:!stage,conserve:pressure,
@@ -63,6 +65,8 @@ struct FridayPortrait:View {
                              count:count,point:point,turbulence:turbulence,detail:quiet ? min(detail,1) : detail,
                              illumination:ambient && !quiet ? light : 0,brightness:brightness,
                              diffuse:appearance == .environment)
+                    .id(energy)
+                    .transition(.opacity)
                     .animation(active ? .easeInOut(duration:0.62) : nil,value:zoom)
                     .animation(active ? .easeInOut(duration:0.48) : nil,value:scatter)
                     .opacity(min(1,max(0.4,opacity)))
@@ -72,12 +76,19 @@ struct FridayPortrait:View {
                     .padding(3).background(.regularMaterial,in:Circle())
             }
         }
+        .animation(active ? .easeInOut(duration:0.22) : nil,value:energy)
         .frame(width:diameter,height:diameter)
         .onChange(of:active,initial:true) { _,run in
             clock.configure(rate:run ? 1 : 0,lowPower:conserve)
             formed = true
         }
         .onChange(of:conserve) { _,low in clock.configure(rate:active ? 1 : 0,lowPower:low) }
+        .onReceive(NotificationCenter.default.publisher(for:ProcessInfo.thermalStateDidChangeNotification)) { _ in
+            constrained = FridayLivingLayer.conserve
+        }
+        .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange)) { _ in
+            constrained = FridayLivingLayer.conserve
+        }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in pressure = true }
         .onDisappear { clock.stop() }
         .onAppear { clock.configure(rate:active ? 1 : 0,lowPower:conserve) }
@@ -88,6 +99,14 @@ struct FridayPortrait:View {
 extension SingularityMood {
     var presenceSymbol:String {
         switch self {
+        case .understanding: return "text.magnifyingglass"
+        case .planning: return "calendar"
+        case .navigating: return "location.fill"
+        case .organizing: return "list.bullet"
+        case .presenting: return "text.bubble"
+        case .waiting: return "hourglass"
+        case .quiet: return "bell.slash"
+        case .offline: return "wifi.slash"
         case .listening: return "mic.fill"
         case .speaking: return "waveform"
         case .greeting: return "hand.wave.fill"

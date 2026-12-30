@@ -22,6 +22,8 @@ import SwiftData
 }
 
 struct LifeSetup:View {
+    var requestedField:String? = nil
+    @State private var offered = false
     @EnvironmentObject private var friday:LivingFriday
     @EnvironmentObject private var voice:CompassVoice
     @EnvironmentObject private var api:CompassBackend
@@ -75,7 +77,17 @@ struct LifeSetup:View {
             if interviewing { ToolbarItem(placement:.topBarTrailing) { Button("Pause",action:pause) } }
             if focused { ToolbarItemGroup(placement:.keyboard) { Spacer(); Button("Done") { focused = false } } }
         }
-        .onAppear { friday.inSetup = true; if !ready { load() } }
+        .onAppear {
+            friday.inSetup = true
+            if !ready { load() }
+            guard ready,!offered,let id = requestedField,LifeSchema.field(id) != nil else { return }
+            offered = true
+            guard session.applicable(id) else { notice = "Complete its prerequisite first, if applicable."; return }
+            guard session.draft.isEmpty || session.draftID == id else { notice = "Finish your saved draft first."; return }
+            var edit = session
+            edit.editing = id
+            begin(edit,voiceMode:false)
+        }
         .onDisappear { pause(); friday.interviewActive = false; friday.inSetup = false }
         .onChange(of:friday.interviewKeyboard) { _,_ in
             guard interviewing else { return }

@@ -22,6 +22,7 @@ struct RootView: View {
         Group {
             if unlocked {
                 NativeCompassTabView(onLock: lock).modifier(VaultForegroundRetry())
+                    .modifier(ConnectionLifecycle()).modifier(AppleLinkMonitor())
             } else {
                 unlockView
             }
@@ -201,6 +202,7 @@ private struct NativeCompassTabView: View {
                 .modifier(FridayAccess(tab:$tab))
             )
         }
+        .modifier(VerificationHost())
         .environmentObject(companion)
         .studioRoot()
         .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in
@@ -388,6 +390,7 @@ struct HomeScreen: View {
                             .accessibilityAddTraits(.isHeader)
                         NavigationLink("Appearance Studio") { AppearanceStudio() }
                         NavigationLink("Friday Life Setup") { LifeSetup() }
+                    NavigationLink("Startup & Verification") { VerificationCenter() }.accessibilityIdentifier("verification.open")
                         NavigationLink { ProfileInterview() } label: {
                             Text(name == nil ? "Personalize your day" : "Edit profile")
                                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
@@ -898,6 +901,7 @@ struct SettingsScreen: View {
                         FridayVisibilitySwitch(enabled:$fridayBar).fixedSize()
                     }.accessibilityElement(children:.contain)
                     NavigationLink("Friday Life Setup") { LifeSetup() }
+                    NavigationLink("Startup & Verification") { VerificationCenter() }.accessibilityIdentifier("verification.open")
                     NavigationLink("Living Intelligence settings") { FridayPreferences() }
                         .accessibilityIdentifier("friday.preferences")
                 }
@@ -913,6 +917,7 @@ struct SettingsScreen: View {
                         .font(.footnote).foregroundStyle(Atlas.muted)
                 }
                 Section("Connections") {
+                    NavigationLink("Connection Command Center") { ConnectionCommandCenter() }
                     NativeSettingsLinks()
                 }
                 Section("App") {

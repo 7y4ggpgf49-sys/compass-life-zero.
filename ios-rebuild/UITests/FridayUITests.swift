@@ -3,6 +3,22 @@ import UIKit
 
 final class FridayUITests:XCTestCase {
     #if targetEnvironment(simulator)
+    @MainActor func testVerificationCenterOpensFromSettings() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO"]
+        app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
+        app.launch()
+        let settings = app.tabBars.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout:30))
+        settings.tap()
+        let open = app.buttons["verification.open"].firstMatch
+        XCTAssertTrue(open.wait(for:\.isHittable,toEqual:true,timeout:20))
+        open.tap()
+        XCTAssertTrue(app.navigationBars["Startup & Verification"].waitForExistence(timeout:20))
+        XCTAssertTrue(app.staticTexts["Verification coverage"].firstMatch.waitForExistence(timeout:20))
+    }
+
     @MainActor func testAppearanceStudioEntry() {
         continueAfterFailure = false
         let app = XCUIApplication()

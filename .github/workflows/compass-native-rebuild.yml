@@ -35,6 +35,8 @@ jobs:
           set -euo pipefail
           cd ios-rebuild
           python3 Tests/web_parity.py --check
+          python3 -B Tests/verification_inventory_test.py
+          python3 Tests/verification_inventory.py --check
           bash Tests/alerts.sh
           swiftc -typecheck Sources/LifeInterview.swift Sources/LifeProjectPlan.swift Sources/LifeWorkflows.swift
           for suite in LifeInterview AccessProbe; do

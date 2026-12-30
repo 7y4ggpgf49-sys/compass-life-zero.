@@ -6,6 +6,7 @@ import UIKit
 struct FridayTouch:UIViewRepresentable {
     let owner:LivingFriday
     let diameter:CGFloat
+    let status:String
     let pan:(CGPoint,Bool) -> Void
 
     final class Surface:UIView {
@@ -95,6 +96,7 @@ struct FridayTouch:UIViewRepresentable {
     }
     func makeUIView(context:Context) -> Surface { Surface(frame:.zero) }
     func updateUIView(_ view:Surface,context:Context) {
+        view.accessibilityValue = status
         view.owner = owner
         view.move = pan
     }
