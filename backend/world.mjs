@@ -1,3 +1,4 @@
+import {googleAccess} from "./google-access.mjs";
 import {createHash} from "node:crypto";
 const error=(message,status=400)=>Object.assign(Error(message),{status});
 const clean=(x,n=500)=>String(x??"").replace(/<[^>]*>/g,"").replace(/\s+/g," ").trim().slice(0,n);
@@ -52,23 +53,27 @@ export function plainPart(p){
  const visit=(a,depth=0)=>{if(!a||depth>8)return "";if(a.mimeType==="text/plain"&&typeof a.body?.data==="string"&&a.body.data.length<=100000)return Buffer.from(a.body.data,"base64url").toString("utf8").slice(0,12000);for(const b of (Array.isArray(a.parts)?a.parts:[]).slice(0,25)){const t=visit(b,depth+1);if(t)return t}return ""};return visit(p);
 }
 export function createGmail(e=process.env,fetcher=fetch){
- const flags=providerFlags(e);let access=null;
- async function token(){
+ const flags=providerFlags(e);
+ const access=googleAccess(async()=>{
   if(!flags.gmail)throw error("Gmail is not configured",503);
-  if(access&&access.exp>Date.now()+60000)return access.token;
   const body=new URLSearchParams({client_id:e.GMAIL_CLIENT_ID,client_secret:e.GMAIL_CLIENT_SECRET,refresh_token:e.GMAIL_REFRESH_TOKEN,grant_type:"refresh_token"});
-  const a=await request("https://oauth2.googleapis.com/token",{method:"POST",body},fetcher);
-  if(typeof a.access_token!=="string")throw error("Gmail authorization failed",502);
-  access={token:a.access_token,exp:Date.now()+Math.min(Number(a.expires_in)||300,3600)*1000};return access.token;
- }
+  return request("https://oauth2.googleapis.com/token",{method:"POST",body},fetcher);
+ });
  async function call(path,body){
-  const send=async()=>request("https://gmail.googleapis.com/gmail/v1/users/me/"+path,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+await token(),...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})},fetcher);
-  try{return await send()}catch(e){if(body||e.providerStatus!==401)throw e;access=null;return send()}
+  for(let attempt=0;attempt<2;attempt++){
+   const token=await access.token();
+   try{
+    return await request("https://gmail.googleapis.com/gmail/v1/users/me/"+path,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})},fetcher);
+   }catch(e){
+    if(e.providerStatus===401)access.invalidate(token);
+    if(body||attempt||e.providerStatus!==401)throw e;
+   }
+  }
  }
  function id(v){if(typeof v!=="string"||! /^[a-zA-Z0-9_-]{1,100}$/.test(v))throw error("Invalid message ID");return encodeURIComponent(v)}
  function record(m,full=false){const h=n=>clean((m.payload?.headers||[]).find(x=>x.name.toLowerCase()===n)?.value,350);return {id:m.id,from:h("from"),subject:h("subject")||"(no subject)",date:h("date"),snippet:clean(m.snippet,500),...(full?{body:plainPart(m.payload)||"No inline plain-text body. Open Gmail to view this message."}:{})}}
  return {
-  async check(){await call("profile?fields=messagesTotal");return {authorized:true,sendConfigured:flags.gmailSend}},
+  async check(){const profile=await call("profile?fields=messagesTotal");if(!Number.isSafeInteger(profile?.messagesTotal)||profile.messagesTotal<0)throw error("Invalid Gmail profile response",502);return {authorized:true,sendConfigured:flags.gmailSend}},
   async inbox(limit=5){
    if(![5,10,20].includes(limit))throw error("Choose 5, 10 or 20 headers");
    const list=await call("messages?labelIds=INBOX&maxResults="+limit);

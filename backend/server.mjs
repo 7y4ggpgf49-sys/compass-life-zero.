@@ -1,3 +1,4 @@
+import {assertUnchanged,syncItem,validBankMode} from "./bank-sync.mjs";
 import {connectionHints} from "./connection-check.mjs";
 import {fridayVoice} from "./friday-voice.mjs";
 import {securityReview} from "./security-review.mjs";
@@ -47,6 +48,15 @@ function reloadProviders(kind){
 }
 const google=googleConsent({env:E,read:()=>state,mutate,changed:reloadProviders});
 reloadProviders();
+async function mailRead(operation){
+ if(!world.gmail)throw err("Gmail authorization not configured",503);
+ const reader=gmail;
+ await use("gmail-read",30);
+ if(reader!==gmail)throw err("Gmail account changed. Refresh first.",409);
+ const result=await operation(reader);
+ if(reader!==gmail)throw err("Gmail account changed. Refresh first.",409);
+ return result;
+}
 const backup=flag("ENABLE_FREE_BACKUP")&&!!E.OPENROUTER_API_KEY;
 let backupDiagnostic={state:"not-tested",at:null};
 let aiDiagnostic={state:"not-tested",status:null,attempt:0,at:null};
@@ -89,12 +99,57 @@ async function rtc(b){if(!voice)throw err("Voice disabled",503);if(typeof b.sdp!
  const form=new FormData();form.set("sdp",b.sdp);form.set("session",JSON.stringify({type:"realtime",model:E.OPENAI_VOICE_MODEL||"gpt-realtime-2.1-mini",instructions,audio:{input:{noise_reduction:{type:"near_field"},turn_detection:{type:"server_vad",threshold:.55,prefix_padding_ms:300,silence_duration_ms:550,create_response:true,interrupt_response:true}},output:{voice:"marin"}}}));
  const r=await remote("https://api.openai.com/v1/realtime/calls",{method:"POST",headers:{Authorization:"Bearer "+E.OPENAI_API_KEY,"OpenAI-Safety-Identifier":owner,Accept:"application/sdp"},body:form});return {sdp:await r.text()}
 }
-async function plaid(path,b){if(!bank)throw err("Bank disabled",503);const r=await fetch("https://"+mode+".plaid.com"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...b,client_id:E.PLAID_CLIENT_ID,secret:E.PLAID_SECRET}),redirect:"error",signal:AbortSignal.timeout(30000)});const a=await r.json();if(!r.ok)throw Object.assign(err("Bank provider request failed",502),{providerCode:a.error_code});return a}
-function normalizeTx(t){if(!t||typeof t.transaction_id!=="string"||!validDay(t.date)||!Number.isFinite(t.amount))return null;return {id:t.transaction_id,date:t.date,amount:t.amount,name:String(t.merchant_name||t.name||"Transaction").slice(0,180),currency:t.iso_currency_code||null,pending:!!t.pending}}
-function delta(map,p){for(const a of [...(p.added||[]),...(p.modified||[])]){const t=normalizeTx(a);if(t)map.set(t.id,t)}for(const a of p.removed||[])map.delete(a.transaction_id);return map}
-async function syncItem(i){for(let a=0;a<2;a++){let cursor=i.cursor||"",map=new Map(i.transactions.map(t=>[t.id,t]));try{for(let n=0;n<50;n++){const p=await plaid("/transactions/sync",{access_token:i.token,cursor,count:500});delta(map,p);cursor=p.next_cursor;if(!p.has_more){if(map.size>20000)throw err("History limit exceeded",409);return {...i,cursor,transactions:[...map.values()]}}}throw err("Sync limit reached; no partial changes saved",409)}catch(e){if(a||e.providerCode!=="TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION")throw e}}}
-function bankView(s){return {mode,last:s.bankLast,items:s.items.map(i=>({id:i.id,count:i.transactions.length})),transactions:s.items.flatMap(i=>i.transactions).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,500)}}
-async function syncBank(){if(!bank)throw err("Bank disabled",503);return mutate(async s=>{for(let i=0;i<s.items.length;i++)s.items[i]=await syncItem(s.items[i]);s.bankLast=new Date().toISOString();return bankView(s)})}
+async function plaid(path,b){
+ if(!bank)throw err("Bank disabled",503);
+ const response=await fetch("https://"+mode+".plaid.com"+path,{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({...b,client_id:E.PLAID_CLIENT_ID,secret:E.PLAID_SECRET}),redirect:"error",signal:AbortSignal.timeout(30000)});
+ const data=await response.json().catch(()=>null);
+ if(!response.ok){
+  const message=data?.error_code==="ITEM_LOGIN_REQUIRED" ? "Bank authorization expired. Review institution access." : "Bank provider request failed";
+  throw Object.assign(err(message,response.status===429?429:502),{providerCode:data?.error_code,providerStatus:response.status});
+ }
+ if(!data||typeof data!=="object"||Array.isArray(data))throw err("Invalid bank response",502);
+ return data;
+}
+function checkMode(items){
+ if(!items.every(item=>validBankMode(item,mode)))throw err("Cached bank records belong to another environment. Check server configuration. Data preserved.",409);
+}
+function bankView(s){checkMode(s.items);return {mode,last:s.bankLast,items:s.items.map(i=>({id:i.id,count:i.transactions.length})),transactions:s.items.flatMap(i=>i.transactions).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,500)}}
+let pendingBank, bankFailures=0, bankRetryAt=0;
+async function syncBank(){
+ if(!bank)throw err("Bank disabled",503);
+ if(pendingBank)return pendingBank;
+ const original=state.items;
+ checkMode(original);
+ if(!original.length)throw err("Link a bank before synchronizing.",409);
+ pendingBank=(async()=>{
+  const next=[];
+  for(const item of original){
+   next.push(await syncItem(item,body=>{
+    assertUnchanged(original,state.items);
+    return plaid("/transactions/sync",body);
+   }));
+  }
+  return mutate(s=>{
+   assertUnchanged(original,s.items);
+   s.items=next;
+   s.bankLast=new Date().toISOString();
+   return bankView(s);
+  });
+ })();
+ try{
+  const view=await pendingBank;
+  bankFailures=bankRetryAt=0;
+  return view;
+ }catch(e){
+  bankFailures++;
+  // Never keep retrying a revoked grant. A manual sync after reapproval
+  // is allowed to clear the cooldown; no extra provider requests are made.
+  bankRetryAt=e.providerCode==="ITEM_LOGIN_REQUIRED"||bankFailures>=3
+   ? Infinity : Date.now()+300000*3**(bankFailures-1);
+  throw e;
+ }finally{pendingBank=undefined}
+}
 function creditRecord(a){if(!a||!validDay(a.date)||a.date>today()||!Number.isInteger(a.score)||a.score<300||a.score>850||typeof a.source!=="string"||!a.source.trim()||typeof a.model!=="string"||!a.model.trim())return null;return {date:a.date,score:a.score,source:a.source.slice(0,100),model:a.model.slice(0,100)}}
 async function syncCredit(){if(!credit)throw err("Authorized credit feed not configured",503);const u=new URL(E.CREDIT_FEED_URL);if(u.protocol!=="https:"||u.username||u.password)throw err("Invalid feed configuration",503);
  const a=creditRecord(await (await remote(u.href,{headers:{Authorization:"Bearer "+E.CREDIT_FEED_TOKEN,Accept:"application/json"}})).json());if(!a)throw err("Invalid credit feed record",502);
@@ -238,11 +293,11 @@ async function route(path,b){switch(path){
  case "/live/weather":if(!flag("ENABLE_PUBLIC_WEATHER"))throw err("Public weather disabled",503);await use("weather",20);return nwsForecast(b);
  case "/chat/backup":{if(!backup)throw err("Free backup disabled",503);if(b.confirm!=="SEND QUESTION TO FREE BACKUP")throw err("Explicit backup consent required",403);if(typeof b.question!=="string"||!b.question.trim()||b.question.length>2000)throw err("Question must be 1–2000 characters");await use("free-backup",45);try{const a=await freeChat({apiKey:E.OPENROUTER_API_KEY,question:b.question});backupDiagnostic={state:"ok",at:new Date().toISOString()};return a}catch(e){backupDiagnostic={state:"failed",at:new Date().toISOString()};throw e}}
  case "/diagnostics":return {freeBackup:backup,backupDiagnostic,backupRemaining:Math.max(0,45-(state.usage[today()+":free-backup"]||0)),ai:aiDiagnostic,groqRemaining:Math.max(0,60-(state.usage[today()+":groq"]||0)),gmail:world.gmail,calendar:calendarEnabled,bank,push,paid,serverTime:new Date().toISOString()};
- case "/gmail/check":if(!world.gmail)throw err("Gmail authorization not configured",503);await use("gmail-read",30);return gmail.check();
+ case "/gmail/check":return mailRead(reader=>reader.check());
  case "/research/scholarly":if(!flag("ENABLE_PUBLIC_RESEARCH"))throw err("Public research disabled",503);await use("public-search",20);return scholarlySearch(b.question);
  case "/chat":return chat(b);case "/research":if(world.publicResearch||world.webSearch){await use("public-search",20);return publicSearch(b.question)}return chat(b,true);case "/voice":return rtc(b);
- case "/gmail/inbox":if(!world.gmail)throw err("Gmail disabled",503);await use("gmail-read",30);return {messages:await gmail.inbox(b?.limit)};
- case "/gmail/read":if(!world.gmail)throw err("Gmail disabled",503);await use("gmail-read",30);return gmail.read(b);
+ case "/gmail/inbox":return {messages:await mailRead(reader=>reader.inbox(b?.limit))};
+ case "/gmail/read":return mailRead(reader=>reader.read(b));
  case "/gmail/send":{
  if(!world.gmailSend)throw err("Gmail send disabled",503);if(b.confirm!=="SEND EXACT EMAIL"||typeof b.requestId!=="string"||!/^[a-f0-9-]{36}$/i.test(b.requestId))throw err("Explicit send confirmation required");
  const sender=gmail,fingerprint=mailFingerprint(b),requestId=b.requestId;
@@ -251,17 +306,21 @@ async function route(path,b){switch(path){
  if(sender!==gmail)throw err("Gmail account changed. Review again.",409);
  const out=await sender.send(b);await mutate(s=>{const a=s.mailReceipts.find(x=>x.requestId===requestId);a.status="sent";a.id=out.id});return out;
  }
- case "/finance/availability":return {
+ case "/finance/availability":if(bank)checkMode(state.items);return {
   mode,bank:!!bank,credit:!!credit,links:state.items.length,
-  automaticBank:!!bank&&flag("ENABLE_BANK_AUTO_SYNC")&&state.items.length>0,
+  automaticBank:!!bank&&flag("ENABLE_BANK_AUTO_SYNC")&&state.items.length>0&&bankRetryAt!==Infinity,
+  bankManualRetryRequired:bankRetryAt===Infinity,
+  bankRetryAfter:Number.isFinite(bankRetryAt)&&bankRetryAt>Date.now()?new Date(bankRetryAt).toISOString():null,
   automaticCredit:!!credit&&flag("ENABLE_CREDIT_AUTO_SYNC"),
   bankLast:state.bankLast||null,creditLast:state.creditLast||null
  };
- case "/bank/balances":{if(!bank)throw err("Bank disabled",503);await use("bank-balances",5);const accounts=[];for(const i of state.items){const a=await plaid("/accounts/get",{access_token:i.token});for(const v of (a.accounts||[]).slice(0,30))accounts.push({name:String(v.name||"Account").slice(0,120),mask:String(v.mask||"").slice(0,8),currency:v.balances?.iso_currency_code||null,current:Number.isFinite(v.balances?.current)?v.balances.current:null,available:Number.isFinite(v.balances?.available)?v.balances.available:null,type:String(v.type||"")})}return {accounts,cached:true,readAt:new Date().toISOString()}};
- case "/bank/link":if(b.expectedMode!==undefined&&b.expectedMode!==mode)throw err("Bank mode changed. Refresh first.",409);await use("bank-link",5);{if(!E.BACKEND_ORIGIN)throw err("Configure BACKEND_ORIGIN",503);const a=await plaid("/link/token/create",{user:{client_user_id:owner},client_name:"Compass",products:["transactions"],country_codes:["US"],language:"en",transactions:{days_requested:90}});for(const [k,v] of tickets)if(v<Date.now())tickets.delete(k);const ticket=randomBytes(32).toString("hex");tickets.set(ticket,Date.now()+600000);return {linkToken:a.link_token,ticket}}
- case "/bank/exchange":if(typeof b.publicToken!=="string"||!b.publicToken.startsWith("public-")||b.publicToken.length>500)throw err("Invalid public token");return mutate(async s=>{if(s.items.length>=5)throw err("Connection limit reached");const a=await plaid("/item/public_token/exchange",{public_token:b.publicToken});if(!s.items.some(i=>i.id===a.item_id))s.items.push({id:a.item_id,token:a.access_token,cursor:"",transactions:[]});return {connected:true}});
+ case "/bank/balances":{if(!bank)throw err("Bank disabled",503);await use("bank-balances",5);const accounts=[],original=state.items;checkMode(original);if(!original.length)throw err("Link a bank before checking accounts.",409);for(const i of original){const a=await plaid("/accounts/get",{access_token:i.token});assertUnchanged(original,state.items);if(!Array.isArray(a.accounts))throw err("Invalid bank account response",502);for(const v of a.accounts.slice(0,30))accounts.push({name:String(v.name||"Account").slice(0,120),mask:String(v.mask||"").slice(0,8),currency:v.balances?.iso_currency_code||null,current:Number.isFinite(v.balances?.current)?v.balances.current:null,available:Number.isFinite(v.balances?.available)?v.balances.available:null,type:String(v.type||"")})}return {accounts,cached:true,readAt:new Date().toISOString()}};
+ case "/bank/link":checkMode(state.items);if(b.expectedMode!==undefined&&b.expectedMode!==mode)throw err("Bank mode changed. Refresh first.",409);await use("bank-link",5);{if(!E.BACKEND_ORIGIN)throw err("Configure BACKEND_ORIGIN",503);const a=await plaid("/link/token/create",{user:{client_user_id:owner},client_name:"Compass",products:["transactions"],country_codes:["US"],language:"en",transactions:{days_requested:90}});if(typeof a.link_token!=="string"||!a.link_token)throw err("Bank link unavailable",502);for(const [k,v] of tickets)if(v<Date.now())tickets.delete(k);const ticket=randomBytes(32).toString("hex");tickets.set(ticket,Date.now()+600000);return {linkToken:a.link_token,ticket}}
+ case "/bank/exchange":if(typeof b.publicToken!=="string"||!b.publicToken.startsWith("public-")||b.publicToken.length>500)throw err("Invalid public token");return mutate(async s=>{checkMode(s.items);if(s.items.length>=5)throw err("Connection limit reached");const a=await plaid("/item/public_token/exchange",{public_token:b.publicToken});if(typeof a.item_id!=="string"||!a.item_id||typeof a.access_token!=="string"||!a.access_token||!validBankMode({token:a.access_token,mode},mode))throw err("Bank authorization could not be verified",502);
+ if(s.items.some(i=>i.id===a.item_id))throw err("Institution already linked. Review the existing link.",409);
+ s.items.push({id:a.item_id,token:a.access_token,mode,cursor:"",transactions:[]});return {connected:true}});
  case "/bank/sync":if(b.expectedMode!==undefined&&b.expectedMode!==mode)throw err("Bank mode changed. Refresh first.",409);await use("bank-sync",10);return syncBank();case "/bank/records":return bankView(state);
- case "/bank/remove":if(b.expectedMode!==undefined&&b.expectedMode!==mode)throw err("Bank mode changed. Refresh first.",409);return mutate(async s=>{const i=s.items.find(a=>a.id===b.id);if(!i)throw err("Not found",404);await plaid("/item/remove",{access_token:i.token});s.items=s.items.filter(a=>a.id!==i.id);return {removed:true}});
+ case "/bank/remove":if(b.expectedMode!==undefined&&b.expectedMode!==mode)throw err("Bank mode changed. Refresh first.",409);return mutate(async s=>{const i=s.items.find(a=>a.id===b.id);if(!i)throw err("Not found",404);checkMode([i]);const receipt=await plaid("/item/remove",{access_token:i.token});if(!receipt.request_id)throw err("Bank removal unconfirmed. Review provider status.",502);s.items=s.items.filter(a=>a.id!==i.id);if(!s.items.length)s.bankLast=null;return {removed:true}});
  case "/credit/refresh":await use("credit",3);return syncCredit();case "/credit/records":return {last:state.creditLast,records:state.credit};
  case "/apple/remind":{
    await use("apple-reminders",30);
@@ -364,6 +423,6 @@ let busy=false;setInterval(async()=>{if(busy)return;busy=true;try{
  if(schedulerEnabled)await runResearchJob();
  if(agentJobsEnabled)await runAgentJob();
  if(state.jobs.some(j=>readyToDeliver(state,j)))await dispatch();
- if(bank&&flag("ENABLE_BANK_AUTO_SYNC")&&state.items.length&&Date.now()-Date.parse(state.bankLast||"1970-01-01")>3600000)await syncBank();
+ if(bank&&flag("ENABLE_BANK_AUTO_SYNC")&&state.items.length&&Date.now()>=bankRetryAt&&Date.now()-Date.parse(state.bankLast||"1970-01-01")>3600000)await syncBank();
  if(credit&&flag("ENABLE_CREDIT_AUTO_SYNC")&&Date.now()-Date.parse(state.creditLast||"1970-01-01")>86400000)await syncCredit();
  }catch{console.warn("Scheduled provider operation failed")}finally{busy=false}},60000);
