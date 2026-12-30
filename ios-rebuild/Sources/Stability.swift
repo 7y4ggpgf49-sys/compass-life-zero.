@@ -33,6 +33,7 @@ struct StabilityPoint:Codable {
     static var safe:Bool { Service.allCases.contains { !$0.enabled } }
     static func pause(_ service:Service,_ value:Bool) {
         UserDefaults.standard.set(value,forKey:"recovery.pause."+service.rawValue)
+        if service == .automation && !value && shared.started { RoutineRefresh.schedule() }
     }
     private let defaults = UserDefaults.standard
     private let key = "stability.point.v1"

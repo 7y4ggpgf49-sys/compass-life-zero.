@@ -118,8 +118,8 @@ enum SpokenAction: Equatable {
         var duration = 30
         if kind == 2, let length = match(#" for \d+ (?:minutes?|hours?)$"#,body) {
             let words = body[length].split(separator:" ")
-            guard let n = Int(words[1]), (1...1440).contains(n) else { return help }
-            duration = n * (words.last!.lowercased().hasPrefix("hour") ? 60 : 1)
+            guard words.count == 3,let unit = words.last,let n = Int(words[1]), (1...1440).contains(n) else { return help }
+            duration = n * (unit.lowercased().hasPrefix("hour") ? 60 : 1)
             guard duration <= 1440 else { return help }
             body.removeSubrange(length)
         }
@@ -128,7 +128,7 @@ enum SpokenAction: Equatable {
         if let relative = match(#"\bin (?:\d+|an?|one|two|five|ten|fifteen|twenty|thirty) (?:minutes?|hours?)\b"#,body) {
             let parts = body[relative].lowercased().split(separator:" ").map(String.init)
             let numbers = ["a":1,"an":1,"one":1,"two":2,"five":5,"ten":10,"fifteen":15,"twenty":20,"thirty":30]
-            guard let n = Int(parts[1]) ?? numbers[parts[1]], (1...10080).contains(n) else { return help }
+            guard parts.count == 3,let n = Int(parts[1]) ?? numbers[parts[1]], (1...10080).contains(n) else { return help }
             date = calendar.date(byAdding:parts[2].hasPrefix("hour") ? .hour : .minute,value:n,to:now)
             body.removeSubrange(relative)
             explicitClock = true
@@ -136,7 +136,8 @@ enum SpokenAction: Equatable {
             let day = match(#"\b(?:(?:for|on) )?(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b"#,body)
             var base = now
             if let day {
-                let name = String(body[day].lowercased().split(separator:" ").last!)
+                guard let weekday = body[day].lowercased().split(separator:" ").last else { return help }
+                let name = String(weekday)
                 let weekdays = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"]
                 var offset = name == "tomorrow" ? 1 : 0
                 if let number = weekdays.firstIndex(of:name) {

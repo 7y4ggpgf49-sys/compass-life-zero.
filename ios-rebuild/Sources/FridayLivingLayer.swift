@@ -19,6 +19,7 @@ struct FridayLivingLayer:View {
     @AppStorage("friday.automic") private var autoMic = false
     @AppStorage("compass.friday.repeat") private var continuous = false
     @AppStorage("friday.initiative.enabled") private var enabled = true
+    @AppStorage("recovery.pause.initiative") private var paused = false
     @State private var vortex = false
     @State private var initiativeID = UUID()
     @State private var proactive:Task<Void,Never>?
@@ -87,7 +88,8 @@ struct FridayLivingLayer:View {
         .onChange(of:focus) { _,v in if v { stopInitiative(); voice.stop() } }
         .onChange(of:owner.expanded) { _,v in if v { stopInitiative() } }
         .sheet(isPresented:Binding(get:{ owner.menu && owner.modalHosts.isEmpty },set:{ owner.menu = $0 })) { FridayQuickPanel(owner:owner).presentationDetents([.medium,.large]) }
-        .task(id:owner.phase) { await runWhileActive() }
+        .onChange(of:paused) { _,off in if off && proactive != nil { stopInitiative() } }
+        .task(id:owner.phase == .active && !paused) { await runWhileActive() }
     }
 
     @MainActor private func runWhileActive() async {
@@ -126,7 +128,7 @@ struct FridayLivingLayer:View {
         owner.text = ""
     }
     private var available:Bool {
-        !owner.inSetup && !settings && visible && owner.awake && !owner.expanded && !owner.menu && !owner.preview &&
+        !paused && !owner.inSetup && !settings && visible && owner.awake && !owner.expanded && !owner.menu && !owner.preview &&
         owner.hiddenUntil == nil && !owner.busy && !muted && !sleeping && !focus &&
         !owner.keyboardReply && owner.reviewMessage == nil && !owner.inConversation && !voice.speaking && !voice.listening && !voice.recovering && owner.keyboard > 2000 &&
         owner.phase == .active && owner.window?.rootViewController?.presentedViewController == nil &&

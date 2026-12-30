@@ -27,6 +27,7 @@ struct LifeSetup:View {
     @EnvironmentObject private var api:CompassBackend
     @Environment(\.scenePhase) private var phase
     @Environment(\.modelContext) private var db
+    @AppStorage("setup.applyDisplayDefaults") private var applyDefaults = false
     @State private var session = LifeInterview()
     @State private var expected:UUID?
     @State private var ready = false
@@ -102,7 +103,9 @@ struct LifeSetup:View {
             ProgressView(value:Double(done.count),total:Double(max(fields.count,1)))
             Text("\(done.count) of \(fields.count) applicable fields answered")
             Text("\(missing.count) missing · \(required) core · \(missing.count-required) optional").font(.caption)
-            Text("Private on this device. Estimates stay labeled. No automatic workspace writes. You choose what to apply.").font(.footnote)
+            Text("Saved on this device. You can include answers in a manual encrypted backup. Estimates never apply automatically.").font(.footnote)
+            Toggle("Apply new display preferences when confirmed",isOn:$applyDefaults)
+            Text("Only fills unset motion, chart, shortcut, tone, curiosity, roaming and size settings. Restore changes in Live Editor.").font(.caption)
             if session.next != nil {
                 Button("Continue unfinished setup") { begin(session) }.compassAction()
             }
@@ -202,6 +205,11 @@ struct LifeSetup:View {
                     Text("Related details will be inactive. They will not be deleted.")
                 }
                 Toggle("These values are estimates",isOn:$estimate)
+                if applyDefaults,proposal.count == 1,let id = proposal.keys.first,
+                   LifeInterview.lowRisk.contains(id),let f = LifeSchema.field(id),
+                   LifePreferenceChange.read(f,.standard) == nil,!estimate {
+                    Text("Confirming also applies this display setting if it is still unset.").font(.footnote)
+                }
                 Button("Confirm answers") { confirm() }.compassAction()
                 Button("Correct response") { stop(); proposal = [:] }
             }
@@ -298,6 +306,15 @@ struct LifeSetup:View {
                 try s.record(status == nil ? proposal : [field.id:""],status:status ?? (estimate ? .estimate : .confirmed),source:source,approved:true)
             }
             let conversation = source == "Conversation" && !proposal.isEmpty
+            if status == nil,proposal.count == 1,let id = proposal.keys.first,
+               let setting = LifeSchema.field(id),
+               let step = s.stagePreference(id,authorized:applyDefaults && !Stability.safe,in:.standard) {
+                // Journal the undo before touching the target preference.
+                guard save(s) else { return }
+                do { try step.write(setting,to:.standard,reverse:false,approved:true) }
+                catch { endInterview(); notice = "Answer recorded. Check Live Editor before retrying this preference."; return }
+                s = session
+            }
             if edit || s.next == nil {
                 guard save(s) else { return }
                 endInterview()

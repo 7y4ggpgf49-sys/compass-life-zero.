@@ -331,3 +331,34 @@ extension LifeInterview {
         } catch { return false }
     }
 }
+
+extension LifeInterview {
+    /// Portable copies never transfer permission to change another device.
+    func portable() throws -> Self {
+        var result = self
+        guard answers.count <= LifeSchema.fields.count,
+              draftID.isEmpty || LifeSchema.field(draftID) != nil,
+              area.isEmpty || LifeSchema.fields.contains(where:{$0.area == area}),
+              visited.allSatisfy({LifeSchema.field($0) != nil}) else { throw LifeIssue.invalid }
+        for (id,answer) in answers {
+            guard let schema = LifeSchema.field(id), answer.source.count < 60,
+                  answer.date.timeIntervalSinceReferenceDate.isFinite,
+                  answer.answered ? schema.parse(answer.value) == answer.value : answer.value.isEmpty
+            else { throw LifeIssue.invalid }
+        }
+        result.settings = [:]; result.previous = nil; result.undoVisited = []
+        result.draft = ""; result.draftID = ""; result.editing = nil
+        result.revision = UUID()
+        return result
+    }
+
+    static let lowRisk:Set<String> = ["motion","shortcuts","tone","curious","roam","size","chart"]
+    mutating func stagePreference(_ id:String,authorized:Bool,in prefs:UserDefaults) -> LifePreferenceChange? {
+        guard authorized,Self.lowRisk.contains(id),let f = LifeSchema.field(id),f.key != nil,
+              let a = answers[id],a.status == .confirmed, f.parse(a.value) == a.value,
+              settings[id] == nil,LifePreferenceChange.read(f,prefs) == nil else { return nil }
+        let step = LifePreferenceChange(before:nil,after:a.value)
+        settings[id] = step
+        return step
+    }
+}

@@ -176,6 +176,8 @@ private struct NativeCompassTabView: View {
     @StateObject private var companion = LivingFriday()
     @AppStorage("home.activeTab") private var tab = 0
     @State private var routineError = ""
+    @State private var alertRevision = UUID()
+    @AppStorage("recovery.pause.automation") private var paused = false
     @AppStorage("compass.motion") private var motion = true
     @AppStorage("compass.shortcut") private var shortcut = -1
 
@@ -197,7 +199,13 @@ private struct NativeCompassTabView: View {
         .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in
             guard let saved = notice.object as? ModelContext, saved.container === db.container else { return }
             Stability.shared.mark(.save)
-            if Stability.Service.automation.enabled && phase == .active && alerts.background { Task { await alerts.refresh() } }
+            if !paused && phase == .active && alerts.background { alertRevision = UUID() }
+        }
+        .task(id:alertRevision) {
+            guard !paused && phase == .active && alerts.background else { return }
+            do { try await Task.sleep(for:.milliseconds(500)) } catch { return }
+            guard !Task.isCancelled,Stability.Service.automation.enabled,UIApplication.shared.applicationState == .active else { return }
+            await alerts.refresh()
         }
         .orbitSheet(isPresented:$alerts.openDashboard) {
             NavigationStack {
@@ -213,18 +221,22 @@ private struct NativeCompassTabView: View {
         .onChange(of:shortcut,initial:true) { _, value in
             if (0...4).contains(value) { tab = value; shortcut = -1; if value == 2 { companion.open() } }
         }
-        .task(id:phase) {
+        .task(id:phase == .active && !paused) {
             guard phase == .active, Stability.Service.automation.enabled else { return }
             while !Task.isCancelled && Stability.Service.automation.enabled {
                 Stability.shared.mark(.automation)
                 await alerts.refresh()
+                guard !Task.isCancelled,Stability.Service.automation.enabled else { return }
                 RecoveryRotation.check(db.container)
                 WorkflowRecovery.shared.process(db,watch:wrist)
                 routineError = WorkflowRecovery.shared.delays.isEmpty ? "" : "Workflow retry pending. See Settings → Workflow recovery."
                 await VitalMonitor.check(db.container,background:false)
+                guard !Task.isCancelled,Stability.Service.automation.enabled else { return }
                 await FridayReplyMonitor.shared.check(db.container,api:linkedAPI)
+                guard !Task.isCancelled,Stability.Service.automation.enabled else { return }
                 #if !PERSONAL_BUILD
                 await WatchWorkoutSync.refresh(db.container)
+                guard !Task.isCancelled,Stability.Service.automation.enabled else { return }
                 #endif
                 do { try await VitalAlerts.check(db.container) }
                 catch { routineError = "Budget alert check will retry. " + error.localizedDescription }

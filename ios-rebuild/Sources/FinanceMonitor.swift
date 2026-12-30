@@ -7,6 +7,7 @@ struct FinanceMonitor:View {
         let links:Int
         let bankLast,creditLast:String?
     }
+    @AppStorage("recovery.pause.synchronization") private var paused = false
     @EnvironmentObject private var api:CompassBackend
     @Environment(\.scenePhase) private var phase
     @AppStorage("finance.monitor.origin") private var origin = ""
@@ -46,8 +47,8 @@ struct FinanceMonitor:View {
         .onChange(of:api.baseURL) { _,_ in
             generation = UUID(); report = nil; busy = false; error = ""; origin = ""
         }
-        .task(id:active && phase == .active) {
-            while active && phase == .active && !Task.isCancelled {
+        .task(id:active && phase == .active && !paused) {
+            while active && phase == .active && !paused && !Task.isCancelled {
                 await refresh()
                 do { try await Task.sleep(for:.seconds(900)) } catch { return }
             }

@@ -108,6 +108,7 @@ struct OrbitHost:ViewModifier {
     @ObservedObject var owner:LivingFriday
     var settings = false
     var modal:UUID?
+    @AppStorage("recovery.pause.effects") private var paused = false
     @State private var frame = CGRect.zero
     @AppStorage("friday.bar") private var enabled = true
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -116,7 +117,7 @@ struct OrbitHost:ViewModifier {
         content.environment(\.orbitSession,owner).environment(\.fridayGravity,owner.gravity)
             .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { frame = $0 }
             .overlay(alignment:.topLeading) {
-                if !frame.isEmpty && Stability.Service.effects.enabled {
+                if !frame.isEmpty && !paused {
                     if modal == nil {
                         FridayLivingLayer(owner:owner,settings:settings,screen:frame)
                     } else if owner.modalHosts.last == modal && owner.awake && enabled && owner.hiddenUntil == nil {

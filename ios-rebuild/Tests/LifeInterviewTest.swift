@@ -52,6 +52,18 @@ import Foundation
         precondition(s.answers["cost"] == nil)
         s.undo()
         precondition(s.answers["cost"]?.value == "10")
+        try s.record(["tone":"warm","protein":"110"],status:.confirmed,source:"Typed",approved:true)
+        precondition(s.stagePreference("protein",authorized:true,in:prefs) == nil)
+        precondition(s.stagePreference("tone",authorized:false,in:prefs) == nil)
+        let auto = s.stagePreference("tone",authorized:true,in:prefs)!
+        try auto.write(LifeSchema.field("tone")!,to:prefs,reverse:false,approved:true)
+        precondition(prefs.string(forKey:"friday.style.tone") == "warm")
+        s.draft = "Never export this"
+        var copy = try s.portable()
+        precondition(copy.previous == nil && copy.settings.isEmpty && copy.draft.isEmpty && copy.answers == s.answers)
+        precondition(copy.stagePreference("tone",authorized:true,in:prefs) == nil)
+        copy.answers["unknown"] = copy.answers["tone"]
+        do { _ = try copy.portable(); fatalError() } catch LifeIssue.invalid {}
         print("Life Setup validation, privacy, routing, planner and recovery checks passed")
     }
 }

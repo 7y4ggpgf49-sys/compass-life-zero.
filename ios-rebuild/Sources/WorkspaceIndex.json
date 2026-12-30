@@ -2100,12 +2100,12 @@
    "Remove answer",
    "Create record",
    "Your life in Compass",
+   "Apply new display preferences when confirmed",
    "Continue unfinished setup",
    "Undo last interview answer",
    "Review conversation update",
    "Dismiss suggestion",
-   "Apple permissions and notifications",
-   "Google mail, calendars and bank"
+   "Apple permissions and notifications"
   ],
   "fields": [
    "Your answer"
@@ -2137,10 +2137,12 @@
    "Check storage integrity",
    "Sealed personal notes",
    "Offline encrypted copy",
+   "Include Life Setup answers and current place",
    "Verify and export to Files",
    "Original key for an older backup (optional)",
    "Check a saved copy",
    "Resume previously active routines",
+   "Restore interview only if none exists",
    "Restore missing records",
    "Discard preview"
   ],
@@ -3695,7 +3697,7 @@
   "title": "Crash and stability",
   "route": null,
   "controls": [
-   "Recovery • applies on next launch",
+   "Recovery • pause optional services",
    "Pause ",
    "System checks",
    "Quick • command routing and dialogue",

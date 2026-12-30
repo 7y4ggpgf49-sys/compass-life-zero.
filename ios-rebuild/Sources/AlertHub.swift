@@ -160,7 +160,7 @@ import CoreLocation
         await badge()
         let pending = await center.pendingNotificationRequests()
         let owned = pending.filter { $0.identifier.hasPrefix(Self.prefix) }
-        let existing = Dictionary(uniqueKeysWithValues:owned.map { ($0.identifier,$0) })
+        let existing = Dictionary(owned.map { ($0.identifier,$0) },uniquingKeysWith:{ _,new in new })
         let now = Date()
         let prefs = archive.prefs
         archive.reminders.removeAll { $0.repeatRule == .once && AlertPolicy.adjusted($0.date,prefs) <= now }

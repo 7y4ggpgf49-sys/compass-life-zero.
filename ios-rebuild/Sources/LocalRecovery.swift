@@ -45,6 +45,7 @@ struct LocalSnapshot: Codable {
     let vault: NativeVaultSnapshot
     let entries: [Entry]
     let extras: RecoveryExtras?
+    var interview:LifeInterview? = nil
     static let purpose = Data("Compass native local recovery v1".utf8)
     static let maxSize = 20_000_000
     static func key() throws -> SymmetricKey {
@@ -94,8 +95,10 @@ struct LocalSnapshot: Codable {
         let vault = NativeVaultSnapshot(version: 1, exportedAt: .now, tasks: tasks, goals: goals, memories: memories)
         return Self(vault:vault,entries:entries,extras:try RecoveryExtras(db))
     }
-    static func export(_ db: ModelContext) throws -> Data {
-        let data = try JSONEncoder().encode(capture(db))
+    static func export(_ db: ModelContext,interview:LifeInterview? = nil) throws -> Data {
+        var snapshot = try capture(db)
+        snapshot.interview = try interview?.portable()
+        let data = try JSONEncoder().encode(snapshot)
         guard data.count < maxSize - 28, let sealed = try AES.GCM.seal(data,using: key(),authenticating: purpose).combined else {
             throw CocoaError(.fileWriteOutOfSpace)
         }
@@ -160,6 +163,7 @@ struct LocalRecovery: View {
     @State private var file: RecoveryFile?
     @State private var preview: LocalSnapshot?
     @State private var exporting = false
+    @State private var includeInterview = false
     @State private var choosing = false
     @State private var resume = false
     @State private var temporaryKey = ""
@@ -173,10 +177,13 @@ struct LocalRecovery: View {
             Section("Offline encrypted copy") {
                 Text("Includes tasks, goals, memories, daily log, saved chats and Studio drafts. Also includes bills, habits, task plans, routines, goal metrics, learning cards and projects. Excludes file attachments, credentials and preferences. Limit 20 MB.")
                 Text("Keep a separate copy of your recovery key before changing phones. Both export and restore use the key in Encrypted sync.")
+                Toggle("Include Life Setup answers and current place",isOn:$includeInterview)
+                Text("Manual export only. Excludes unfinished text, undo history and permissions.").font(.caption)
                 Button("Verify and export to Files") {
                     do {
                         if db.hasChanges { try db.save() }
-                        file = RecoveryFile(try LocalSnapshot.export(db))
+                        let extras = includeInterview ? try LifeStorage.read() : nil
+                        file = RecoveryFile(try LocalSnapshot.export(db,interview:extras))
                         exporting = true
                     } catch { message = error.localizedDescription }
                 }
@@ -196,6 +203,16 @@ struct LocalRecovery: View {
                         if !extras.routines.isEmpty {
                             Toggle("Resume previously active routines", isOn: $resume)
                             Text("Restored routines start paused unless enabled. Overdue active routines may create tasks on unlock. Missing prerequisite tasks keep routines waiting until you change their requirements.").font(.caption)
+                        }
+                    }
+                    if let interview = preview.interview {
+                        Text("Life Setup · \(interview.answers.count) fields. Restore separately before closing the preview. No workspace actions will run.")
+                        Button("Restore interview only if none exists") {
+                            do {
+                                _ = try LifeStorage.commit(interview.portable(),expected:nil)
+                                message = "Interview restored. Open Friday Life Setup to review."
+                            } catch LifeIssue.stale { message = "An interview already exists. Nothing replaced." }
+                            catch { message = error.localizedDescription }
                         }
                     }
                     RecoveryRehearsal(snapshot:preview,resume:resume)

@@ -8,15 +8,17 @@ struct VaultForegroundRetry: ViewModifier {
     @EnvironmentObject private var backend: CompassBackend
 
     @AppStorage("compass.sync.onSave") private var onSave = false
+    @AppStorage("recovery.pause.synchronization") private var paused = false
     @State private var debounce:Task<Void,Never>?
     @State private var previous:Date?
     func body(content: Content) -> some View {
         content
-            .task(id: phase) {
+            .onChange(of:paused) { _,_ in update(phase == .active) }
+            .task(id: phase == .active && !paused) {
                 guard phase == .active else { return }
                 while !Task.isCancelled && Stability.Service.synchronization.enabled {
                     do { try await Task.sleep(for: .seconds(30)) } catch { return }
-                    guard phase == .active else { return }
+                    guard phase == .active, Stability.Service.synchronization.enabled else { return }
                     CompassNativeVaultSync.shared.checkWhenDue(context: context, backend: backend)
                 }
             }

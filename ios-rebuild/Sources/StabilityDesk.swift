@@ -80,7 +80,7 @@ struct StabilityDesk:View {
     private var export:String { (log.reports + log.runs).joined(separator:"\n\n") }
     var body:some View {
         List {
-            Section("Recovery • applies on next launch") {
+            Section("Recovery • pause optional services") {
                 ForEach(Stability.Service.allCases,id:\.self) { service in
                     Toggle("Pause "+service.rawValue,isOn:Binding(get:{ !service.enabled },set:{ Stability.pause(service,$0); revision += 1 }))
                 }.id(revision)
