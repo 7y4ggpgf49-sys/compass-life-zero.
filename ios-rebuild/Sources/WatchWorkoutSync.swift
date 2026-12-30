@@ -12,8 +12,30 @@ import SwiftData
     private static var busy = false
     private static var last = Date.distantPast
     private static var generation = UUID()
+    private static var observer:HKObserverQuery?
+
+    // The anchored query remains authoritative. An observer is only a wake-up
+    // signal for an already authorized import, never a background entitlement.
+    private static func observe(_ container:ModelContainer) {
+        guard observer == nil,enabled,UIApplication.shared.applicationState == .active else { return }
+        let token = generation
+        let query = HKObserverQuery(sampleType:HKObjectType.workoutType(),predicate:nil) { _,completion,error in
+            Task { @MainActor in
+                defer { completion() }
+                guard generation == token,enabled,error == nil else { return }
+                last = .distantPast
+                guard WristQuestions.unlocked,UIApplication.shared.applicationState == .active,
+                      !FridayLivingLayer.conserve else { return }
+                await refresh(container)
+            }
+        }
+        observer = query
+        store.execute(query)
+    }
     static func stop() {
         generation = UUID()
+        if let observer { store.stop(observer) }
+        observer = nil
         UserDefaults.standard.set(false,forKey:key)
         UserDefaults.standard.set("Paused. Existing imports remain in Daily log.",forKey:status)
         RoutineRefresh.schedule()
@@ -45,10 +67,18 @@ import SwiftData
             store.execute(query)
         }
     }
-    struct Progress:Codable { let since:Date; let anchor:Data }
+    struct Progress:Codable {
+        let since:Date
+        let anchor:Data
+        // Old checkpoints lack signatures. Never delete an unverified or edited log.
+        var imports:[String:WristWorkoutSnapshot]?
+    }
     static func refresh(_ container:ModelContainer,force:Bool = false) async {
         guard enabled,!busy,!Task.isCancelled,UIApplication.shared.isProtectedDataAvailable,
-              force || Date().timeIntervalSince(last) >= 300 else { return }
+              Stability.Service.synchronization.enabled,Stability.Service.automation.enabled,
+              HKHealthStore.isHealthDataAvailable() else { return }
+        observe(container)
+        guard force || Date().timeIntervalSince(last) >= 300 else { return }
         busy = true
         defer { busy = false }
         let token = generation
@@ -58,16 +88,31 @@ import SwiftData
             let since = saved?.since ?? Date().addingTimeInterval(-30*86400)
             var anchor:HKQueryAnchor?
             if let saved { anchor = try NSKeyedUnarchiver.unarchivedObject(ofClass:HKQueryAnchor.self,from:saved.anchor) }
-            var count = 0, removed = 0, overlap = 0
+            var imports = saved?.imports ?? [:]
+            var count = 0, removed = 0, overlap = 0,retained = 0
             for _ in 0..<4 {
                 let page = try await page(anchor,since:since)
-                guard token == generation, enabled, !Task.isCancelled, UIApplication.shared.isProtectedDataAvailable else { return }
+                guard token == generation, enabled, !Task.isCancelled, UIApplication.shared.isProtectedDataAvailable,
+                      Stability.Service.synchronization.enabled,Stability.Service.automation.enabled else { return }
                 let db = ModelContext(container)
                 db.autosaveEnabled = false
                 let rows = try db.fetch(FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.category == "Training (min)" }))
                 var ids = Set(rows.compactMap(\.sourceID))
                 let deleted = Set(page.deleted.map { "hk.workout." + $0.uuidString })
-                for row in rows where deleted.contains(row.sourceID ?? "") { db.delete(row); removed += 1 }
+                let activeRows = rows.filter { !deleted.contains($0.sourceID ?? "") }
+                let matched = Dictionary(grouping:rows.filter { deleted.contains($0.sourceID ?? "") },by:{ $0.sourceID ?? "" })
+                for id in deleted {
+                    defer { imports.removeValue(forKey:id) }
+                    guard let existing = matched[id] else { continue }
+                    guard existing.count == 1,let row = existing.first,
+                          imports[id]?.matches(start:row.created,minutes:row.amount,note:row.note) == true else {
+                        retained += existing.count
+                        continue
+                    }
+                    db.delete(row)
+                    removed += 1
+                }
+                var inserted = Set<String>()
                 for workout in page.workouts {
                     let product = workout.sourceRevision.productType?.lowercased() ?? ""
                     let device = workout.device?.model?.lowercased() ?? ""
@@ -76,7 +121,7 @@ import SwiftData
                     let id = "hk.workout." + workout.uuid.uuidString
                     guard !deleted.contains(id),ids.insert(id).inserted else { continue }
                     let minutes = max(1,Int((workout.duration/60).rounded()))
-                    let collision = rows.contains { row in
+                    let collision = activeRows.contains { row in
                         let source = row.sourceID ?? ""
                         if source.hasPrefix("apple-health:") { return Calendar.current.isDate(row.created,inSameDayAs:workout.startDate) }
                         return source.hasPrefix("watch:") && row.amount == minutes && abs(row.created.timeIntervalSince(workout.endDate)) < 600
@@ -96,15 +141,28 @@ import SwiftData
                     row.sourceID = id
                     row.created = workout.startDate
                     db.insert(row)
+                    inserted.insert(id)
+                    imports[id] = WristWorkoutSnapshot(start:row.created,minutes:minutes,note:row.note)
                     count += 1
                 }
-                if db.hasChanges { try db.save() }
+                if db.hasChanges {
+                    try db.save()
+                    let verify = ModelContext(container)
+                    let savedRows = try verify.fetch(FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.category == "Training (min)" }))
+                    let affected = Dictionary(grouping:savedRows.filter { inserted.contains($0.sourceID ?? "") },by:{ $0.sourceID ?? "" })
+                    for id in inserted {
+                        guard let result = affected[id],result.count == 1,let copy = result.first,
+                              imports[id]?.matches(start:copy.created,minutes:copy.amount,note:copy.note) == true else {
+                            throw CocoaError(.fileWriteUnknown)
+                        }
+                    }
+                }
                 let bytes = try NSKeyedArchiver.archivedData(withRootObject:page.next,requiringSecureCoding:true)
-                try DeviceEnvelope.save(Progress(since:since,anchor:bytes),to:cursor)
+                try DeviceEnvelope.save(Progress(since:since,anchor:bytes,imports:imports),to:cursor)
                 anchor = page.next
                 if page.workouts.count + page.deleted.count < 100 { break }
             }
-            UserDefaults.standard.set("\(Date.now.formatted()) • \(count) imported, \(removed) removed, \(overlap) overlaps skipped. No changes can also mean read access was denied.",forKey:status)
+            UserDefaults.standard.set("\(Date.now.formatted()) • \(count) imported, \(removed) removed, \(overlap) overlaps skipped, \(retained) changed or legacy entries retained for review. No changes can also mean read access was denied.",forKey:status)
         } catch { UserDefaults.standard.set("Workout sync will retry. " + error.localizedDescription,forKey:status) }
     }
 }
@@ -114,14 +172,17 @@ struct WatchWorkoutPanel:View {
     @AppStorage("watch.workouts.status") private var status = ""
     var body:some View {
         Section("Watch workout sync") {
-            if !HKHealthStore.isHealthDataAvailable() { Text("Health data is unavailable here.") }
+            if !Stability.Service.synchronization.enabled || !Stability.Service.automation.enabled {
+                Text("Import paused by recovery settings.")
+                if enabled { Button("Stop workout import") { WatchWorkoutSync.stop() } }
+            } else if !HKHealthStore.isHealthDataAvailable() { Text("Health data is unavailable here.") }
             else if enabled {
                 Button("Refresh workouts") { Task { await WatchWorkoutSync.refresh(db.container,force:true) } }
                 Button("Pause import") { WatchWorkoutSync.stop() }
             } else {
                 Button("Allow automatic workout import") { Task { await WatchWorkoutSync.allow(db.container) } }
             }
-            Text("Reads Apple Watch workouts from Health starting with the last 30 days. Saves training minutes in Daily log, including encrypted local backups. Health deletions remove linked imports. Refresh runs when open and when iOS allows.").font(.caption)
+            Text("Reads Apple Watch workouts from Health starting with the last 30 days. Saves training minutes in Daily log, including encrypted local backups. Health deletions remove only verified, unchanged linked imports. Refresh runs when open and when iOS allows.").font(.caption)
             if !status.isEmpty { Text(status).font(.footnote) }
         }
     }

@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 import EventKit
 
-struct WristMessage: Codable, Identifiable {
+struct WristMessage: Codable, Identifiable, Equatable {
     let id: UUID
     let sent: Date
     let kind: String
@@ -16,45 +16,75 @@ struct WristMessage: Codable, Identifiable {
     @Published var status = ""
     private let url = URL.applicationSupportDirectory.appending(path:"WatchInbox.json")
     private var readable = false
+    private let receipts = DeviceEnvelope.file("watch-resolved-v1")
+    private var decisions = WristDelivery()
     private init() { reload() }
     func reload() {
         do {
-            messages = try DeviceEnvelope.load([WristMessage].self,from:url,legacy:true) ?? []
+            decisions = try DeviceEnvelope.load(WristDelivery.self,from:receipts) ?? WristDelivery()
+            let restored = try DeviceEnvelope.load([WristMessage].self,from:url,legacy:true) ?? []
+            messages = restored.filter { decisions.resolved[$0.id] == nil }
             readable = true
         } catch { readable = false; status = "Unable to read protected Watch messages." }
     }
-    private func store(_ list:[WristMessage]) {
+    @discardableResult private func store(_ list:[WristMessage]) -> Bool {
         do {
             guard readable else { throw CocoaError(.fileReadNoPermission) }
             try DeviceEnvelope.save(list,to:url)
             messages = list
-        } catch { status = "Could not save Watch requests. Retry on Watch." }
+            return true
+        } catch { readable = false; status = "Could not save Watch requests. Retry on Watch."; return false }
     }
-    func receive(_ item: WristMessage) {
+    func receive(_ item: WristMessage) -> Bool {
         if !readable { reload() }
-        guard readable, item.sent <= Date().addingTimeInterval(300), item.sent > Date().addingTimeInterval(-604800),
-              ["Water (oz)","Training (min)","Friday"].contains(item.kind), (1...720).contains(item.value),
-              item.text.utf8.count <= 2000, !messages.contains(where:{ $0.id == item.id }) else { return }
-        guard messages.count < 100 else { status = "Review the Watch inbox before sending more."; return }
-        store(messages + [item])
+        guard readable,WristDelivery.valid(kind:item.kind,amount:item.value,sent:item.sent,text:item.text,now:Date()) else { return false }
+        if decisions.resolved[item.id] != nil { return true }
+        if let previous = messages.first(where:{ $0.id == item.id }) { return previous == item }
+        guard messages.count < 100 else { status = "Review the Watch inbox before sending more."; return false }
+        return store(messages + [item])
     }
-    func discard(_ item:WristMessage) { store(messages.filter { $0.id != item.id }) }
+    @discardableResult func discard(_ item:WristMessage) -> Bool {
+        guard readable,messages.contains(item) else { return false }
+        var candidate = decisions
+        candidate.resolve(item.id,sent:item.sent,now:Date())
+        // Commit the decision before pruning. An interrupted prune is recovered on load.
+        do {
+            try DeviceEnvelope.save(candidate,to:receipts)
+            decisions = candidate
+            return store(messages.filter { $0.id != item.id })
+        } catch { readable = false; status = "Review decision not verified. Reload before trying again."; return false }
+    }
     func save(_ item:WristMessage,_ container:ModelContainer) {
-        guard item.kind != "Friday" else { return }
+        guard readable, item.kind != "Friday",messages.contains(item) else { return }
         let db = ModelContext(container)
         db.autosaveEnabled = false
         let key = "watch:" + item.id.uuidString
         do {
-            if try db.fetchCount(FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.sourceID == key })) == 0 {
+            let query = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.sourceID == key })
+            if try db.fetchCount(query) == 0 {
+                if item.kind == "Training (min)" {
+                    let workouts = try db.fetch(FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.category == "Training (min)" }))
+                    if workouts.contains(where:{ row in
+                        if row.sourceID?.hasPrefix("hk.workout.") == true {
+                            return WristDelivery.overlap(start:row.created,duration:row.amount,manualEnd:item.sent,manualMinutes:item.value)
+                        }
+                        return row.sourceID?.hasPrefix("apple-health:") == true && Calendar.current.isDate(row.created,inSameDayAs:item.sent)
+                    }) {
+                        status = "Possible duplicate Apple Health workout. Review the existing training log before discarding this request."
+                        return
+                    }
+                }
                 let entry = DailyRecord(item.kind,item.text,item.value)
                 entry.sourceID = key
                 entry.created = item.sent
                 db.insert(entry)
                 try db.save()
             }
-            discard(item)
-            status = "Saved to Daily log."
-        } catch { status = error.localizedDescription }
+            let rows = try ModelContext(container).fetch(query)
+            guard rows.count == 1,let saved = rows.first,saved.category == item.kind,saved.amount == item.value,
+                  saved.note == item.text else { status = "A linked entry changed. Review Daily log."; return }
+            if discard(item) { status = "Saved and verified in Daily log." }
+        } catch { status = "Entry could not be verified. Review Daily log before retrying." }
     }
 }
 

@@ -658,12 +658,18 @@ final class CompassHealth: ObservableObject {
     func requestAndLoad(groups: Set<Group>) async {
         guard !loading else { return }
         readings = []
+        #if PERSONAL_BUILD
+        message = "HealthKit requires provisioning. Import an Apple Health XML export or log entries manually."
+        return
+        #else
         guard HKHealthStore.isHealthDataAvailable() else { message = "Apple Health is unavailable on this device"; return }
+        guard !groups.isEmpty else { message = "Choose Health categories first."; return }
         loading = true
         defer { loading = false }
         let choices: [(Group, HKQuantityTypeIdentifier, String, HKUnit, String)] = [
             (.activity, .stepCount, "Steps", .count(), ""),
             (.activity, .activeEnergyBurned, "Active energy", .kilocalorie(), " kcal"),
+            (.activity, .basalEnergyBurned, "Resting energy", .kilocalorie(), " kcal"),
             (.activity, .appleExerciseTime, "Exercise", .minute(), " min"),
             (.activity, .distanceWalkingRunning, "Walking and running", .meter(), " m"),
             (.nutrition, .dietaryWater, "Water", .literUnit(with: .milli), " mL"),
@@ -682,7 +688,9 @@ final class CompassHealth: ObservableObject {
         }
         if groups.contains(.sleep), let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { types.insert(sleep) }
         do {
-            try await store.requestAuthorization(toShare: [], read: types)
+            let request = try await store.statusForAuthorizationRequest(toShare:[],read:types)
+            if request != .unnecessary { try await store.requestAuthorization(toShare: [], read: types) }
+            try Task.checkCancellation()
         } catch { message = error.localizedDescription; return }
         let now = Date()
         let start = Calendar.current.startOfDay(for: now)
@@ -732,7 +740,10 @@ final class CompassHealth: ObservableObject {
                 readings.append(Reading(id: "Sleep since midnight", value: duration > 0 ? "\(Int(duration / 60)) min" : "Unavailable"))
             } catch { failures.append("Sleep") }
         }
-        message = failures.isEmpty ? "Updated " + now.formatted() : "Could not read " + failures.joined(separator: ", ")
+        if !failures.isEmpty { message = "Could not read " + failures.joined(separator: ", ") }
+        else if readings.allSatisfy({ $0.value == "Unavailable" }) { message = "No readable data. Health may have no matching records or read access may be restricted." }
+        else { message = "Last read " + now.formatted() }
+        #endif
     }
 
     private func samples(_ type: HKSampleType, _ predicate: NSPredicate, limit: Int = HKObjectQueryNoLimit) async throws -> [HKSample] {
@@ -890,7 +901,10 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
            let sent = userInfo["sent"] as? Double, let kind = userInfo["kind"] as? String,
            let value = userInfo["amount"] as? Int, let text = userInfo["note"] as? String {
             let message = WristMessage(id:uuid,sent:Date(timeIntervalSince1970:sent),kind:kind,value:value,text:text)
-            Task { @MainActor in WristInbox.shared.receive(message) }
+            Task { @MainActor in
+                guard WristInbox.shared.receive(message),session.activationState == .activated else { return }
+                session.transferUserInfo(["captureReceived":uuid.uuidString])
+            }
             return
         }
         guard let key = userInfo["completeTask"] as? String, UUID(uuidString: key) != nil else { return }
