@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 import UIKit
 import EventKit
@@ -38,6 +39,13 @@ struct AssistantScreen: View {
             if draft.isEmpty { try DeviceEnvelope.remove(draftURL) } else { try DeviceEnvelope.save(draft,to:draftURL) }
         } catch { errorMessage = "Draft not saved. " + error.localizedDescription }
     }
+    @AppStorage("friday.resumeContext") private var resumeContext = false
+    @State private var savedTranscript:String?
+    @State private var draftSave:Task<Void,Never>?
+    private var indexURL:URL { DeviceEnvelope.file("FridayConversationIndex") }
+    private func fingerprint(_ text:String) -> Data {
+        Data(SHA256.hash(data:Data((backend.baseURL+"\u{0}"+text).utf8)))
+    }
     private func restoreSession() {
         guard archiveEnabled else { return }
         if !draftReadable {
@@ -54,13 +62,26 @@ struct AssistantScreen: View {
         let key = lastChat
         guard !key.isEmpty, key != restoredChat, key != "chat:" + archiveID.uuidString else { return }
         let query = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.sourceID == key && $0.category == "Chat archive" })
-        if let record = try? ModelContext(db.container).fetch(query).first {
-            lines = [ChatLine(local:true,role:"assistant",text:"Previous saved chat • local only\n" + entity.takeConversation(id:key,verified:record.note))]
-            archiveStart = lines.count
-            archiveID = UUID()
-            hasCheckpoint = false
+        do {
+            guard let record = try ModelContext(db.container).fetch(query).first else { return }
+            let note = entity.takeConversation(id:key,verified:record.note)
+            if let id = UUID(uuidString:String(key.dropFirst(5))),key == "chat:"+id.uuidString,
+               let index = try? DeviceEnvelope.load(FridayContinuity.self,from:indexURL),
+               let turns = index.restore(key:key,fingerprint:fingerprint(note),text:note,allowContext:resumeContext && shareHistory) {
+                lines = turns.map { ChatLine(local:$0.local,role:$0.role,text:$0.text) }
+                archiveStart = 0
+                archiveID = id
+                hasCheckpoint = true
+                savedTranscript = note
+            } else {
+                lines = [ChatLine(local:true,role:"assistant",text:"Previous saved chat • local only\n"+note)]
+                archiveStart = lines.count
+                archiveID = UUID()
+                hasCheckpoint = false
+                savedTranscript = nil
+            }
             restoredChat = key
-        }
+        } catch { errorMessage = "Saved conversation unavailable. Retry after unlocking." }
     }
     @EnvironmentObject private var backend: CompassBackend
     @EnvironmentObject private var voice: CompassVoice
@@ -297,6 +318,7 @@ struct AssistantScreen: View {
                 archiveID = UUID()
                 hasCheckpoint = false
             }
+            .onReceive(NotificationCenter.default.publisher(for:.fridayVerifiedBatch)) { _ in entity.react(.celebrating) }
             .onChange(of:entity.listeningRequest) { _,_ in receiveCompanion() }
             .onChange(of:entity.command) { _,_ in receiveCompanion() }
             .onChange(of:entity.announcement) { _,_ in receiveCompanion() }
@@ -337,6 +359,7 @@ struct AssistantScreen: View {
             }
             .onChange(of:voicePhase) { _,phase in
                 if phase == .active { processShortcut(); receiveCompanion() }
+                if phase != .active { draftSave?.cancel(); saveDraft() }
                 if phase == .background { entity.keyboardReply = false; entity.direct = false; messageJob?.cancel(); includeMemory = false; recall = ""; recallPicker = false; failedPrompt = nil; contextReview = false }
                 if phase == .background || (phase == .inactive && (voice.listening || voice.speaking)) { stopVoice() }
             }
@@ -366,6 +389,9 @@ struct AssistantScreen: View {
                         ForEach(["General", "Planner", "Researcher", "Editor", "Budget coach"], id: \.self) { Text($0) }
                     }.disabled(working || voiceSession != nil)
                     Toggle("Share up to eight AI messages for context", isOn: $shareHistory)
+                    Toggle("Include eligible saved AI turns after relaunch",isOn:$resumeContext)
+                        .disabled(!archiveEnabled || !shareHistory)
+                    Text("Applies at the next launch. Private, device-only and legacy messages stay local.").font(.caption)
                         .disabled(working || voiceSession != nil)
                     Button("Inspect AI context") { contextReview = true }
                         .disabled(working || voiceSession != nil)
@@ -446,7 +472,13 @@ struct AssistantScreen: View {
                     voiceSession = Task { await dictate() }
                 }
             }
-            .onChange(of:draft) { _,_ in if assistantVisible { saveDraft() } }
+            .onChange(of:draft) { _,_ in if assistantVisible {
+                    draftSave?.cancel()
+                    draftSave = Task { @MainActor in
+                        do { try await Task.sleep(for:.milliseconds(300)) } catch { return }
+                        saveDraft()
+                    }
+                } }
             .onChange(of:shortcuts.version) { _,_ in processShortcut() }
             .onDisappear {
                 assistantVisible = false
@@ -792,7 +824,14 @@ struct AssistantScreen: View {
         do {
             let query = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.sourceID == key })
             let value = lines.dropFirst(archiveStart).map { $0.role + " · " + $0.text }.joined(separator:"\n\n")
-            if let record = try store.fetch(query).first { record.note = value }
+            if let record = try store.fetch(query).first {
+                guard record.category == "Chat archive",hasCheckpoint,record.note == savedTranscript else {
+                    errorMessage = "Saved chat changed elsewhere. Start a new chat to avoid overwriting it."
+                    return
+                }
+                if value == savedTranscript { return }
+                record.note = value
+            }
             else if hasCheckpoint {
                 // An explicit deletion must not resurrect the old transcript.
                 archiveEnabled = false
@@ -804,9 +843,14 @@ struct AssistantScreen: View {
                 store.insert(record)
             }
             try store.save()
+            savedTranscript = value
             hasCheckpoint = true
             lastChat = key
             restoredChat = key
+            let turns = lines.dropFirst(archiveStart).map { FridayContinuity.Turn(role:$0.role,text:$0.text,local:$0.local) }
+            let index = FridayContinuity(key:key,fingerprint:fingerprint(value),turns:turns)
+            do { try DeviceEnvelope.save(index,to:indexURL) }
+            catch { errorMessage = "Chat saved locally. Context recovery unavailable." }
         } catch { errorMessage = "Chat backup failed. " + error.localizedDescription }
     }
 
@@ -913,7 +957,7 @@ struct AssistantScreen: View {
                 } else { entity.reviewMessage = nil }
                 if let last = lines.last,last.id != prior,last.role == "assistant" {
                     entity.say(last.text)
-                    if last.text.hasPrefix("Saved") { entity.react(.celebrating) }
+
                 }
             }
         }

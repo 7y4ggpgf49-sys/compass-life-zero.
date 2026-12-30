@@ -28,3 +28,4 @@ check_suite Sources/AccessProbe.swift Tests/AccessProbeTest.swift
 check_suite Sources/StudioLayout.swift Tests/StudioLayoutTest.swift
 check_suite Sources/LifePulse.swift Tests/LifePulseTest.swift
 check_suite Sources/LifeInterview.swift Sources/PlanningOptions.swift Tests/PlanningOptionsTest.swift
+check_suite Sources/FridayContinuity.swift Tests/FridayContinuityTest.swift

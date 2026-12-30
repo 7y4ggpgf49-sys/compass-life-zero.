@@ -189,7 +189,11 @@ final class CompassBackend: ObservableObject {
         didSet { UserDefaults.standard.set(useFreeBackup,forKey:"compass.model.backup") }
     }
     private var connectionID = UUID()
-    private static let transport = URLSession(configuration: .ephemeral, delegate: BackendRedirectPolicy(), delegateQueue: nil)
+    private static let transport:URLSession = {
+        let settings = URLSessionConfiguration.ephemeral
+        settings.timeoutIntervalForResource = 120
+        return URLSession(configuration:settings,delegate:BackendRedirectPolicy(),delegateQueue:nil)
+    }()
 
     private func resetConnection() {
         UserDefaults.standard.removeObject(forKey:"probe.success")
@@ -317,6 +321,7 @@ final class CompassBackend: ObservableObject {
         let id = connectionID
         var request = try makeRequest("/chat", body: body)
         request.setValue("application/x-ndjson", forHTTPHeaderField: "Accept")
+        request.timeoutInterval = 30
         let (bytes, response) = try await Self.transport.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         let streaming = http.mimeType == "application/x-ndjson"

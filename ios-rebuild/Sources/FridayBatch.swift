@@ -74,6 +74,7 @@ import SwiftData
                   (try? verified(saved:transaction,readback:readback)) == true else {
                 return "Saved changes could not all be verified. Check the affected records before repeating the request."
             }
+            NotificationCenter.default.post(name:.fridayVerifiedBatch,object:nil)
             if independent { return "Saved \(changes.count) independent changes in Compass.\n" + changes.map(\.line).joined(separator:"\n") }
             return changes.count == 1 ? "Saved. " + changes[0].line : "Saved all \(changes.count) changes in Compass."
         } catch {
@@ -270,3 +271,5 @@ import SwiftData
         return result
     }
 }
+
+extension Notification.Name { static let fridayVerifiedBatch = Notification.Name("compass.verifiedBatch") }
