@@ -32,3 +32,42 @@ enum AccessProbe:String,CaseIterable,Identifiable {
         }
     }
 }
+
+extension AccessProbe {
+    var code:String {
+        switch self {
+        case .server:return "server"
+        case .ai:return "groq"
+        case .gmail:return "gmail"
+        case .calendar:return "calendar"
+        case .credit:return "credit"
+        case .bank:return "bank"
+        }
+    }
+    static func explain(_ code:Int,provider:Int?) -> Outcome {
+        switch provider {
+        case 400?,401?:return .failure("Provider rejected authorization. Check credentials or renew an expired grant.")
+        case 403?:return .failure("Provider denied access. Check API enablement, permissions and scopes.")
+        case 429?:return .failure("Provider rate limit. Retry later.")
+        default:break
+        }
+        switch code {
+        case 404,405:return .failure("Endpoint unavailable. Check the private server deployment and base URL.")
+        case 502:return .failure("Upstream response failed. Check provider configuration and availability.")
+        case 504,-1001:return .failure("Request timed out. Retry on a stable connection.")
+        case -1009,-1005,-1004,-1003:return .failure("Network unavailable or disconnected.")
+        default:return error(code)
+        }
+    }
+    func guidance(_ value:String?) -> String {
+        switch value {
+        case "disabled":return "Disabled on server. Review the service enable flag."
+        case "credentials":return "Misconfigured. The server is missing required credentials or a calendar ID."
+        case "consent":return "Google authorization missing. Connect and approve read access."
+        case "redirect":return "Check public HTTPS backend origin and callback setup."
+        case "sandbox":return "Sandbox only. Production eligibility required."
+        case "liveOff":return "Live bank access disabled."
+        default:return ""
+        }
+    }
+}

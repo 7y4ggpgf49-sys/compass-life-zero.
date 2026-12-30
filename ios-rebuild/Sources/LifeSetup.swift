@@ -1,0 +1,335 @@
+import SwiftUI
+import SwiftData
+
+@MainActor enum LifeStorage {
+    static let url = DeviceEnvelope.file("LifeSetup-v1")
+    static func read() throws -> LifeInterview? { try DeviceEnvelope.load(LifeInterview.self,from:url) }
+    static func commit(_ proposal:LifeInterview,expected:UUID?) throws -> LifeInterview {
+        guard try read()?.revision == expected else { throw LifeIssue.stale }
+        var saved = proposal
+        saved.revision = UUID()
+        try DeviceEnvelope.save(saved,to:url)
+        guard try read()?.revision == saved.revision else { throw LifeIssue.stale }
+        return saved
+    }
+}
+
+struct LifeSetup:View {
+    @EnvironmentObject private var friday:LivingFriday
+    @EnvironmentObject private var voice:CompassVoice
+    @EnvironmentObject private var api:CompassBackend
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.modelContext) private var db
+    @State private var session = LifeInterview()
+    @State private var expected:UUID?
+    @State private var ready = false
+    @State private var interviewing = false
+    @State private var answer = ""
+    @State private var proposal = [String:String]()
+    @State private var estimate = false
+    @State private var source = "Typed"
+    @State private var notice = ""
+    @State private var clarification = ""
+    @State private var audio:Task<Void,Never>?
+    @State private var audioID = UUID()
+    @State private var ai:Task<Void,Never>?
+    @State private var removeID:String?
+    @State private var publishID:String?
+    @AppStorage("singularity.mute") private var muted = false
+    @AppStorage("singularity.sleep") private var sleeping = false
+    @AppStorage("compass.assistant.forceLocal") private var local = false
+    @FocusState private var focused:Bool
+    private var areas:[String] { Set(LifeSchema.fields.map(\.area)).sorted() }
+    private var field:LifeField? { session.next }
+    private var canSpeak:Bool { !muted && !sleeping && phase == .active }
+    var body:some View {
+        ScrollView {
+            LazyVStack(alignment:.leading,spacing:18) {
+                if !notice.isEmpty { Text(notice).foregroundStyle(.secondary).accessibilityIdentifier("life.status") }
+                if !ready { Button("Retry secure storage",action:load) }
+                else if interviewing,let field {
+                    question(field)
+                } else {
+                    progress
+                    modes
+                    LifeLayoutReview(session:session,change:save)
+                    LifeScheduleReview(session:session)
+                    review
+                    connections
+                }
+            }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+        .pageIdentity("LifeSetup").navigationTitle("Friday Life Setup").privacySensitive()
+        .toolbar {
+            if interviewing { ToolbarItem(placement:.topBarTrailing) { Button("Pause",action:pause) } }
+            if focused { ToolbarItemGroup(placement:.keyboard) { Spacer(); Button("Done") { focused = false } } }
+        }
+        .onAppear { friday.inSetup = true; if !ready { load() } }
+        .onDisappear { pause(); friday.inSetup = false }
+        .onChange(of:phase) { _,new in if new != .active { pause() } }
+        .onChange(of:canSpeak) { _,allowed in if !allowed { stop() } }
+        .confirmationDialog("Remove the setup answer and its undo copy? Applied changes stay in their workspaces.",isPresented:Binding(get:{removeID != nil},set:{if !$0 { removeID = nil }}),presenting:removeID) { id in
+            Button("Remove answer",role:.destructive) { var next = session; next.remove(id); _ = save(next) }
+        }
+        .confirmationDialog("Create a local record? Existing records will never be replaced. Manage the new record in its workspace.",isPresented:Binding(get:{publishID != nil},set:{if !$0 { publishID = nil }}),presenting:publishID) { id in
+            Button("Create record") { publish(id) }
+        }
+    }
+    private var progress:some View {
+        let fields = LifeSchema.fields.filter(session.included)
+        let done = fields.filter{session.answers[$0.id]?.answered == true}
+        let missing = fields.filter{session.answers[$0.id]?.answered != true}
+        let required = missing.filter(\.required).count
+        return VStack(alignment:.leading,spacing:10) {
+            Label("Your life in Compass",systemImage:"sparkles").font(.title2.bold())
+            ProgressView(value:Double(done.count),total:Double(max(fields.count,1)))
+            Text("\(done.count) of \(fields.count) applicable fields answered")
+            Text("\(missing.count) missing · \(required) core · \(missing.count-required) optional").font(.caption)
+            Text("Private on this device. Estimates stay labeled. No automatic workspace writes. You choose what to apply.").font(.footnote)
+            if session.running,session.next != nil {
+                Button("Continue unfinished setup") { begin(session) }.compassAction()
+            }
+            if session.previous != nil { Button("Undo last interview answer") { var s = session; s.undo(); _ = save(s) } }
+            if !friday.lifeOffer.isEmpty {
+                Text("Friday found a possible update. Review it here before saving.")
+                Button("Review conversation update") {
+                    var s = session; s.editing = friday.lifeOffer.keys.sorted().first
+                    begin(s,voiceMode:false)
+                    proposal = friday.lifeOffer; source = "Conversation"
+                }
+                Button("Dismiss suggestion") { friday.lifeOffer = [:] }
+            }
+        }.padding().compassCard(22,refract:true)
+    }
+    private var modes:some View {
+        VStack(alignment:.leading,spacing:10) {
+            Text("Start an interview").font(.headline)
+            Text("A new mode replaces your place in the interview. Saved answers stay available.").font(.caption)
+            ForEach(LifeMode.allCases,id:\.self) { mode in
+                if mode == .area {
+                    Menu(mode.rawValue) { ForEach(areas,id:\.self) { area in Button(area) { start(mode,area) } } }
+                } else { Button(mode.rawValue) { start(mode,"") }.disabled(mode == .voice && !canSpeak) }
+            }
+        }.buttonStyle(.bordered)
+    }
+    private var review:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("Review by workspace").font(.title3.bold())
+            Text("Select any field to correct it or return to a skipped question. Inactive answers are retained until removed.").font(.footnote)
+            ForEach(areas,id:\.self) { area in
+                let all = LifeSchema.fields.filter{$0.area == area}
+                let counts = all.filter(session.included)
+                let completed = counts.filter{session.answers[$0.id]?.answered == true}.count
+                DisclosureGroup("\(area) · \(completed)/\(counts.count)") {
+                    ForEach(all) { item in row(item) }
+                }.padding().compassCard()
+            }
+        }
+    }
+    private func row(_ f:LifeField) -> some View {
+        VStack(alignment:.leading,spacing:6) {
+            Button(f.prompt) { var s = session; s.editing = f.id; begin(s,voiceMode:false) }
+                .disabled(!session.applicable(f.id))
+            if !session.applicable(f.id) { Text("Inactive · dependent on earlier answers").font(.caption) }
+            if let a = session.answers[f.id] {
+                Text(a.value)
+                Text(a.status.rawValue.capitalized + " · " + a.source + " · " + a.date.formatted()).font(.caption)
+                if session.outdated(f) { Text("Due for review").foregroundStyle(.secondary) }
+                if a.status == .confirmed && ["goal","fitness","name","memory"].contains(f.id) {
+                    Button(["goal","fitness"].contains(f.id) ? "Create goal…" : "Add to profile memory…") { publishID = f.id }
+                }
+                Button("Remove answer",role:.destructive) { removeID = f.id }
+            } else { Text(f.required ? "Core field" : "Optional").font(.caption) }
+        }.padding(.vertical,6)
+    }
+    private var connections:some View {
+        VStack(alignment:.leading,spacing:12) {
+            Text("Connections").font(.headline)
+            Text("Optional. Calendar and notifications need iOS permission. Google and bank links need external authorization. Never enter passwords in an interview.")
+            NavigationLink("Apple permissions and notifications") { PermissionDesk() }
+            NavigationLink("Google mail, calendars and bank") { RememberedAccess() }
+            NavigationLink("Compass Cloud") { CloudDesk() }
+            NavigationLink("Check live connections") { LiveAccess() }
+            #if PERSONAL_BUILD
+            Text("Direct HealthKit and the companion app require separate provisioning.")
+            #endif
+            NavigationLink("Health records and imports") { NativeHealthScreen() }
+            NavigationLink("Watch options") { NativeWatchScreen() }
+        }.padding().compassCard()
+    }
+    @ViewBuilder private func question(_ f:LifeField) -> some View {
+        VStack(alignment:.leading,spacing:14) {
+            Text(f.area).font(.headline).foregroundStyle(.secondary)
+            Text(f.prompt).font(.title2.bold()).accessibilityIdentifier("life.question")
+            if let prior = session.answers[f.id],prior.answered { Text("Previously · "+prior.value) }
+            if proposal.isEmpty {
+                entry(f)
+            } else {
+                ForEach(LifeSchema.fields.filter{proposal[$0.id] != nil}) { item in
+                    Text(item.prompt).font(.caption)
+                    if let existing = session.answers[item.id],existing.answered,existing.value != proposal[item.id] {
+                        Text("Replaces · "+existing.value).foregroundStyle(.secondary)
+                    }
+                    Text(proposal[item.id] ?? "").bold()
+                }
+                if proposal["work"] == "No" || proposal["vehicle"] == "No" {
+                    Text("Related details will be inactive. They will not be deleted.")
+                }
+                Toggle("These values are estimates",isOn:$estimate)
+                Button("Confirm answers") { confirm() }.compassAction()
+                Button("Correct response") { stop(); proposal = [:] }
+            }
+            if audio != nil { Button("Stop voice") { stop() } }
+        }.padding().compassCard(22,refract:true)
+    }
+    @ViewBuilder private func entry(_ f:LifeField) -> some View {
+        Text(f.hint).font(.caption)
+        if case let .choices(choices,many) = f.kind {
+            ForEach(choices,id:\.self) { choice in
+                let parts = answer.components(separatedBy:", ")
+                Button(parts.contains(choice) ? "✓ "+choice : choice) {
+                    answer = many ? choices.filter{($0 == choice) != parts.contains($0)}.joined(separator:", ") : choice
+                    source = "Selection"
+                }.buttonStyle(.bordered)
+            }
+        }
+        TextField("Your answer",text:Binding(get:{answer},set:{answer = String($0.prefix(501));source = "Typed"}),axis:.vertical)
+            .textFieldStyle(.roundedBorder).focused($focused).accessibilityIdentifier("life.answer")
+        Button("Review answer") { preview(f) }.compassAction().disabled(answer.isEmpty)
+        Button("Answer by voice",systemImage:"mic") { listen(f,false) }.disabled(audio != nil)
+        if api.isConfigured && !local {
+            Button("Ask Friday to explain this field") { explain(f) }.disabled(ai != nil)
+            Text("Sends the question and format only to your configured AI. Provider usage may apply.").font(.caption)
+        }
+        if !clarification.isEmpty { Text(clarification) }
+        Button("Skip") { confirm(.skipped) }
+        Button("Not applicable") { confirm(.inapplicable) }
+        Button("Prefer not to answer") { confirm(.declined) }
+    }
+    private func load() {
+        do {
+            let stored = try LifeStorage.read()
+            expected = stored?.revision; session = stored ?? LifeInterview()
+            ready = true; notice = ""
+        } catch { ready = false; notice = "Cannot open your saved interview. Unlock the device and retry." }
+    }
+    @discardableResult private func save(_ s:LifeInterview) -> Bool {
+        do {
+            session = try LifeStorage.commit(s,expected:expected)
+            expected = session.revision; notice = ""; return true
+        } catch { notice = error.localizedDescription; return false }
+    }
+    private func start(_ mode:LifeMode,_ area:String) {
+        var s = session
+        s.start(mode,area:area)
+        begin(s)
+    }
+    private func begin(_ s:LifeInterview,voiceMode:Bool = true) {
+        stop()
+        guard save(s) else { return }
+        guard let f = field else { interviewing = false; notice = "No more applicable questions in this mode."; return }
+        interviewing = true; answer = session.draftID == f.id ? session.draft : ""
+        proposal = [:]; estimate = false; clarification = ""; source = "Typed"
+        friday.say(f.prompt)
+        if voiceMode && session.mode == .voice && session.editing == nil { listen(f,true) }
+    }
+    private func preview(_ f:LifeField) {
+        focused = false
+        let extracted = LifeSchema.extract(answer)
+        if !extracted.isEmpty { proposal = extracted }
+        else if let parsed = f.parse(answer) { proposal = [f.id:parsed] }
+        else { notice = "Please clarify. Use "+f.hint; return }
+        notice = ""
+    }
+    private func confirm(_ status:LifeDisposition? = nil) {
+        guard let field else { return }
+        stop()
+        do {
+            var s = session
+            let edit = s.editing != nil
+            if status != nil && s.answers[field.id]?.answered == true {
+                notice = "Your earlier answer was kept. Use Remove answer to forget it."
+                s.visited.insert(field.id); s.editing = nil
+            } else {
+                try s.record(status == nil ? proposal : [field.id:""],status:status ?? (estimate ? .estimate : .confirmed),source:source,approved:true)
+            }
+            if edit || s.next == nil {
+                guard save(s) else { return }
+                interviewing = false; notice = "Saved on this device."
+            } else { begin(s) }
+            if source == "Conversation" { friday.lifeOffer = [:] }
+        } catch { notice = error.localizedDescription }
+    }
+    private func pause() {
+        stop()
+        guard interviewing else { return }
+        var s = session; s.draftID = field?.id ?? ""; s.draft = answer
+        if save(s) { interviewing = false }
+    }
+    private func stop() {
+        ai?.cancel(); ai = nil; audioID = UUID()
+        if audio != nil { audio?.cancel(); audio = nil; voice.stop() }
+    }
+    private func listen(_ f:LifeField,_ handsFree:Bool) {
+        guard !voice.listening,!voice.speaking,phase == .active else { notice = "Finish the current voice request first."; return }
+        let ticket = UUID(); audioID = ticket
+        audio = Task { @MainActor in
+            defer { if audioID == ticket { audio = nil } }
+            do {
+                if handsFree {
+                    guard canSpeak else { throw LifeIssue.permission }
+                    try await voice.speak(f.prompt)
+                }
+                try Task.checkCancellation()
+                let input = try await voice.listenOnce(localOnly:true,allowRecovery:true)
+                guard audioID == ticket,!Task.isCancelled else { return }
+                source = "Voice"
+                switch input.lowercased() {
+                case "skip":confirm(.skipped);return
+                case "not applicable":confirm(.inapplicable);return
+                case "prefer not to answer":confirm(.declined);return
+                case "pause":pause();return
+                default:answer = input
+                }
+                preview(f)
+                if handsFree,!proposal.isEmpty,canSpeak {
+                    let summary = LifeSchema.fields.compactMap{proposal[$0.id]}.joined(separator:", ")
+                    try await voice.speak("I heard "+summary+". Say confirm to save, or correct to change it.")
+                    try Task.checkCancellation()
+                    let reply = try await voice.listenOnce(localOnly:true)
+                    guard audioID == ticket,!Task.isCancelled else { return }
+                    if reply.lowercased() == "confirm" { confirm() }
+                    else { proposal = [:]; notice = "Not saved. Try again or type a correction." }
+                }
+            } catch { if audioID == ticket { notice = error.localizedDescription } }
+        }
+    }
+    private func explain(_ f:LifeField) {
+        ai = Task { @MainActor in
+            defer { ai = nil }
+            do {
+                let message = "Explain this setup question in one short sentence. Ask one clarifying question within the same field. No credentials or actions. "+f.prompt+" Format: "+f.hint
+                let response = try await api.ask(message,history:[],recover:true,automaticModel:true)
+                guard !Task.isCancelled,field?.id == f.id else { return }
+                clarification = String(response.prefix(480))
+            } catch { if !Task.isCancelled { notice = "AI unavailable. You can continue offline." } }
+        }
+    }
+    private func publish(_ id:String) {
+        guard let a = session.answers[id],a.status == .confirmed,let f = LifeSchema.field(id) else { return }
+        do {
+            guard try LifeStorage.read()?.revision == expected else { throw LifeIssue.stale }
+            let context = ModelContext(db.container)
+            if ["fitness","goal"].contains(id) {
+                let existing = try context.fetch(FetchDescriptor<CompassGoal>())
+                guard !existing.contains(where:{$0.title.localizedCaseInsensitiveCompare(a.value) == .orderedSame}) else { throw LifeIssue.stale }
+                context.insert(CompassGoal(title:a.value))
+            } else {
+                let existing = try context.fetch(FetchDescriptor<CompassMemory>())
+                guard !existing.contains(where:{$0.title == f.prompt}) else { notice = "Already recorded. Review the existing entry in Memory."; return }
+                context.insert(CompassMemory(title:f.prompt,content:a.value))
+            }
+            try context.save(); notice = "Saved to "+f.area+"."
+        } catch { notice = error.localizedDescription }
+    }
+}

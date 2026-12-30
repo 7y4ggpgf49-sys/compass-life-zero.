@@ -23,7 +23,7 @@ workflows:
           checks=$(mktemp -d)
           xcrun swiftc Sources/LocalIntent.swift Sources/SpokenAction.swift Sources/VoiceJournal.swift Sources/TaskDependencies.swift Sources/RoutinePolicy.swift Sources/LedgerCSV.swift Sources/BudgetMonth.swift Tests/main.swift -o "$checks/commands"
           "$checks/commands"
-          for suite in FridayPlanning VaultSyncPolicy; do
+          for suite in FridayPlanning VaultSyncPolicy LifeInterview AccessProbe; do
             xcrun swiftc -parse-as-library "Sources/$suite.swift" "Tests/${suite}Test.swift" -o "$checks/$suite"
             "$checks/$suite"
           done

@@ -36,6 +36,10 @@ jobs:
           cd ios-rebuild
           python3 Tests/web_parity.py --check
           bash Tests/alerts.sh
+          for suite in LifeInterview AccessProbe; do
+            swiftc -parse-as-library "Sources/$suite.swift" "Tests/${suite}Test.swift" -o "$RUNNER_TEMP/$suite"
+            "$RUNNER_TEMP/$suite"
+          done
           for dir in Sources WatchSources WidgetSources WristWidget; do
             swiftc -frontend -parse "$dir"/*.swift
           done

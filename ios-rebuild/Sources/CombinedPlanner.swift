@@ -240,6 +240,7 @@ struct CombinedPlanner: View {
                     ShareLink(item: "Possible times (" + zone + ")\n" + summary) {
                         Label("Share times without event details", systemImage: "square.and.arrow.up")
                     }
+                    LifeFill(field:"occasion",target:$title)
                     TextField("New event title", text: $title).guideField("New event title",empty:title.isEmpty)
                     ForEach(offers, id: \.start) { slot in
                         Button(describe(slot)) { Task { await prepare(slot) } }

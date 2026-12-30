@@ -42,6 +42,7 @@ struct ProjectDesk: View {
                     Text("Milestones").tag(false)
                     Text("Photo shoot").tag(true)
                 }.pickerStyle(.segmented)
+                LifeFill(field:"project",target:$title)
                 TextField("Project name", text: $title).guideField("Project name",empty:title.isEmpty)
                 DatePicker(shoot ? "Shoot" : "Deadline", selection: $scheduled)
                 Button("Create project") {

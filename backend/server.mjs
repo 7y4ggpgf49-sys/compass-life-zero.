@@ -1,3 +1,4 @@
+import {connectionHints} from "./connection-check.mjs";
 import {fridayVoice} from "./friday-voice.mjs";
 import {securityReview} from "./security-review.mjs";
 import http from "node:http";
@@ -163,10 +164,10 @@ async function route(path,b){switch(path){
  case "/chat/models":
   if(local||!groq)throw err("Groq is not the active provider",503);
   await use("groq-discovery",30);
-  return groqModels({apiKey:E.GROQ_API_KEY});
+  return groqModels({apiKey:E.GROQ_API_KEY,onRetry:()=>use("groq-discovery",30)});
  case "/google/start":case "/google/cancel":case "/google/connection":
  case "/google/review":case "/google/approve":case "/google/disconnect":return google.route(path,b);
- case "/status":return {release:"5.0",...privateModelFlags(E),agentJobs:agentJobsEnabled,agentSearch:agentJobsEnabled&&world.publicResearch,agentBrowser,agentNews,agentFallback,agentReasoning:local||groq||backup,browserDomains:agentBrowser?browserDomains:[],backgroundResearch:schedulerEnabled,publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarWritable};
+ case "/status":return {connectionHints:connectionHints({...google.credentials("gmail"),...Object.fromEntries(Object.entries(google.credentials("calendar")).filter(([key])=>key.startsWith("GOOGLE_")))}),release:"5.0",...privateModelFlags(E),agentJobs:agentJobsEnabled,agentSearch:agentJobsEnabled&&world.publicResearch,agentBrowser,agentNews,agentFallback,agentReasoning:local||groq||backup,browserDomains:agentBrowser?browserDomains:[],backgroundResearch:schedulerEnabled,publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarWritable};
  case "/diagnostics/health":return {...metrics.snapshot(),agentJobs:agentJobsEnabled,pendingAgentJobs:(state.agentJobs||[]).filter(j=>["queued","running"].includes(j.status)).length,backgroundResearch:schedulerEnabled,pendingResearch:(state.researchJobs||[]).filter(j=>j.status==="queued"||j.status==="running").length};
  case "/agents/jobs":return {enabled:agentJobsEnabled,search:agentJobsEnabled&&world.publicResearch,browser:agentBrowser,news:agentNews,domains:agentBrowser?browserDomains:[],jobs:(state.agentJobs||[]).map(publicJobView)};
  case "/agents/monitor":case "/research/monitor":case "/agents/reviewed":case "/research/reviewed":{
@@ -356,7 +357,7 @@ const server=http.createServer(async(req,res)=>{
    return;
   }
   res.end(JSON.stringify(await route(req.url,b)))
- }catch(e){res.writeHead(e.status||500).end(JSON.stringify({error:e.status?e.message:"Internal request failed"}))}
+ }catch(e){res.writeHead(e.status||500).end(JSON.stringify({error:e.status?e.message:"Internal request failed",...(Number.isInteger(e.providerStatus)?{providerStatus:e.providerStatus}:{})}))}
 });
 server.requestTimeout=60000;server.headersTimeout=15000;server.listen(Number(E.PORT||8787),E.HOST||"127.0.0.1",()=>console.log("Compass backend listening"));
 let busy=false;setInterval(async()=>{if(busy)return;busy=true;try{

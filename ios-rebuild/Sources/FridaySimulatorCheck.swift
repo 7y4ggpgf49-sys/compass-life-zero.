@@ -297,6 +297,10 @@ struct RelaunchProbe:View {
             db.insert(DailyRecord("Balance history",String(decoding:try JSONEncoder().encode(point),as:UTF8.self),point.cents))
             let draft = folder.appending(path:"test-draft")
             try DeviceEnvelope.save("Synthetic draft",to:draft)
+            var setup = LifeInterview()
+            setup.start(.quick)
+            try setup.record(["name":"Synthetic"],status:.confirmed,source:"Fixture",approved:true)
+            try DeviceEnvelope.save(setup,to:folder.appending(path:"setup"))
             // Damage only the test file. The authenticated mirror should survive launch.
             try Data("interrupted".utf8).write(to:draft,options:.atomic)
             db.insert(CompassGoal(title:"Fixture"))
@@ -318,6 +322,7 @@ struct RelaunchProbe:View {
               try db.fetchCount(FetchDescriptor<CompassGoal>()) == 1 else { throw CocoaError(.fileReadCorruptFile) }
         let draft = folder.appending(path:"test-draft")
         guard try DeviceEnvelope.load(String.self,from:draft) == "Synthetic draft",
+              try DeviceEnvelope.load(LifeInterview.self,from:folder.appending(path:"setup"))?.next?.id == "work",
               try Data(contentsOf:draft) == Data(contentsOf:draft.appendingPathExtension("repair")),
               records.contains(where:{ $0.category == "Stress" && $0.amount == 3 }),
               let row = records.first(where:{ $0.category == "Balance history" }),

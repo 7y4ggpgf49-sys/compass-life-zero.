@@ -1,0 +1,48 @@
+import Foundation
+@main enum LifeInterviewTest {
+    static func main() throws {
+        precondition(LifeInterview.diagnostic())
+        precondition(Set(LifeSchema.fields.map(\.id)).count == LifeSchema.fields.count)
+        var s = LifeInterview()
+        s.start(.full)
+        precondition(s.next?.id == "name")
+        func invalid(_ values:[String:String],_ permission:Bool = true) {
+            let old = s.answers
+            do { try s.record(values,status:.confirmed,source:"Typed",approved:permission); fatalError("Accepted invalid edit") }
+            catch { precondition(old == s.answers) }
+        }
+        invalid(["name":"A"],false)
+        invalid(["name":" "]); invalid(["unknown":"value"]); invalid(["wage":"23"])
+        invalid(["work":"No","days":"Monday"])
+        invalid(["protein":"501"]);invalid(["income":"23.456"]);invalid(["wake":"17 PM"])
+        invalid(["occasion":"Test","date":"2026-02-29"])
+        let sentence = "I work Monday through Friday from 9 AM to 6 PM and earn $23 an hour."
+        let values = LifeSchema.conversation(sentence)
+        precondition(values.count == 4 && values["wage"] == "23" && values["income"] == nil)
+        try s.record(values,status:.confirmed,source:"Voice",approved:true)
+        let blocks = LifeBlock.proposed(s,work:true)
+        precondition(blocks.count == 5 && blocks.first == LifeBlock(day:2,start:540,end:1080))
+        precondition(blocks[0].overlaps(blocks[0]) && !blocks[0].overlaps(blocks[1]))
+        try s.record(values,status:.confirmed,source:"Voice",approved:true)
+        precondition(s.answers.count == 4)
+        try s.record(["vehicle":"No","sleep":"10 PM to 6 AM"],status:.confirmed,source:"Typed",approved:true)
+        precondition(!s.applicable("car") && LifeBlock.proposed(s,work:false).count == 14)
+        try s.record(["protein":""],status:.declined,source:"Selection",approved:true)
+        precondition(!s.included(LifeSchema.field("protein")!))
+        s.remove("protein");s.undo();precondition(s.answers["protein"] == nil)
+        let suite = UUID().uuidString
+        let prefs = UserDefaults(suiteName:suite)!
+        defer { prefs.removePersistentDomain(forName:suite) }
+        let f = LifeSchema.field("protein")!
+        let change = LifePreferenceChange(before:nil,after:"125")
+        do { try change.write(f,to:prefs,reverse:false,approved:false);fatalError() } catch LifeIssue.permission {}
+        try change.write(f,to:prefs,reverse:false,approved:true)
+        precondition(prefs.integer(forKey:"daily.protein") == 125)
+        prefs.set(120,forKey:"daily.protein")
+        do { try change.write(f,to:prefs,reverse:true,approved:true);fatalError() } catch LifeIssue.stale {}
+        prefs.set(125,forKey:"daily.protein")
+        try change.write(f,to:prefs,reverse:true,approved:true)
+        precondition(prefs.object(forKey:"daily.protein") == nil)
+        print("Life Setup validation, privacy, routing, planner and recovery checks passed")
+    }
+}

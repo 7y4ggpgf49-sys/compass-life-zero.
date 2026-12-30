@@ -8,7 +8,7 @@ export function providerFlags(e=process.env){
 }
 async function request(url,opts={},fetcher=fetch){
  const r=await fetcher(url,{...opts,redirect:"error",signal:AbortSignal.timeout(15000)});
- if(!r.ok)throw error("External provider rejected request ("+r.status+").",r.status===429?429:502);
+ if(!r.ok)throw Object.assign(error("External provider rejected request ("+r.status+").",r.status===429?429:502),{providerStatus:r.status});
  return r.json();
 }
 export async function publicSearch(query,{e=process.env,fetcher=fetch}={}){
@@ -62,7 +62,8 @@ export function createGmail(e=process.env,fetcher=fetch){
   access={token:a.access_token,exp:Date.now()+Math.min(Number(a.expires_in)||300,3600)*1000};return access.token;
  }
  async function call(path,body){
-  return request("https://gmail.googleapis.com/gmail/v1/users/me/"+path,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+await token(),...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})},fetcher);
+  const send=async()=>request("https://gmail.googleapis.com/gmail/v1/users/me/"+path,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+await token(),...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})},fetcher);
+  try{return await send()}catch(e){if(body||e.providerStatus!==401)throw e;access=null;return send()}
  }
  function id(v){if(typeof v!=="string"||! /^[a-zA-Z0-9_-]{1,100}$/.test(v))throw error("Invalid message ID");return encodeURIComponent(v)}
  function record(m,full=false){const h=n=>clean((m.payload?.headers||[]).find(x=>x.name.toLowerCase()===n)?.value,350);return {id:m.id,from:h("from"),subject:h("subject")||"(no subject)",date:h("date"),snippet:clean(m.snippet,500),...(full?{body:plainPart(m.payload)||"No inline plain-text body. Open Gmail to view this message."}:{})}}

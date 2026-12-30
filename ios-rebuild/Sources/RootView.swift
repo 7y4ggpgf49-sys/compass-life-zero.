@@ -263,6 +263,7 @@ struct HomeScreen: View {
                             .font(.caption.weight(.medium)).tracking(2).foregroundStyle(Atlas.accent)
                         Text(greeting).font(.largeTitle.weight(.semibold)).fontDesign(.rounded)
                             .accessibilityAddTraits(.isHeader)
+                        NavigationLink("Friday Life Setup") { LifeSetup() }
                         NavigationLink { ProfileInterview() } label: {
                             Text(name == nil ? "Personalize your day" : "Edit profile")
                                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
@@ -624,6 +625,7 @@ struct AddTaskSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment:.leading,spacing:18) {
+                    LifeFill(field:"priority",target:$title)
                     TextField("What needs doing?", text:$title,axis:.vertical)
                         .guideField("What needs doing?",empty:title.isEmpty).font(.title2.bold())
                     HStack {
@@ -788,6 +790,7 @@ private struct AddGoalSheet: View {
                 VStack(alignment:.leading,spacing:18) {
                     if !saveError.isEmpty { Text(saveError).foregroundStyle(.red) }
                     Label("Outcome",systemImage:"scope").font(.headline)
+                    LifeFill(field:"goal",target:$title)
                     TextField("Goal",text:$title,axis:.vertical).guideField("Goal",empty:title.isEmpty)
                         .font(.title.bold()).padding().compassCard(18,refract:true)
                     TextField("Why does this matter?",text:$detail,axis:.vertical)
@@ -841,6 +844,7 @@ struct SettingsScreen: View {
                         Spacer()
                         FridayVisibilitySwitch(enabled:$fridayBar).fixedSize()
                     }.accessibilityElement(children:.contain)
+                    NavigationLink("Friday Life Setup") { LifeSetup() }
                     NavigationLink("Living Singularity settings") { FridayPreferences() }
                         .accessibilityIdentifier("friday.preferences")
                 }

@@ -126,7 +126,7 @@ struct FridayLivingLayer:View {
         owner.text = ""
     }
     private var available:Bool {
-        !settings && visible && owner.awake && !owner.expanded && !owner.menu && !owner.preview &&
+        !owner.inSetup && !settings && visible && owner.awake && !owner.expanded && !owner.menu && !owner.preview &&
         owner.hiddenUntil == nil && !owner.busy && !muted && !sleeping && !focus &&
         !owner.keyboardReply && owner.reviewMessage == nil && !owner.inConversation && !voice.speaking && !voice.listening && !voice.recovering && owner.keyboard > 2000 &&
         owner.phase == .active && owner.window?.rootViewController?.presentedViewController == nil &&

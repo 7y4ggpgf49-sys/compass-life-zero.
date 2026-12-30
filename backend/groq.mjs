@@ -1,15 +1,22 @@
 // Bounded text retries, no alternate paid provider, no raw provider errors.
 const fail=(message,status,providerStatus=null)=>Object.assign(Error(message),{status,providerStatus});
 const supported=["openai/gpt-oss-20b","openai/gpt-oss-120b"];
-export async function groqModels({apiKey,fetcher=fetch}){
+export async function groqModels({apiKey,fetcher=fetch,onRetry=async()=>{}}){
  if(!apiKey)throw fail("Groq API key not configured",503);
  let reply;
- try{
-  reply=await fetcher("https://api.groq.com/openai/v1/models",{
-   headers:{Authorization:"Bearer "+apiKey},redirect:"error",signal:AbortSignal.timeout(8000)
-  });
- }catch{throw fail("Groq model discovery unavailable.",502)}
- if(!reply.ok)throw fail("Groq model discovery failed (HTTP "+reply.status+").",reply.status===429?429:502);
+ for(let attempt=0;attempt<2;attempt++){
+  try {
+   reply=await fetcher("https://api.groq.com/openai/v1/models",{
+    headers:{Authorization:"Bearer "+apiKey},redirect:"error",signal:AbortSignal.timeout(10000)
+   });
+  } catch(e) {
+   if(!attempt){await onRetry();continue}
+   throw fail("Groq model discovery unavailable.",e?.name==="TimeoutError"?504:502);
+  }
+  if(reply.ok)break;
+  if(!attempt&&[408,500,502,503,504].includes(reply.status)){await onRetry();continue}
+  throw fail("Groq model discovery failed (HTTP "+reply.status+").",reply.status===429?429:502,reply.status);
+ }
  const data=await reply.json().catch(()=>null);
  if(!Array.isArray(data?.data))throw fail("Invalid Groq model list.",502);
  return {models:supported.filter(id=>data.data.some(m=>m?.id===id&&m.active!==false))};

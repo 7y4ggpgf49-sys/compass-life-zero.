@@ -16,6 +16,7 @@ struct AlertSeries: View {
     var body: some View {
         CompassForm("AlertSeries",["Local alerts", "Review dates"]) {
             Section("Local alerts") {
+                LifeFill(field:"alerts",target:$title)
                 TextField("Reminder",text:$title).guideField("Reminder",empty:title.isEmpty)
                 DatePicker("First",selection:$first,in:Date.now...)
                 Stepper("Every \(spacing) day(s)",value:$spacing,in:1...30)

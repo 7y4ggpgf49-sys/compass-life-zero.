@@ -8,6 +8,11 @@ struct LiveAccess:View {
     @State private var run:UUID?
     @State private var checking:AccessProbe?
     @State private var completed:Date?
+    @State private var only:AccessProbe?
+    @State private var details:[AccessProbe:String] = [:]
+    @State private var generation = false
+    @State private var repair:AccessProbe?
+    @State private var last = UserDefaults.standard.dictionary(forKey:"probe.success") as? [String:Date] ?? [:]
     private struct Finance:Decodable { let mode:String; let bank,credit:Bool; let links:Int }
     private struct Authorization:Decodable { let authorized:Bool }
     private struct Catalog:Decodable { let models:[String] }
@@ -17,13 +22,51 @@ struct LiveAccess:View {
     }
 
     private func reset() {
-        run = nil; checking = nil; completed = nil; results = [:]; includeBank = false
+        run = nil; checking = nil; completed = nil; results = [:]; details = [:]; includeBank = false; generation = false; only = nil
     }
     private var report:String {
         let summary = AccessProbe.allCases.map { item in
-            item.rawValue + " — " + (results[item]?.description ?? "Unchecked")
+            summaryLine(item)
         }
         return (["Compass connection checks",completed?.formatted() ?? ""] + summary).joined(separator:"\n")
+    }
+    private func summaryLine(_ item:AccessProbe) -> String {
+        let outcome = results[item]?.description ?? "Unchecked"
+        let prior = last[item.code]?.formatted() ?? "None recorded"
+        return [item.rawValue,outcome,details[item] ?? "","Last verified check · " + prior].filter{!$0.isEmpty}.joined(separator:" · ")
+    }
+    private func start(_ item:AccessProbe?) {
+        only = item; results = [:]; details = [:]; completed = nil; run = UUID()
+    }
+    @ViewBuilder private func row(_ probe:AccessProbe) -> some View {
+        VStack(alignment:.leading,spacing:7) {
+            Label(probe.rawValue,systemImage:symbol(probe)).bold()
+            if checking == probe { ProgressView() }
+            Text(summaryLine(probe)).font(.footnote)
+            HStack {
+                Button("Retry") { start(probe) }.disabled(run != nil || !backend.isConfigured)
+                Button("Repair with Friday") { repair = probe }.disabled(run != nil)
+            }.buttonStyle(.bordered)
+        }.padding(.vertical,5)
+    }
+    @ViewBuilder private func help(_ item:AccessProbe) -> some View {
+        CompassList {
+            Text(summaryLine(item))
+            switch item {
+            case .ai:
+                Text("Check model discovery, then test a synthetic reply. Keep automatic model selection for failover. Backup providers need separate consent.")
+                NavigationLink("Server and model settings") { NativeBackendSettingsScreen() }
+            case .server: NavigationLink("Review server connection") { NativeBackendSettingsScreen() }
+            case .gmail,.calendar:
+                NavigationLink("Review Google consent") { GoogleConsentView(service:item.code) }
+            case .bank:
+                Text("Check Plaid production access, institution support and Transactions eligibility. Link only through Plaid.")
+                NavigationLink("Manage bank access") { BankDesk() }
+            case .credit:
+                Text("Live access needs an authorized credit feed. Manual entries do not contact a bureau.")
+                NavigationLink("Manual credit tracking") { CreditLog() }
+            }
+        }.navigationTitle("Repair with Friday")
     }
     private func symbol(_ probe:AccessProbe) -> String {
         switch results[probe] {
@@ -36,6 +79,8 @@ struct LiveAccess:View {
         ScrollView {
             VStack(alignment:.leading,spacing:18) {
                 Text(backend.isConfigured ? backend.baseURL : "Connect your private server first.").font(.caption)
+                Toggle("Test a short AI reply",isOn:$generation).disabled(run != nil)
+                Text("Sends only a fixed test prompt. Uses your configured primary provider and may use quota or incur charges.").font(.caption)
                 Toggle("Include a live Plaid account read",isOn:$includeBank)
                     .disabled(run != nil)
                 Text("Plaid may charge for requests. Balances are discarded. No transactions, messages or events are changed. Google checks only read access.").font(.footnote)
@@ -43,7 +88,7 @@ struct LiveAccess:View {
                     ProgressView(value:Double(results.count),total:Double(AccessProbe.allCases.count))
                     Button("Cancel checks") { reset() }
                 } else {
-                    Button("Check connections") { results = [:]; completed = nil; run = UUID() }
+                    Button("Check connections") { start(nil) }
                         .compassAction().disabled(!backend.isConfigured)
                 }
                 if let completed {
@@ -52,17 +97,7 @@ struct LiveAccess:View {
                     Text("Includes check results only. No email addresses, server address, access tokens or balances.").font(.caption)
                 }
                 VStack(alignment:.leading,spacing:14) {
-                    ForEach(AccessProbe.allCases) { probe in
-                        HStack {
-                            if checking == probe { ProgressView() }
-                            else { Image(systemName:symbol(probe)).accessibilityHidden(true) }
-                            VStack(alignment:.leading) {
-                                Text(probe.rawValue).bold()
-                                Text(checking == probe ? "Checking…" : results[probe]?.description ?? "Unchecked").font(.footnote)
-                            }
-                            Spacer()
-                        }.accessibilityElement(children:.combine)
-                    }
+                    ForEach(AccessProbe.allCases) { probe in row(probe) }
                 }.padding().compassCard().fridayLens()
                 NavigationLink("Manage server credentials") { NativeBackendSettingsScreen() }
                 NavigationLink("Manage Google connections") { GoogleDesk() }
@@ -70,52 +105,79 @@ struct LiveAccess:View {
                 NavigationLink("Verify Compass Cloud sign-in") { CloudDesk() }
             }.padding()
         }.background { CompassSky() }.pageIdentity("LiveAccess").navigationTitle("Live checks")
+        .navigationDestination(item:$repair) { item in help(item) }
         .task(id:run) { if let run { await check(run) } }
-        .onChange(of:backend.baseURL) { _,_ in reset() }
+        .onChange(of:backend.baseURL) { _,_ in reset(); last = [:] }
         .onChange(of:phase) { _,p in if p != .active { reset() } }
         .onDisappear { reset() }
     }
     @MainActor private func check(_ id:UUID) async {
-        do {
-            checking = .server
-            let server:CompassBackendStatus = try await backend.post("/status")
+        defer { if run == id { checking = nil; completed = Date(); run = nil } }
+        var server:CompassBackendStatus?
+        for probe in [AccessProbe.server,.ai,.gmail,.calendar,.credit,.bank] {
+            if let only,probe != .server && probe != only { continue }
             guard run == id,!Task.isCancelled else { return }
-            guard server.chat != nil else { throw URLError(.badServerResponse) }
-            results[.server] = .verified("Authenticated response")
-            for probe in [AccessProbe.ai,.gmail,.calendar,.credit,.bank] {
-                guard run == id,!Task.isCancelled else { return }
-                checking = probe
-                let result:AccessProbe.Outcome
-                do { result = try await inspect(probe,server) }
-                catch { result = AccessProbe.error((error as NSError).code) }
-                guard run == id,!Task.isCancelled else { return }
-                results[probe] = result
+            checking = probe
+            let start = Date()
+            var codes = [String]()
+            var provider:Int?
+            let observe:(Int,Int?) -> Void = { code,upstream in
+                provider = upstream
+                codes.append("HTTP "+String(code)+(upstream.map{" · provider HTTP "+String($0)} ?? ""))
             }
-        } catch {
+            let outcome:AccessProbe.Outcome
+            do {
+                if probe == .server {
+                    let response:CompassBackendStatus = try await backend.post("/status",observe:observe)
+                    guard response.chat != nil else { throw URLError(.badServerResponse) }
+                    server = response
+                    outcome = .verified("Connected and authenticated")
+                } else if let server {
+                    outcome = try await inspect(probe,server,observe:observe)
+                } else { return }
+            } catch is DecodingError { outcome = .failure("Incompatible response. Check backend version.") }
+            catch { outcome = AccessProbe.explain((error as NSError).code,provider:provider) }
             guard run == id,!Task.isCancelled else { return }
-            results[.server] = AccessProbe.error((error as NSError).code)
+            results[probe] = outcome
+            let hint = probe == .ai && server?.chatProvider != "Groq" && server?.chat == true ? "" : probe.guidance(server?.connectionHints?[probe.code])
+            let latency = codes.isEmpty && !hint.isEmpty ? "" : String(Int(Date().timeIntervalSince(start)*1000))+" ms"
+            details[probe] = (codes+[latency,hint]).filter{!$0.isEmpty}.joined(separator:" · ")
+            if case .verified = outcome {
+                last[probe.code] = Date()
+                UserDefaults.standard.set(last,forKey:"probe.success")
+            }
         }
-        checking = nil; completed = Date(); run = nil
     }
-    @MainActor private func inspect(_ probe:AccessProbe,_ status:CompassBackendStatus) async throws -> AccessProbe.Outcome {
+    @MainActor private func inspect(_ probe:AccessProbe,_ status:CompassBackendStatus,observe:@escaping (Int,Int?) -> Void) async throws -> AccessProbe.Outcome {
         switch probe {
         case .server:return .verified("Authenticated response")
         case .ai:
-            guard status.chatProvider == "Groq" else {
-                return .unverified(status.chat == true ? "Configured · model access untested" : "Disabled")
+            guard status.chat == true else { return .unverified("Primary AI disabled") }
+            var models = [String]()
+            if status.chatProvider == "Groq" {
+                let catalog:Catalog = try await backend.post("/chat/models",observe:observe)
+                models = catalog.models
+                guard !models.isEmpty else { return .failure("No compatible model advertised") }
             }
-            let catalog:Catalog = try await backend.post("/chat/models")
-            return catalog.models.isEmpty ? .failure("No models available") : .verified("Groq returned its model list")
+            if generation {
+                try Task.checkCancellation()
+                var body:[String:Any] = ["question":"Reply with only COMPASS_READY","history":[String]()]
+                if let model = models.first { body["groqModel"] = models.contains(backend.selectedModel) ? backend.selectedModel : model }
+                let reply:CompassChatReply = try await backend.post("/chat",body:body,observe:observe)
+                guard reply.answer.trimmingCharacters(in:.whitespacesAndNewlines) == "COMPASS_READY" else { return .failure("Unexpected test response") }
+                return .verified(models.isEmpty ? "Generation operational · catalog unsupported" : "Catalog and generation operational")
+            }
+            return models.isEmpty ? .unverified("Catalog unsupported for this provider · generation untested") : .verified("Catalog only · generation untested")
         case .gmail,.calendar:
-            let access:Authorization = try await backend.post(probe == .gmail ? "/gmail/check" : "/calendar/check")
+            let access:Authorization = try await backend.post(probe == .gmail ? "/gmail/check" : "/calendar/check",observe:observe)
             return AccessProbe.authorization(access.authorized)
         case .credit:return .unverified(status.credit == true ? "Configured · no credit pull performed" : "Disabled")
         case .bank:
-            let finance:Finance = try await backend.post("/finance/availability")
+            let finance:Finance = try await backend.post("/finance/availability",observe:observe)
             guard finance.bank else { return .unverified("Disabled") }
             var count:Int?
             if finance.mode == "production",finance.links > 0,includeBank,!Task.isCancelled {
-                let reply:Accounts = try await backend.post("/bank/balances")
+                let reply:Accounts = try await backend.post("/bank/balances",observe:observe)
                 count = reply.accounts.count
             }
             return AccessProbe.bankResult(mode:finance.mode,links:finance.links,accounts:count)

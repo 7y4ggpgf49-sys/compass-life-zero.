@@ -133,6 +133,7 @@ struct RoutineDesk: View {
                     Button("Weekly review") { title = "Weekly review"; interval = 7; steps = "Review open tasks\nCheck upcoming bills\nPlan next week" }
                     Button("Photo shoot") { title = "Shoot"; interval = 0; steps = "Confirm shot list\nCheck gear\nBack up originals\nReview selects" }
                 }
+                LifeFill(field:"routine",target:$title)
                 TextField("Routine name",text:$title).guideField("Routine name",empty:title.isEmpty)
                 TextField("One task per line",text:$steps,axis:.vertical).lineLimit(3...10)
                 DatePicker("Start",selection:$next)

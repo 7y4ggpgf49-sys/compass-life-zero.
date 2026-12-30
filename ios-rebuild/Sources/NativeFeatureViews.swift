@@ -912,6 +912,15 @@ struct AssistantScreen: View {
         }
         errorMessage = nil
         do {
+            if !awaitingConfirmation {
+                let update = LifeSchema.conversation(question)
+                if !update.isEmpty {
+                    entity.lifeOffer = update
+                    lines.append(ChatLine(local:true,role:"user",text:question))
+                    lines.append(ChatLine(local:true,role:"assistant",text:"I found a possible change. Open Friday Life Setup and choose Review conversation update. Nothing has been applied."))
+                    return
+                }
+            }
             if let answer = try await localReply(question) {
                 if awaitingConfirmation && !entity.direct { destination = nil }
                 else if destination != nil { pageStatus = answer }
@@ -1296,6 +1305,7 @@ struct NativeCalendarScreen: View {
             NavigationLink("Move events and tasks by week or month") { MonthPlan() }
             NavigationLink("Timers and Compass alerts") { NativeAlerts() }
             Section("New Apple Calendar event") {
+                LifeFill(field:"occasion",target:$title,date:$start)
                 TextField("Title", text:$title)
                 DatePicker("Start",selection:$start)
                 Stepper("\(length) minutes",value:$length,in:5...480,step:5)
@@ -1360,6 +1370,7 @@ struct NativeReminderScreen: View {
                 Button("Enable notifications") { Task { await notifications.requestPermission() } }
             }.id("Permission")
             Section("New reminder") {
+                LifeFill(field:"bill",target:$title,date:$date)
                 TextField("Reminder", text: $title)
                 Picker("Repeat",selection: $frequency) {
                     ForEach(["Once","Daily","Weekly"],id: \.self) { Text($0) }

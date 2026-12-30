@@ -95,6 +95,7 @@ enum CompassKeychain {
 }
 
 struct CompassBackendStatus: Decodable {
+    var connectionHints:[String:String]?
     var chat: Bool?
     var voice: Bool?
     var cloud: Bool?
@@ -191,6 +192,7 @@ final class CompassBackend: ObservableObject {
     private static let transport = URLSession(configuration: .ephemeral, delegate: BackendRedirectPolicy(), delegateQueue: nil)
 
     private func resetConnection() {
+        UserDefaults.standard.removeObject(forKey:"probe.success")
         UserDefaults.standard.removeObject(forKey:"bank.cache.refresh.origin")
         UserDefaults.standard.removeObject(forKey:"finance.monitor.origin")
         UserDefaults.standard.removeObject(forKey: "friday.style.destination")
@@ -254,13 +256,17 @@ final class CompassBackend: ObservableObject {
         return request
     }
 
-    func post<T: Decodable>(_ path: String, body: [String: Any] = [:]) async throws -> T {
+    func post<T: Decodable>(_ path: String, body: [String: Any] = [:], observe:((Int,Int?) -> Void)? = nil) async throws -> T {
         let request = try makeRequest(path, body: body)
         let id = connectionID
         let (data, response) = try await Self.transport.data(for: request)
         try Task.checkCancellation()
         guard id == connectionID else { throw CancellationError() }
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if let observe {
+            let provider = (try? JSONSerialization.jsonObject(with:data) as? [String:Any])?["providerStatus"] as? Int
+            observe(http.statusCode,provider)
+        }
         guard (200..<300).contains(http.statusCode) else {
             let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
             throw NSError(domain: "CompassBackend", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: message ?? "Backend request failed (\(http.statusCode))."])

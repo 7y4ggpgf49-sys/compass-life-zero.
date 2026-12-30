@@ -171,7 +171,8 @@ struct StabilityDesk:View {
                 let first = FridayBubblePolicy.passage(sample,from:0,limit:10)
                 let rest = FridayBubblePolicy.passage(sample,from:first.next ?? 0,limit:100)
                 let name = MemoryRelevance.preference("Call me Sam")
-                record("Friday",routes && first.value+rest.value == sample && name?.title == ProfileInterview.name)
+                lines.append("Life Setup • isolated selection, extraction and resume")
+                record("Friday",LifeInterview.diagnostic() && routes && first.value+rest.value == sample && name?.title == ProfileInterview.name)
             }
             if subset.contains("Catalog") {
                 let missing = WorkspaceEntry.all.filter { WorkspaceKnowledge.guide($0.title)?.route != $0.id || WorkspacePaths.steps[$0.id] == nil || UIImage(systemName:$0.icon) == nil }

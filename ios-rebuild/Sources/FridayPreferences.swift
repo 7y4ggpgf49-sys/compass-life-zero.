@@ -37,6 +37,7 @@ struct FridayVisibilitySwitch:UIViewRepresentable {
 
 struct FridayHome:View {
     let conversation:AnyView
+    @State private var setup = false
     @EnvironmentObject private var owner:LivingFriday
     var body:some View {
         VStack(spacing:0) {
@@ -44,6 +45,10 @@ struct FridayHome:View {
                 FridayHeaderControl(symbol:"arrow.down.right.and.arrow.up.left",label:"Minimize Friday",identifier:"friday.minimize") {
                     owner.minimize()
                 }.frame(width:48,height:48)
+                Spacer()
+                Button { setup = true } label: { Image(systemName:"person.crop.circle.badge.plus").frame(width:44,height:44) }
+                    .accessibilityLabel("Friday Life Setup")
+                    .orbitSheet(isPresented:$setup) { NavigationStack { LifeSetup().toolbar { Button("Close") { setup = false } } } }
                 Spacer()
                 FridayHeaderControl(symbol:"waveform",label:"Start or stop listening",identifier:"friday.voice") {
                     owner.listen()
@@ -82,6 +87,7 @@ struct FridayQuickPanel:View {
                     ForEach(FridayRegistry.quickCommands(for:owner.context),id:\.self) { command in
                         Button(command) { submit(command) }
                     }
+                    NavigationLink("Friday Life Setup") { LifeSetup() }
                     Button("List Friday commands") { submit("List Friday commands") }
                     Button("Open code editor") { submit("Open code editor") }
                 }

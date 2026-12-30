@@ -25,7 +25,7 @@ async function putVault(b){needCloud();if(!revision(b.expected)||!validEnvelope(
 }
 async function deleteVault(b){needCloud();if(!revision(b.expected)||b.expected===0||b.confirm!=="DELETE CLOUD SNAPSHOT")throw error("Deletion confirmation required");const {rows}=await pool.query("UPDATE compass_private.vault SET encrypted_blob=NULL,revision=revision+1,updated_at=now() WHERE vault_id=$1 AND revision=$2 RETURNING revision",[E.CLOUD_VAULT_ID,b.expected]);if(!rows.length)throw error("Cloud revision changed",409);return {deleted:true,revision:Number(rows[0].revision)}}
 export const postgresVault=cloudEnabled?{read:getVault,write:(expected,envelope)=>putVault({expected,envelope}),delete:deleteVault}:null;
-async function request(url,opts){const r=await fetch(url,{...opts,redirect:"error",signal:AbortSignal.timeout(20000)});if(!r.ok)throw error("Calendar provider rejected request ("+r.status+")",502);return r}
+async function request(url,opts){const r=await fetch(url,{...opts,redirect:"error",signal:AbortSignal.timeout(20000)});if(!r.ok){if(r.status===401&&opts.headers?.Authorization==="Bearer "+access?.token)access=null;throw Object.assign(error("Calendar provider rejected request ("+r.status+")",502),{providerStatus:r.status})}return r}
 let access=null;
 async function googleToken(){const id=epoch;if(!calendarEnabled)throw error("Google Calendar is not configured",503);if(access&&access.exp>Date.now()+60000)return access.token;
  const p=new URLSearchParams({client_id:calEnv.GOOGLE_CLIENT_ID,client_secret:calEnv.GOOGLE_CLIENT_SECRET,refresh_token:calEnv.GOOGLE_REFRESH_TOKEN,grant_type:"refresh_token"});const a=await (await request("https://oauth2.googleapis.com/token",{method:"POST",body:p})).json();checkEpoch(id);if(typeof a.access_token!=="string")throw error("Calendar authorization failed",502);access={token:a.access_token,exp:Date.now()+Math.min(Number(a.expires_in)||300,3600)*1000};return access.token
@@ -123,7 +123,7 @@ async function moveCalendar(b) {
 export async function extraRoute(path,b){
  switch(path){
  case "/calendar/records":if(!calendarEnabled)throw error("Calendar disabled",503);return viewCalendar(cache,b);
- case "/calendar/check":{if(!calendarEnabled)throw error("Google Calendar is not configured",503);const id=epoch,token=await googleToken();checkEpoch(id);await request(base()+"?maxResults=1&fields=kind",{headers:{Authorization:"Bearer "+token}});checkEpoch(id);return {authorized:true,writeConfigured:calendarWritable}}
+ case "/calendar/check":{if(!calendarEnabled)throw error("Google Calendar is not configured",503);const id=epoch;for(let i=0;i<2;i++){const token=await googleToken();checkEpoch(id);try{await request(base()+"?maxResults=1&fields=kind",{headers:{Authorization:"Bearer "+token}});break}catch(e){checkEpoch(id);if(i||e.providerStatus!==401)throw e}}checkEpoch(id);return {authorized:true,writeConfigured:calendarWritable}}
  case "/calendar/refresh":return viewCalendar(await refreshCalendar(),b);
  case "/calendar/publish":return publishCalendar(b);
  case "/calendar/move":return moveCalendar(b);

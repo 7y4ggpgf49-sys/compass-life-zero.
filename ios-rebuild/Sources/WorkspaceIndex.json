@@ -1105,6 +1105,7 @@
   "route": 55,
   "controls": [
    "Live commands",
+   "Life Setup and layout preview",
    "Edit Friday phrases",
    "Native source"
   ],
@@ -1340,7 +1341,10 @@
  "FridayHome": {
   "title": "Friday Home",
   "route": null,
-  "controls": [],
+  "controls": [
+   "Friday Life Setup",
+   "Close"
+  ],
   "fields": []
  },
  "FridayQuickPanel": {
@@ -1348,6 +1352,7 @@
   "route": null,
   "controls": [
    "Reopen last dialogue",
+   "Friday Life Setup",
    "List Friday commands",
    "Open code editor",
    "Start a conversation here",
@@ -1357,8 +1362,7 @@
    "Hide for 15 minutes",
    "Appearance and personality",
    "Action permissions",
-   "Start Friday outside Compass",
-   "Friday commands and source code"
+   "Start Friday outside Compass"
   ],
   "fields": []
  },
@@ -1850,6 +1854,39 @@
    "Inspect transactions"
   ]
  },
+ "LifeLayoutReview": {
+  "title": "Life Layout Review",
+  "route": null,
+  "controls": [
+   "Restore ",
+   "Apply to "
+  ],
+  "fields": []
+ },
+ "LifeFill": {
+  "title": "Ask Friday",
+  "route": null,
+  "controls": [
+   "Ask Friday to Fill This",
+   "Required title",
+   "Proposed answer",
+   "Also set ",
+   "Fill draft",
+   "Cancel"
+  ],
+  "fields": [
+   "Proposed answer"
+  ]
+ },
+ "LifeScheduleReview": {
+  "title": "Life Schedule Review",
+  "route": null,
+  "controls": [
+   "Add to Adaptive Planner",
+   "Cancel"
+  ],
+  "fields": []
+ },
  "LifeAssist": {
   "title": "Life Assist",
   "route": null,
@@ -2039,18 +2076,43 @@
    "Draft"
   ]
  },
- "LiveAccess": {
-  "title": "Live checks",
+ "LifeSetup": {
+  "title": "Friday Life Setup",
   "route": null,
   "controls": [
+   "Retry secure storage",
+   "Pause",
+   "Done",
+   "Remove answer",
+   "Create record",
+   "Your life in Compass",
+   "Continue unfinished setup",
+   "Undo last interview answer",
+   "Review conversation update",
+   "Dismiss suggestion",
+   "Apple permissions and notifications",
+   "Google mail, calendars and bank"
+  ],
+  "fields": [
+   "Your answer"
+  ]
+ },
+ "LiveAccess": {
+  "title": "Repair with Friday",
+  "route": null,
+  "controls": [
+   "Retry",
+   "Repair with Friday",
+   "Server and model settings",
+   "Review server connection",
+   "Review Google consent",
+   "Manage bank access",
+   "Manual credit tracking",
+   "Test a short AI reply",
    "Include a live Plaid account read",
    "Cancel checks",
    "Check connections",
-   "Share status summary",
-   "Manage server credentials",
-   "Manage Google connections",
-   "Manage bank links",
-   "Verify Compass Cloud sign-in"
+   "Share status summary"
   ],
   "fields": []
  },
@@ -3294,6 +3356,7 @@
   "title": "Home",
   "route": null,
   "controls": [
+   "Friday Life Setup",
    "Daily briefing",
    "Day in focus",
    "Focus and alerts",
@@ -3304,8 +3367,7 @@
    "Health before finances",
    "Quick links",
    "Totals",
-   "Focus",
-   "Goals"
+   "Focus"
   ],
   "fields": []
  },
@@ -3407,6 +3469,7 @@
   "route": null,
   "controls": [
    "Friday",
+   "Friday Life Setup",
    "Living Singularity settings",
    "Privacy",
    "Remembered access and drafts",
@@ -3416,8 +3479,7 @@
    "Connections",
    "App",
    "Start Friday outside Compass",
-   "Apple Watch options",
-   "Friday action permissions"
+   "Apple Watch options"
   ],
   "fields": []
  },

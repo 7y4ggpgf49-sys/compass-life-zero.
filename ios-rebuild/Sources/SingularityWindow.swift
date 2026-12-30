@@ -12,6 +12,8 @@ import UIKit
             .filter { $0.activationState == .foregroundActive }
         return scenes.count == 1 ? scenes.first?.keyWindow : nil
     }
+    @Published var lifeOffer = [String:String]()
+    @Published var inSetup = false
     @Published var openRequest = UUID()
     @Published var backRequest = UUID()
     @Published var origin:String?
