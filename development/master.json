@@ -1,4 +1,204 @@
 {
+  "connections": [
+    {
+      "id": "server",
+      "name": "server",
+      "implementation": "Partially implemented",
+      "prerequisites": "HTTPS origin and owner Keychain token",
+      "capability": "Authenticated status read",
+      "check": "Check the private server and confirm a valid response after relaunch.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "catalog",
+      "name": "catalog",
+      "implementation": "Partially implemented",
+      "prerequisites": "Groq on private server",
+      "capability": "Read available model identifiers",
+      "check": "Check model discovery and confirm the selected model is listed.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "generation",
+      "name": "generation",
+      "implementation": "Partially implemented",
+      "prerequisites": "Configured primary provider and explicit quota approval",
+      "capability": "Send a test question without personal context",
+      "check": "Enable the short AI check and require the expected answer.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "backup",
+      "name": "backup",
+      "implementation": "Partially implemented",
+      "prerequisites": "Free OpenRouter provider enabled with consent",
+      "capability": "Separate test question without history",
+      "check": "Enable only the free backup check and verify its reply.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "gmail",
+      "name": "gmail",
+      "implementation": "Partially implemented",
+      "prerequisites": "Server OAuth grant for Gmail",
+      "capability": "Read mail and draft replies. Sending needs separate approval.",
+      "check": "Run the Gmail read check. Verify grant again after restart. Do not send mail.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "googleCalendar",
+      "name": "googleCalendar",
+      "implementation": "Partially implemented",
+      "prerequisites": "Calendar ID and Google consent on the private server",
+      "capability": "Calendar reads and approved changes through Google tools",
+      "check": "Check read access, then compare one authorized event with its source.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "bank",
+      "name": "bank",
+      "implementation": "Partially implemented",
+      "prerequisites": "Authorized Plaid link and production eligibility. Provider fees possible.",
+      "capability": "Read balances by request and review transaction imports. CSV remains available.",
+      "check": "Review connection status. A saved link alone does not verify account access.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "credit",
+      "name": "credit",
+      "implementation": "Partially implemented",
+      "prerequisites": "Manual entry or a separate authorized credit feed",
+      "capability": "Record credit readings manually",
+      "check": "Review existing entries without requesting a credit pull.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "cloud",
+      "name": "Compass Cloud",
+      "implementation": "Partially implemented",
+      "prerequisites": "Sign in and select session retention",
+      "capability": "Manage the cloud account session",
+      "check": "Check sign-in after relaunch and confirm the expected account.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "vault",
+      "name": "Encrypted synchronization",
+      "implementation": "Partially implemented",
+      "prerequisites": "Private server, recovery key and selected data groups",
+      "capability": "Two-way revision sync with conflict review, pending retry and optional background refresh",
+      "check": "Use disposable records on isolated accounts. Confirm revisions, offline retry, conflicts and restart.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "calendar",
+      "name": "Apple Calendar",
+      "implementation": "Partially implemented",
+      "prerequisites": "EventKit full access to read calendars",
+      "capability": "Read events and review calendar edits",
+      "check": "Check permission and compare a known event after editing it in Calendar.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "reminders",
+      "name": "Apple Reminders",
+      "implementation": "Partially implemented",
+      "prerequisites": "EventKit Reminders authorization",
+      "capability": "Review reminders and add items to the selected system list",
+      "check": "Confirm permission and compare one existing due reminder after restart.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "health",
+      "name": "Apple Health",
+      "implementation": "Blocked",
+      "prerequisites": "HealthKit entitlement and category grants, or a user-selected export",
+      "capability": "Read selected categories where available or import an export",
+      "check": "Compare a known sample with the source. Absence does not establish denial.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "watch",
+      "name": "Apple Watch",
+      "implementation": "Blocked",
+      "prerequisites": "Paired device. Companion needs its own provisioning.",
+      "capability": "System notification mirroring and provisioned companion exchange",
+      "check": "Confirm pairing and installation separately from reachability. Inspect a notification on the Watch.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "contacts",
+      "name": "Contacts",
+      "implementation": "Partially implemented",
+      "prerequisites": "Select one contact through the system picker",
+      "capability": "Use selected details for a draft",
+      "check": "Check the selected detail then cancel without sending.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "notes",
+      "name": "Apple Notes",
+      "implementation": "Partially implemented",
+      "prerequisites": "Share or export a supported document manually",
+      "capability": "Import selected files into Studio",
+      "check": "Export an isolated note to Files and inspect its contents in Studio.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "files",
+      "name": "Files and iCloud Drive",
+      "implementation": "Partially implemented",
+      "prerequisites": "System document picker with selected file access",
+      "capability": "Import and export files. No automatic iCloud database mirror.",
+      "check": "Open an isolated file and compare an exported copy.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "shortcuts",
+      "name": "Shortcuts and Siri",
+      "implementation": "Partially implemented",
+      "prerequisites": "Enable the desired shortcut",
+      "capability": "Launch registered intents",
+      "check": "Run a read-only shortcut and verify the destination.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "notifications",
+      "name": "Notifications",
+      "implementation": "Partially implemented",
+      "prerequisites": "iOS alerts permission and desired presentation settings",
+      "capability": "Local scheduling and action routing",
+      "check": "Check system authorization. Separately confirm delivery, sound, action routing and Watch presentation.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "location",
+      "name": "Location reminders",
+      "implementation": "Partially implemented",
+      "prerequisites": "Location and notification permissions",
+      "capability": "Monitor selected reminder regions",
+      "check": "Confirm permission and test region entry while stationary before travelling.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "googleTasks",
+      "name": "Google Tasks",
+      "implementation": "Not started",
+      "prerequisites": "Additional OAuth scope and adapter required",
+      "capability": "No native Tasks synchronization",
+      "check": "Do not infer access from Google Calendar. Recheck after a supported build.",
+      "liveEvidence": "No current device response verified"
+    },
+    {
+      "id": "microsoft",
+      "name": "Microsoft Graph",
+      "implementation": "Not started",
+      "prerequisites": "Microsoft OAuth application and adapter required",
+      "capability": "No direct Outlook, Calendar or To Do sync",
+      "check": "Review Apple Calendar for accounts configured in iOS. Graph requires separate authorization.",
+      "liveEvidence": "No current device response verified"
+    }
+  ],
   "statuses": [
     "Not started",
     "In progress",
@@ -473,6 +673,7 @@
         "status": "source",
         "evidenceAndLimits": "Removed disk, gravity shader and page distortion. Retained compatibility keys and one existing conversation session."
       },
+      "sourceAudit": "The shared portrait now hosts a SceneKit view with a noninteractive symbol fallback and the previous appearance keys.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -536,6 +737,7 @@
         "status": "partial",
         "evidenceAndLimits": "Shared procedural feminine figure and portrait. No licensed cinematic model or photoreal renderer."
       },
+      "sourceAudit": "One neutral topology is reused in closeups and full-body presentations. Cinematic likeness remains open.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -617,6 +819,7 @@
         "status": "partial",
         "evidenceAndLimits": "Reusable particle motion and articulated facial and body shapes. No full anatomical rig."
       },
+      "sourceAudit": "Procedural head and body, joint nodes, attached emitter and scalp strands. No verified whole-body particle reconstruction.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -686,6 +889,7 @@
         "status": "tested",
         "evidenceAndLimits": "Seven state color groups and status indicators. Verify custom colors and contrast on device."
       },
+      "sourceAudit": "Existing energy mapping and symbols remain in FridayPortrait. Check contrast on a real display.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -755,6 +959,7 @@
         "status": "tested",
         "evidenceAndLimits": "Eight selectable forms and automatic fallback rules. Check transitions and available space physically."
       },
+      "sourceAudit": "FridayForm resolves locked and adaptive modes. Assess transitions and clipping on device.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -836,6 +1041,7 @@
         "status": "partial",
         "evidenceAndLimits": "Gait, floating, gestures, gaze, positioning and drag. No full scene-aware locomotion."
       },
+      "sourceAudit": "Elapsed-time limb and gaze updates. Sitting and content-aware pointing remain open.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -917,6 +1123,7 @@
         "status": "partial",
         "evidenceAndLimits": "Three procedural detail levels. Cinematic realism remains unimplemented."
       },
+      "sourceAudit": "One smile morph and articulated features. No production human scan, skin weighting or validated realistic detail.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -998,6 +1205,7 @@
         "status": "partial",
         "evidenceAndLimits": "Metered output and PCM brightness drive expression. No phoneme alignment. Verify interruptions and Bluetooth playback."
       },
+      "sourceAudit": "Mouth and shimmer consume existing gated signal levels. No phoneme timing or live route verification.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -1067,6 +1275,7 @@
         "status": "partial",
         "evidenceAndLimits": "Activity and verified batch signals drive feedback. Coverage of individual autonomous workflows is incomplete."
       },
+      "sourceAudit": "Presentation state and energy follow existing mood. Independent state-specific gestures remain incomplete.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -1136,6 +1345,7 @@
         "status": "partial",
         "evidenceAndLimits": "Floating responses, expanded text, selection and sharing. No general response-to-chart or timeline renderer."
       },
+      "sourceAudit": "Glass, holographic and subtitle paths in FridayBubble. Rich collaborative presentations remain open.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -1217,6 +1427,7 @@
         "status": "partial",
         "evidenceAndLimits": "Local lighting and motion. No universal animated assembly of workspace results."
       },
+      "sourceAudit": "Shared tint and light react inside the scene. Cross-workspace presentations and highlights remain open.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -1292,6 +1503,7 @@
         "status": "source",
         "evidenceAndLimits": "Existing reply, drag, hide, history and voice paths retained. Retest keyboard, VoiceOver and saved drafts."
       },
+      "sourceAudit": "Global overlay preserved. Rerun UI tests on Apple hardware after renderer replacement.",
       "knownFailures": "Build 57 Intel UI timing failures on Assistant and Life Setup. Retest current build.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -1373,6 +1585,7 @@
         "status": "source",
         "evidenceAndLimits": "Preview, form selection, reaction controls, saved look and undo in Appearance Studio."
       },
+      "sourceAudit": "Cosmetic presets, undo and validated JSON imports in CinemaStudio. No realistic human preset.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -1442,6 +1655,7 @@
         "status": "partial",
         "evidenceAndLimits": "Asynchronous SwiftUI Canvas and bounded particle calculations. Comparative GPU benchmarks outstanding."
       },
+      "sourceAudit": "SCNView coordinator and locked inputs. No measured GPU workload or proven cross-view pooling.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -1517,6 +1731,7 @@
         "status": "partial",
         "evidenceAndLimits": "Conservation and thermal fallback. Actual device frame rate, power and GPU load unknown."
       },
+      "sourceAudit": "MotionBudget reduces particle birth rate and update frequency. Measure frame pacing and energy on device.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -1580,6 +1795,7 @@
         "status": "partial",
         "evidenceAndLimits": "Motion controls, minimal form and labels. Hardware contrast and assistive technology pass pending."
       },
+      "sourceAudit": "VoiceOver and Reduce Motion disable motion. Inspect dynamic layouts and touch access on device.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -1655,6 +1871,7 @@
         "status": "partial",
         "evidenceAndLimits": "Role restoration and credential-scoped opt-in history, draft debounce and bounded waits. No confirmed device freeze cause."
       },
+      "sourceAudit": "Offline continuity tests cover Unicode, stale fingerprints and revocation. Real freeze and memory reports unresolved.",
       "knownFailures": "Build 57 Intel UI timing failures on Assistant and Life Setup. Retest current build.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -1730,6 +1947,7 @@
         "status": "partial",
         "evidenceAndLimits": "Uses existing voice, memory, automation and setup paths. Watch and physical tests pending."
       },
+      "sourceAudit": "Guided device checks registered. Native build, device, appearance and performance acceptance remain open.",
       "knownFailures": "Build 57 Intel UI timing failures on Assistant and Life Setup. Retest current build.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
@@ -1775,6 +1993,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -1785,6 +2004,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -1796,6 +2016,7 @@
         "status": "partial",
         "evidenceAndLimits": "First registry baseline, build comparison, active case recovery. Existing installs may also receive a first baseline."
       },
+      "sourceAudit": "First registry baseline, build comparison, active case recovery. Existing installs may also receive a first baseline.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -1835,6 +2056,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -1845,6 +2067,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -1856,6 +2079,7 @@
         "status": "partial",
         "evidenceAndLimits": "Generated Swift source sites, revisions, dependencies and drift check. Dynamic and conditional routes require audit."
       },
+      "sourceAudit": "VerificationCatalog joins source sites, adapter scenarios, role tools and physical checks. IDs and dependencies checked in ReleaseRecoveryTest.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -1895,6 +2119,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -1905,6 +2130,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -1916,6 +2142,7 @@
         "status": "partial",
         "evidenceAndLimits": "Sixteen category paths and existing Life Setup. Coverage varies by form."
       },
+      "sourceAudit": "Sixteen category paths and existing Life Setup. Coverage varies by form.",
       "knownFailures": "Build 57 Intel UI timing failures on Assistant and Life Setup. Retest current build.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -1949,6 +2176,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -1959,6 +2187,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -1970,6 +2199,7 @@
         "status": "source",
         "evidenceAndLimits": "Search, status, sort, manual comments, evidence, history, expected behavior and retest."
       },
+      "sourceAudit": "Search, status, sort, manual comments, evidence, history, expected behavior and retest.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2009,6 +2239,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2019,6 +2250,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2030,6 +2262,7 @@
         "status": "partial",
         "evidenceAndLimits": "Local probes and guided navigation with voice verdict controls. No universal per-control highlighting."
       },
+      "sourceAudit": "Local probes and guided navigation with voice verdict controls. No universal per-control highlighting.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2057,6 +2290,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2067,6 +2301,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2078,6 +2313,7 @@
         "status": "partial",
         "evidenceAndLimits": "Twenty filters and paths share one ledger. Some scenarios require human observation."
       },
+      "sourceAudit": "Twenty filters and paths share one ledger. Some scenarios require human observation.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2105,6 +2341,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2115,6 +2352,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2126,6 +2364,7 @@
         "status": "partial",
         "evidenceAndLimits": "Source-based instructions and dedicated checks. No claim of executable coverage for every site."
       },
+      "sourceAudit": "Repeated persistence tests exercise the registry itself. Each control still needs functional evidence.",
       "knownFailures": "Build 57 Intel UI timing failures on Assistant and Life Setup. Retest current build.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2159,6 +2398,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2169,6 +2409,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2180,6 +2421,7 @@
         "status": "partial",
         "evidenceAndLimits": "Temporary diagnostic stores and safety prompts. General manual workspace use still touches real data."
       },
+      "sourceAudit": "Temporary diagnostic stores and safety prompts. General manual workspace use still touches real data.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2207,6 +2449,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2217,6 +2460,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2228,6 +2472,7 @@
         "status": "partial",
         "evidenceAndLimits": "Local routing, continuity and permissions logic tested. Live providers and speech remain unverified."
       },
+      "sourceAudit": "Local routing, continuity and permissions logic tested. Live providers and speech remain unverified.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2267,6 +2512,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2277,6 +2523,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2288,6 +2535,7 @@
         "status": "partial",
         "evidenceAndLimits": "Existing stability measurements and endurance options. No device battery or GPU measurements."
       },
+      "sourceAudit": "Existing stability measurements and endurance options. No device battery or GPU measurements.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2321,6 +2569,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2331,6 +2580,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2342,6 +2592,7 @@
         "status": "partial",
         "evidenceAndLimits": "Separate scheduling and delivery evidence and manual observations. Requires permission and real devices."
       },
+      "sourceAudit": "Separate scheduling and delivery evidence and manual observations. Requires permission and real devices.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2375,6 +2626,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2385,6 +2637,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2396,6 +2649,7 @@
         "status": "partial",
         "evidenceAndLimits": "Build, source, diagnostic history and crash tools. No verified attribution for reported freezes."
       },
+      "sourceAudit": "Build, source, diagnostic history and crash tools. No verified attribution for reported freezes.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2435,6 +2689,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2445,6 +2700,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2456,6 +2712,7 @@
         "status": "partial",
         "evidenceAndLimits": "Retry, checkpoints, connection recovery and manual retest. No general automatic repair of every service."
       },
+      "sourceAudit": "Retry, checkpoints, connection recovery and manual retest. No general automatic repair of every service.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2495,6 +2752,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2505,6 +2763,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2516,6 +2775,7 @@
         "status": "tested",
         "evidenceAndLimits": "Revision diffs, dependency propagation, stale results and protected history tested on fixtures."
       },
+      "sourceAudit": "Revision diffs, dependency propagation, stale results and protected history tested on fixtures.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2549,6 +2809,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2559,6 +2820,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2570,6 +2832,7 @@
         "status": "source",
         "evidenceAndLimits": "Home summary, configuration and test outcomes, diagnostics, setup and failure review."
       },
+      "sourceAudit": "Home summary, configuration and test outcomes, diagnostics, setup and failure review.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2609,6 +2872,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2619,6 +2883,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2630,6 +2895,7 @@
         "status": "partial",
         "evidenceAndLimits": "Scoped JSON, text and PDF with preview and sharing. Large text and JSON tested. Verify PDF pagination on iPhone."
       },
+      "sourceAudit": "Scoped JSON, text and PDF with preview and sharing. Large text and JSON tested. Verify PDF pagination on iPhone.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2663,6 +2929,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2673,6 +2940,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2684,6 +2952,7 @@
         "status": "tested",
         "evidenceAndLimits": "Failure prioritization and sanitized evidence. Private comments excluded from exports."
       },
+      "sourceAudit": "Failure prioritization and sanitized evidence. Private comments excluded from exports.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2711,6 +2980,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2721,6 +2991,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2732,6 +3003,7 @@
         "status": "partial",
         "evidenceAndLimits": "Launch invalidation, stale-pass rules and probe updates. Background verification limited."
       },
+      "sourceAudit": "Launch invalidation, stale-pass rules and probe updates. Background verification limited.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2759,6 +3031,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2769,6 +3042,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2780,6 +3054,7 @@
         "status": "partial",
         "evidenceAndLimits": "Friday entry, speech, local instructions and manual fallback. No continuous automated tour of every control."
       },
+      "sourceAudit": "Friday entry, speech, local instructions and manual fallback. No continuous automated tour of every control.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2819,6 +3094,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
         "ios-rebuild/Sources/VerificationCenter.swift",
         "ios-rebuild/Sources/VerificationLedger.swift",
         "ios-rebuild/Sources/VerificationReport.swift",
@@ -2829,6 +3105,7 @@
       "dependencies": "Stable inventory IDs, protected device storage, source-specific access",
       "remaining": "Check implementation against each setup and test path, including interrupted runs.",
       "coverage": [
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift",
         "ios-rebuild/Tests/VerificationLedgerTest.swift",
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
@@ -2840,6 +3117,7 @@
         "status": "partial",
         "evidenceAndLimits": "Protected local ledger and same-install checkpoint merge. No guaranteed cross-team or reinstall restoration."
       },
+      "sourceAudit": "Three isolated ledger reloads, upgrade invalidation, replay and privacy sentinel checked in local Swift tests.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
@@ -2890,6 +3168,7 @@
         "status": "partial",
         "evidenceAndLimits": "Shared registry, lifecycle and check history. Some adapters still rely on their own existing sync services."
       },
+      "sourceAudit": "Shared registry, lifecycle and check history. Some adapters still rely on their own existing sync services.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -2940,6 +3219,7 @@
         "status": "partial",
         "evidenceAndLimits": "22 service declarations. Presence in the registry grants no access and proves no live connection."
       },
+      "sourceAudit": "22 service declarations. Presence in the registry grants no access and proves no live connection.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -2990,6 +3270,7 @@
         "status": "partial",
         "evidenceAndLimits": "Account-scoped history and retained Keychain-backed sessions. Verify compatible upgrades and device restarts."
       },
+      "sourceAudit": "Account-scoped history and retained Keychain-backed sessions. Verify compatible upgrades and device restarts.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3040,6 +3321,7 @@
         "status": "partial",
         "evidenceAndLimits": "Keychain, protected handoff and server refresh guards. No universal multi-account token rotation."
       },
+      "sourceAudit": "Keychain, protected handoff and server refresh guards. No universal multi-account token rotation.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3096,6 +3378,7 @@
         "status": "partial",
         "evidenceAndLimits": "Optional server and model checks with network, power, cooldown and retry gates. No unrestricted background process."
       },
+      "sourceAudit": "Optional server and model checks with network, power, cooldown and retry gates. No unrestricted background process.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3158,6 +3441,7 @@
         "status": "partial",
         "evidenceAndLimits": "Targeted record links and existing vault. No universal field-level two-way sync."
       },
+      "sourceAudit": "Targeted record links and existing vault. No universal field-level two-way sync.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3214,6 +3498,7 @@
         "status": "partial",
         "evidenceAndLimits": "EventKit refresh and existing editor. Verify external changes, recurrence, conflicts and permission transitions."
       },
+      "sourceAudit": "EventKit refresh and existing editor. Verify external changes, recurrence, conflicts and permission transitions.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3270,6 +3555,7 @@
         "status": "partial",
         "evidenceAndLimits": "Explicit nonrecurring links for completion sync, up to 32 pairs. No general recurrence or location replication."
       },
+      "sourceAudit": "Explicit nonrecurring links for completion sync, up to 32 pairs. No general recurrence or location replication.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3320,6 +3606,7 @@
         "status": "provisioning",
         "evidenceAndLimits": "Workout observation and guarded import paths. Full sample coverage incomplete. HealthKit needs provisioned build."
       },
+      "sourceAudit": "Workout observation and guarded import paths. Full sample coverage incomplete. HealthKit needs provisioned build.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3370,6 +3657,7 @@
         "status": "provisioning",
         "evidenceAndLimits": "Bounded persistent capture queue, receipts and replay protection. Requires installed provisioned companion."
       },
+      "sourceAudit": "Bounded persistent capture queue, receipts and replay protection. Requires installed provisioned companion.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3426,6 +3714,7 @@
         "status": "partial",
         "evidenceAndLimits": "Existing Files, Siri and permission paths. Apple Notes offers no public direct library access."
       },
+      "sourceAudit": "Existing Files, Siri and permission paths. Apple Notes offers no public direct library access.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3482,6 +3771,7 @@
         "status": "partial",
         "evidenceAndLimits": "Google server refresh and read-retry fixes. Google Tasks and Microsoft Graph adapters unimplemented."
       },
+      "sourceAudit": "Google server refresh and read-retry fixes. Google Tasks and Microsoft Graph adapters unimplemented.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3544,6 +3834,7 @@
         "status": "partial",
         "evidenceAndLimits": "Bank pagination, pending replacements and duplicate checks tested with fixtures. Chime access requires provider eligibility."
       },
+      "sourceAudit": "Bank pagination, pending replacements and duplicate checks tested with fixtures. Chime access requires provider eligibility.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3594,6 +3885,7 @@
         "status": "partial",
         "evidenceAndLimits": "Model and authenticated status probes, opt-in generation and fallback tests. No live provider verification."
       },
+      "sourceAudit": "Model and authenticated status probes, opt-in generation and fallback tests. No live provider verification.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3650,6 +3942,7 @@
         "status": "partial",
         "evidenceAndLimits": "Foreground activation and network recovery checks. Background execution subject to iOS scheduling."
       },
+      "sourceAudit": "Foreground activation and network recovery checks. Background execution subject to iOS scheduling.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3712,6 +4005,7 @@
         "status": "partial",
         "evidenceAndLimits": "Durable pending work for selected services. No global offline dependency queue."
       },
+      "sourceAudit": "Durable pending work for selected services. No global offline dependency queue.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3762,6 +4056,7 @@
         "status": "partial",
         "evidenceAndLimits": "Reminder collision and replay guards, vault review and bank deduplication. General conflict undo incomplete."
       },
+      "sourceAudit": "Reminder collision and replay guards, vault review and bank deduplication. General conflict undo incomplete.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3812,6 +4107,7 @@
         "status": "partial",
         "evidenceAndLimits": "Uses shared app records. No full cascade from external shift changes to income and workouts."
       },
+      "sourceAudit": "Uses shared app records. No full cascade from external shift changes to income and workouts.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3868,6 +4164,7 @@
         "status": "partial",
         "evidenceAndLimits": "Existing approval gates and service controls retained. No per-operation authority matrix for every account."
       },
+      "sourceAudit": "Existing approval gates and service controls retained. No per-operation authority matrix for every account.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3918,6 +4215,7 @@
         "status": "partial",
         "evidenceAndLimits": "Searchable connections, evidence, check actions, vault status and pause. Actions vary by service."
       },
+      "sourceAudit": "Searchable connections, evidence, check actions, vault status and pause. Actions vary by service.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -3968,6 +4266,7 @@
         "status": "partial",
         "evidenceAndLimits": "Bounded retries on supported checks. Other services need manual reconnection."
       },
+      "sourceAudit": "Bounded retries on supported checks. Other services need manual reconnection.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -4024,6 +4323,7 @@
         "status": "partial",
         "evidenceAndLimits": "Typed capability and requirement descriptions. No universal multi-account runtime adapter."
       },
+      "sourceAudit": "Typed capability and requirement descriptions. No universal multi-account runtime adapter.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -4080,6 +4380,7 @@
         "status": "partial",
         "evidenceAndLimits": "Registered connection scenarios and real probe evidence. Restart, revocation and account isolation need live tests."
       },
+      "sourceAudit": "Registered connection scenarios and real probe evidence. Restart, revocation and account isolation need live tests.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -4136,6 +4437,7 @@
         "status": "partial",
         "evidenceAndLimits": "Protected local data, scope separation and report filtering. No universal import removal wizard."
       },
+      "sourceAudit": "Protected local data, scope separation and report filtering. No universal import removal wizard.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -4192,6 +4494,7 @@
         "status": "partial",
         "evidenceAndLimits": "Policy and backend regression tests with isolated data. Device, external providers and migration remain unverified."
       },
+      "sourceAudit": "Policy and backend regression tests with isolated data. Device, external providers and migration remain unverified.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant."
@@ -4236,10 +4539,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Attach all legacy research checkpoints and account policy",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "MissionEngine coordinates the protected book, local report reads and optional agent consultations. Legacy remote schedules are separate.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4284,10 +4589,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Expand beyond scoped local tools into the full named duties",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Thirty permanent profiles with typed local capability ceilings. Full specialist duties remain open.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4332,10 +4639,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Scope individual preference and resource overrides",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Editable style, instructions, voice, colors, authority and history. Live conversations unverified.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4380,10 +4689,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Individual motion profiles and cinematic materials",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Badges and shared tinted profile rig. Independent motion and identity assets remain open.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4434,10 +4745,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Interactive live collaboration graph and spatial meeting controls",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Three selectable layouts in AgentDesk. Headquarters is a roster and stage, not a spatial collaboration simulation.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4482,10 +4795,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Instrument remote stages and dependencies",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Visible assignment, AI, suspension and job state. Stage-specific remote evidence missing.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4524,10 +4839,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Evidence-driven planning beyond keyword assignment",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Keyword-based proposal and approved local work. No general planning or deadline optimization.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4578,10 +4895,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Independent citations, review of disagreements and joint synthesis",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Reassignment, conflict flag, user contributions and approved AI consultation per source. No independent evidence synthesis.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4626,10 +4945,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "More permission-gated triggers beyond deadlines, failures and connections",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Managed deadline, connection and verification proposals with daily suppression.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4668,10 +4989,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Parallel stages, cancellation across distributed jobs and timeout budgets",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Sequential up to eight steps, priorities, dependency, recurring intervals, retries, local replay and pause. Distributed parallel execution missing.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4710,10 +5033,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Conversational edits and cross-service approval review",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Review, reschedule, approval, cancel, reassign, reopen, inspect. Natural language scope remains limited.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4758,10 +5083,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Conversational creation, temporary expiry and specialist tests",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Typed or spoken template proposals, copies start disabled. Temporary access can expire. No autonomous privilege grants.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4800,10 +5127,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Per-provider usage and revision deltas",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Directory, authority, assignment and version history. Full usage reporting missing.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4872,10 +5201,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Scoped knowledge provenance, confidence and corrections",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Encrypted device notes, shared guidance and per-job evidence. No verified general-purpose learning.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4920,10 +5251,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Approved verified write adapters and discovery beyond read-only tools",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "24 typed local tools, matching readback checks. Approved writes still use separate existing paths.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -4962,10 +5295,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Per-account data access and checkpointed reconnect",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Connection status uses adapter evidence only. No implicit live service access.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5010,10 +5345,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Unify server research and local state without duplicating effects",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Foreground and opt-in iOS refresh hook. Existing server research remains separate.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5064,10 +5401,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Compare verified outcomes between instruction versions",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Manual corrections and restore with current permissions. Controlled outcome experiments missing.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5112,10 +5451,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Attribution of verified benefit and provider cost when observable",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Local step times, assignment counts, completion ratio and recovered count. No invented savings or spend.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5160,10 +5501,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Temporary access expiry and integration-scoped approval receipts",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Per-role levels, expiration, revision and reauthorization, blocked tools and divisions. Distributed grants missing.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5202,10 +5545,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Coordinate halt with existing server operations",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Local stop latch, request cancellation, suspension and disclosure checks. Cannot recall a remote request.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5250,10 +5595,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Provider handoff and automatic reassignment within approved scope",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Bounded retry, deadline-safe checkpoint, conflict review and manual redelegation.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5292,10 +5639,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Token and quota telemetry and fair concurrent scheduling",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Step limits, 24-hour request budget, one consultation at once. No live quota meter.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5340,10 +5689,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Interactive moderated team responses and voice participation",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Saved meeting record and explicit specialist consultation. No autonomous group dialogue.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5388,10 +5739,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Linked evidence, comparative presentations and follow-up queries",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Shareable local findings and decision timeline. No independent source validation.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5436,10 +5789,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Preference-aware periodic summaries with deduplication",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "One-off, daily, weekly or 30-day local report scheduling. No adaptive delivery.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5484,10 +5839,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Complete cross-destination voice commands and search",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Destinations grouped in AgentDesk, manual search and selected Friday routes.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5532,10 +5889,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Validate contrast, frame pacing and offscreen use",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Adaptive tactical fallback, labels and noninteractive rendering. No measured device performance.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5580,10 +5939,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Exercise each tool against isolated live model containers",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Permanent role and tool rows plus guided tests. Registration is not functional testing.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5634,10 +5995,12 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Complete simulator, physical, migration and distribution gates",
       "coverage": [
-        "ios-rebuild/Tests/MissionPolicyTest.swift"
+        "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
+      "sourceAudit": "Linux architecture and regression checks only. No approved release gate.",
       "knownFailures": "Build 57 Intel UI timing failures on Assistant and Life Setup. Retest current build.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."

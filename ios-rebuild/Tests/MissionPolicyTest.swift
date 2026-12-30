@@ -90,6 +90,33 @@ import Foundation
         precondition(queue.jobs[0].findings == checkpoint && queue.jobs[0].notes.last?.source.contains("unverified") == true)
         queue.blocked.insert(.commitments)
         reject { try queue.record(review,answer:"Late response") }
+        var access = CrewBook()
+        var limited = access.role("executive")!
+        limited.expires = now.addingTimeInterval(10)
+        try access.revise(limited)
+        reject { try access.revise(limited) }
+        try access.enqueue(urgent,now:now)
+        try access.approve(0,now:now)
+        reject { _ = try access.authorize(access.jobs[0],now:now.addingTimeInterval(11)) }
+        access.restrict(tool:.commitments,deny:true,now:now)
+        access.restrict(tool:.commitments,deny:false,now:now)
+        reject { _ = try access.authorize(access.jobs[0],now:now) }
+        try access.approve(0,now:now)
+        access.restrict(division:limited.division,deny:true,now:now)
+        reject { try access.approve(0,now:now) }
+        var studio = CrewBook()
+        let draft = try studio.draftSpecialist("Scout for research")
+        let newID = try studio.createSpecialist(draft)
+        reject { try studio.createSpecialist(draft) }
+        var wider = draft
+        wider.name = "Untrusted"
+        wider.tools.append(.sleep)
+        reject { try studio.createSpecialist(wider) }
+        studio = try JSONDecoder().decode(CrewBook.self,from:JSONEncoder().encode(studio))
+        try studio.recover(now:now)
+        precondition(studio.role(newID)?.level == .disabled && studio.role(newID)?.name == "Scout")
+        print("PASS • named specialist draft, duplicate and scope enforcement, persistence and disabled-by-default creation")
+        print("PASS • expiring access, stale configuration, tool and division revocation")
         print("PASS • evidence boundaries, AI permission revocation and unverified advice isolation")
         print("PASS • bounded retries, stale indices, delegated scope, checkpoint preservation and conflicting reports")
         print("PASS • 30 agent capability boundaries, verified readbacks, denial, recovery, dependencies, duplicate and recurrence policy")

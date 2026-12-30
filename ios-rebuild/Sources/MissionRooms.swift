@@ -29,7 +29,7 @@ struct CrewDirectory:View {
     @State private var query = ""
     var body:some View {
         List {
-            NavigationLink("Create from an approved template") { CrewStudio(role:CrewRole.catalog[0],duplicate:true) }
+            NavigationLink("Create from an approved template") { CrewStudio(role:e.book.role("executive") ?? CrewRole.catalog[0],duplicate:true) }
             ForEach(CrewRole.divisions,id:\.self) { d in
                 Section(d) {
                     ForEach(e.book.roles.filter{$0.division == d && (query.isEmpty || ($0.name+" "+$0.remit).localizedCaseInsensitiveContains(query))}) { role in
@@ -49,7 +49,7 @@ struct CrewDirectory:View {
         }.navigationTitle("Agent Directory").searchable(text:$query).onAppear { e.load() }
     }
 }
-private struct CrewStudio:View {
+struct CrewStudio:View {
     @State var role:CrewRole
     var duplicate = false
     @ObservedObject private var e = MissionEngine.shared
@@ -61,13 +61,7 @@ private struct CrewStudio:View {
         e.haltAI()
         if e.change({ b in
             if duplicate {
-                guard !role.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,!role.tools.isEmpty,
-                      !b.roles.contains(where:{$0.name.caseInsensitiveCompare(role.name) == .orderedSame}),
-                      b.role(role.id)?.revision == role.revision else { throw CrewFault.invalid }
-                var new = CrewRole(id:UUID().uuidString,name:role.name,division:role.division,remit:role.remit,symbol:role.symbol,tools:role.tools,color:role.color)
-                new.parent = base.id;new.level = .disabled;new.style = role.style;new.instruction = role.instruction
-                new.voice = role.voice;new.limit = role.limit;new.temporary = role.temporary
-                b.roles.append(new)
+                try b.createSpecialist(role)
             } else {
                 guard b.role(role.id)?.revision == role.revision else { throw CrewFault.changed }
                 try b.revise(role)
@@ -82,6 +76,7 @@ private struct CrewStudio:View {
                     .onChange(of:source) { _,id in
                         if let r = e.book.role(id),role.parent == nil && role.id != id { role = r;role.name += " copy" }
                     }.disabled(role.custom)
+                Text("Friday can draft a template. Say “Create agent Scout for research”.")
                 Text("Copies start disabled. Enable them separately after reviewing access.")
                 Toggle("Require approval for every recurrence",isOn:$role.temporary)
             }
@@ -100,11 +95,16 @@ private struct CrewStudio:View {
                 Picker("Local authority",selection:$role.level) {
                     ForEach(CrewLevel.allCases,id:\.self) { l in Text(l.rawValue.capitalized).tag(l) }
                 }
+                Toggle("Expire this access",isOn:Binding(get:{role.expires != nil},set:{role.expires = $0 ? Date().addingTimeInterval(3600) : nil}))
+                if let expiry = role.expires {
+                    DatePicker("Access ends",selection:Binding(get:{role.expires ?? expiry},set:{role.expires = $0}))
+                    if expiry <= Date() { Text("Expired. Review the end time to restore access.") }
+                }
                 Toggle("Suspended",isOn:$role.suspended)
                 if role.custom { Toggle("Retired",isOn:$role.retired) }
             }
             Section("Allowed local reports") {
-                ForEach(base.tools,id:\.self) { tool in
+                ForEach(duplicate ? (e.book.role(role.id)?.tools ?? []) : base.tools,id:\.self) { tool in
                     Toggle(tool.rawValue.capitalized,isOn:Binding(get:{role.tools.contains(tool)},set:{ yes in
                         role.tools.removeAll{$0 == tool};if yes { role.tools.append(tool) }
                     }))
@@ -205,6 +205,7 @@ struct CrewProfile:View {
                     Text(r.name+" • AI agent").font(.title2.bold())
                     Text(r.remit)
                     Text(r.division+" • "+e.status(r)+" • v"+String(r.revision))
+                    if let expiry = r.expires { Text("Authority ends "+expiry.formatted()) }
                     Text(r.tools.map(\.rawValue).joined(separator:" · ")).font(.caption)
                     NavigationLink("Assign or test local tools") { CrewComposer(member:id) }
                     NavigationLink("Edit identity and authority") { CrewStudio(role:r) }
@@ -384,6 +385,13 @@ struct CrewMetrics:View {
                 VStack(alignment:.leading) {
                     Text(r.name).bold()
                     Text("\(assigned.count) assigned • \(results.count) readbacks • \(failed) failed missions")
+                    let completed = assigned.filter{$0.state == .completed}
+                    let resolved = completed.count+failed
+                    if resolved > 0 {
+                        Text("Completed among completed or failed missions • "+(Double(completed.count)/Double(resolved)).formatted(.percent.precision(.fractionLength(1))))
+                        let recovered = completed.filter{$0.log.contains(where:{["failed","blocked","paused"].contains($0.source)})}
+                        Text("Completed after interruption or review • "+String(recovered.count))
+                    }
                     if !results.isEmpty {
                         Text(String(format:"Mean readback %.1f ms",results.reduce(0.0){$0+$1.elapsed}*1000/Double(results.count)))
                     }
@@ -414,14 +422,15 @@ struct CrewControls:View {
                 ForEach(CrewRole.divisions,id:\.self) { d in
                     Toggle(d,isOn:Binding(get:{e.book.divisions.contains(d)},set:{yes in
                         e.haltAI()
-                        e.change { b in if yes { b.divisions.insert(d) } else { b.divisions.remove(d) } }
+                        e.change { $0.restrict(division:d,deny:yes,now:.now) }
                     }))
                 }
             }
             Section("Block tools for everyone") {
                 ForEach(CrewTool.allCases,id:\.self) { t in
                     Toggle(t.rawValue.capitalized,isOn:Binding(get:{e.book.blocked.contains(t)},set:{yes in
-                        e.change { b in if yes { b.blocked.insert(t) } else { b.blocked.remove(t) } }
+                        e.haltAI()
+                        e.change { $0.restrict(tool:t,deny:yes,now:.now) }
                     }))
                 }
             }

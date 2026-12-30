@@ -2,10 +2,11 @@ import Foundation
 @main enum Test {
     static func main() throws {
         let sites = try JSONDecoder().decode([VerificationItem].self,from:Data(contentsOf:URL(fileURLWithPath:"Sources/VerificationInventory.json")))
-        let items = sites + GuidedChecks.items
+        let items = sites + VerificationCatalog.supplemental()
         let identifiers = Set(items.map(\.id))
         precondition(identifiers.count == items.count)
-        for test in GuidedChecks.items { precondition(Set(test.dependencies).isSubset(of:identifiers)) }
+        for test in items { precondition(Set(test.dependencies).isSubset(of:identifiers)) }
+        print("Inventory",items.count,"checks including",LifeSchema.fields.count,"Life Setup fields,",ConnectionAdapter.allCases.count,"adapters and",CrewRole.catalog.count,"agents")
         let data = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:data) }
         let start = Date()

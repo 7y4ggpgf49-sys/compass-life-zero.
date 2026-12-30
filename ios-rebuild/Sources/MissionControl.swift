@@ -29,7 +29,7 @@ extension MissionEngine {
     func route(_ input:String) -> String? {
         let key = input.lowercased().trimmingCharacters(in:.whitespacesAndNewlines)
         let prefix = ["create mission ","assemble a team for ","assign a mission "].first(where:{key.hasPrefix($0)})
-        guard prefix != nil || key.hasPrefix("open agent ") || ["open agents","open mission control","mission status","mission reports","pause all missions","stop all agents"].contains(key) else { return nil }
+        guard prefix != nil || key.hasPrefix("create agent ") || key.hasPrefix("open agent ") || ["open agents","open mission control","mission status","mission reports","pause all missions","stop all agents"].contains(key) else { return nil }
         load()
         guard loaded else { return notice }
         if key == "pause all missions" || key == "stop all agents" {
@@ -37,14 +37,22 @@ extension MissionEngine {
             return book.stop ? "New Mission Control work stopped. Check independent server schedules separately." : notice
         }
         if key == "mission status" { return summary }
-        selection = ""; presentingReports = key == "mission reports"
+        selection = "";draft = "";specialistDraft = nil
+        if key.hasPrefix("create agent ") {
+            do {
+                specialistDraft = try book.draftSpecialist(String(input.trimmingCharacters(in:.whitespacesAndNewlines).dropFirst(13)))
+                presentingReports = false;opening = true
+                return "Review this proposed AI specialist in Agent Studio. Saved copies start disabled."
+            } catch { return error.localizedDescription }
+        }
+        presentingReports = key == "mission reports"
         if key.hasPrefix("open agent ") {
             let name = String(key.dropFirst(11))
             let matches = book.roles.filter{$0.id == name || $0.name.lowercased() == name}
             guard matches.count == 1,let agent = matches.first else { return "Use the agent’s exact name in the directory." }
             selection = agent.id
         }
-        if let prefix { draft = String(input.dropFirst(prefix.count).prefix(500)) }
+        if let prefix { draft = String(input.trimmingCharacters(in:.whitespacesAndNewlines).dropFirst(prefix.count).prefix(500)) }
         opening = true
         return prefix == nil ? "Mission Control is available for review." : "Review Friday’s proposed team and authorize each local read before execution."
     }
@@ -128,6 +136,9 @@ struct AgentDesk:View {
             }
         }
         .searchable(text:$search,prompt:"Mission objective").navigationTitle("Mission Control")
+        .navigationDestination(isPresented:Binding(get:{e.opening && e.specialistDraft != nil},set:{ if !$0 {e.specialistDraft = nil} })) {
+            if let proposed = e.specialistDraft { CrewStudio(role:proposed,duplicate:true) }
+        }
         .navigationDestination(isPresented:$editor) { CrewComposer(seed:e.draft) }
         .navigationDestination(isPresented:$agent) { CrewProfile(id:e.selection) }
         .navigationDestination(isPresented:$e.presentingReports) { CrewReports() }
@@ -165,6 +176,7 @@ struct AgentDesk:View {
 extension MissionEngine {
     func status(_ r:CrewRole) -> String {
         if r.retired { return "Retired" }
+        if let expires = r.expires,expires <= Date() { return "Expired" }
         if !book.enabled(r) { return "Suspended" }
         if activeAI == r.id { return "Analyzing" }
         if let j = book.jobs.first(where:{!$0.terminal && $0.team.contains(r.id)}) {
@@ -203,7 +215,7 @@ private struct CrewOrbit:View {
             LivingOrb(owner:owner,diameter:84,moving:true,lowPower:false,stage:true)
             ForEach(Array(roles.enumerated()),id:\.element.id) { i,r in
                 let status = engine.status(r)
-                if !["Retired","Suspended","Standby"].contains(status) {
+                if !["Retired","Suspended","Standby","Expired"].contains(status) {
                     Path { p in p.move(to:CGPoint(x:edge/2,y:edge/2));p.addLine(to:point(i)) }
                         .stroke(Color.secondary.opacity(0.55),style:StrokeStyle(lineWidth:1,dash:[4,5])).allowsHitTesting(false)
                 }

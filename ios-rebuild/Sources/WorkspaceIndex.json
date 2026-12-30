@@ -2851,10 +2851,10 @@
    "Energy hue",
    "Voice",
    "Local authority",
+   "Expire this access",
+   "Access ends",
    "Suspended",
-   "Retired",
-   "Allowed local reports",
-   "Review and save"
+   "Retired"
   ],
   "fields": [
    "Template",
@@ -2862,7 +2862,8 @@
    "Style",
    "Additional advice instructions",
    "Voice",
-   "Local authority"
+   "Local authority",
+   "Access ends"
   ]
  },
  "CrewProfile": {

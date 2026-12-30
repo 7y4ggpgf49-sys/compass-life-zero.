@@ -24,6 +24,7 @@ struct CrewRole:Identifiable,Codable,Equatable {
     var suspended = false
     var retired = false
     var temporary = false
+    var expires:Date?
     var voice = ""
     var limit = 4
     var revision = 1
@@ -121,12 +122,12 @@ struct CrewBook:Codable,Equatable {
     var runsPerWake = 3, requestsPerDay = 4, requests = [Date]()
     var audit = [CrewNote]()
     func role(_ id:String) -> CrewRole? { roles.first{$0.id == id} }
-    func enabled(_ r:CrewRole) -> Bool {
-        !stop && !r.suspended && !r.retired && r.level != .disabled && !divisions.contains(r.division)
+    func enabled(_ r:CrewRole,now:Date = .now) -> Bool {
+        (r.expires ?? .distantFuture) > now && !stop && !r.suspended && !r.retired && r.level != .disabled && !divisions.contains(r.division)
     }
-    func allowed(_ r:CrewRole,_ tool:CrewTool) -> Bool {
+    func allowed(_ r:CrewRole,_ tool:CrewTool,now:Date = .now) -> Bool {
         guard let base = CrewRole.catalog.first(where:{$0.id == (r.parent ?? r.id)}) else { return false }
-        return enabled(r) && r.level != .advisory && r.tools.contains(tool) && base.tools.contains(tool) && !blocked.contains(tool)
+        return enabled(r,now:now) && r.level != .advisory && r.tools.contains(tool) && base.tools.contains(tool) && !blocked.contains(tool)
     }
     func validate(_ j:CrewJob) throws {
         guard !j.objective.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,j.objective.count <= 500,
@@ -154,7 +155,7 @@ struct CrewBook:Codable,Equatable {
         try validate(j)
         guard !j.terminal,j.state != .running,j.deadline.map({now <= $0}) ?? true else { throw CrewFault.invalid }
         for (n,id) in j.team.enumerated() where n >= j.findings.count {
-            guard let r = role(id),allowed(r,j.tools[n]), !automatic || (!manual && r.level.automatic && !r.temporary) else { throw CrewFault.forbidden }
+            guard let r = role(id),allowed(r,j.tools[n],now:now), !automatic || (!manual && r.level.automatic && !r.temporary) else { throw CrewFault.forbidden }
             j.versions[id] = r.revision
         }
         j.attempts = 0
@@ -170,7 +171,7 @@ struct CrewBook:Codable,Equatable {
         var j = jobs[index]
         try validate(j)
         guard !j.terminal,j.state != .running,j.team.indices.contains(step),step >= j.findings.count,
-              let candidate = role(replacement),!j.team.contains(replacement),allowed(candidate,j.tools[step]) else { throw CrewFault.forbidden }
+              let candidate = role(replacement),!j.team.contains(replacement),allowed(candidate,j.tools[step],now:now) else { throw CrewFault.forbidden }
         let prior = j.team[step]
         j.team[step] = replacement
         guard !jobs.contains(where:{$0.id != id && !$0.terminal && Set($0.team)==Set(j.team) && $0.objective.caseInsensitiveCompare(j.objective) == .orderedSame}) else { throw CrewFault.duplicate }
@@ -203,7 +204,7 @@ struct CrewBook:Codable,Equatable {
         try validate(j)
         let n = j.findings.count
         guard ready(j,now:now),n < j.team.count,j.deadline.map({now <= $0}) ?? true,
-              let r = role(j.team[n]),r.revision == j.versions[r.id],allowed(r,j.tools[n]) else { throw CrewFault.forbidden }
+              let r = role(j.team[n]),r.revision == j.versions[r.id],allowed(r,j.tools[n],now:now) else { throw CrewFault.forbidden }
         return (r,j.tools[n])
     }
     mutating func recover(now:Date) throws {
@@ -214,8 +215,29 @@ struct CrewBook:Codable,Equatable {
             if jobs[i].state == .running { jobs[i].mark(.paused,"Interrupted before readback. Review and resume.",at:now) }
         }
     }
+    mutating func restrict(tool:CrewTool? = nil,division:String? = nil,deny:Bool,now:Date) {
+        if let tool {
+            if deny { blocked.insert(tool) } else { blocked.remove(tool) }
+        } else if let division {
+            if deny { divisions.insert(division) } else { divisions.remove(division) }
+        } else { return }
+        audit.append(.init(date:now,author:"User",text:(deny ? "Suspended " : "Restored ")+(tool?.rawValue ?? division ?? "")))
+        guard deny else { return }
+        for i in jobs.indices where !jobs[i].terminal {
+            let j = jobs[i]
+            let affected = j.team.indices.dropFirst(j.findings.count).contains { n in
+                if let tool { return j.tools[n] == tool }
+                return role(j.team[n])?.division == division
+            }
+            if affected {
+                jobs[i].versions = [:]
+                jobs[i].mark(.blocked,"Authority revoked. Review required before resuming.",at:now)
+            }
+        }
+    }
     mutating func revise(_ role:CrewRole) throws {
-        guard let i = roles.firstIndex(where:{$0.id == role.id}),roles[i].parent == role.parent,
+        guard let i = roles.firstIndex(where:{$0.id == role.id}),roles[i].parent == role.parent,roles[i].revision == role.revision,
+              !roles.contains(where:{$0.id != role.id && $0.name.caseInsensitiveCompare(role.name) == .orderedSame}),
               !role.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,(1...8).contains(role.limit),
               !role.tools.isEmpty,let base = CrewRole.catalog.first(where:{$0.id == (role.parent ?? role.id)}),
               Set(role.tools).isSubset(of:base.tools) else { throw CrewFault.invalid }
@@ -303,5 +325,40 @@ extension CrewBook {
         guard current(brief),let i = jobs.firstIndex(where:{$0.id == brief.mission}),
               !answer.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { throw CrewFault.changed }
         jobs[i].notes.append(.init(author:brief.role.name,text:String(answer.prefix(12000)),source:"AI advice • unverified • "+brief.finding.uuidString))
+    }
+}
+
+extension CrewBook {
+    func draftSpecialist(_ message:String) throws -> CrewRole {
+        let clean = message.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !clean.isEmpty,clean.count <= 500 else { throw CrewFault.invalid }
+        let parts = clean.components(separatedBy:" for ")
+        let task = parts.count > 1 ? parts.dropFirst().joined(separator:" for ") : clean
+        let candidates = Self.team(for:task)
+        guard var template = candidates.compactMap({role($0)}).first(where:{enabled($0) && !$0.custom}) else { throw CrewFault.forbidden }
+        template.name = parts.count > 1 ? parts[0] : template.name+" copy"
+        template.instruction = task
+        template.temporary = true
+        return template
+    }
+    @discardableResult mutating func createSpecialist(_ draft:CrewRole) throws -> String {
+        let name = draft.name.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !stop,!name.isEmpty,name.count <= 80,!draft.tools.isEmpty,
+              !roles.contains(where:{$0.name.caseInsensitiveCompare(name) == .orderedSame}),
+              let source = role(draft.id),source.revision == draft.revision,source.parent == draft.parent,
+              let base = CrewRole.catalog.first(where:{$0.id == (source.parent ?? source.id)}),
+              Set(draft.tools).isSubset(of:source.tools),Set(draft.tools).isSubset(of:base.tools),
+              (1...8).contains(draft.limit) else { throw CrewFault.invalid }
+        var new = CrewRole(id:UUID().uuidString,name:name,division:base.division,remit:base.remit,symbol:base.symbol,tools:draft.tools,color:draft.color)
+        new.parent = base.id
+        new.level = .disabled
+        new.style = draft.style
+        new.instruction = draft.instruction
+        new.voice = draft.voice
+        new.limit = min(source.limit,draft.limit)
+        new.temporary = draft.temporary
+        new.expires = source.expires
+        roles.append(new)
+        return new.id
     }
 }

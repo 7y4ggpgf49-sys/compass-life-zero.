@@ -68,6 +68,7 @@ import UIKit
     @Published var notice = ""
     @Published var opening = false
     @Published var draft = ""
+    @Published var specialistDraft:CrewRole?
     @Published var selection = ""
     @Published var presentingReports = false
     @Published var activeAI:String?
