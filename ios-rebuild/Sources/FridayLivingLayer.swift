@@ -333,8 +333,18 @@ struct SingularityField:View {
     private func motionClock(_ bounds:CGRect) -> some View {
         let resting = flight?.velocity == .zero && flight?.orbit == nil && flight?.target == flight?.position
         let interval:TimeInterval = resting ? 0.1 : (lowPower ? 0.05 : 1.0/60.0)
-        return TimelineView(.animation(minimumInterval:interval,paused:!enabled || !roam || !owner.text.isEmpty || owner.keyboardReply || owner.reviewMessage != nil)) { tick in
+        let running = enabled && roam && owner.text.isEmpty && !owner.keyboardReply && owner.reviewMessage == nil
+        return TimelineView(.animation(minimumInterval:interval,paused:!running)) { tick in
             Color.clear.onChange(of:tick.date) { _,_ in advance(bounds) }
+        }
+        .task(id:running ? bounds : CGRect.null) {
+            guard running else { return }
+            // SwiftUI can suspend a resting timeline. Resume it without adding a second display link.
+            while !Task.isCancelled {
+                do { try await Task.sleep(for:.milliseconds(800)) } catch { return }
+                guard !Task.isCancelled,owner.phase == .active else { return }
+                if uptime-lastTick >= 0.75 { advance(bounds) }
+            }
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
 
@@ -468,7 +478,14 @@ struct SingularityField:View {
                 }
             }
             if let goal = destination {
-                f.steer(SingularityPolicy.waypoint(from:mid,to:goal,in:b,diameter:diameter,avoiding:avoid))
+                let waypoint = SingularityPolicy.waypoint(from:mid,to:goal,in:b,diameter:diameter,avoiding:avoid)
+                if !pinned && !interacting && !owner.approach && f.speed < 5 &&
+                    hypot(waypoint.x-mid.x,waypoint.y-mid.y) < 5 {
+                    let detour = SingularityPolicy.localLeg(from:mid,toward:goal,in:b,diameter:diameter,avoiding:avoid)
+                    destination = detour
+                    f.steer(detour)
+                    nextExplore = now + 1.2
+                } else { f.steer(waypoint) }
             } else if f.orbit != nil && safe != mid {
                 f.steer(safe)
                 nextExplore = now + 0.8

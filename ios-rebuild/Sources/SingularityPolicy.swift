@@ -99,6 +99,23 @@ struct SingularityPolicy {
         }
         return best
     }
+    // A full-width card can make both corners of the intended route unreachable.
+    // Pick an unobstructed short leg in the current pocket instead of steering into a wall.
+    static func localLeg(from p:CGPoint,toward goal:CGPoint,in bounds:CGRect,diameter:CGFloat,avoiding obstacles:[CGRect]) -> CGPoint {
+        let margin = max(44,diameter)/2 + 6
+        let blocked = obstacles.map { $0.insetBy(dx:-margin,dy:-margin) }
+        let heading = atan2(goal.y-p.y,goal.x-p.x)
+        for length:CGFloat in [96,56,28,14] {
+            for offset in [0,1,-1,2,-2,3,-3,4] {
+                let a = heading + CGFloat(offset) * .pi / 4
+                let end = clamp(CGPoint(x:p.x+length*cos(a),y:p.y+length*sin(a)),bounds)
+                guard hypot(end.x-p.x,end.y-p.y) >= length * 0.65 else { continue }
+                let sweep = CGRect(x:min(p.x,end.x),y:min(p.y,end.y),width:abs(p.x-end.x),height:abs(p.y-end.y)).insetBy(dx:-0.5,dy:-0.5)
+                if !blocked.contains(where:{ $0.contains(end) || (!$0.contains(p) && $0.intersects(sweep)) }) { return end }
+            }
+        }
+        return p
+    }
     static func bubble(center:CGPoint,size:CGSize,screen:CGRect,diameter:CGFloat) -> CGPoint {
         let above = center.y-diameter/2-12-size.height/2
         let below = center.y+diameter/2+12+size.height/2

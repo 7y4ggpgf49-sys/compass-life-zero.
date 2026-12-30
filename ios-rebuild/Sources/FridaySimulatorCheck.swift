@@ -209,17 +209,23 @@ struct FridaySimulatorCheck:View {
             _ = try await actions.respond("confirm",context:db,calendar:calendar,backend:nil)
             let tasks = try ModelContext(db.container).fetch(FetchDescriptor<CompassTask>())
             try verify(tasks.count == 1 && tasks[0].title.lowercased().contains("measure orbit"),"verified task save")
+            @MainActor func settle(_ condition: () -> Bool) async throws {
+                for _ in 0..<60 {
+                    try await Task.sleep(for:.milliseconds(100))
+                    if condition() { return }
+                }
+            }
             tab = 1
-            try await Task.sleep(for:.seconds(1))
+            try await settle { identity == ObjectIdentifier(owner) && !owner.orbFrame.isEmpty && owner.area == "Planner" }
             try verify(identity == ObjectIdentifier(owner) && !owner.orbFrame.isEmpty && owner.area == "Planner","navigation preserved the overlay")
             owner.open()
-            try await Task.sleep(for:.seconds(1))
+            try await settle { owner.expanded && tab == 2 && !owner.orbFrame.isEmpty }
             try verify(owner.expanded && tab == 2 && !owner.orbFrame.isEmpty,"full conversation")
             owner.minimize()
-            try await Task.sleep(for:.seconds(1))
+            try await settle { !owner.expanded && tab == 1 && !owner.orbFrame.isEmpty }
             try verify(!owner.expanded && tab == 1 && !owner.orbFrame.isEmpty,"return to orbit")
             owner.say("The task is saved for tomorrow.")
-            try await Task.sleep(for:.seconds(1))
+            try await settle { !owner.bubbleFrame.isEmpty }
             try verify(!owner.bubbleFrame.isEmpty,"attached bubble")
             let original = owner.lastBubble
             try verify(!original.isEmpty,"last bubble retained")

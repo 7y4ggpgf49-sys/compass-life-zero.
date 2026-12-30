@@ -25,6 +25,18 @@ import CoreGraphics
         precondition(parked.x < control.minX-24 && parked.y == control.midY)
         let wall = CGRect(x:170,y:0,width:30,height:600)
         precondition(SingularityPolicy.waypoint(from:left,to:right,in:area,diameter:48,avoiding:[wall]) == left)
+        let detour = SingularityPolicy.localLeg(from:left,toward:right,in:area,diameter:48,avoiding:[wall])
+        precondition(detour != left && detour.x < wall.minX-30 && area.contains(detour))
+        let narrow = CGRect(x:374,y:191,width:0,height:0)
+        let fixed = CGPoint(x:narrow.minX,y:narrow.minY)
+        precondition(SingularityPolicy.localLeg(from:fixed,toward:right,in:narrow,diameter:48,avoiding:[]) == fixed)
+        let row = CGRect(x:0,y:230,width:440,height:64)
+        let down = CGPoint(x:374,y:740)
+        let pocket = CGRect(x:30,y:100,width:380,height:720)
+        precondition(SingularityPolicy.waypoint(from:fixed,to:down,in:pocket,diameter:48,avoiding:[row]) == fixed)
+        let leg = SingularityPolicy.localLeg(from:fixed,toward:down,in:pocket,diameter:48,avoiding:[row])
+        precondition(leg != fixed && leg.y < row.minY-30)
+        precondition(SingularityPolicy.localLeg(from:fixed,toward:down,in:pocket,diameter:48,avoiding:[pocket]) == fixed)
         let start = Date()
         for size in [CGSize(width:440,height:956),CGSize(width:956,height:440),CGSize(width:320,height:568)] {
             for d:CGFloat in [30,40,48,56,80] {

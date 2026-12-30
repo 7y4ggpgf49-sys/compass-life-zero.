@@ -255,7 +255,7 @@ import UIKit
             count += 1
             let r = view.convert(view.bounds,to:window)
             guard r.intersects(window.bounds) else { return }
-            if (view as? UIControl)?.isTracking == true || view.isFirstResponder ||
+            if (view as? UIControl)?.isTracking == true || (view.isFirstResponder && view is UIKeyInput) ||
                (view as? UIScrollView)?.isDragging == true || (view as? UIScrollView)?.isDecelerating == true {
                 gravity.interactingUntil = ProcessInfo.processInfo.systemUptime + 0.85
             }
