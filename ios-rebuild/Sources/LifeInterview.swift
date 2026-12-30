@@ -79,12 +79,13 @@ enum LifeSchema {
         .init("shift","Employment","What time does your shift start and end?",.range),
         .init("wage","Finances","What is your hourly rate in USD?",.amount),
         .init("income","Finances","What monthly take-home amount would you use to plan?",.amount),
+        .init("limit","Finances","What monthly spending limit would you like in USD?",.amount),
         .init("vehicle","Finances","Do you have a vehicle?",.binary),
         .init("car","Finances","What monthly vehicle costs do you expect?",.amount),
         .init("bill","Finances","Which recurring bill should we plan for?"),
         .init("cost","Finances","How much is that bill?",.amount),
         .init("due","Finances","When is its next due date?",.date),
-        .init("frequency","Finances","How often is it due?",.choices(["Weekly","Monthly","Yearly"],false)),
+        .init("frequency","Finances","How often is it due?",.choices(["Weekly","Biweekly","Monthly"],false)),
         .init("sleep","Sleep","When do you usually sleep and wake?",.range),
         .init("wake","Routines","When would you like to begin your day?",.time),
         .init("routine","Routines","What would make mornings easier?"),
@@ -104,11 +105,16 @@ enum LifeSchema {
         .init("automation","Automation","Which repeated task would you like help with?"),
         .init("alerts","Notifications","Which reminders help you?"),
         .init("connections","Integrations","Which connections would you like help with?",.choices(["Calendar","Email","Health","Watch","Cloud","Bank"],true)),
+        .init("sound","Notifications","Should local alerts request sound?",.binary),
+        .init("haptics","Notifications","Use in-app feedback for alerts?",.binary),
+        .init("chart","Health","Which health chart do you want to see first?",.choices(["Water (oz)","Protein (g)","Training (min)","Calories","Sleep (min)","Smoking (sessions)","Mood (1–10)"],false),false,"saved.HealthCoach.metric"),
         .init("motion","Appearance","Allow animations in Compass?",.binary,false,"compass.motion"),
         .init("money","Home","Show financial totals on Home?",.binary,false,"home.money"),
         .init("wellness","Home","Show wellness totals on Home?",.binary,false,"home.wellness"),
         .init("shortcuts","Home","Show quick actions on Home?",.binary,false,"home.shortcuts"),
         .init("tone","Friday","How should I sound?",.choices(["Natural","Warm","Direct","Professional"],false),false,"friday.style.tone"),
+        .init("roam","Friday","Should Friday roam across Compass?",.binary,false,"singularity.roam"),
+        .init("size","Friday","What diameter should Friday use in points?",.integer(30...80),false,"singularity.diameter"),
         .init("curious","Friday","Should I ask curious follow-up questions?",.binary,false,"friday.style.curious"),
         .init("week","Productivity","What would you change about this week?"),
         .init("month","Goals","What changed for you this month?")
@@ -211,6 +217,13 @@ struct LifeInterview:Codable {
             candidate.visited.insert(id)
         }
         guard values.keys.allSatisfy({candidate.applicable($0)}) else { throw LifeIssue.invalid }
+        // A new parent must not silently inherit the old bill amount or occasion date.
+        for id in ["bill","occasion"] where values[id] != nil && answers[id]?.value != candidate.answers[id]?.value {
+            for (child,parent) in LifeSchema.parents where parent == id && values[child] == nil {
+                candidate.answers[child] = nil
+                candidate.visited.remove(child)
+            }
+        }
         candidate.editing = nil; candidate.draft = ""; candidate.draftID = ""
         self = candidate
     }
@@ -232,6 +245,8 @@ struct LifePreferenceChange:Codable {
     static func read(_ field:LifeField,_ prefs:UserDefaults) -> String? {
         guard let key = field.key,prefs.object(forKey:key) != nil else { return nil }
         if key.hasPrefix("daily.") { return String(prefs.integer(forKey:key)) }
+        if field.id == "chart" { return prefs.string(forKey:key) }
+        if field.id == "size" { return String(prefs.double(forKey:key)).replacingOccurrences(of:#"\.0$"#,with:"",options:.regularExpression) }
         if field.id == "tone" { return prefs.string(forKey:key)?.capitalized }
         return prefs.bool(forKey:key) ? "Yes" : "No"
     }
@@ -245,7 +260,9 @@ struct LifePreferenceChange:Codable {
             if key.hasPrefix("daily.") {
                 guard let n = Int(desired) else { throw LifeIssue.invalid }
                 prefs.set(n,forKey:key)
-            } else if field.id == "tone" { prefs.set(desired.lowercased(),forKey:key) }
+            } else if field.id == "chart" { prefs.set(desired,forKey:key) }
+            else if field.id == "size",let diameter = Double(desired) { prefs.set(diameter,forKey:key) }
+            else if field.id == "tone" { prefs.set(desired.lowercased(),forKey:key) }
             else { prefs.set(desired == "Yes",forKey:key) }
         } else { prefs.removeObject(forKey:key) }
         guard Self.read(field,prefs) == desired else { throw LifeIssue.stale }
@@ -253,6 +270,9 @@ struct LifePreferenceChange:Codable {
 }
 
 extension LifeSchema {
+    static func voiceCommand(_ text:String) -> String {
+        text.lowercased().trimmingCharacters(in:.whitespacesAndNewlines.union(CharacterSet(charactersIn:".!")))
+    }
     static func conversation(_ text:String) -> [String:String] {
         let parsed = extract(text)
         if !parsed.isEmpty { return parsed }

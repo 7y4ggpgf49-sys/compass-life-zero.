@@ -2,6 +2,39 @@ import XCTest
 import UIKit
 
 final class FridayUITests:XCTestCase {
+    #if targetEnvironment(simulator)
+    @MainActor func testLifeSetupResume() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO"]
+        app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
+        for first in [true,false] {
+            app.launch()
+            let settings = app.tabBars.buttons["Settings"]
+            XCTAssertTrue(settings.waitForExistence(timeout:30))
+            settings.tap()
+            let open = app.buttons["Friday Life Setup"].firstMatch
+            XCTAssertTrue(open.waitForExistence(timeout:12))
+            open.tap()
+            let action = app.buttons[first ? "Quick setup" : "Continue unfinished setup"].firstMatch
+            XCTAssertTrue(action.waitForExistence(timeout:15))
+            action.tap()
+            let prompt = app.staticTexts["life.question"].firstMatch
+            XCTAssertTrue(prompt.waitForExistence(timeout:10))
+            if first {
+                XCTAssertEqual(prompt.label,"What should I call you?")
+                let input = app.descendants(matching:.any).matching(identifier:"life.answer").firstMatch
+                input.tap()
+                input.typeText("Test Person")
+                app.buttons["Review answer"].firstMatch.tap()
+                app.buttons["Confirm answers"].firstMatch.tap()
+            }
+            XCTAssertTrue(prompt.wait(for:\.label,toEqual:"Do you currently work?",timeout:15))
+            app.terminate()
+        }
+    }
+    #endif
+
     @MainActor func testIsolatedRelaunch() {
         continueAfterFailure = false
         let app = XCUIApplication()

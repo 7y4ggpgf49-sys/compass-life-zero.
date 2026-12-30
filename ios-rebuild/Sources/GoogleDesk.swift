@@ -21,6 +21,20 @@ struct GoogleAgenda: Decodable {
     @MainActor static func fetch(_ api:CompassBackend) async throws -> Self {
         try await api.post("/calendar/refresh",body:["includeAllDay":true])
     }
+    @MainActor static func occupied(_ api:CompassBackend,in query:DateInterval) async throws -> [DateInterval] {
+        let now = Date()
+        guard query.start > now.addingTimeInterval(-6*86400),query.end < now.addingTimeInterval(89*86400) else {
+            throw VaultProblem("Choose a planning window within Google calendar coverage.")
+        }
+        let agenda = try await fetch(api)
+        guard agenda.includesAllDay == true else { throw VaultProblem("Update the backend to include all-day events.") }
+        var result = [DateInterval]()
+        for event in agenda.events where event.free != true {
+            guard let range = event.range else { throw VaultProblem("A Google event has an unreadable time.") }
+            if range.intersects(query) { result.append(range) }
+        }
+        return result
+    }
     struct Appointment: Identifiable, Decodable {
         let id, title, start, end: String
         let allDay, free: Bool?
@@ -51,6 +65,9 @@ private struct GoogleReceipt: Decodable {
 
 struct GoogleDesk: View {
     @EnvironmentObject private var api: CompassBackend
+    @State private var removal:GoogleAgenda.Appointment?
+    @State private var loadedFrom = ""
+    @Environment(\.scenePhase) private var phase
     @State private var mail: GoogleAccess?
     @State private var calendar: GoogleAccess?
     @State private var events = [GoogleAgenda.Appointment]()
@@ -96,6 +113,9 @@ struct GoogleDesk: View {
                         ForEach(events.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }) { event in
                             VStack(alignment: .leading) {
                                 Text(event.title).fridayLens(.deadline)
+                                if calendar?.writeConfigured == true,event.moveTag != nil,let interval = event.range,interval.start > Date() {
+                                    Button("Delete owned event…",role:.destructive) { removal = event }.buttonStyle(.borderless)
+                                }
                                 if event.allDay == true { Text("All day • " + event.start + " until " + event.end + " (exclusive)").font(.caption) }
                                 else if let range = event.range {
                                     Text(range.start.formatted() + " – " + range.end.formatted()).font(.caption).fridayLens()
@@ -107,6 +127,10 @@ struct GoogleDesk: View {
             }
         }
         .disabled(checking)
+        .alert("Delete this event in Google Calendar?",isPresented:Binding(get:{ removal != nil },set:{ if !$0 { removal = nil } }),presenting:removal) { event in
+            Button("Delete event",role:.destructive) { Task { await delete(event) } }
+            Button("Cancel",role:.cancel) {}
+        } message: { event in Text(event.title+" · "+event.start) }
         .pageIdentity("GoogleDesk").navigationTitle("Google services")
         .onChange(of: api.baseURL) { _, _ in
             events = []; calendar = nil; mail = nil; loaded = false; status = ""
@@ -126,6 +150,18 @@ struct GoogleDesk: View {
         } catch { status = error.localizedDescription }
     }
 
+    @MainActor private func delete(_ event:GoogleAgenda.Appointment) async {
+        struct Receipt:Decodable { let id:String; let deleted:Bool }
+        guard !checking,phase == .active,api.baseURL == loadedFrom,let tag = event.moveTag else { return }
+        checking = true
+        defer { checking = false }
+        do {
+            let receipt:Receipt = try await api.post("/calendar/delete",body:["confirm":"DELETE OWN EVENT","id":event.id,"tag":tag,"start":event.start,"end":event.end,"title":event.title])
+            guard receipt.deleted,receipt.id == event.id else { throw URLError(.badServerResponse) }
+            events.removeAll { $0.id == event.id }
+            status = "Google confirmed deletion."
+        } catch { status = "Deletion unconfirmed. Refresh before retrying. "+error.localizedDescription }
+    }
     private func refresh() async {
         checking = true
         defer { checking = false }
@@ -135,6 +171,7 @@ struct GoogleDesk: View {
             if agenda.includesAllDay != true { status = "Older backend • only timed events available." }
             let dated = agenda.events.map { ($0.range?.start ?? Date.distantPast, $0) }
             events = dated.sorted { $0.0 < $1.0 }.map { $0.1 }
+            loadedFrom = api.baseURL
             loaded = true
         } catch { status = error.localizedDescription }
     }
@@ -170,7 +207,8 @@ private struct GoogleEventEditor: View {
         ScrollView {
             VStack(alignment:.leading,spacing:16) {
             Label("Google Calendar",systemImage:"calendar.badge.plus")
-            TextField("Event title", text: $title).font(.title.bold()).guideField("Event title",empty:title.isEmpty)
+            LifeFill(field:"occasion",target:$title)
+                TextField("Event title", text: $title).font(.title.bold()).guideField("Event title",empty:title.isEmpty)
             Toggle("All day",isOn:$allDay)
             DatePicker("Starts", selection:$start, in:Calendar.current.startOfDay(for:.now)...Date.now.addingTimeInterval(89*86400),
                        displayedComponents:allDay ? [.date] : [.date,.hourAndMinute])

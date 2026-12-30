@@ -53,6 +53,12 @@ import CoreLocation
         persist()
         await refresh()
     }
+    func applyInterviewSound(_ enabled:Bool,sound:Bool) throws {
+        let previous = archive.prefs
+        if sound { archive.prefs.sound = enabled } else { archive.prefs.haptics = enabled }
+        do { try save() } catch { archive.prefs = previous; throw error }
+        Task { await refresh() }
+    }
     func update(_ preferences:AlertPreferences) {
         if archive.prefs.badge && !preferences.badge { Task { try? await center.setBadgeCount(0) } }
         archive.prefs = preferences

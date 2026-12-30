@@ -137,6 +137,7 @@ private struct BillForm: View {
             }.padding().compassCard().fridayLens(.deadline)
             if paying { Text(title).font(.headline) }
             else {
+                if bill == nil { LifeFill(field:"bill",target:$title,date:$date,amount:$amount,frequency:$frequency) }
                 TextField("Bill name", text: $title).guideField("Bill name",empty:title.isEmpty)
                 TextField("Category", text: $category).guideField("Category",empty:category.isEmpty)
                 Picker("Frequency", selection: $frequency) {

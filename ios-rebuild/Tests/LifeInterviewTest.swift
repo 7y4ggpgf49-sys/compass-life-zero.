@@ -43,6 +43,15 @@ import Foundation
         prefs.set(125,forKey:"daily.protein")
         try change.write(f,to:prefs,reverse:true,approved:true)
         precondition(prefs.object(forKey:"daily.protein") == nil)
+        precondition(LifeSchema.voiceCommand(" Confirm. ") == "confirm")
+        precondition(LifeSchema.voiceCommand("Do not confirm") != "confirm")
+        precondition(LifeSchema.conversation("My new goal is a 10K") == ["goal":"a 10K"])
+        precondition(LifeSchema.conversation("My protein target is 1000").isEmpty)
+        try s.record(["bill":"Phone","cost":"10"],status:.confirmed,source:"Typed",approved:true)
+        try s.record(["bill":"Internet"],status:.confirmed,source:"Typed",approved:true)
+        precondition(s.answers["cost"] == nil)
+        s.undo()
+        precondition(s.answers["cost"]?.value == "10")
         print("Life Setup validation, privacy, routing, planner and recovery checks passed")
     }
 }

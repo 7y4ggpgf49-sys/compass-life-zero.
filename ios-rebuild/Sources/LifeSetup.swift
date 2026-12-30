@@ -2,7 +2,14 @@ import SwiftUI
 import SwiftData
 
 @MainActor enum LifeStorage {
-    static let url = DeviceEnvelope.file("LifeSetup-v1")
+    static var url:URL {
+        #if DEBUG && targetEnvironment(simulator)
+        if let raw = ProcessInfo.processInfo.environment["LIFE_TEST"],let id = UUID(uuidString:raw) {
+            return DeviceEnvelope.file("Fixture-"+id.uuidString)
+        }
+        #endif
+        return DeviceEnvelope.file("LifeSetup-v1")
+    }
     static func read() throws -> LifeInterview? { try DeviceEnvelope.load(LifeInterview.self,from:url) }
     static func commit(_ proposal:LifeInterview,expected:UUID?) throws -> LifeInterview {
         guard try read()?.revision == expected else { throw LifeIssue.stale }
@@ -54,6 +61,7 @@ struct LifeSetup:View {
                     modes
                     LifeLayoutReview(session:session,change:save)
                     LifeScheduleReview(session:session)
+                    LifeNotificationReview(session:session,change:save)
                     review
                     connections
                 }
@@ -90,6 +98,10 @@ struct LifeSetup:View {
                 Button("Continue unfinished setup") { begin(session) }.compassAction()
             }
             if session.previous != nil { Button("Undo last interview answer") { var s = session; s.undo(); _ = save(s) } }
+            let updates = session.answers.filter{$0.value.answered && session.applicable($0.key)}.sorted{$0.value.date > $1.value.date}.prefix(3)
+            ForEach(Array(updates),id:\.key) { item in
+                if let f = LifeSchema.field(item.key) { Text("Recent · "+f.area+" · "+item.value.date.formatted()).font(.caption) }
+            }
             if !friday.lifeOffer.isEmpty {
                 Text("Friday found a possible update. Review it here before saving.")
                 Button("Review conversation update") {
@@ -135,10 +147,11 @@ struct LifeSetup:View {
                 Text(a.value)
                 Text(a.status.rawValue.capitalized + " · " + a.source + " · " + a.date.formatted()).font(.caption)
                 if session.outdated(f) { Text("Due for review").foregroundStyle(.secondary) }
+                if session.settings[f.id] != nil { Text("Restore or release the change in Live Editor before removing its history.").font(.caption) }
                 if a.status == .confirmed && ["goal","fitness","name","memory"].contains(f.id) {
                     Button(["goal","fitness"].contains(f.id) ? "Create goal…" : "Add to profile memory…") { publishID = f.id }
                 }
-                Button("Remove answer",role:.destructive) { removeID = f.id }
+                Button("Remove answer",role:.destructive) { removeID = f.id }.disabled(session.settings[f.id] != nil)
             } else { Text(f.required ? "Core field" : "Optional").font(.caption) }
         }.padding(.vertical,6)
     }
@@ -171,6 +184,10 @@ struct LifeSetup:View {
                         Text("Replaces · "+existing.value).foregroundStyle(.secondary)
                     }
                     Text(proposal[item.id] ?? "").bold()
+                    if ["bill","occasion"].contains(item.id),session.answers[item.id]?.answered == true,
+                       session.answers[item.id]?.value != proposal[item.id] {
+                        Text("Changing this answer also resets its linked setup details. Existing workspace records stay unchanged.")
+                    }
                 }
                 if proposal["work"] == "No" || proposal["vehicle"] == "No" {
                     Text("Related details will be inactive. They will not be deleted.")
@@ -184,6 +201,18 @@ struct LifeSetup:View {
     }
     @ViewBuilder private func entry(_ f:LifeField) -> some View {
         Text(f.hint).font(.caption)
+        if let known = LifePreferenceChange.read(f,.standard),f.parse(known) != nil {
+            Button("Use current setting · "+known) { answer = known; source = "Workspace" }
+        }
+        if f.id == "name" {
+            Button("Use authorized profile name") {
+                do {
+                    let names = try db.fetch(FetchDescriptor<CompassMemory>()).filter{$0.title == ProfileInterview.name && MemoryPolicy.permitted($0.id)}
+                    guard names.count == 1,let name = names.first else { notice = "No unique authorized name. Check Memory permissions."; return }
+                    answer = name.content; source = "Profile"
+                } catch { notice = error.localizedDescription }
+            }
+        }
         if case let .choices(choices,many) = f.kind {
             ForEach(choices,id:\.self) { choice in
                 let parts = answer.components(separatedBy:", ")
@@ -235,8 +264,13 @@ struct LifeSetup:View {
     }
     private func preview(_ f:LifeField) {
         focused = false
+        ai?.cancel(); ai = nil
         let extracted = LifeSchema.extract(answer)
         if !extracted.isEmpty { proposal = extracted }
+        else if answer.lowercased().hasPrefix("i work ") && answer.lowercased().contains(" from ") {
+            notice = "Check the workdays and hours. Example: I work Monday through Friday from 9 AM to 6 PM and earn $23 an hour."
+            return
+        }
         else if let parsed = f.parse(answer) { proposal = [f.id:parsed] }
         else { notice = "Please clarify. Use "+f.hint; return }
         notice = ""
@@ -253,18 +287,19 @@ struct LifeSetup:View {
             } else {
                 try s.record(status == nil ? proposal : [field.id:""],status:status ?? (estimate ? .estimate : .confirmed),source:source,approved:true)
             }
+            let conversation = source == "Conversation" && !proposal.isEmpty
             if edit || s.next == nil {
                 guard save(s) else { return }
                 interviewing = false; notice = "Saved on this device."
             } else { begin(s) }
-            if source == "Conversation" { friday.lifeOffer = [:] }
+            if conversation { friday.lifeOffer = [:] }
         } catch { notice = error.localizedDescription }
     }
     private func pause() {
         stop()
         guard interviewing else { return }
         var s = session; s.draftID = field?.id ?? ""; s.draft = answer
-        if save(s) { interviewing = false }
+        if save(s) { interviewing = false; proposal = [:]; answer = "" }
     }
     private func stop() {
         ai?.cancel(); ai = nil; audioID = UUID()
@@ -284,7 +319,7 @@ struct LifeSetup:View {
                 let input = try await voice.listenOnce(localOnly:true,allowRecovery:true)
                 guard audioID == ticket,!Task.isCancelled else { return }
                 source = "Voice"
-                switch input.lowercased() {
+                switch LifeSchema.voiceCommand(input) {
                 case "skip":confirm(.skipped);return
                 case "not applicable":confirm(.inapplicable);return
                 case "prefer not to answer":confirm(.declined);return
@@ -298,7 +333,7 @@ struct LifeSetup:View {
                     try Task.checkCancellation()
                     let reply = try await voice.listenOnce(localOnly:true)
                     guard audioID == ticket,!Task.isCancelled else { return }
-                    if reply.lowercased() == "confirm" { confirm() }
+                    if LifeSchema.voiceCommand(reply) == "confirm" { confirm() }
                     else { proposal = [:]; notice = "Not saved. Try again or type a correction." }
                 }
             } catch { if audioID == ticket { notice = error.localizedDescription } }

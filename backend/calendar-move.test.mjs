@@ -37,3 +37,23 @@ test("calendar move checks ownership, duration, conflicts and entity tag before 
  code=200;
  assert.deepEqual(await run(move),{id:event.id,moved:true});
 });
+
+test("delete requires exact confirmation, an unchanged owned future event and provider acknowledgement",async t=>{
+ configureCalendar({ENABLE_CALENDAR:"true",ENABLE_CALENDAR_WRITE:"true",GOOGLE_CALENDAR_ID:"primary",GOOGLE_CLIENT_ID:"test",GOOGLE_CLIENT_SECRET:"test",GOOGLE_REFRESH_TOKEN:"test"});
+ const saved=global.fetch;
+ t.after(()=>{global.fetch=saved;configureCalendar(process.env)});
+ let current=event,writes=0,code=412;
+ global.fetch=async(url,opts)=>{
+  if(url.includes("oauth2."))return Response.json({access_token:"fake"});
+  if(opts.method==="DELETE"){writes++;assert.equal(opts.headers["If-Match"],event.etag);return new Response(null,{status:code})}
+  return Response.json(current);
+ };
+ const run=patch=>extraRoute("/calendar/delete",{id:event.id,start:event.start.dateTime,end:event.end.dateTime,title:"Busy",tag:event.etag,confirm:"DELETE OWN EVENT",...patch});
+ for(const patch of [{confirm:""},{id:"../"},{title:"other"},{tag:"changed"}])await assert.rejects(run(patch));
+ current={...event,attendees:[{}]};await assert.rejects(run({}));
+ assert.equal(writes,0);current=event;
+ await assert.rejects(run({}),{status:409});
+ code=204;
+ assert.deepEqual(await run({}),{id:event.id,deleted:true});
+ assert.equal(writes,2);
+});

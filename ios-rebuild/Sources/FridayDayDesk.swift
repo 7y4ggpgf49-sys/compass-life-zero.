@@ -4,6 +4,8 @@ import EventKit
 
 struct FridayDayDesk: View {
     @Environment(\.modelContext) private var db
+    @EnvironmentObject private var googleAPI:CompassBackend
+    @State private var includeGoogle = false
     @Query(sort:\CompassTask.dueDate) private var tasks:[CompassTask]
     @Query private var plans:[TaskPlan]
     @Query(sort:\CompassGoal.title) private var goals:[CompassGoal]
@@ -69,7 +71,9 @@ struct FridayDayDesk: View {
                 DatePicker("Start",selection:$start)
                 DatePicker("Finish",selection:$end)
                 Stepper("\(gap) min between tasks",value:$gap,in:0...30,step:5)
-                Button("Reserve busy times from Apple Calendar") {
+                Toggle("Include Google busy times",isOn:$includeGoogle)
+                    .onChange(of:includeGoogle) { _,_ in busy = []; loaded = false }
+                Button(includeGoogle ? "Reserve Apple and Google busy times" : "Reserve busy times from Apple Calendar") {
                     Task { await loadBusy() }
                 }.disabled(start >= end || end.timeIntervalSince(start) > 86400)
                 Text("\(busy.count) calendar blocks loaded. Estimates use coaching corrections, Work logs or title keywords. Due times stay unchanged.").font(.caption).fridayLens()
@@ -95,6 +99,7 @@ struct FridayDayDesk: View {
                     Text("Use parent’s project").tag(nil as UUID?)
                     ForEach(goals.filter { !$0.isComplete }) { item in Text(item.title).tag(Optional(item.id)) }
                 }
+                LifeFill(field:"priority",target:$title)
                 TextField("Task title",text:$title).guideField("Task title",empty:title.isEmpty)
                 DatePicker("Deadline",selection:$due)
                 Text("A parent cannot be completed until its subtasks are finished.").font(.caption)
@@ -162,8 +167,17 @@ struct FridayDayDesk: View {
             guard !Task.isCancelled else { return }
             let buffer = Double(PlanningOptions.load().buffer)*60
             let query = store.predicateForEvents(withStart:start.addingTimeInterval(-buffer),end:end.addingTimeInterval(buffer),calendars:nil)
-            busy = store.events(matching:query).filter { $0.availability != .free && $0.endDate > $0.startDate }
+            let originalStart = start, originalEnd = end, google = includeGoogle
+            loaded = false
+            busy = []
+            var spans = store.events(matching:query).filter { $0.availability != .free && $0.endDate > $0.startDate }
                 .map { DateInterval(start:$0.startDate,end:$0.endDate) }
+            if google {
+                let range = DateInterval(start:start.addingTimeInterval(-buffer),end:end.addingTimeInterval(buffer))
+                spans += try await GoogleAgenda.occupied(googleAPI,in:range)
+            }
+            guard originalStart == start,originalEnd == end,google == includeGoogle,!Task.isCancelled else { return }
+            busy = spans
             loaded = true
             status = "Busy times loaded for this plan."
         } catch { status = error.localizedDescription }

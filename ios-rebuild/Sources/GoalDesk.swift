@@ -31,6 +31,7 @@ struct GoalDesk: View {
                 let count = goals.filter(\.isComplete).count
                 Text("\(count) of \(goals.count) complete").font(.title.bold()).foregroundStyle(Atlas.metal).fridayLens()
                 ProgressView(value: Double(count), total: Double(max(1,goals.count)))
+                LifeFill(field:"goal",target:$name)
                 TextField("New goal", text: $name).guideField("New goal",empty:name.isEmpty)
                 Button("Create goal") {
                     db.insert(CompassGoal(title: name.trimmingCharacters(in: .whitespacesAndNewlines)))

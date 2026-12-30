@@ -15,6 +15,11 @@ import Foundation
         }
         for code in [401,403,429,500,503,-1001] { precondition(!verified(AccessProbe.error(code))) }
         precondition(!verified(AccessProbe.authorization(false)) && verified(AccessProbe.authorization(true)))
+        precondition(AccessProbe.explain(502,provider:401).description.contains("authorization"))
+        precondition(AccessProbe.explain(404,provider:nil).description.contains("deployment"))
+        precondition(AccessProbe.explain(-1001,provider:nil).description.contains("timed out"))
+        precondition(AccessProbe.gmail.guidance("sensitive input").isEmpty)
+        precondition(AccessProbe.bank.guidance("liveOff").contains("disabled"))
         print("Account verification state and failure handling passed")
     }
 }

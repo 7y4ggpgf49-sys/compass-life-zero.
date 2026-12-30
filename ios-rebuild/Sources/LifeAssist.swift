@@ -71,7 +71,8 @@ struct LifeAssist: View {
     }
     @ViewBuilder private var relationships:some View {
         if entry.kind == .person {
-            TextField("Occasion",text:$occasion).guideField("Occasion",empty:occasion.isEmpty)
+            LifeFill(field:"occasion",target:$occasion)
+                TextField("Occasion",text:$occasion).guideField("Occasion",empty:occasion.isEmpty)
             Button("Match gifts to interests and spending limit") { result = LifeWorkflows.gifts(entry,occasion:occasion) }
         }
         Picker("Message style",selection:$tone) {

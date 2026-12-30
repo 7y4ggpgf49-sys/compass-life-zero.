@@ -49,12 +49,12 @@
    "Weekday",
    "Reserve every week",
    "Use default length for all tasks",
+   "Include Google busy times",
    "Find openings in Calendar",
    "Add event",
    "Cancel",
    "Start",
-   "Conflict • adjust time",
-   "Review • "
+   "Conflict • adjust time"
   ],
   "fields": [
    "Day",
@@ -1149,7 +1149,7 @@
    "Day plan",
    "Start",
    "Finish",
-   "Reserve busy times from Apple Calendar",
+   "Include Google busy times",
    "Save plan in Daily log",
    "New milestone or subtask",
    "Parent",
@@ -1858,6 +1858,7 @@
   "title": "Life Layout Review",
   "route": null,
   "controls": [
+   "Keep current value and release undo",
    "Restore ",
    "Apply to "
   ],
@@ -1868,14 +1869,17 @@
   "route": null,
   "controls": [
    "Ask Friday to Fill This",
-   "Required title",
    "Proposed answer",
+   "Amount in USD",
+   "Frequency",
    "Also set ",
    "Fill draft",
    "Cancel"
   ],
   "fields": [
-   "Proposed answer"
+   "Proposed answer",
+   "Amount in USD",
+   "Frequency"
   ]
  },
  "LifeScheduleReview": {
@@ -1884,6 +1888,16 @@
   "controls": [
    "Add to Adaptive Planner",
    "Cancel"
+  ],
+  "fields": []
+ },
+ "LifeNotificationReview": {
+  "title": "Life Notification Review",
+  "route": null,
+  "controls": [
+   "Restore alert ",
+   "Keep alert ",
+   "Apply alert "
   ],
   "fields": []
  },

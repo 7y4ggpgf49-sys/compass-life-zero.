@@ -120,6 +120,27 @@ async function moveCalendar(b) {
  return {id:moved.id,moved:true};
 }
 
+async function deleteOwned(b) {
+ if(!calendarWritable)throw error("Calendar write access is disabled",503);
+ if(b?.confirm!=="DELETE OWN EVENT" || typeof b.id!=="string" || !/^[a-zA-Z0-9_-]{1,500}$/.test(b.id) ||
+    !iso(b.start) || !iso(b.end) || typeof b.tag!=="string")throw error("Review the event before deleting.");
+ const account=epoch,token=await googleToken();
+ checkEpoch(account);
+ const target=base()+"/"+encodeURIComponent(b.id);
+ const headers={Authorization:"Bearer "+token};
+ const current=await (await request(target,{headers})).json();
+ checkEpoch(account);
+ const original=calendarRecord(current);
+ if(!original || original.id!==b.id || moveTag(current)!==b.tag ||
+    Date.parse(original.start)<=Date.now() || original.start!==b.start || original.end!==b.end ||
+    original.title!==b.title)throw error("Event changed or is ineligible. Refresh and review again.",409);
+ const response=await fetch(target+"?sendUpdates=none",{method:"DELETE",headers:{...headers,"If-Match":current.etag},redirect:"error",signal:AbortSignal.timeout(20000)});
+ checkEpoch(account);
+ if(response.status!==204)throw error("Deletion unconfirmed. Refresh Google Calendar before retrying.",response.status===412?409:502);
+ cache={events:cache.events.filter(event=>event.id!==b.id),last:null};
+ return {id:b.id,deleted:true};
+}
+
 export async function extraRoute(path,b){
  switch(path){
  case "/calendar/records":if(!calendarEnabled)throw error("Calendar disabled",503);return viewCalendar(cache,b);
@@ -127,6 +148,7 @@ export async function extraRoute(path,b){
  case "/calendar/refresh":return viewCalendar(await refreshCalendar(),b);
  case "/calendar/publish":return publishCalendar(b);
  case "/calendar/move":return moveCalendar(b);
+ case "/calendar/delete":return deleteOwned(b);
  default:throw error("Not found",404)}
 }
 configureCalendar(E);

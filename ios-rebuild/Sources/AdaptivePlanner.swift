@@ -63,6 +63,8 @@ private struct SuggestedBlock: Identifiable {
 
 struct AdaptivePlanner: View {
     @StateObject private var service = CompassCalendar()
+    @EnvironmentObject private var googleAPI:CompassBackend
+    @State private var includeGoogle = false
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Query private var plans: [TaskPlan]
     @State private var day = Date()
@@ -152,6 +154,8 @@ struct AdaptivePlanner: View {
                 Text("Open tasks due by this date with completed prerequisites are ranked by priority, then due date. Busy events, weekly reservations and travel gaps are excluded.")
             }
             Section {
+                Toggle("Include Google busy times",isOn:$includeGoogle).onChange(of:includeGoogle) { _,_ in reset() }
+                Text("When enabled, reloads your linked Google calendar before suggesting and saving. No event details are sent to AI.").font(.caption)
                 Button("Find openings in Calendar") { start() }
                     .disabled(options.start >= options.end || eligible.isEmpty)
                 if working { ProgressView() }
@@ -272,6 +276,10 @@ struct AdaptivePlanner: View {
             .map { ($0.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
         var busy = events.filter { $0.availability != .free }.map { DateInterval(start: $0.startDate, end: $0.endDate) }
 
+        if includeGoogle {
+            busy += try await GoogleAgenda.occupied(googleAPI,in:query)
+            try Task.checkCancellation()
+        }
         occupied = busy + options.unavailable(day)
         // Iterate real instants so skipped and repeated local hours follow the selected day.
         func minute(_ date: Date) -> Int { cal.component(.hour, from: date) * 60 + cal.component(.minute, from: date) }

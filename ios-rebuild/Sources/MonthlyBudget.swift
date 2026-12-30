@@ -60,6 +60,7 @@ struct MonthlyBudget: View {
             NavigationLink("Manage spending alerts") { NativeAlerts() }
             Section("Monthly spending limit • this device") {
                 LabeledContent("Each month", value: limit > 0 ? usd(limit) : "No limit")
+                LifeFill(field:"limit",target:$input)
                 TextField("New limit in USD", text: $input).guideField("New limit in USD",empty:input.isEmpty).keyboardType(.decimalPad)
                 Button("Save limit") {
                     guard let cents = BudgetMonth.limitCents(input) else {
