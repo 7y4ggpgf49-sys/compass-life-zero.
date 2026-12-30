@@ -45,6 +45,7 @@ struct CalendarMove:View {
     @State private var end:Date
     @State private var status = ""
     @State private var saving = false
+    @State private var submitted = false
     @State private var approval = false
     @Environment(\.dismiss) private var dismiss
 
@@ -68,7 +69,7 @@ struct CalendarMove:View {
                     Text("Applies to this occurrence only. The calendar provider may notify participants.").font(.caption)
                 }
                 if !status.isEmpty { Text(status) }
-                Button("Check conflicts") { check(false) }.disabled(end <= start || end.timeIntervalSince(start) > 365*86400)
+                Button("Check conflicts") { check(false) }.disabled(submitted || end <= start || end.timeIntervalSince(start) > 365*86400)
             }
             .disabled(saving)
             .navigationTitle("Move event")
@@ -80,7 +81,7 @@ struct CalendarMove:View {
     }
 
     private func check(_ approved:Bool) {
-        guard !saving, end > start else { return }
+        guard !saving, !submitted, end > start else { return }
         saving = true
         Task { @MainActor in
             defer { saving = false }
@@ -100,6 +101,18 @@ struct CalendarMove:View {
                 event.endDate = end
                 do { try service.store.save(event,span:.thisEvent,commit:true) }
                 catch { event.rollback(); throw error }
+                submitted = true
+                let observer = EKEventStore()
+                let probe = observer.predicateForEvents(withStart:start,end:end,calendars:nil)
+                let matches = observer.events(matching:probe).filter { saved in
+                    saved.calendar?.calendarIdentifier == event.calendar?.calendarIdentifier &&
+                    saved.calendarItemIdentifier == event.calendarItemIdentifier &&
+                    saved.startDate == start && saved.endDate == end && saved.status != .canceled
+                }
+                guard matches.count == 1 else {
+                    status = "Move submitted. Close and refresh the calendar to verify the occurrence before editing again."
+                    return
+                }
                 dismiss()
             } catch { status = error.localizedDescription }
         }

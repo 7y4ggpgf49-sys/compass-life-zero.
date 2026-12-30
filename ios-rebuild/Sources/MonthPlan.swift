@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import EventKit
+import Combine
 
 struct MonthPlan: View {
     @StateObject private var source = CompassCalendar()
@@ -16,7 +17,8 @@ struct MonthPlan: View {
     @State private var adding = false
     @State private var week = false
     @AppStorage("saved.MonthPlan.showCompleted") private var showCompleted = false
-    @State private var connected = false
+    @State private var connected = UserDefaults.standard.bool(forKey:"monthPlan.appleCalendar") &&
+        EKEventStore.authorizationStatus(for:.event) == .fullAccess
     @State private var loading = false
     @State private var refresh = UUID()
     @State private var message = ""
@@ -73,6 +75,15 @@ struct MonthPlan: View {
         }.pageIdentity("MonthPlan").navigationTitle("Plan ahead")
             .searchable(text:$search,prompt:"Find a title in this period")
             .task(id:key) { await load() }
+            .onChange(of:connected) { _,enabled in
+                UserDefaults.standard.set(enabled,forKey:"monthPlan.appleCalendar")
+            }
+            .onReceive(NotificationCenter.default.publisher(for:.EKEventStoreChanged,object:source.store)
+                .debounce(for:.milliseconds(600),scheduler:RunLoop.main)) { _ in
+                guard connected, phase == .active, editing == nil, move == nil, !loading,
+                      Stability.Service.synchronization.enabled else { return }
+                refresh = UUID()
+            }
             .orbitSheet(item:$editing,onDismiss:{ refresh = UUID() }) { selection in
                 CalendarEditor(selection:selection,store:source.store) { editing = nil }
             }
