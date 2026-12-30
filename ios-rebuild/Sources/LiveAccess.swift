@@ -13,10 +13,9 @@ struct LiveAccess:View {
     @State private var backup = false
     @State private var generation = false
     @State private var repair:AccessProbe?
-    @State private var last = UserDefaults.standard.dictionary(forKey:"probe.success") as? [String:Date] ?? [:]
+    @ObservedObject private var engine = ConnectionEngine.shared
     private struct Finance:Decodable { let mode:String; let bank,credit:Bool; let links:Int }
     private struct Authorization:Decodable { let authorized:Bool }
-    private struct Catalog:Decodable { let models:[String] }
     private struct Accounts:Decodable {
         struct Row:Decodable { let name:String; let type:String }
         let accounts:[Row]
@@ -33,10 +32,12 @@ struct LiveAccess:View {
     }
     private func summaryLine(_ item:AccessProbe) -> String {
         let outcome = results[item]?.description ?? "Unchecked"
-        let prior = last[item.code]?.formatted() ?? "None recorded"
+        let prior = ConnectionAdapter.allCases.first(where:{ $0.probe == item }).flatMap { engine.ledger.successes[$0.id] }?.formatted() ?? "None recorded"
         return [item.rawValue,outcome,details[item] ?? "","Last verified check · " + prior].filter{!$0.isEmpty}.joined(separator:" · ")
     }
-    private func start(_ item:AccessProbe?) {
+    @MainActor private func start(_ item:AccessProbe?) {
+        ConnectionEngine.shared.load(backend)
+        ConnectionEngine.shared.stop()
         only = item; results = [:]; details = [:]; completed = nil; run = UUID()
     }
     @ViewBuilder private func row(_ probe:AccessProbe) -> some View {
@@ -110,12 +111,16 @@ struct LiveAccess:View {
         }.background { CompassSky() }.pageIdentity("LiveAccess").navigationTitle("Live checks")
         .navigationDestination(item:$repair) { item in help(item) }
         .task(id:run) { if let run { await check(run) } }
-        .onChange(of:backend.baseURL) { _,_ in reset(); last = [:] }
+        .onAppear { engine.load(backend) }
+        .onChange(of:backend.baseURL) { _,_ in reset(); engine.load(backend) }
         .onChange(of:phase) { _,p in if p != .active { reset() } }
         .onDisappear { reset() }
     }
     @MainActor private func check(_ id:UUID) async {
-        defer { if run == id { checking = nil; completed = Date(); run = nil } }
+        defer {
+            if run == id { checking = nil; completed = Date(); run = nil }
+            ConnectionEngine.shared.consider()
+        }
         var server:CompassBackendStatus?
         for probe in AccessProbe.allCases {
             if let only,probe != .server && probe != only { continue }
@@ -124,7 +129,9 @@ struct LiveAccess:View {
             let start = Date()
             var codes = [String]()
             var provider:Int?
+            var status:Int?
             let observe:(Int,Int?) -> Void = { code,upstream in
+                status = code
                 provider = upstream
                 codes.append("HTTP "+String(code)+(upstream.map{" · provider HTTP "+String($0)} ?? ""))
             }
@@ -139,17 +146,14 @@ struct LiveAccess:View {
                     outcome = try await inspect(probe,server,observe:observe)
                 } else { outcome = .unverified("Blocked until private server authentication succeeds") }
             } catch is DecodingError { outcome = .failure("Incompatible response. Check backend version.") }
-            catch { outcome = AccessProbe.explain((error as NSError).code,provider:provider) }
+            catch { status = status ?? (error as NSError).code; outcome = AccessProbe.explain((error as NSError).code,provider:provider) }
             guard run == id,!Task.isCancelled else { return }
             results[probe] = outcome
             let isAI = probe == .ai || probe == .generation
             let hint = isAI && server?.chatProvider != "Groq" && server?.chat == true ? "" : probe.guidance(server?.connectionHints?[isAI ? "groq" : probe.code])
             let latency = codes.isEmpty && provider == nil && !outcome.failed ? "" : String(Int(Date().timeIntervalSince(start)*1000))+" ms"
             details[probe] = (codes+[latency,hint]).filter{!$0.isEmpty}.joined(separator:" · ")
-            if case .verified = outcome {
-                last[probe.code] = Date()
-                UserDefaults.standard.set(last,forKey:"probe.success")
-            }
+            ConnectionEngine.shared.record(probe,result:outcome,detail:details[probe] ?? "",status:status,api:backend)
         }
     }
     @MainActor private func inspect(_ probe:AccessProbe,_ status:CompassBackendStatus,observe:@escaping (Int,Int?) -> Void) async throws -> AccessProbe.Outcome {
@@ -158,12 +162,7 @@ struct LiveAccess:View {
         case .ai:
             guard status.chat == true else { return .unverified("Primary AI disabled") }
             guard status.chatProvider == "Groq" else { return .unverified("Catalog unsupported for this provider. Test AI response separately.") }
-            let catalog:Catalog = try await backend.post("/chat/models",observe:observe)
-            guard !catalog.models.isEmpty,catalog.models.allSatisfy({!$0.isEmpty}) else { return .failure("No compatible model advertised") }
-            if !backend.selectedModel.isEmpty && !catalog.models.contains(backend.selectedModel) {
-                return .failure("Selected model unavailable. Refresh models or choose Automatic.")
-            }
-            return .verified("Catalog returned "+String(catalog.models.count)+" compatible models")
+            return try await ConnectionEngine.catalog(backend,observe:observe)
         case .generation,.backup:
             let secondary = probe == .backup
             guard secondary ? status.freeBackup == true : status.chat == true else { return .unverified("Provider disabled") }

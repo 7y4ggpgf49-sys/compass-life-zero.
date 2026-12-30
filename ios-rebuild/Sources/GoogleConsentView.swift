@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 
 struct GoogleConsentView: View {
@@ -20,6 +21,10 @@ struct GoogleConsentView: View {
     private struct Review: Decodable { let stage: String; let email: String?; let write: Bool }
     private struct Receipt: Decodable { let linked, closed: Bool? }
     private var key: String { "compass.pending.google." + service + "." + api.baseURL }
+    private var requestURL:URL {
+        let digest = SHA256.hash(data:Data(key.utf8)).map { String(format:"%02x",$0) }.joined()
+        return DeviceEnvelope.file("google-request-"+digest)
+    }
     private var title: String { service == "gmail" ? "Gmail" : "Google Calendar" }
     var body: some View {
         ScrollView {
@@ -63,17 +68,30 @@ struct GoogleConsentView: View {
         }.padding()
         }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
         .pageIdentity("GoogleConsentView").navigationTitle(title).disabled(busy)
-        .task(id:key) { pending = UserDefaults.standard.string(forKey:key) ?? ""; perform("connection") }
+        .task(id:key) {
+            connection = nil
+            review = nil
+            pending = ""
+            do {
+                if let saved = try DeviceEnvelope.load(String.self,from:requestURL) {
+                    pending = saved
+                } else if let old = UserDefaults.standard.string(forKey:key), !old.isEmpty {
+                    try remember(old)
+                }
+                perform("connection")
+            } catch { message = "Cannot read pending authorization. Unlock your phone and reopen Google consent." }
+        }
         .onChange(of:phase) { _,value in if value == .active && !pending.isEmpty { perform("review") } }
         .confirmationDialog("Remove the stored link? Revoke Google permissions separately in your Google account.",isPresented:$removing,titleVisibility:.visible) {
             Button("Remove link",role:.destructive) { perform("disconnect") }
         }
     }
-    private func remember(_ request:String) {
+    private func remember(_ request:String) throws {
+        if request.isEmpty { try DeviceEnvelope.remove(requestURL) }
+        else { try DeviceEnvelope.save(request,to:requestURL) }
+        UserDefaults.standard.removeObject(forKey:key)
         pending = request
         review = nil
-        if request.isEmpty { UserDefaults.standard.removeObject(forKey:key) }
-        else { UserDefaults.standard.set(request,forKey:key) }
     }
     private func perform(_ operation:String) {
         guard !busy else { return }
@@ -92,7 +110,7 @@ struct GoogleConsentView: View {
                     guard result.url.scheme == "https", result.url.host == "accounts.google.com",
                           result.url.path == "/o/oauth2/v2/auth", result.url.user == nil, result.url.password == nil,
                           result.url.port == nil else { throw URLError(.badURL) }
-                    remember(result.request)
+                    try remember(result.request)
                     openURL(result.url)
                     return
                 case "review":
@@ -105,13 +123,20 @@ struct GoogleConsentView: View {
                     if operation == "disconnect" { body["email"] = connection?.email; body["confirm"] = "REMOVE GOOGLE LINK" }
                     let receipt: Receipt = try await api.post(path,body:body)
                     guard receipt.linked == true || receipt.closed == true else { throw URLError(.badServerResponse) }
-                    remember(""); connection = nil; write = false
+                    if operation != "cancel" {
+                        let engine = ConnectionEngine.shared
+                        engine.load(api)
+                        let probe:AccessProbe = service == "gmail" ? .gmail : .calendar
+                        let result = operation == "disconnect" ? "Grant removed. Reconnect to check access." : "Link changed. Retest Google read access."
+                        engine.record(probe,result:.unverified(result),detail:"",status:nil,api:api)
+                    }
+                    try remember(""); connection = nil; write = false
                 default: break
                 }
                 connection = try await api.post("/google/connection",body:["service":service])
-                if connection?.email != nil { remember("") }
+                if connection?.email != nil { try remember("") }
             } catch {
-                if (error as NSError).code == 410 { remember("") }
+                if (error as NSError).code == 410 { try? remember("") }
                 message = error.localizedDescription
             }
         }
