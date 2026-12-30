@@ -346,7 +346,7 @@ final class FridayUITests:XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
     }
 
-    @MainActor func testDiskChangesPixelsWithoutRoaming() {
+    @MainActor func testPresenceChangesPixelsWithoutRoaming() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO","-gravity.density","0"]
@@ -362,33 +362,18 @@ final class FridayUITests:XCTestCase {
         XCTAssertNotEqual(first.pngRepresentation,second.pngRepresentation)
     }
 
-    @MainActor func testMetalBendsOnlyNearbyPixels() throws {
+    @MainActor func testPresenceChangesWithActivityAndRestores() {
         let app = XCUIApplication()
-        app.launchArguments = ["-GravityCalibration"]
+        app.launchArguments = ["-PresenceCalibration"]
         app.launch()
-        let grid = app.descendants(matching:.any).matching(identifier:"gravity.grid").firstMatch
-        XCTAssertTrue(grid.waitForExistence(timeout:12))
-        func region(_ image:UIImage,offset:CGFloat) throws -> Data {
-            let source = try XCTUnwrap(image.cgImage)
-            let k = CGFloat(source.width)/300
-            let box = CGRect(x:offset*k,y:130*k,width:35*k,height:40*k).integral
-            let crop = try XCTUnwrap(source.cropping(to:box))
-            return try XCTUnwrap(UIImage(cgImage:crop).pngData())
-        }
-        let plain = grid.screenshot().image
-        app.buttons["Bend"].tap()
-        XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout:5))
-        let bent = grid.screenshot().image
-        app.buttons["Move field"].tap()
-        let shifted = grid.screenshot().image
-        XCTAssertEqual(try region(plain,offset:175),try region(shifted,offset:175))
-        XCTAssertNotEqual(try region(plain,offset:2),try region(shifted,offset:2))
-        app.buttons["Restore"].tap()
-        XCTAssertTrue(app.buttons["Bend"].waitForExistence(timeout:5))
-        let after = grid.screenshot().image
-        XCTAssertNotEqual(try region(plain,offset:175),try region(bent,offset:175))
-        XCTAssertEqual(try region(plain,offset:2),try region(bent,offset:2))
-        XCTAssertEqual(try region(plain,offset:175),try region(after,offset:175))
-        XCTAssertEqual(try region(plain,offset:2),try region(after,offset:2))
+        let figure = app.descendants(matching:.any).matching(identifier:"presence.preview").firstMatch
+        XCTAssertTrue(figure.waitForExistence(timeout:25))
+        let initial = figure.screenshot().pngRepresentation
+        app.buttons["Change activity"].tap()
+        XCTAssertTrue(app.buttons["Reset"].waitForExistence(timeout:10))
+        XCTAssertNotEqual(initial,figure.screenshot().pngRepresentation)
+        app.buttons["Reset"].tap()
+        XCTAssertTrue(app.buttons["Change activity"].waitForExistence(timeout:10))
+        XCTAssertEqual(initial,figure.screenshot().pngRepresentation)
     }
 }

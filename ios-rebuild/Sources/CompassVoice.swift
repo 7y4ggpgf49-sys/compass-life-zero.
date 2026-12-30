@@ -13,6 +13,7 @@ final class CompassVoice: NSObject, ObservableObject {
     @Published private(set) var listening = false
     @Published private(set) var speaking = false
     @Published private(set) var partial = ""
+    private(set) var brightness = 0.0
     @Published private(set) var levels = Array(repeating: Float.zero, count: 24)
     struct VoiceChoice: Identifiable {
         let id: String
@@ -145,6 +146,7 @@ final class CompassVoice: NSObject, ObservableObject {
         playback = nil
         rendering?.stopSpeaking(at:.immediate)
         rendering = nil
+        brightness = 0
         speaking = false
         levels = Array(repeating:0,count:24)
         let error: Error = reason.map { failure($0) as Error } ?? CancellationError()
@@ -218,8 +220,12 @@ final class CompassVoice: NSObject, ObservableObject {
         playback = player
         if wasInterruptedByUser { return true }
         guard player.play() else { return false }
+        defer {
+            if generation == id { brightness = 0; levels = Array(repeating:0,count:24) }
+        }
         while player.isPlaying {
             player.updateMeters()
+            brightness = stream.brightness(at:player.currentTime)
             levels = Array(levels.dropFirst()) + [FridayWaveform.strength(decibels:player.averagePower(forChannel:0))]
             try await Task.sleep(for:.milliseconds(40))
             guard generation == id else { throw CancellationError() }
@@ -242,6 +248,8 @@ final class CompassVoice: NSObject, ObservableObject {
                 try tap.start(recognizer:recognizer,output:text) { [weak self] in
                     guard let self,self.generation == id,self.speaking else { return }
                     self.wasInterruptedByUser = true
+                    self.brightness = 0
+                    self.levels = Array(repeating:0,count:24)
                     self.playback?.stop()
                     self.synthesizer.stopSpeaking(at:.immediate)
                 }

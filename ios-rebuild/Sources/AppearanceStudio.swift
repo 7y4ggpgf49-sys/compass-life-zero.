@@ -56,6 +56,7 @@ struct AppearanceStudio:View {
                     }
                     Button("Review and apply") { confirming = true }.disabled(!dirty || loading).compassAction()
                 }
+                NavigationLink("Friday • Living Intelligence") { FridayPreferences() }
                 Section("Looks") { presets }
                 Section("Appearance") {
                     ThemeControls(theme:theme)
@@ -111,7 +112,7 @@ struct AppearanceStudio:View {
         let picture = t.photo.flatMap{ photos[$0] }.flatMap{ UIImage(data:$0) }
         return VStack(alignment:.leading,spacing:t.spacing) {
             Label("Live preview",systemImage:"square.3.layers.3d").font(.headline)
-            Text("Friday · "+draft.face.rawValue).foregroundStyle(Color(studio:t.accent))
+            Text("Friday · "+draft.face.displayName).foregroundStyle(Color(studio:t.accent))
             Text(draft.board.title+" · "+draft.board.cards.map(\.rawValue).joined(separator:" → ")).font(.caption)
         }.frame(maxWidth:.infinity,alignment:.leading).padding().compassCard(20,refract:true)
             .padding().background { StudioBackdrop(theme:t,preview:picture) }
@@ -163,7 +164,7 @@ struct AppearanceStudio:View {
         }
     }
     @ViewBuilder private var fridayEditor:some View {
-        Picker("Assistant",selection:$draft.face) { ForEach(StudioFace.allCases,id:\.self) { Text($0.rawValue) } }
+        Picker("Assistant",selection:$draft.face) { ForEach(StudioFace.allCases,id:\.self) { Text($0.displayName) } }
         RouteSelection(routes:$draft.tools,limit:8,label:"Assistant tools")
         TextField("Friday layout request",text:$idea,axis:.vertical)
         Text("Try “use Aurora”, “switch to Voice”, “hide Workload”, “move Goal first” or “open Work dashboard”.").font(.caption)

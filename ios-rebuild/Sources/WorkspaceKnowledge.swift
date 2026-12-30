@@ -24,7 +24,7 @@ struct WorkspaceKnowledge: Decodable {
         let question = input.lowercased().trimmingCharacters(in:.whitespacesAndNewlines.union(.punctuationCharacters))
         let form = ["help with this form","what is missing","what do i fill in","help me fill this out","what fields do i need"]
         guard form.contains(question) || ["where am i","what page is this","help here","help with this page","explain this page","what can i do here","what should i do here","show controls","what can you do here","next step here","guide me"].contains(question) else { return nil }
-        guard let page else { return "Enable page context in Living Singularity settings for workspace guidance. I don’t read your form values." }
+        guard let page else { return "Enable page context in Living Intelligence settings for workspace guidance. I don’t read your form values." }
         guard let item = guide(page) else { return FridayRegistry.hint(for:page) }
         if form.contains(question) && !item.fields.isEmpty {
             return "Check " + item.fields.joined(separator:", ") + ". I can see the field labels, not what you typed."

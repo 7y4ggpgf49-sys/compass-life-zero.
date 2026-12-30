@@ -11,6 +11,8 @@ import Foundation
         precondition(FridayWaveform.strength(decibels:-110) < 0.001)
         precondition(FridayWaveform.strength(decibels:-18) > FridayWaveform.strength(decibels:-30))
         precondition(FridayWaveform.strength(decibels:0) == 1)
+        precondition(stream.brightness(at:0) > 0)
+        precondition(stream.brightness(at:1) == 0 && stream.brightness(at:.nan) == 0)
         stream.reject()
         precondition(stream.data() == nil)
         print("Speech PCM and audio response checks passed")

@@ -167,7 +167,7 @@ struct StudioLayout:Codable,Equatable {
     mutating func propose(_ words:String) throws {
         let title = words.lowercased().trimmingCharacters(in:.whitespacesAndNewlines)
         if let preset = StudioTheme.names.first(where:{"use "+$0.lowercased() == title}) { global = .preset(preset);return }
-        if let mode = StudioFace.allCases.first(where:{"switch to "+$0.rawValue.lowercased() == title}) { face = mode;return }
+        if let mode = StudioFace.allCases.first(where:{"switch to "+$0.rawValue.lowercased() == title || "switch to "+$0.displayName.lowercased() == title}) { face = mode;return }
         if let i = boards.firstIndex(where:{"open "+$0.title.lowercased()+" dashboard" == title}) { selected = i;return }
         for part in StudioCard.allCases {
             let label = part.rawValue.lowercased()
@@ -221,3 +221,5 @@ struct StudioHistory:Codable {
         } catch { return false }
     }
 }
+
+extension StudioFace { var displayName:String { self == .singularity ? "Living Intelligence" : rawValue } }

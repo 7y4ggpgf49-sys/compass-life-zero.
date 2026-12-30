@@ -29,7 +29,8 @@ struct FridayLivingLayer:View {
         return info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical
     }
     @State private var lowPower = FridayLivingLayer.conserve
-    private var moving:Bool { motion && !reduced && owner.phase == .active }
+    @AppStorage("presence.still") private var still = false
+    private var moving:Bool { motion && !still && !reduced && owner.phase == .active }
     private var display:some View {
         ZStack {
             if owner.modalHosts.isEmpty && visible && owner.awake && owner.hiddenUntil == nil && !owner.preview {
@@ -57,7 +58,7 @@ struct FridayLivingLayer:View {
         .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in
             guard let saved = notice.object as? ModelContext, saved.container === db.container else { return }
             nextReview = Date().addingTimeInterval(3)
-            if !owner.busy && !owner.expanded && !owner.approach { owner.react(.celebrating,seconds:1.6) }
+
         }
     }
 
@@ -208,6 +209,8 @@ struct LivingOrb:View {
     let diameter:CGFloat
     let moving:Bool
     let lowPower:Bool
+    var velocity = CGPoint.zero
+    var stage = false
     @AppStorage("gravity.audio") private var audio = true
     @AppStorage("gravity.voiceGain") private var voiceGain = 1.0
     @EnvironmentObject private var voice:CompassVoice
@@ -215,7 +218,9 @@ struct LivingOrb:View {
     var body:some View {
         let mood = SingularityPolicy.mood(listening:voice.listening,speaking:voice.speaking,busy:owner.busy,working:owner.action,sleeping:sleeping,event:owner.event,research:owner.consultingResearcher,approval:owner.reviewMessage != nil)
         let level = audio && (voice.listening || voice.speaking) ? min(1,Double(voice.levels.last ?? 0)*voiceGain) : 0
-        SingularityRenderer(diameter:diameter,state:mood,amplitude:level,moving:moving,lowPower:lowPower,absorbing:owner.absorbing || owner.sweeping)
+        FridayPortrait(diameter:diameter,state:mood,amplitude:level,frequency:voice.brightness,
+                       moving:moving,lowPower:lowPower,dispersing:owner.absorbing || owner.sweeping,
+                       velocity:velocity,stage:stage)
             .frame(width:diameter,height:diameter)
             .accessibilityElement(children:.ignore)
             .accessibilityLabel("Friday").accessibilityValue(mood.rawValue)
@@ -252,11 +257,7 @@ struct SingularityField:View {
     @AppStorage("singularity.sleep") private var sleeping = false
     @AppStorage("singularity.focus") private var focus = false
     @AppStorage("singularity.mute") private var muted = false
-    @AppStorage("gravity.distort") private var distort = true
-    @AppStorage("gravity.strength") private var strength = 0.8
-    @AppStorage("gravity.radius") private var reach = 110.0
     @AppStorage("gravity.travel") private var travel = 1.0
-    @AppStorage("gravity.density") private var density = 0.7
     @State private var flight:FridayFlight?
     @State private var destination:CGPoint?
     @State private var lastTick = 0.0
@@ -310,8 +311,7 @@ struct SingularityField:View {
                 nextExplore = 0
             }
             .onChange(of:enabled) { _,v in
-                if !v { owner.gravity.frames.send(nil) }
-                else { refreshLens() }
+                if v { refreshLens() }
             }
             .onChange(of:owner.sweeping) { _,_ in refreshLens() }
             .onChange(of:owner.absorbing) { _,_ in refreshLens() }
@@ -319,10 +319,6 @@ struct SingularityField:View {
                 if empty { nextExplore = 0; nextReview = 0; lastTick = uptime }
                 else { destination = nil; flight?.park(in:bounds) }
             }
-            .onChange(of:distort) { _,_ in refreshLens() }
-            .onChange(of:strength) { _,_ in refreshLens() }
-            .onChange(of:radius) { _,_ in refreshLens() }
-            .onDisappear { owner.gravity.frames.send(nil) }
             .background { motionClock(bounds) }
     }
 
@@ -382,8 +378,8 @@ struct SingularityField:View {
         // Only the circular body contributes layout. The field and message
         // draw relative to it without a transparent window-sized sibling.
         ZStack {
-            LivingOrb(owner:owner,diameter:diameter,moving:moving && !voiceOver && !sleeping,lowPower:lowPower)
-                .rotationEffect(.degrees(vortex ? -540 : 0))
+            LivingOrb(owner:owner,diameter:diameter,moving:moving && !voiceOver && !sleeping,lowPower:lowPower,velocity:flight?.velocity ?? .zero)
+                .opacity(vortex ? 0 : 1)
                 .scaleEffect(vortex ? 0.04 : 1)
                 .allowsHitTesting(false).accessibilityHidden(true)
             if !owner.keyboardReply && owner.reviewMessage == nil {
@@ -395,30 +391,12 @@ struct SingularityField:View {
             .frame(width:diameter,height:diameter)
             .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.orbFrame = $0 }
             .onDisappear { owner.orbFrame = .zero }
-            .background {
-                if enabled && !lowPower && FridayGravity.supported && density > 0 {
-                    InfallField(radius:radius,diameter:diameter,density:vortex ? 1 : density)
-                        .rotationEffect(.degrees(vortex ? -260 : 0))
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                }
-            }
     }
 
     private var uptime:Double { ProcessInfo.processInfo.systemUptime }
     private var enabled:Bool { moving && !voiceOver && !sleeping && !focus && owner.keyboard > 2000 }
-    private var radius:CGFloat { CGFloat(min(180,max(60,reach))) }
     private func refreshLens() {
-        guard let f = flight else { return }
-        owner.gravity.lastPosition = f.position
-        guard enabled, !owner.keyboardReply, owner.reviewMessage == nil, distort, FridayGravity.supported, strength > 0 else {
-            if owner.gravity.frames.value != nil { owner.gravity.frames.send(nil) }
-            return
-        }
-        let motion = min(1,f.speed/130)
-        let controlScale = settings || uptime < owner.gravity.interactingUntil ? 0.16 : 1.0
-        let frame = FridayGravity.Frame(center:f.position,radius:radius,strength:CGFloat(min(1.5,strength*(owner.absorbing || owner.sweeping ? 1.75 : 1))*controlScale),
-                                        motion:motion,phase:CGFloat(uptime.truncatingRemainder(dividingBy:Double.pi))*8)
-        if owner.gravity.frames.value != frame { owner.gravity.frames.send(frame) }
+        if let flight { owner.gravity.lastPosition = flight.position }
     }
     private func advance(_ b:CGRect) {
         guard enabled,roam,owner.text.isEmpty,!owner.keyboardReply,owner.reviewMessage == nil,dragStart == nil,var f = flight else { return }
@@ -518,21 +496,5 @@ struct SingularityField:View {
         owner.lastInteraction = Date()
         owner.manualUntil = Date().addingTimeInterval(1.2)
         nextExplore = uptime+1.2
-    }
-}
-
-struct InfallField:View {
-    let radius,diameter:CGFloat
-    let density:Double
-    @State private var start = ProcessInfo.processInfo.systemUptime
-    var body:some View {
-        TimelineView(.animation(minimumInterval:1.0/60)) { _ in
-            let t = ProcessInfo.processInfo.systemUptime-start
-            Rectangle().fill(.white)
-                .colorEffect(ShaderLibrary.default.fridayInfall(.boundingRect,.float(Float(t)),
-                    .float(Float(diameter*0.165)),.float(Float(density)),.float(0.5)))
-        }
-        .frame(width:2*radius,height:2*radius)
-        .allowsHitTesting(false).accessibilityHidden(true)
     }
 }

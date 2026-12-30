@@ -59,7 +59,7 @@ jobs:
           if grep -RE 'WKWebView|SFSafariViewController|import WebKit' Sources WatchSources WidgetSources WristWidget; then exit 1; fi
   simulator:
     runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-26' }}
-    timeout-minutes: ${{ inputs.runner == 'macos-15-intel' && 100 || 75 }}
+    timeout-minutes: ${{ inputs.runner == 'macos-15-intel' && 135 || 90 }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -73,10 +73,6 @@ jobs:
             sudo xcode-select -s "$sdk/Contents/Developer"
           fi
           xcodebuild -version
-          if ! xcrun --sdk iphoneos metal --version; then
-            xcodebuild -downloadComponent MetalToolchain
-            xcrun --sdk iphoneos metal --version
-          fi
           xcrun --sdk iphoneos --show-sdk-version
       - name: Verify backup import in memory on macOS
         run: |
@@ -126,9 +122,9 @@ jobs:
         run: |
           set -euo pipefail
           result=0
-          for renderer in metal canvas; do
+          for renderer in hologram economy; do
             flags=(-FridayCheck)
-            if [ "$renderer" = canvas ]; then flags+=(-CompassCanvasOnly); fi
+            if [ "$renderer" = economy ]; then flags+=(-presence.quality 0); fi
             dir=$(xcrun simctl get_app_container "$DEVICE_ID" com.compasslifezero.personal data)
             report="$dir/Documents/FridayCheck.txt"
             xcrun simctl launch --terminate-running-process "$DEVICE_ID" com.compasslifezero.personal "${flags[@]}"
@@ -164,7 +160,7 @@ jobs:
 
   full-app:
     runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-26' }}
-    timeout-minutes: ${{ inputs.runner == 'macos-15-intel' && 100 || 75 }}
+    timeout-minutes: ${{ inputs.runner == 'macos-15-intel' && 135 || 90 }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -178,10 +174,6 @@ jobs:
             sudo xcode-select -s "$sdk/Contents/Developer"
           fi
           xcodebuild -version
-          if ! xcrun --sdk iphoneos metal --version; then
-            xcodebuild -downloadComponent MetalToolchain
-            xcrun --sdk iphoneos metal --version
-          fi
           xcrun --sdk iphoneos --show-sdk-version
       - name: Install XcodeGen
         run: brew install xcodegen

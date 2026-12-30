@@ -1,0 +1,34 @@
+import Foundation
+
+@main enum FridayPresenceTest {
+    static func main() {
+        for form in FridayForm.allCases {
+            let locked = FridayForm.resolve(preferred:form.rawValue,automatic:false,compact:false,conserve:false,engaged:true,travel:true)
+            precondition(locked == form)
+            let reduced = FridayForm.resolve(preferred:form.rawValue,automatic:false,compact:false,conserve:true,engaged:true,travel:false)
+            precondition(reduced == .minimal)
+        }
+        precondition(FridayForm.resolve(preferred:"unknown",automatic:true,compact:true,conserve:false,engaged:true,travel:false) == .portrait)
+        let signal = FridaySignal(speaking:false,listening:true,amplitude:0.8,frequency:0.4)
+        precondition(signal.mouth == 0 && signal.pulse > 0 && signal.shimmer == 0)
+        let off = FridaySignal(speaking:false,listening:false,amplitude:0.9,frequency:0.9)
+        precondition(off.mouth == 0 && off.pulse == 0 && off.shimmer == 0)
+        let on = FridaySignal(speaking:true,listening:false,amplitude:0.75,frequency:1)
+        precondition(on.mouth == 0.75 && on.shimmer == 0.75)
+        let start = Date()
+        var total = 0
+        for mood in SingularityMood.allCases {
+            precondition((FridayEnergy.forMood(mood) == .verified) == (mood == .celebrating))
+            for i in 0..<60 {
+                let pose = FridayPose(time:Double(i)*0.1,travel:1,turn:1,expression:1,gesture:1,mood:mood)
+                precondition((0...1).contains(pose.blink))
+                for p in FridaySpark.pool {
+                    let point = pose.spark(p,scatter:Double(i)/60,turbulence:1)
+                    precondition(point.x.isFinite && point.y.isFinite)
+                    total += 1
+                }
+            }
+        }
+        print("PASS • forms, states, playback gating and",total,"particle positions in",Date().timeIntervalSince(start),"s (math only)")
+    }
+}

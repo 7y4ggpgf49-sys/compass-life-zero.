@@ -893,12 +893,12 @@ struct SettingsScreen: View {
             CompassList {
                 Section("Friday") {
                     HStack {
-                        Text("Show Living Singularity").accessibilityHidden(true)
+                        Text("Show Living Intelligence").accessibilityHidden(true)
                         Spacer()
                         FridayVisibilitySwitch(enabled:$fridayBar).fixedSize()
                     }.accessibilityElement(children:.contain)
                     NavigationLink("Friday Life Setup") { LifeSetup() }
-                    NavigationLink("Living Singularity settings") { FridayPreferences() }
+                    NavigationLink("Living Intelligence settings") { FridayPreferences() }
                         .accessibilityIdentifier("friday.preferences")
                 }
                 GlassPreferences()

@@ -8,7 +8,7 @@ struct CompassRebuiltApp: App {
     init() {
         #if DEBUG && targetEnvironment(simulator)
         let args = ProcessInfo.processInfo.arguments
-        if args.contains("-FridayCheck") || args.contains("-GravityCalibration") || args.contains("-Probe") { return }
+        if args.contains("-FridayCheck") || args.contains("-PresenceCalibration") || args.contains("-Probe") { return }
         #endif
         UserDefaults.standard.register(defaults:["friday.archive":true])
         Stability.shared.begin()
@@ -27,8 +27,8 @@ struct CompassRebuiltApp: App {
         WindowGroup {
             #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
             if ProcessInfo.processInfo.arguments.contains("-Probe") { RelaunchProbe() }
-            else if ProcessInfo.processInfo.arguments.contains("-GravityCalibration") {
-                GravityCalibration()
+            else if ProcessInfo.processInfo.arguments.contains("-PresenceCalibration") {
+                PresenceCalibration()
             } else if ProcessInfo.processInfo.arguments.contains("-FridayCheck") {
                 FridaySimulatorCheck().modelContainer(FridaySimulatorCheck.fixture)
             } else { normalRoot }

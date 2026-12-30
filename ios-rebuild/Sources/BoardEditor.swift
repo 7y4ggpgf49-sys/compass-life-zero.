@@ -174,6 +174,7 @@ struct StudioAssistant:View {
     @Environment(\.scenePhase) private var phase
     @State private var destination:WorkspaceEntry?
     private var live:Bool { !reduce && phase == .active && !FridayLivingLayer.conserve }
+    @State private var showPresence = false
     private func orb(_ size:CGFloat) -> some View {
         Button { owner.listen() } label: {
             LivingOrb(owner:owner,diameter:size,moving:live,lowPower:!live)
@@ -214,6 +215,8 @@ struct StudioAssistant:View {
             case .singularity:
                 HStack {
                     orb(82)
+                    Button { showPresence = true } label: { Image(systemName:"arrow.up.left.and.arrow.down.right") }.accessibilityLabel("Expand Friday")
+                        .fullScreenCover(isPresented:$showPresence) { PresenceStage(owner:owner) }
                     if !owner.lastBubble.isEmpty { Text(verbatim:owner.lastBubble).lineLimit(3).privacySensitive() }
                 }.padding(.horizontal)
             case .orbit:

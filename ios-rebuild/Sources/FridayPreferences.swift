@@ -22,7 +22,7 @@ struct FridayVisibilitySwitch:UIViewRepresentable {
     @Binding var enabled:Bool
     func makeUIView(context:Context) -> UISwitch {
         let control = UISwitch()
-        control.accessibilityLabel = "Show Living Singularity"
+        control.accessibilityLabel = "Show Living Intelligence"
         control.accessibilityIdentifier = "friday.enabled"
         control.onTintColor = UIColor(Atlas.accent)
         control.addAction(UIAction { action in
@@ -143,7 +143,6 @@ struct FridayPreferences:View {
     @AppStorage("compass.motion") private var motion = true
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    @AppStorage("gravity.radius") private var radius = 110.0
     @AppStorage("gravity.strength") private var strength = 0.8
     @AppStorage("gravity.density") private var density = 0.7
     @AppStorage("gravity.bubbleSpeed") private var bubbleSpeed = 1.0
@@ -170,11 +169,11 @@ struct FridayPreferences:View {
     @AppStorage("singularity.x") private var x = 0.97
     @AppStorage("singularity.y") private var y = 0.10
     var body:some View {
-        CompassForm("FridayPreferences",["Living Singularity", "Dialogue absorption", "Gravity and motion", "Awakening and conversation", "Interruptions"]) {
-            Section("Living Singularity") {
+        CompassForm("FridayPreferences",["Living Intelligence", "Dialogue transitions", "Energy and motion", "Awakening and conversation", "Interruptions"]) {
+            Section("Living Intelligence") {
                 Toggle("Show Friday",isOn:$visible)
                 Toggle("App animations",isOn:$motion)
-                Button("Start rotation, gravity and roaming") {
+                Button("Start animation and roaming") {
                     visible = true
                     owner.hiddenUntil = nil
                     sleeping = false
@@ -184,17 +183,16 @@ struct FridayPreferences:View {
                     roam = true
                     intensity = max(0.82,intensity)
                     strength = 1
-                    radius = max(110,radius)
                     density = max(0.7,density)
                     owner.manualUntil = .distantPast
                     owner.reset = UUID()
                 }.disabled(reduce || voiceOver)
-                if reduce { Text("iOS Reduce Motion is on. Turn it off in Accessibility → Motion to see rotation and gravity.") }
-                else if voiceOver { Text("Roaming and distortion are paused for VoiceOver.") }
-                else if !motion { Text("App animations are off. Turn them on to see the disk rotate.") }
+                if reduce { Text("iOS Reduce Motion is on. Turn it off in Accessibility → Motion to see movement.") }
+                else if voiceOver { Text("Roaming and gestures are paused for VoiceOver.") }
+                else if !motion { Text("App animations are off. Turn them on to see Friday move.") }
                 else if sleeping || focus { Text("Sleep or Focus is pausing movement. Review Interruptions below.") }
-                else if !roam { Text("Exploration is off. Drag Friday to move the lens.") }
-                if !distort || strength == 0 { Text("Page distortion is off. Enable it and raise gravity strength to see the pull.") }
+                else if !roam { Text("Exploration is off. Drag Friday to reposition her.") }
+                PresenceControls()
                 LabeledContent("Diameter",value:"\(Int(size)) pt")
                 Slider(value:$size,in:30...80,step:1).accessibilityIdentifier("friday.diameter").accessibilityLabel("Friday diameter").accessibilityValue("\(Int(size)) points")
                 Toggle("Explore open space",isOn:$roam)
@@ -202,8 +200,8 @@ struct FridayPreferences:View {
                     visible = true; owner.hiddenUntil = nil; x = 0.97; y = 0.10; owner.reset = UUID()
                 }
                 Text("Tap to type in place, double tap for voice, hold for commands or drag to move. Turn exploration off to stay near your chosen position.").font(.footnote)
-            }.id("Living Singularity")
-            Section("Dialogue absorption") {
+            }.id("Living Intelligence")
+            Section("Dialogue transitions") {
                 Picker("Keep final passage visible",selection:$readingSeconds) {
                     Text("At least 14 seconds").tag(14)
                     Text("At least 30 seconds").tag(30)
@@ -211,14 +209,14 @@ struct FridayPreferences:View {
                     Text("At least two minutes").tag(120)
                     Text("Until dismissed or replaced").tag(0)
                 }
-                Text("Pin pauses the passage. Dismiss still absorbs it immediately.").font(.caption)
+                Text("Pin pauses the passage. Dismiss still closes it immediately.").font(.caption)
                 LabeledContent("Animation duration", value: String(format:"%.2f s",FridayBubblePolicy.duration(speed:bubbleSpeed)))
                 Slider(value:$bubbleSpeed,in:0.5...2,step:0.1).accessibilityLabel("Dialogue animation speed")
-                Text("Long replies spiral inward a few lines at a time. Tap the words for the full conversation. Pin to keep reading or hold Friday to reopen the last message.")
+                Text("Long replies advance a few lines at a time. Tap the words for the full conversation. Pin to keep reading or hold Friday to reopen the last message.")
                     .font(.footnote)
-            }.id("Dialogue absorption")
-            Section("Gravity and motion") {
-                Text("Adjust gravity, particle density and disk brightness together.").font(.caption)
+            }.id("Dialogue transitions")
+            Section("Energy and motion") {
+                Text("Tune the look of Friday’s energy.").font(.caption)
                 ScrollView(.horizontal,showsIndicators:false) {
                     HStack {
                         Button("Subtle") { strength = 0.3; density = 0.25; intensity = 0.55 }
@@ -226,15 +224,11 @@ struct FridayPreferences:View {
                         Button("Vivid") { strength = 1; density = 1; intensity = 1 }
                     }.buttonStyle(.bordered)
                 }
-                LabeledContent("Accretion disk intensity",value:intensity.formatted(.percent))
-                Slider(value:$intensity,in:0...1,step:0.05).accessibilityLabel("Accretion disk intensity")
-                if FridayGravity.supported {
-                    Toggle("Distort interface",isOn:$distort)
-                    LabeledContent("Distortion radius",value:"\(Int(radius)) pt")
-                    Slider(value:$radius,in:60...180,step:5).accessibilityLabel("Distortion radius")
-                    LabeledContent("Gravity strength",value:strength.formatted(.percent))
-                    Slider(value:$strength,in:0...1,step:0.05).accessibilityLabel("Gravity strength")
-                } else { Text("Metal lensing is unavailable on this device. Friday uses Canvas.") }
+                LabeledContent("Brightness",value:intensity.formatted(.percent))
+                Slider(value:$intensity,in:0...1,step:0.05).accessibilityLabel("Brightness")
+                Toggle("Ambient light",isOn:$distort)
+                LabeledContent("Light intensity",value:strength.formatted(.percent))
+                Slider(value:$strength,in:0...1,step:0.05).accessibilityLabel("Light intensity")
                 DisclosureGroup("Tune Friday by activity") {
                     ForEach(SingularityMood.allCases,id:\.rawValue) { mood in
                         ActivityGain(mood)
@@ -247,11 +241,8 @@ struct FridayPreferences:View {
                 Toggle("React to voice amplitude",isOn:$audio)
                 LabeledContent("Voice responsiveness",value:gain.formatted(.percent))
                 Slider(value:$gain,in:0...2,step:0.05).accessibilityLabel("Voice responsiveness").disabled(!audio)
-                Button("Restore gravity defaults") {
-                    size = 48; strength = 0.8; density = 0.7; travel = 1; radius = 110; audio = true; intensity = 0.82; gain = 1; distort = true
-                }
-                Text("Lensing applies to supported content. Reduce Motion, VoiceOver and the keyboard suspend gravity. Low Power Mode limits the frame rate and particle count.")
-            }.id("Gravity and motion")
+                Text("Reduce Motion and VoiceOver pause motion. Low Power Mode limits particle count and refresh rate.")
+            }.id("Energy and motion")
             Section("Awakening and conversation") {
                 FridayConversationSetup()
                 Toggle("Wake on launch",isOn:$startup).onChange(of:startup) { _,value in
@@ -281,7 +272,7 @@ struct FridayPreferences:View {
         .safeAreaInset(edge:.top,spacing:0) {
             if visible { GravityPreview(owner:owner).allowsHitTesting(false).accessibilityHidden(true) }
         }
-        .pageIdentity("FridayPreferences").navigationTitle("Living Singularity")
+        .pageIdentity("FridayPreferences").navigationTitle("Living Intelligence")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             strength = min(1,max(0,strength))

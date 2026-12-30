@@ -99,6 +99,7 @@
    "Retry",
    "Use global style",
    "Review and apply",
+   "Friday • Living Intelligence",
    "Looks",
    "Appearance",
    "Monochrome during Friday Focus or work timer",
@@ -106,8 +107,7 @@
    "Executive during Project 365 sessions",
    "Midnight below battery threshold",
    "Midnight in Low Power Mode",
-   "Live Editor",
-   "Apply"
+   "Live Editor"
   ],
   "fields": [
    "Midnight below battery threshold",
@@ -375,6 +375,7 @@
   "route": null,
   "controls": [
    "Start or stop listening",
+   "Expand Friday",
    "Done"
   ],
   "fields": []
@@ -1344,12 +1345,6 @@
   "controls": [],
   "fields": []
  },
- "InfallField": {
-  "title": "Infall Field",
-  "route": null,
-  "controls": [],
-  "fields": []
- },
  "FridayMemoryAudit": {
   "title": "Memory audit",
   "route": 59,
@@ -1460,6 +1455,18 @@
    "Minimum gap"
   ]
  },
+ "FridayPortrait": {
+  "title": "Friday Portrait",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "EnergyCanvas": {
+  "title": "Energy Canvas",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
  "FridayHeaderControl": {
   "title": "Friday Header Control",
   "route": null,
@@ -1501,20 +1508,20 @@
   "fields": []
  },
  "FridayPreferences": {
-  "title": "Living Singularity",
+  "title": "Living Intelligence",
   "route": null,
   "controls": [
-   "Living Singularity",
+   "Living Intelligence",
    "Show Friday",
    "App animations",
-   "Start rotation, gravity and roaming",
+   "Start animation and roaming",
    "Friday diameter",
    "Explore open space",
    "Return to the upper right",
-   "Dialogue absorption",
+   "Dialogue transitions",
    "Keep final passage visible",
    "Dialogue animation speed",
-   "Gravity and motion",
+   "Energy and motion",
    "Subtle"
   ],
   "fields": [
@@ -1636,12 +1643,11 @@
   ],
   "fields": []
  },
- "GravityCalibration": {
-  "title": "Gravity Calibration",
+ "PresenceCalibration": {
+  "title": "Presence Calibration",
   "route": null,
   "controls": [
-   "Calibration grid",
-   "Move field"
+   "Presence"
   ],
   "fields": []
  },
@@ -1822,6 +1828,43 @@
   "title": "Gravity Preview",
   "route": null,
   "controls": [],
+  "fields": []
+ },
+ "EnergyPicker": {
+  "title": "Energy Picker",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "PresenceControls": {
+  "title": "Presence Controls",
+  "route": null,
+  "controls": [
+   "Adapt to space and activity",
+   "Presence",
+   "Open fullscreen presence",
+   "Character detail",
+   "Rendering",
+   "Still presence",
+   "Stronger dialogue background",
+   "Save current look",
+   "Apply saved look",
+   "Restore defaults",
+   "Undo last restore"
+  ],
+  "fields": [
+   "Presence",
+   "Character detail",
+   "Rendering"
+  ]
+ },
+ "PresenceStage": {
+  "title": "Friday",
+  "route": null,
+  "controls": [
+   "Return and reply",
+   "Done"
+  ],
   "fields": []
  },
  "GrowthDesk": {
@@ -2768,12 +2811,12 @@
    "Offline coaching",
    "AI focus",
    "Share up to eight AI messages for context",
+   "Include eligible saved AI turns after relaunch",
    "Inspect AI context",
    "Read last reply aloud",
    "Draft an example action sequence",
    "Recall from saved chats",
-   "Saved chats",
-   "Save chat on this device"
+   "Saved chats"
   ],
   "fields": [
    "AI focus",
@@ -3704,7 +3747,7 @@
   "controls": [
    "Friday",
    "Friday Life Setup",
-   "Living Singularity settings",
+   "Living Intelligence settings",
    "Appearance Studio and Live Editor",
    "Privacy",
    "Remembered access and drafts",
@@ -3848,24 +3891,6 @@
   "fields": [
    "Private note"
   ]
- },
- "SingularityRenderer": {
-  "title": "Singularity Renderer",
-  "route": null,
-  "controls": [],
-  "fields": []
- },
- "TunedSingularity": {
-  "title": "Tuned Singularity",
-  "route": null,
-  "controls": [],
-  "fields": []
- },
- "SingularityFrame": {
-  "title": "Singularity Frame",
-  "route": null,
-  "controls": [],
-  "fields": []
  },
  "SpecialistDesk": {
   "title": "Local specialists",

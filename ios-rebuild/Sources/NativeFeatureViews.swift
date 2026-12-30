@@ -694,7 +694,7 @@ struct AssistantScreen: View {
                 }
                 VoiceControls()
                 Section {
-                    NavigationLink("Living Singularity settings") { FridayPreferences() }
+                    NavigationLink("Living Intelligence settings") { FridayPreferences() }
                     NavigationLink("Start Friday outside Compass") { FridayLaunchSettings() }
                     Toggle("Listen for one confirmation after Siri proposals",isOn:$spokenConfirmation).disabled(reviewDictation)
                     Text("Friday can listen on device after unlocking unless dictation review is on. Siri confirms water directly before it is logged. For tasks, include a due time or review the one-hour default. Read-only requests speak results aloud.").font(.caption)

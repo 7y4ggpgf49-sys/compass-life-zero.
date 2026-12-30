@@ -1,7 +1,7 @@
 import UIKit
 import Combine
 
-/// Drives only the disk renderer. SwiftUI can pause a timeline when the
+/// Drives only the visible particle portrait. SwiftUI can pause a timeline when the
 /// surrounding content is static. The display link advances from frame time.
 @MainActor final class FridayDisplay:ObservableObject {
     @MainActor private final class Target:NSObject {

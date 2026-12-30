@@ -18,7 +18,6 @@ workflows:
         script: |
           set -euo pipefail
           cd ios-rebuild
-          xcrun --sdk iphoneos metal --version || xcodebuild -downloadComponent MetalToolchain
           bash Tests/alerts.sh
           xcrun swiftc -typecheck Sources/LifeInterview.swift Sources/LifeProjectPlan.swift Sources/LifeWorkflows.swift
           checks=$(mktemp -d)

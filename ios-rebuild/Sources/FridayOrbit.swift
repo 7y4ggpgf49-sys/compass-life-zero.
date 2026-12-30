@@ -20,10 +20,7 @@ struct OrbitComposer:View {
     @AppStorage("compass.motion") private var motion = true
     @State private var frame = CGRect.zero
     @State private var progress = 0.0
-    @State private var target = CGPoint.zero
     @State private var sending = false
-    @AppStorage("gravity.strength") private var strength = 0.8
-    @AppStorage("gravity.density") private var density = 0.7
     private var canSend:Bool {
         !owner.orbitDraft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
         owner.orbitDraft.utf16.count <= 2000 && !sending && !owner.busy && !owner.inConversation
@@ -44,10 +41,8 @@ struct OrbitComposer:View {
                 if sending {
                     Text(verbatim:owner.orbitDraft).lineLimit(4)
                         .frame(maxWidth:.infinity,minHeight:44)
-                        .modifier(BubbleLens(progress:progress,
-                            offset:CGSize(width:target.x-frame.midX,height:target.y-frame.midY),
-                            size:frame.size,diameter:owner.orbFrame.width,gravity:strength,
-                            count:FridayBubblePolicy.particles(density:density,conserve:ProcessInfo.processInfo.isLowPowerModeEnabled)))
+                        .opacity(1-progress)
+                        .offset(y:-10*progress)
                 } else {
                     TextField("Ask Friday",text:$owner.orbitDraft,axis:.vertical)
                         .textFieldStyle(.plain).lineLimit(1...4).focused($writing)
@@ -73,7 +68,6 @@ struct OrbitComposer:View {
                         Image(systemName:owner.inConversation ? "stop.fill" : "mic.fill").frame(width:44,height:44)
                     }.accessibilityLabel(owner.inConversation ? "Stop dictation" : "Dictate reply")
                     Button {
-                        target = CGPoint(x:owner.orbFrame.midX,y:owner.orbFrame.midY)
                         sending = true
                     } label: {
                         Label("Send",systemImage:"arrow.up.circle.fill").frame(minHeight:44)
@@ -91,11 +85,11 @@ struct OrbitComposer:View {
             }
             .task(id:sending) {
                 guard sending else { return }
-                if !reduce && motion && FridayGravity.supported && !frame.isEmpty {
+                if !reduce && motion && !frame.isEmpty {
                     owner.absorbing = true
                     defer { owner.absorbing = false }
-                    withAnimation(.easeIn(duration:0.55)) { progress = 1 }
-                    do { try await Task.sleep(for:.milliseconds(560)) } catch { return }
+                    withAnimation(.easeIn(duration:0.18)) { progress = 1 }
+                    do { try await Task.sleep(for:.milliseconds(190)) } catch { return }
                 }
                 guard owner.phase == .active,owner.keyboardReply,!Task.isCancelled else { sending = false; return }
                 writing = false

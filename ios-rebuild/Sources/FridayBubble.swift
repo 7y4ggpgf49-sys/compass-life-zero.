@@ -1,32 +1,5 @@
 import SwiftUI
 
-/// Only the live dialogue enters the lens. Controls stay in layout coordinates.
-/// Padding supplies transparent samples between the text and the horizon.
-struct BubbleLens:AnimatableModifier {
-    var progress:Double
-    let offset:CGSize
-    let size:CGSize
-    let diameter:CGFloat
-    let gravity:Double
-    let count:Int
-    var animatableData:Double {
-        get { progress }
-        set { progress = newValue }
-    }
-    func body(content:Content) -> some View {
-        let pad = max(68,diameter/2+64,abs(offset.height)-size.height/2+diameter/2)
-        let center = CGPoint(x:pad + size.width/2 + offset.width,y:pad + size.height/2 + offset.height)
-        let shader = ShaderLibrary.default.fridayAbsorb(
-            .float2(Float(center.x),Float(center.y)),.float2(Float(size.width),Float(size.height)),
-            .float(Float(pad)),.float(Float(diameter*0.176)),.float(Float(progress)),
-            .float(Float(gravity)),.float(Float(count)))
-        content.padding(pad)
-            .layerEffect(shader,maxSampleOffset:CGSize(width:size.width+pad,height:size.height+pad),
-                         isEnabled:progress > 0)
-            .padding(-pad)
-    }
-}
-
 struct FridayBubble:View {
     @ObservedObject var owner:LivingFriday
     let identity:UUID
@@ -38,8 +11,6 @@ struct FridayBubble:View {
     @AppStorage("singularity.mute") private var muted = false
     @AppStorage("gravity.readingSeconds") private var readingSeconds = 14
     @AppStorage("gravity.bubbleSpeed") private var speed = 1.0
-    @AppStorage("gravity.strength") private var gravity = 0.8
-    @AppStorage("gravity.density") private var density = 0.7
     @GestureState private var touching = false
     @State private var progress = 1.0
     @State private var entered = false
@@ -59,7 +30,7 @@ struct FridayBubble:View {
         let next:Int?
         let ready,animated:Bool
     }
-    private var animate:Bool { moving && FridayGravity.supported && !voiceOver }
+    private var animate:Bool { moving && !voiceOver && !still }
     private var policy:FridayBubblePolicy {
         let revealing = animate && cursor == 0 && !owner.suggestionTopic.isEmpty &&
             !owner.bubblePinned && !owner.dismissRequested && revealed < passage.value.count
@@ -76,10 +47,8 @@ struct FridayBubble:View {
         let more:Bool
         let readingSeconds:Int
     }
-    @AppStorage("gravity.radius") private var radius = 110.0
-    @AppStorage("gravity.distort") private var distort = true
-    @AppStorage("gravity.audio") private var reactive = true
-    @Environment(\.colorScheme) private var scheme
+    @AppStorage("presence.still") private var still = false
+    @AppStorage("presence.panel") private var panel = true
     @Environment(\.dynamicTypeSize) private var type
     private var message: String {
         let value = passage.value.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -88,36 +57,15 @@ struct FridayBubble:View {
     }
 
     private var dialogue: some View {
-        let ink: Color = scheme == .dark ? .white : .black
-        let halo: Color = scheme == .dark ? .black : .white
-        let energy = reactive && voice.speaking ? Float(voice.levels.last ?? 0) : 0
-        let active = animate && distort && !type.isAccessibilitySize
-        let field = Float(radius)
-        let gain = Float(gravity)
-        let displacement = CGSize(width:offset.width,height:offset.height+22)
-        let textSize = CGSize(width:size.width,height:max(1,size.height-44))
-        // Reserve the entire passage while it streams so Pin and Reply never shift under a finger.
         return ZStack {
             Text(verbatim:passage.value).hidden().accessibilityHidden(true)
             Text(verbatim:message)
         }
-            .font(.callout.weight(.semibold)).foregroundStyle(ink)
-            .multilineTextAlignment(.center).lineLimit(type.isAccessibilitySize ? 2 : 5)
-            .frame(maxWidth:.infinity).padding(.horizontal,10).padding(.vertical,17)
-            .shadow(color:halo,radius:1).shadow(color:halo,radius:2)
-            .visualEffect { content, proxy in
-                let w = Float(proxy.size.width), h = Float(proxy.size.height)
-                let x = w/2 + Float(displacement.width), y = h/2 + Float(displacement.height)
-                return content
-                    .distortionEffect(ShaderLibrary.default.fridayArc(.float2(w,h),.float2(x,y),.float(energy)),
-                                      maxSampleOffset:CGSize(width:0,height:16),isEnabled:active)
-                    .distortionEffect(ShaderLibrary.default.fridayLens(.float2(x,y),.float(field),
-                                      .float(gain*(0.21+0.05*energy)),.float(energy),.float(energy*2)),
-                                      maxSampleOffset:CGSize(width:18,height:18),isEnabled:active)
-            }
-            .modifier(BubbleLens(progress:animate ? max(progress,sweep) : 0,offset:displacement,size:textSize,
-                                 diameter:diameter,gravity:gravity,
-                                 count:FridayBubblePolicy.particles(density:density,conserve:lowPower)))
+        .multilineTextAlignment(.center).font(.callout.weight(.medium))
+        .foregroundStyle(.primary).padding(9)
+        .background { RoundedRectangle(cornerRadius:18).fill(.regularMaterial).opacity(panel ? 1 : 0.65) }
+        .opacity(animate ? 1-max(progress,sweep) : 1)
+        .offset(y:animate ? -8*max(progress,sweep) : 0)
     }
     var body:some View {
         VStack(spacing:0) {

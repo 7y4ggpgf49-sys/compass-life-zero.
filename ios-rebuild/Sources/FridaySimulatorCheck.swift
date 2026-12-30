@@ -285,35 +285,15 @@ struct FridaySimulatorCheck:View {
 }
 
 /// A static grid of live SwiftUI paths isolates sampling from particle motion.
-/// The UI test compares the same screen regions before, during and after lensing.
-struct GravityCalibration:View {
-    @State private var gravity = FridayGravity()
-    @State private var rect = CGRect.zero
-    @State private var active = false
+struct PresenceCalibration:View {
+    @State private var speaking = false
     var body:some View {
         VStack {
-            Canvas { context,size in
-                for i in 0..<30 {
-                    let line = CGRect(x:CGFloat(i)*10,y:0,width:3,height:size.height)
-                    context.fill(Path(line),with:.color(.white))
-                }
-            }
-            .frame(width:300,height:300)
-            .background(.black)
-            .fridayLens()
-            .environment(\.fridayGravity,gravity)
-            .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { rect = $0 }
-            .accessibilityElement(children:.ignore)
-            .accessibilityLabel("Calibration grid").accessibilityIdentifier("gravity.grid")
-            Button("Move field") {
-                let point = CGPoint(x:rect.minX+48,y:rect.midY)
-                gravity.frames.send(.init(center:point,radius:110,strength:1,motion:1,phase:1))
-            }.disabled(!active)
-            Button(active ? "Restore" : "Bend") {
-                active.toggle()
-                let point = CGPoint(x:rect.midX,y:rect.midY)
-                gravity.frames.send(active ? .init(center:point,radius:110,strength:1,motion:0,phase:0) : nil)
-            }
+            FridayPortrait(diameter:240,state:speaking ? .speaking : .idle,amplitude:speaking ? 0.9 : 0,
+                           frequency:0.3,moving:false,lowPower:false,dispersing:false,velocity:.zero,stage:true)
+                .accessibilityElement(children:.ignore).accessibilityLabel("Presence")
+                .accessibilityIdentifier("presence.preview")
+            Button(speaking ? "Reset" : "Change activity") { speaking.toggle() }
         }
     }
 }
