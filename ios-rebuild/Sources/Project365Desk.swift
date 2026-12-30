@@ -23,6 +23,14 @@ struct Project365Desk:View {
     private func day(_ i:Int) -> Project365Plan.Day {
         Project365Plan.plan(i,start:start,goal:goal,days:days,easy:easy)
     }
+    @State private var pending:Project365Plan.Day?
+    @State private var draftProblem = true
+    private func reloadDraft() {
+        do {
+            pending = try Project365Session.restore(start:start)
+            draftProblem = false
+        } catch { pending = nil; draftProblem = true }
+    }
     private var summary:String {
         let logs = records.sorted { $0.created < $1.created }
         return (["Project 365 • "+start.formatted(date:.long,time:.omitted)] + logs.map {
@@ -35,7 +43,6 @@ struct Project365Desk:View {
         let completed = Set(history.map { offset($0.created) })
         let streak = Project365Plan.streak(days:completed,through:today)
         let chosen = day(selected)
-        let pending = Project365Session.restore(start:start)
         CompassForm("Project365Desk",["Your year", "Training minutes • last seven days"]) {
             Section("Your year") {
                 ProgressView("Day \(today+1) of 365",value:Double(today+1),total:365)
@@ -45,6 +52,10 @@ struct Project365Desk:View {
                 let recent = rows.filter { $0.created >= Vital.start(7) && $0.created <= now }
                 if recent.contains(where:{ ["Fatigue","Soreness"].contains($0.category) && $0.amount >= 7 }) {
                     Label("High soreness or fatigue logged. Consider recovery instead of training.",systemImage:"moon.zzz")
+                }
+                if draftProblem {
+                    Text("Cannot read the workout draft. Unlock the device and retry. The draft is preserved.")
+                    Button("Retry workout recovery") { reloadDraft() }
                 }
                 if let pending, !completed.contains(pending.index) {
                     Button("Resume unfinished day \(pending.index+1)") { session = pending }
@@ -94,7 +105,7 @@ struct Project365Desk:View {
                     Button(selected == today ? "Open session" : "Review session") {
                         if let pending, pending.index == selected { session = pending }
                         else { session = chosen }
-                    }.disabled(selected > today || pending.map { $0.index != selected && !completed.contains($0.index) } == true)
+                    }.disabled(draftProblem || selected > today || pending.map { $0.index != selected && !completed.contains($0.index) } == true)
                     if let pending, pending.index != selected, !completed.contains(pending.index) {
                         Text("Finish or discard the unfinished session for day \(pending.index+1) first.").font(.footnote)
                     }
@@ -114,10 +125,10 @@ struct Project365Desk:View {
             }.id("Training minutes • last seven days")
         }
         .pageIdentity("Project365Desk").navigationTitle("Project 365")
-        .onAppear { now = Date(); selected = today }
-        .onChange(of:phase) { _,state in if state == .active { now = Date() } }
-        .orbitSheet(item:$session,onDismiss:{ now = Date() }) { routine in
-            NavigationStack { Project365Session(start:start,day:routine) }
+        .onAppear { now = Date(); selected = today; reloadDraft() }
+        .onChange(of:phase) { _,state in if state == .active { now = Date(); if session == nil { reloadDraft() } } }
+        .orbitSheet(item:$session,onDismiss:{ now = Date(); reloadDraft() }) { routine in
+            NavigationStack { Project365Session(start:start,day:routine,expected:pending).studioScope("Workout") }
         }
     }
 }
@@ -125,6 +136,7 @@ struct Project365Desk:View {
 private struct Project365Session:View {
     let start:Date
     @State var day:Project365Plan.Day
+    @State var expected:Project365Plan.Day?
     @Environment(\.modelContext) private var db
     @Environment(\.dismiss) private var dismiss
     @State private var status = ""
@@ -136,25 +148,33 @@ private struct Project365Session:View {
     private static func file(start:Date) -> URL {
         URL.applicationSupportDirectory.appendingPathComponent("Project365-\(Int(start.timeIntervalSince1970)).json")
     }
-    static func restore(start:Date) -> Project365Plan.Day? {
-        guard let data = try? Data(contentsOf:file(start:start)),
-              let saved = try? JSONDecoder().decode(Project365Plan.Day.self,from:data),
-              (0..<365).contains(saved.index), saved.moves.count <= 25 else { return nil }
+    static func restore(start:Date) throws -> Project365Plan.Day? {
+        let url = file(start:start)
+        guard let saved = try DeviceEnvelope.load(Project365Plan.Day.self,from:url,legacy:true) else { return nil }
+        guard saved.safeToResume else { throw CocoaError(.fileReadCorruptFile) }
         return saved
+    }
+    private func checkDraft() throws {
+        guard day.safeToResume,try Self.restore(start:start) == expected else { throw LifeIssue.stale }
     }
     private func persist() {
         guard !finished else { return }
         status = ""
         do {
             let location = Self.file(start:start)
-            try FileManager.default.createDirectory(at:location.deletingLastPathComponent(),withIntermediateDirectories:true)
-            try JSONEncoder().encode(day).write(to:location,options:[.atomic,.completeFileProtection])
+            try checkDraft()
+            try DeviceEnvelope.save(day,to:location)
+            guard try Self.restore(start:start) == day else { throw LifeIssue.stale }
+            expected = day
         } catch { status = "Session could not be saved for later. "+error.localizedDescription }
     }
     private func close() {
-        finished = true
-        try? FileManager.default.removeItem(at:Self.file(start:start))
-        dismiss()
+        do {
+            try checkDraft()
+            if expected?.index == day.index { try DeviceEnvelope.remove(Self.file(start:start)) }
+            finished = true
+            dismiss()
+        } catch { status = "Could not clear the draft safely. Review saved days before retrying." }
     }
 
     var body:some View {
@@ -249,6 +269,7 @@ private struct Project365Session:View {
     }
     private func save() {
         do {
+            try checkDraft()
             let store = ModelContext(db.container)
             let query = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.category == "Project 365 day" })
             let entries = try store.fetch(query)

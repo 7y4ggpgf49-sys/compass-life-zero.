@@ -120,6 +120,70 @@ extension StudioTheme {
         }
     }
 }
+// The root owns one battery observer and one minute boundary for all child scopes.
+private struct StudioConditions:Equatable {
+    var hour = Calendar.current.component(.hour,from:Date())
+    var quiet = false
+    var activeFocus = false
+    var battery:Int?
+}
+private struct StudioConditionsKey:EnvironmentKey {
+    static let defaultValue = StudioConditions()
+}
+private extension EnvironmentValues {
+    var studioConditions:StudioConditions {
+        get { self[StudioConditionsKey.self] }
+        set { self[StudioConditionsKey.self] = newValue }
+    }
+}
+private struct StudioRootSignals:ViewModifier {
+    @ObservedObject private var store = StudioStore.shared
+    @ObservedObject private var focus = FocusClock.shared
+    @ObservedObject private var alerts = AlertHub.shared
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("recovery.pause.effects") private var paused = false
+    @State private var signals = StudioConditions()
+    @State private var ownsMonitor = false
+    private var monitor:Bool { phase == .active && !paused && store.current.batteryLimit != nil }
+    private func update() {
+        guard phase == .active,!paused else { return }
+        let now = Date()
+        let session = focus.model.session
+        let active = session.map{ !$0.isBreak && $0.pausedSeconds == nil && $0.remaining(now) > 0 } ?? false
+        let charge = monitor ? UIDevice.current.batteryLevel : -1
+        let quiet = AlertPolicy.adjusted(now,alerts.archive.prefs) != now
+        let next = StudioConditions(hour:Calendar.current.component(.hour,from:now),quiet:quiet,activeFocus:active,
+                                    battery:charge >= 0 && charge <= 1 ? Int((charge*100).rounded()) : nil)
+        if signals != next { signals = next }
+    }
+    private func monitoring(_ enabled:Bool) {
+        if enabled && !UIDevice.current.isBatteryMonitoringEnabled {
+            UIDevice.current.isBatteryMonitoringEnabled = true
+            ownsMonitor = true
+        } else if !enabled && ownsMonitor {
+            UIDevice.current.isBatteryMonitoringEnabled = false
+            ownsMonitor = false
+        }
+        update()
+    }
+    func body(content:Content) -> some View {
+        content.environment(\.studioConditions,signals)
+            .onChange(of:monitor,initial:true) { _,enabled in monitoring(enabled) }
+            .onChange(of:focus.model.session) { _,_ in update() }
+            .onReceive(alerts.$archive) { _ in Task { @MainActor in update() } }
+            .onReceive(NotificationCenter.default.publisher(for:UIDevice.batteryLevelDidChangeNotification)) { _ in update() }
+            .onDisappear { monitoring(false) }
+            .task(id:phase == .active && !paused) {
+                guard phase == .active,!paused else { return }
+                while !Task.isCancelled {
+                    update()
+                    let delay = 60 - Date().timeIntervalSince1970.truncatingRemainder(dividingBy:60)
+                    do { try await Task.sleep(for:.seconds(delay)) } catch { return }
+                }
+            }
+    }
+}
+
 private struct StudioScope:ViewModifier {
     let key:String
     @ObservedObject private var store = StudioStore.shared
@@ -127,18 +191,16 @@ private struct StudioScope:ViewModifier {
     @AppStorage("singularity.focus") private var focus = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var hour = Calendar.current.component(.hour,from:Date())
+    @Environment(\.studioConditions) private var signals
     @State private var saving = ProcessInfo.processInfo.isLowPowerModeEnabled
     private var theme:StudioTheme {
         guard !paused,!store.blocked else { return StudioTheme() }
         let l = store.current
-        if focus && l.focusPreset { return .preset("Minimal Monochrome") }
-        if saving && l.conserve { return .preset("Midnight Black") }
-        return l.local[key] ?? l.global
+        return l.resolved(key,focus:focus || signals.activeFocus,quiet:signals.quiet,saving:saving,battery:signals.battery)
     }
     func body(content:Content) -> some View {
         let t = theme
-        let choice = t.scheme(hour)
+        let choice = t.scheme(signals.hour)
         let icon:Image.Scale = t.symbol == 0 ? .small : t.symbol == 2 ? .large : .medium
         content.environment(\.studio,t)
             .environment(\.colorScheme,choice ?? scheme)
@@ -149,19 +211,13 @@ private struct StudioScope:ViewModifier {
             .fontWeight(t.strong ? .semibold : nil)
             .dynamicTypeSize((t.textScale == 2 ? DynamicTypeSize.xxLarge : t.textScale == 1 ? .xLarge : .xSmall)...)
             .listRowSpacing(t.compact ? 0 : max(0,t.spacing-16))
-            .task(id:t.look) {
-                guard t.look == .automatic else { return }
-                while !Task.isCancelled {
-                    hour = Calendar.current.component(.hour,from:Date())
-                    do { try await Task.sleep(for:.seconds(60)) } catch { return }
-                }
-            }
             .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange)) { _ in
                 saving = ProcessInfo.processInfo.isLowPowerModeEnabled
             }
     }
 }
 extension View {
+    func studioRoot() -> some View { studioScope("Global").modifier(StudioRootSignals()) }
     func studioScope(_ key:String) -> some View { modifier(StudioScope(key:key)) }
 }
 

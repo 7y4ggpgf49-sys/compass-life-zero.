@@ -5,6 +5,12 @@ struct WorkspaceJourney:ViewModifier {
     let stops:[String]
     @AppStorage("compass.journey.first") private var bookmarks = Data()
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.studio) private var theme
+    @AppStorage("compass.motion") private var motion = true
+    private var jump:Animation? {
+        if reduced || !motion || theme.transition == StudioTransition.none { return nil }
+        return theme.transition == .quick ? .easeOut(duration:0.14) : .easeInOut(duration:0.25)
+    }
     @State private var selection = ""
     @State private var restored = false
     @Environment(\.orbitSession) private var owner
@@ -26,7 +32,7 @@ struct WorkspaceJourney:ViewModifier {
                             ForEach(stops,id:\.self) { label in
                                 Button {
                                     selection = label
-                                    withAnimation(reduced ? nil : .easeInOut(duration:0.25)) {
+                                    withAnimation(jump) {
                                         proxy.scrollTo(label,anchor:.top)
                                     }
                                 } label: {
@@ -60,7 +66,7 @@ struct WorkspaceJourney:ViewModifier {
                     guard let name = notice.object as? String,stops.contains(name),
                           owner?.visibleGuide == key else { return }
                     selection = name
-                    withAnimation(reduced ? nil : .easeInOut(duration:0.25)) { proxy.scrollTo(name,anchor:.top) }
+                    withAnimation(jump) { proxy.scrollTo(name,anchor:.top) }
                 }
             }
         }

@@ -202,7 +202,7 @@ private struct NativeCompassTabView: View {
             )
         }
         .environmentObject(companion)
-        .studioScope("Global")
+        .studioRoot()
         .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in
             guard let saved = notice.object as? ModelContext, saved.container === db.container else { return }
             Stability.shared.mark(.save)

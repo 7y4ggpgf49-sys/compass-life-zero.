@@ -8,6 +8,13 @@ import Foundation
         for goal in Project365Plan.Goal.allCases {
             for count in 3...5 {
                 let days = (0..<365).map { Project365Plan.plan($0,start:start,goal:goal,days:count,easy:false,calendar:cal) }
+                precondition(days.allSatisfy(\.safeToResume))
+                var broken = days.first(where:{ !$0.moves.isEmpty })!
+                broken.moves[0].completed = 21
+                precondition(!broken.safeToResume)
+                broken.moves[0].completed = 0
+                broken.moves.append(broken.moves[0])
+                precondition(!broken.safeToResume)
                 precondition(days.filter { !$0.rest }.count == count*52)
                 precondition(Set(days.map(\.date)).count == 365 && days.last?.rest == true)
                 precondition(days[21].phase == "Recovery week")

@@ -101,15 +101,16 @@
    "Review and apply",
    "Looks",
    "Appearance",
-   "Monochrome during Friday Focus",
+   "Monochrome during Friday Focus or work timer",
+   "Deep Ocean during alert quiet hours",
+   "Executive during Project 365 sessions",
+   "Midnight below battery threshold",
    "Midnight in Low Power Mode",
    "Live Editor",
-   "Apply",
-   "Apply layout and appearance",
-   "Editing",
-   "Live preview"
+   "Apply"
   ],
   "fields": [
+   "Midnight below battery threshold",
    "Editing",
    "Preset name",
    "Assistant",
@@ -1510,12 +1511,14 @@
    "Explore open space",
    "Return to the upper right",
    "Dialogue absorption",
+   "Keep final passage visible",
    "Dialogue animation speed",
    "Gravity and motion",
-   "Subtle",
-   "Original"
+   "Subtle"
   ],
-  "fields": []
+  "fields": [
+   "Keep final passage visible"
+  ]
  },
  "ActivityGain": {
   "title": "Activity Gain",
@@ -1623,7 +1626,12 @@
    "Travel checklist",
    "Time zones",
    "Check-in",
-   "Connection checks"
+   "Connection checks",
+   "Home",
+   "Planner",
+   "Assistant",
+   "More",
+   "Settings"
   ],
   "fields": []
  },
@@ -3193,6 +3201,7 @@
   "route": null,
   "controls": [
    "Your year",
+   "Retry workout recovery",
    "Training focus",
    "Gentle volume",
    "Earlier",
@@ -3886,6 +3895,12 @@
    "Review goal metrics",
    "Review routines"
   ],
+  "fields": []
+ },
+ "StudioRootSignals": {
+  "title": "Studio Root Signals",
+  "route": null,
+  "controls": [],
   "fields": []
  },
  "StudioScope": {

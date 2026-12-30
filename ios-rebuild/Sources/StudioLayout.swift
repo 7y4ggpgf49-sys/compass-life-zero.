@@ -18,6 +18,7 @@ enum StudioFace:String,Codable,CaseIterable {
     case standard = "Conversation", singularity = "Singularity", voice = "Voice", commands = "Command Center"
     case minimal = "Minimal", orbit = "Orbit", memory = "Memory", custom = "Custom"
 }
+enum StudioTransition:String,Codable,CaseIterable { case flow = "Flow", quick = "Quick", none = "Instant" }
 enum StudioChart:String,Codable,CaseIterable { case bars = "Bars", line = "Line", area = "Area" }
 enum StudioCard:String,Codable,CaseIterable {
     case day = "Day ring", friday = "Friday", summaries = "Money and wellness", links = "Quick links"
@@ -53,6 +54,7 @@ struct StudioTheme:Codable,Equatable {
     var blur = 0.0
     var photo:UUID?
     var feedback = 1
+    var transition:StudioTransition?
     var chart = StudioChart.bars
     var quick:[Int] = []
     func validate(_ routes:Set<Int>) throws {
@@ -126,6 +128,17 @@ struct StudioLayout:Codable,Equatable {
     var selected = 0
     var conserve = false
     var focusPreset = false
+    var quietPreset:Bool?
+    var workoutPreset:Bool?
+    var batteryLimit:Int?
+    func resolved(_ key:String,focus:Bool,quiet:Bool,saving:Bool,battery:Int?) -> StudioTheme {
+        if saving && conserve { return .preset("Midnight Black") }
+        if let battery,let limit = batteryLimit,battery >= 0,battery <= limit { return .preset("Midnight Black") }
+        if quiet && quietPreset == true { return .preset("Deep Ocean") }
+        if focus && focusPreset { return .preset("Minimal Monochrome") }
+        if key == "Workout" && workoutPreset == true { return .preset("Executive") }
+        return local[key] ?? global
+    }
     var board:StudioBoard { boards.indices.contains(selected) ? boards[selected] : StudioBoard(title:"Home",cards:StudioBoard.original) }
     static func validName(_ name:String) -> Bool {
         !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && name.count <= 42 &&
@@ -133,7 +146,7 @@ struct StudioLayout:Codable,Equatable {
     }
     func validate(_ routes:Set<Int>) throws {
         let keys = Set(routes.map(String.init)+["Home","Planner","Assistant","More","Settings"])
-        guard Set(local.keys).isSubset(of:keys),library.count <= 24,
+        guard [0,10,20,30].contains(batteryLimit ?? 0),Set(local.keys).isSubset(of:keys),library.count <= 24,
               library.keys.allSatisfy(Self.validName),tabs.sorted() == [0,1,2,3,4],
               boards.indices.contains(selected),boards.count <= 16,Set(boards.map(\.id)).count == boards.count,
               Set(boards.map{$0.title.lowercased()}).count == boards.count,

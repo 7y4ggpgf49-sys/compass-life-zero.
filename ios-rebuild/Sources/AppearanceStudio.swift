@@ -61,7 +61,14 @@ struct AppearanceStudio:View {
                     ThemeControls(theme:theme)
                     photoTools
                     RouteSelection(routes:theme.quick,limit:8,label:"Workspace quick actions")
-                    Toggle("Monochrome during Friday Focus",isOn:$draft.focusPreset)
+                    Toggle("Monochrome during Friday Focus or work timer",isOn:$draft.focusPreset)
+                    Toggle("Deep Ocean during alert quiet hours",isOn:Binding(get:{draft.quietPreset == true},set:{ draft.quietPreset = $0 }))
+                    Toggle("Executive during Project 365 sessions",isOn:Binding(get:{draft.workoutPreset == true},set:{ draft.workoutPreset = $0 }))
+                    Picker("Midnight below battery threshold",selection:Binding(get:{draft.batteryLimit ?? 0},set:{ draft.batteryLimit = $0 == 0 ? nil : $0 })) {
+                        Text("Off").tag(0)
+                        ForEach([10,20,30],id:\.self) { value in Text(String(value)+"% or less").tag(value) }
+                    }
+                    Text("Battery and Low Power Mode take priority, then quiet hours, focus, workouts and workspace styles.").font(.caption)
                     Toggle("Midnight in Low Power Mode",isOn:$draft.conserve)
                 }
                 Section("Live Editor") {
@@ -285,6 +292,9 @@ private struct ThemeControls:View {
             Picker("Minimum type size",selection:$theme.textScale) { Text("Device").tag(0);Text("Large").tag(1);Text("Larger").tag(2) }
             Picker("Icons",selection:$theme.symbol) { Text("Small").tag(0);Text("Medium").tag(1);Text("Large").tag(2) }
             Picker("Editor haptics",selection:$theme.feedback) { Text("Off").tag(0);Text("Light").tag(1);Text("Medium").tag(2) }
+            Picker("Section transitions",selection:Binding(get:{theme.transition ?? .flow},set:{theme.transition = $0})) {
+                ForEach(StudioTransition.allCases,id:\.self) { item in Text(item.rawValue).tag(item) }
+            }
             Picker("Task chart",selection:$theme.chart) { ForEach(StudioChart.allCases,id:\.self) { Text($0.rawValue) } }
         }
     }

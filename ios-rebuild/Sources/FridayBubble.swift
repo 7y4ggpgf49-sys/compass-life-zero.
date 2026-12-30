@@ -36,6 +36,7 @@ struct FridayBubble:View {
     @EnvironmentObject private var voice:CompassVoice
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @AppStorage("singularity.mute") private var muted = false
+    @AppStorage("gravity.readingSeconds") private var readingSeconds = 14
     @AppStorage("gravity.bubbleSpeed") private var speed = 1.0
     @AppStorage("gravity.strength") private var gravity = 0.8
     @AppStorage("gravity.density") private var density = 0.7
@@ -73,6 +74,7 @@ struct FridayBubble:View {
         let animated:Bool
         let cursor:Int
         let more:Bool
+        let readingSeconds:Int
     }
     @AppStorage("gravity.radius") private var radius = 110.0
     @AppStorage("gravity.distort") private var distort = true
@@ -143,7 +145,7 @@ struct FridayBubble:View {
         .task(id:Turn(cursor:cursor,page:passage.value,next:passage.next,ready:policy.canAdvance,animated:animate)) {
             await advancePassage()
         }
-        .task(id:Gate(policy:policy,message:passage.value,animated:animate,cursor:cursor,more:passage.next != nil)) {
+        .task(id:Gate(policy:policy,message:passage.value,animated:animate,cursor:cursor,more:passage.next != nil,readingSeconds:readingSeconds)) {
             await present(policy,id:identity)
         }
         .onDisappear {
@@ -221,7 +223,8 @@ struct FridayBubble:View {
         }
         guard gate.mayClose,gate.explicit || passage.next == nil else { return }
         do {
-            let wait = gate.delay(characters:passage.value.count)
+            guard gate.explicit || readingSeconds != 0 else { return }
+            let wait = gate.delay(characters:passage.value.count,minimum:readingSeconds)
             if wait > 0 { try await waitForReading(wait + (animate ? duration : 0)) }
             try Task.checkCancellation()
             guard owner.burst == id,policy.mayClose else { return }

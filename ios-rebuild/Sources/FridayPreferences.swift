@@ -156,6 +156,7 @@ struct FridayPreferences:View {
     @AppStorage("singularity.sleep") private var sleeping = false
     @AppStorage("singularity.focus") private var focus = false
     @AppStorage("singularity.mute") private var muted = false
+    @AppStorage("gravity.readingSeconds") private var readingSeconds = 14
     @AppStorage("singularity.speech") private var speech = true
     @AppStorage("friday.startup") private var startup = true
     @AppStorage("friday.greeting") private var greeting = true
@@ -202,6 +203,14 @@ struct FridayPreferences:View {
                 Text("Tap to type in place, double tap for voice, hold for commands or drag to move. Turn exploration off to stay near your chosen position.").font(.footnote)
             }.id("Living Singularity")
             Section("Dialogue absorption") {
+                Picker("Keep final passage visible",selection:$readingSeconds) {
+                    Text("At least 14 seconds").tag(14)
+                    Text("At least 30 seconds").tag(30)
+                    Text("At least a minute").tag(60)
+                    Text("At least two minutes").tag(120)
+                    Text("Until dismissed or replaced").tag(0)
+                }
+                Text("Pin pauses the passage. Dismiss still absorbs it immediately.").font(.caption)
                 LabeledContent("Animation duration", value: String(format:"%.2f s",FridayBubblePolicy.duration(speed:bubbleSpeed)))
                 Slider(value:$bubbleSpeed,in:0.5...2,step:0.1).accessibilityLabel("Dialogue animation speed")
                 Text("Long replies spiral inward a few lines at a time. Tap the words for the full conversation. Pin to keep reading or hold Friday to reopen the last message.")

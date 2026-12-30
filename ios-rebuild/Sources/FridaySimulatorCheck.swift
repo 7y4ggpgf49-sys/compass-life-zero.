@@ -38,6 +38,8 @@ struct FridaySimulatorCheck:View {
     @State private var tab = 0
     @State private var result = "Starting"
     @State private var catalogID = 0
+    @ObservedObject private var layouts = StudioStore.shared
+    @AppStorage("recovery.pause.effects") private var safeAppearance = false
     @State private var mounted = 0
     @State private var catalogResult = ""
     @ViewBuilder private var home: some View {
@@ -81,15 +83,21 @@ struct FridaySimulatorCheck:View {
         AssistantScreen { conversation in
             AnyView(
                 TabView(selection:$tab) {
-                    home.tag(0).tabItem { Text("Home") }
-                    PlannerScreen().tag(1).tabItem { Text("Planner") }
-                    FridayHome(conversation:conversation).tag(2).tabItem { Text("Assistant") }
-                    MoreScreen().tag(3).tabItem { Text("More") }
-                    SettingsScreen(onLock:{}).tag(4).tabItem { Text("Settings") }
+                    ForEach(safeAppearance ? [0,1,2,3,4] : layouts.current.tabs,id:\.self) { index in
+                        switch index {
+                        case 0: home.studioScope("Home").tabItem { Label("Home", systemImage: "square.grid.2x2") }.tag(0)
+                        case 1: PlannerScreen().studioScope("Planner").tabItem { Label("Planner", systemImage: "calendar") }.tag(1)
+                        case 2: FridayHome(conversation:conversation).studioScope("Assistant").tabItem { Label("Assistant", systemImage: "sparkles") }.tag(2)
+                        case 3: MoreScreen().studioScope("More").tabItem { Label("More", systemImage: "square.grid.3x3") }.tag(3)
+                        case 4: SettingsScreen(onLock:{}).studioScope("Settings").tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
+                        default:EmptyView()
+                        }
+                    }
                 }
                 .modifier(FridayAccess(tab:$tab))
             )
         }
+        .studioRoot()
         .overlay { if !catalogResult.isEmpty { Text(catalogResult).accessibilityIdentifier("catalog.result") } }
         .environmentObject(owner).environmentObject(voice).environmentObject(api).environmentObject(wrist)
         .task {

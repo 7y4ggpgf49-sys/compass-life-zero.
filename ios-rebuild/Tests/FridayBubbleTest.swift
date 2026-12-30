@@ -11,6 +11,8 @@ import Foundation
                 touching:flag(3),pinned:flag(4),streaming:flag(5),paused:flag(6),
                 explicit:flag(7),voiceOver:flag(8))
             precondition(gate.canAdvance == !(flag(1) || flag(3) || flag(4) || flag(6) || flag(7) || flag(8)))
+            precondition(gate.delay(characters:5,minimum:120) == (flag(7) ? 0 : 120))
+            precondition(gate.delay(characters:5,minimum:-100) == (flag(7) ? 0 : 14))
             if flag(0) || flag(1) || flag(2) || flag(3) || flag(6) { precondition(!gate.mayClose) }
             else if flag(7) { precondition(gate.mayClose && gate.delay(characters:420) == 0) }
             else {

@@ -11,8 +11,9 @@ struct FridayBubblePolicy:Equatable {
         guard seconds.isFinite,seconds > 0 else { return 0 }
         return Int((min(3600,seconds)*2).rounded(.up))
     }
-    func delay(characters:Int) -> Double {
-        explicit ? 0 : max(14,Double(characters)/12 + 3)
+    func delay(characters:Int,minimum:Int = 14) -> Double {
+        let seconds = [14,30,60,120].contains(minimum) ? minimum : 14
+        return explicit ? 0 : max(Double(seconds),Double(characters)/12 + 3)
     }
     static func duration(speed:Double) -> Double { 1.5 / min(2,max(0.5,speed)) }
     static func particles(density:Double,conserve:Bool) -> Int {

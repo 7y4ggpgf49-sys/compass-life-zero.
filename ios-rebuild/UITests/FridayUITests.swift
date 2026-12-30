@@ -165,6 +165,8 @@ final class FridayUITests:XCTestCase {
         app.launchArguments = ["-FridayCheck","-FridayTouch","-FridayWakeCheck","-friday.startup","YES",
             "-friday.greeting","YES","-friday.initiative.enabled","YES","-friday.initiative.quiet","NO",
             "-friday.initiative.receipts","empty","-friday.automic","NO","-singularity.speech","NO"]
+        // Exercise controls independently of the default 14-second reading timer.
+        app.launchArguments += ["-gravity.readingSeconds","120"]
         app.launch()
         let pin = app.buttons["friday.bubble.pin"]
         continueAfterFailure = false
@@ -185,6 +187,8 @@ final class FridayUITests:XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-FridayCheck","-FridayBubbleCheck","-singularity.roam","NO"]
+        // Exercise controls independently of the default 14-second reading timer.
+        app.launchArguments += ["-gravity.readingSeconds","120"]
         app.launch()
         let pin = app.buttons["friday.bubble.pin"]
         XCTAssertTrue(pin.waitForExistence(timeout:25),app.debugDescription)
@@ -207,6 +211,8 @@ final class FridayUITests:XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-FridayCheck","-FridayBubbleCheck","-singularity.roam","NO"]
+        // Exercise controls independently of the default 14-second reading timer.
+        app.launchArguments += ["-gravity.readingSeconds","120"]
         app.launch()
         let reply = app.buttons["friday.bubble.reply"]
         XCTAssertTrue(reply.waitForExistence(timeout:25))
@@ -246,6 +252,8 @@ final class FridayUITests:XCTestCase {
     @MainActor func testLongConversationKeepsFullTextAsPassagesAdvance() {
         let app = XCUIApplication()
         app.launchArguments = ["-FridayCheck","-FridayBubbleCheck","-FridayLongReply","-singularity.roam","NO","-gravity.bubbleSpeed","2"]
+        // Exercise controls independently of the default 14-second reading timer.
+        app.launchArguments += ["-gravity.readingSeconds","120"]
         app.launch()
         let reply = app.buttons["friday.bubble.expand"]
         XCTAssertTrue(reply.waitForExistence(timeout:25))

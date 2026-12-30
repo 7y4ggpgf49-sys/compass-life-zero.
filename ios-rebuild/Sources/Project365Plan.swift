@@ -31,6 +31,18 @@ enum Project365Plan {
         var accrued = 0.0
         var breakEnd:Date?
         var id:Int { index }
+        // Validate before constructing stepper ranges, doing arithmetic or binding a ForEach.
+        var safeToResume:Bool {
+            guard (0..<365).contains(index),date.timeIntervalSinceReferenceDate.isFinite,
+                  (0...600).contains(minutes),(1...10).contains(effort),
+                  accrued.isFinite,accrued >= 0,moves.count <= 25,
+                  Set(moves.map(\.id)).count == moves.count else { return false }
+            return moves.allSatisfy { move in
+                (1...20).contains(move.sets) && (0...move.sets).contains(move.completed)
+                && (0...90).contains(move.minutes) && (0...100).contains(move.reps)
+                && (move.minutes > 0 || move.reps > 0) && (0...1500).contains(move.load)
+            }
+        }
         var completed:Int { moves.reduce(0) { $0 + $1.completed } }
         var target:Int { moves.reduce(0) { $0 + $1.sets } }
         var volume:Double { moves.reduce(0) { $0 + Double($1.completed * $1.reps) * $1.load } }
