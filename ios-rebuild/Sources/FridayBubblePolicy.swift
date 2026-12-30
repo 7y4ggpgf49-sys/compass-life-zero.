@@ -7,6 +7,10 @@ struct FridayBubblePolicy:Equatable {
         guard !paused,!touching,!listening,!working,!speaking else { return false }
         return explicit || (!pinned && !streaming && !voiceOver)
     }
+    static func readingTicks(_ seconds:Double) -> Int {
+        guard seconds.isFinite,seconds > 0 else { return 0 }
+        return Int((min(3600,seconds)*2).rounded(.up))
+    }
     func delay(characters:Int) -> Double {
         explicit ? 0 : max(14,Double(characters)/12 + 3)
     }

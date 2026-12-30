@@ -73,7 +73,16 @@ struct LifeSetup:View {
             if focused { ToolbarItemGroup(placement:.keyboard) { Spacer(); Button("Done") { focused = false } } }
         }
         .onAppear { friday.inSetup = true; if !ready { load() } }
-        .onDisappear { pause(); friday.inSetup = false }
+        .onDisappear { pause(); friday.interviewActive = false; friday.inSetup = false }
+        .onChange(of:friday.interviewKeyboard) { _,_ in
+            guard interviewing else { return }
+            stop(); proposal = [:]; focused = true
+        }
+        .onChange(of:friday.interviewVoice) { _,_ in
+            guard interviewing,let f = field else { return }
+            if audio != nil { stop() }
+            else { proposal = [:]; focused = false; listen(f,false) }
+        }
         .onChange(of:phase) { _,new in if new != .active { pause() } }
         .onChange(of:canSpeak) { _,allowed in if !allowed { stop() } }
         .confirmationDialog("Remove the setup answer and its undo copy? Applied changes stay in their workspaces.",isPresented:Binding(get:{removeID != nil},set:{if !$0 { removeID = nil }}),presenting:removeID) { id in
@@ -94,7 +103,7 @@ struct LifeSetup:View {
             Text("\(done.count) of \(fields.count) applicable fields answered")
             Text("\(missing.count) missing · \(required) core · \(missing.count-required) optional").font(.caption)
             Text("Private on this device. Estimates stay labeled. No automatic workspace writes. You choose what to apply.").font(.footnote)
-            if session.running,session.next != nil {
+            if session.next != nil {
                 Button("Continue unfinished setup") { begin(session) }.compassAction()
             }
             if session.previous != nil { Button("Undo last interview answer") { var s = session; s.undo(); _ = save(s) } }
@@ -256,10 +265,11 @@ struct LifeSetup:View {
     private func begin(_ s:LifeInterview,voiceMode:Bool = true) {
         stop()
         guard save(s) else { return }
-        guard let f = field else { interviewing = false; notice = "No more applicable questions in this mode."; return }
+        guard let f = field else { friday.interviewActive = false; interviewing = false; notice = "No more applicable questions in this mode."; return }
         interviewing = true; answer = session.draftID == f.id ? session.draft : ""
         proposal = [:]; estimate = false; clarification = ""; source = "Typed"
-        friday.say(f.prompt)
+        friday.interviewActive = true
+        if !sleeping && !muted { friday.say(f.prompt) }
         if voiceMode && session.mode == .voice && session.editing == nil { listen(f,true) }
     }
     private func preview(_ f:LifeField) {
@@ -290,16 +300,23 @@ struct LifeSetup:View {
             let conversation = source == "Conversation" && !proposal.isEmpty
             if edit || s.next == nil {
                 guard save(s) else { return }
-                interviewing = false; notice = "Saved on this device."
+                endInterview()
+                notice = "Saved on this device."
             } else { begin(s) }
             if conversation { friday.lifeOffer = [:] }
         } catch { notice = error.localizedDescription }
+    }
+    private func endInterview() {
+        if friday.interviewActive && LifeSchema.fields.contains(where:{$0.prompt == friday.text}) {
+            friday.dismissRequested = true
+        }
+        friday.interviewActive = false; interviewing = false; focused = false; proposal = [:]; answer = ""
     }
     private func pause() {
         stop()
         guard interviewing else { return }
         var s = session; s.draftID = field?.id ?? ""; s.draft = answer
-        if save(s) { interviewing = false; proposal = [:]; answer = "" }
+        if save(s) { endInterview() }
     }
     private func stop() {
         ai?.cancel(); ai = nil; audioID = UUID()

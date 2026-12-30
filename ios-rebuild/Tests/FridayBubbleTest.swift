@@ -2,6 +2,9 @@ import Foundation
 
 @main enum FridayBubbleTest {
     static func main() {
+        precondition(FridayBubblePolicy.readingTicks(14) == 28)
+        precondition(FridayBubblePolicy.readingTicks(2.4) == 5)
+        precondition(FridayBubblePolicy.readingTicks(0) == 0)
         for mask in 0..<512 {
             func flag(_ n:Int) -> Bool { mask & (1 << n) != 0 }
             let gate = FridayBubblePolicy(speaking:flag(0),listening:flag(1),working:flag(2),

@@ -60,9 +60,11 @@ struct FridayBubble:View {
     }
     private var animate:Bool { moving && FridayGravity.supported && !voiceOver }
     private var policy:FridayBubblePolicy {
-        .init(speaking:voice.speaking,listening:voice.listening,working:owner.busy,
+        let revealing = animate && cursor == 0 && !owner.suggestionTopic.isEmpty &&
+            !owner.bubblePinned && !owner.dismissRequested && revealed < passage.value.count
+        return .init(speaking:voice.speaking,listening:voice.listening,working:owner.busy,
               touching:touching,pinned:owner.bubblePinned,streaming:owner.streaming,
-              paused:owner.phase != .active || owner.menu || owner.keyboardReply || owner.keyboard < 2000,
+              paused:revealing || owner.phase != .active || owner.menu || owner.keyboardReply || owner.keyboard < 2000,
               explicit:owner.dismissRequested,voiceOver:voiceOver)
     }
     private struct Gate:Equatable {
@@ -177,6 +179,14 @@ struct FridayBubble:View {
             .frame(height:44).opacity(owner.absorbing ? 0 : 1).allowsHitTesting(!owner.absorbing)
             .animation(animate ? .easeOut(duration:0.17) : nil,value:owner.absorbing)
     }
+    // Credit a half second at most per main-actor wake. A stalled UI cannot
+    // consume the reading interval while the controls are unresponsive.
+    @MainActor private func waitForReading(_ seconds:Double) async throws {
+        for _ in 0..<FridayBubblePolicy.readingTicks(seconds) {
+            try await Task.sleep(for:.milliseconds(500))
+            try Task.checkCancellation()
+        }
+    }
     @MainActor private func advancePassage() async {
         guard !Task.isCancelled,owner.burst == identity else { return }
         owner.sweeping = false
@@ -186,7 +196,7 @@ struct FridayBubble:View {
         let duration = FridayBubblePolicy.duration(speed:speed)
         let reading = max(2.4,Double(current.value.count)/15)
         do {
-            try await Task.sleep(for:.seconds(reading + (cursor == 0 && animate ? duration : 0)))
+            try await waitForReading(reading + (cursor == 0 && animate ? duration : 0))
             guard !Task.isCancelled,owner.burst == identity,policy.canAdvance else { return }
             if animate {
                 owner.sweeping = true
@@ -212,7 +222,7 @@ struct FridayBubble:View {
         guard gate.mayClose,gate.explicit || passage.next == nil else { return }
         do {
             let wait = gate.delay(characters:passage.value.count)
-            if wait > 0 { try await Task.sleep(for:.seconds(wait + (animate ? duration : 0))) }
+            if wait > 0 { try await waitForReading(wait + (animate ? duration : 0)) }
             try Task.checkCancellation()
             guard owner.burst == id,policy.mayClose else { return }
             owner.absorbing = true

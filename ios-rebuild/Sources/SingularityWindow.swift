@@ -14,6 +14,9 @@ import UIKit
     }
     @Published var lifeOffer = [String:String]()
     @Published var inSetup = false
+    @Published var interviewActive = false
+    @Published var interviewKeyboard = UUID()
+    @Published var interviewVoice = UUID()
     @Published var openRequest = UUID()
     @Published var backRequest = UUID()
     @Published var origin:String?
@@ -85,6 +88,7 @@ import UIKit
     var orbitQuestion:String?
     var direct = false
     func compose() {
+        if interviewActive { interviewKeyboard = UUID(); return }
         guard !busy || inConversation else { return }
         awake = true
         lastInteraction = Date()
@@ -184,6 +188,7 @@ import UIKit
         lastInteraction = Date()
     }
     func listen() {
+        if interviewActive { interviewVoice = UUID(); return }
         lastInteraction = Date()
         if !expanded { direct = true; awake = true }
         needsMic = true
@@ -205,7 +210,7 @@ import UIKit
             if suggestions.count > 20 { suggestions.removeFirst() }
             announcement = UUID()
         }
-        guard (!expanded || direct), !menu, hiddenUntil == nil,
+        guard (!expanded || direct || interviewActive), !menu, hiddenUntil == nil,
               (direct || !UserDefaults.standard.bool(forKey:"singularity.mute")) else { return }
         if !text.isEmpty && (bubblePinned || touchingBubble) {
             queuedBubble = (value,stream)
