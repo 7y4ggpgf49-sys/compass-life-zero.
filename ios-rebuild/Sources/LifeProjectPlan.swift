@@ -89,7 +89,7 @@ enum LifeKind: String, Codable, Identifiable {
     var locationSearch: Bool { [.trip,.stay,.stop,.ride,.shoot,.rent,.activity].contains(self) }
 }
 
-struct LifeEntry: Codable, Identifiable {
+struct LifeEntry: Codable, Identifiable, Equatable {
     var id = UUID()
     let kind: LifeKind
     var title = "", group = "", notes = "", link = ""
@@ -186,5 +186,54 @@ struct LifeEntry: Codable, Identifiable {
         for key in kind.form.details + kind.form.numbers where !self[key].isEmpty { lines.append(key + " • " + self[key]) }
         lines += [measure ?? "",notes,link,attachment ?? ""]
         return lines.filter { !$0.isEmpty }.joined(separator:"\n")
+    }
+}
+
+/// Local extraction for every Life project schema. Only form values are
+/// accepted. Imported strings never become URLs, actions, settings or grants.
+struct LifeProjectDraft {
+    let original:LifeEntry
+    var keys:[String] { ["Title"] + original.kind.form.details + original.kind.form.numbers }
+    var missing:[String] { keys.filter { value($0,in:original).isEmpty } }
+    private func value(_ key:String,in entry:LifeEntry) -> String {
+        key == "Title" ? entry.title : entry[key]
+    }
+    func extract(_ input:String) -> (values:[String:String],conflicts:Set<String>) {
+        var values = [String:String]()
+        var conflicts = Set<String>()
+        let available = missing
+        for line in input.prefix(100_000).split(whereSeparator:{$0.isNewline}) {
+            guard let split = line.firstIndex(where:{ $0 == ":" || $0 == "=" || $0 == "\t" }) else { continue }
+            let label = line[..<split].trimmingCharacters(in:.whitespaces)
+            guard let key = available.first(where:{ $0.caseInsensitiveCompare(label) == .orderedSame }),
+                  !conflicts.contains(key) else { continue }
+            let raw = line[line.index(after:split)...].trimmingCharacters(in:.whitespaces)
+            guard !raw.isEmpty else { continue }
+            if let prior = values[key],prior != raw { conflicts.insert(key); values[key] = nil }
+            else { values[key] = raw }
+        }
+        return (values,conflicts)
+    }
+    enum Issue:LocalizedError {
+        case stale, invalid(String)
+        var errorDescription:String? {
+            switch self {
+            case .stale:return "The draft changed. Start a new review."
+            case .invalid(let text):return text
+            }
+        }
+    }
+    func applying(_ edits:[String:String],to current:LifeEntry) throws -> LifeEntry {
+        guard original == current else { throw Issue.stale }
+        var result = current
+        let allowed = Set(missing)
+        for (key,value) in edits {
+            let raw = value.trimmingCharacters(in:.whitespacesAndNewlines)
+            guard allowed.contains(key),!raw.isEmpty else { throw Issue.stale }
+            if key == "Title" { result.title = raw }
+            else { result[key] = raw }
+        }
+        if let issue = result.validation { throw Issue.invalid(issue) }
+        return result
     }
 }

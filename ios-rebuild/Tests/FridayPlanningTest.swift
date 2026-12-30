@@ -65,6 +65,13 @@ enum FridayPlanningTest {
         let plan = FridayAdvisor.schedule([write,prep],start:start,budget:35,pause:5,focus:"Draft",shortFirst:false)
         precondition(plan.timeline.map { $0.id } == [prep.id,write.id] && plan.remaining == 0 && plan.warnings.count == 1)
         precondition(FridayAdvisor.schedule([write],start:start,budget:35,pause:5,focus:"",shortFirst:true).timeline.isEmpty)
+        let overlaps = busy + [DateInterval(start:start.addingTimeInterval(600),duration:600)]
+        let protected = FridayAdvisor.schedule([write,prep],start:start,budget:60,pause:5,focus:"",shortFirst:false,busy:overlaps)
+        precondition(protected.timeline.map(\.end) == [start.addingTimeInterval(1800),start.addingTimeInterval(3300)])
+        precondition(protected.remaining == 5)
+        let none = FridayAdvisor.schedule([write,prep],start:start,budget:20,pause:5,focus:"",shortFirst:false,busy:overlaps)
+        precondition(none.timeline.isEmpty && none.remaining == 5 && none.warnings.count == 2)
+        precondition(FridayAdvisor.schedule([],start:start,budget:Int.max,pause:0,focus:"",shortFirst:false).remaining == 0)
         precondition(FridayAdvisor.clauses("Review invoices then pay bills; check receipts") == ["Review invoices","pay bills","check receipts"])
         precondition(FridayAdvisor.matchesReply(sender:"Ann <a@test.com>",subject:"Re: Update",expected:"a@test.com",original:"Update"))
         precondition(!FridayAdvisor.matchesReply(sender:"bad@test.com",subject:"Re: Update",expected:"a@test.com",original:"Update"))

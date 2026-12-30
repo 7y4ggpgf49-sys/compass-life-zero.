@@ -131,8 +131,12 @@ extension FridayRegistry {
             if extra { return list(routines.filter(\.paused).map(\.title),empty:"No paused routines.") }
             let allowed = RoutineRefresh.allowed
             let active = routines.filter { !$0.paused && allowed.contains($0.id.uuidString) }
-            let failures = WorkflowRecovery.shared.delays.count
-            return "\(active.count) enabled routines approved for background refresh. \(failures) workflows pending retry. " + (RoutineRefresh.routinesEnabled ? "iOS decides refresh timing." : "Background routines are inactive.")
+            guard Stability.Service.automation.enabled else { return "Automatic runs are paused. Review Friday permissions to resume." }
+            let recovery = WorkflowRecovery.shared
+            guard recovery.notice.isEmpty else { return recovery.notice }
+            let failures = recovery.delays.count
+            let held = recovery.delays.values.filter(\.needsReview).count
+            return "\(active.count) enabled routines approved for background refresh. \(failures) workflows pending retry, including \(held) requiring manual review. " + (RoutineRefresh.routinesEnabled ? "iOS decides refresh timing." : "Background routines are inactive.")
         }
     }
 }

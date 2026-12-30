@@ -4,13 +4,33 @@ import EventKit
 import UIKit
 
 extension FridayRegistry {
+    static let routes = Dictionary(WorkspaceEntry.all.map { ($0.id,$0.title) },uniquingKeysWith:{ first,_ in first })
+    static func validRoute(_ entry:WorkspaceEntry) -> Bool {
+        let name = entry.title
+        return routes[entry.id] == name &&
+            resolve("Open "+name,routes:routes) == .destination(entry.id) &&
+            resolve("Pin "+name,routes:routes) == .pin(entry.id,true) &&
+            resolve("Unpin this page",context:name,routes:routes) == .pin(entry.id,false)
+    }
+    static func suggestions(for context:String?,pins:String) -> [String] {
+        guard let context,let route = routes.first(where:{ $0.value == context }) else {
+            return quickCommands(for:context)
+        }
+        let pinned = pins.split(separator:",").contains(Substring(String(route.key)))
+        var result = [(pinned ? "Unpin " : "Pin ") + route.value,"Help with this page"]
+        if let area = entry(for:context),area.workspace == route.key {
+            result.insert(area.summary,at:0)
+        }
+        if [5,15,16,35,65].contains(route.key) { result.insert("Check my next move",at:0) }
+        return result
+    }
     struct Reply {
         let message:String
         var destination:WorkspaceEntry? = nil
     }
 
     @MainActor static func handle(_ input:String, context:String?, db:ModelContext, actions:FridayActions, calendar:CompassCalendar) async throws -> Reply? {
-        guard !actions.waiting, let request = resolve(input,context:context) else { return nil }
+        guard !actions.waiting, let request = resolve(input,context:context,routes:routes) else { return nil }
         try Task.checkCancellation()
         let store = ModelContext(db.container)
         store.autosaveEnabled = false
@@ -30,11 +50,15 @@ extension FridayRegistry {
             return Reply(message:"Opening " + entry.title + ".",destination:entry)
         case .pin(let id,let adding):
             guard let entry = WorkspaceEntry.all.first(where:{ $0.id == id }) else { return Reply(message:"This workspace is unavailable.") }
+            let before = UserDefaults.standard.string(forKey:"workspace.pins") ?? ""
+            let wasPinned = before.split(separator:",").contains(Substring(String(id)))
+            if wasPinned == adding { return Reply(message:entry.title + (adding ? " is already pinned." : " is already unpinned.")) }
             let verb = adding ? "Pin " : "Unpin "
             return Reply(message:actions.proposeRegistry(verb + entry.title + " in More?") {
                 let defaults = UserDefaults.standard
                 let key = "workspace.pins"
-                let value = pinList(defaults.string(forKey:key) ?? "",id:id,adding:adding)
+                guard (defaults.string(forKey:key) ?? "") == before else { return "Your pins changed. Review them in More before trying again." }
+                let value = pinList(before,id:id,adding:adding)
                 defaults.set(value,forKey:key)
                 guard defaults.string(forKey:key) == value else { throw CocoaError(.fileWriteUnknown) }
                 return entry.title + (adding ? " pinned." : " unpinned.")

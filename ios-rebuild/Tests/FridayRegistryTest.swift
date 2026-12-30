@@ -2,8 +2,33 @@ import Foundation
 
 @main
 enum FridayRegistryTest {
-    static func main() {
+    static func main() throws {
+        struct Page:Decodable { let route:Int?; let title:String }
+        let root = URL(fileURLWithPath:#filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let index = try Data(contentsOf:root.appendingPathComponent("Sources/WorkspaceIndex.json"))
+        let pages = try JSONDecoder().decode([String:Page].self,from:index)
+        var all:[Int:String] = [:]
+        for page in pages.values {
+            if let id = page.route {
+                precondition(all[id] == nil)
+                all[id] = page.title
+            }
+        }
+        for catalog in [all,all.filter { ![22,23].contains($0.key) }] {
+            precondition(catalog.count == (catalog[22] == nil ? 64 : 66))
+            for (id,name) in catalog {
+                precondition(FridayRegistry.resolve("Open "+name,routes:catalog) == .destination(id),name)
+                precondition(FridayRegistry.resolve("Pin "+name,routes:catalog) == .pin(id,true),name)
+                precondition(FridayRegistry.resolve("Unpin this page",context:name,routes:catalog) == .pin(id,false),name)
+            }
+        }
+        print("PASS • open, pin and unpin resolution for 64 Personal and 66 full workspace names")
         typealias Registry = FridayRegistry
+        let routes = [35:"Adaptive schedule",64:"Storage audit"]
+        precondition(Registry.resolve("pin this page",context:"Storage audit",routes:routes) == .pin(64,true))
+        precondition(Registry.resolve("open adaptive schedule",routes:routes) == .destination(35))
+        precondition(Registry.resolve("unpin storage audit",routes:routes) == .pin(64,false))
+        precondition(Registry.resolve("pin adaptive schedule then pay",routes:routes) == nil)
         precondition(Registry.resolve("Hey Friday, what should I do next?") == .nextMove)
         precondition(Registry.resolve("Review my week") == .reviewTime(7))
         precondition(Registry.resolve("Review my last 30 days") == .reviewTime(30))

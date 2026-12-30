@@ -46,7 +46,7 @@ import UIKit
     static func perform() async {
         schedule()
         guard Stability.Service.automation.enabled else { return }
-        guard !Task.isCancelled, UIApplication.shared.applicationState == .background,
+        guard Stability.Service.automation.enabled,!Task.isCancelled, UIApplication.shared.applicationState == .background,
               UIApplication.shared.isProtectedDataAvailable else { return }
         guard let container = try? CompassRebuiltApp.store.get() else { return }
         if RecoveryRotation.background { RecoveryRotation.check(container) }
@@ -54,12 +54,12 @@ import UIKit
         #if !PERSONAL_BUILD
         await WatchWorkoutSync.refresh(container)
         #endif
-        guard !Task.isCancelled, UIApplication.shared.applicationState == .background,
+        guard Stability.Service.automation.enabled,!Task.isCancelled, UIApplication.shared.applicationState == .background,
               UIApplication.shared.isProtectedDataAvailable else { return }
         if AlertHub.shared.background { await AlertHub.shared.refresh() }
-        guard !Task.isCancelled, UIApplication.shared.applicationState == .background,
+        guard Stability.Service.automation.enabled,!Task.isCancelled, UIApplication.shared.applicationState == .background,
               UIApplication.shared.isProtectedDataAvailable else { return }
-        if routinesEnabled {
+        if routinesEnabled && WorkflowRecovery.shared.readable && WorkflowRecovery.shared.notice.isEmpty {
             do {
                 try CompassRoutine.process(container, backgroundIDs:allowed)
                 UserDefaults.standard.set("Checked " + Date.now.formatted(), forKey:status)
@@ -70,9 +70,9 @@ import UIKit
         if !Task.isCancelled && FridayPulse.background {
             WorkflowRecovery.shared.run("Friday check") { try FridayPulse.process(container) }
         }
-        if !Task.isCancelled && VitalAlerts.background { try? await VitalAlerts.check(container) }
+        if Stability.Service.automation.enabled && !Task.isCancelled && VitalAlerts.background { try? await VitalAlerts.check(container) }
         // Run independently of the pause-routines switch. Only explicitly
         // approved vault sync may use the backend during this refresh.
-        if Stability.Service.synchronization.enabled { await CompassNativeVaultSync.shared.backgroundRefresh(container) }
+        if Stability.Service.automation.enabled && Stability.Service.synchronization.enabled && !Task.isCancelled { await CompassNativeVaultSync.shared.backgroundRefresh(container) }
     }
 }

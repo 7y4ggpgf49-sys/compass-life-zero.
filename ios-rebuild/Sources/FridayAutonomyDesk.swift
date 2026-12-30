@@ -47,7 +47,7 @@ struct FridayAutonomyDesk: View {
     @AppStorage("friday.independent.projects") private var projects = false
     @AppStorage("friday.independent.drafts") private var drafts = false
     @AppStorage("friday.independent.limit") private var limit = 6
-    @Query(filter:#Predicate<DailyRecord> { $0.category == "Friday actions" },sort:\DailyRecord.created,order:.reverse) private var history:[DailyRecord]
+    @Query(filter:#Predicate<DailyRecord> { $0.category == "Friday actions" || $0.category == "Friday approval" },sort:\DailyRecord.created,order:.reverse) private var history:[DailyRecord]
     @State private var confirm = false
     @State private var issues:[FridayDiagnostics.Risk] = []
     @State private var status = ""
@@ -106,10 +106,14 @@ struct FridayAutonomyDesk: View {
                 NavigationLink("Check task links and priorities") { ProgressDesk() }
                 NavigationLink("Adjust time estimates") { FridayCoaching() }
             }.id("Task risks")
-            Section("Independent changes") {
+            Section("Local action history") {
+                Text("Saved batches only. A receipt counts committed changes, not confirmed outcomes or time saved.").font(.caption)
+                LabeledContent("Independent batches",value:String(history.filter{$0.category == "Friday actions"}.count))
+                LabeledContent("Approved batches",value:String(history.filter{$0.category == "Friday approval"}.count))
                 if history.isEmpty { Text("No receipts saved.") }
                 ForEach(history) { record in
                     DisclosureGroup(record.created.formatted() + " • \(record.amount) changes") {
+                        Text(record.category == "Friday approval" ? "Approved" : "Independent").font(.caption)
                         Text(verbatim:record.note).textSelection(.enabled)
                     }
                 }

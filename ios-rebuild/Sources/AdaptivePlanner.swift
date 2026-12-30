@@ -2,51 +2,6 @@ import SwiftUI
 import SwiftData
 import EventKit
 
-struct PlanningOptions: Codable, Equatable {
-    struct Reservation: Identifiable, Codable, Equatable {
-        var id = UUID()
-        var weekday: Int
-        var start: Int
-        var end: Int
-    }
-
-    var start = 480
-    var end = 1260
-    var duration = 30
-    var buffer = 0
-    var overrides: [UUID: Int] = [:]
-    var reserved: [Reservation] = []
-
-    static let key = "compass.planning.options.v1"
-    static func load() -> Self {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let saved = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
-        var valid = saved
-        valid.reserved.removeAll { !(1...7).contains($0.weekday) || $0.start < 0 || $0.end > 1440 || $0.end <= $0.start }
-        valid.buffer = min(60,max(0,saved.buffer))
-        valid.duration = max(5,min(480,saved.duration))
-        valid.overrides = saved.overrides.filter { (5...480).contains($0.value) }
-        valid.start = min(1439,max(0,saved.start))
-        valid.end = min(1440,max(0,saved.end))
-        return valid
-    }
-
-    func unavailable(_ day:Date,cal:Calendar = .current) -> [DateInterval] {
-        let startOfDay = cal.startOfDay(for:day)
-        guard let tomorrow = cal.date(byAdding:.day,value:1,to:startOfDay) else { return [] }
-        func at(_ minute:Int) -> Date {
-            if minute == 1440 { return tomorrow }
-            return cal.date(bySettingHour:minute/60,minute:minute%60,second:0,of:day) ?? startOfDay
-        }
-        var spans = reserved.filter { $0.weekday == cal.component(.weekday,from:day) }.map { ($0.start,$0.end) }
-        spans += [(0,start),(end,1440)]
-        return spans.compactMap { pair in
-            let a = at(pair.0), b = at(pair.1)
-            return b > a ? DateInterval(start:a,end:b) : nil
-        }
-    }
-}
-
 private struct SuggestedBlock: Identifiable {
     let id: UUID
     let title: String
@@ -68,7 +23,9 @@ struct AdaptivePlanner: View {
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Query private var plans: [TaskPlan]
     @State private var day = Date()
-    @State private var options = PlanningOptions.load()
+    @State private var options = PlanningOptions()
+    @State private var saved:PlanningOptions?
+    @State private var failure = ""
     @State private var weekday = Calendar.current.component(.weekday, from: .now)
     @State private var from = 720
     @State private var until = 780
@@ -97,6 +54,10 @@ struct AdaptivePlanner: View {
 
     var body: some View {
         CompassForm {
+            if !failure.isEmpty {
+                Text(failure).foregroundStyle(.red)
+                Button("Reload saved settings",action:reload)
+            }
             NavigationLink("Review overdue dates by daily capacity") { CapacityPlanner() }
             Section("Planning window • local time") {
                 DatePicker("Day", selection: $day, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
@@ -190,13 +151,16 @@ struct AdaptivePlanner: View {
         }
         .disabled(working)
         .pageIdentity("AdaptivePlanner").navigationTitle("Adaptive planner")
+        .onAppear(perform:reload)
         .onDisappear { operation?.cancel() }
         .onChange(of: day) { _, _ in reset() }
         .onChange(of: options) { _, value in
             reset()
-            if let data = try? JSONEncoder().encode(value) {
-                UserDefaults.standard.set(data, forKey: PlanningOptions.key)
-            }
+            guard let saved,value != saved else { return }
+            do {
+                try value.write(replacing:saved)
+                self.saved = value
+            } catch { self.saved = nil; failure = error.localizedDescription }
         }
         .alert("Add event to Calendar?", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } }
@@ -228,6 +192,14 @@ struct AdaptivePlanner: View {
         }.padding(10).compassCard()
     }
 
+    private func reload() {
+        do {
+            let value = try PlanningOptions.read()
+            saved = value
+            options = value
+            failure = ""
+        } catch { saved = nil; failure = error.localizedDescription }
+    }
     private func reset() { suggestions = []; status = "" }
     private func time(_ minutes: Int) -> String { String(format: "%02d:%02d", minutes / 60, minutes % 60) }
 
@@ -257,6 +229,7 @@ struct AdaptivePlanner: View {
     @MainActor
     private func plan(_ approved: SuggestedBlock?) async throws {
         reset()
+        guard saved == options,try PlanningOptions.read() == options else { throw PlanningOptions.Failure.stale }
         let cal = Calendar.current
         let gap = TimeInterval(options.buffer * 60)
         guard let range = cal.dateInterval(of: .day, for: day), range.end > .now else {
@@ -274,12 +247,13 @@ struct AdaptivePlanner: View {
         let reservations = options.reserved.filter { $0.weekday == weekday }
         let names = Set(events.filter { $0.startDate < range.end && $0.endDate > range.start }
             .map { ($0.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
-        var busy = events.filter { $0.availability != .free }.map { DateInterval(start: $0.startDate, end: $0.endDate) }
+        var busy = events.filter { $0.availability != .free && $0.endDate > $0.startDate }.map { DateInterval(start: $0.startDate, end: $0.endDate) }
 
         if includeGoogle {
             busy += try await GoogleAgenda.occupied(googleAPI,in:query)
             try Task.checkCancellation()
         }
+        guard try PlanningOptions.read() == options else { throw PlanningOptions.Failure.stale }
         occupied = busy + options.unavailable(day)
         // Iterate real instants so skipped and repeated local hours follow the selected day.
         func minute(_ date: Date) -> Int { cal.component(.hour, from: date) * 60 + cal.component(.minute, from: date) }
@@ -307,6 +281,11 @@ struct AdaptivePlanner: View {
             event.startDate = block.interval.start
             event.endDate = block.interval.end
             try service.store.save(event, span: .thisEvent, commit: true)
+            guard let id = event.eventIdentifier,let copy = service.store.event(withIdentifier:id),
+                  copy.title == block.title,copy.startDate == block.interval.start,copy.endDate == block.interval.end else {
+                status = "Calendar accepted the save but could not verify it. Check Calendar before trying again."
+                return
+            }
             status = "Saved \(block.title) to \(target.title). Find openings again to replan remaining tasks."
             return
         }

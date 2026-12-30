@@ -43,6 +43,7 @@
   "title": "Adaptive schedule",
   "route": 35,
   "controls": [
+   "Reload saved settings",
    "Review overdue dates by daily capacity",
    "Planning window • local time",
    "Day",
@@ -53,8 +54,7 @@
    "Find openings in Calendar",
    "Add event",
    "Cancel",
-   "Start",
-   "Conflict • adjust time"
+   "Start"
   ],
   "fields": [
    "Day",
@@ -1214,6 +1214,8 @@
   "route": 65,
   "controls": [
    "Offline coaching",
+   "Respect Apple Calendar busy times",
+   "Calendar access",
    "Optional focus or goal",
    "Optional • outline then draft then revise",
    "Favor quick wins",
@@ -1222,8 +1224,7 @@
    "Save displayed linked tasks to Planner",
    "Teach Friday",
    "Learn from similar tasks",
-   "Exact title to correct",
-   "Remember corrected duration"
+   "Exact title to correct"
   ],
   "fields": [
    "Optional focus or goal",
@@ -1486,6 +1487,7 @@
   "controls": [
    "Reopen last dialogue",
    "Appearance Studio",
+   "Life review",
    "Friday Life Setup",
    "List Friday commands",
    "Open code editor",
@@ -1494,8 +1496,7 @@
    "Focus",
    "Mute Friday",
    "Hide for 15 minutes",
-   "Appearance and personality",
-   "Action permissions"
+   "Appearance and personality"
   ],
   "fields": []
  },
@@ -2033,7 +2034,8 @@
   "route": null,
   "controls": [
    "Add to Adaptive Planner",
-   "Cancel"
+   "Cancel",
+   "Undo import"
   ],
   "fields": []
  },
@@ -2162,6 +2164,28 @@
   "fields": [
    "City, neighborhood or landmark",
    "Find"
+  ]
+ },
+ "LifeProjectFill": {
+  "title": "Fill with Friday",
+  "route": null,
+  "controls": [
+   "Ask Friday to Fill This",
+   "Undo draft fill",
+   "Paste lines such as Title: My plan",
+   "Read pasted fields",
+   "Read fields from notes",
+   "Read imported text",
+   "One field at a time",
+   "Field",
+   "Ask about this field",
+   "Next missing field",
+   "Review changes",
+   "Leave empty"
+  ],
+  "fields": [
+   "Paste lines such as Title: My plan",
+   "Field"
   ]
  },
  "LifeProjectsDesk": {
@@ -4525,9 +4549,9 @@
   "controls": [
    "Check storage integrity",
    "Automatic recovery",
-   "Reload encrypted retries",
+   "Retry encrypted storage",
    "No retries waiting",
-   "Retry now",
+   "Resume eligible retries",
    "Encrypted local files",
    "Checkpoints and offline recovery"
   ],
@@ -4542,13 +4566,13 @@
    "Manage pinned workspaces",
    "Compact rows",
    "Alphabetical order",
+   "Rank frequent workspaces on device",
+   "Clear frequency history",
    "Remember recent workspaces on device",
    "Clear recent workspaces",
    "Search personal records",
    "Organize",
-   "Pinned • drag to reorder",
-   "Available",
-   "Done"
+   "Pinned • drag to reorder"
   ],
   "fields": [
    "Workspace category"

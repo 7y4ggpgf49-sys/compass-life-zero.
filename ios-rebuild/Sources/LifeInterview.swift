@@ -436,3 +436,35 @@ struct LifeCreation:Codable,Identifiable,Equatable {
         kind == other.kind && title == other.title && units == other.units && due == other.due && frequency == other.frequency
     }
 }
+
+/// Bind dependent values to one confirmed subject. A similar-looking title,
+/// an estimate, or an expired interview response is not enough.
+struct LifeDraftFacts {
+    let title:String
+    let amount:String?
+    let frequency:String?
+    let day:String?
+    static func confirmed(_ key:String,in s:LifeInterview) -> String? {
+        guard let field = LifeSchema.field(key),let a = s.answers[key],a.status == .confirmed,
+              s.applicable(key),!s.outdated(field),field.parse(a.value) == a.value else { return nil }
+        return a.value
+    }
+    static func choices(_ key:String,in s:LifeInterview) -> [String] {
+        let keys = key == "goal" ? ["goal","fitness"] : [key]
+        var choices:[String] = []
+        for id in keys {
+            if let value = confirmed(id,in:s),!choices.contains(value) { choices.append(value) }
+        }
+        return choices
+    }
+    init?(_ key:String,in s:LifeInterview) {
+        guard ["bill","occasion"].contains(key),let name = Self.confirmed(key,in:s) else { return nil }
+        title = name
+        amount = key == "bill" ? Self.confirmed("cost",in:s) : nil
+        frequency = key == "bill" ? Self.confirmed("frequency",in:s)?.lowercased() : nil
+        day = Self.confirmed(key == "bill" ? "due" : "date",in:s)
+    }
+    func matches(_ text:String) -> Bool {
+        title.caseInsensitiveCompare(text.trimmingCharacters(in:.whitespacesAndNewlines)) == .orderedSame
+    }
+}

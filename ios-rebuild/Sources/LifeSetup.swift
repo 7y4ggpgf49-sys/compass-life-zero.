@@ -390,20 +390,33 @@ struct LifeSetup:View {
         }
     }
     private func publish(_ id:String) {
-        guard let a = session.answers[id],a.status == .confirmed,let f = LifeSchema.field(id) else { return }
+        guard let a = session.answers[id],a.status == .confirmed,let f = LifeSchema.field(id),session.applicable(id) else { return }
         do {
             guard try LifeStorage.read()?.revision == expected else { throw LifeIssue.stale }
             let context = ModelContext(db.container)
-            if ["fitness","goal"].contains(id) {
+            context.autosaveEnabled = false
+            let identifier = UUID()
+            let isGoal = ["fitness","goal"].contains(id)
+            if isGoal {
                 let existing = try context.fetch(FetchDescriptor<CompassGoal>())
                 guard !existing.contains(where:{$0.title.localizedCaseInsensitiveCompare(a.value) == .orderedSame}) else { throw LifeIssue.stale }
-                context.insert(CompassGoal(title:a.value))
+                context.insert(CompassGoal(id:identifier,title:a.value))
             } else {
                 let existing = try context.fetch(FetchDescriptor<CompassMemory>())
                 guard !existing.contains(where:{$0.title == f.prompt}) else { notice = "Already recorded. Review the existing entry in Memory."; return }
-                context.insert(CompassMemory(title:f.prompt,content:a.value))
+                context.insert(CompassMemory(id:identifier,title:f.prompt,content:a.value))
             }
-            try context.save(); notice = "Saved to "+f.area+"."
+            try context.save()
+            let readback = ModelContext(db.container)
+            let verified:Bool
+            if isGoal {
+                let rows = try readback.fetch(FetchDescriptor<CompassGoal>(predicate:#Predicate { $0.id == identifier }))
+                verified = rows.count == 1 && rows.first?.title == a.value
+            } else {
+                let rows = try readback.fetch(FetchDescriptor<CompassMemory>(predicate:#Predicate { $0.id == identifier }))
+                verified = rows.count == 1 && rows.first?.title == f.prompt && rows.first?.content == a.value
+            }
+            notice = verified ? (isGoal ? "Saved to Goals." : "Saved to Memory.") : "Could not verify the save. Check the destination before trying again."
         } catch { notice = error.localizedDescription }
     }
 }

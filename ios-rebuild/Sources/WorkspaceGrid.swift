@@ -22,6 +22,7 @@ struct WorkspaceEntry: Identifiable {
         let matches = all.filter { $0.terms.split(separator:" ").contains(Substring(key)) }
         return matches.count == 1 ? matches.first : nil
     }
+    static let availableIDs = Set(all.map(\.id))
     static var all: [Self] {
         var result: [Self] = []
         result.append(WorkspaceEntry(id:1,title:"Life systems",icon:"square.grid.2x2",group:"Wellness",terms:""))
@@ -95,7 +96,9 @@ struct WorkspaceEntry: Identifiable {
         return result
     }
     @MainActor var screen: some View {
-        destination.background { CompassSky() }.pageIdentity(title).modifier(StudioRoute(id:id)).studioScope(String(id))
+        destination.background { CompassSky() }.pageIdentity(title).modifier(StudioRoute(id:id)).studioScope(String(id)).onAppear {
+            FridayNavigation.visit(id,allowed:Self.availableIDs,in:.standard)
+        }
     }
     @MainActor @ViewBuilder private var destination: some View {
         switch id {
@@ -177,6 +180,8 @@ struct WorkspaceGrid: View {
     @ScaledMetric(relativeTo:.subheadline) private var minimumWidth: CGFloat = 145
     @AppStorage("workspace.pins") private var pins = ""
     @AppStorage("workspace.recent") private var recent = ""
+    @AppStorage("workspace.frequency") private var frequency = false
+    @AppStorage("workspace.visits") private var visits = ""
     @AppStorage("workspace.track") private var track = false
     @AppStorage("workspace.compact") private var compact = false
     @AppStorage("workspace.alpha") private var alpha = false
@@ -192,13 +197,16 @@ struct WorkspaceGrid: View {
     }
     private var favorites: [Int] { ids(pins) }
     private var groups: [String] {
-        ["All","Pinned"] + (track ? ["Recent"] : []) + Set(catalog.map(\.group)).sorted()
+        ["All","Pinned"] + (track ? ["Recent"] : []) + (frequency ? ["Frequent"] : []) + Set(catalog.map(\.group)).sorted()
     }
     private var results: [WorkspaceEntry] {
         let words = query.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         var entries = catalog.filter { entry in
             let name = [entry.title,entry.group,entry.terms].joined(separator:" ")
             return words.allSatisfy { name.localizedCaseInsensitiveContains($0) }
+        }
+        if group == "Frequent",frequency {
+            return FridayNavigation.frequent(visits,allowed:WorkspaceEntry.availableIDs).compactMap { id in entries.first { $0.id == id } }
         }
         if group == "Recent" || group == "Pinned" {
             let ordered = group == "Recent" ? ids(recent) : favorites
@@ -213,14 +221,10 @@ struct WorkspaceGrid: View {
         if selected.contains(id) { selected.removeAll { $0 == id } } else { selected.append(id) }
         pins = encode(selected)
     }
-    private func visit(_ id:Int) {
-        guard track else { return }
-        recent = encode([id] + Array(ids(recent).filter { $0 != id }.prefix(7)))
-    }
     private func card(_ item:WorkspaceEntry) -> some View {
         let pinned = favorites.contains(item.id)
         return NavigationLink {
-            item.screen.onAppear { visit(item.id); FridayLocation.shared.area = item.title }
+            item.screen.onAppear { FridayLocation.shared.area = item.title }
                 .onDisappear { if FridayLocation.shared.area == item.title { FridayLocation.shared.area = nil } }
         } label: {
             if compact || type.isAccessibilitySize {
@@ -275,6 +279,8 @@ struct WorkspaceGrid: View {
             Button("Manage pinned workspaces") { customize = true }
             Toggle("Compact rows",isOn:$compact)
             Toggle("Alphabetical order",isOn:$alpha)
+            Toggle("Rank frequent workspaces on device",isOn:$frequency)
+            if frequency { Button("Clear frequency history",role:.destructive) { visits = "" } }
             Toggle("Remember recent workspaces on device",isOn:$track)
             if track { Button("Clear recent workspaces",role:.destructive) { recent = "" } }
             NavigationLink("Search personal records") { RecordFinder() }
@@ -317,7 +323,7 @@ struct WorkspaceGrid: View {
             if entries.isEmpty {
                 ContentUnavailableView {
                     Label("No workspaces here",systemImage:"square.grid.2x2")
-                } description: { Text("Try a different filter or search.") } actions: {
+                } description: { Text(group == "Frequent" && query.isEmpty ? "Revisit a workspace to see it here. Ranking uses up to 40 visits on this device." : "Try a different filter or search.") } actions: {
                     if group == "Pinned" { Button("Choose pins") { customize = true } }
                     Button("Show all") { query = ""; group = "All" }
                 }
@@ -331,6 +337,10 @@ struct WorkspaceGrid: View {
         }.scrollDismissesKeyboard(.interactively).background { CompassSky() }.searchable(text:$query,prompt:"Find a workspace or tool")
             .toolbar { ToolbarItem(placement:.topBarTrailing) { controls } }
             .orbitSheet(isPresented:$customize) { editor }
+            .onAppear { if !groups.contains(group) { group = "All" } }
+            .onChange(of:frequency) { _,enabled in
+                if !enabled { visits = ""; if group == "Frequent" { group = "All" } }
+            }
             .onChange(of:track) { _,enabled in
                 if !enabled { recent = ""; if group == "Recent" { group = "All" } }
             }

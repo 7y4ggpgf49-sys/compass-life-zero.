@@ -228,7 +228,12 @@ enum FridayAdvisor {
         return rows
     }
 
-    static func schedule(_ input:[Candidate], start:Date, budget:Int, pause:Int, focus:String, shortFirst:Bool) -> Schedule {
+    static func schedule(_ input:[Candidate], start:Date, budget:Int, pause:Int, focus:String, shortFirst:Bool, busy:[DateInterval] = []) -> Schedule {
+        guard (1...1440).contains(budget),(0...60).contains(pause) else {
+            return Schedule(warnings:["Review the available time and break settings."])
+        }
+        let stop = start.addingTimeInterval(Double(budget * 60))
+        var cursor = start
         var result = Schedule(remaining:budget)
         var waiting = input
         var finished = Set<UUID>()
@@ -236,7 +241,7 @@ enum FridayAdvisor {
         func rank(_ task:Candidate) -> Int {
             let urgent = task.due.timeIntervalSince(start) < Double(budget * 60)
             let match = !topic.isDisjoint(with:MemoryRelevance.tokens(task.title))
-            return (urgent ? 100 : 0) + (match ? 50 : 0) + 10 * task.priority + (shortFirst && task.minutes <= 20 ? 25 : 0)
+            return (urgent ? 100 : 0) + (match ? 50 : 0) + 10 * min(2,max(0,task.priority)) + (shortFirst && task.minutes <= 20 ? 25 : 0)
         }
         waiting.sort {
             let a = rank($0), b = rank($1)
@@ -248,13 +253,13 @@ enum FridayAdvisor {
                 break
             }
             let item = waiting.remove(at:next)
-            let needed = item.minutes + (result.timeline.isEmpty ? 0 : pause)
-            guard item.minutes > 0, needed <= result.remaining else {
+            let earliest = cursor.addingTimeInterval(result.timeline.isEmpty ? 0 : Double(pause * 60))
+            guard let slot = FridayStrategy.slot(from:earliest,minutes:item.minutes,end:stop,busy:busy) else {
                 result.warnings.append("Defer \(item.title) • needs \(item.minutes) min")
                 continue
             }
-            result.remaining -= needed
-            let end = start.addingTimeInterval(Double((budget - result.remaining) * 60))
+            let end = slot.end
+            cursor = end
             if end > item.due { result.warnings.append("At risk • \(item.title) would finish after its deadline") }
             var reasons = [item.requirements.isEmpty ? "ready" : "prerequisites scheduled"]
             if !topic.isDisjoint(with:MemoryRelevance.tokens(item.title)) { reasons.append("matches focus") }
@@ -263,6 +268,13 @@ enum FridayAdvisor {
             result.timeline.append(Allocation(task:item,end:end,reason:reasons.joined(separator:", ")))
             finished.insert(item.id)
         }
+        // Count only the available tail. Merge overlaps before subtracting time.
+        var free:TimeInterval = 0
+        for span in busy.sorted(by:{ $0.start < $1.start }) where span.end > cursor && span.start < stop {
+            free += max(0,span.start.timeIntervalSince(cursor))
+            cursor = min(stop,span.end)
+        }
+        result.remaining = Int((free + max(0,stop.timeIntervalSince(cursor))) / 60)
         return result
     }
 

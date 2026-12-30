@@ -182,6 +182,7 @@ struct FridaySimulatorCheck:View {
                 if let target = topic.destination { try verify(StudioStore.routes.contains(target),"Invalid reminder target") }
             }
             for entry in WorkspaceEntry.all {
+                try verify(FridayRegistry.validRoute(entry),"Workspace command mismatch: " + entry.title)
                 try verify(WorkspaceKnowledge.guide(entry.title)?.route == entry.id, "Missing context: " + entry.title)
                 try verify(WorkspaceKnowledge.answer("help here",page:entry.title)?.contains(entry.title) == true,"Missing help: " + entry.title)
             }
@@ -226,6 +227,9 @@ struct FridaySimulatorCheck:View {
             let rows = try ModelContext(fixture).fetch(FetchDescriptor<DailyRecord>())
             try verify(stopped && rows.filter{$0.category == "Journal"}.count == 1 &&
                        rows.filter{$0.category == "Friday approval"}.count == 1,"batch replay protection")
+            let plan = ActionPlan.chain(["Fixture outline","Fixture review"])
+            let planResult = try plan.apply(ModelContext(fixture))
+            try verify(planResult.hasPrefix("Saved 2"),"plan link readback")
             tab = 1
             try await settle { identity == ObjectIdentifier(owner) && !owner.orbFrame.isEmpty && owner.area == "Planner" }
             try verify(identity == ObjectIdentifier(owner) && !owner.orbFrame.isEmpty && owner.area == "Planner","navigation preserved the overlay")

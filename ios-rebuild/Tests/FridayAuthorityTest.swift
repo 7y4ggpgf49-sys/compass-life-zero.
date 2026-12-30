@@ -5,6 +5,13 @@ enum FridayAuthorityTest {
     static func main() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let create = SpokenAction.task("Read",now.addingTimeInterval(3600))
+        let suite = UUID().uuidString
+        let prefs = UserDefaults(suiteName:suite)!
+        defer { prefs.removePersistentDomain(forName:suite) }
+        prefs.set(true,forKey:"friday.independent")
+        precondition(FridayAuthority.read(prefs).permits([create]))
+        prefs.set(true,forKey:"recovery.pause.automation")
+        precondition(!FridayAuthority.read(prefs).permits([create]))
         var authority = FridayAuthority()
         precondition(!authority.permits([create]))
         authority.enabled = true

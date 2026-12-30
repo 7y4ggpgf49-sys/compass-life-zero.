@@ -27,7 +27,7 @@ struct FridayDayDesk: View {
     private var open: [CompassTask] { tasks.filter { !$0.isComplete } }
     private func schedule() -> [String] {
         guard start < end,end.timeIntervalSince(start) <= 86400 else { return [] }
-        let options = PlanningOptions.load()
+        guard let options = try? PlanningOptions.read() else { return [PlanningOptions.Failure.damaged.localizedDescription] }
         let spans = options.unavailable(start) + options.unavailable(end) + busy
         let blocks = spans.map { DateInterval(start:$0.start.addingTimeInterval(-Double(options.buffer*60)),end:$0.end.addingTimeInterval(Double(options.buffer*60))) }
         let corrections = changes.sorted { $0.created > $1.created }.map { ($0.note,$0.amount) }
@@ -165,7 +165,7 @@ struct FridayDayDesk: View {
             guard try await store.requestFullAccessToEvents() else { status = "Allow Calendar access in Settings."; return }
             guard start < end, end.timeIntervalSince(start) <= 86400 else { return }
             guard !Task.isCancelled else { return }
-            let buffer = Double(PlanningOptions.load().buffer)*60
+            let buffer = Double(try PlanningOptions.read().buffer)*60
             let query = store.predicateForEvents(withStart:start.addingTimeInterval(-buffer),end:end.addingTimeInterval(buffer),calendars:nil)
             let originalStart = start, originalEnd = end, google = includeGoogle
             loaded = false

@@ -141,6 +141,6 @@ struct LifeFile {
     func store(_ id:UUID) throws {
         guard let url = Self.location(id,name) else { throw CocoaError(.fileWriteInvalidFileName) }
         try FileManager.default.createDirectory(at:Self.folder(id),withIntermediateDirectories:true)
-        try bytes.write(to:url,options:[.atomic,.completeFileProtection])
+        try bytes.write(to:url,options:[.withoutOverwriting,.completeFileProtection])
     }
 }

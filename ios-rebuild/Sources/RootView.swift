@@ -236,7 +236,8 @@ private struct NativeCompassTabView: View {
                 guard !Task.isCancelled,Stability.Service.automation.enabled else { return }
                 RecoveryRotation.check(db.container)
                 WorkflowRecovery.shared.process(db,watch:wrist)
-                routineError = WorkflowRecovery.shared.delays.isEmpty ? "" : "Workflow retry pending. See Settings → Workflow recovery."
+                let recovery = WorkflowRecovery.shared
+                routineError = recovery.notice.isEmpty ? (recovery.delays.isEmpty ? "" : "Review pending workflows in Settings → Workflow recovery.") : recovery.notice
                 await VitalMonitor.check(db.container,background:false)
                 guard !Task.isCancelled,Stability.Service.automation.enabled else { return }
                 await FridayReplyMonitor.shared.check(db.container,api:linkedAPI)

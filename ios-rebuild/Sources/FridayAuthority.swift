@@ -9,8 +9,8 @@ struct FridayAuthority {
     var drafts = false
     var limit = 6
 
-    static var current: Self {
-        let defaults = UserDefaults.standard
+    static var current: Self { read(.standard) }
+    static func read(_ defaults:UserDefaults) -> Self {
         return Self(enabled:defaults.bool(forKey:"friday.independent") && !defaults.bool(forKey:"recovery.pause.automation"),
                     edits:defaults.bool(forKey:"friday.independent.edits"),
                     projects:defaults.bool(forKey:"friday.independent.projects"),

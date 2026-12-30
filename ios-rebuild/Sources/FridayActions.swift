@@ -189,34 +189,28 @@ import Foundation
             guard !habit.days.contains(key) else { return "Already checked in for \(habit.title) today." }
             guard confirmed else { return review("Check in for \(habit.title) today?",id:habit.id) }
             guard previous?.taskID == habit.id else { return "That habit changed. Ask again." }
-            habit.days.append(key)
-            try db.save()
-            return "Checked in for \(habit.title). Your streak is \(habit.streak(asOf: .now)) days."
+            let saved = try FridayBatch(commands:[command],in:context.container).apply(in:context.container)
+            guard saved.hasPrefix("Saved.") else { return saved }
+            let readback = ModelContext(context.container)
+            let id = habit.id
+            let current = try readback.fetch(FetchDescriptor<DailyHabit>(predicate:#Predicate { $0.id == id }))
+            guard current.count == 1,let copy = current.first,copy.days.contains(key) else { return "Check today's habit entry before retrying." }
+            return "Checked in for \(copy.title). Your streak is \(copy.streak(asOf: .now)) days."
         case .finishGoal(let name):
             let goals = try db.fetch(FetchDescriptor<CompassGoal>()).filter { !$0.isComplete && $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame }
             guard goals.count == 1, let goal = goals.first else { return "Use the exact name of one open goal." }
             guard confirmed else { return review("Complete \(goal.title) without changing linked tasks?",id:goal.id) }
             guard previous?.taskID == goal.id else { return "That goal changed. Ask again." }
-            goal.isComplete = true
-            goal.updatedAt = .now
-            try db.save()
-            return "Completed your goal \(goal.title)."
+            return try FridayBatch(commands:[command],in:context.container).apply(in:context.container)
         case .record(let label,let amount,let note):
             let money = label == "Income" || label == "Expense"
             let value = money ? (Decimal(amount)/100).formatted(.currency(code:"USD")) : String(amount)
             guard confirmed else { return review("Log " + label + " · " + value + " " + note + " for today?") }
-            db.insert(DailyRecord(label,note,amount))
-            try db.save()
-            return "Logged " + value + " in " + label + "."
+            return try FridayBatch(commands:[command],in:context.container).apply(in:context.container)
         case .clarify(let prompt): return prompt
-        case .task(let name,let when):
-            let open = try db.fetch(FetchDescriptor<CompassTask>(predicate:#Predicate { !$0.isComplete }))
-            if open.contains(where:{ $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame && Calendar.current.isDate($0.dueDate,inSameDayAs:when) }) {
-                return "You already have an open task named \(name) that day. I didn’t add another."
-            }
-            db.insert(CompassTask(title:name,dueDate:when))
-            try db.save()
-            return "Added \(name) to Tasks for \(when.formatted(date:.abbreviated,time:.shortened))."
+        case .task:
+            guard confirmed else { return try dispatch([command]) }
+            return try FridayBatch(commands:[command],in:context.container).apply(in:context.container)
         case .finish(let name):
             let all = try db.fetch(FetchDescriptor<CompassTask>(predicate:#Predicate { !$0.isComplete }))
             let matches = all.filter { $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame }
@@ -226,6 +220,10 @@ import Foundation
             guard confirmed else { return review("Mark \(task.title) complete?",id:task.id) }
             guard task.id == previous?.taskID else { return "The task changed. Ask again." }
             try TaskProgress.toggle(task,context:db)
+            let id = task.id
+            let reader = ModelContext(context.container)
+            let copies = try reader.fetch(FetchDescriptor<CompassTask>(predicate:#Predicate { $0.id == id }))
+            guard copies.count == 1,copies.first?.isComplete == true else { return "Check task completion before trying again." }
             return "Completed \(task.title)."
         case .reminder(let name,let when):
             guard when > .now else { return "That time has passed. Please choose a new time." }

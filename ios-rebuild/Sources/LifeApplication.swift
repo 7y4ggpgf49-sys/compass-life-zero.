@@ -51,6 +51,8 @@ struct LifeFill:View {
     var date:Binding<Date>? = nil
     var amount:Binding<String>? = nil
     var frequency:Binding<String>? = nil
+    @State private var draftFacts:LifeDraftFacts?
+    @State private var revision:UUID?
     @State private var billAmount = ""
     @State private var billInterval = ""
     @State private var originalAmount = ""
@@ -71,28 +73,14 @@ struct LifeFill:View {
             billAmount = originalAmount; billInterval = originalInterval
             original = target; originalDate = date?.wrappedValue; value = target
             issue = ""; suggestions = []; suggestedDay = nil; includeDate = false
+            draftFacts = nil; revision = nil
             do {
-                if let s = try LifeStorage.read() {
-                    if field == "bill",amount != nil {
-                        originalAmount = amount?.wrappedValue ?? ""
-                        originalInterval = frequency?.wrappedValue ?? ""
-                        billAmount = originalAmount; billInterval = originalInterval
-                        if let a = s.answers["cost"],a.status == .confirmed,s.applicable("cost") { billAmount = a.value }
-                        if let a = s.answers["frequency"],a.status == .confirmed,s.applicable("frequency"),["Weekly","Biweekly","Monthly"].contains(a.value) { billInterval = a.value.lowercased() }
-                    }
-                    let ids = field == "goal" ? ["goal","fitness"] : [field]
-                    for key in ids {
-                        if let a = s.answers[key],a.status == .confirmed,s.applicable(key),!suggestions.contains(a.value) { suggestions.append(a.value) }
-                    }
-                    if let day = s.answers[field == "bill" ? "due" : "date"],day.status == .confirmed,
-                       date != nil,!suggestions.isEmpty,["bill","occasion"].contains(field) {
-                        let fmt = DateFormatter()
-                        fmt.locale = Locale(identifier:"en_US_POSIX"); fmt.dateFormat = "yyyy-MM-dd"
-                        if let d = fmt.date(from:day.value),let originalDate {
-                            let c = Calendar.current
-                            suggestedDay = c.date(bySettingHour:c.component(.hour,from:originalDate),minute:c.component(.minute,from:originalDate),second:0,of:d)
-                        }
-                    }
+                if let session = try LifeStorage.read() {
+                    revision = session.revision
+                    suggestions = LifeDraftFacts.choices(field,in:session)
+                    draftFacts = LifeDraftFacts(field,in:session)
+                    if value.isEmpty,suggestions.count == 1 { value = suggestions[0] }
+                    useRelatedFacts()
                 }
             } catch { issue = "Saved suggestions unavailable. You can still type." }
             show = true
@@ -103,8 +91,15 @@ struct LifeFill:View {
                     Section(field == "limit" ? "Monthly spending limit" : "Required title") {
                         Text(prompt)
                         Text(original.isEmpty ? "No current value" : "Current · "+original)
-                        ForEach(suggestions,id:\.self) { option in Button(option) { value = option } }
+                        ForEach(suggestions,id:\.self) { option in Button(option) { value = option; useRelatedFacts() } }
                         TextField("Proposed answer",text:$value,axis:.vertical)
+                            .onChange(of:value) { _,_ in
+                                if let facts = draftFacts,!facts.matches(value) {
+                                    if billAmount == facts.amount { billAmount = originalAmount }
+                                    if billInterval == facts.frequency { billInterval = originalInterval }
+                                    suggestedDay = nil; includeDate = false
+                                }
+                            }
                         if amount != nil {
                             Text("Current · "+originalAmount+" USD · "+originalInterval)
                             TextField("Amount in USD",text:$billAmount).keyboardType(.decimalPad)
@@ -117,6 +112,10 @@ struct LifeFill:View {
                     }
                     if !issue.isEmpty { Text(issue) }
                     Button("Fill draft") {
+                        if let revision {
+                            do { guard try LifeStorage.read()?.revision == revision else { throw LifeIssue.stale } }
+                            catch { issue = "Setup changed or became unavailable. Reopen the draft."; return }
+                        }
                         guard original == target,originalDate == date?.wrappedValue else { issue = LifeIssue.stale.localizedDescription; return }
                         guard let valid = LifeSchema.field(field)?.parse(value) else { issue = LifeIssue.invalid.localizedDescription; return }
                         if amount != nil {
@@ -134,21 +133,43 @@ struct LifeFill:View {
             }
         }
     }
+    private func useRelatedFacts() {
+        guard let facts = draftFacts,facts.matches(value) else { return }
+        if amount != nil {
+            if originalAmount.isEmpty,let proposal = facts.amount { billAmount = proposal }
+            if original.isEmpty,let interval = facts.frequency { billInterval = interval }
+        }
+        guard let raw = facts.day,let originalDate else { return }
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier:"en_US_POSIX")
+        fmt.dateFormat = "yyyy-MM-dd"
+        fmt.isLenient = false
+        if let d = fmt.date(from:raw) {
+            let c = Calendar.current
+            let date = c.date(bySettingHour:c.component(.hour,from:originalDate),minute:c.component(.minute,from:originalDate),second:0,of:d)
+            if let date,c.isDate(date,inSameDayAs:d),date >= Date() { suggestedDay = date }
+        }
+    }
+
 }
 
 struct LifeScheduleReview:View {
     let session:LifeInterview
     @State private var message = ""
     @State private var pending:[LifeBlock] = []
-    @State private var original:Data?
+    @State private var original:PlanningOptions?
+    @State private var undo = false
     var body:some View {
         VStack(alignment:.leading) {
             ForEach([true,false],id:\.self) { work in
                 let blocks = LifeBlock.proposed(session,work:work)
                 if !blocks.isEmpty {
                     Button(work ? "Review work hours in Planner" : "Review sleep hours in Planner") {
-                        original = UserDefaults.standard.data(forKey:PlanningOptions.key)
-                        pending = blocks
+                        do {
+                            original = try PlanningOptions.read()
+                            pending = blocks
+                            message = ""
+                        } catch { message = error.localizedDescription }
                     }
                 }
             }
@@ -156,31 +177,39 @@ struct LifeScheduleReview:View {
                 ForEach(pending,id:\.self) { block in
                     Text(LifeSchema.days[block.day-1]+" "+clock(block.start)+"–"+clock(block.end))
                 }
-                Text("Adds weekly unavailable hours only. No calendar events will be sent. Remove individual blocks in Adaptive Planner.")
+                Text("Adds weekly unavailable hours only. No calendar events will be sent. Each new import replaces the previous undo option. You can also remove individual blocks in Adaptive Planner.")
                 Button("Add to Adaptive Planner",action:apply)
                 Button("Cancel") { pending = [] }
             }
+            if let receipt = original?.setupReceipt,!receipt.isEmpty {
+                Button("Undo last planner import (\(receipt.count) blocks)",role:.destructive) { undo = true }
+            }
             if !message.isEmpty { Text(message) }
-        }.onChange(of:session.revision) { _,_ in pending = [] }
+        }
+        .onAppear { original = try? PlanningOptions.read() }
+        .onChange(of:session.revision) { _,_ in pending = [] }
+        .confirmationDialog("Remove only the unchanged hours added by the last import?",isPresented:$undo) {
+            Button("Undo import",role:.destructive) { update(reversing:true) }
+        }
     }
     private func clock(_ time:Int) -> String { String(format:"%02d:%02d",time/60,time%60) }
-    private func apply() {
+    private func apply() { update(reversing:false) }
+    private func update(reversing:Bool) {
         do {
-            let prefs = UserDefaults.standard
-            guard try LifeStorage.read()?.revision == session.revision,
-                  original == prefs.data(forKey:PlanningOptions.key) else { throw LifeIssue.stale }
-            var options = PlanningOptions.load()
-            if let original,try JSONDecoder().decode(PlanningOptions.self,from:original) != options { throw LifeIssue.stale }
-            let existing = options.reserved.map { LifeBlock(day:$0.weekday,start:$0.start,end:$0.end) }
-            let missing = pending.filter{!existing.contains($0)}
-            guard !missing.isEmpty else { message = "Already in your planner."; pending = []; return }
-            for b in missing {
-                guard !existing.contains(where:b.overlaps) else { message = "An existing block overlaps. Review your planner first."; return }
-                options.reserved.append(.init(weekday:b.day,start:b.start,end:b.end))
+            guard let saved = original,try LifeStorage.read()?.revision == session.revision else { throw LifeIssue.stale }
+            var options = saved
+            let notice:String
+            if reversing {
+                try options.undoImport()
+                notice = "Removed the last imported hours."
+            } else {
+                let count = try options.add(pending)
+                notice = count > 0 ? "Added \(count) unavailable blocks." : "Already in your planner."
             }
-            prefs.set(try JSONEncoder().encode(options),forKey:PlanningOptions.key)
-            guard PlanningOptions.load() == options else { throw LifeIssue.stale }
-            message = "Added \(missing.count) unavailable blocks."; pending = []
+            try options.write(replacing:saved)
+            original = options
+            message = notice
+            pending = []
         } catch { message = error.localizedDescription }
     }
 }

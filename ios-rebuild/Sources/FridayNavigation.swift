@@ -55,3 +55,25 @@ enum FridayNavigation {
         return stats + (issues.isEmpty ? "\nNo merge markers, editor placeholders or explicit crash patterns found." : "\n" + issues.prefix(8).joined(separator:"\n"))
     }
 }
+
+extension FridayNavigation {
+    /// Opt-in local route IDs only. Never store titles, queries or field values.
+    static func visit(_ id:Int,allowed:Set<Int>,in prefs:UserDefaults) {
+        guard allowed.contains(id) else { return }
+        func update(_ key:String,unique:Bool,limit:Int) {
+            let ids = (prefs.string(forKey:key) ?? "").split(separator:",").compactMap { Int($0) }.filter(allowed.contains)
+            guard ids.first != id else { return }
+            let prior = unique ? ids.filter { $0 != id } : ids
+            prefs.set(([id] + prior.prefix(limit-1)).map(String.init).joined(separator:","),forKey:key)
+        }
+        if prefs.bool(forKey:"workspace.track") { update("workspace.recent",unique:true,limit:8) }
+        if prefs.bool(forKey:"workspace.frequency") { update("workspace.visits",unique:false,limit:40) }
+    }
+    static func frequent(_ raw:String,allowed:Set<Int>) -> [Int] {
+        let ids = raw.split(separator:",").prefix(40).compactMap { Int($0) }.filter(allowed.contains)
+        let counts = Dictionary(grouping:ids,by:{ $0 }).mapValues(\.count)
+        var seen = Set<Int>()
+        let unique = ids.filter { seen.insert($0).inserted && counts[$0,default:0] >= 2 }
+        return Array(unique.sorted { counts[$0,default:0] > counts[$1,default:0] }.prefix(8))
+    }
+}

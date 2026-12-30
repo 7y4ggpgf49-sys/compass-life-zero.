@@ -79,12 +79,22 @@ enum FridayRegistry {
         return "Try “\(item.summary)” or “\(item.example)”."
     }
 
-    static func resolve(_ raw:String, context:String? = nil) -> Request? {
+    static func resolve(_ raw:String, context:String? = nil, routes:[Int:String] = [:]) -> Request? {
         let text = normalized(raw)
         let key = text.lowercased().trimmingCharacters(in:CharacterSet(charactersIn:"."))
         if ["what should i do next","what is my next move","check my next move"].contains(key) { return .nextMove }
         if key == "review my week" { return .reviewTime(7) }
         if key == "review my last 30 days" { return .reviewTime(30) }
+        // Only the compiled-in workspace list may supply route IDs.
+        for prefix in ["open ","pin ","unpin "] where key.hasPrefix(prefix) {
+            var target = String(key.dropFirst(prefix.count))
+            if target == "this page",let context, prefix != "open " { target = context.lowercased() }
+            let exact = routes.filter { $0.value.lowercased() == target }
+            if exact.count == 1,let id = exact.first?.key {
+                return prefix == "open " ? .destination(id) : .pin(id,prefix == "pin ")
+            }
+            if exact.count > 1 { return .help("Choose the exact destination in More.") }
+        }
         let current = entry(for:context)
         if ["summarize this page","check this page","summarize this workspace"].contains(key) {
             guard let current else { return .help("Name a page or allow page context first.") }

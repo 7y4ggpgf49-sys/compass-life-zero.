@@ -2,6 +2,24 @@ import Foundation
 
 @main enum LifeWorkflowsTest {
     static func main() {
+        let schemas = LifeArea.allCases.flatMap(\.kinds)
+        precondition(Set(schemas).count == schemas.count)
+        for kind in schemas {
+            let input = LifeEntry(kind)
+            let review = LifeProjectDraft(original:input)
+            let proposal = review.extract("Title: Sample\ncommand: send an email\nstate: Done\nlink: https://example.com")
+            precondition(proposal.values == ["Title":"Sample"])
+            precondition(review.extract("Title: One\nTitle: Two").conflicts == ["Title"])
+            let result = try! review.applying(proposal.values,to:input)
+            precondition(result.title == "Sample" && result.state == input.state && result.link == input.link)
+            precondition((try? review.applying(proposal.values,to:result)) == nil)
+            precondition((try? review.applying(["Title":"Sample","command":"Send"],to:input)) == nil)
+        }
+        let draft = LifeProjectDraft(original:LifeEntry(.rent))
+        let values = draft.extract("Title: Flat\nMonthly rent: 1200\nDeposit: 900")
+        precondition((try? draft.applying(values.values,to:draft.original))?.n("Monthly rent") == 1200)
+        precondition((try? draft.applying(["Title":"Flat","Deposit":"NaN"],to:draft.original)) == nil)
+        print("PASS • \(schemas.count) Life project forms, draft isolation, conflicts and field validation")
         var person = LifeEntry(.person,group:"Maya")
         person.title = "Maya"
         person["Interests"] = "reading, hiking"

@@ -252,6 +252,7 @@ private struct LifeComparison: View {
 private struct LifeEdit: View {
     let area:LifeArea
     @State var entry:LifeEntry
+    @State private var baseline:LifeEntry?
     var creating = false
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -313,6 +314,7 @@ private struct LifeEdit: View {
     }
     var body: some View {
         CompassForm {
+            LifeProjectFill(entry:$entry,extracted:pending?.extracted ?? "")
             highlights.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             Section {
                 TextField(entry.kind == .person ? "Name" : "Title",text:$entry.title)
@@ -352,6 +354,7 @@ private struct LifeEdit: View {
             if !status.isEmpty { Section { Text(verbatim:status) } }
             if !creating { Button("Delete record",role:.destructive) { removing = true } }
         }
+        .onAppear { if baseline == nil { baseline = entry } }
         .pageIdentity("LifeEdit").navigationTitle(spec.label)
         .navigationBarTitleDisplayMode(.inline)
         .disabled(working)
@@ -379,6 +382,7 @@ private struct LifeEdit: View {
                 do {
                     let file = try await Task.detached { try LifeFile.load(url) }.value
                     pending = file
+                    entry.attachment = nil
                     if entry.title.isEmpty { entry.title = file.name }
                     if entry.notes.isEmpty { entry.notes = file.extracted }
                     status = "Save the record to keep a local copy."
@@ -400,7 +404,7 @@ private struct LifeEdit: View {
                         ShareLink("Share file copy",item:url)
                     } else {
                         Text("The file copy is unavailable on this device.")
-                        Button("Choose replacement") { entry.attachment = nil; importing = true }
+                        Button("Choose replacement") { importing = true }
                     }
                 } else {
                     Button(pending?.name ?? "Import a file copy") { importing = true }
@@ -498,33 +502,61 @@ private struct LifeEdit: View {
         entry.group = entry.group.trimmingCharacters(in:.whitespacesAndNewlines)
         if !delete, let validation = entry.validation { status = validation; return }
         let db = ModelContext(context.container)
-        var copied = false
+        db.autosaveEnabled = false
+        let key = "life1:" + entry.id.uuidString
+        let filter = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.category == "Life projects" && $0.sourceID == key })
+        var copied:URL?
+        var committed = false
         do {
+            let matches = try db.fetch(filter)
             let record:DailyRecord
             if creating {
+                guard matches.isEmpty,!delete else { throw LifeIssue.stale }
                 record = DailyRecord("Life projects","",0)
                 db.insert(record)
             } else {
-                let filter = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.category == "Life projects" })
-                guard let match = try db.fetch(filter).first(where:{ LifeEntry.decode($0)?.id == entry.id }) else { status = "Record is no longer available."; return }
-                record = match
+                guard let baseline,matches.count == 1,let current = matches.first,
+                      LifeEntry.decode(current) == baseline else {
+                    status = "The stored record changed or is unavailable. Your draft is still here. Reopen the latest record before saving."
+                    return
+                }
+                record = current
             }
             if delete { db.delete(record) }
             else {
                 if let pending {
                     try pending.store(entry.id)
-                    copied = true
+                    copied = LifeFile.location(entry.id,pending.name)
                     entry.attachment = pending.name
                 }
                 record.note = String(decoding:try JSONEncoder().encode(entry),as:UTF8.self)
-                record.sourceID = "life1:" + entry.id.uuidString
+                record.sourceID = key
             }
             try db.save()
-            if delete, entry.attachment != nil { try? FileManager.default.removeItem(at:LifeFile.folder(entry.id)) }
+            committed = true
+            let reader = ModelContext(context.container)
+            let saved = try reader.fetch(filter)
+            if delete {
+                guard saved.isEmpty else { throw LifeIssue.stale }
+                if let name = baseline?.attachment,let url = LifeFile.location(entry.id,name),
+                   FileManager.default.fileExists(atPath:url.path) {
+                    try FileManager.default.removeItem(at:url)
+                }
+            } else {
+                guard saved.count == 1,let current = saved.first,LifeEntry.decode(current) == entry else { throw LifeIssue.stale }
+            }
             dismiss()
         } catch {
-            if copied { try? FileManager.default.removeItem(at:LifeFile.folder(entry.id)); entry.attachment = nil }
-            status = error.localizedDescription
+            if committed {
+                status = "The database accepted the change but verification or file cleanup failed. Check the record and local file before retrying."
+            } else {
+                if let copied {
+                    do { try FileManager.default.removeItem(at:copied) }
+                    catch { status = "The record was not saved. A local file copy may remain."; return }
+                    entry.attachment = baseline?.attachment
+                }
+                status = error.localizedDescription
+            }
         }
     }
 }

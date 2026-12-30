@@ -17,6 +17,12 @@ import Foundation
         let saved = try JSONEncoder().encode(retry)
         let copy = try JSONDecoder().decode(RetryPlan.self,from:saved)
         precondition(copy == retry)
+        for _ in 0..<4 { retry.failed(now) }
+        precondition(retry.needsReview && !retry.ready(.distantFuture))
+        var bad = RetryPlan(failures:Int.max)
+        bad.failed(now)
+        precondition(bad.needsReview && !bad.ready(.distantFuture))
+        precondition(RetryPlan().ready(now))
         print("Local aliases, duplicate rules, confirmation guards and workflow recovery passed")
     }
 }

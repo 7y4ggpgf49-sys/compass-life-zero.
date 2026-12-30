@@ -87,11 +87,12 @@ struct FridayQuickPanel:View {
                             owner.reopenBubble()
                         }.disabled(owner.expanded)
                     }
-                    ForEach(FridayRegistry.quickCommands(for:owner.context),id:\.self) { command in
+                    ForEach(FridayRegistry.suggestions(for:owner.context,pins:UserDefaults.standard.string(forKey:"workspace.pins") ?? ""),id:\.self) { command in
                         Button(command) { submit(command) }
                     }
                     Text("Try “Preview layout use Aurora” or “Preview layout switch to Orbit”.").font(.caption)
                     NavigationLink("Appearance Studio") { AppearanceStudio() }
+                    NavigationLink("Life review") { LifePulseDesk() }
                     NavigationLink("Friday Life Setup") { LifeSetup() }
                     Button("List Friday commands") { submit("List Friday commands") }
                     Button("Open code editor") { submit("Open code editor") }

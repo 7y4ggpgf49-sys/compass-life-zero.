@@ -11,6 +11,21 @@ import Foundation
         precondition(matches.count == 2 && matches.first?.contains("saved") == true)
         precondition(FridayNavigation.matches("the",entries:["the gold"]).isEmpty)
         precondition(FridayNavigation.diagnostics("let a = 1\n<<<<<<< branch").contains("line 2"))
+        let suite = UUID().uuidString
+        let prefs = UserDefaults(suiteName:suite)!
+        defer { prefs.removePersistentDomain(forName:suite) }
+        let allowed:Set<Int> = [3,5,7]
+        func visit(_ i:Int) { FridayNavigation.visit(i,allowed:allowed,in:prefs) }
+        visit(3)
+        precondition(prefs.string(forKey:"workspace.visits") == nil)
+        prefs.set(true,forKey:"workspace.frequency")
+        [3,5,7,5,3,3,99].forEach(visit)
+        precondition(prefs.string(forKey:"workspace.recent") == nil)
+        precondition(FridayNavigation.frequent(prefs.string(forKey:"workspace.visits")!,allowed:allowed) == [3,5])
+        prefs.set(true,forKey:"workspace.track")
+        for _ in 0..<50 { visit(3);visit(5) }
+        precondition(prefs.string(forKey:"workspace.recent") == "5,3")
+        precondition(prefs.string(forKey:"workspace.visits")!.split(separator:",").count == 40)
         print("Tab routing, local history ranking and source diagnostics passed")
     }
 }

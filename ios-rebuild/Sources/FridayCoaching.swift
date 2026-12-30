@@ -1,8 +1,32 @@
 import SwiftUI
 import SwiftData
+import EventKit
 
 @MainActor enum FridayCoach {
     static func make(db:ModelContext,budget:Int=60,pause:Int=5,focus:String="",custom:[String]=[]) throws -> FridayAdvisor.Schedule {
+        guard (1...480).contains(budget) else { throw PlanningOptions.Failure.damaged }
+        let options = try PlanningOptions.read()
+        let start = Date(), end = start.addingTimeInterval(Double(budget*60))
+        let pad = Double(options.buffer * 60)
+        var busy:[DateInterval] = []
+        let configured = UserDefaults.standard.object(forKey:PlanningOptions.key) != nil
+        if configured {
+            busy = options.unavailable(start)
+            if !Calendar.current.isDate(start,inSameDayAs:end) { busy += options.unavailable(end) }
+        }
+        let checkCalendar = UserDefaults.standard.bool(forKey:"friday.coach.calendar")
+        if checkCalendar {
+            guard EKEventStore.authorizationStatus(for:.event) == .fullAccess else {
+                throw TaskProgress.Problem("Calendar checks are enabled. Allow full Calendar access in Settings or turn off the check in Coaching.")
+            }
+            let store = EKEventStore()
+            let predicate = store.predicateForEvents(withStart:start.addingTimeInterval(-pad),end:end.addingTimeInterval(pad),calendars:nil)
+            busy += store.events(matching:predicate).compactMap { event -> DateInterval? in
+                guard event.availability != .free,event.status != .canceled,let a = event.startDate,let b = event.endDate,b > a else { return nil }
+                return DateInterval(start:a,end:b)
+            }
+        }
+        let blocked = busy.map { DateInterval(start:$0.start.addingTimeInterval(-pad),end:$0.end.addingTimeInterval(pad)) }
         let tasks = try db.fetch(FetchDescriptor<CompassTask>())
         let plans = try db.fetch(FetchDescriptor<TaskPlan>())
         let logs = try db.fetch(FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.category == "Work (min)" || $0.category == "Time correction" },sortBy:[SortDescriptor(\.created,order:.reverse)]))
@@ -20,7 +44,7 @@ import SwiftData
             for task in tasks where !task.isComplete {
                 let rule = rules[task.id]
                 let required = (rule?.requirements ?? []).filter { !completed.contains($0) }
-                input.append(.init(id:task.id,title:task.title,due:task.dueDate,priority:rule?.priority ?? 1,requirements:required,minutes:duration(task.title)))
+                input.append(.init(id:task.id,title:task.title,due:task.dueDate,priority:rule?.priority ?? 1,requirements:required,minutes:options.overrides[task.id] ?? duration(task.title)))
             }
         } else {
             for clause in custom {
@@ -28,7 +52,9 @@ import SwiftData
                 input.append(.init(id:UUID(),title:clause,due:.distantFuture,priority:1,requirements:requirements,minutes:duration(clause)))
             }
         }
-        return FridayAdvisor.schedule(input,start:.now,budget:budget,pause:pause,focus:focus,shortFirst:UserDefaults.standard.bool(forKey:"friday.quickFirst"))
+        var plan = FridayAdvisor.schedule(input,start:start,budget:budget,pause:max(pause,options.buffer),focus:focus,shortFirst:UserDefaults.standard.bool(forKey:"friday.quickFirst"),busy:blocked)
+        if !checkCalendar { plan.warnings.append("Calendar was not checked. Enable it in Coaching to use Apple Calendar busy times.") }
+        return plan
     }
     static func spoken(_ question:String, db:ModelContext) throws -> String? {
         let normalized = SpokenAction.normalized(question).lowercased()
@@ -39,13 +65,18 @@ import SwiftData
         }
         guard ["plan my next hour","what can i finish in an hour","coach my next hour"].contains(normalized) else { return nil }
         let plan = try make(db:db)
-        guard !plan.timeline.isEmpty else { return plan.warnings.first ?? "No open tasks." }
-        return "With five minutes between tasks, try this order. " + plan.timeline.map { "\($0.task.title), \($0.task.minutes) minutes." }.joined(separator:" ") + " " + (plan.warnings.first ?? "")
+        guard !plan.timeline.isEmpty else { return (["No tasks scheduled."] + Array(plan.warnings.prefix(2))).joined(separator:" ") }
+        let steps = plan.timeline.map { item in
+            let start = item.end.addingTimeInterval(-Double(item.task.minutes*60))
+            return start.formatted(date:.omitted,time:.shortened) + " • " + item.task.title + ", \(item.task.minutes) minutes."
+        }
+        return (["Suggested plan."] + steps + Array(plan.warnings.prefix(3))).joined(separator:" ")
     }
 }
 
 struct FridayCoaching: View {
     @Environment(\.modelContext) private var db
+    @AppStorage("friday.coach.calendar") private var checkCalendar = false
     @AppStorage("friday.quickFirst") private var quick = false
     @AppStorage("friday.coach.pause") private var pause = 5
     @AppStorage("friday.coach.budget") private var budget = 60
@@ -60,7 +91,11 @@ struct FridayCoaching: View {
     var body: some View {
         CompassForm("FridayCoaching",["Offline coaching", "Teach Friday"]) {
             Section("Offline coaching") {
-                Text("Optimize open tasks or enter ordered steps. Friday checks prerequisites, estimated work, breaks and deadlines. Calendar availability is not checked.").font(.caption)
+                Toggle("Respect Apple Calendar busy times",isOn:$checkCalendar)
+                    .onChange(of:checkCalendar) { _,_ in plan = nil; saveable = false }
+                Text("Uses your saved planner hours, travel gap and task estimates. Calendar checks require full access. Google calendars are included only if visible in Apple Calendar.").font(.caption)
+                NavigationLink("Calendar access") { NativeCalendarScreen() }
+                Text("Optimize open tasks or enter ordered steps. Friday checks prerequisites, estimated work, breaks and deadlines.").font(.caption)
                 TextField("Optional focus or goal",text:$focus).guideField("Optional focus or goal",empty:focus.isEmpty)
                 TextField("Optional • outline then draft then revise",text:$custom,axis:.vertical)
                 Stepper("Available • \(budget) minutes",value:$budget,in:15...480,step:15)
@@ -80,7 +115,7 @@ struct FridayCoaching: View {
             }.id("Offline coaching")
             if !status.isEmpty { Text(status) }
             if let plan {
-                Section("Last plan • \(plan.remaining) minutes free") {
+                Section("Last plan • \(plan.remaining) minutes available after the plan") {
                     ForEach(plan.timeline) { item in
                         VStack(alignment:.leading) {
                             Text(item.task.title).font(.headline).fridayLens(.deadline)
@@ -111,7 +146,7 @@ struct FridayCoaching: View {
                     do { try context.save(); status = "Rebuild the plan to apply this estimate. Remove the correction in Daily log to undo." }
                     catch { status = error.localizedDescription }
                 }.disabled(correction.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-                Text("Try asking Friday “Plan my next hour”. The voice plan uses five-minute breaks.").font(.caption)
+                Text("Try asking Friday “Plan my next hour”. Voice plans leave at least five minutes between tasks.").font(.caption)
             }.id("Teach Friday")
         }.pageIdentity("FridayCoaching").navigationTitle("Offline coach")
     }

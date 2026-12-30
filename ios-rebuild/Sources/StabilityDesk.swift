@@ -204,7 +204,7 @@ struct StabilityDesk:View {
                 } catch { record("Studio",false) }
             }
             if subset.contains("Catalog") {
-                let missing = WorkspaceEntry.all.filter { WorkspaceKnowledge.guide($0.title)?.route != $0.id || WorkspacePaths.steps[$0.id] == nil || UIImage(systemName:$0.icon) == nil }
+                let missing = WorkspaceEntry.all.filter { !FridayRegistry.validRoute($0) || WorkspaceKnowledge.guide($0.title)?.route != $0.id || WorkspacePaths.steps[$0.id] == nil || UIImage(systemName:$0.icon) == nil }
                 record("Catalog",missing.isEmpty)
                 if !missing.isEmpty { lines.append("Inspect workspace IDs "+missing.map { String($0.id) }.joined(separator:", ")) }
             }
@@ -235,8 +235,8 @@ struct StabilityDesk:View {
 
     private func check(_ id:Int?) {
         let items = WorkspaceEntry.all.filter { id == nil || $0.id == id }
-        let missing = items.filter { WorkspaceKnowledge.guide($0.title)?.route != $0.id || WorkspacePaths.steps[$0.id] == nil || UIImage(systemName:$0.icon) == nil }
-        log.finish("\(Date()) • \(items.count) routes • missing index, guide or symbol: "+(missing.isEmpty ? "none" : missing.map(\.title).joined(separator:", ")))
+        let missing = items.filter { !FridayRegistry.validRoute($0) || WorkspaceKnowledge.guide($0.title)?.route != $0.id || WorkspacePaths.steps[$0.id] == nil || UIImage(systemName:$0.icon) == nil }
+        log.finish("\(Date()) • \(items.count) routes • missing command mapping, index, guide or symbol: "+(missing.isEmpty ? "none" : missing.map(\.title).joined(separator:", ")))
     }
     private func cleanup() {
         let ids = (1...8).map { prefix+String($0) }
