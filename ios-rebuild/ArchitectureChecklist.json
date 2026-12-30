@@ -1,7 +1,7 @@
 {
   "baseline": "698203d",
   "rollback": "rollback/compass-build-50",
-  "build": 52,
+  "build": 53,
   "deviceVerification": "untested",
   "phases": [
     {
@@ -112,7 +112,7 @@
         "LifeSetup.swift"
       ],
       "scope": "Check activation geometry and provide a larger resume control. Preserve renderer.",
-      "remaining": "Retest the three inconsistent Build 50 UI cases on hardware. Measure sustained frame times."
+      "remaining": "Retest greeting Pin hit testing and the three inconsistent Build 50 UI cases on hardware. Measure sustained frame times."
     },
     {
       "phase": 11,

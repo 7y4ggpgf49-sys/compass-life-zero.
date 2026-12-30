@@ -14,6 +14,25 @@ import CoreGraphics
         precondition(SingularityPolicy.keyboardEdge(CGRect(x:0,y:600,width:400,height:260),in:area) == .greatestFiniteMagnitude)
         precondition(SingularityPolicy.keyboardEdge(CGRect(x:0,y:440,width:400,height:260),in:area) == 440)
         precondition(SingularityPolicy.keyboardEdge(.zero,in:area) == .greatestFiniteMagnitude)
+        for diameter:CGFloat in [30,48,80] {
+            for x:CGFloat in [42,200,358] {
+                for y:CGFloat in [48,300,552] {
+                    let center = CGPoint(x:x,y:y)
+                    let size = CGSize(width:292,height:124)
+                    let anchor = SingularityPolicy.bubble(center:center,size:size,screen:area,diameter:diameter)
+                    let card = CGRect(x:anchor.x-146,y:anchor.y-62,width:292,height:124)
+                    let host = SingularityPolicy.CompanionLayout(center:center,diameter:diameter,message:card)
+                    let local = CGRect(origin:.zero,size:host.frame.size)
+                    guard let dialogue = host.dialogue else { preconditionFailure() }
+                    precondition(local.contains(dialogue) && local.contains(host.body))
+                    precondition(dialogue.offsetBy(dx:host.frame.minX,dy:host.frame.minY) == card)
+                    let single = SingularityPolicy.CompanionLayout(center:center,diameter:diameter,message:nil)
+                    precondition(single.dialogue == nil && single.frame.width == diameter)
+                    precondition(host.body.offsetBy(dx:host.frame.minX,dy:host.frame.minY) == single.frame)
+                    precondition(!dialogue.intersects(host.body))
+                }
+            }
+        }
         let control = CGRect(x:150,y:240,width:100,height:60)
         let left = CGPoint(x:30,y:270), right = CGPoint(x:370,y:270)
         let around = SingularityPolicy.waypoint(from:left,to:right,in:area,diameter:48,avoiding:[control])

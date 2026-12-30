@@ -222,7 +222,7 @@ struct LivingOrb:View {
     }
 }
 
-/// Restrict the full-screen layout container to its two interactive islands.
+/// Restrict the measured companion container to its two interactive islands.
 /// Never override child accessibilityHidden flags on the parent container.
 private struct FridayTouchRegion:Shape {
     let center:CGPoint
@@ -281,9 +281,6 @@ struct SingularityField:View {
         let docking = owner.keyboardReply || owner.reviewMessage != nil
         let dock = CGPoint(x:screen.midX,y:min(screen.maxY,owner.keyboard)-215-diameter/2)
         let center = SingularityPolicy.clamp(docking ? dock : (flight?.position ?? saved(bounds)),bounds)
-        let origin = screen.origin
-        let x = center.x - origin.x - diameter/2
-        let y = center.y - origin.y - diameter/2
         companion(center,bounds)
             .onChange(of:bounds,initial:true) { _,b in
                 let start = flight?.position ?? owner.gravity.lastPosition ?? saved(b)
@@ -327,7 +324,6 @@ struct SingularityField:View {
             .onChange(of:radius) { _,_ in refreshLens() }
             .onDisappear { owner.gravity.frames.send(nil) }
             .background { motionClock(bounds) }
-            .offset(x:x,y:y)
     }
 
     private func motionClock(_ bounds:CGRect) -> some View {
@@ -353,29 +349,33 @@ struct SingularityField:View {
         let available = CGRect(x:screen.minX+8,y:screen.minY+6,width:screen.width-16,
                                        height:max(110,min(owner.keyboard,screen.maxY)-screen.minY-12))
         let anchor = SingularityPolicy.bubble(center:center,size:bubbleSize,screen:available,diameter:diameter)
-        let card = CGRect(x:anchor.x-center.x+(diameter-bubbleSize.width)/2,y:anchor.y-center.y+(diameter-bubbleSize.height)/2,
-                          width:bubbleSize.width,height:bubbleSize.height)
-        let region = FridayTouchRegion(center:CGPoint(x:diameter/2,y:diameter/2),
-                                       diameter:diameter,bubble:showBubble ? card : nil)
-        return orb(center,bounds)
-            .overlay(alignment:.topLeading) {
-                if showBubble {
-                    FridayBubble(owner:owner,identity:owner.burst,offset:CGSize(width:center.x-anchor.x,height:center.y-anchor.y),
-                                 size:bubbleSize,diameter:diameter,moving:moving && !voiceOver,lowPower:lowPower)
-                        .id(owner.burst)
-                        .frame(width:min(292,available.width))
-                        .fixedSize(horizontal:false,vertical:true)
-                        .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.bubbleFrame = $0 }
-                        .onDisappear { owner.bubbleFrame = .zero }
-                        .background(GeometryReader { geometry in
-                            Color.clear.onChange(of:geometry.size,initial:true) { _,v in bubbleSize = v }
-                        }.allowsHitTesting(false))
-                        .privacySensitive()
-                        .offset(x:card.minX,y:card.minY)
-                        .transition(.identity)
-                }
+        let message = CGRect(x:anchor.x-bubbleSize.width/2,y:anchor.y-bubbleSize.height/2,
+                             width:bubbleSize.width,height:bubbleSize.height)
+        let layout = SingularityPolicy.CompanionLayout(center:center,diameter:diameter,message:showBubble ? message : nil)
+        let region = FridayTouchRegion(center:CGPoint(x:layout.body.midX,y:layout.body.midY),
+                                       diameter:diameter,bubble:layout.dialogue)
+        return ZStack(alignment:.topLeading) {
+            orb(center,bounds)
+                .offset(x:layout.body.minX,y:layout.body.minY)
+            if let card = layout.dialogue {
+                FridayBubble(owner:owner,identity:owner.burst,offset:CGSize(width:center.x-anchor.x,height:center.y-anchor.y),
+                             size:bubbleSize,diameter:diameter,moving:moving && !voiceOver,lowPower:lowPower)
+                    .id(owner.burst)
+                    .frame(width:min(292,available.width))
+                    .fixedSize(horizontal:false,vertical:true)
+                    .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.bubbleFrame = $0 }
+                    .onDisappear { owner.bubbleFrame = .zero }
+                    .background(GeometryReader { geometry in
+                        Color.clear.onChange(of:geometry.size,initial:true) { _,v in bubbleSize = v }
+                    }.allowsHitTesting(false))
+                    .privacySensitive()
+                    .offset(x:card.minX,y:card.minY)
+                    .transition(.identity)
             }
-            .contentShape(.interaction,region)
+        }
+        .frame(width:layout.frame.width,height:layout.frame.height,alignment:.topLeading)
+        .contentShape(.interaction,region)
+        .offset(x:layout.frame.minX-screen.minX,y:layout.frame.minY-screen.minY)
     }
 
     private func orb(_ center:CGPoint,_ bounds:CGRect) -> some View {

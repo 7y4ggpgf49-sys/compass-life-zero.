@@ -116,6 +116,21 @@ struct SingularityPolicy {
         }
         return p
     }
+    // Host the complete accessible controls, including when the message sits
+    // above or left of Friday. The space between them is not a touch surface.
+    struct CompanionLayout {
+        let frame:CGRect
+        let body:CGRect
+        let dialogue:CGRect?
+        init(center:CGPoint,diameter:CGFloat,message:CGRect?) {
+            let orb = CGRect(x:center.x-diameter/2,y:center.y-diameter/2,width:diameter,height:diameter)
+            let host = message.map { orb.union($0) } ?? orb
+            frame = host
+            body = orb.offsetBy(dx:-host.minX,dy:-host.minY)
+            dialogue = message?.offsetBy(dx:-host.minX,dy:-host.minY)
+        }
+    }
+
     static func bubble(center:CGPoint,size:CGSize,screen:CGRect,diameter:CGFloat) -> CGPoint {
         let above = center.y-diameter/2-12-size.height/2
         let below = center.y+diameter/2+12+size.height/2
