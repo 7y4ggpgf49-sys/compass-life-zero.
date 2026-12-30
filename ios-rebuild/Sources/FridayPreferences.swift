@@ -194,7 +194,6 @@ struct FridayPreferences:View {
                 else if !motion { Text("App animations are off. Turn them on to see Friday move.") }
                 else if sleeping || focus { Text("Sleep or Focus is pausing movement. Review Interruptions below.") }
                 else if !roam { Text("Exploration is off. Drag Friday to reposition her.") }
-                PresenceControls()
                 LabeledContent("Diameter",value:"\(Int(size)) pt")
                 Slider(value:$size,in:30...80,step:1).accessibilityIdentifier("friday.diameter").accessibilityLabel("Friday diameter").accessibilityValue("\(Int(size)) points")
                 Toggle("Explore open space",isOn:$roam)
@@ -202,6 +201,7 @@ struct FridayPreferences:View {
                     visible = true; owner.hiddenUntil = nil; x = 0.97; y = 0.10; owner.reset = UUID()
                 }
                 Text("Tap to type in place, double tap for voice, hold for commands or drag to move. Turn exploration off to stay near your chosen position.").font(.footnote)
+                PresenceControls()
             }.id("Living Intelligence")
             Section("Dialogue transitions") {
                 Picker("Keep final passage visible",selection:$readingSeconds) {

@@ -135,7 +135,7 @@ private struct EnergyCanvas:View,Animatable {
     let diffuse:Bool
     @AppStorage private var rgb:Int
     @AppStorage private var gain:Double
-    var animatableData:AnimatablePair<Double,Double> {
+    nonisolated var animatableData:AnimatablePair<Double,Double> {
         get { .init(zoom,scatter) }
         set { zoom = newValue.first; scatter = newValue.second }
     }
@@ -149,11 +149,12 @@ private struct EnergyCanvas:View,Animatable {
     }
     var body:some View {
         let tint = energy.color(rgb)
+        let intensity = min(1.5,max(0.5,gain))
         Canvas(rendersAsynchronously:true) { ctx,size in
             let scale = size.width/100
             ctx.scaleBy(x:scale,y:scale)
             let focus = CGPoint(x:50,y:42)
-            let field = Gradient(colors:[tint.opacity((0.3+0.18*signal.pulse)*min(1.5,max(0.5,gain))),.clear])
+            let field = Gradient(colors:[tint.opacity((0.3+0.18*signal.pulse)*intensity),.clear])
             ctx.fill(Path(CGRect(x:0,y:0,width:100,height:100)),with:.radialGradient(field,center:focus,startRadius:0,endRadius:48))
             if illumination > 0 {
                 var threads = Path()

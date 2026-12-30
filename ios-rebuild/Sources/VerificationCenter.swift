@@ -330,6 +330,8 @@ struct VerificationCenter:View {
             }
             metric("Setup requirements",ready,setups.count)
             metric("Verification coverage",tried,applicable)
+                .accessibilityElement(children:.combine)
+                .accessibilityIdentifier("verification.coverage")
             metric("Pass rate among tested",passed,tried)
             Text("\(passed) passed · \(failed) failed · \(results[.blocked,default:0]) blocked · \(results[.untested,default:0]) untested · \(results[.retest,default:0]) retest").font(.footnote)
             Text("Source entries include internal operations requiring developer review. A route check never verifies the controls inside it.").font(.caption).foregroundStyle(.secondary)

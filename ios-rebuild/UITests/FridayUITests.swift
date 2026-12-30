@@ -16,7 +16,7 @@ final class FridayUITests:XCTestCase {
         XCTAssertTrue(open.wait(for:\.isHittable,toEqual:true,timeout:20))
         open.tap()
         XCTAssertTrue(app.navigationBars["Startup & Verification"].waitForExistence(timeout:20))
-        XCTAssertTrue(app.staticTexts["Verification coverage"].firstMatch.waitForExistence(timeout:20))
+        XCTAssertTrue(app.descendants(matching:.any).matching(identifier:"verification.coverage").firstMatch.waitForExistence(timeout:20))
     }
 
     @MainActor func testAppearanceStudioEntry() {
@@ -156,7 +156,7 @@ final class FridayUITests:XCTestCase {
         XCTAssertTrue(control.wait(for: \.label, toEqual: "Hide Friday", timeout: 6),app.debugDescription)
         app.buttons["friday.preferences"].tap()
         let slider = app.sliders["friday.diameter"]
-        XCTAssertTrue(slider.waitForExistence(timeout:10))
+        XCTAssertTrue(slider.wait(for:\.isHittable,toEqual:true,timeout:10),app.debugDescription)
         slider.adjust(toNormalizedSliderPosition:0.6)
         app.swipeUp()
         XCTAssertFalse(slider.isHittable)
