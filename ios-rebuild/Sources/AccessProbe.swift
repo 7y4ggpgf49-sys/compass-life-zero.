@@ -1,11 +1,12 @@
 import Foundation
 
 enum AccessProbe:String,CaseIterable,Identifiable {
-    case server = "Private server", ai = "AI model catalog", gmail = "Gmail", calendar = "Google Calendar", bank = "Bank link", credit = "Credit service"
+    case server = "Private server", ai = "AI model catalog", generation = "AI response", backup = "Free backup response", gmail = "Gmail", calendar = "Google Calendar", bank = "Bank link", credit = "Credit service"
     var id:String { rawValue }
 
     enum Outcome:Equatable {
         case verified(String), unverified(String), failure(String)
+        var failed:Bool { if case .failure = self { return true }; return false }
         var description:String {
             switch self {
             case let .verified(text):return "Verified · " + text
@@ -13,6 +14,10 @@ enum AccessProbe:String,CaseIterable,Identifiable {
             case let .failure(text):return "Check failed · " + text
             }
         }
+    }
+    static func response(_ answer:String) -> Outcome {
+        guard answer.trimmingCharacters(in:.whitespacesAndNewlines) == "COMPASS_READY" else { return .failure("Unexpected test response") }
+        return .verified("Received expected test reply")
     }
     static func authorization(_ allowed:Bool) -> Outcome {
         allowed ? .verified("Google read access") : .failure("Reconnect Google")
@@ -38,6 +43,8 @@ extension AccessProbe {
         switch self {
         case .server:return "server"
         case .ai:return "groq"
+        case .generation:return "generation"
+        case .backup:return "backup"
         case .gmail:return "gmail"
         case .calendar:return "calendar"
         case .credit:return "credit"

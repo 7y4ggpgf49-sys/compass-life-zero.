@@ -224,6 +224,11 @@ struct FridayPreferences:View {
                     LabeledContent("Gravity strength",value:strength.formatted(.percent))
                     Slider(value:$strength,in:0...1,step:0.05).accessibilityLabel("Gravity strength")
                 } else { Text("Metal lensing is unavailable on this device. Friday uses Canvas.") }
+                DisclosureGroup("Tune Friday by activity") {
+                    ForEach(SingularityMood.allCases,id:\.rawValue) { mood in
+                        ActivityGain(mood)
+                    }
+                }
                 LabeledContent("Particle density",value:density.formatted(.percent))
                 Slider(value:$density,in:0...1,step:0.05).accessibilityLabel("Particle density")
                 LabeledContent("Roaming speed",value:travel.formatted(.percent))
@@ -272,5 +277,20 @@ struct FridayPreferences:View {
             owner.preview = true
         }
         .onDisappear { owner.preview = false }
+    }
+}
+
+private struct ActivityGain:View {
+    private let label:String
+    @AppStorage private var value:Double
+    init(_ mood:SingularityMood) {
+        label = mood.rawValue.capitalized
+        _value = AppStorage(wrappedValue:1.0,"gravity.state."+mood.rawValue)
+    }
+    var body:some View {
+        VStack {
+            LabeledContent(label,value:value.formatted(.percent))
+            Slider(value:$value,in:0.5...1.5,step:0.05).accessibilityLabel(label)
+        }
     }
 }

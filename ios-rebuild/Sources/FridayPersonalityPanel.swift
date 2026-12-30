@@ -4,6 +4,9 @@ struct FridayPersonalityPanel: View {
     @AppStorage("friday.style.tone") private var tone = "natural"
     @AppStorage("friday.style.wit") private var wit = 1
     @AppStorage("friday.style.curious") private var curious = true
+    @AppStorage("friday.style.sarcasm") private var sarcasm = 1
+    @AppStorage("friday.style.enthusiasm") private var enthusiasm = 1
+    @AppStorage("friday.style.formality") private var formality = 1
     @AppStorage("friday.style.irish") private var irish = true
     @AppStorage("friday.style.destination") private var destination = ""
     @AppStorage("compass.backend.url") private var origin = ""
@@ -36,6 +39,15 @@ struct FridayPersonalityPanel: View {
                 Text("Off").tag(0)
                 Text("Dry").tag(1)
                 Text("Playful").tag(2)
+            }.disabled(tone == "professional")
+            Picker("Sarcasm",selection:$sarcasm) {
+                Text("Off").tag(0); Text("Match humor").tag(1); Text("Occasional").tag(2)
+            }.disabled(tone == "professional" || wit == 0)
+            Picker("Enthusiasm",selection:$enthusiasm) {
+                Text("Low").tag(0); Text("Balanced").tag(1); Text("Encouraging").tag(2)
+            }.disabled(tone == "professional")
+            Picker("Formality",selection:$formality) {
+                Text("Relaxed").tag(0); Text("Match tone").tag(1); Text("Formal").tag(2)
             }.disabled(tone == "professional")
             Toggle("Subtle Irish phrasing",isOn:$irish)
             Toggle("Ask useful follow-up questions",isOn:$curious)

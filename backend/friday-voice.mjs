@@ -9,15 +9,23 @@ const tones = new Map([
 
 export function fridayVoice(value) {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
-      Object.keys(value).length !== 4 || !tones.has(value.tone) ||
+      Object.keys(value).some(k => !["tone","wit","curious","irish","levels"].includes(k)) || !tones.has(value.tone) ||
       ![0,1,2].includes(value.wit) || typeof value.curious !== "boolean" ||
       typeof value.irish !== "boolean") return "";
+  const levels = Object.hasOwn(value,"levels") ? value.levels : [1,1,1];
+  if (!Array.isArray(levels) || levels.length !== 3 || ![...levels].every(n => [0,1,2].includes(n))) return "";
+  const [sarcasm, energy, formality] = levels;
+  const casual = value.tone !== "professional";
   const sentences = [
+    "Never claim human feelings.",
+    casual && energy === 2 ? "Celebrate progress warmly in casual conversation." : energy === 0 ? "Stay understated." : "",
+    casual && formality === 0 ? "Prefer relaxed language." : formality === 2 ? "Use formal language." : "",
+    sarcasm === 0 ? "Avoid sarcasm." : "",
     " In ordinary conversation, you are Friday, the AI assistant in Compass, with an intelligent feminine voice.",
     tones.get(value.tone),
     value.irish ? "Use a subtle Irish cadence when natural, without phonetic spelling or stereotypes." : "",
     value.tone === "professional" || value.wit === 0 ? "Avoid jokes and sarcasm." :
-      value.wit === 2 ? "Use playful wit and occasional dry sarcasm about situations, never about people." :
+      sarcasm === 2 || (value.wit === 2 && sarcasm !== 0) ? "Use playful wit and occasional dry sarcasm about situations, never about people." :
         "An occasional light, dry observation is welcome.",
     value.curious ? "Ask one thoughtful question only if it would improve the response." :
       "Ask questions only when clarification is essential.",

@@ -20,3 +20,12 @@ test("Friday respects formality, serious matters and requested formats",()=>{
   assert.doesNotMatch(professional,/Irish|playful/);
   assert.match(professional,/Avoid jokes/);
 });
+test("optional Friday style levels are constrained and tone takes precedence",()=>{
+  for (const levels of [null,{},[],[0,1,"text"],[1,2,3],[0,1,2,3]]) assert.equal(fridayVoice({...base,levels}),"");
+  const custom=fridayVoice({...base,levels:[0,2,2]});
+  assert.match(custom,/Avoid sarcasm/);
+  assert.match(custom,/formal language/);
+  assert.match(custom,/Celebrate progress/);
+  assert.doesNotMatch(custom,/dry sarcasm/);
+  assert.doesNotMatch(fridayVoice({...base,tone:"professional",levels:[2,2,0]}),/playful|relaxed|Celebrate/);
+});

@@ -58,9 +58,31 @@ import Foundation
         let auto = s.stagePreference("tone",authorized:true,in:prefs)!
         try auto.write(LifeSchema.field("tone")!,to:prefs,reverse:false,approved:true)
         precondition(prefs.string(forKey:"friday.style.tone") == "warm")
+        let budget = LifeSchema.field("limit")!
+        let amount = LifePreferenceChange(before:nil,after:"456.78")
+        try amount.write(budget,to:prefs,reverse:false,approved:true)
+        precondition(prefs.integer(forKey:"compass.monthlyBudgetCents") == 45678)
+        try amount.write(budget,to:prefs,reverse:true,approved:true)
+        precondition(prefs.object(forKey:"compass.monthlyBudgetCents") == nil)
+        precondition(LifeSchema.cents("10000001") == nil)
+        precondition(LifeSchema.extract("My targets are 125 grams of protein and 90 ounces of water") == ["water":"90","protein":"125"])
+        precondition(LifeSchema.extract("I take home $3450 per month and budget $3000") == ["income":"3450","limit":"3000"])
+        precondition(LifeSchema.extract("I earn $3450 per month and budget $3000").isEmpty)
+        let monthly = LifeSchema.extract("My Internet bill is $54.99 monthly due 2027-02-28")
+        try s.record(monthly,status:.confirmed,source:"Voice",approved:true)
+        try s.record(LifeSchema.extract("I want to walk 5 days a week"),status:.confirmed,source:"Typed",approved:true)
+        let links = LifeCreation.proposed(s)
+        precondition(links.count == 2 && links.first?.units == 5499 && links.last?.units == 5)
+        s.pendingRecords = links
+        let loaded = try JSONDecoder().decode(LifeInterview.self,from:JSONEncoder().encode(s))
+        precondition(loaded.pendingRecords == links)
+        try s.record(["habit":"Run"],status:.confirmed,source:"Typed",approved:true)
+        precondition(s.answers["habitDays"] == nil)
+        try s.record(["cost":"12"],status:.estimate,source:"Typed",approved:true)
+        precondition(LifeCreation.proposed(s).isEmpty)
         s.draft = "Never export this"
         var copy = try s.portable()
-        precondition(copy.previous == nil && copy.settings.isEmpty && copy.draft.isEmpty && copy.answers == s.answers)
+        precondition(copy.pendingRecords == nil && copy.previous == nil && copy.settings.isEmpty && copy.draft.isEmpty && copy.answers == s.answers)
         precondition(copy.stagePreference("tone",authorized:true,in:prefs) == nil)
         copy.answers["unknown"] = copy.answers["tone"]
         do { _ = try copy.portable(); fatalError() } catch LifeIssue.invalid {}

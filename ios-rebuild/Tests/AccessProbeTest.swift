@@ -5,6 +5,9 @@ import Foundation
             if case .verified = result { return true }
             return false
         }
+        precondition(verified(AccessProbe.response("COMPASS_READY\n")))
+        precondition(!verified(AccessProbe.response("not COMPASS_READY")))
+        precondition(Set(AccessProbe.allCases.map(\.code)).count == AccessProbe.allCases.count)
         for mode in ["sandbox","production","unknown"] {
             for links in 0...1 {
                 for accounts:Int? in [nil,0,2] {

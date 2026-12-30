@@ -79,7 +79,7 @@ enum LifeSchema {
         .init("shift","Employment","What time does your shift start and end?",.range),
         .init("wage","Finances","What is your hourly rate in USD?",.amount),
         .init("income","Finances","What monthly take-home amount would you use to plan?",.amount),
-        .init("limit","Finances","What monthly spending limit would you like in USD?",.amount),
+        .init("limit","Finances","What monthly spending limit would you like in USD?",.amount,false,"compass.monthlyBudgetCents"),
         .init("vehicle","Finances","Do you have a vehicle?",.binary),
         .init("car","Finances","What monthly vehicle costs do you expect?",.amount),
         .init("bill","Finances","Which recurring bill should we plan for?"),
@@ -116,13 +116,43 @@ enum LifeSchema {
         .init("roam","Friday","Should Friday roam across Compass?",.binary,false,"singularity.roam"),
         .init("size","Friday","What diameter should Friday use in points?",.integer(30...80),false,"singularity.diameter"),
         .init("curious","Friday","Should I ask curious follow-up questions?",.binary,false,"friday.style.curious"),
+        .init("sleepTarget","Sleep","How many minutes of sleep are you aiming for daily?",.integer(1...1440),false,"daily.sleep"),
+        .init("training","Fitness","What is your daily training target in minutes?",.integer(1...720),false,"daily.training"),
+        .init("meals","Nutrition","How many meals should I plan per day?",.integer(2...6),false,"daily.meals"),
+        .init("habitDays","Habits","How many days a week do you want to practice this habit?",.integer(1...7)),
+        .init("casual","Friday","Allow occasional casual conversation?",.binary,false,"friday.initiative.casual"),
+        .init("irish","Friday","Use subtle Irish phrasing?",.binary,false,"friday.style.irish"),
+        .init("reviewGoals","Friday","Should Friday consider goals for local suggestions?",.binary,false,"friday.initiative.goals"),
         .init("week","Productivity","What would you change about this week?"),
         .init("month","Goals","What changed for you this month?")
     ]
     static func field(_ id:String) -> LifeField? { fields.first{$0.id == id} }
-    static let parents = ["job":"work","days":"work","shift":"work","wage":"work","car":"vehicle","cost":"bill","due":"bill","frequency":"bill","date":"occasion"]
+    static let parents = ["habitDays":"habit","job":"work","days":"work","shift":"work","wage":"work","car":"vehicle","cost":"bill","due":"bill","frequency":"bill","date":"occasion"]
+    static func cents(_ value:String) -> Int? {
+        guard field("cost")?.parse(value) == value,let n = Decimal(string:value,locale:Locale(identifier:"en_US_POSIX")),n <= 10_000_000 else { return nil }
+        return NSDecimalNumber(decimal:n*100).intValue
+    }
     static func extract(_ input:String) -> [String:String] {
         guard input.count <= 500 else { return [:] }
+        let formats:[(String,[String])] = [
+            (#"^my (.+?) bill is (\$?[0-9.]+) (weekly|biweekly|monthly) (?:and )?due (\d{4}-\d{2}-\d{2})[.!]?$"#,["bill","cost","frequency","due"]),
+            (#"^i take home (\$?[0-9.]+) (?:net |after tax )?(?:monthly|per month|a month) and (?:my budget is|budget) (\$?[0-9.]+)[.!]?$"#,["income","limit"]),
+            (#"^i sleep from (.+?) to (.+?) and (?:wake|start my day) at (.+?)[.!]?$"#,["sleep","wake"]),
+            (#"^my targets are (\d+) (?:g|grams) of protein and (\d+) (?:oz|ounces) of water[.!]?$"#,["protein","water"]),
+            (#"^i want to (.+?) (\d) days (?:a|per) week[.!]?$"#,["habit","habitDays"])
+        ]
+        for (pattern,keys) in formats {
+            guard let regex = try? NSRegularExpression(pattern:pattern,options:.caseInsensitive),
+                  let match = regex.firstMatch(in:input,range:NSRange(input.startIndex...,in:input)) else { continue }
+            var items = (1..<match.numberOfRanges).map{ (input as NSString).substring(with:match.range(at:$0)) }
+            if keys.first == "sleep" { items = [items[0]+"–"+items[1],items[2]] }
+            var values = [String:String]()
+            for (key,raw) in zip(keys,items) {
+                guard let value = field(key)?.parse(raw) else { return [:] }
+                values[key] = value
+            }
+            return values
+        }
         let pattern = #"(?i)^\s*i work (\w+) (?:through|to) (\w+) from (.+?) to (.+?) and (?:i )?(?:earn|make) (\$?[\d.]+) (?:an hour|per hour|hourly)[.!]?\s*$"#
         guard let re = try? NSRegularExpression(pattern:pattern),let match = re.firstMatch(in:input,range:NSRange(input.startIndex...,in:input)) else { return [:] }
         func capture(_ i:Int) -> String { (input as NSString).substring(with:match.range(at:i)) }
@@ -164,18 +194,19 @@ struct LifeInterview:Codable {
     var draft = ""
     var draftID = ""
     var editing:String?
+    var pendingRecords:[LifeCreation]?
     var settings = [String:LifePreferenceChange]()
     func applicable(_ id:String) -> Bool {
         guard let parent = LifeSchema.parents[id] else { return true }
         guard let answer = answers[parent],answer.answered else { return false }
-        return parent == "bill" || parent == "occasion" || answer.value == "Yes"
+        return parent == "habit" || parent == "bill" || parent == "occasion" || answer.value == "Yes"
     }
     func included(_ field:LifeField) -> Bool {
         applicable(field.id) && (field.required || ![LifeDisposition.declined,.inapplicable].contains(answers[field.id]?.status ?? .confirmed))
     }
     func outdated(_ field:LifeField,now:Date = .now) -> Bool {
         guard let answer = answers[field.id],answer.answered else { return false }
-        let days = ["energy","priority"].contains(field.id) ? 1 : field.id == "week" ? 7 : field.id == "month" ? 30 : 90
+        let days = ["energy","priority"].contains(field.id) ? 1 : field.id == "week" || (mode == .weekly && ["habit","project"].contains(field.id)) ? 7 : field.id == "month" || (mode == .monthly && ["income","goal"].contains(field.id)) ? 30 : 90
         return (Calendar.current.dateComponents([.day],from:Calendar.current.startOfDay(for:answer.date),to:now).day ?? 0) >= days
     }
     var next:LifeField? {
@@ -218,7 +249,7 @@ struct LifeInterview:Codable {
         }
         guard values.keys.allSatisfy({candidate.applicable($0)}) else { throw LifeIssue.invalid }
         // A new parent must not silently inherit the old bill amount or occasion date.
-        for id in ["bill","occasion"] where values[id] != nil && answers[id]?.value != candidate.answers[id]?.value {
+        for id in ["bill","occasion","habit"] where values[id] != nil && answers[id]?.value != candidate.answers[id]?.value {
             for (child,parent) in LifeSchema.parents where parent == id && values[child] == nil {
                 candidate.answers[child] = nil
                 candidate.visited.remove(child)
@@ -244,6 +275,7 @@ struct LifePreferenceChange:Codable {
     let after:String
     static func read(_ field:LifeField,_ prefs:UserDefaults) -> String? {
         guard let key = field.key,prefs.object(forKey:key) != nil else { return nil }
+        if field.id == "limit" { return NSDecimalNumber(decimal:Decimal(prefs.integer(forKey:key))/100).stringValue }
         if key.hasPrefix("daily.") { return String(prefs.integer(forKey:key)) }
         if field.id == "chart" { return prefs.string(forKey:key) }
         if field.id == "size" { return String(prefs.double(forKey:key)).replacingOccurrences(of:#"\.0$"#,with:"",options:.regularExpression) }
@@ -257,7 +289,10 @@ struct LifePreferenceChange:Codable {
         if current == desired { return }
         guard current == (reverse ? after : before) else { throw LifeIssue.stale }
         if let desired {
-            if key.hasPrefix("daily.") {
+            if field.id == "limit" {
+                guard let cents = LifeSchema.cents(desired) ?? (reverse && desired == "0" ? 0 : nil) else { throw LifeIssue.invalid }
+                prefs.set(cents,forKey:key)
+            } else if key.hasPrefix("daily.") {
                 guard let n = Int(desired) else { throw LifeIssue.invalid }
                 prefs.set(n,forKey:key)
             } else if field.id == "chart" { prefs.set(desired,forKey:key) }
@@ -277,7 +312,7 @@ extension LifeSchema {
         let parsed = extract(text)
         if !parsed.isEmpty { return parsed }
         guard !text.contains("?") else { return [:] }
-        let patterns = ["my new job is ":"job","my new goal is ":"goal","my work schedule is ":"shift","my morning routine is ":"routine","my monthly take-home pay is ":"income","my protein target is ":"protein","my preferred tone is ":"tone"]
+        let patterns = ["my water target is ":"water","my sleep target in minutes is ":"sleepTarget","my training target in minutes is ":"training","my monthly budget is ":"limit","my fitness goal is ":"fitness","my new job is ":"job","my new goal is ":"goal","my work schedule is ":"shift","my morning routine is ":"routine","my monthly take-home pay is ":"income","my protein target is ":"protein","my preferred tone is ":"tone"]
         for (prefix,key) in patterns where text.lowercased().hasPrefix(prefix) {
             let rest = String(text.dropFirst(prefix.count))
             guard let value = field(key)?.parse(rest) else { continue }
@@ -346,6 +381,7 @@ extension LifeInterview {
                   answer.answered ? schema.parse(answer.value) == answer.value : answer.value.isEmpty
             else { throw LifeIssue.invalid }
         }
+        result.pendingRecords = nil
         result.settings = [:]; result.previous = nil; result.undoVisited = []
         result.draft = ""; result.draftID = ""; result.editing = nil
         result.revision = UUID()
@@ -360,5 +396,43 @@ extension LifeInterview {
         let step = LifePreferenceChange(before:nil,after:a.value)
         settings[id] = step
         return step
+    }
+}
+
+// Only local records created by the reviewed transaction can be undone.
+struct LifeCreation:Codable,Identifiable,Equatable {
+    enum Kind:String,Codable { case bill, habit }
+    let id:UUID
+    let kind:Kind
+    let title:String
+    let units:Int
+    var due:Date?
+    var frequency:String?
+    var summary:String {
+        guard let due,let frequency else { return title+" · "+String(units)+" days per week" }
+        return title+" · "+(Decimal(units)/100).formatted(.currency(code:"USD"))+" · "+frequency+" · "+due.formatted(date:.abbreviated,time:.omitted)
+    }
+    static func proposed(_ session:LifeInterview) -> [Self] {
+        func value(_ key:String) -> String? {
+            guard let answer = session.answers[key],answer.status == .confirmed,session.applicable(key),
+                  LifeSchema.field(key)?.parse(answer.value) == answer.value else { return nil }
+            return answer.value
+        }
+        var result = [Self]()
+        if let title = value("bill"),title.count <= 160,let raw = value("cost"),
+           let units = LifeSchema.cents(raw),let day = value("due"),let frequency = value("frequency") {
+            let f = DateFormatter()
+            f.locale = Locale(identifier:"en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; f.isLenient = false
+            if let date = f.date(from:day) {
+                result.append(Self(id:UUID(),kind:.bill,title:title,units:units,due:date,frequency:frequency.lowercased()))
+            }
+        }
+        if let title = value("habit"),title.count <= 100,let n = value("habitDays"),let days = Int(n) {
+            result.append(Self(id:UUID(),kind:.habit,title:title,units:days))
+        }
+        return result
+    }
+    func matches(_ other:Self) -> Bool {
+        kind == other.kind && title == other.title && units == other.units && due == other.due && frequency == other.frequency
     }
 }

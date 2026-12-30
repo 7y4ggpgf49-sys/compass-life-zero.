@@ -1426,24 +1426,25 @@
   "controls": [
    "Tone",
    "Humor",
+   "Sarcasm",
+   "Enthusiasm",
+   "Formality",
    "Subtle Irish phrasing",
    "Ask useful follow-up questions",
    "Share reply style with this server",
    "Suggest next steps in Compass",
    "Task deadlines",
    "Upcoming reminders",
-   "Goal progress and deadlines",
-   "Calendar conflicts and free time",
-   "Suggest missing setup",
-   "Casual conversation"
+   "Goal progress and deadlines"
   ],
   "fields": [
    "Tone",
    "Humor",
+   "Sarcasm",
+   "Enthusiasm",
+   "Formality",
    "Recommendations",
-   "Minimum gap",
-   "From",
-   "Until"
+   "Minimum gap"
   ]
  },
  "FridayHeaderControl": {
@@ -1503,6 +1504,12 @@
    "Subtle",
    "Original"
   ],
+  "fields": []
+ },
+ "ActivityGain": {
+  "title": "Activity Gain",
+  "route": null,
+  "controls": [],
   "fields": []
  },
  "FridayOptionEditor": {
@@ -2210,6 +2217,18 @@
    "Draft"
   ]
  },
+ "LifeRecordReview": {
+  "title": "Life Record Review",
+  "route": null,
+  "controls": [
+   "Review new ",
+   "Undo or check interrupted save",
+   "Keep record and forget undo",
+   "Create ",
+   "Undo creation"
+  ],
+  "fields": []
+ },
  "LifeSetup": {
   "title": "Friday Life Setup",
   "route": null,
@@ -2243,10 +2262,10 @@
    "Manage bank access",
    "Manual credit tracking",
    "Test a short AI reply",
+   "Test OpenRouter free backup separately",
    "Include a live Plaid account read",
    "Cancel checks",
-   "Check connections",
-   "Share status summary"
+   "Check connections"
   ],
   "fields": []
  },
@@ -3753,6 +3772,12 @@
  },
  "SingularityRenderer": {
   "title": "Singularity Renderer",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "TunedSingularity": {
+  "title": "Tuned Singularity",
   "route": null,
   "controls": [],
   "fields": []

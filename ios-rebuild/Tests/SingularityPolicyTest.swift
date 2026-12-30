@@ -7,6 +7,9 @@ import CoreGraphics
     static func main() {
         precondition(SingularityPolicy.mood(listening:true,speaking:false,busy:false,working:false,sleeping:true,event:.idle) == .listening)
         precondition(SingularityPolicy.mood(listening:false,speaking:false,busy:true,working:true,sleeping:false,event:.idle) == .working)
+        precondition(SingularityPolicy.mood(listening:false,speaking:false,busy:true,working:false,sleeping:false,event:.idle,research:true) == .researching)
+        precondition(SingularityPolicy.mood(listening:false,speaking:false,busy:false,working:false,sleeping:false,event:.idle,approval:true) == .approval)
+        precondition(SingularityPolicy.mood(listening:false,speaking:false,busy:false,working:false,sleeping:true,event:.idle,approval:true) == .sleeping)
         let area = CGRect(x:0,y:0,width:400,height:600)
         let control = CGRect(x:150,y:240,width:100,height:60)
         let left = CGPoint(x:30,y:270), right = CGPoint(x:370,y:270)

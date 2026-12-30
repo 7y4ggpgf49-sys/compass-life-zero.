@@ -113,6 +113,7 @@ import UIKit
     @Published var announcement = UUID()
     @Published var busy = false
     @Published var action = false
+    @Published var consultingResearcher = false
     @Published var event:SingularityMood = .greeting { didSet { if oldValue != event { Stability.shared.mark(.friday,mood:event) } } }
     @Published var text = "" {
         didSet {

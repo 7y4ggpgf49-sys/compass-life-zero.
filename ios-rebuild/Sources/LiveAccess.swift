@@ -10,6 +10,7 @@ struct LiveAccess:View {
     @State private var completed:Date?
     @State private var only:AccessProbe?
     @State private var details:[AccessProbe:String] = [:]
+    @State private var backup = false
     @State private var generation = false
     @State private var repair:AccessProbe?
     @State private var last = UserDefaults.standard.dictionary(forKey:"probe.success") as? [String:Date] ?? [:]
@@ -17,12 +18,12 @@ struct LiveAccess:View {
     private struct Authorization:Decodable { let authorized:Bool }
     private struct Catalog:Decodable { let models:[String] }
     private struct Accounts:Decodable {
-        struct Row:Decodable {}
+        struct Row:Decodable { let name:String; let type:String }
         let accounts:[Row]
     }
 
     private func reset() {
-        run = nil; checking = nil; completed = nil; results = [:]; details = [:]; includeBank = false; generation = false; only = nil
+        run = nil; checking = nil; completed = nil; results = [:]; details = [:]; includeBank = false; backup = false; generation = false; only = nil
     }
     private var report:String {
         let summary = AccessProbe.allCases.map { item in
@@ -53,7 +54,7 @@ struct LiveAccess:View {
         CompassList {
             Text(summaryLine(item))
             switch item {
-            case .ai:
+            case .ai,.generation,.backup:
                 Text("Check model discovery, then test a synthetic reply. Keep automatic model selection for failover. Backup providers need separate consent.")
                 NavigationLink("Server and model settings") { NativeBackendSettingsScreen() }
             case .server: NavigationLink("Review server connection") { NativeBackendSettingsScreen() }
@@ -81,11 +82,13 @@ struct LiveAccess:View {
                 Text(backend.isConfigured ? backend.baseURL : "Connect your private server first.").font(.caption)
                 Toggle("Test a short AI reply",isOn:$generation).disabled(run != nil)
                 Text("Sends only a fixed test prompt. Uses your configured primary provider and may use quota or incur charges.").font(.caption)
+                Toggle("Test OpenRouter free backup separately",isOn:$backup).disabled(run != nil)
+                Text("Sends a fixed test question to the configured free backup. No history or saved information is included. This check does not enable ongoing sharing.").font(.caption)
                 Toggle("Include a live Plaid account read",isOn:$includeBank)
                     .disabled(run != nil)
                 Text("Plaid may charge for requests. Balances are discarded. No transactions, messages or events are changed. Google checks only read access.").font(.footnote)
                 if run != nil {
-                    ProgressView(value:Double(results.count),total:Double(AccessProbe.allCases.count))
+                    ProgressView(value:Double(results.count),total:Double(only == nil ? AccessProbe.allCases.count : only == .server ? 1 : 2))
                     Button("Cancel checks") { reset() }
                 } else {
                     Button("Check connections") { start(nil) }
@@ -114,7 +117,7 @@ struct LiveAccess:View {
     @MainActor private func check(_ id:UUID) async {
         defer { if run == id { checking = nil; completed = Date(); run = nil } }
         var server:CompassBackendStatus?
-        for probe in [AccessProbe.server,.ai,.gmail,.calendar,.credit,.bank] {
+        for probe in AccessProbe.allCases {
             if let only,probe != .server && probe != only { continue }
             guard run == id,!Task.isCancelled else { return }
             checking = probe
@@ -134,13 +137,14 @@ struct LiveAccess:View {
                     outcome = .verified("Connected and authenticated")
                 } else if let server {
                     outcome = try await inspect(probe,server,observe:observe)
-                } else { return }
+                } else { outcome = .unverified("Blocked until private server authentication succeeds") }
             } catch is DecodingError { outcome = .failure("Incompatible response. Check backend version.") }
             catch { outcome = AccessProbe.explain((error as NSError).code,provider:provider) }
             guard run == id,!Task.isCancelled else { return }
             results[probe] = outcome
-            let hint = probe == .ai && server?.chatProvider != "Groq" && server?.chat == true ? "" : probe.guidance(server?.connectionHints?[probe.code])
-            let latency = codes.isEmpty && !hint.isEmpty ? "" : String(Int(Date().timeIntervalSince(start)*1000))+" ms"
+            let isAI = probe == .ai || probe == .generation
+            let hint = isAI && server?.chatProvider != "Groq" && server?.chat == true ? "" : probe.guidance(server?.connectionHints?[isAI ? "groq" : probe.code])
+            let latency = codes.isEmpty && provider == nil && !outcome.failed ? "" : String(Int(Date().timeIntervalSince(start)*1000))+" ms"
             details[probe] = (codes+[latency,hint]).filter{!$0.isEmpty}.joined(separator:" · ")
             if case .verified = outcome {
                 last[probe.code] = Date()
@@ -153,21 +157,26 @@ struct LiveAccess:View {
         case .server:return .verified("Authenticated response")
         case .ai:
             guard status.chat == true else { return .unverified("Primary AI disabled") }
-            var models = [String]()
-            if status.chatProvider == "Groq" {
-                let catalog:Catalog = try await backend.post("/chat/models",observe:observe)
-                models = catalog.models
-                guard !models.isEmpty else { return .failure("No compatible model advertised") }
+            guard status.chatProvider == "Groq" else { return .unverified("Catalog unsupported for this provider. Test AI response separately.") }
+            let catalog:Catalog = try await backend.post("/chat/models",observe:observe)
+            guard !catalog.models.isEmpty,catalog.models.allSatisfy({!$0.isEmpty}) else { return .failure("No compatible model advertised") }
+            if !backend.selectedModel.isEmpty && !catalog.models.contains(backend.selectedModel) {
+                return .failure("Selected model unavailable. Refresh models or choose Automatic.")
             }
-            if generation {
-                try Task.checkCancellation()
-                var body:[String:Any] = ["question":"Reply with only COMPASS_READY","history":[String]()]
-                if let model = models.first { body["groqModel"] = models.contains(backend.selectedModel) ? backend.selectedModel : model }
-                let reply:CompassChatReply = try await backend.post("/chat",body:body,observe:observe)
-                guard reply.answer.trimmingCharacters(in:.whitespacesAndNewlines) == "COMPASS_READY" else { return .failure("Unexpected test response") }
-                return .verified(models.isEmpty ? "Generation operational · catalog unsupported" : "Catalog and generation operational")
+            return .verified("Catalog returned "+String(catalog.models.count)+" compatible models")
+        case .generation,.backup:
+            let secondary = probe == .backup
+            guard secondary ? status.freeBackup == true : status.chat == true else { return .unverified("Provider disabled") }
+            guard secondary ? backup : generation else { return .unverified("Test off. Enable the separate reply check to verify.") }
+            try Task.checkCancellation()
+            var body:[String:Any] = ["question":"Reply with only COMPASS_READY"]
+            if secondary { body["confirm"] = "SEND QUESTION TO FREE BACKUP" }
+            else {
+                body["history"] = [String]()
+                if status.chatProvider == "Groq",!backend.selectedModel.isEmpty { body["groqModel"] = backend.selectedModel }
             }
-            return models.isEmpty ? .unverified("Catalog unsupported for this provider · generation untested") : .verified("Catalog only · generation untested")
+            let reply:CompassChatReply = try await backend.post(secondary ? "/chat/backup" : "/chat",body:body,observe:observe)
+            return AccessProbe.response(reply.answer)
         case .gmail,.calendar:
             let access:Authorization = try await backend.post(probe == .gmail ? "/gmail/check" : "/calendar/check",observe:observe)
             return AccessProbe.authorization(access.authorized)

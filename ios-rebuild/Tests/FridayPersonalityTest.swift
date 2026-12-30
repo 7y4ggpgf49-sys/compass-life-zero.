@@ -41,6 +41,10 @@ import Foundation
         prefs.set("https://test",forKey:"friday.style.destination")
         prefs.set("untrusted instructions",forKey:"friday.style.tone")
         precondition(FridayStyle.forBackend(origin:"https://new",prefs:prefs) == nil)
+        prefs.set(0,forKey:"friday.style.sarcasm")
+        precondition(FridayStyle.current(prefs).instruction.contains("Avoid sarcasm"))
+        precondition((FridayStyle.forBackend(origin:"https://test",prefs:prefs)?["levels"] as? [Int]) == [0,1,1])
+        prefs.removeObject(forKey:"friday.style.sarcasm")
         let style = FridayStyle.forBackend(origin:"https://test",prefs:prefs)!
         precondition(style.count == 4 && (style["tone"] as? String) == "natural")
         precondition(!FridayStyle.current(prefs).instruction.contains("untrusted instructions"))

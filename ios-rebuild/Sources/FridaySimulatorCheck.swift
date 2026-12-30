@@ -110,6 +110,24 @@ struct FridaySimulatorCheck:View {
     // Use a one-time key. Never read or replace an installed recovery key.
     @MainActor private func checkBackup(taskID:UUID) throws {
         let isolated = Self.makeStore()
+        var interview = LifeInterview()
+        try interview.record(["bill":"Studio","cost":"12","due":"2027-05-02","frequency":"Monthly","habit":"Read","habitDays":"3"],status:.confirmed,source:"Fixture",approved:true)
+        let proposed = LifeCreation.proposed(interview)
+        guard proposed.count == 2 else { throw LifeIssue.invalid }
+        for item in proposed {
+            let edit = ModelContext(isolated)
+            try LifeRecordTransaction.stage(item,in:edit,undo:false)
+            try edit.save()
+            let check = ModelContext(isolated)
+            guard try LifeRecordTransaction.present(item,in:check) else { throw LifeIssue.invalid }
+            do {
+                try LifeRecordTransaction.stage(item,in:check,undo:false)
+                throw LifeIssue.invalid
+            } catch LifeIssue.stale {}
+            try LifeRecordTransaction.stage(item,in:check,undo:true)
+            try check.save()
+            guard try !LifeRecordTransaction.present(item,in:ModelContext(isolated)) else { throw LifeIssue.invalid }
+        }
         let writer = ModelContext(isolated)
         writer.insert(CompassTask(id:taskID,title:"Restore task"))
         let goal = CompassGoal(title:"Synthetic goal")

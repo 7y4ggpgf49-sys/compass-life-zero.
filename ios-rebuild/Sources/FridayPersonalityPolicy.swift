@@ -10,20 +10,32 @@ struct FridayStyle {
     var wit = 1
     var curious = true
     var irish = true
+    var sarcasm = 1
+    var enthusiasm = 1
+    var formality = 1
+    private static func level(_ key:String,_ prefs:UserDefaults) -> Int {
+        let value = prefs.object(forKey:"friday.style."+key) as? Int ?? 1
+        return (0...2).contains(value) ? value : 1
+    }
 
     static func current(_ prefs:UserDefaults = .standard) -> FridayStyle {
         let humor = prefs.object(forKey:"friday.style.wit") as? Int ?? 1
         return Self(tone:Tone(rawValue:prefs.string(forKey:"friday.style.tone") ?? "") ?? .natural,
                     wit:(0...2).contains(humor) ? humor : 0,
                     curious:prefs.object(forKey:"friday.style.curious") as? Bool ?? true,
-                    irish:prefs.object(forKey:"friday.style.irish") as? Bool ?? true)
+                    irish:prefs.object(forKey:"friday.style.irish") as? Bool ?? true,
+                    sarcasm:level("sarcasm",prefs),enthusiasm:level("enthusiasm",prefs),formality:level("formality",prefs))
     }
 
     // No free-form preferences or source records can enter the system prompt.
     static func forBackend(origin:String,prefs:UserDefaults = .standard) -> [String:Any]? {
         guard !origin.isEmpty, prefs.string(forKey:"friday.style.destination") == origin else { return nil }
         let style = current(prefs)
-        return ["tone":style.tone.rawValue,"wit":style.wit,"curious":style.curious,"irish":style.irish]
+        var value:[String:Any] = ["tone":style.tone.rawValue,"wit":style.wit,"curious":style.curious,"irish":style.irish]
+        if style.sarcasm != 1 || style.enthusiasm != 1 || style.formality != 1 {
+            value["levels"] = [style.sarcasm,style.enthusiasm,style.formality]
+        }
+        return value
     }
 
     var instruction:String {
@@ -35,8 +47,14 @@ struct FridayStyle {
         case .professional: lines.append("Use precise professional language and avoid banter.")
         }
         if irish { lines.append("Use a subtle Irish cadence where natural, without phonetic spelling or stereotypes.") }
+        lines.append("Never claim human feelings.")
+        if formality == 2 { lines.append("Use formal language.") }
+        if formality == 0 && tone != .professional { lines.append("Prefer relaxed conversational language.") }
+        if enthusiasm == 0 { lines.append("Stay understated.") }
+        if enthusiasm == 2 && tone != .professional { lines.append("Celebrate progress with extra warmth in casual conversation.") }
+        if sarcasm == 0 { lines.append("Avoid sarcasm.") }
         if tone != .professional && wit > 0 {
-            lines.append(wit == 2 ? "Use playful wit and occasional dry sarcasm about situations, never about people." : "An occasional light, dry observation is welcome.")
+            lines.append(sarcasm == 2 || (wit == 2 && sarcasm != 0) ? "Use playful wit and occasional dry sarcasm about situations, never about people." : "An occasional light, dry observation is welcome.")
         } else { lines.append("Avoid jokes and sarcasm.") }
         if curious { lines.append("Ask one thoughtful question only if it would meaningfully improve the answer.") }
         else { lines.append("Ask questions only when clarification is essential.") }

@@ -4,13 +4,15 @@ import CoreGraphics
 #endif
 
 enum SingularityMood:String,CaseIterable {
-    case curiosity, idle, greeting, listening, thinking, speaking, working, observing, celebrating, warning, sleeping, following
+    case curiosity, idle, greeting, listening, thinking, speaking, working, observing, celebrating, warning, sleeping, following, researching, approval, recovering
 }
 
 struct SingularityPolicy {
-    static func mood(listening:Bool,speaking:Bool,busy:Bool,working:Bool,sleeping:Bool,event:SingularityMood) -> SingularityMood {
+    static func mood(listening:Bool,speaking:Bool,busy:Bool,working:Bool,sleeping:Bool,event:SingularityMood,research:Bool = false,approval:Bool = false) -> SingularityMood {
         if listening { return .listening }
         if speaking { return .speaking }
+        if busy && research { return .researching }
+        if approval && !busy && !sleeping { return .approval }
         if busy { return working ? .working : .thinking }
         return sleeping ? .sleeping : event
     }

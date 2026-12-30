@@ -62,6 +62,7 @@ struct LifeSetup:View {
                     modes
                     NavigationLink("Open Live Editor") { AppearanceStudio() }
                     LifeLayoutReview(session:session,change:save)
+                    LifeRecordReview(session:session,change:save)
                     LifeScheduleReview(session:session)
                     LifeNotificationReview(session:session,change:save)
                     review
@@ -285,7 +286,7 @@ struct LifeSetup:View {
         focused = false
         ai?.cancel(); ai = nil
         let extracted = LifeSchema.extract(answer)
-        if !extracted.isEmpty { proposal = extracted }
+        if !extracted.isEmpty && extracted[f.id] != nil { proposal = extracted }
         else if answer.lowercased().hasPrefix("i work ") && answer.lowercased().contains(" from ") {
             notice = "Check the workdays and hours. Example: I work Monday through Friday from 9 AM to 6 PM and earn $23 an hour."
             return

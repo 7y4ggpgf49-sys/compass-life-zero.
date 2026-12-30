@@ -206,7 +206,7 @@ struct LivingOrb:View {
     @EnvironmentObject private var voice:CompassVoice
     @AppStorage("singularity.sleep") private var sleeping = false
     var body:some View {
-        let mood = SingularityPolicy.mood(listening:voice.listening,speaking:voice.speaking,busy:owner.busy,working:owner.action,sleeping:sleeping,event:owner.event)
+        let mood = SingularityPolicy.mood(listening:voice.listening,speaking:voice.speaking,busy:owner.busy,working:owner.action,sleeping:sleeping,event:owner.event,research:owner.consultingResearcher,approval:owner.reviewMessage != nil)
         let level = audio && (voice.listening || voice.speaking) ? min(1,Double(voice.levels.last ?? 0)*voiceGain) : 0
         SingularityRenderer(diameter:diameter,state:mood,amplitude:level,moving:moving,lowPower:lowPower,absorbing:owner.absorbing || owner.sweeping)
             .frame(width:diameter,height:diameter)

@@ -314,7 +314,7 @@ struct AssistantScreen: View {
                 page(entry).environmentObject(entity).environmentObject(voice)
                     .environment(\.orbitSession,entity)
             }
-            .onChange(of:errorMessage) { _,error in if let error { entity.react(.warning); entity.say(error) } }
+            .onChange(of:errorMessage) { _,error in if let error { entity.react(failedPrompt == nil ? .warning : .recovering); entity.say(error) } }
             .onChange(of:voice.partial) { _,text in
                 if !text.isEmpty && voice.listening { entity.say(text,stream:true) }
             }
@@ -1039,6 +1039,8 @@ struct AssistantScreen: View {
             }
             let hint = "\nResponse style: " + responseStyle
             if responseStyle != "Default", outbound.utf16.count + hint.utf16.count <= 2000 { outbound += hint }
+            entity.consultingResearcher = specialist == "Researcher"
+            defer { entity.consultingResearcher = false }
             let answer = try await backend.ask(outbound, history: history, allowBackup: !privateContext,
                                                specialist: specialist, recover: recoverChat && !privateContext, automaticModel: automaticModel) { partial in
                 guard backend.baseURL == origin, lines.contains(where: { $0.id == request.id }) else { return }

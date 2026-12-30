@@ -8,6 +8,27 @@ struct SingularityRenderer: View {
     let moving:Bool
     let lowPower:Bool
     var absorbing = false
+    var body:some View {
+        TunedSingularity(state:state,diameter:diameter,amplitude:amplitude,moving:moving,lowPower:lowPower,absorbing:absorbing)
+    }
+}
+
+private struct TunedSingularity:View {
+    let state:SingularityMood
+    let diameter:CGFloat
+    let amplitude:Double
+    let moving,lowPower,absorbing:Bool
+    @AppStorage private var tuning:Double
+    init(state:SingularityMood,diameter:CGFloat,amplitude:Double,moving:Bool,lowPower:Bool,absorbing:Bool) {
+        self.state = state
+        self.diameter = diameter
+        self.amplitude = amplitude
+        self.moving = moving
+        self.lowPower = lowPower
+        self.absorbing = absorbing
+        _tuning = AppStorage(wrappedValue:1.0,"gravity.state."+state.rawValue)
+    }
+    private var gain:Double { tuning.isFinite ? min(1.5,max(0.5,tuning)) : 1 }
     @AppStorage("gravity.disk") private var intensity = 0.82
     @AppStorage("gravity.density") private var density = 0.7
     @StateObject private var clock = FridayDisplay()
@@ -23,6 +44,9 @@ struct SingularityRenderer: View {
         case .listening: return (0.9,0.42)
         case .speaking: return (1.16,0.48)
         case .thinking: return (1.6,0.53)
+        case .researching: return (1.38,0.78)
+        case .approval: return (0.37,0.71)
+        case .recovering: return (0.64,0.58)
         case .working: return (1.85,0.67)
         case .observing: return (0.48,0.34)
         case .following: return (1.02,0.45)
@@ -30,14 +54,14 @@ struct SingularityRenderer: View {
         case .celebrating: return (1.95,0.95)
         }
     }
-    private var rate:Double { moving && !reduce && phase == .active ? profile.rate * (absorbing ? 2.65 : 1) : 0 }
+    private var rate:Double { moving && !reduce && phase == .active ? profile.rate * gain * (absorbing ? 2.65 : 1) : 0 }
 
     var body:some View {
         let speed = rate
         let signal = amplitude.isFinite ? min(1,max(0,amplitude)) : 0
         let energy = min(1,profile.energy + signal*0.66)
-        SingularityFrame(t:clock.angleTime,energy:energy,ember:state == .warning ? 1 : 0,
-                         lowPower:lowPower || clock.economical,metal:Self.metal,density:density,diskGain:intensity*(absorbing ? 2.8 : 1.55))
+        SingularityFrame(t:clock.angleTime,energy:energy,ember:state == .warning ? 1 : state == .recovering ? 0.75 : state == .approval ? 0.35 : 0,
+                         lowPower:lowPower || clock.economical,metal:Self.metal,density:min(1,density*gain*(0.6+profile.energy*0.7)),diskGain:intensity*gain*(absorbing ? 2.8 : 1.55))
             .frame(width:diameter,height:diameter)
             .clipped().allowsHitTesting(false)
             .onAppear { clock.configure(rate:speed,lowPower:lowPower) }
