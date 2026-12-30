@@ -390,7 +390,7 @@ struct HomeScreen: View {
                             .accessibilityAddTraits(.isHeader)
                         NavigationLink("Appearance Studio") { AppearanceStudio() }
                         NavigationLink("Friday Life Setup") { LifeSetup() }
-                    NavigationLink("Startup & Verification") { VerificationCenter() }.accessibilityIdentifier("verification.open")
+                        VerificationHomeLink()
                         NavigationLink { ProfileInterview() } label: {
                             Text(name == nil ? "Personalize your day" : "Edit profile")
                                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)

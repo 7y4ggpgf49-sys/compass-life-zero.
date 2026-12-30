@@ -188,7 +188,7 @@ final class CompassBackend: ObservableObject {
     @Published var useFreeBackup = UserDefaults.standard.bool(forKey:"compass.model.backup") {
         didSet { UserDefaults.standard.set(useFreeBackup,forKey:"compass.model.backup") }
     }
-    private var connectionID = UUID()
+    @Published private(set) var connectionID = UUID()
     private static let transport:URLSession = {
         let settings = URLSessionConfiguration.ephemeral
         settings.timeoutIntervalForResource = 120
@@ -203,6 +203,7 @@ final class CompassBackend: ObservableObject {
         FridayReplyMonitor.shared.reset()
         UserDefaults.standard.removeObject(forKey:"friday.reply.origin")
         CompassNativeVaultSync.shared.resetConsent()
+        UserDefaults.standard.set(false,forKey:"friday.resumeContext")
         connectionID = UUID()
         chatModels = []
         selectedModel = ""

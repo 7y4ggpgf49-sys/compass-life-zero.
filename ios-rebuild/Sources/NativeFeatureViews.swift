@@ -44,7 +44,7 @@ struct AssistantScreen: View {
     @State private var draftSave:Task<Void,Never>?
     private var indexURL:URL { DeviceEnvelope.file("FridayConversationIndex") }
     private func fingerprint(_ text:String) -> Data {
-        Data(SHA256.hash(data:Data((backend.baseURL+"\u{0}"+text).utf8)))
+        Data(SHA256.hash(data:Data((backend.baseURL+"\u{0}"+(CompassKeychain.read() ?? "")+"\u{0}"+text).utf8)))
     }
     private func restoreSession() {
         guard archiveEnabled else { return }
@@ -67,7 +67,7 @@ struct AssistantScreen: View {
             let note = entity.takeConversation(id:key,verified:record.note)
             if let id = UUID(uuidString:String(key.dropFirst(5))),key == "chat:"+id.uuidString,
                let index = try? DeviceEnvelope.load(FridayContinuity.self,from:indexURL),
-               let turns = index.restore(key:key,fingerprint:fingerprint(note),text:note,allowContext:resumeContext && shareHistory) {
+               let turns = index.restore(key:key,fingerprint:fingerprint(note),text:note,allowContext:resumeContext && shareHistory && backend.isConfigured) {
                 lines = turns.map { ChatLine(local:$0.local,role:$0.role,text:$0.text) }
                 archiveStart = 0
                 archiveID = id
@@ -360,11 +360,11 @@ struct AssistantScreen: View {
                 if !text.isEmpty && voice.listening { entity.say(text,stream:true) }
             }
             .onChange(of:fridaySleeping || fridayMuted || fridayFocus) { _,off in if off { stopVoice() } }
-            .onChange(of:backend.baseURL) { _,_ in
+            .onChange(of:backend.connectionID) { _,_ in
                 configured = backend.isConfigured
                 includeMemory = false
                 messageJob?.cancel()
-                resetConversation()
+                resetConversation(keepingDraft:true)
                 stopVoice()
             }
             .onChange(of:voicePhase) { _,phase in
@@ -808,7 +808,7 @@ struct AssistantScreen: View {
         return excerpt
     }
 
-    private func resetConversation() {
+    private func resetConversation(keepingDraft:Bool = false) {
         failedPrompt = nil
         responseStatus = ""
         cancelProposals()
@@ -817,8 +817,7 @@ struct AssistantScreen: View {
         conversationTopic = nil
         conversationTurns = 0
         lastChat = ""
-        draft = ""
-        saveDraft()
+        if !keepingDraft { draft = ""; saveDraft() }
         deviceHistory = []
         includeMemory = false
         errorMessage = nil

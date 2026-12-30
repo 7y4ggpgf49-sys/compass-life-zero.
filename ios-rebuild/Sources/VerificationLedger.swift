@@ -105,3 +105,27 @@ struct VerificationLedger:Codable {
         ids.reduce(into:[:]) { $0[verdict($1),default:0] += 1 }
     }
 }
+
+extension VerificationLedger {
+    /// A local recovery point can supply missing evidence. It cannot replace
+    /// newer findings, revive permission grants or reapply a service action.
+    mutating func mergeSnapshot(_ snapshot:Self) throws -> Int {
+        guard snapshot.schema == 1 else { throw CocoaError(.fileReadCorruptFile) }
+        var count = 0
+        for (key,events) in snapshot.history {
+            let current = history[key] ?? []
+            var ids = Set(current.map(\.id))
+            let missing = events.filter { ids.insert($0.id).inserted }
+            guard !missing.isEmpty else { continue }
+            history[key] = missing+current
+            count += missing.count
+            if current.isEmpty,missing.last?.status == .pass {
+                record(key,.retest,method:"Recovered evidence")
+            }
+        }
+        for (key,value) in snapshot.setup where setup[key] == nil && versions[key] != nil {
+            setup[key] = value == .ready ? .partial : value
+        }
+        return count
+    }
+}

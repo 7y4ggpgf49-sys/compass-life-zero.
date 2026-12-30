@@ -17,7 +17,18 @@ extension VerificationItem {
         if let route { return WorkspacePaths.steps[route] ?? "Open the workspace to review prerequisites." }
         return "Check the host screen and its listed dependencies first."
     }
-    var steps:String { adapter?.test ?? (id.hasPrefix("auto.") ? title : instruction) }
+    var steps:String {
+        if let adapter { return adapter.test }
+        if id.hasPrefix("auto.") { return title }
+        if kind == "Integration scenario" {
+            return title+". Run only with an isolated authorized account. Compare the last known record and access status before and after. Skip unsupported capabilities. Never make payments or send messages."
+        }
+        if kind == "Alert observation" {
+            return "Schedule a diagnostic alert. Check "+title.lowercased()+" on the intended device. Remove diagnostic alerts afterward."
+        }
+        if kind == "Endurance" { return "Select "+title+" in Crash and stability. Start the storage test and stop if the device becomes uncomfortable." }
+        return instruction
+    }
     var outcome:String { adapter?.capabilities ?? expected }
 }
 
@@ -178,6 +189,29 @@ extension VerificationItem {
             }
         }
     }
+    @Published var recoveryBusy = false
+    func snapshot(recover:Bool) {
+        guard !items.isEmpty,!recoveryBusy,!saving else { return }
+        recoveryBusy = true
+        let copy = book
+        Task {
+            defer { recoveryBusy = false }
+            do {
+                let value = try await Task.detached(priority:.utility) {
+                    let file = Self.url.appendingPathExtension("checkpoint")
+                    if !recover { try DeviceEnvelope.save(copy,to:file) }
+                    guard let result = try DeviceEnvelope.load(VerificationLedger.self,from:file),
+                          result.schema == 1,recover || result.marker == copy.marker else { throw CocoaError(.fileReadCorruptFile) }
+                    return result
+                }.value
+                if recover {
+                    let count = try book.mergeSnapshot(value)
+                    notice = "Recovered \(count) missing results in memory. Check the save indicator before leaving."
+                    persist()
+                } else { notice = "Local checkpoint verified for "+value.build }
+            } catch { notice = "No readable checkpoint. Keep your current records and retry after unlocking." }
+        }
+    }
     func select(_ item:VerificationItem) { book.active = item.id; checkpoint() }
     func mark(_ item:VerificationItem,_ verdict:TestVerdict,_ note:String,method:String = "User") {
         let device = UIDevice.current
@@ -258,7 +292,7 @@ struct VerificationHost:ViewModifier {
     func body(content:Content) -> some View {
         content.task { await store.start() }
             .onReceive(ConnectionEngine.shared.$ledger) { value in store.importProbes(value.records) }
-            .onChange(of:phase) { _,next in if next == .background { store.showing = false; store.guided = false } }
+            .onChange(of:phase) { _,next in if next == .background { store.showing = false } }
             .orbitSheet(isPresented:$store.showing) {
                 NavigationStack {
                     VerificationCenter()
@@ -274,6 +308,8 @@ struct VerificationCenter:View {
     @ObservedObject private var connections = ConnectionEngine.shared
     @State private var report = false
     @State private var directive = false
+    @State private var savingPoint = false
+    @State private var recovering = false
     private var rows:[VerificationItem] {
         let visible = store.results(store.filters)
         let scoped = store.selectedVerdict == nil ? visible : visible.filter { store.book.verdict($0.id) == store.selectedVerdict }
@@ -332,6 +368,18 @@ struct VerificationCenter:View {
             Button("Retest unresolved failures") {
                 store.query = ""; store.category = ""; store.selectedVerdict = nil; store.filters = .failed
             }
+            DisclosureGroup("Verification history recovery") {
+                Text("Encrypted on this installation only. Merging preserves current results and requires rechecking restored passes.")
+                    .font(.caption)
+                Button("Save checkpoint") { savingPoint = true }
+                    .confirmationDialog("Replace the local verification checkpoint?",isPresented:$savingPoint) {
+                        Button("Save checkpoint") { store.snapshot(recover:false) }
+                    }
+                Button("Merge missing evidence") { recovering = true }
+                    .confirmationDialog("Add missing records from this device’s checkpoint?",isPresented:$recovering) {
+                        Button("Merge missing evidence") { store.snapshot(recover:true) }
+                    }
+            }.disabled(store.saving || store.recoveryBusy || store.items.isEmpty)
             Button("Preview report for this selection") { directive = false; report = true }
             Button("Generate Codex Repair Directive") { directive = true; report = true }
         }
@@ -363,7 +411,7 @@ struct VerificationCenter:View {
         List {
             if !store.notice.isEmpty {
                 Text(store.notice)
-                Button("Retry") { if store.items.isEmpty { Task { await store.start() } } else { store.persist() } }
+                if store.items.isEmpty || store.notice.contains("memory only") { Button("Retry") { if store.items.isEmpty { Task { await store.start() } } else { store.persist() } } }
             }
             if store.loading { ProgressView("Checking this build") }
             counts
@@ -565,5 +613,19 @@ struct VerificationDetail:View {
                     }.padding(10).background(.regularMaterial)
                 }
         }
+    }
+}
+
+struct VerificationHomeLink:View {
+    @ObservedObject private var store = VerificationStore.shared
+    var body:some View {
+        NavigationLink { VerificationCenter() } label: {
+            VStack(alignment:.leading) {
+                Text("Startup & Verification")
+                if !store.items.isEmpty {
+                    Text(store.liveStatus).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }.accessibilityIdentifier("verification.open")
     }
 }

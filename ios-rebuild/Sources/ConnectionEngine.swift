@@ -253,7 +253,7 @@ struct ConnectionLifecycle:ViewModifier {
             .onDisappear { ConnectionEngine.shared.detach() }
             .onChange(of:phase) { _,_ in update() }
             .onChange(of:paused) { _,_ in update() }
-            .onChange(of:backend.baseURL) { _,_ in
+            .onChange(of:backend.connectionID) { _,_ in
                 ConnectionEngine.shared.accountChanged()
                 update()
             }

@@ -27,6 +27,16 @@ import Foundation
         precondition(book.verdict("read") == .retest)
         do { try book.install(next+[next[0]],build:"56"); fatalError() } catch {}
         precondition(book.build == "55" && book.setup["edit"] == .ready)
+        let prior = book
+        book.record("edit",.fail,method:"User")
+        let replay = try book.mergeSnapshot(prior)
+        precondition(replay == 0 && book.verdict("edit") == .fail)
+        var blank = VerificationLedger()
+        try blank.install(next,build:"55")
+        let recovered = try blank.mergeSnapshot(prior)
+        precondition(recovered > 0 && blank.verdict("edit") == .retest && blank.setup["edit"] == .partial)
+        let duplicate = try blank.mergeSnapshot(prior)
+        precondition(duplicate == 0)
         print("PASS • verification relaunch, stale passes, dependency changes, unknown IDs, removed features and interruption")
     }
 }

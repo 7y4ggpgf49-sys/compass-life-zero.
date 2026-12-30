@@ -3742,10 +3742,10 @@
    "Choose dock destinations",
    "Appearance Studio",
    "Friday Life Setup",
-   "Startup & Verification",
    "Financial summary",
    "Health summary",
-   "Health before finances"
+   "Health before finances",
+   "Quick links"
   ],
   "fields": []
  },
@@ -4259,8 +4259,8 @@
    "Crash, notification and endurance tests",
    "Review this build",
    "Retest unresolved failures",
-   "Preview report for this selection",
-   "Generate Codex Repair Directive"
+   "Save checkpoint",
+   "Merge missing evidence"
   ],
   "fields": [
    "Mode",
@@ -4290,6 +4290,12 @@
    "Actual behavior or comment",
    "Configuration"
   ]
+ },
+ "VerificationHomeLink": {
+  "title": "Verification Home Link",
+  "route": null,
+  "controls": [],
+  "fields": []
  },
  "VerificationExport": {
   "title": "Verification Export",
