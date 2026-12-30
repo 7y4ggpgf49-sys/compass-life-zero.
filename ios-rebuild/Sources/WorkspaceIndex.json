@@ -96,6 +96,7 @@
   "title": "Appearance Studio",
   "route": null,
   "controls": [
+   "Friday appearance",
    "Agent identities",
    "Retry",
    "Use global style",
@@ -106,8 +107,7 @@
    "Monochrome during Friday Focus or work timer",
    "Deep Ocean during alert quiet hours",
    "Executive during Project 365 sessions",
-   "Midnight below battery threshold",
-   "Midnight in Low Power Mode"
+   "Midnight below battery threshold"
   ],
   "fields": [
    "Midnight below battery threshold",
@@ -552,6 +552,30 @@
    "Weekly deposit",
    "Liquid emergency fund",
    "Monthly essential costs"
+  ]
+ },
+ "CinemaStudio": {
+  "title": "Friday appearance",
+  "route": null,
+  "controls": [
+   "Looks",
+   "Choose a preset",
+   "New look name",
+   "Save a copy",
+   "Undo last application",
+   "Export look",
+   "Import look for review",
+   "Reset visual settings",
+   "Still presence",
+   "Figure",
+   "Surface",
+   "Dialogue"
+  ],
+  "fields": [
+   "New look name",
+   "Surface",
+   "Presentation",
+   "Profile"
   ]
  },
  "CloudDesk": {
@@ -1309,6 +1333,9 @@
   "title": "Friday Bubble",
   "route": null,
   "controls": [
+   "Copy reply",
+   "Read full reply",
+   "Replay speech",
    "Reply",
    "Mute"
   ],
@@ -1422,6 +1449,12 @@
    "Type",
    "Activity or task title"
   ]
+ },
+ "PresenceScene": {
+  "title": "Presence Scene",
+  "route": null,
+  "controls": [],
+  "fields": []
  },
  "GravitySurface": {
   "title": "Gravity Surface",
@@ -1565,8 +1598,8 @@
   "controls": [],
   "fields": []
  },
- "EnergyCanvas": {
-  "title": "Energy Canvas",
+ "TintedRig": {
+  "title": "Tinted Rig",
   "route": null,
   "controls": [],
   "fields": []
@@ -1622,11 +1655,11 @@
    "Friday diameter",
    "Explore open space",
    "Return to the upper right",
+   "Friday appearance and presets",
    "Dialogue transitions",
    "Keep final passage visible",
    "Dialogue animation speed",
-   "Energy and motion",
-   "Subtle"
+   "Energy and motion"
   ],
   "fields": [
    "Keep final passage visible"
@@ -2844,10 +2877,10 @@
    "Ask or record a correction",
    "Save as local guidance",
    "Include last four excerpts in preview",
+   "Include two shared guidance excerpts",
    "Cancel request",
    "Review AI question",
-   "Send to ",
-   "Cancel"
+   "Send to "
   ],
   "fields": [
    "Ask or record a correction"
@@ -2916,6 +2949,12 @@
    "Block tools for everyone",
    "Activity"
   ],
+  "fields": []
+ },
+ "CrewAvatar": {
+  "title": "Crew Avatar",
+  "route": null,
+  "controls": [],
   "fields": []
  },
  "MoneyHistory": {
@@ -4059,14 +4098,14 @@
    "Friday Life Setup",
    "Startup & Verification",
    "Living Intelligence settings",
+   "Mission Control",
    "Appearance Studio and Live Editor",
    "Privacy",
    "Remembered access and drafts",
    "Workflow recovery",
    "Permissions and diagnostics",
    "Protected by Face ID or device passcode",
-   "Connections",
-   "Connection Command Center"
+   "Connections"
   ],
   "fields": []
  },

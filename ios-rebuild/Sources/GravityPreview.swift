@@ -45,7 +45,7 @@ struct PresenceControls:View {
     @State private var enlarged = false
     @State private var feedback = ""
     private var keys:[String] {
-        ["presence.form","presence.automatic","presence.still","presence.detail","presence.opacity","presence.gesture",
+        CinemaLook.keys + ["presence.form","presence.automatic","presence.still","presence.detail","presence.opacity","presence.gesture",
          "presence.expression","presence.turbulence","presence.point","presence.quality","presence.panel",
          "gravity.audio","gravity.travel","gravity.disk","gravity.density","gravity.distort","gravity.strength",
          "gravity.voiceGain","gravity.bubbleSpeed","singularity.diameter","singularity.roam"]

@@ -201,6 +201,7 @@ struct FridayPreferences:View {
                     visible = true; owner.hiddenUntil = nil; x = 0.97; y = 0.10; owner.reset = UUID()
                 }
                 Text("Tap to type in place, double tap for voice, hold for commands or drag to move. Turn exploration off to stay near your chosen position.").font(.footnote)
+                NavigationLink("Friday appearance and presets") { CinemaStudio() }
                 PresenceControls()
             }.id("Living Intelligence")
             Section("Dialogue transitions") {

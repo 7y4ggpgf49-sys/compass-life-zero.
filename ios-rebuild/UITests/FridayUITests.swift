@@ -3,6 +3,27 @@ import UIKit
 
 final class FridayUITests:XCTestCase {
     #if targetEnvironment(simulator)
+    @MainActor func testMissionControlReviewGate() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO","-mission.view","Tactical"]
+        app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
+        app.launch()
+        let settings = app.tabBars.buttons["Settings"]
+        XCTAssertTrue(settings.wait(for:\.isHittable,toEqual:true,timeout:30))
+        settings.tap()
+        let open = app.buttons["crew.open"].firstMatch
+        XCTAssertTrue(open.wait(for:\.isHittable,toEqual:true,timeout:25))
+        open.tap()
+        let create = app.buttons["Create mission"].firstMatch
+        XCTAssertTrue(create.wait(for:\.isHittable,toEqual:true,timeout:25))
+        create.tap()
+        let save = app.buttons["Save for approval"].firstMatch
+        if !save.exists { app.swipeUp() }
+        XCTAssertTrue(save.waitForExistence(timeout:15))
+        XCTAssertFalse(save.isEnabled)
+    }
+
     @MainActor func testVerificationCenterOpensFromSettings() {
         continueAfterFailure = false
         let app = XCUIApplication()

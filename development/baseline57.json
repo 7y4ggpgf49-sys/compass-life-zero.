@@ -1,0 +1,791 @@
+{
+  "build": "1.6 (57)",
+  "branch": "compass-1-6-native",
+  "commit": "5442cd8",
+  "rollbackSource": "acf279f",
+  "merged": false,
+  "device": "untested",
+  "CI": {
+    "package": "Passed. GitHub Actions 52835496905 produced an unsigned ARM64 Personal IPA, 12,153,118 bytes. Archive integrity and SHA-256 validation passed in CI. Direct artifact storage denied a second download here. GitHub sign-in is required before January 13, 2027.",
+    "simulator": "Full target compiled and launched on Apple silicon and Intel runners. Watch and widget compilation passed. Personal navigation, local operations, encrypted recovery and display callback probes passed on both runners. Physical devices untested.",
+    "extra": "GitHub Actions 52835507260 passed 89 backend and 8 connection tests. Codemagic status unavailable. Swift 5 compilation has strict concurrency warnings including SwiftData predicate key paths. The previous EnergyCanvas conformance warning is absent.",
+    "sha256": "ffd1c3d174ce1e7fcfadc368c94a318d254d5179164e594012be0c5bac742845",
+    "download": "https://github.com/7y4ggpgf49-sys/compass-life-zero./actions/runs/52835496905/artifacts/18275589144",
+    "expires": "2027-01-13T20:53:19Z",
+    "fallback56": "https://github.com/7y4ggpgf49-sys/compass-life-zero./actions/runs/52831435874/artifacts/18275260541",
+    "fullBuild": 52835507204,
+    "interactionRetry": 52837994329,
+    "priorUI": "Build 54 passed 15 of 16. Friday diameter control not found. Simulator callback means 20.10 and 10.68 Hz, longest gaps 1.62 and 3.67 s. These are neither physical frame rates nor GPU measurements.",
+    "priorBuild56": "Apple silicon full job passed including release compilation without signing and simulator launch. Personal UI job cancelled for capacity. Intel retry superseded by Build 57.",
+    "interactions": "Apple silicon passed 17 of 17 on rerun, including Settings and Startup & Verification. Intel passed 15 of 17. Friday failed the tap target check at FridayUITests.swift line 97 and Life Setup lacked keyboard focus at line 63. Root causes remain unresolved.",
+    "intelUI": [
+      {
+        "name": "testAppearanceStudioEntry",
+        "outcome": "passed",
+        "seconds": 120.417
+      },
+      {
+        "name": "testAssistantAndRoamingControls",
+        "outcome": "failed",
+        "seconds": 94.534
+      },
+      {
+        "name": "testAwakeningGreetsOnceWithoutMicrophone",
+        "outcome": "passed",
+        "seconds": 51.154
+      },
+      {
+        "name": "testGlassControlsRemainInteractive",
+        "outcome": "passed",
+        "seconds": 122.407
+      },
+      {
+        "name": "testIsolatedRelaunch",
+        "outcome": "passed",
+        "seconds": 28.769
+      },
+      {
+        "name": "testLifeSetupResume",
+        "outcome": "failed",
+        "seconds": 336.435
+      },
+      {
+        "name": "testLongConversationKeepsFullTextAsPassagesAdvance",
+        "outcome": "passed",
+        "seconds": 70.053
+      },
+      {
+        "name": "testManualDragAndReopen",
+        "outcome": "passed",
+        "seconds": 55.455
+      },
+      {
+        "name": "testNestedEditorsWithFriday",
+        "outcome": "passed",
+        "seconds": 105.73
+      },
+      {
+        "name": "testOrbitalReplyFocusesKeyboard",
+        "outcome": "passed",
+        "seconds": 68.062
+      },
+      {
+        "name": "testPersonalWorkspaceConversations",
+        "outcome": "passed",
+        "seconds": 152.046
+      },
+      {
+        "name": "testPinDismissReopenAndExpand",
+        "outcome": "passed",
+        "seconds": 72.35
+      },
+      {
+        "name": "testPresenceChangesPixelsWithoutRoaming",
+        "outcome": "passed",
+        "seconds": 36.816
+      },
+      {
+        "name": "testPresenceChangesWithActivityAndRestores",
+        "outcome": "passed",
+        "seconds": 14.556
+      },
+      {
+        "name": "testRepeatedReplyAndCancel",
+        "outcome": "passed",
+        "seconds": 104.721
+      },
+      {
+        "name": "testSettingsAndEveryRootTabWithFriday",
+        "outcome": "passed",
+        "seconds": 193.343
+      },
+      {
+        "name": "testVerificationCenterOpensFromSettings",
+        "outcome": "passed",
+        "seconds": 66.715
+      }
+    ],
+    "performance": "Apple silicon simulator callbacks averaged 17.73 and 14.55 Hz, with gaps up to 2.40 s. Intel averaged 1.91 and 9.52 Hz with gaps up to 10.69 s. Investigate responsiveness on real hardware. No 60 FPS claim.",
+    "armUI": [
+      {
+        "name": "testAppearanceStudioEntry",
+        "outcome": "passed",
+        "seconds": 52.048
+      },
+      {
+        "name": "testAssistantAndRoamingControls",
+        "outcome": "passed",
+        "seconds": 62.97
+      },
+      {
+        "name": "testAwakeningGreetsOnceWithoutMicrophone",
+        "outcome": "passed",
+        "seconds": 27.433
+      },
+      {
+        "name": "testGlassControlsRemainInteractive",
+        "outcome": "passed",
+        "seconds": 123.679
+      },
+      {
+        "name": "testIsolatedRelaunch",
+        "outcome": "passed",
+        "seconds": 24.868
+      },
+      {
+        "name": "testLifeSetupResume",
+        "outcome": "passed",
+        "seconds": 71.364
+      },
+      {
+        "name": "testLongConversationKeepsFullTextAsPassagesAdvance",
+        "outcome": "passed",
+        "seconds": 27.812
+      },
+      {
+        "name": "testManualDragAndReopen",
+        "outcome": "passed",
+        "seconds": 17.356
+      },
+      {
+        "name": "testNestedEditorsWithFriday",
+        "outcome": "passed",
+        "seconds": 39.564
+      },
+      {
+        "name": "testOrbitalReplyFocusesKeyboard",
+        "outcome": "passed",
+        "seconds": 21.665
+      },
+      {
+        "name": "testPersonalWorkspaceConversations",
+        "outcome": "passed",
+        "seconds": 56.52
+      },
+      {
+        "name": "testPinDismissReopenAndExpand",
+        "outcome": "passed",
+        "seconds": 27.545
+      },
+      {
+        "name": "testPresenceChangesPixelsWithoutRoaming",
+        "outcome": "passed",
+        "seconds": 11.51
+      },
+      {
+        "name": "testPresenceChangesWithActivityAndRestores",
+        "outcome": "passed",
+        "seconds": 12.144
+      },
+      {
+        "name": "testRepeatedReplyAndCancel",
+        "outcome": "passed",
+        "seconds": 51.172
+      },
+      {
+        "name": "testSettingsAndEveryRootTabWithFriday",
+        "outcome": "passed",
+        "seconds": 89.209
+      },
+      {
+        "name": "testVerificationCenterOpensFromSettings",
+        "outcome": "passed",
+        "seconds": 21.346
+      }
+    ]
+  },
+  "phases": {
+    "Friday Living Intelligence": [
+      {
+        "phase": 1,
+        "title": "Renderer replacement",
+        "status": "source",
+        "evidenceAndLimits": "Removed disk, gravity shader and page distortion. Retained compatibility keys and one existing conversation session."
+      },
+      {
+        "phase": 2,
+        "title": "Digital identity",
+        "status": "partial",
+        "evidenceAndLimits": "Shared procedural feminine figure and portrait. No licensed cinematic model or photoreal renderer."
+      },
+      {
+        "phase": 3,
+        "title": "Particle anatomy",
+        "status": "partial",
+        "evidenceAndLimits": "Reusable particle motion and articulated facial and body shapes. No full anatomical rig."
+      },
+      {
+        "phase": 4,
+        "title": "Energy spectrum",
+        "status": "tested",
+        "evidenceAndLimits": "Seven state color groups and status indicators. Verify custom colors and contrast on device."
+      },
+      {
+        "phase": 5,
+        "title": "Physical presence",
+        "status": "tested",
+        "evidenceAndLimits": "Eight selectable forms and automatic fallback rules. Check transitions and available space physically."
+      },
+      {
+        "phase": 6,
+        "title": "Embodied movement",
+        "status": "partial",
+        "evidenceAndLimits": "Gait, floating, gestures, gaze, positioning and drag. No full scene-aware locomotion."
+      },
+      {
+        "phase": 7,
+        "title": "Adaptive realism",
+        "status": "partial",
+        "evidenceAndLimits": "Three procedural detail levels. Cinematic realism remains unimplemented."
+      },
+      {
+        "phase": 8,
+        "title": "Speech synchronization",
+        "status": "partial",
+        "evidenceAndLimits": "Metered output and PCM brightness drive expression. No phoneme alignment. Verify interruptions and Bluetooth playback."
+      },
+      {
+        "phase": 9,
+        "title": "Behavioral states",
+        "status": "partial",
+        "evidenceAndLimits": "Activity and verified batch signals drive feedback. Coverage of individual autonomous workflows is incomplete."
+      },
+      {
+        "phase": 10,
+        "title": "Communication",
+        "status": "partial",
+        "evidenceAndLimits": "Floating responses, expanded text, selection and sharing. No general response-to-chart or timeline renderer."
+      },
+      {
+        "phase": 11,
+        "title": "Environment",
+        "status": "partial",
+        "evidenceAndLimits": "Local lighting and motion. No universal animated assembly of workspace results."
+      },
+      {
+        "phase": 12,
+        "title": "Global interactions",
+        "status": "source",
+        "evidenceAndLimits": "Existing reply, drag, hide, history and voice paths retained. Retest keyboard, VoiceOver and saved drafts."
+      },
+      {
+        "phase": 13,
+        "title": "Appearance",
+        "status": "source",
+        "evidenceAndLimits": "Preview, form selection, reaction controls, saved look and undo in Appearance Studio."
+      },
+      {
+        "phase": 14,
+        "title": "Rendering architecture",
+        "status": "partial",
+        "evidenceAndLimits": "Asynchronous SwiftUI Canvas and bounded particle calculations. Comparative GPU benchmarks outstanding."
+      },
+      {
+        "phase": 15,
+        "title": "Thermal response",
+        "status": "partial",
+        "evidenceAndLimits": "Conservation and thermal fallback. Actual device frame rate, power and GPU load unknown."
+      },
+      {
+        "phase": 16,
+        "title": "Accessibility",
+        "status": "partial",
+        "evidenceAndLimits": "Motion controls, minimal form and labels. Hardware contrast and assistive technology pass pending."
+      },
+      {
+        "phase": 17,
+        "title": "Memory and freezes",
+        "status": "partial",
+        "evidenceAndLimits": "Role restoration and credential-scoped opt-in history, draft debounce and bounded waits. No confirmed device freeze cause."
+      },
+      {
+        "phase": 18,
+        "title": "Integration and validation",
+        "status": "partial",
+        "evidenceAndLimits": "Uses existing voice, memory, automation and setup paths. Watch and physical tests pending."
+      }
+    ],
+    "Startup and Verification": [
+      {
+        "phase": 1,
+        "title": "Startup",
+        "status": "partial",
+        "evidenceAndLimits": "First registry baseline, build comparison, active case recovery. Existing installs may also receive a first baseline."
+      },
+      {
+        "phase": 2,
+        "title": "Inventory",
+        "status": "partial",
+        "evidenceAndLimits": "Generated Swift source sites, revisions, dependencies and drift check. Dynamic and conditional routes require audit."
+      },
+      {
+        "phase": 3,
+        "title": "Adaptive setup",
+        "status": "partial",
+        "evidenceAndLimits": "Sixteen category paths and existing Life Setup. Coverage varies by form."
+      },
+      {
+        "phase": 4,
+        "title": "Checklist",
+        "status": "source",
+        "evidenceAndLimits": "Search, status, sort, manual comments, evidence, history, expected behavior and retest."
+      },
+      {
+        "phase": 5,
+        "title": "Hybrid testing",
+        "status": "partial",
+        "evidenceAndLimits": "Local probes and guided navigation with voice verdict controls. No universal per-control highlighting."
+      },
+      {
+        "phase": 6,
+        "title": "Modes",
+        "status": "partial",
+        "evidenceAndLimits": "Twenty filters and paths share one ledger. Some scenarios require human observation."
+      },
+      {
+        "phase": 7,
+        "title": "Test coverage",
+        "status": "partial",
+        "evidenceAndLimits": "Source-based instructions and dedicated checks. No claim of executable coverage for every site."
+      },
+      {
+        "phase": 8,
+        "title": "Isolation",
+        "status": "partial",
+        "evidenceAndLimits": "Temporary diagnostic stores and safety prompts. General manual workspace use still touches real data."
+      },
+      {
+        "phase": 9,
+        "title": "Friday checks",
+        "status": "partial",
+        "evidenceAndLimits": "Local routing, continuity and permissions logic tested. Live providers and speech remain unverified."
+      },
+      {
+        "phase": 10,
+        "title": "Performance",
+        "status": "partial",
+        "evidenceAndLimits": "Existing stability measurements and endurance options. No device battery or GPU measurements."
+      },
+      {
+        "phase": 11,
+        "title": "Notifications",
+        "status": "partial",
+        "evidenceAndLimits": "Separate scheduling and delivery evidence and manual observations. Requires permission and real devices."
+      },
+      {
+        "phase": 12,
+        "title": "Diagnosis",
+        "status": "partial",
+        "evidenceAndLimits": "Build, source, diagnostic history and crash tools. No verified attribution for reported freezes."
+      },
+      {
+        "phase": 13,
+        "title": "Repair management",
+        "status": "partial",
+        "evidenceAndLimits": "Retry, checkpoints, connection recovery and manual retest. No general automatic repair of every service."
+      },
+      {
+        "phase": 14,
+        "title": "Build comparison",
+        "status": "tested",
+        "evidenceAndLimits": "Revision diffs, dependency propagation, stale results and protected history tested on fixtures."
+      },
+      {
+        "phase": 15,
+        "title": "Readiness",
+        "status": "source",
+        "evidenceAndLimits": "Home summary, configuration and test outcomes, diagnostics, setup and failure review."
+      },
+      {
+        "phase": 16,
+        "title": "Reports",
+        "status": "partial",
+        "evidenceAndLimits": "Scoped JSON, text and PDF with preview and sharing. Large text and JSON tested. Verify PDF pagination on iPhone."
+      },
+      {
+        "phase": 17,
+        "title": "Codex directive",
+        "status": "tested",
+        "evidenceAndLimits": "Failure prioritization and sanitized evidence. Private comments excluded from exports."
+      },
+      {
+        "phase": 18,
+        "title": "Ongoing verification",
+        "status": "partial",
+        "evidenceAndLimits": "Launch invalidation, stale-pass rules and probe updates. Background verification limited."
+      },
+      {
+        "phase": 19,
+        "title": "Guidance",
+        "status": "partial",
+        "evidenceAndLimits": "Friday entry, speech, local instructions and manual fallback. No continuous automated tour of every control."
+      },
+      {
+        "phase": 20,
+        "title": "Persistence and security",
+        "status": "partial",
+        "evidenceAndLimits": "Protected local ledger and same-install checkpoint merge. No guaranteed cross-team or reinstall restoration."
+      }
+    ],
+    "Persistent connections": [
+      {
+        "phase": 1,
+        "title": "Architecture",
+        "status": "partial",
+        "evidenceAndLimits": "Shared registry, lifecycle and check history. Some adapters still rely on their own existing sync services."
+      },
+      {
+        "phase": 2,
+        "title": "Coverage",
+        "status": "partial",
+        "evidenceAndLimits": "22 service declarations. Presence in the registry grants no access and proves no live connection."
+      },
+      {
+        "phase": 3,
+        "title": "Continuity",
+        "status": "partial",
+        "evidenceAndLimits": "Account-scoped history and retained Keychain-backed sessions. Verify compatible upgrades and device restarts."
+      },
+      {
+        "phase": 4,
+        "title": "Credentials",
+        "status": "partial",
+        "evidenceAndLimits": "Keychain, protected handoff and server refresh guards. No universal multi-account token rotation."
+      },
+      {
+        "phase": 5,
+        "title": "Maintenance",
+        "status": "partial",
+        "evidenceAndLimits": "Optional server and model checks with network, power, cooldown and retry gates. No unrestricted background process."
+      },
+      {
+        "phase": 6,
+        "title": "Bidirectional sync",
+        "status": "partial",
+        "evidenceAndLimits": "Targeted record links and existing vault. No universal field-level two-way sync."
+      },
+      {
+        "phase": 7,
+        "title": "Calendar",
+        "status": "partial",
+        "evidenceAndLimits": "EventKit refresh and existing editor. Verify external changes, recurrence, conflicts and permission transitions."
+      },
+      {
+        "phase": 8,
+        "title": "Reminders",
+        "status": "partial",
+        "evidenceAndLimits": "Explicit nonrecurring links for completion sync, up to 32 pairs. No general recurrence or location replication."
+      },
+      {
+        "phase": 9,
+        "title": "Health",
+        "status": "provisioning",
+        "evidenceAndLimits": "Workout observation and guarded import paths. Full sample coverage incomplete. HealthKit needs provisioned build."
+      },
+      {
+        "phase": 10,
+        "title": "Watch",
+        "status": "provisioning",
+        "evidenceAndLimits": "Bounded persistent capture queue, receipts and replay protection. Requires installed provisioned companion."
+      },
+      {
+        "phase": 11,
+        "title": "Apple services",
+        "status": "partial",
+        "evidenceAndLimits": "Existing Files, Siri and permission paths. Apple Notes offers no public direct library access."
+      },
+      {
+        "phase": 12,
+        "title": "Google and Microsoft",
+        "status": "partial",
+        "evidenceAndLimits": "Google server refresh and read-retry fixes. Google Tasks and Microsoft Graph adapters unimplemented."
+      },
+      {
+        "phase": 13,
+        "title": "Financial services",
+        "status": "partial",
+        "evidenceAndLimits": "Bank pagination, pending replacements and duplicate checks tested with fixtures. Chime access requires provider eligibility."
+      },
+      {
+        "phase": 14,
+        "title": "AI and server",
+        "status": "partial",
+        "evidenceAndLimits": "Model and authenticated status probes, opt-in generation and fallback tests. No live provider verification."
+      },
+      {
+        "phase": 15,
+        "title": "Scheduling",
+        "status": "partial",
+        "evidenceAndLimits": "Foreground activation and network recovery checks. Background execution subject to iOS scheduling."
+      },
+      {
+        "phase": 16,
+        "title": "Offline queues",
+        "status": "partial",
+        "evidenceAndLimits": "Durable pending work for selected services. No global offline dependency queue."
+      },
+      {
+        "phase": 17,
+        "title": "Conflict handling",
+        "status": "partial",
+        "evidenceAndLimits": "Reminder collision and replay guards, vault review and bank deduplication. General conflict undo incomplete."
+      },
+      {
+        "phase": 18,
+        "title": "Shared intelligence",
+        "status": "partial",
+        "evidenceAndLimits": "Uses shared app records. No full cascade from external shift changes to income and workouts."
+      },
+      {
+        "phase": 19,
+        "title": "Authority",
+        "status": "partial",
+        "evidenceAndLimits": "Existing approval gates and service controls retained. No per-operation authority matrix for every account."
+      },
+      {
+        "phase": 20,
+        "title": "Command center",
+        "status": "partial",
+        "evidenceAndLimits": "Searchable connections, evidence, check actions, vault status and pause. Actions vary by service."
+      },
+      {
+        "phase": 21,
+        "title": "Health recovery",
+        "status": "partial",
+        "evidenceAndLimits": "Bounded retries on supported checks. Other services need manual reconnection."
+      },
+      {
+        "phase": 22,
+        "title": "Adapters",
+        "status": "partial",
+        "evidenceAndLimits": "Typed capability and requirement descriptions. No universal multi-account runtime adapter."
+      },
+      {
+        "phase": 23,
+        "title": "Verification integration",
+        "status": "partial",
+        "evidenceAndLimits": "Registered connection scenarios and real probe evidence. Restart, revocation and account isolation need live tests."
+      },
+      {
+        "phase": 24,
+        "title": "Privacy and recovery",
+        "status": "partial",
+        "evidenceAndLimits": "Protected local data, scope separation and report filtering. No universal import removal wizard."
+      },
+      {
+        "phase": 25,
+        "title": "Validation",
+        "status": "partial",
+        "evidenceAndLimits": "Policy and backend regression tests with isolated data. Device, external providers and migration remain unverified."
+      }
+    ]
+  },
+  "statusDefinitions": {
+    "tested": "Automated policy checks passed. Physical verification required.",
+    "source": "Implemented in source. Physical verification required.",
+    "partial": "Partial implementation. Further work or validation required.",
+    "provisioning": "Requires Apple provisioning. Incomplete coverage."
+  },
+  "summary": {
+    "Release decision": "Development build. No physical iPhone or Watch pass recorded for this revision. Retain the installed copy and a protected backup until upgrade and recovery have been checked.",
+    "Native package": "Passed. GitHub Actions 52835496905 produced an unsigned ARM64 Personal IPA, 12,153,118 bytes. Archive integrity and SHA-256 validation passed in CI. Direct artifact storage denied a second download here. GitHub sign-in is required before January 13, 2027.",
+    "Simulator and provisioned targets": "Full target compiled and launched on Apple silicon and Intel runners. Watch and widget compilation passed. Personal navigation, local operations, encrypted recovery and display callback probes passed on both runners. Physical devices untested.",
+    "Friday": "A single procedural particle figure replaces gravitational rendering. Cinematic realism, phoneme timing and general presentation of arbitrary results remain open. No new paid service or character assets were added.",
+    "Verification": "6,341 Swift source sites plus 292 supplemental entries. All 6,633 IDs were unique with resolved dependencies. This is inventory size, not a pass count. 3,618 entries have a workspace route. Some entries are manual, conditional or unavailable on Personal.",
+    "Connections": "22 service declarations with eight remote probe types. Existing accounts were not contacted. Server changes require deployment. Microsoft Graph and Google Tasks need additional development.",
+    "Installation": "Personal is unsigned. A compatible signing and installation service is required. The standard free Sideloadly route needs a Mac or PC. A download alone cannot install Compass on an iPhone."
+  },
+  "verification": {
+    "Automated checks": "Swift parsing, 30 local suite outputs, 5 generator tests, Life Interview, Access Probe and Studio Layout passed. All 89 backend tests passed. GitHub regression, dependency and container checks passed.",
+    "Isolated load tests": "19,899 synthetic results survived three JSON write and read cycles. An upgrade invalidated 2,211 passes. All 4,422 blocked or failed results were included in a repair directive. Neither JSON nor text contained the private test marker.",
+    "Conversation and animation": "2,048 Unicode turns restored with correct roles and rejected a mismatched identity. 662,400 particle positions checked for finite values. These calculations do not measure iPhone frame rate.",
+    "Failures and corrections": "Build 55 stopped on a stale Watch inventory and a removed verification property in the scene handler. Build 56 regenerated the manifest and removed the obsolete reference. Build 57 moved the size slider above advanced settings following a simulator failure. A same-server credential change now invalidates history sharing.",
+    "Private services": "Deploy the reviewed backend changes. Verify HTTPS and owner authentication in the app. Configure a compatible model provider, Google OAuth grants and callbacks, and a supported bank provider if desired. Keep all secrets out of reports.",
+    "Apple requirements": "Use the original Apple team and bundle ID. Authorize only intended Calendar, Reminders, microphone, speech, location and alert access. HealthKit, Watch, widgets and complications need appropriate targets and profiles.",
+    "Interaction results": "Apple silicon passed 17 of 17 on rerun, including Settings and Startup & Verification. Intel passed 15 of 17. Friday failed the tap target check at FridayUITests.swift line 97 and Life Setup lacked keyboard focus at line 63. Root causes remain unresolved.",
+    "Performance": "Apple silicon simulator callbacks averaged 17.73 and 14.55 Hz, with gaps up to 2.40 s. Intel averaged 1.91 and 9.52 Hz with gaps up to 10.69 s. Investigate responsiveness on real hardware. No 60 FPS claim.",
+    "Earlier simulator evidence": "Build 54 passed 15 of 16. Friday diameter control not found. Simulator callback means 20.10 and 10.68 Hz, longest gaps 1.62 and 3.67 s. These are neither physical frame rates nor GPU measurements.",
+    "Release evidence": "GitHub Actions 52835507260 passed 89 backend and 8 connection tests. Codemagic status unavailable. Swift 5 compilation has strict concurrency warnings including SwiftData predicate key paths. The previous EnergyCanvas conformance warning is absent."
+  },
+  "deviceChecklist": [
+    {
+      "status": "untested",
+      "test": "Back up records using the existing protected export. Keep the same signing team, bundle identifier and app installation. Do not uninstall the existing app."
+    },
+    {
+      "status": "untested",
+      "test": "In Home or Settings, open Startup & Verification. Run isolated local diagnostics and resume after a relaunch. Compare setup and testing counts independently."
+    },
+    {
+      "status": "untested",
+      "test": "Save a reversible setup choice. Pause the interview and relaunch. Verify the same question and one saved value. Check skipped fields and undo."
+    },
+    {
+      "status": "untested",
+      "test": "Use an isolated chat with a unique phrase. Relaunch, inspect history and confirm local-only turns stay private. Test optional context, disabled sharing and a change of account."
+    },
+    {
+      "status": "untested",
+      "test": "Check all eight appearance modes. Drag, hide, restore and reply while editing an unsaved form. Confirm scrolling, VoiceOver, Reduce Motion, contrast and keyboard dismissal."
+    },
+    {
+      "status": "untested",
+      "test": "Try speech, mute, quiet hours, AirPods, interruption and Stop. Verify mouth motion ends with audio. Confirm rejected and failed commands never show success."
+    },
+    {
+      "status": "untested",
+      "test": "Check server and model discovery first. Use a disposable authorized Google account only for read tests. Toggle airplane mode and verify bounded retries, pause and recovery."
+    },
+    {
+      "status": "untested",
+      "test": "Use disposable tasks and Apple Reminders. Complete each direction once. Reopen, edit externally, revoke permissions and inspect conflicts. Do not modify personal appointments."
+    },
+    {
+      "status": "untested",
+      "test": "Check the manual finance import preview and reject duplicates. Use a provider sandbox only. Do not connect a real bank merely for tests."
+    },
+    {
+      "status": "untested",
+      "test": "Check alert scheduling, lock screen, sound, haptics, destination and Watch delivery separately. Cancel test alerts. Confirm device Focus rules."
+    },
+    {
+      "status": "untested",
+      "test": "With provisioning, verify HealthKit import, companion installation, disconnected capture and replay after reconnection. Check for a single workout and no duplicated receipts."
+    },
+    {
+      "status": "untested",
+      "test": "Create a checklist checkpoint. Merge missing test evidence twice. Confirm newer failures survive. Inspect TXT, JSON and PDF exports and share only after review."
+    },
+    {
+      "status": "untested",
+      "test": "Run 30 seconds, 2, 5, 15 and 30 minutes of isolated diagnostics only when safe. Monitor stutters, memory, heat and battery. Stop on pressure or discomfort. Review crash history."
+    }
+  ],
+  "commits": [
+    "5442cd8 Build 57: Keep Friday sizing within reach, isolate animation values and label coverage for accessibility",
+    "94c16eb Build 56: Restore protected checklist checkpoints, scope Friday history to credentials and fix startup lifecycle",
+    "b804fe3 Build 55: Connect startup verification, protected build history, guided tests, diagnostics and Friday activity",
+    "738a581 Coalesce Google token refresh and checkpoint validated bank sync outside shared writer",
+    "5f6aee6 Protect queued Watch captures through acknowledgement and guard HealthKit workout replay",
+    "61289dd Export scoped verification evidence and repair directives with redacted, paginated sharing",
+    "e5265dc Coordinate connection evidence, protected Google handoff and bounded foreground health recovery",
+    "a73401f Generate privacy-filtered native verification sites with workspace and service dependencies",
+    "566ec2b Link approved task completions to Apple Reminders, reconcile safely and refresh changed calendars",
+    "0f864c0 Build 54: Replace gravitational rendering with an adaptive, voice-metered particle figure and accessible controls",
+    "296eaa4 Restore scoped conversation roles, bound network waits and emit success after verified batch readback"
+  ],
+  "files": [
+    "M\t.github/workflows/compass-native-rebuild.yml",
+    "M\t.github/workflows/compass-personal.yml",
+    "A\tbackend/bank-sync.mjs",
+    "M\tbackend/cloud.mjs",
+    "A\tbackend/connection-recovery.test.mjs",
+    "A\tbackend/google-access.mjs",
+    "M\tbackend/server.mjs",
+    "M\tbackend/world.mjs",
+    "M\tcodemagic.yaml",
+    "M\tios-rebuild/ArchitectureChecklist.json",
+    "M\tios-rebuild/Sources/AppearanceStudio.swift",
+    "A\tios-rebuild/Sources/AppleLinkMonitor.swift",
+    "A\tios-rebuild/Sources/AppleReminderEditor.swift",
+    "M\tios-rebuild/Sources/AppleRemindersSection.swift",
+    "M\tios-rebuild/Sources/BoardEditor.swift",
+    "M\tios-rebuild/Sources/CalendarEditor.swift",
+    "M\tios-rebuild/Sources/CompassRebuiltApp.swift",
+    "M\tios-rebuild/Sources/CompassVoice.swift",
+    "A\tios-rebuild/Sources/ConnectionAdapter.swift",
+    "A\tios-rebuild/Sources/ConnectionCommandCenter.swift",
+    "A\tios-rebuild/Sources/ConnectionEngine.swift",
+    "M\tios-rebuild/Sources/FridayBatch.swift",
+    "M\tios-rebuild/Sources/FridayBubble.swift",
+    "A\tios-rebuild/Sources/FridayContinuity.swift",
+    "M\tios-rebuild/Sources/FridayDisplay.swift",
+    "M\tios-rebuild/Sources/FridayGravity.swift",
+    "M\tios-rebuild/Sources/FridayLivingLayer.swift",
+    "M\tios-rebuild/Sources/FridayOrbit.swift",
+    "A\tios-rebuild/Sources/FridayPortrait.swift",
+    "M\tios-rebuild/Sources/FridayPreferences.swift",
+    "A\tios-rebuild/Sources/FridayPresence.swift",
+    "M\tios-rebuild/Sources/FridaySimulatorCheck.swift",
+    "M\tios-rebuild/Sources/FridayTouch.swift",
+    "M\tios-rebuild/Sources/FridayWaveform.swift",
+    "M\tios-rebuild/Sources/GoogleConsentView.swift",
+    "M\tios-rebuild/Sources/GravityPreview.swift",
+    "M\tios-rebuild/Sources/LifeSetup.swift",
+    "M\tios-rebuild/Sources/LiveAccess.swift",
+    "M\tios-rebuild/Sources/MonthPlan.swift",
+    "M\tios-rebuild/Sources/NativeFeatureViews.swift",
+    "M\tios-rebuild/Sources/NativeServices.swift",
+    "A\tios-rebuild/Sources/ReminderLinkPolicy.swift",
+    "M\tios-rebuild/Sources/RootView.swift",
+    "D\tios-rebuild/Sources/Singularity.metal",
+    "D\tios-rebuild/Sources/SingularityOrbits.swift",
+    "M\tios-rebuild/Sources/SingularityPolicy.swift",
+    "D\tios-rebuild/Sources/SingularityRenderer.swift",
+    "M\tios-rebuild/Sources/SingularityWindow.swift",
+    "M\tios-rebuild/Sources/StabilityDesk.swift",
+    "M\tios-rebuild/Sources/StudioLayout.swift",
+    "A\tios-rebuild/Sources/VerificationCenter.swift",
+    "A\tios-rebuild/Sources/VerificationExport.swift",
+    "A\tios-rebuild/Sources/VerificationInventory.json",
+    "A\tios-rebuild/Sources/VerificationLedger.swift",
+    "A\tios-rebuild/Sources/VerificationReport.swift",
+    "M\tios-rebuild/Sources/WatchWorkoutSync.swift",
+    "M\tios-rebuild/Sources/WorkspaceIndex.json",
+    "M\tios-rebuild/Sources/WorkspaceKnowledge.swift",
+    "A\tios-rebuild/Sources/WristDelivery.swift",
+    "M\tios-rebuild/Sources/WristInbox.swift",
+    "A\tios-rebuild/Tests/ConnectionAdapterTest.swift",
+    "A\tios-rebuild/Tests/FridayContinuityTest.swift",
+    "A\tios-rebuild/Tests/FridayPresenceTest.swift",
+    "M\tios-rebuild/Tests/FridayWaveformTest.swift",
+    "A\tios-rebuild/Tests/ReminderLinkPolicyTest.swift",
+    "D\tios-rebuild/Tests/SingularityOrbitTest.swift",
+    "A\tios-rebuild/Tests/VerificationLedgerTest.swift",
+    "A\tios-rebuild/Tests/VerificationReportTest.swift",
+    "A\tios-rebuild/Tests/WristDeliveryTest.swift",
+    "M\tios-rebuild/Tests/build12.sh",
+    "A\tios-rebuild/Tests/verification_inventory.py",
+    "A\tios-rebuild/Tests/verification_inventory_test.py",
+    "M\tios-rebuild/UITests/FridayUITests.swift",
+    "M\tios-rebuild/WEB-ACTION-MAP.md",
+    "M\tios-rebuild/WORKSPACE-AUDIT.md",
+    "M\tios-rebuild/WatchSources/CompassWatchApp.swift",
+    "M\tios-rebuild/WatchSources/WatchCompanion.swift",
+    "A\tios-rebuild/WatchSources/WatchOutbox.swift",
+    "M\tios-rebuild/personal.yml",
+    "M\tios-rebuild/project.yml"
+  ],
+  "localSuite": [
+    "Local schedules, quiet hours, DST, access policy, persistence, unread state and recovery passed",
+    "Focus clock scheduling, recovery, pause, history and validation passed",
+    "Friday timer, Pomodoro, reminder and routing checks passed",
+    "Local aliases, duplicate rules, confirmation guards and workflow recovery passed",
+    "PASS • 30 Life project forms, draft isolation, conflicts and field validation",
+    "Life workflow checks passed",
+    "Friday independent scope, projects, task edits and risk checks passed",
+    "Tab routing, local history ranking and source diagnostics passed",
+    "15,000 companion placements and behavior checks passed in 0.0603184700012207s",
+    "512 Friday bubble interaction combinations, duration and particle limits passed",
+    "Friday interruption, playback echo, preference, recall and opener checks passed",
+    "64 automatic microphone states and initiative ranking passed",
+    "PASS • open, pin and unpin resolution for 64 Personal and 66 full workspace names",
+    "Friday registry covers 18 areas, contextual routing, safe workspace links and local operations.",
+    "Speech PCM and audio response checks passed",
+    "Cash flow scenarios, missing periods and reserve checks passed",
+    "Project 365 plans, calendar boundaries, workout recovery and streaks passed",
+    "Flight acceleration, damping, orbit, steering and suspension at 30/60/120 Hz passed",
+    "PASS • device session identity, expiry and transient failures",
+    "Account verification state and failure handling passed",
+    "PASS • Studio presets, modes, boards, validation, history recovery and stale edits",
+    "PASS • dependencies, duplicate IDs, cycles, propagation, goal progress, DST windows, unknown days, targets and cents",
+    "PASS • planner legacy load, overlap, stale writes, import replay, exact undo, corruption and subject-bound suggestions",
+    "PASS • conversation roles, injected separators, local-only turns, revocation, stale and malformed indexes",
+    "PASS • forms, states, playback gating and 662400 particle positions in 0.16464745998382568 s (math only)",
+    "PASS • verification relaunch, stale passes, dependency changes, unknown IDs, removed features and interruption",
+    "PASS • Reminder completion both ways, account isolation, revocation, duplicates, replay, deletion, reopening, retry bound and persistence",
+    "PASS • connection registry, authentication gates, network and power suppression, throttling, retry cap, history round trip",
+    "PASS • Watch request receipts, invalid payloads, workout overlap and expiry",
+    "PASS • report selection, counts, privacy, user evidence, failure priorities and JSON"
+  ]
+}

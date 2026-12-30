@@ -905,6 +905,7 @@ struct SettingsScreen: View {
                     NavigationLink("Startup & Verification") { VerificationCenter() }.accessibilityIdentifier("verification.open")
                     NavigationLink("Living Intelligence settings") { FridayPreferences() }
                         .accessibilityIdentifier("friday.preferences")
+                    NavigationLink("Mission Control") { AgentDesk() }.accessibilityIdentifier("crew.open")
                 }
                 GlassPreferences()
                 NavigationLink("Appearance Studio and Live Editor") { AppearanceStudio() }

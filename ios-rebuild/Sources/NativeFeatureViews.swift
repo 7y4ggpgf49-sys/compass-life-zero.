@@ -768,13 +768,29 @@ struct AssistantScreen: View {
     }
 
     private func bubble(_ text: String, assistant: Bool) -> some View {
-        Text(text)
+        conversationText(text,assistant:assistant)
+            .contextMenu {
+                Button("Copy") { UIPasteboard.general.string = text }
+                if assistant {
+                    Button("Replay speech") { Task { try? await voice.speak(text,interruptible:true) } }
+                        .disabled(fridaySleeping || fridayMuted || fridayFocus || FridayPersonality.isQuiet || voice.listening || voice.speaking)
+                } else {
+                    Button("Edit as a new message") { draft = text;composerFocused = true }.disabled(!draft.isEmpty || working)
+                }
+                ShareLink(item:text)
+            }
             .padding(13)
             .foregroundStyle(.primary)
             .textSelection(.enabled)
             .background { if !assistant { CompassPane(radius:18) } }
             .fridayLens(.message)
             .frame(maxWidth: 310, alignment: assistant ? .leading : .trailing)
+    }
+
+    private func conversationText(_ text:String,assistant:Bool) -> Text {
+        guard assistant,text.utf8.count < 20000,var value = try? AttributedString(markdown:text,options:.init(interpretedSyntax:.inlineOnlyPreservingWhitespace)) else { return Text(verbatim:text) }
+        value.link = nil
+        return Text(value)
     }
 
     private var aiHistory: [ChatLine] { historyFor(draft) }

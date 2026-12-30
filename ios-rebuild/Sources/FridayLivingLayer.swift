@@ -360,7 +360,7 @@ struct SingularityField:View {
                 FridayBubble(owner:owner,identity:owner.burst,offset:CGSize(width:center.x-anchor.x,height:center.y-anchor.y),
                              size:bubbleSize,diameter:diameter,moving:moving && !voiceOver,lowPower:lowPower)
                     .id(owner.burst)
-                    .frame(width:min(292,available.width))
+                    .frame(width:min(258,available.width))
                     .fixedSize(horizontal:false,vertical:true)
                     .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.bubbleFrame = $0 }
                     .onDisappear { owner.bubbleFrame = .zero }

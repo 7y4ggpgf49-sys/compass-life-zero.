@@ -35,3 +35,4 @@ check_suite Sources/AccessProbe.swift Sources/ConnectionAdapter.swift Tests/Conn
 check_suite Sources/WristDelivery.swift Tests/WristDeliveryTest.swift
 check_suite Sources/VerificationLedger.swift Sources/VerificationReport.swift Tests/VerificationReportTest.swift
 check_suite Sources/MissionPolicy.swift Tests/MissionPolicyTest.swift
+check_suite Sources/PresenceMesh.swift Tests/PresenceMeshTest.swift

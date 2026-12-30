@@ -17,12 +17,18 @@ struct FridayBubble:View {
     @State private var cursor = 0
     @State private var sweep = 0.0
     @State private var revealed = 0
+    @AppStorage("cinema.dialogue") private var appearance = "Automatic"
+    @AppStorage("cinema.glass") private var transparency = 0.68
+    @AppStorage("cinema.type") private var magnification = 1.0
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
+    @ScaledMetric(relativeTo:.callout) private var fontSize:CGFloat = 15
     @ScaledMetric(relativeTo:.callout) private var characterWidth:CGFloat = 10
     private var passage:(value:String,next:Int?) {
         guard !voiceOver else { return (owner.text,nil) }
         let width = max(100,size.width-20)
         let lines = type.isAccessibilitySize ? 1 : 3
-        return FridayBubblePolicy.passage(owner.text,from:cursor,limit:max(6,Int(width/characterWidth)*lines))
+        return FridayBubblePolicy.passage(owner.text,from:cursor,limit:max(6,Int(width/(characterWidth*magnification))*lines))
     }
     private struct Turn:Equatable {
         let cursor:Int
@@ -57,13 +63,28 @@ struct FridayBubble:View {
     }
 
     private var dialogue: some View {
+        let style = appearance != "Automatic" ? appearance : owner.text.count > 140 || owner.inConversation ? "Subtitles" : size.width < 230 ? "Holographic" : "Glass"
+        let glass = style == "Glass"
+        let high = opaque || contrast == .increased || style == "Subtitles"
+        let line = Text(verbatim:message)
         return ZStack {
             Text(verbatim:passage.value).hidden().accessibilityHidden(true)
-            Text(verbatim:message)
+            line
         }
-        .multilineTextAlignment(.center).font(.callout.weight(.medium))
-        .foregroundStyle(.primary).padding(9)
-        .background { RoundedRectangle(cornerRadius:18).fill(.regularMaterial).opacity(panel ? 1 : 0.65) }
+        .multilineTextAlignment(.center).font(.system(size:fontSize*magnification,weight:.medium,design:.rounded))
+        .foregroundStyle(high ? Color.white : Color.primary)
+        .padding(.vertical,5).padding(.horizontal,9)
+        .background {
+            let shape = RoundedRectangle(cornerRadius:glass ? 16 : 9)
+            if high { shape.fill(Color.black.opacity(opaque ? 1 : 0.88)) }
+            else if glass {
+                if #available(iOS 26.0, *) { shape.fill(.clear).glassEffect(.regular,in:shape).opacity(max(0.4,transparency)) }
+                else { shape.fill(.thinMaterial).opacity(max(0.4,transparency)) }
+            } else {
+                shape.fill(.ultraThinMaterial).opacity(panel ? 0.7 : 0.4)
+                shape.stroke(Color.cyan.opacity(0.6),lineWidth:0.8)
+            }
+        }
         .opacity(animate ? 1-max(progress,sweep) : 1)
         .offset(y:animate ? -8*max(progress,sweep) : 0)
     }
@@ -71,6 +92,13 @@ struct FridayBubble:View {
         VStack(spacing:0) {
             Button { owner.open() } label: { dialogue.contentShape(Rectangle()) }
                 .buttonStyle(.plain).accessibilityLabel(Text(verbatim:owner.text))
+                .contextMenu {
+                    Button("Copy reply") { UIPasteboard.general.string = owner.text }
+                    Button("Read full reply") { owner.open() }
+                    Button("Replay speech") {
+                        Task { try? await voice.speak(owner.text,interruptible:true) }
+                    }.disabled(muted || FridayPersonality.isQuiet || UserDefaults.standard.bool(forKey:"singularity.sleep") || voice.listening || voice.speaking)
+                }
                 .accessibilityValue(voiceOver ? "" : "Passage offset \(cursor)").accessibilityHint("Expand conversation").accessibilityIdentifier("friday.bubble.expand")
             if #available(iOS 26.0, *) {
                 GlassEffectContainer(spacing:4) { controls.buttonStyle(.glass) }
