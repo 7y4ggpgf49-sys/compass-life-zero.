@@ -2890,6 +2890,7 @@
   "title": "Mission review",
   "route": null,
   "controls": [
+   "Reassign for review",
    "Control",
    "Reopen as a new review",
    "Change objective, team or priority",
@@ -2898,10 +2899,9 @@
    "Process approved steps now",
    "Pause",
    "New start",
+   "Remove deadline for review",
    "Reschedule for review",
-   "Cancel remaining work",
-   "Cancel mission",
-   "Team and evidence"
+   "Cancel remaining work"
   ],
   "fields": [
    "New start",

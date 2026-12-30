@@ -75,7 +75,7 @@ import UIKit
     private var nonce = UUID()
     private var timer:Task<Void,Never>?
     private var executing = false
-    private let latch = "mission.emergency.stop"
+    private var latch:String { "mission.emergency.stop" + (file.lastPathComponent.hasPrefix("CrewTest-") ? ".test" : "") }
     private var file:URL {
         #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-FridayCheck") {
@@ -178,7 +178,7 @@ import UIKit
         if only == nil { opportunities(container) }
         var allocation = [String:Int]()
         for _ in 0..<min(8,max(1,book.runsPerWake)) {
-            guard safe,!Task.isCancelled,let id = only ?? book.next(now:.now),
+            guard safe,!Task.isCancelled,let id = only ?? book.next(now:.now,allocation:allocation),
                   let i = book.jobs.firstIndex(where:{$0.id == id}),book.ready(book.jobs[i],now:.now) else { break }
             let job = book.jobs[i]
             do {
@@ -192,16 +192,15 @@ import UIKit
                 guard !Task.isCancelled,a == b,!a.isEmpty else { throw CrewFault.changed }
                 let elapsed = ProcessInfo.processInfo.systemUptime-start
                 guard change({ try $0.completeStep(i,first:a,second:b,elapsed:elapsed,now:.now) }) else { break }
+                if book.jobs.first(where:{$0.id == id})?.state == .blocked {
+                    VerificationStore.shared.observe("crew."+r.id+"."+tool.rawValue,.blocked,"Conflicting snapshots")
+                    continue
+                }
                 VerificationStore.shared.observe("crew."+r.id,.pass,"Local source readback")
                 VerificationStore.shared.observe("crew."+r.id+"."+tool.rawValue,.pass,"Local source readback")
             } catch {
                 let denied = error as? CrewFault == .forbidden
-                edit(id) { j in
-                    j.attempts += 1
-                    let retry = !denied && j.attempts < 3
-                    j.due = Date().addingTimeInterval(j.attempts == 1 ? 60 : 300)
-                    j.mark(denied ? .blocked : retry ? .queued : .failed,denied ? "Check deadline, agent and tool access" : "Readback unavailable • attempt \(j.attempts) of 3",at:.now)
-                }
+                change { $0.recordFailure(id,denied:denied,now:.now) }
                 if job.team.indices.contains(job.findings.count) {
                     VerificationStore.shared.observe("crew."+job.team[job.findings.count],denied ? .blocked : .fail,"Local mission step")
                 }

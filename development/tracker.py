@@ -1,0 +1,91 @@
+"""Build the audit index from versioned requirements, baseline and native catalog."""
+import json,re,sys
+from pathlib import Path
+root=Path(__file__).resolve().parent
+src=root.parent/'ios-rebuild/Sources'
+base=json.loads((root/'baseline57.json').read_text())
+old=[v for g in base['phases'].values() for v in g]
+req=dict(line.split('|',1) for line in (root/'requirements.txt').read_text().splitlines() if '|' in line)
+assert len(old)==63 and len(req)==111
+partial='Partially implemented'
+statuses=['Not started','In progress',partial,'Implementation complete','Automated verification passed','Physical verification required','Failed verification','Blocked','Fully verified']
+areas="""Orchestration|Attach all legacy research checkpoints and account policy
+Permanent specialists|Expand beyond scoped local tools into the full named duties
+Identity|Scope individual preference and resource overrides
+Adaptive visuals|Individual motion profiles and cinematic materials
+Three environments|Interactive live collaboration graph and spatial meeting controls
+Activity|Instrument remote stages and dependencies
+Executive supervision|Evidence-driven planning beyond keyword assignment
+Collective intelligence|Independent citations, review of disagreements and joint synthesis
+Opportunity generation|More permission-gated triggers beyond deadlines, failures and connections
+Durable execution|Parallel stages, cancellation across distributed jobs and timeout budgets
+Mission management|Conversational edits and cross-service approval review
+Agent Studio|Conversational creation, temporary expiry and specialist tests
+Profiles|Per-provider usage and revision deltas
+Memory|Scoped knowledge provenance, confidence and corrections
+Tools|Approved verified write adapters and discovery beyond read-only tools
+Connections|Per-account data access and checkpointed reconnect
+Hybrid execution|Unify server research and local state without duplicating effects
+Learning|Compare verified outcomes between instruction versions
+Performance|Attribution of verified benefit and provider cost when observable
+Authority|Temporary access expiry and integration-scoped approval receipts
+Central controls|Coordinate halt with existing server operations
+Recovery|Provider handoff and automatic reassignment within approved scope
+Resources|Token and quota telemetry and fair concurrent scheduling
+Meetings|Interactive moderated team responses and voice participation
+Reporting|Linked evidence, comparative presentations and follow-up queries
+Briefings|Preference-aware periodic summaries with deduplication
+Destinations|Complete cross-destination voice commands and search
+Accessibility|Validate contrast, frame pacing and offscreen use
+Verification|Exercise each tool against isolated live model containers
+Release|Complete simulator, physical, migration and distribution gates""".splitlines()
+roles=re.findall(r'^        add\("([^"]+)","([^"]+)",(\d),"([^"]+)","[^"]+",\[([^\]]+)\]\)',(src/'MissionPolicy.swift').read_text(),re.M)
+assert len(roles)==len({v[0] for v in roles})==30
+agents=[dict(id=i,name=name,division=int(d)+1,responsibility=r,tools=tools.replace('.','').split(','),status=partial,verified='Policy permit and readback guards only. Live source operations require verification.') for i,name,d,r,tools in roles]
+phases=[]
+for n in range(1,94):
+    i=str(n)
+    baseline=old[n-1] if n<=63 else None
+    if n<=18:
+        files='FridayDisplay PresenceMesh FridayPortrait CinemaStudio FridayLivingLayer FridayBubble CompassVoice FridayContinuity'
+        tests='PresenceMesh FridayPresence FridayContinuity'
+        device='Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.'
+        need='Test current SceneKit rig and accessibility fallback on iPhone. Finish cinematic amendment and reconcile prior limitations.'
+        deps='Device graphics, authorized audio for voice, compatible appearance preferences'
+    elif n<=38:
+        files='VerificationCenter VerificationLedger VerificationReport VerificationExport LifeInterview Stability'
+        tests='VerificationLedger VerificationReport LifeInterview'
+        device='Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.'
+        need='Check implementation against each setup and test path, including interrupted runs.'
+        deps='Stable inventory IDs, protected device storage, source-specific access'
+    elif n<=63:
+        files='ConnectionEngine ConnectionCommandCenter ConnectionAdapter CloudSession ReminderLinkPolicy WatchWorkoutSync BankDesk GoogleDesk'
+        tests='ConnectionAdapter ReminderLinkPolicy WristDelivery'
+        device='Verify account isolation, expiration, relaunch and offline replay with authorized test data. Pair Watch where relevant.'
+        need='Verify source adapter and close missing reconciliation and authorization paths.'
+        deps='Provider authorization and device permissions. HealthKit and companion targets require suitable provisioning.'
+    else:
+        files='MissionPolicy MissionEngine MissionControl MissionRooms FridayRegistryReports ConnectionEngine VerificationCenter'
+        tests='MissionPolicy'
+        device='Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.'
+        need=areas[n-64].split('|')[1]
+        deps='Protected storage, registry tools, authority at execution, approved provider for AI requests'
+    title=baseline['title'] if baseline else areas[n-64].split('|')[0]
+    keys=[i]+(['C'+i] if n<=18 else [])
+    lines=[dict(id=f'{k}.{j}',requirement=t,status='In progress',verification='No individual pass recorded') for k in keys for j,t in enumerate(req[k].split(';'),1)]
+    refs=['ios-rebuild/Sources/'+s+'.swift' for s in files.split()]
+    coverage=['ios-rebuild/Tests/'+s+'Test.swift' for s in tests.split()]
+    assert all((root.parent/f).exists() for f in refs+coverage)
+    phases.append(dict(phase=n,title=title,implementation=partial,verification='Physical verification required',
+        originalRequirements={k:req[k] for k in keys},tasks=lines,files=refs,dependencies=deps,remaining=need,
+        coverage=coverage,actualResults='Related Swift suites passed on Linux. No phase-wide pass.',priorEvidence=baseline,
+        knownFailures='Build 57 Intel UI timing failures on Assistant and Life Setup. Retest current build.' if n in (12,17,18,21,25,93) else 'No phase-specific failure established by local policy tests. See prior evidence and open requirements.',
+        physical=device,acceptance='Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. '+device))
+report=dict(statuses=statuses,baseline=base['commit'],scope='Requirements normalized from the three directives and agent extension. C1–18 are additional acceptance gates, not extra phases. All tasks remain open for individual evidence. Related tests are not end-to-end coverage.',agents=agents,phases=phases)
+body=json.dumps(report,indent=2,ensure_ascii=False)+'\n'
+path=root/'master.json'
+if '--check' in sys.argv:
+    assert path.read_text()==body
+else:
+    path.write_text(body)
+print(len(phases),'phases,',len(agents),'agents,',sum(len(p['tasks']) for p in phases),'open requirement groups')

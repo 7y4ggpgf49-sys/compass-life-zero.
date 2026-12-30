@@ -149,10 +149,11 @@ struct CrewBook:Codable,Equatable {
         jobs.insert(proposal,at:0)
     }
     mutating func approve(_ index:Int,now:Date,automatic:Bool = false) throws {
+        guard jobs.indices.contains(index) else { throw CrewFault.invalid }
         var j = jobs[index]
         try validate(j)
-        guard !j.terminal,j.state != .running else { throw CrewFault.invalid }
-        for (n,id) in j.team.enumerated() {
+        guard !j.terminal,j.state != .running,j.deadline.map({now <= $0}) ?? true else { throw CrewFault.invalid }
+        for (n,id) in j.team.enumerated() where n >= j.findings.count {
             guard let r = role(id),allowed(r,j.tools[n]), !automatic || (!manual && r.level.automatic && !r.temporary) else { throw CrewFault.forbidden }
             j.versions[id] = r.revision
         }
@@ -164,8 +165,36 @@ struct CrewBook:Codable,Equatable {
         guard j.state == .queued,j.due <= now,!stop else { return false }
         return j.dependency.map { id in jobs.contains{$0.id == id && $0.state == .completed} } ?? true
     }
-    func next(now:Date) -> UUID? {
-        jobs.filter{ready($0,now:now)}.sorted { a,b in
+    mutating func delegate(_ id:UUID,step:Int,to replacement:String,now:Date) throws {
+        guard !stop, let index = jobs.firstIndex(where:{$0.id == id}) else { throw CrewFault.forbidden }
+        var j = jobs[index]
+        try validate(j)
+        guard !j.terminal,j.state != .running,j.team.indices.contains(step),step >= j.findings.count,
+              let candidate = role(replacement),!j.team.contains(replacement),allowed(candidate,j.tools[step]) else { throw CrewFault.forbidden }
+        let prior = j.team[step]
+        j.team[step] = replacement
+        guard !jobs.contains(where:{$0.id != id && !$0.terminal && Set($0.team)==Set(j.team) && $0.objective.caseInsensitiveCompare(j.objective) == .orderedSame}) else { throw CrewFault.duplicate }
+        j.versions = [:]
+        j.mark(.approval,"Reassigned "+prior+" to "+replacement+" • approval required",at:now)
+        jobs[index] = j
+    }
+    mutating func recordFailure(_ id:UUID,denied:Bool,now:Date) {
+        guard let i = jobs.firstIndex(where:{$0.id == id}), !jobs[i].terminal else { return }
+        var j = jobs[i]
+        j.attempts += 1
+        let retryAt = now.addingTimeInterval(j.attempts == 1 ? 60 : 300)
+        let retry = !denied && j.attempts < 3 && retryAt <= (j.deadline ?? .distantFuture)
+        if retry { j.due = retryAt }
+        j.mark(denied ? .blocked : retry ? .queued : .failed,denied ? "Check deadline, agent and tool access" : "Readback unavailable • attempt "+String(j.attempts)+" of 3",at:now)
+        jobs[i] = j
+    }
+    func next(now:Date,allocation:[String:Int] = [:]) -> UUID? {
+        jobs.filter{ job in
+            guard ready(job,now:now) else { return false }
+            let n = job.findings.count
+            guard job.team.indices.contains(n),let r = role(job.team[n]) else { return true }
+            return allocation[r.id,default:0] < r.limit
+        }.sorted { a,b in
             if a.priority != b.priority { return a.priority > b.priority }
             return a.due < b.due
         }.first?.id
@@ -200,11 +229,18 @@ struct CrewBook:Codable,Equatable {
         }
     }
     mutating func completeStep(_ index:Int,first:String,second:String,elapsed:Double,now:Date) throws {
+        guard jobs.indices.contains(index) else { throw CrewFault.invalid }
         var j = jobs[index]
         guard j.state == .running else { throw CrewFault.forbidden }
         j.state = .queued
         let (role,tool) = try authorize(j,now:now)
         guard !first.isEmpty,first == second else { throw CrewFault.changed }
+        if !j.notes.contains(where:{$0.source == "Conflicting readback • "+tool.rawValue && $0.text == first}), j.findings.contains(where:{$0.tool == tool && $0.text != first}) {
+            j.mark(.blocked,"Conflicting snapshots for "+tool.rawValue+". Inspect the earlier result and review before accepting a new snapshot.",at:now)
+            j.notes.append(.init(date:now,author:role.name,text:first,source:"Conflicting readback • "+tool.rawValue))
+            jobs[index] = j
+            return
+        }
         j.findings.append(.init(date:now,agent:role.id,revision:role.revision,tool:tool,text:first,elapsed:elapsed))
         j.attempts = 0
         let done = j.findings.count == j.team.count
@@ -217,8 +253,12 @@ struct CrewBook:Codable,Equatable {
             next.reason = "Recurring local briefing"
             if let date = Calendar.current.date(byAdding:.day,value:j.interval,to:max(now,j.due)) {
                 next.due = date
-                try enqueue(next,now:now)
-                try? approve(0,now:now,automatic:true)
+                do {
+                    try enqueue(next,now:now)
+                    try? approve(0,now:now,automatic:true)
+                } catch CrewFault.duplicate {
+                    jobs[index].mark(.completed,"Skipped duplicate recurring proposal",at:now)
+                }
             }
         }
     }

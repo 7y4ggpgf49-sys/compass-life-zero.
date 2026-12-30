@@ -55,6 +55,31 @@ import Foundation
         try b.enqueue(repeatJob,now:now); try b.approve(0,now:now); b.jobs[0].state = .running
         try b.completeStep(0,first:"ok",second:"ok",elapsed:0,now:now)
         precondition(b.jobs[0].state == .approval && b.jobs[0].due > now)
+        var queue = CrewBook()
+        reject { try queue.approve(0,now:now) }
+        reject { try queue.completeStep(-1,first:"",second:"",elapsed:0,now:now) }
+        let urgent = CrewJob(objective:"urgent",team:["executive","secretary"],tools:[.commitments,.commitments],priority:3,due:now,deadline:now.addingTimeInterval(30))
+        try queue.enqueue(urgent,now:now)
+        try queue.approve(0,now:now)
+        queue.recordFailure(urgent.id,denied:false,now:now)
+        precondition(queue.jobs[0].state == .failed && queue.jobs[0].due == now)
+        try queue.recover(now:now)
+        try queue.approve(0,now:now)
+        queue.jobs[0].state = .running
+        try queue.completeStep(0,first:"a",second:"a",elapsed:0,now:now)
+        reject { try queue.delegate(urgent.id,step:0,to:"projects",now:now) }
+        reject { try queue.delegate(urgent.id,step:1,to:"health",now:now) }
+        try queue.delegate(urgent.id,step:1,to:"projects",now:now)
+        precondition(queue.jobs[0].state == .approval && queue.jobs[0].findings.count == 1)
+        try queue.approve(0,now:now)
+        queue.jobs[0].state = .running
+        try queue.completeStep(0,first:"b",second:"b",elapsed:0,now:now)
+        precondition(queue.jobs[0].state == .blocked && queue.jobs[0].findings.count == 1)
+        try queue.approve(0,now:now)
+        queue.jobs[0].state = .running
+        try queue.completeStep(0,first:"b",second:"b",elapsed:0,now:now)
+        precondition(queue.jobs[0].state == .completed && queue.jobs[0].notes.count == 1)
+        print("PASS • bounded retries, stale indices, delegated scope, checkpoint preservation and conflicting reports")
         print("PASS • 30 agent capability boundaries, verified readbacks, denial, recovery, dependencies, duplicate and recurrence policy")
     }
 }

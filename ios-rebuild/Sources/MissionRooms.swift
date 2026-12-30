@@ -242,6 +242,16 @@ struct CrewReview:View {
     @State private var cancel = false
     @State private var due = Date()
     @State private var confirm = false
+    @ViewBuilder private func replacement(_ j:CrewJob,_ i:Int) -> some View {
+        let candidates = e.book.roles.filter{!j.team.contains($0.id) && e.book.allowed($0,j.tools[i])}
+        if !j.terminal && !candidates.isEmpty {
+            Menu("Reassign for review") {
+                ForEach(candidates) { r in
+                    Button(r.name) { e.change { try $0.delegate(id,step:i,to:r.id,now:.now) } }
+                }
+            }
+        }
+    }
     private func commands(_ j:CrewJob) -> some View {
         Section("Control") {
             if j.terminal {
@@ -261,6 +271,9 @@ struct CrewReview:View {
                     Button("Pause") { e.edit(id){$0.mark(.paused,"User pause",at:.now)} }
                 }
                 DatePicker("New start",selection:$due)
+                if j.deadline != nil {
+                    Button("Remove deadline for review") { e.edit(id){ $0.deadline = nil;$0.versions = [:];$0.mark(.approval,"Deadline removed",at:.now) } }
+                }
                 Button("Reschedule for review") { e.edit(id){ $0.due = due;$0.versions = [:];$0.mark(.approval,"Rescheduled",at:.now) } }
                 Button("Cancel remaining work",role:.destructive) { cancel = true }
                     .confirmationDialog("Keep findings and cancel remaining steps?",isPresented:$cancel) {
@@ -286,7 +299,7 @@ struct CrewReview:View {
                             let f = j.findings[i]
                             Text(verbatim:f.text).textSelection(.enabled)
                             Text(f.date.formatted()+" • v"+String(f.revision)+" • "+String(format:"%.1f ms",f.elapsed*1000)).font(.caption)
-                        } else { Text("No verified result").foregroundStyle(.secondary) }
+                        } else { Text("No verified result").foregroundStyle(.secondary); replacement(j,i) }
                     }
                 }
                 commands(j)
