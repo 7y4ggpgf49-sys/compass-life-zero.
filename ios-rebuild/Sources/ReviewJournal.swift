@@ -68,6 +68,7 @@ struct ReviewJournal: View {
     var body: some View {
         let report = Self.summary(tasks,goals)
         CompassForm("ReviewJournal",["Today", "Evening review", "History"]) {
+            NavigationLink("Compare recent outcomes") { LifePulseDesk() }
             Section("Today") {
                 NavigationLink("Priority review") { NativeDailyBriefingScreen() }
                 Text(report).textSelection(.enabled)

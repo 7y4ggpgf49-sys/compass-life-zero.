@@ -215,6 +215,17 @@ struct FridaySimulatorCheck:View {
                     if condition() { return }
                 }
             }
+            let review = try await FridayRegistry.handle("Check my next move",context:nil,db:db,actions:actions,calendar:calendar)
+            try verify(review?.message.lowercased().contains("measure orbit") == true,"shared priority readback")
+            let fixture = Self.makeStore()
+            let batch = try FridayBatch(commands:[.journal("Isolated receipt check")],in:fixture)
+            let firstSave = try batch.apply(in:fixture)
+            try verify(firstSave.hasPrefix("Saved."),"receipt save")
+            var stopped = false
+            do { _ = try batch.apply(in:fixture) } catch { stopped = true }
+            let rows = try ModelContext(fixture).fetch(FetchDescriptor<DailyRecord>())
+            try verify(stopped && rows.filter{$0.category == "Journal"}.count == 1 &&
+                       rows.filter{$0.category == "Friday approval"}.count == 1,"batch replay protection")
             tab = 1
             try await settle { identity == ObjectIdentifier(owner) && !owner.orbFrame.isEmpty && owner.area == "Planner" }
             try verify(identity == ObjectIdentifier(owner) && !owner.orbFrame.isEmpty && owner.area == "Planner","navigation preserved the overlay")

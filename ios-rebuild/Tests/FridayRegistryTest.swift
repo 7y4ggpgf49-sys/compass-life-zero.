@@ -4,6 +4,10 @@ import Foundation
 enum FridayRegistryTest {
     static func main() {
         typealias Registry = FridayRegistry
+        precondition(Registry.resolve("Hey Friday, what should I do next?") == .nextMove)
+        precondition(Registry.resolve("Review my week") == .reviewTime(7))
+        precondition(Registry.resolve("Review my last 30 days") == .reviewTime(30))
+        precondition(Registry.resolve("review my week then send it") == nil)
         precondition(Set(Registry.entries.map(\.area)) == Set(Registry.Area.allCases))
         precondition(Set(Registry.entries.map(\.workspace)).count == 18)
         for area in Registry.entries {

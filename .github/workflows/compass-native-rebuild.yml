@@ -161,6 +161,38 @@ jobs:
             Friday-*.txt
             Compass-Personal-Simulator.png
           retention-days: 7
+
+  full-app:
+    runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-26' }}
+    timeout-minutes: ${{ inputs.runner == 'macos-15-intel' && 100 || 75 }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select iOS 26 SDK
+        run: |
+          set -euo pipefail
+          if ! xcrun --sdk iphoneos --show-sdk-version | grep -q '^26[.]'; then
+            sdk=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+            test -n "$sdk"
+            sudo xcode-select -s "$sdk/Contents/Developer"
+          fi
+          xcodebuild -version
+          if ! xcrun --sdk iphoneos metal --version; then
+            xcodebuild -downloadComponent MetalToolchain
+            xcrun --sdk iphoneos metal --version
+          fi
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Boot a fresh iPhone simulator
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print(max((r for r in json.load(sys.stdin)["runtimes"] if r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-") and r["isAvailable"]), key=lambda r: tuple(map(int,r["version"].split("."))))["identifier"])')
+          DEVICE_ID=$(xcrun simctl create CompassCI com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro-Max "$RUNTIME")
+          echo "DEVICE_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$DEVICE_ID" -b
       - name: Generate fresh Xcode project
         run: |
           cd ios-rebuild
@@ -261,8 +293,5 @@ jobs:
           path: |
             Compass-Rebuilt-Simulator.zip
             Compass-Rebuilt-Simulator.png
-            Compass-Personal-Simulator.png
-            Friday-*.txt
-            Friday-*.png
           retention-days: 7
           if-no-files-found: error

@@ -32,6 +32,7 @@ import UIKit
     }
 
     @MainActor static func process(_ container: ModelContainer, now: Date = .now, approved: UUID? = nil, backgroundIDs: Set<String>? = nil) throws {
+        guard approved != nil || Stability.Service.automation.enabled else { return }
         let db = ModelContext(container)
         db.autosaveEnabled = false
         let due = try db.fetch(FetchDescriptor<CompassRoutine>(predicate: #Predicate { !$0.paused && $0.next <= now }))

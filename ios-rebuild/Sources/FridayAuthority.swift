@@ -11,7 +11,7 @@ struct FridayAuthority {
 
     static var current: Self {
         let defaults = UserDefaults.standard
-        return Self(enabled:defaults.bool(forKey:"friday.independent"),
+        return Self(enabled:defaults.bool(forKey:"friday.independent") && !defaults.bool(forKey:"recovery.pause.automation"),
                     edits:defaults.bool(forKey:"friday.independent.edits"),
                     projects:defaults.bool(forKey:"friday.independent.projects"),
                     drafts:defaults.bool(forKey:"friday.independent.drafts"),

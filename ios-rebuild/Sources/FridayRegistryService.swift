@@ -15,6 +15,15 @@ extension FridayRegistry {
         let store = ModelContext(db.container)
         store.autosaveEnabled = false
         switch request {
+        case .nextMove:
+            let focus = try LifePulse.priorities(store)
+            return Reply(message:focus.summary)
+        case .reviewTime(let days):
+            // Keep health and money out of the transcript and AI history.
+            let trends = try LifePulse.review(store,days:days,money:false,health:false)
+            let comparison = trends.isEmpty ? "No recorded work or learning time for either period." : trends.map(\.description).joined(separator:"\n")
+            let focus = try LifePulse.priorities(store)
+            return Reply(message:"Last \(days) complete days compared with the previous \(days).\n" + comparison + "\n" + focus.summary)
         case .help(let message): return Reply(message:message)
         case .destination(let id):
             guard let entry = WorkspaceEntry.all.first(where:{ $0.id == id }) else { return Reply(message:"That workspace isn't available in this build.") }

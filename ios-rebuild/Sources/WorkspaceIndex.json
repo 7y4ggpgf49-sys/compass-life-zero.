@@ -1185,18 +1185,18 @@
   "title": "Action permissions",
   "route": 57,
   "controls": [
+   "Automation safety",
+   "Automatic runs paused",
+   "Resume automatic runs",
+   "Stop automatic runs",
+   "Review retries",
    "Independent actions",
    "Create tasks without confirmation",
    "Rename, prioritize and reschedule",
    "Create goals and link tasks",
    "Save Studio drafts",
    "Try asking Friday",
-   "Task risks",
-   "Refresh checks",
-   "Check task links and priorities",
-   "Adjust time estimates",
-   "Independent changes",
-   "Allow on this device"
+   "Task risks"
   ],
   "fields": []
  },
@@ -2236,6 +2236,36 @@
    "Draft"
   ]
  },
+ "LifePulseLink": {
+  "title": "Life Pulse Link",
+  "route": null,
+  "controls": [
+   "Next move",
+   "Review progress"
+  ],
+  "fields": []
+ },
+ "LifePulseDesk": {
+  "title": "Life review",
+  "route": null,
+  "controls": [
+   "Next move",
+   "Plan the next hour",
+   "Review dependencies and permissions",
+   "Goal milestones",
+   "Compare complete days",
+   "Period",
+   "Include spending and income",
+   "Include health and training",
+   "Try again",
+   "Next steps",
+   "Log time",
+   "Reflect on today"
+  ],
+  "fields": [
+   "Period"
+  ]
+ },
  "LifeRecordReview": {
   "title": "Life Record Review",
   "route": null,
@@ -2260,10 +2290,10 @@
    "Create record",
    "Your life in Compass",
    "Apply new display preferences when confirmed",
-   "Continue unfinished setup",
    "Undo last interview answer",
    "Review conversation update",
-   "Dismiss suggestion"
+   "Dismiss suggestion",
+   "Apple permissions and notifications"
   ],
   "fields": [
    "Your answer"
@@ -3403,6 +3433,7 @@
   "title": "Daily review",
   "route": 48,
   "controls": [
+   "Compare recent outcomes",
    "Today",
    "Priority review",
    "Save report",
@@ -3413,8 +3444,7 @@
    "What worked? What should change?",
    "Save reflection",
    "Set a measurable next action",
-   "Complete or reopen actions",
-   "History"
+   "Complete or reopen actions"
   ],
   "fields": [
    "What worked? What should change?"
@@ -3555,6 +3585,7 @@
    "Show",
    "Focus and alerts",
    "Week and month planner",
+   "Review priorities and progress",
    "Plan around calendar events",
    "Apple Calendar",
    "Reminders",
@@ -3574,6 +3605,7 @@
    "Recurring",
    "Delete task",
    "Delete",
+   "Review priorities and progress",
    "Undo deletion of ",
    "Highest priority first",
    "Due dates",
@@ -3619,6 +3651,7 @@
   "title": "Goals",
   "route": 16,
   "controls": [
+   "Review priorities and progress",
    "Measurements, milestones and progress history",
    "Delete",
    "Delete goal and keep tasks",

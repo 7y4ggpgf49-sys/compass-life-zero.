@@ -330,6 +330,7 @@ struct HomeScreen: View {
         case .focus:
             if focus {
                 DailySuggestion()
+                LifePulseLink()
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeading(title: "Today's focus", subtitle: "Your next steps")
                 if openTasks.isEmpty {
@@ -493,6 +494,7 @@ struct PlannerScreen: View {
                 }
                 NavigationLink("Focus and alerts") { NativeAlerts() }
                 NavigationLink("Week and month planner") { MonthPlan() }
+                NavigationLink("Review priorities and progress") { LifePulseDesk() }
                 NavigationLink("Plan around calendar events") { AdaptivePlanner() }
                 NavigationLink("Apple Calendar") { NativeCalendarScreen() }
                 NavigationLink("Reminders") { NativeReminderScreen() }
@@ -575,6 +577,7 @@ struct TasksScreen: View {
     var body: some View {
         NavigationStack {
             CompassList {
+                NavigationLink("Review priorities and progress") { LifePulseDesk() }
                 if let removed {
                     Button("Undo deletion of "+removed.title) {
                         do { try removed.restore(in:db.container); self.removed = nil; issue = "" }
@@ -760,6 +763,7 @@ struct GoalsScreen: View {
     var body: some View {
         NavigationStack {
             CompassList {
+                NavigationLink("Review priorities and progress") { LifePulseDesk() }
                 NavigationLink("Measurements, milestones and progress history") { GoalDesk() }
                 if !issue.isEmpty { Text(issue).foregroundStyle(.red) }
                 if goals.isEmpty {

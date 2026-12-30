@@ -13,6 +13,7 @@ import SwiftData
         var links: [UUID] = []
     }
 
+    private let receiptID = "friday-run:" + UUID().uuidString
     private let commands: [SpokenAction]
     private let insertIDs: [UUID]
     private let day: String
@@ -51,18 +52,26 @@ import SwiftData
         let transaction = ModelContext(container)
         transaction.autosaveEnabled = false
         do {
+            let run = receiptID
+            let receipts = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.sourceID == run })
+            guard try transaction.fetchCount(receipts) == 0 else {
+                throw TaskProgress.Problem("This request was already saved. Check the original result before starting another.")
+            }
             guard try stage(in: transaction, now: now) == changes else {
                 throw TaskProgress.Problem("A record changed after review. Ask again.")
             }
             try Task.checkCancellation()
-            if independent {
-                let receipt = changes.map(\.line).joined(separator:"\n")
-                transaction.insert(DailyRecord("Friday actions", receipt, changes.count))
-            }
+            // A single durable save binds the receipt to the actual changes.
+            let note = independent ? changes.map(\.line).joined(separator:"\n") : "Approved local changes"
+            let receipt = DailyRecord(independent ? "Friday actions" : "Friday approval",note,changes.count)
+            receipt.sourceID = run
+            transaction.insert(receipt)
             try transaction.save()
             // A failed readback must not be described as a rollback. The write
             // may already have succeeded, so advise checking before retrying.
-            guard (try? verified(saved:transaction,readback:ModelContext(container))) == true else {
+            let readback = ModelContext(container)
+            guard (try? readback.fetchCount(receipts)) == 1,
+                  (try? verified(saved:transaction,readback:readback)) == true else {
                 return "Saved changes could not all be verified. Check the affected records before repeating the request."
             }
             if independent { return "Saved \(changes.count) independent changes in Compass.\n" + changes.map(\.line).joined(separator:"\n") }

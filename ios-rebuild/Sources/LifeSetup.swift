@@ -102,15 +102,18 @@ struct LifeSetup:View {
         let required = missing.filter(\.required).count
         return VStack(alignment:.leading,spacing:10) {
             Label("Your life in Compass",systemImage:"sparkles").font(.title2.bold())
+            if session.next != nil {
+                Button { begin(session) } label: {
+                    Text("Continue unfinished setup").frame(maxWidth:.infinity,minHeight:44)
+                        .contentShape(Rectangle())
+                }.compassAction()
+            }
             ProgressView(value:Double(done.count),total:Double(max(fields.count,1)))
             Text("\(done.count) of \(fields.count) applicable fields answered")
             Text("\(missing.count) missing · \(required) core · \(missing.count-required) optional").font(.caption)
             Text("Saved on this device. You can include answers in a manual encrypted backup. Estimates never apply automatically.").font(.footnote)
             Toggle("Apply new display preferences when confirmed",isOn:$applyDefaults)
             Text("Only fills unset motion, chart, shortcut, tone, curiosity, roaming and size settings. Restore changes in Live Editor.").font(.caption)
-            if session.next != nil {
-                Button("Continue unfinished setup") { begin(session) }.compassAction()
-            }
             if session.previous != nil { Button("Undo last interview answer") { var s = session; s.undo(); _ = save(s) } }
             let updates = session.answers.filter{$0.value.answered && session.applicable($0.key)}.sorted{$0.value.date > $1.value.date}.prefix(3)
             ForEach(Array(updates),id:\.key) { item in

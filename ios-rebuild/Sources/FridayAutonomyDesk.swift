@@ -41,6 +41,7 @@ import SwiftData
 
 struct FridayAutonomyDesk: View {
     @Environment(\.modelContext) private var db
+    @AppStorage("recovery.pause.automation") private var paused = false
     @AppStorage("friday.independent") private var independent = false
     @AppStorage("friday.independent.edits") private var edits = false
     @AppStorage("friday.independent.projects") private var projects = false
@@ -53,6 +54,16 @@ struct FridayAutonomyDesk: View {
 
     var body: some View {
         CompassForm("FridayAutonomyDesk",["Independent actions", "Try asking Friday", "Task risks", "Independent changes"]) {
+            Section("Automation safety") {
+                if paused {
+                    Label("Automatic runs paused",systemImage:"pause.circle")
+                    Button("Resume automatic runs") { Stability.pause(.automation,false) }
+                } else {
+                    Button("Stop automatic runs",role:.destructive) { Stability.pause(.automation,true) }
+                }
+                Text("Pauses independent edits, scheduled routines and automatic recovery. Manual approvals still work. Already committed changes and external requests cannot be recalled.").font(.footnote)
+                NavigationLink("Review retries") { WorkflowRecoveryDesk() }
+            }
             Section("Independent actions") {
                 Text("Allow Friday to create local Planner tasks from direct requests while Compass is unlocked. Select any additional permissions below. These changes may sync. A receipt is saved in Daily log, including task names and draft text.")
                 Toggle("Create tasks without confirmation",isOn:Binding(get:{ independent },set:{ value in

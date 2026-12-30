@@ -49,6 +49,7 @@ import SwiftData
         catch { failed(id,.now) }
     }
     func process(_ db:ModelContext,watch:CompassWatchBridge) {
+        guard Stability.Service.automation.enabled, !Task.isCancelled else { return }
         if !readable { load() }
         let container = db.container
         #if !PERSONAL_BUILD

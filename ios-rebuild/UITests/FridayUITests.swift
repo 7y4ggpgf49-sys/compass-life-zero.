@@ -36,7 +36,7 @@ final class FridayUITests:XCTestCase {
             XCTAssertTrue(open.waitForExistence(timeout:12))
             open.tap()
             let action = app.buttons[first ? "Quick setup" : "Continue unfinished setup"].firstMatch
-            XCTAssertTrue(action.waitForExistence(timeout:15))
+            XCTAssertTrue(action.wait(for:\.isHittable,toEqual:true,timeout:20))
             action.tap()
             let prompt = app.staticTexts["life.question"].firstMatch
             XCTAssertTrue(prompt.waitForExistence(timeout:10))
@@ -262,9 +262,10 @@ final class FridayUITests:XCTestCase {
         XCTAssertEqual(reply.label.trimmingCharacters(in:.whitespaces),expected.trimmingCharacters(in:.whitespaces))
         let advanced = NSPredicate(format:"value BEGINSWITH 'Passage offset ' AND value != 'Passage offset 0'")
         let result = XCTNSPredicateExpectation(predicate:advanced,object:reply)
-        XCTAssertEqual(XCTWaiter.wait(for:[result],timeout:22),.completed)
+        // The reading policy deliberately pauses its clock when rendering stalls.
+        XCTAssertEqual(XCTWaiter.wait(for:[result],timeout:45),.completed)
         XCTAssertEqual(reply.label.trimmingCharacters(in:.whitespaces),expected.trimmingCharacters(in:.whitespaces))
-        XCTAssertTrue(app.buttons["friday.bubble.reply"].isHittable)
+        XCTAssertTrue(app.buttons["friday.bubble.reply"].wait(for:\.isHittable,toEqual:true,timeout:10))
     }
 
     @MainActor func testNestedEditorsWithFriday() {

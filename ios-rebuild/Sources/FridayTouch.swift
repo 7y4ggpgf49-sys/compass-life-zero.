@@ -41,6 +41,9 @@ struct FridayTouch:UIViewRepresentable {
             addGestureRecognizer(drag)
         }
         required init?(coder:NSCoder) { nil }
+        override var center:CGPoint {
+            didSet { if oldValue != center { updateAvailability() } }
+        }
         override func didMoveToWindow() {
             super.didMoveToWindow()
             updateAvailability()
@@ -50,7 +53,9 @@ struct FridayTouch:UIViewRepresentable {
             updateAvailability()
         }
         private func updateAvailability() {
-            isAccessibilityElement = window != nil && !bounds.isEmpty
+            guard let window, !bounds.isEmpty else { isAccessibilityElement = false; return }
+            let frame = convert(bounds,to:window)
+            isAccessibilityElement = window.bounds.contains(CGPoint(x:frame.midX,y:frame.midY))
         }
         override var accessibilityActivationPoint:CGPoint {
             get {

@@ -26,3 +26,4 @@ check_suite Sources/SingularityPolicy.swift Sources/FridayFlight.swift Tests/Fli
 check_suite Sources/CloudSession.swift Tests/CloudSessionTest.swift
 check_suite Sources/AccessProbe.swift Tests/AccessProbeTest.swift
 check_suite Sources/StudioLayout.swift Tests/StudioLayoutTest.swift
+check_suite Sources/LifePulse.swift Tests/LifePulseTest.swift

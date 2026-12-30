@@ -45,6 +45,7 @@ enum FridayRegistry {
     ]
 
     enum Request: Equatable {
+        case nextMove, reviewTime(Int)
         case summary(Area)
         case secondary(Area)
         case destination(Int)
@@ -81,6 +82,9 @@ enum FridayRegistry {
     static func resolve(_ raw:String, context:String? = nil) -> Request? {
         let text = normalized(raw)
         let key = text.lowercased().trimmingCharacters(in:CharacterSet(charactersIn:"."))
+        if ["what should i do next","what is my next move","check my next move"].contains(key) { return .nextMove }
+        if key == "review my week" { return .reviewTime(7) }
+        if key == "review my last 30 days" { return .reviewTime(30) }
         let current = entry(for:context)
         if ["summarize this page","check this page","summarize this workspace"].contains(key) {
             guard let current else { return .help("Name a page or allow page context first.") }

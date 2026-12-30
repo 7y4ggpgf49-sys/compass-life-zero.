@@ -97,6 +97,14 @@ import UIKit
             add("\(id).\(date.timeIntervalSince1970)",score + (minutes <= 15 ? 30 : 0),line)
         }
         if flag("tasks",fallback:true) {
+            if !greeting && (place.contains("planner") || place.contains("tasks") || place.contains("goals")) {
+                let focus = try LifePulse.priorities(db)
+                if let next = focus.next, focus.unlocked > 0 {
+                    let title = Policy.title(next.title,allowed:details) ?? "a prerequisite"
+                    let suffix = focus.unlocked == 1 ? "task" : "tasks"
+                    add("task.unlock.\(next.id)",64,"Finishing \(title) would unblock \(focus.unlocked) other \(suffix). Want to plan the next hour?")
+                }
+            }
             let end = now.addingTimeInterval(7200)
             var upcoming = FetchDescriptor<CompassTask>(predicate:#Predicate { !$0.isComplete && $0.dueDate > now && $0.dueDate <= end },sortBy:[SortDescriptor(\.dueDate)])
             upcoming.fetchLimit = 6

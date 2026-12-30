@@ -62,7 +62,7 @@ private extension FridayRegistry.Entry {
     var additional:[String] {
         switch area {
         case .navigation: return ["Pin Tasks","Open tasks then list urgent tasks"]
-        case .tasks: return ["Find tasks matching review","Rename task Draft to Outline"]
+        case .tasks: return ["Check my next move","Review my week","Review my last 30 days","Find tasks matching review","Rename task Draft to Outline"]
         case .goals: return ["Find goals matching fitness"]
         case .memory: return ["Save memory I prefer morning meetings","Find memory matching morning"]
         case .health: return ["Save health note Energy improved after resting"]
