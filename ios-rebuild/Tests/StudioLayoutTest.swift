@@ -3,6 +3,8 @@ import Foundation
     static func main() throws {
         let routes = Set(1...67)
         precondition(StudioHistory.diagnostic())
+        precondition(StudioLayout.request("Preview layout use Aurora.") == "use Aurora")
+        precondition(StudioLayout.request("Do not preview layout use Aurora") == nil)
         var history = StudioHistory()
         var layout = StudioLayout()
         let initial = history.current?.id
@@ -35,6 +37,10 @@ import Foundation
         reject { $0.global.radius = .nan }
         reject { $0.boards[0].cards = [.day,.day] }
         reject { $0.boards = [] }
+        reject { $0.boards[0].steps = [.tasks,.tasks] }
+        layout.boards[0].steps = [.goals,.focus,.workflows]
+        let restored = try JSONDecoder().decode(StudioLayout.self,from:JSONEncoder().encode(layout))
+        precondition(restored.boards[0].steps == [.goals,.focus,.workflows])
         precondition((try? layout.propose("launch external code")) == nil)
         print("PASS • Studio presets, modes, boards, validation, history recovery and stale edits")
     }

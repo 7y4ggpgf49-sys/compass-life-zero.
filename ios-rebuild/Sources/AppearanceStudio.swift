@@ -18,6 +18,7 @@ private struct StudioFile:FileDocument {
 }
 
 struct AppearanceStudio:View {
+    var request = ""
     @ObservedObject private var store = StudioStore.shared
     @Environment(\.colorScheme) private var scheme
     @State private var draft = StudioLayout()
@@ -73,7 +74,16 @@ struct AppearanceStudio:View {
         }
         .navigationTitle("Appearance Studio").scrollDismissesKeyboard(.interactively)
         .toolbar { Button("Apply") { confirming = true }.disabled(!dirty || loading || store.blocked) }
-        .onAppear { if expected == nil { reset() } }
+        .onAppear {
+            if expected == nil {
+                reset()
+                if !request.isEmpty {
+                    idea = request
+                    do { try draft.propose(request); message = "Review Friday’s proposal · "+request }
+                    catch { message = "This request is unavailable. No changes applied." }
+                }
+            }
+        }
         .confirmationDialog("Apply reviewed changes to Compass?",isPresented:$confirming,titleVisibility:.visible) {
             Button("Apply layout and appearance") { apply() }
         } message: { Text("Saves all edited scopes and dashboards on this device. Undo is available in History.") }

@@ -169,6 +169,10 @@ struct FridaySimulatorCheck:View {
             #if PERSONAL_BUILD
             try verify(WorkspaceEntry.all.count == 64,"Personal route count")
             #endif
+            try StudioStore.checkRecovery()
+            for topic in ReminderTopic.allCases {
+                if let target = topic.destination { try verify(StudioStore.routes.contains(target),"Invalid reminder target") }
+            }
             for entry in WorkspaceEntry.all {
                 try verify(WorkspaceKnowledge.guide(entry.title)?.route == entry.id, "Missing context: " + entry.title)
                 try verify(WorkspaceKnowledge.answer("help here",page:entry.title)?.contains(entry.title) == true,"Missing help: " + entry.title)

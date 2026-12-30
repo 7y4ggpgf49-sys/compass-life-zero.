@@ -70,14 +70,17 @@ import CoreLocation
         catch { message = error.localizedDescription }
         await refresh()
     }
-    func remind(title:String,date:Date,repeatRule:AlertRepeat) async throws {
+    func remind(title:String,date:Date,repeatRule:AlertRepeat,topic:ReminderTopic = .general) async throws {
         let clean = title.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !clean.isEmpty,clean.count <= 180, date.timeIntervalSinceNow >= 2 else { throw VaultProblem("Enter up to 180 characters and choose a future time.") }
         guard isEnabled(.reminder) else { throw VaultProblem("Turn on reminders in Focus and alerts.") }
         if !allowed { await request() }
         guard allowed else { throw VaultProblem("Allow notifications in iPhone Settings first.") }
         guard archive.reminders.count < 200 else { throw VaultProblem("Remove an old reminder first.") }
-        let row = AlertPlan(id:UUID().uuidString,title:clean,date:date,kind:.reminder,repeatRule:repeatRule)
+        let row = AlertPlan(id:UUID().uuidString,title:clean,date:date,kind:.reminder,repeatRule:repeatRule,topic:topic == .general ? nil : topic.rawValue)
+        guard !archive.reminders.contains(where:{$0.duplicates(row)}) else {
+            throw VaultProblem("That reminder is already saved. Review scheduled reminders or retry notification delivery.")
+        }
         archive.reminders.append(row)
         do { try save() } catch { archive.reminders.removeAll { $0.id == row.id }; throw error }
         await refresh()
@@ -221,7 +224,8 @@ import CoreLocation
         let time = Int(plan.date.timeIntervalSince1970)
         let original = plan.original ?? plan.id
         content.userInfo = ["origin":original,"scheduled":time]
-        if let old = prior?.content, prior?.trigger?.repeats == trigger.repeats, old.body == content.body, (old.sound == nil) == (content.sound == nil),
+        if let topic = plan.topic { content.userInfo["topic"] = topic }
+        if let old = prior?.content,old.userInfo["topic"] as? String == plan.topic, prior?.trigger?.repeats == trigger.repeats, old.body == content.body, (old.sound == nil) == (content.sound == nil),
            old.userInfo["scheduled"] as? Int == time,old.userInfo["origin"] as? String == original { return true }
         do {
             try await center.add(UNNotificationRequest(identifier:Self.prefix+plan.id,content:content,trigger:trigger))
@@ -237,7 +241,7 @@ import CoreLocation
         let custom = archive.reminders.first { $0.id == origin }?.title
         let place = archive.places.first { $0.id == origin }?.title
         let title = saved ?? custom ?? place ?? content.body
-        return AlertPlan(id:key,title:title,date:notification.date,kind:kind,original:origin)
+        return AlertPlan(id:key,title:title,date:notification.date,kind:kind,original:origin,topic:content.userInfo["topic"] as? String)
     }
     static func category(_ kind:AlertKind) -> String { "compass.local." + kind.rawValue }
     static func register() {
@@ -259,7 +263,7 @@ import CoreLocation
         case "cz.snooze":
             guard isEnabled(plan.kind) else { return }
             let when = Date().addingTimeInterval(Double(archive.prefs.snooze)*60)
-            archive.reminders.append(AlertPlan(id:"later."+UUID().uuidString,title:plan.title,date:when,kind:plan.kind,original:origin))
+            archive.reminders.append(AlertPlan(id:"later."+UUID().uuidString,title:plan.title,date:when,kind:plan.kind,original:origin,topic:plan.topic))
             result = "Snoozed"
         case "cz.complete":
             if plan.kind == .task || plan.kind == .overdue {
@@ -274,7 +278,7 @@ import CoreLocation
         case UNNotificationDefaultActionIdentifier:
             Stability.shared.mark(.notification)
             result = "Opened"
-            destination = plan.kind.destination
+            destination = plan.destination
             openDashboard = true
         case "cz.dismiss",UNNotificationDismissActionIdentifier: result = "Dismissed"
         default: feedback()

@@ -5,13 +5,38 @@ import ImageIO
 @MainActor final class StudioStore:ObservableObject {
     static let shared = StudioStore()
     static var routes:Set<Int> { Set(WorkspaceEntry.all.map(\.id)) }
-    private let url = DeviceEnvelope.file("StudioHistory.v1")
+    private let url:URL
     @Published private(set) var history = StudioHistory()
     @Published private(set) var blocked = false
     private let cache = NSCache<NSUUID,UIImage>()
     private var diskID:UUID?
     var current:StudioLayout { history.current?.layout ?? StudioLayout() }
-    init() { cache.countLimit = 3; reload() }
+    private init(url:URL = DeviceEnvelope.file("StudioHistory.v1")) {
+        self.url = url
+        cache.countLimit = 3
+        reload()
+    }
+    static func checkRecovery() throws {
+        let test = DeviceEnvelope.file("Layout-Test-"+UUID().uuidString)
+        defer { try? DeviceEnvelope.remove(test) }
+        let first = StudioStore(url:test)
+        let stale = StudioStore(url:test)
+        var layout = first.current
+        let original = layout
+        try layout.propose("use Aurora")
+        layout.tabs.reverse()
+        try first.apply(layout,expected:first.history.current?.id)
+        do {
+            try stale.apply(layout,expected:stale.history.current?.id)
+            throw StudioIssue.invalid
+        } catch StudioIssue.changed {}
+        let reopen = StudioStore(url:test)
+        guard !reopen.blocked,reopen.current == layout else { throw StudioIssue.invalid }
+        try reopen.restore(0)
+        guard StudioStore(url:test).current == original else { throw StudioIssue.invalid }
+        try reopen.restore(1)
+        guard StudioStore(url:test).current == layout else { throw StudioIssue.invalid }
+    }
     func reload() {
         do {
             let disk = try DeviceEnvelope.load(StudioHistory.self,from:url)

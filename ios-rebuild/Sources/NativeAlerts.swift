@@ -187,6 +187,7 @@ private struct AlertEditor:View {
     @FocusState private var editing:Bool
     @State private var title = ""
     @State private var date = Date().addingTimeInterval(3600)
+    @State private var topic = ReminderTopic.general
     @AppStorage("saved.local.repeat") private var rule = AlertRepeat.once
     @State private var error = ""
     @State private var saving = false
@@ -201,6 +202,10 @@ private struct AlertEditor:View {
                     }
                 }.buttonStyle(.bordered)
                 DatePicker("First alert",selection:$date,in:Date.now...)
+                Picker("Open when tapped",selection:$topic) {
+                    ForEach(ReminderTopic.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+                }
+                Text("Opens the selected workspace. No activity is logged automatically.").font(.caption)
                 Picker("Repeat",selection:$rule) {
                     ForEach(AlertRepeat.allCases,id:\.self) { Text($0.rawValue.capitalized).tag($0) }
                 }
@@ -215,7 +220,7 @@ private struct AlertEditor:View {
                     saving = true
                     Task {
                         defer { saving = false }
-                        do { try await hub.remind(title:title,date:date,repeatRule:rule); title = ""; dismiss() }
+                        do { try await hub.remind(title:title,date:date,repeatRule:rule,topic:topic); title = ""; dismiss() }
                         catch { self.error = error.localizedDescription }
                     }
                 }.disabled(saving || title.isEmpty)
@@ -245,6 +250,7 @@ struct AlertSchedule:View {
                 ForEach(filter.visible(hub.archive.reminders)) { plan in
                     VStack(alignment:.leading) {
                         Text(verbatim:plan.title)
+                        if let topic = plan.topic { Label(topic,systemImage:"arrow.up.forward.app").font(.caption) }
                         Text(plan.repeatRule.rawValue.capitalized + " · from " + plan.date.formatted()).font(.caption)
                         Button("Cancel schedule",role:.destructive) { Task { await hub.cancel(plan.id) } }
                     }

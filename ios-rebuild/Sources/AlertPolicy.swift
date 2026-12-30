@@ -31,6 +31,27 @@ enum AlertKind:String,Codable,CaseIterable,Identifiable {
     }
 }
 enum AlertRepeat:String,Codable,CaseIterable { case once, daily, weekly }
+// Raw topic is optional so older archives and unknown future values remain readable.
+enum ReminderTopic:String,CaseIterable {
+    case general = "Focus and alerts", workout = "Workout", hydration = "Hydration", nutrition = "Nutrition"
+    case goal = "Goals", habit = "Habits", research = "Research", workflow = "Workflow recovery"
+    case budget = "Budget", subscription = "Subscriptions", friday = "Friday command center"
+    var destination:Int? {
+        switch self {
+        case .general:return nil
+        case .workout:return 27
+        case .hydration:return 8
+        case .nutrition:return 27
+        case .goal:return 16
+        case .habit:return 5
+        case .research:return 11
+        case .workflow:return 60
+        case .budget:return 21
+        case .subscription:return 37
+        case .friday:return 50
+        }
+    }
+}
 struct AlertPlan:Identifiable,Codable,Equatable {
     let id:String
     let title:String
@@ -38,6 +59,16 @@ struct AlertPlan:Identifiable,Codable,Equatable {
     let kind:AlertKind
     var repeatRule:AlertRepeat = .once
     var original:String? = nil
+    var topic:String? = nil
+    var destination:Int? {
+        kind == .reminder ? topic.flatMap(ReminderTopic.init(rawValue:))?.destination : kind.destination
+    }
+    func duplicates(_ other:Self) -> Bool {
+        kind == .reminder && other.kind == kind && original == nil && other.original == nil &&
+        topic == other.topic && repeatRule == other.repeatRule &&
+        title.localizedCaseInsensitiveCompare(other.title) == .orderedSame &&
+        abs(date.timeIntervalSince(other.date)) < 1
+    }
 }
 struct AlertReceipt:Identifiable,Codable {
     let id:String
@@ -138,7 +169,7 @@ enum AlertPolicy {
                             break
                         }
                     }
-                    result[key] = AlertPlan(id:key,title:entry.title,date:due,kind:entry.kind,original:entry.original ?? entry.id)
+                    result[key] = AlertPlan(id:key,title:entry.title,date:due,kind:entry.kind,original:entry.original ?? entry.id,topic:entry.topic)
                 }
                 guard entry.repeatRule != .once, let next = calendar.date(byAdding:.day,value:step,to:date) else { break }
                 date = next

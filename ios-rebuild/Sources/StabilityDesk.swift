@@ -69,6 +69,8 @@ struct StabilityDesk:View {
     @State private var burst = 3
     @State private var notificationStatus = ""
     @State private var sending = false
+    @State private var deliveryTask:Task<Void,Never>?
+    @State private var localTask:Task<Void,Never>?
     @State private var selected = 15
     @Environment(\.orbitSession) private var companion
     @State private var rendering = false
@@ -91,7 +93,10 @@ struct StabilityDesk:View {
                 Button("Appearance and layout recovery") { runChecks(["Studio"]) }.disabled(checking || job != nil)
                 Button("Full • local automated checks") { runChecks(["Friday","Catalog","Storage","Access","Studio"]) }.disabled(checking || job != nil)
                 if !failed.isEmpty { Button("Retest failed checks") { runChecks(failed) }.disabled(checking || job != nil) }
-                if checking { ProgressView("Running local checks") }
+                if checking {
+                    ProgressView("Running local checks")
+                    Button("Cancel local checks",role:.destructive) { localTask?.cancel() }
+                }
                 if !report.isEmpty { Text(report).font(.caption) }
                 NavigationLink("Live account checks") { LiveAccess() }
                 NavigationLink("Storage integrity") { StorageAudit() }
@@ -129,8 +134,15 @@ struct StabilityDesk:View {
                 Text("Checks index and guide coverage only. Test controls and rendering separately on iPhone.").font(.caption)
             }
             Section("Local test alerts") {
-                Stepper("\(burst) test notifications",value:$burst,in:1...8)
-                Button("Schedule test alerts") { sending = true; Task { await notify() } }.disabled(sending)
+                Stepper("\(burst) test notifications",value:$burst,in:1...8).disabled(sending)
+                if sending {
+                    Button("Cancel notification test",role:.destructive) { deliveryTask?.cancel() }
+                } else {
+                    Button("Schedule test alerts") {
+                        sending = true
+                        deliveryTask = Task { await notify(burst) }
+                    }
+                }
                 Button("Remove test alerts") { cleanup(); notificationStatus = "Removal requested." }.disabled(sending)
                 Text(notificationStatus)
             }
@@ -152,15 +164,25 @@ struct StabilityDesk:View {
             if job != nil { Button("Emergency stop",role:.destructive) { job?.cancel() }.buttonStyle(.borderedProminent).padding() }
         }
         .navigationTitle("Crash and stability")
-        .onDisappear { job?.cancel() }
-        .onChange(of:phase) { _,v in if v != .active { job?.cancel() } }
-        .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in job?.cancel() }
+        .onDisappear { stopTests() }
+        .onChange(of:phase) { _,v in if v != .active { stopTests() } }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in stopTests() }
+    }
+    private func stopTests() {
+        job?.cancel()
+        deliveryTask?.cancel()
+        localTask?.cancel()
     }
     private func runChecks(_ subset:Set<String>) {
         guard !checking,job == nil else { return }
         checking = true
-        Task { @MainActor in
-            defer { checking = false }
+        localTask = Task { @MainActor in
+            defer {
+                if Task.isCancelled { report = "Checks cancelled. Remaining tests unverified." }
+                checking = false
+                localTask = nil
+            }
+            guard !Task.isCancelled else { return }
             var lines:[String] = []
             @MainActor func record(_ name:String,_ pass:Bool) {
                 if pass { failed.remove(name) } else { failed.insert(name) }
@@ -175,7 +197,12 @@ struct StabilityDesk:View {
                 lines.append("Life Setup • isolated selection, extraction and resume")
                 record("Friday",LifeInterview.diagnostic() && routes && first.value+rest.value == sample && name?.title == ProfileInterview.name)
             }
-            if subset.contains("Studio") { record("Studio",StudioHistory.diagnostic()) }
+            if subset.contains("Studio") {
+                do {
+                    try StudioStore.checkRecovery()
+                    record("Studio",StudioHistory.diagnostic())
+                } catch { record("Studio",false) }
+            }
             if subset.contains("Catalog") {
                 let missing = WorkspaceEntry.all.filter { WorkspaceKnowledge.guide($0.title)?.route != $0.id || WorkspacePaths.steps[$0.id] == nil || UIImage(systemName:$0.icon) == nil }
                 record("Catalog",missing.isEmpty)
@@ -183,8 +210,9 @@ struct StabilityDesk:View {
             }
             if subset.contains("Access") {
                 let settings = await UNUserNotificationCenter.current().notificationSettings()
+                guard !Task.isCancelled else { return }
                 lines.append("Notifications • authorization code \(settings.authorizationStatus.rawValue), sound code \(settings.soundSetting.rawValue). Delivery untested.")
-                record("Access",AlertKind.allCases.compactMap(\.destination).allSatisfy { id in WorkspaceEntry.all.contains { $0.id == id } })
+                record("Access",(AlertKind.allCases.compactMap(\.destination)+ReminderTopic.allCases.compactMap(\.destination)).allSatisfy { id in WorkspaceEntry.all.contains { $0.id == id } })
             }
             if subset.contains("Storage") {
                 guard ProcessInfo.processInfo.thermalState.rawValue < 2,os_proc_available_memory() > 134217728 else {
@@ -195,6 +223,7 @@ struct StabilityDesk:View {
                 }
                 do {
                     let latency = try await Task.detached(priority:.utility) { try StabilityProbe.roundTrip(count:100) }.value
+                    guard !Task.isCancelled else { return }
                     record("Storage",true)
                     lines.append("Temporary database reopen • \(Int(latency)) ms")
                 } catch { record("Storage",false) }
@@ -215,8 +244,13 @@ struct StabilityDesk:View {
         center.removePendingNotificationRequests(withIdentifiers:ids)
         center.removeDeliveredNotifications(withIdentifiers:ids)
     }
-    private func notify() async {
-        defer { sending = false }
+    private func notify(_ burst:Int) async {
+        defer {
+            if Task.isCancelled { cleanup(); notificationStatus = "Cancelled. Test alert removal requested." }
+            sending = false
+            deliveryTask = nil
+        }
+        guard !Task.isCancelled else { return }
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
         guard AlertPolicy.authorized(settings.authorizationStatus.rawValue) else { notificationStatus = "Allow notifications in Settings."; return }
@@ -226,16 +260,19 @@ struct StabilityDesk:View {
             guard AlertPolicy.adjusted(time,prefs) == time else { notificationStatus = "Test overlaps quiet hours."; return }
         }
         let pending = await center.pendingNotificationRequests()
-        guard pending.count + burst <= 60 else { notificationStatus = "Insufficient notification capacity."; return }
+        guard pending.filter({!$0.identifier.hasPrefix(prefix)}).count + burst <= 60 else { notificationStatus = "Insufficient notification capacity."; return }
         cleanup()
         do {
             for i in 1...burst {
+                try Task.checkCancellation()
                 let body = UNMutableNotificationContent()
                 body.title = "Compass diagnostic \(i)"
                 if AlertHub.shared.archive.prefs.sound { body.sound = .default }
                 try await center.add(UNNotificationRequest(identifier:prefix+String(i),content:body,trigger:UNTimeIntervalNotificationTrigger(timeInterval:Double(8+i*3),repeats:false)))
             }
             let queued = await center.pendingNotificationRequests().filter { $0.identifier.hasPrefix(prefix) }.count
+            try Task.checkCancellation()
+            guard queued == burst else { cleanup(); notificationStatus = "Queue mismatch. Test alerts removed."; return }
             notificationStatus = "\(queued) queued • system sound \(settings.soundSetting == .enabled ? "enabled" : "unavailable"). Verify delivery manually."
         } catch { cleanup(); notificationStatus = "Scheduling failed. Test requests removed." }
     }

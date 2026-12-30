@@ -90,6 +90,7 @@ struct FridayQuickPanel:View {
                     ForEach(FridayRegistry.quickCommands(for:owner.context),id:\.self) { command in
                         Button(command) { submit(command) }
                     }
+                    Text("Try “Preview layout use Aurora” or “Preview layout switch to Orbit”.").font(.caption)
                     NavigationLink("Appearance Studio") { AppearanceStudio() }
                     NavigationLink("Friday Life Setup") { LifeSetup() }
                     Button("List Friday commands") { submit("List Friday commands") }

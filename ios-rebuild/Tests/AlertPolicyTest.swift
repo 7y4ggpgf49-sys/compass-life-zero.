@@ -30,6 +30,18 @@ import Foundation
         precondition(ScheduleFilter.all.visible([weekly,sample,daily]) == [daily,sample,weekly])
         precondition(state.prefs.quietMinutes == 120)
         let past = AlertPlan(id:"c",title:"past",date:at(4,9),kind:.focus)
+        for topic in ReminderTopic.allCases {
+            var plan = daily
+            plan.topic = topic.rawValue
+            let dated = AlertPolicy.plans([plan],archive:state,now:at(7,8),capacity:3,calendar:cal)
+            precondition(dated.count == 3 && dated.allSatisfy{$0.destination == topic.destination})
+            let native = AlertPolicy.plans([plan],archive:AlertArchive(),now:at(7,8),capacity:3,calendar:cal,nativeRepeats:true)
+            precondition(native.count == 1 && native[0].destination == topic.destination)
+            precondition(plan.duplicates(plan) && !daily.duplicates(plan))
+        }
+        var unknown = daily
+        unknown.topic = "open an external URL"
+        precondition(unknown.destination == nil)
         state.reminders = [daily,weekly,past]
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:url) }

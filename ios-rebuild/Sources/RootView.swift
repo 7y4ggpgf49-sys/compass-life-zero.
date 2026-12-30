@@ -391,6 +391,7 @@ struct HomeScreen: View {
                                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         }
                     }.fridayLens()
+                    if !board.steps.isEmpty { StudioBriefing(steps:board.steps) }
                     ForEach(board.cards,id:\.self) { card in
                         dashboard(card)
                             .padding(.vertical,board.expanded.contains(card) ? 14 : 0)

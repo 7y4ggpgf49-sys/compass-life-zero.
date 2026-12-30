@@ -79,10 +79,27 @@ struct BoardEditor:View {
             if layout.board.cards.contains(.shortcuts) {
                 RouteSelection(routes:board.links,limit:12,label:"Dock destinations")
             }
+            DisclosureGroup("Friday briefing workflow") {
+                Text("Choose local reports to run together on this dashboard. Run manually from Home.").font(.footnote)
+                ForEach(layout.board.steps,id:\.self) { step in
+                    HStack {
+                        Text(step.rawValue)
+                        Spacer()
+                        StudioMove(items:board.steps,item:step)
+                        Button("Remove",systemImage:"minus.circle") { board.wrappedValue.steps.removeAll{$0 == step} }
+                            .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    }
+                }
+                Menu("Add report") {
+                    ForEach(StudioCheck.allCases.filter{ !layout.board.steps.contains($0) },id:\.self) { step in
+                        Button(step.rawValue) { board.wrappedValue.steps.append(step) }
+                    }
+                }.disabled(layout.board.steps.count == StudioCheck.allCases.count)
+            }
             TextField("New dashboard name",text:$title)
             Button("Duplicate dashboard") {
                 let b = layout.board
-                layout.boards.append(StudioBoard(title:title,cards:b.cards,expanded:b.expanded,links:b.links))
+                layout.boards.append(StudioBoard(title:title,cards:b.cards,expanded:b.expanded,links:b.links,checks:b.checks))
                 layout.selected = layout.boards.count-1; title = ""
             }.disabled(!StudioLayout.validName(title) || layout.boards.count >= 16 || layout.boards.contains{$0.title.lowercased() == title.lowercased()})
             if layout.selected >= 6 {
@@ -216,5 +233,42 @@ struct StudioAssistant:View {
         .orbitSheet(item:$destination) { item in
             NavigationStack { AnyView(item.screen).toolbar { Button("Done") { destination = nil } } }
         }
+    }
+}
+
+struct StudioBriefing:View {
+    let steps:[StudioCheck]
+    @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var phase
+    @State private var output = [StudioCheck:String]()
+    private func area(_ step:StudioCheck) -> FridayRegistry.Area {
+        switch step {
+        case .tasks:return .tasks
+        case .goals:return .goals
+        case .focus:return .focus
+        case .workflows:return .workflows
+        case .navigation:return .navigation
+        }
+    }
+    var body:some View {
+        VStack(alignment:.leading,spacing:10) {
+            Label("Friday briefing",systemImage:"list.clipboard").font(.headline)
+            ForEach(steps,id:\.self) { entry in
+                Text(entry.rawValue).font(.subheadline.bold())
+                if let result = output[entry] { Text(verbatim:result).privacySensitive() }
+            }
+            Button(output.isEmpty ? "Run local reports" : "Refresh reports") {
+                guard phase == .active else { return }
+                let snapshot = ModelContext(context.container)
+                for entry in steps {
+                    do { output[entry] = try FridayRegistry.report(area(entry),extra:entry == .navigation,db:snapshot) }
+                    catch { output[entry] = "Unable to load this report. Unlock and retry." }
+                }
+            }.compassAction()
+            if !output.isEmpty { Button("Hide results") { output = [:] } }
+        }.frame(maxWidth:.infinity,alignment:.leading).padding().compassCard()
+            .onChange(of:steps) { _,_ in output = [:] }
+            .onChange(of:phase) { _,state in if state != .active { output = [:] } }
+            .onDisappear { output = [:] }
     }
 }

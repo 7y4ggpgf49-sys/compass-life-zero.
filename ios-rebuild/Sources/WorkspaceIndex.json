@@ -340,6 +340,8 @@
    "Toggle card size",
    "Hide",
    "Add card",
+   "Remove",
+   "Add report",
    "New dashboard name",
    "Duplicate dashboard",
    "Remove custom dashboard"
@@ -373,6 +375,15 @@
   "controls": [
    "Start or stop listening",
    "Done"
+  ],
+  "fields": []
+ },
+ "StudioBriefing": {
+  "title": "Studio Briefing",
+  "route": null,
+  "controls": [
+   "Friday briefing",
+   "Hide results"
   ],
   "fields": []
  },
@@ -2626,6 +2637,7 @@
    "On this iPhone",
    "What should Compass remind you about?",
    "First alert",
+   "Open when tapped",
    "Repeat",
    "Schedule reminder",
    "Other schedules",
@@ -2635,6 +2647,7 @@
   "fields": [
    "What should Compass remind you about?",
    "First alert",
+   "Open when tapped",
    "Repeat"
   ]
  },
@@ -2687,6 +2700,7 @@
   "title": "Assistant",
   "route": null,
   "controls": [
+   "Close",
    "Done",
    "Command center",
    "Offline coaching",
@@ -2697,8 +2711,7 @@
    "Draft an example action sequence",
    "Recall from saved chats",
    "Saved chats",
-   "Save chat on this device",
-   "Clear this conversation"
+   "Save chat on this device"
   ],
   "fields": [
    "AI focus",
@@ -3849,11 +3862,11 @@
    "Appearance and layout recovery",
    "Full • local automated checks",
    "Retest failed checks",
+   "Cancel local checks",
    "Live account checks",
    "Storage integrity",
    "Isolated storage and endurance",
-   "Duration",
-   "Larger dataset • 1,000 tasks"
+   "Duration"
   ],
   "fields": [
    "Duration",

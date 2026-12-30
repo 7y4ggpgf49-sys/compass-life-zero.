@@ -95,6 +95,8 @@ struct AssistantScreen: View {
     @State private var previewError: String?
     @State private var preferencesOpen = false
     @State private var immersive = false
+    @State private var studioRequest = ""
+    @State private var studioOpen = false
     @ObservedObject private var assistantLayouts = StudioStore.shared
     @AppStorage("compass.friday.pause") private var silence = 1.5
     @AppStorage("compass.friday.review") private var reviewDictation = false
@@ -309,6 +311,13 @@ struct AssistantScreen: View {
             .onChange(of:entity.orbitMic) { _,_ in dictateOrbit() }
             .onChange(of:entity.keyboardReply) { _,open in
                 if open { composerFocused = false; voiceSession?.cancel(); voice.stop() }
+            }
+            .orbitSheet(isPresented:$studioOpen) {
+                NavigationStack {
+                    AppearanceStudio(request:studioRequest)
+                        .toolbar { ToolbarItem(placement:.cancellationAction) { Button("Close") { studioOpen = false } } }
+                }
+                .environmentObject(entity).environmentObject(voice).environment(\.orbitSession,entity)
             }
             .orbitSheet(item:$destination) { entry in
                 page(entry).environmentObject(entity).environmentObject(voice)
@@ -915,6 +924,21 @@ struct AssistantScreen: View {
         errorMessage = nil
         do {
             if !awaitingConfirmation {
+                let proposal = StudioLayout.request(question)
+                if proposal != nil || question.lowercased() == "open appearance studio" {
+                    let answer:String
+                    if studioOpen || destination != nil || preferencesOpen || contextReview || recallPicker || entity.inSetup {
+                        answer = "Close the current sheet before opening Appearance Studio."
+                    } else {
+                        studioRequest = proposal ?? ""
+                        studioOpen = true
+                        answer = "Review the preview in Appearance Studio. Nothing changes until you apply it."
+                    }
+                    lines.append(ChatLine(local:true,role:"user",text:question))
+                    lines.append(ChatLine(local:true,role:"assistant",text:answer))
+                    if speakResponse { try await speakTurn(answer) }
+                    return
+                }
                 let update = LifeSchema.conversation(question)
                 if !update.isEmpty {
                     entity.lifeOffer = update
@@ -1274,7 +1298,7 @@ struct AssistantScreen: View {
                         }
                     }
                 }
-            } while (handsFree || voice.wasInterruptedByUser || awaitingConfirmation) && errorMessage == nil && !fridaySleeping && !fridayMuted && !fridayFocus && !FridayPersonality.isQuiet
+            } while (handsFree || voice.wasInterruptedByUser || awaitingConfirmation) && !studioOpen && errorMessage == nil && !fridaySleeping && !fridayMuted && !fridayFocus && !FridayPersonality.isQuiet
         } catch is CancellationError {
             return
         } catch {

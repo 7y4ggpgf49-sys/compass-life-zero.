@@ -85,22 +85,31 @@ struct StudioTheme:Codable,Equatable {
     }
 }
 
+enum StudioCheck:String,CaseIterable,Codable {
+    case tasks = "Urgent tasks", goals = "Goal progress", focus = "Focus timer"
+    case workflows = "Background workflows", navigation = "Pinned pages"
+}
 struct StudioBoard:Codable,Equatable,Identifiable {
     var id = UUID()
     var title:String
     var cards:[StudioCard]
     var expanded:Set<StudioCard> = []
     var links:[Int] = []
+    var checks:[StudioCheck]? = nil
+    var steps:[StudioCheck] {
+        get { checks ?? [] }
+        set { checks = newValue.isEmpty ? nil : newValue }
+    }
     static let original:[StudioCard] = [.day,.friday,.summaries,.links,.totals,.focus,.goals]
     static var defaults:[Self] {
         [.init(title:"Home",cards:original),.init(title:"Morning",cards:[.day,.focus,.links,.friday]),
          .init(title:"Work",cards:[.shortcuts,.trends,.focus],links:[35,29,15,17]),
          .init(title:"Financial",cards:[.shortcuts,.summaries],links:[21,37,40,63]),
-         .init(title:"Fitness",cards:[.shortcuts,.day,.goals],links:[27,41,5]),
+         .init(title:"Fitness",cards:[.shortcuts,.day,.goals],links:[27,8,5]),
          .init(title:"Evening",cards:[.goals,.trends,.shortcuts],links:[48,8,49])]
     }
     func validate(_ routes:Set<Int>) throws {
-        guard StudioLayout.validName(title),!cards.isEmpty,Set(cards).count == cards.count,
+        guard Set(steps).count == steps.count,StudioLayout.validName(title),!cards.isEmpty,Set(cards).count == cards.count,
               expanded.isSubset(of:cards),links.count <= 12,Set(links).count == links.count,
               Set(links).isSubset(of:routes) else { throw StudioIssue.invalid }
     }
@@ -134,6 +143,12 @@ struct StudioLayout:Codable,Equatable {
         for item in local.values { try item.validate(routes) }
         for item in library.values { try item.validate(routes) }
         for board in boards { try board.validate(routes) }
+    }
+    static func request(_ input:String) -> String? {
+        let text = input.trimmingCharacters(in:.whitespacesAndNewlines)
+        let prefix = "preview layout "
+        guard text.count <= 180,text.lowercased().hasPrefix(prefix) else { return nil }
+        return String(text.dropFirst(prefix.count)).trimmingCharacters(in:CharacterSet(charactersIn:".!"))
     }
     // Friday produces a proposal locally from an allowlist. It never runs source text.
     mutating func propose(_ words:String) throws {
