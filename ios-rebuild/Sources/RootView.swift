@@ -203,6 +203,7 @@ private struct NativeCompassTabView: View {
             )
         }
         .modifier(VerificationHost())
+        .modifier(MissionHost())
         .environmentObject(companion)
         .studioRoot()
         .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in

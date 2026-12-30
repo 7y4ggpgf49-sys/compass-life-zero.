@@ -120,7 +120,7 @@ private struct Mission: Identifiable, Decodable {
 private struct QueueResponse: Decodable { let jobs: [Mission]; let enabled: Bool }
 private struct CancelResult: Decodable { let cancelled: Bool }
 
-struct AgentDesk: View {
+struct ServerResearchDesk: View {
     @EnvironmentObject private var api: CompassBackend
     @AppStorage("agents.outcome") private var outcome = 0
     @State private var jobs: [Mission] = []
@@ -195,7 +195,7 @@ struct AgentDesk: View {
                     Text("Use Manage agents and research schedules to update this job.").font(.caption)
                 }
             }
-        }.disabled(busy).pageIdentity("AgentDesk").navigationTitle("Agents")
+        }.disabled(busy).pageIdentity("AgentDesk").navigationTitle("Research jobs")
         .onChange(of: api.baseURL) { _,_ in jobs = []; status = ""; confirm = false; request = UUID() }
         .onChange(of: topic) { _,_ in request = UUID() }
         .onChange(of: due) { _,_ in request = UUID() }

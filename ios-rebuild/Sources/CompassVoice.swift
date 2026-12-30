@@ -233,7 +233,7 @@ final class CompassVoice: NSObject, ObservableObject {
         return true
     }
 
-    func speak(_ text: String,interruptible:Bool = false) async throws {
+    func speak(_ text: String,interruptible:Bool = false,voiceID:String = "") async throws {
         try Task.checkCancellation()
         guard UIApplication.shared.applicationState == .active else { throw CancellationError() }
         stop()
@@ -282,7 +282,7 @@ final class CompassVoice: NSObject, ObservableObject {
             }
         }
         if sentences.isEmpty || sentences.count >= 80 { sentences = [cleaned] }
-        let chosen = fridayVoice()
+        let chosen = !voiceID.isEmpty && Self.englishVoices.contains(where:{$0.id == voiceID}) ? AVSpeechSynthesisVoice(identifier:voiceID) : fridayVoice()
         levels = Array(repeating:0,count:24)
         speaking = true
         var useMeter = !ProcessInfo.processInfo.isLowPowerModeEnabled && UserDefaults.standard.object(forKey:"friday.bar") as? Bool != false

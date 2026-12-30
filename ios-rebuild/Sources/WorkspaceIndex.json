@@ -96,6 +96,7 @@
   "title": "Appearance Studio",
   "route": null,
   "controls": [
+   "Agent identities",
    "Retry",
    "Use global style",
    "Review and apply",
@@ -106,8 +107,7 @@
    "Deep Ocean during alert quiet hours",
    "Executive during Project 365 sessions",
    "Midnight below battery threshold",
-   "Midnight in Low Power Mode",
-   "Live Editor"
+   "Midnight in Low Power Mode"
   ],
   "fields": [
    "Midnight below battery threshold",
@@ -759,9 +759,9 @@
    "Topic or question"
   ]
  },
- "AgentDesk": {
-  "title": "Agents",
-  "route": 10,
+ "ServerResearchDesk": {
+  "title": "Research jobs",
+  "route": null,
   "controls": [
    "Manage agents and research schedules",
    "Public research",
@@ -2712,6 +2712,212 @@
   "controls": [],
   "fields": []
  },
+ "MissionHost": {
+  "title": "Mission Host",
+  "route": null,
+  "controls": [
+   "Close"
+  ],
+  "fields": []
+ },
+ "AgentDesk": {
+  "title": "Agents",
+  "route": 10,
+  "controls": [
+   "Load protected missions",
+   "Review and release emergency stop",
+   "Allow new work",
+   "Create mission",
+   "Emergency stop",
+   "Environment",
+   "Mission desk",
+   "Show",
+   "Process due local steps",
+   "Friday supervision",
+   "Agent Directory and Agent Studio",
+   "Collaborative meetings and reports"
+  ],
+  "fields": [
+   "Environment",
+   "Show",
+   "Division"
+  ]
+ },
+ "CrewBadge": {
+  "title": "Crew Badge",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CrewStage": {
+  "title": "Crew Stage",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CrewOrbit": {
+  "title": "Crew Orbit",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CrewRow": {
+  "title": "Crew Row",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CrewComposer": {
+  "title": "Mission briefing",
+  "route": null,
+  "controls": [
+   "Objective",
+   "Suggest a team from the objective",
+   "Read sequence • up to eight agents",
+   "Remove ",
+   "Assign agent",
+   "Schedule",
+   "Earliest run",
+   "Deadline",
+   "Finish by",
+   "Repeat",
+   "After",
+   "Save for approval"
+  ],
+  "fields": [
+   "Objective",
+   "Earliest run",
+   "Finish by",
+   "Repeat",
+   "After"
+  ]
+ },
+ "CrewDictation": {
+  "title": "Crew Dictation",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CrewDirectory": {
+  "title": "Agent Directory",
+  "route": null,
+  "controls": [
+   "Create from an approved template"
+  ],
+  "fields": []
+ },
+ "CrewStudio": {
+  "title": "Agent Studio",
+  "route": null,
+  "controls": [
+   "Template",
+   "Require approval for every recurrence",
+   "Name",
+   "Style",
+   "Additional advice instructions",
+   "Energy hue",
+   "Voice",
+   "Local authority",
+   "Suspended",
+   "Retired",
+   "Allowed local reports",
+   "Review and save"
+  ],
+  "fields": [
+   "Template",
+   "Name",
+   "Style",
+   "Additional advice instructions",
+   "Voice",
+   "Local authority"
+  ]
+ },
+ "CrewProfile": {
+  "title": "Disclosure review",
+  "route": null,
+  "controls": [
+   "Private notes and conversation",
+   "Use as a correction",
+   "Remove",
+   "Read aloud",
+   "Stop speech",
+   "Ask or record a correction",
+   "Save as local guidance",
+   "Include last four excerpts in preview",
+   "Cancel request",
+   "Review AI question",
+   "Send to ",
+   "Cancel"
+  ],
+  "fields": [
+   "Ask or record a correction"
+  ]
+ },
+ "CrewReview": {
+  "title": "Mission review",
+  "route": null,
+  "controls": [
+   "Control",
+   "Reopen as a new review",
+   "Change objective, team or priority",
+   "Review and authorize local reads",
+   "Approve listed scope",
+   "Process approved steps now",
+   "Pause",
+   "New start",
+   "Reschedule for review",
+   "Cancel remaining work",
+   "Cancel mission",
+   "Team and evidence"
+  ],
+  "fields": [
+   "New start",
+   "Note",
+   "Add to the meeting"
+  ]
+ },
+ "CrewReports": {
+  "title": "Meetings and reports",
+  "route": null,
+  "controls": [
+   "Prepare team briefing",
+   "Scheduled briefings"
+  ],
+  "fields": []
+ },
+ "CrewMemory": {
+  "title": "Collective memory",
+  "route": null,
+  "controls": [
+   "Confirmed guidance",
+   "Save guidance",
+   "Remove"
+  ],
+  "fields": [
+   "Confirmed guidance"
+  ]
+ },
+ "CrewMetrics": {
+  "title": "Performance",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CrewControls": {
+  "title": "Authority and resources",
+  "route": null,
+  "controls": [
+   "Resource budget",
+   "Permit reviewed AI prompts",
+   "Require approval for every recurrence",
+   "Allow local steps during routine refresh",
+   "Suggest missions from deadlines and failed checks",
+   "Suspend divisions",
+   "Block tools for everyone",
+   "Activity"
+  ],
+  "fields": []
+ },
  "MoneyHistory": {
   "title": "Money history",
   "route": 40,
@@ -4000,6 +4206,7 @@
   "title": "Local specialists",
   "route": 3,
   "controls": [
+   "Mission Control",
    "Mission title (optional)",
    "Team",
    "Planner only",
@@ -4010,8 +4217,7 @@
    "Save named template",
    "Run and save local report",
    "Review an AI mission",
-   "Latest report",
-   "Report history"
+   "Latest report"
   ],
   "fields": [
    "Mission title (optional)",

@@ -111,6 +111,10 @@ extension VerificationItem {
             VerificationItem(id:id,title:title,kind:kind,source:source,revision:title,route:route,dependencies:id.hasPrefix("life.") ? ["type:Sources/LifeInterview.LifeSchema"] : [])
         }
         var list = Self.probes.keys.sorted().map { row("auto."+$0,Self.probes[$0] ?? $0,"Diagnostic","StabilityDesk.swift") }
+        for role in CrewRole.catalog {
+            list.append(row("crew."+role.id,role.name+" • local source readback","Agent","MissionEngine.swift",10))
+            for tool in role.tools { list.append(row("crew."+role.id+"."+tool.rawValue,role.name+" • "+tool.rawValue,"Agent capability","MissionPolicy.swift",10)) }
+        }
         for (i,pair) in Self.sections.enumerated() { list.append(row("setup.\(i)",pair.0,"Setup path","VerificationCenter.swift",pair.1)) }
         for field in LifeSchema.fields { list.append(row("life."+field.id,field.prompt,"Interview","LifeInterview.swift")) }
         for adapter in ConnectionAdapter.allCases {

@@ -43,6 +43,7 @@ struct AppearanceStudio:View {
     private var dirty:Bool { draft != store.current }
     var body:some View {
         List {
+            NavigationLink("Agent identities") { CrewDirectory() }
             if store.blocked {
                 Text(StudioIssue.unavailable.localizedDescription)
                 Button("Retry") { store.reload(); reset() }

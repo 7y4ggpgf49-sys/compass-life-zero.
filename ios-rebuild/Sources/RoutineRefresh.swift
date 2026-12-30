@@ -32,7 +32,7 @@ import UIKit
         #else
         let workouts = false
         #endif
-        guard RecoveryRotation.background || workouts || VitalMonitor.background || AlertHub.shared.background || routinesEnabled || FridayPulse.background || VitalAlerts.background || CompassNativeVaultSync.shared.backgroundEnabled else { return }
+        guard MissionEngine.shared.needsRefresh || RecoveryRotation.background || workouts || VitalMonitor.background || AlertHub.shared.background || routinesEnabled || FridayPulse.background || VitalAlerts.background || CompassNativeVaultSync.shared.backgroundEnabled else { return }
         let request = BGAppRefreshTaskRequest(identifier:identifier)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 900)
         do {
@@ -49,6 +49,8 @@ import UIKit
         guard Stability.Service.automation.enabled,!Task.isCancelled, UIApplication.shared.applicationState == .background,
               UIApplication.shared.isProtectedDataAvailable else { return }
         guard let container = try? CompassRebuiltApp.store.get() else { return }
+        MissionEngine.shared.tick(container,background:true)
+        if MissionEngine.shared.needsRefresh { schedule() }
         if RecoveryRotation.background { RecoveryRotation.check(container) }
         if VitalMonitor.background { await VitalMonitor.check(container,background:true) }
         #if !PERSONAL_BUILD

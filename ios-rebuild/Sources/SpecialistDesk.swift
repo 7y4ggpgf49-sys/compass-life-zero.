@@ -73,6 +73,7 @@ struct SpecialistDesk: View {
 
     var body: some View {
         CompassForm {
+            NavigationLink("Mission Control") { AgentDesk() }
             MissionSchedules(inputs:inputs)
             MissionRecoveryList(records: records.filter { $0.category == "Mission progress" })
             if !templates.isEmpty { templateList }
