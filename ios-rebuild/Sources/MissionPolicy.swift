@@ -1,0 +1,234 @@
+import Foundation
+
+/// Catalog entries are capability ceilings. Neither an agent instruction nor a
+/// server response is deserialized into a permission, a workflow or a command.
+enum CrewTool:String,CaseIterable,Codable {
+    case commitments, conflicts, milestones, missed, spending, budget, workouts, wellness, hydration, sleep
+    case records, research, drafts, reminders, alerts, focus, permissions, connections, diagnostics, workflows, memory, habits, income, bills
+}
+enum CrewLevel:String,Codable,CaseIterable {
+    case disabled, advisory, readOnly, approval, routine, managed
+    var automatic:Bool { self == .routine || self == .managed }
+}
+struct CrewRole:Identifiable,Codable,Equatable {
+    let id:String
+    var name:String
+    let division:String
+    let remit:String
+    let symbol:String
+    var tools:[CrewTool]
+    var color:Int
+    var style = "Concise. Cite evidence and identify unknowns."
+    var instruction = ""
+    var level = CrewLevel.approval
+    var suspended = false
+    var retired = false
+    var temporary = false
+    var voice = ""
+    var limit = 4
+    var revision = 1
+    var parent:String?
+    var custom:Bool { parent != nil }
+    static let divisions = ["Life management","Financial intelligence","Health and development","Technical intelligence","Lifestyle"]
+    static let catalog:[Self] = {
+        var rows:[Self] = []
+        func add(_ id:String,_ name:String,_ division:Int,_ remit:String,_ symbol:String,_ tools:[CrewTool]) {
+            rows.append(Self(id:id,name:name,division:divisions[division],remit:remit,symbol:symbol,tools:tools,color:(rows.count*137+38)%360))
+        }
+        add("executive","Executive",0,"Rank priorities, unfinished work and operational risks for Friday","scope",[.commitments,.conflicts,.milestones,.diagnostics])
+        add("secretary","Personal Secretary",0,"Prepare appointment, reminder and deadline briefings","calendar",[.commitments,.reminders,.alerts])
+        add("strategy","Life Strategist",0,"Evaluate long-term objectives and goal gaps","flag",[.milestones,.missed])
+        add("productivity","Productivity",0,"Find task collisions and review focus time","timer",[.conflicts,.focus,.commitments])
+        add("relationships","Relationship and Commitments",0,"Plan personal follow-ups and important dates","person.2",[.reminders,.commitments])
+        add("organizer","Personal Organizer",0,"Review indexed files, tasks and memory hygiene","tray.full",[.records,.memory,.commitments])
+        add("finance","Financial",1,"Compare recorded income and spending without estimating missing accounts","chart.bar",[.income,.spending,.budget])
+        add("budget","Budget and Savings",1,"Review spending limits, unpaid bills and savings opportunities","banknote",[.budget,.bills,.milestones])
+        add("investment","Investment Research",1,"Compare saved market evidence, risk and uncertainty. No trade instructions","chart.line.uptrend.xyaxis",[.research,.records])
+        add("career","Career",1,"Review compensation, application materials and job evidence","briefcase",[.research,.drafts,.income])
+        add("business","Business",1,"Review operating plans, recorded costs and evidence for revenue assumptions","building.2",[.drafts,.spending,.research])
+        add("opportunity","Opportunity Scout",1,"Compare saved opportunities against goals and cost constraints","binoculars",[.research,.milestones,.budget])
+        add("health","Health",2,"Organize recorded wellness indicators. Never diagnose","heart",[.wellness,.sleep])
+        add("fitness","Fitness",2,"Review training volume with recovery context","figure.run",[.workouts,.sleep,.milestones])
+        add("nutrition","Nutrition",2,"Compare logged hydration, protein and meals against stated goals","fork.knife",[.wellness,.hydration])
+        add("sleep","Sleep and Recovery",2,"Review logged sleep and routine conflicts","moon",[.sleep,.conflicts])
+        add("habits","Habit and Discipline",2,"Review consistency and actionable daily routines","repeat",[.habits,.focus])
+        add("learning","Learning",2,"Plan study milestones from goals and saved learning resources","book",[.milestones,.research,.focus])
+        add("research","Research",3,"Review saved sources and flag claims requiring independent verification","magnifyingglass",[.research,.records])
+        add("developer","Developer",3,"Review software evidence and draft fixes for Codex. Never deploy","chevron.left.forwardslash.chevron.right",[.diagnostics,.records,.drafts])
+        add("automation","Automation",3,"Inspect workflow schedules and authorization limits","gearshape.2",[.workflows,.permissions])
+        add("security","Security and Privacy",3,"Review authorization boundaries without revealing credentials","lock.shield",[.permissions,.alerts])
+        add("maintenance","System Maintenance",3,"Identify unresolved verification failures and recovery priorities","wrench.and.screwdriver",[.diagnostics,.connections])
+        add("connection","Connection Management",3,"Review recorded provider failures and identify services needing recovery","network",[.connections,.permissions])
+        add("data","Data and Memory",3,"Review memory freshness and indexing coverage","externaldrive",[.memory,.records])
+        add("travel","Travel",4,"Compare travel evidence, trip costs and timing","airplane",[.conflicts,.research,.budget])
+        add("shopping","Shopping and Price Comparison",4,"Compare recorded prices against spending limits. Never purchase","cart",[.research,.budget])
+        add("creative","Creative Studio",4,"Review writing, presentation and document projects","paintbrush",[.drafts,.records])
+        add("communication","Communication",4,"Draft correspondence and review follow-ups. Never send","envelope",[.drafts,.reminders])
+        add("projects","Personal Projects",4,"Review milestones, dependencies and approaching deadlines","list.bullet.rectangle",[.milestones,.conflicts,.commitments])
+        return rows
+    }()
+}
+struct CrewNote:Identifiable,Codable,Equatable {
+    var id = UUID(), date = Date()
+    let author:String
+    let text:String
+    var source = "User"
+}
+struct CrewFinding:Identifiable,Codable,Equatable {
+    var id = UUID(), date = Date()
+    let agent:String, revision:Int, tool:CrewTool, text:String, elapsed:Double
+}
+struct CrewJob:Identifiable,Codable,Equatable {
+    enum State:String,Codable { case approval,queued,running,paused,blocked,failed,completed,cancelled }
+    var id = UUID()
+    var objective:String, team:[String], tools:[CrewTool]
+    var reason = "User request", priority = 1, due = Date(), deadline:Date?, dependency:UUID?
+    var interval = 0, recurringRoot:UUID?
+    var state = State.approval
+    var versions = [String:Int]()
+    var findings = [CrewFinding](), notes = [CrewNote]()
+    var log = [CrewNote]()
+    var attempts = 0
+    var ended:Date?
+    var terminal:Bool { state == .completed || state == .cancelled }
+    var requiresApproval:Bool { state == .approval || versions.isEmpty }
+    var report:String {
+        ([objective,reason,"State • "+state.rawValue,"Local readbacks only. Shared sources count once."] +
+         findings.map { $0.agent+" / "+$0.tool.rawValue+" • "+$0.date.formatted()+"\n"+$0.text } +
+         notes.map { $0.author+" • "+$0.source+"\n"+$0.text }).joined(separator:"\n\n")
+    }
+    mutating func mark(_ next:State,_ why:String,at date:Date) {
+        state = next
+        log.append(CrewNote(date:date,author:"Friday",text:why,source:next.rawValue))
+        if terminal { ended = date }
+    }
+}
+enum CrewFault:String,Error,LocalizedError {
+    case invalid = "Check the objective, team, selected tools, dependencies and dates."
+    case duplicate = "An active mission already covers this objective and team."
+    case forbidden = "The approved scope changed or execution is paused. Review permissions."
+    case unavailable = "The source is not available yet. Review access and retry."
+    case mismatch = "The stored checkpoint could not be verified. Reload before continuing."
+    case changed = "The source changed during verification. Retry the remaining work."
+    var errorDescription:String? { rawValue }
+}
+struct CrewBook:Codable,Equatable {
+    var schema = 1, marker = UUID()
+    var roles = CrewRole.catalog, revisions = [CrewRole](), jobs = [CrewJob]()
+    var notes = [String:[CrewNote]]()
+    var stop = false, background = false, suggest = false, ai = false, manual = true
+    var blocked = Set<CrewTool>(), divisions = Set<String>()
+    var runsPerWake = 3, requestsPerDay = 4, requests = [Date]()
+    var audit = [CrewNote]()
+    func role(_ id:String) -> CrewRole? { roles.first{$0.id == id} }
+    func enabled(_ r:CrewRole) -> Bool {
+        !stop && !r.suspended && !r.retired && r.level != .disabled && !divisions.contains(r.division)
+    }
+    func allowed(_ r:CrewRole,_ tool:CrewTool) -> Bool {
+        guard let base = CrewRole.catalog.first(where:{$0.id == (r.parent ?? r.id)}) else { return false }
+        return enabled(r) && r.level != .advisory && r.tools.contains(tool) && base.tools.contains(tool) && !blocked.contains(tool)
+    }
+    func validate(_ j:CrewJob) throws {
+        guard !j.objective.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,j.objective.count <= 500,
+              (1...8).contains(j.team.count),Set(j.team).count == j.team.count,j.tools.count == j.team.count,
+              (0...3).contains(j.priority),[0,1,7,30].contains(j.interval),j.deadline.map({$0 >= j.due}) ?? true,
+              j.team.allSatisfy({role($0) != nil}),j.findings.count <= j.team.count else { throw CrewFault.invalid }
+        var seen:Set<UUID> = [j.id], next = j.dependency
+        while let id = next {
+            guard seen.insert(id).inserted,let other = jobs.first(where:{$0.id == id}) else { throw CrewFault.invalid }
+            next = other.dependency
+        }
+        for (n,f) in j.findings.enumerated() where j.team[n] != f.agent || j.tools[n] != f.tool { throw CrewFault.invalid }
+    }
+    mutating func enqueue(_ j:CrewJob,now:Date) throws {
+        try validate(j)
+        guard !stop, j.state == .approval,j.versions.isEmpty,j.findings.isEmpty else { throw CrewFault.forbidden }
+        guard !jobs.contains(where:{ $0.id == j.id || (!$0.terminal && Set($0.team)==Set(j.team) && $0.objective.caseInsensitiveCompare(j.objective) == .orderedSame) }) else { throw CrewFault.duplicate }
+        var proposal = j
+        proposal.mark(.approval,"Proposed • "+proposal.reason,at:now)
+        jobs.insert(proposal,at:0)
+    }
+    mutating func approve(_ index:Int,now:Date,automatic:Bool = false) throws {
+        var j = jobs[index]
+        try validate(j)
+        guard !j.terminal,j.state != .running else { throw CrewFault.invalid }
+        for (n,id) in j.team.enumerated() {
+            guard let r = role(id),allowed(r,j.tools[n]), !automatic || (!manual && r.level.automatic && !r.temporary) else { throw CrewFault.forbidden }
+            j.versions[id] = r.revision
+        }
+        j.attempts = 0
+        j.mark(.queued,automatic ? "Preauthorized local routine" : "User approved listed local reads",at:now)
+        jobs[index] = j
+    }
+    func ready(_ j:CrewJob,now:Date) -> Bool {
+        guard j.state == .queued,j.due <= now,!stop else { return false }
+        return j.dependency.map { id in jobs.contains{$0.id == id && $0.state == .completed} } ?? true
+    }
+    func next(now:Date) -> UUID? {
+        jobs.filter{ready($0,now:now)}.sorted { a,b in
+            if a.priority != b.priority { return a.priority > b.priority }
+            return a.due < b.due
+        }.first?.id
+    }
+    func authorize(_ j:CrewJob,now:Date) throws -> (CrewRole,CrewTool) {
+        try validate(j)
+        let n = j.findings.count
+        guard ready(j,now:now),n < j.team.count,j.deadline.map({now <= $0}) ?? true,
+              let r = role(j.team[n]),r.revision == j.versions[r.id],allowed(r,j.tools[n]) else { throw CrewFault.forbidden }
+        return (r,j.tools[n])
+    }
+    mutating func recover(now:Date) throws {
+        guard schema == 1,Set(roles.map(\.id)).count == roles.count,Set(jobs.map(\.id)).count == jobs.count,
+              CrewRole.catalog.allSatisfy({role($0.id) != nil}) else { throw CrewFault.mismatch }
+        for i in jobs.indices {
+            try validate(jobs[i])
+            if jobs[i].state == .running { jobs[i].mark(.paused,"Interrupted before readback. Review and resume.",at:now) }
+        }
+    }
+    mutating func revise(_ role:CrewRole) throws {
+        guard let i = roles.firstIndex(where:{$0.id == role.id}),roles[i].parent == role.parent,
+              !role.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,(1...8).contains(role.limit),
+              !role.tools.isEmpty,let base = CrewRole.catalog.first(where:{$0.id == (role.parent ?? role.id)}),
+              Set(role.tools).isSubset(of:base.tools) else { throw CrewFault.invalid }
+        revisions.append(roles[i])
+        var value = role
+        value.revision = roles[i].revision+1
+        roles[i] = value
+        for n in jobs.indices where !jobs[n].terminal && jobs[n].team.contains(role.id) {
+            jobs[n].versions = [:]
+            jobs[n].mark(.approval,"Agent configuration changed",at:Date())
+        }
+    }
+    mutating func completeStep(_ index:Int,first:String,second:String,elapsed:Double,now:Date) throws {
+        var j = jobs[index]
+        guard j.state == .running else { throw CrewFault.forbidden }
+        j.state = .queued
+        let (role,tool) = try authorize(j,now:now)
+        guard !first.isEmpty,first == second else { throw CrewFault.changed }
+        j.findings.append(.init(date:now,agent:role.id,revision:role.revision,tool:tool,text:first,elapsed:elapsed))
+        j.attempts = 0
+        let done = j.findings.count == j.team.count
+        j.mark(done ? .completed : .queued,"Verified local read • "+tool.rawValue,at:now)
+        jobs[index] = j
+        if done && j.interval > 0 {
+            var next = CrewJob(objective:j.objective,team:j.team,tools:j.tools)
+            next.priority = j.priority; next.interval = j.interval
+            next.recurringRoot = j.recurringRoot ?? j.id
+            next.reason = "Recurring local briefing"
+            if let date = Calendar.current.date(byAdding:.day,value:j.interval,to:max(now,j.due)) {
+                next.due = date
+                try enqueue(next,now:now)
+                try? approve(0,now:now,automatic:true)
+            }
+        }
+    }
+    static func team(for text:String) -> [String] {
+        let words = text.lowercased().split(whereSeparator:{!$0.isLetter}).map(String.init)
+        var ids = [String]()
+        for role in CrewRole.catalog {
+            let terms = (role.name+" "+role.remit+" "+role.id).lowercased().split(whereSeparator:{!$0.isLetter})
+            if terms.contains(where:{$0.count > 3 && words.contains(String($0))}) { ids.append(role.id) }
+        }
+        return ids.isEmpty ? ["executive"] : Array(ids.prefix(5))
+    }
+}

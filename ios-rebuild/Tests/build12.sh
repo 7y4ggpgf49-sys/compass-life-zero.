@@ -34,3 +34,4 @@ check_suite Sources/ReminderLinkPolicy.swift Tests/ReminderLinkPolicyTest.swift
 check_suite Sources/AccessProbe.swift Sources/ConnectionAdapter.swift Tests/ConnectionAdapterTest.swift
 check_suite Sources/WristDelivery.swift Tests/WristDeliveryTest.swift
 check_suite Sources/VerificationLedger.swift Sources/VerificationReport.swift Tests/VerificationReportTest.swift
+check_suite Sources/MissionPolicy.swift Tests/MissionPolicyTest.swift
