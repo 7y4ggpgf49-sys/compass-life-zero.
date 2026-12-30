@@ -5,16 +5,16 @@ enum LifeMode:String,Codable,CaseIterable {
     case update = "Update existing information", daily = "Daily check-in", weekly = "Weekly review"
     case monthly = "Monthly life review", missing = "Fill missing information", voice = "Voice-only interview"
 }
-enum LifeKind {
+enum LifeAnswerFormat {
     case words, amount, date, time, range, integer(ClosedRange<Int>), choices([String],Bool)
     static var binary:Self { .choices(["Yes","No"],false) }
 }
 struct LifeField:Identifiable {
     let id,area,prompt:String
-    let kind:LifeKind
+    let kind:LifeAnswerFormat
     let required:Bool
     let key:String?
-    init(_ id:String,_ area:String,_ prompt:String,_ kind:LifeKind = .words,_ required:Bool = false,_ key:String? = nil) {
+    init(_ id:String,_ area:String,_ prompt:String,_ kind:LifeAnswerFormat = .words,_ required:Bool = false,_ key:String? = nil) {
         self.id = id; self.area = area; self.prompt = prompt; self.kind = kind; self.required = required; self.key = key
     }
     var hint:String {

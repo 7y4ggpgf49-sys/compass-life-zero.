@@ -20,6 +20,7 @@ workflows:
           cd ios-rebuild
           xcrun --sdk iphoneos metal --version || xcodebuild -downloadComponent MetalToolchain
           bash Tests/alerts.sh
+          xcrun swiftc -typecheck Sources/LifeInterview.swift Sources/LifeProjectPlan.swift Sources/LifeWorkflows.swift
           checks=$(mktemp -d)
           xcrun swiftc Sources/LocalIntent.swift Sources/SpokenAction.swift Sources/VoiceJournal.swift Sources/TaskDependencies.swift Sources/RoutinePolicy.swift Sources/LedgerCSV.swift Sources/BudgetMonth.swift Tests/main.swift -o "$checks/commands"
           "$checks/commands"

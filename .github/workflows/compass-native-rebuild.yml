@@ -36,6 +36,7 @@ jobs:
           cd ios-rebuild
           python3 Tests/web_parity.py --check
           bash Tests/alerts.sh
+          swiftc -typecheck Sources/LifeInterview.swift Sources/LifeProjectPlan.swift Sources/LifeWorkflows.swift
           for suite in LifeInterview AccessProbe; do
             swiftc -parse-as-library "Sources/$suite.swift" "Tests/${suite}Test.swift" -o "$RUNNER_TEMP/$suite"
             "$RUNNER_TEMP/$suite"
