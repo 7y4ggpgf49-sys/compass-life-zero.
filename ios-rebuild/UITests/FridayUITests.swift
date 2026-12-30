@@ -3,6 +3,25 @@ import UIKit
 
 final class FridayUITests:XCTestCase {
     #if targetEnvironment(simulator)
+    @MainActor func testAppearanceStudioEntry() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO"]
+        app.launch()
+        let settings = app.tabBars.buttons["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout:30))
+        settings.tap()
+        let link = app.buttons["Appearance Studio and Live Editor"].firstMatch
+        for _ in 0..<5 {
+            if link.waitForExistence(timeout:2) && link.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(link.isHittable)
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Appearance Studio"].waitForExistence(timeout:15))
+        XCTAssertFalse(app.buttons["Apply"].firstMatch.isEnabled)
+    }
+
     @MainActor func testLifeSetupResume() {
         continueAfterFailure = false
         let app = XCUIApplication()

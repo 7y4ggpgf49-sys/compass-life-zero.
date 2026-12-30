@@ -40,6 +40,7 @@ struct FridayCodeDesk:View {
     var body:some View {
         CompassList("FridayCodeDesk",["Live commands", "Native source"]) {
             Section("Live commands") {
+                NavigationLink("Live Editor and Appearance Studio") { AppearanceStudio() }
                 NavigationLink("Life Setup and layout preview") { LifeSetup() }
                 NavigationLink("Edit Friday phrases") { SourceEditor(source:nil) }
                 Text("Map your own words to commands. Friday still checks permissions and asks for confirmation.").font(.footnote)

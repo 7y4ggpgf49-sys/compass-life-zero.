@@ -24,7 +24,7 @@ struct FridayLivingLayer:View {
     @State private var initiativeID = UUID()
     @State private var proactive:Task<Void,Never>?
     @State private var nextReview = Date()
-    private static var conserve:Bool {
+    static var conserve:Bool {
         let info = ProcessInfo.processInfo
         return info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical
     }

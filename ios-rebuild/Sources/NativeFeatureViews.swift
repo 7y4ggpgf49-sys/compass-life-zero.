@@ -95,6 +95,7 @@ struct AssistantScreen: View {
     @State private var previewError: String?
     @State private var preferencesOpen = false
     @State private var immersive = false
+    @ObservedObject private var assistantLayouts = StudioStore.shared
     @AppStorage("compass.friday.pause") private var silence = 1.5
     @AppStorage("compass.friday.review") private var reviewDictation = false
     @AppStorage("compass.friday.allowOnlineSpeech") private var allowOnlineSpeech = false
@@ -459,14 +460,15 @@ struct AssistantScreen: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
-                        if lines.isEmpty { welcome.fridayLens().padding(.top, 38) }
+                        if lines.isEmpty && assistantLayouts.current.face != .minimal { welcome.fridayLens().padding(.top, 38) }
                         ForEach(lines) { line in
-                            HStack {
+                            if assistantLayouts.current.face == .minimal { Text(verbatim:(line.role == "assistant" ? "Friday · " : "You · ")+line.text).textSelection(.enabled).id(line.id) } else { HStack {
                                 if line.role == "assistant" { bubble(line.text, assistant: true); Spacer(minLength: 28) }
                                 else { Spacer(minLength: 28); bubble(line.text, assistant: false) }
                             }
                             .id(line.id)
                             .transition(.opacity.combined(with:.move(edge:.bottom)))
+                            }
                         }
                         if working && !voice.listening && !voice.speaking { ProgressView("Compass is thinking…").tint(Atlas.accent).padding() }
                     }

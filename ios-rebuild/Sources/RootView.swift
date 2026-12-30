@@ -166,6 +166,8 @@ struct RootView: View {
 
 private struct NativeCompassTabView: View {
     @ObservedObject private var alerts = AlertHub.shared
+    @ObservedObject private var layouts = StudioStore.shared
+    @AppStorage("recovery.pause.effects") private var safeAppearance = false
     @EnvironmentObject private var linkedAPI:CompassBackend
     @EnvironmentObject private var wrist:CompassWatchBridge
     let onLock: () -> Void
@@ -185,17 +187,22 @@ private struct NativeCompassTabView: View {
         AssistantScreen { conversation in
             AnyView(
                 TabView(selection:$tab) {
-                    HomeScreen(tab:$tab).tabItem { Label("Home", systemImage: "square.grid.2x2") }.tag(0)
-                    PlannerScreen().tabItem { Label("Planner", systemImage: "calendar") }.tag(1)
-                    FridayHome(conversation:conversation).tabItem { Label("Assistant", systemImage: "sparkles") }.tag(2)
-                    MoreScreen().tabItem { Label("More", systemImage: "square.grid.3x3") }.tag(3)
-                    SettingsScreen(onLock: onLock).tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
+                    ForEach(safeAppearance ? [0,1,2,3,4] : layouts.current.tabs,id:\.self) { index in
+                        switch index {
+                        case 0: HomeScreen(tab:$tab).studioScope("Home").tabItem { Label("Home", systemImage: "square.grid.2x2") }.tag(0)
+                        case 1: PlannerScreen().studioScope("Planner").tabItem { Label("Planner", systemImage: "calendar") }.tag(1)
+                        case 2: FridayHome(conversation:conversation).studioScope("Assistant").tabItem { Label("Assistant", systemImage: "sparkles") }.tag(2)
+                        case 3: MoreScreen().studioScope("More").tabItem { Label("More", systemImage: "square.grid.3x3") }.tag(3)
+                        case 4: SettingsScreen(onLock: onLock).studioScope("Settings").tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
+                        default:EmptyView()
+                        }
+                    }
                 }
                 .modifier(FridayAccess(tab:$tab))
             )
         }
         .environmentObject(companion)
-        .tint(Atlas.accent)
+        .studioScope("Global")
         .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in
             guard let saved = notice.object as? ModelContext, saved.container === db.container else { return }
             Stability.shared.mark(.save)
@@ -266,100 +273,128 @@ struct HomeScreen: View {
     @Query(sort: \CompassGoal.createdAt, order: .reverse) private var goals: [CompassGoal]
     private var openTasks: [CompassTask] { tasks.filter { !$0.isComplete } }
 
+    @ObservedObject private var liveLayout = StudioStore.shared
+    @Environment(\.studio) private var style
+    @AppStorage("recovery.pause.effects") private var defaultLayout = false
+    private var board:StudioBoard {
+        defaultLayout ? StudioBoard(title:"Home",cards:StudioBoard.original) : liveLayout.current.board
+    }
+    @ViewBuilder private func dashboard(_ card:StudioCard) -> some View {
+        switch card {
+        case .day:
+            Button { tab = 1 } label: {
+                DayCompass(done:today.filter(\.isComplete).count,total:today.count)
+            }.buttonStyle(.plain).fridayLens(.control)
+        case .friday:
+            Button { tab = 2 } label: {
+                HStack {
+                    FridayWave(live:true).frame(width:52,height:28).background(Color.black,in:Capsule()).accessibilityHidden(true)
+                    Text("Talk to Friday").font(.headline)
+                    Spacer()
+                    if !typeSize.isAccessibilitySize { Image(systemName:"arrow.up.right").accessibilityHidden(true) }
+                }.padding(16).foregroundStyle(.primary)
+                    .compassCard(20,refract:true).fridayLens()
+                    .multilineTextAlignment(.leading)
+            }.fridayLens(.control)
+        case .summaries:
+            if money || wellness { DailyDashboard(money:money,health:wellness,healthFirst:wellnessFirst) }
+        case .links:
+            if shortcuts {
+                NavigationLink { NativeDailyBriefingScreen() } label: {
+                    Label("Daily briefing",systemImage:"sun.horizon").frame(maxWidth:.infinity,alignment:.leading).padding().compassCard()
+                }
+                NavigationLink { CompassShowcase() } label: {
+                    Label("Day in focus",systemImage:"circle.hexagongrid").font(.headline)
+                }
+                NavigationLink { NativeAlerts() } label: { Label("Focus and alerts",systemImage:"bell.badge") }
+                quickLinks
+            }
+        case .totals:
+            if totals {
+                NavigationLink { WorkloadDesk() } label: {
+                    Label("Workload by date",systemImage:"chart.bar.xaxis").font(.headline)
+                        .frame(maxWidth:.infinity,alignment:.leading).padding(14)
+                        .compassCard(16).fridayLens()
+                }.tint(Atlas.accent)
+                NavigationLink { TrendsDashboard() } label: {
+                    Label("Explore daily trends", systemImage:"chart.xyaxis.line").font(.headline)
+                        .frame(maxWidth:.infinity, alignment:.leading).padding(14)
+                        .compassCard(16).fridayLens()
+                }.tint(Atlas.accent)
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:12)) : AnyLayout(HStackLayout(spacing:12))
+                layout {
+                    NavigationLink { TasksScreen() } label: { MetricCard(title:"TO DO",value:String(openTasks.count),symbol:"checkmark.circle") }
+                    NavigationLink { GoalsScreen() } label: { MetricCard(title:"GOALS",value:String(goals.filter { !$0.isComplete }.count),symbol:"scope") }
+                }.buttonStyle(.plain)
+            }
+        case .focus:
+            if focus {
+                DailySuggestion()
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeading(title: "Today's focus", subtitle: "Your next steps")
+                if openTasks.isEmpty {
+                    EmptyPanel(symbol: "sun.max", title: "Clear runway", detail: "Add a task in Planner or Tasks to give today some direction.")
+                } else {
+                    ForEach(Array(openTasks.prefix(4))) { task in
+                        HStack(spacing: 12) {
+                            Image(systemName: "circle").foregroundStyle(Atlas.accent)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(task.title)
+                                Text(task.dueDate.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption).foregroundStyle(Atlas.muted)
+                            }
+                            Spacer()
+                        }
+                        .padding(14).compassCard(14).fridayLens(.deadline)
+                    }
+                }
+            }
+            }
+        case .goals:
+            if direction {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeading(title: "Your direction", subtitle: "Keep the bigger picture visible")
+                if let goal = goals.first(where: { !$0.isComplete }) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(goal.title).font(.headline)
+                        if !goal.detail.isEmpty {
+                            Text(goal.detail).font(.subheadline).foregroundStyle(Atlas.muted)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16).compassCard(16).fridayLens()
+                } else {
+                    EmptyPanel(symbol: "scope", title: "Set a direction", detail: "Add a goal to keep your priorities visible.")
+                }
+            }
+            }
+        case .trends: TaskWeekChart(tasks:openTasks)
+        case .shortcuts:
+            if board.links.isEmpty { NavigationLink("Choose dock destinations") { AppearanceStudio() } }
+            else { StudioDock(routes:board.links) }
+        }
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: style.compact ? 10 : style.spacing + 6) {
                     VStack(alignment: .leading, spacing: 7) {
                         Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
                             .font(.caption.weight(.medium)).tracking(2).foregroundStyle(Atlas.accent)
                         Text(greeting).font(.largeTitle.weight(.semibold)).fontDesign(.rounded)
                             .accessibilityAddTraits(.isHeader)
+                        NavigationLink("Appearance Studio") { AppearanceStudio() }
                         NavigationLink("Friday Life Setup") { LifeSetup() }
                         NavigationLink { ProfileInterview() } label: {
                             Text(name == nil ? "Personalize your day" : "Edit profile")
                                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         }
                     }.fridayLens()
-                    Button { tab = 1 } label: {
-                        DayCompass(done:today.filter(\.isComplete).count,total:today.count)
-                    }.buttonStyle(.plain).fridayLens(.control)
-                    Button { tab = 2 } label: {
-                        HStack {
-                            FridayWave(live:true).frame(width:52,height:28).background(Color.black,in:Capsule()).accessibilityHidden(true)
-                            Text("Talk to Friday").font(.headline)
-                            Spacer()
-                            if !typeSize.isAccessibilitySize { Image(systemName:"arrow.up.right").accessibilityHidden(true) }
-                        }.padding(16).foregroundStyle(.primary)
-                            .compassCard(20,refract:true).fridayLens()
-                            .multilineTextAlignment(.leading)
-                    }.fridayLens(.control)
-                    if money || wellness { DailyDashboard(money:money,health:wellness,healthFirst:wellnessFirst) }
-                    if shortcuts {
-                        NavigationLink { NativeDailyBriefingScreen() } label: {
-                            Label("Daily briefing",systemImage:"sun.horizon").frame(maxWidth:.infinity,alignment:.leading).padding().compassCard()
-                        }
-                        NavigationLink { CompassShowcase() } label: {
-                            Label("Day in focus",systemImage:"circle.hexagongrid").font(.headline)
-                        }
-                        NavigationLink { NativeAlerts() } label: { Label("Focus and alerts",systemImage:"bell.badge") }
-                        quickLinks
-                    }
-                    if totals {
-                        NavigationLink { WorkloadDesk() } label: {
-                            Label("Workload by date",systemImage:"chart.bar.xaxis").font(.headline)
-                                .frame(maxWidth:.infinity,alignment:.leading).padding(14)
-                                .compassCard(16).fridayLens()
-                        }.tint(Atlas.accent)
-                        NavigationLink { TrendsDashboard() } label: {
-                            Label("Explore daily trends", systemImage:"chart.xyaxis.line").font(.headline)
-                                .frame(maxWidth:.infinity, alignment:.leading).padding(14)
-                                .compassCard(16).fridayLens()
-                        }.tint(Atlas.accent)
-                        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:12)) : AnyLayout(HStackLayout(spacing:12))
-                        layout {
-                            NavigationLink { TasksScreen() } label: { MetricCard(title:"TO DO",value:String(openTasks.count),symbol:"checkmark.circle") }
-                            NavigationLink { GoalsScreen() } label: { MetricCard(title:"GOALS",value:String(goals.filter { !$0.isComplete }.count),symbol:"scope") }
-                        }.buttonStyle(.plain)
-                    }
-                    if focus {
-                        DailySuggestion()
-                    VStack(alignment: .leading, spacing: 12) {
-                        SectionHeading(title: "Today's focus", subtitle: "Your next steps")
-                        if openTasks.isEmpty {
-                            EmptyPanel(symbol: "sun.max", title: "Clear runway", detail: "Add a task in Planner or Tasks to give today some direction.")
-                        } else {
-                            ForEach(Array(openTasks.prefix(4))) { task in
-                                HStack(spacing: 12) {
-                                    Image(systemName: "circle").foregroundStyle(Atlas.accent)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(task.title)
-                                        Text(task.dueDate.formatted(date: .abbreviated, time: .shortened))
-                                            .font(.caption).foregroundStyle(Atlas.muted)
-                                    }
-                                    Spacer()
-                                }
-                                .padding(14).compassCard(14).fridayLens(.deadline)
-                            }
-                        }
-                    }
-                    }
-                    if direction {
-                    VStack(alignment: .leading, spacing: 12) {
-                        SectionHeading(title: "Your direction", subtitle: "Keep the bigger picture visible")
-                        if let goal = goals.first(where: { !$0.isComplete }) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(goal.title).font(.headline)
-                                if !goal.detail.isEmpty {
-                                    Text(goal.detail).font(.subheadline).foregroundStyle(Atlas.muted)
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(16).compassCard(16).fridayLens()
-                        } else {
-                            EmptyPanel(symbol: "scope", title: "Set a direction", detail: "Add a goal to keep your priorities visible.")
-                        }
-                    }
+                    ForEach(board.cards,id:\.self) { card in
+                        dashboard(card)
+                            .padding(.vertical,board.expanded.contains(card) ? 14 : 0)
+                            .frame(maxWidth:.infinity,alignment:.leading)
                     }
                     Menu {
                         Toggle("Financial summary",isOn:$money)
@@ -861,6 +896,7 @@ struct SettingsScreen: View {
                         .accessibilityIdentifier("friday.preferences")
                 }
                 GlassPreferences()
+                NavigationLink("Appearance Studio and Live Editor") { AppearanceStudio() }
                 Section("Privacy") {
                     NavigationLink("Remembered access and drafts") { RememberedAccess() }
                     RememberDevicePanel()

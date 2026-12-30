@@ -95,7 +95,7 @@ struct WorkspaceEntry: Identifiable {
         return result
     }
     @MainActor var screen: some View {
-        destination.background { CompassSky() }.pageIdentity(title)
+        destination.background { CompassSky() }.pageIdentity(title).modifier(StudioRoute(id:id)).studioScope(String(id))
     }
     @MainActor @ViewBuilder private var destination: some View {
         switch id {

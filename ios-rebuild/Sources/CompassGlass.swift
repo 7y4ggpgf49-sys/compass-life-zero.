@@ -3,44 +3,39 @@ import SwiftUI
 /// The backdrop stays behind scrolling content so the native bars sample
 /// the actual workspace. No global appearance proxies or custom hit targets.
 struct CompassSky: View {
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    var body: some View {
-        ZStack {
-            Color(uiColor: .systemGroupedBackground)
-            if !opaque {
-                LinearGradient(colors:[.cyan.opacity(0.15), .clear, .indigo.opacity(0.12)],
-                               startPoint:.topLeading, endPoint:.bottomTrailing)
-            }
-        }.ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
-    }
+    @Environment(\.studio) private var style
+    var body:some View { StudioBackdrop(theme:style).ignoresSafeArea() }
 }
 
 struct CompassPane: View {
-    var radius: CGFloat = 0
+    var radius:CGFloat = 0
     var refract = false
-    @AppStorage("compass.glass.transparency") private var clarity = 0.65
+    @Environment(\.studio) private var style
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.colorSchemeContrast) private var contrast
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius:radius, style:.continuous)
+    @AppStorage("compass.glass.transparency") private var clarity = 0.65
+    var body:some View {
+        let r = radius > 0 ? min(42,max(4,radius+style.radius-20)) : 0
+        let shape = RoundedRectangle(cornerRadius:r,style:.continuous)
         let surface = Color(uiColor:.secondarySystemGroupedBackground)
+        let alpha = 1-min(1,max(0,style.clarity ?? clarity))
         ZStack {
-            if opaque || contrast == .increased {
+            if opaque || contrast == .increased || style.contrast {
                 shape.fill(surface)
             } else {
-                if #available(iOS 26.0, *), refract {
-                    shape.fill(.clear).glassEffect(.clear, in:shape)
+                if #available(iOS 26.0,*),refract,style.refraction {
+                    shape.fill(.clear).glassEffect(.clear,in:shape)
                 } else {
-                    shape.fill(.ultraThinMaterial)
+                    shape.fill(style.material == 0 ? Material.ultraThin : style.material == 1 ? Material.thin : Material.regular)
                 }
-                shape.fill(surface.opacity(1 - min(1,max(0,clarity))))
+                shape.fill(surface.opacity(alpha))
+                if style.glassTint > 0 { shape.fill(Color(studio:style.secondary).opacity(style.glassTint*0.38)) }
             }
-            if radius > 0 {
-                shape.strokeBorder(LinearGradient(colors:[.white.opacity(0.46),.primary.opacity(0.08),.white.opacity(0.2)],
-                                                 startPoint:.topLeading,endPoint:.bottomTrailing))
+            if radius > 0 && style.border {
+                shape.strokeBorder(LinearGradient(colors:[.white.opacity(0.46),.primary.opacity(0.08),.white.opacity(0.2)],startPoint:.topLeading,endPoint:.bottomTrailing))
             }
-        }.allowsHitTesting(false).accessibilityHidden(true)
+        }.shadow(color:.black.opacity(radius > 0 ? style.shadow*0.55 : 0),radius:style.depth,y:style.depth/2)
+            .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 

@@ -36,6 +36,8 @@ struct FridayVisibilitySwitch:UIViewRepresentable {
 }
 
 struct FridayHome:View {
+    @ObservedObject private var studio = StudioStore.shared
+    @AppStorage("recovery.pause.effects") private var paused = false
     let conversation:AnyView
     @State private var setup = false
     @EnvironmentObject private var owner:LivingFriday
@@ -59,6 +61,7 @@ struct FridayHome:View {
                 }.frame(width:48,height:48)
             }
             .padding(.horizontal).foregroundStyle(Atlas.accent)
+            if !paused { StudioAssistant(layout:studio.current) }
             conversation
         }
     }
@@ -87,6 +90,7 @@ struct FridayQuickPanel:View {
                     ForEach(FridayRegistry.quickCommands(for:owner.context),id:\.self) { command in
                         Button(command) { submit(command) }
                     }
+                    NavigationLink("Appearance Studio") { AppearanceStudio() }
                     NavigationLink("Friday Life Setup") { LifeSetup() }
                     Button("List Friday commands") { submit("List Friday commands") }
                     Button("Open code editor") { submit("Open code editor") }

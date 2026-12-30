@@ -88,7 +88,8 @@ struct StabilityDesk:View {
             }
             Section("System checks") {
                 Button("Quick • command routing and dialogue") { runChecks(["Friday"]) }.disabled(checking || job != nil)
-                Button("Full • local automated checks") { runChecks(["Friday","Catalog","Storage","Access"]) }.disabled(checking || job != nil)
+                Button("Appearance and layout recovery") { runChecks(["Studio"]) }.disabled(checking || job != nil)
+                Button("Full • local automated checks") { runChecks(["Friday","Catalog","Storage","Access","Studio"]) }.disabled(checking || job != nil)
                 if !failed.isEmpty { Button("Retest failed checks") { runChecks(failed) }.disabled(checking || job != nil) }
                 if checking { ProgressView("Running local checks") }
                 if !report.isEmpty { Text(report).font(.caption) }
@@ -174,6 +175,7 @@ struct StabilityDesk:View {
                 lines.append("Life Setup • isolated selection, extraction and resume")
                 record("Friday",LifeInterview.diagnostic() && routes && first.value+rest.value == sample && name?.title == ProfileInterview.name)
             }
+            if subset.contains("Studio") { record("Studio",StudioHistory.diagnostic()) }
             if subset.contains("Catalog") {
                 let missing = WorkspaceEntry.all.filter { WorkspaceKnowledge.guide($0.title)?.route != $0.id || WorkspacePaths.steps[$0.id] == nil || UIImage(systemName:$0.icon) == nil }
                 record("Catalog",missing.isEmpty)

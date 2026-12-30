@@ -92,6 +92,63 @@
   ],
   "fields": []
  },
+ "AppearanceStudio": {
+  "title": "Appearance Studio",
+  "route": null,
+  "controls": [
+   "Retry",
+   "Use global style",
+   "Review and apply",
+   "Looks",
+   "Appearance",
+   "Monochrome during Friday Focus",
+   "Midnight in Low Power Mode",
+   "Live Editor",
+   "Apply",
+   "Apply layout and appearance",
+   "Editing",
+   "Live preview"
+  ],
+  "fields": [
+   "Editing",
+   "Preset name",
+   "Assistant",
+   "Friday layout request"
+  ]
+ },
+ "SliderRow": {
+  "title": "Slider Row",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "ThemeControls": {
+  "title": "Theme Controls",
+  "route": null,
+  "controls": [
+   "Mode",
+   "Accent",
+   "Secondary",
+   "Background",
+   "Flowing gradient",
+   "Ambient particles",
+   "Override transparency",
+   "Material",
+   "Native refraction on supported cards",
+   "Edge highlight",
+   "High contrast surfaces",
+   "Compact rows"
+  ],
+  "fields": [
+   "Mode",
+   "Accent",
+   "Secondary",
+   "Background",
+   "Material",
+   "Minimum type size",
+   "Icons"
+  ]
+ },
  "AppleRemindersSection": {
   "title": "Apple Reminders Section",
   "route": null,
@@ -256,6 +313,68 @@
    "Paid on",
    "Due"
   ]
+ },
+ "StudioMove": {
+  "title": "Studio Move",
+  "route": null,
+  "controls": [
+   "Move up",
+   "Move down"
+  ],
+  "fields": []
+ },
+ "RouteSelection": {
+  "title": "Route Selection",
+  "route": null,
+  "controls": [
+   "Remove",
+   "Add workspace"
+  ],
+  "fields": []
+ },
+ "BoardEditor": {
+  "title": "Board Editor",
+  "route": null,
+  "controls": [
+   "Home dashboard",
+   "Toggle card size",
+   "Hide",
+   "Add card",
+   "New dashboard name",
+   "Duplicate dashboard",
+   "Remove custom dashboard"
+  ],
+  "fields": [
+   "Home dashboard",
+   "New dashboard name"
+  ]
+ },
+ "StudioDock": {
+  "title": "Studio Dock",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "StudioRoute": {
+  "title": "Studio Route",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "TaskWeekChart": {
+  "title": "Task Week Chart",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "StudioAssistant": {
+  "title": "Studio Assistant",
+  "route": null,
+  "controls": [
+   "Start or stop listening",
+   "Done"
+  ],
+  "fields": []
  },
  "CalendarEditor": {
   "title": "Calendar Editor",
@@ -1105,6 +1224,7 @@
   "route": 55,
   "controls": [
    "Live commands",
+   "Live Editor and Appearance Studio",
    "Life Setup and layout preview",
    "Edit Friday phrases",
    "Native source"
@@ -1352,6 +1472,7 @@
   "route": null,
   "controls": [
    "Reopen last dialogue",
+   "Appearance Studio",
    "Friday Life Setup",
    "List Friday commands",
    "Open code editor",
@@ -1361,8 +1482,7 @@
    "Mute Friday",
    "Hide for 15 minutes",
    "Appearance and personality",
-   "Action permissions",
-   "Start Friday outside Compass"
+   "Action permissions"
   ],
   "fields": []
  },
@@ -2095,6 +2215,7 @@
   "route": null,
   "controls": [
    "Retry secure storage",
+   "Open Live Editor",
    "Pause",
    "Done",
    "Remove answer",
@@ -2104,8 +2225,7 @@
    "Continue unfinished setup",
    "Undo last interview answer",
    "Review conversation update",
-   "Dismiss suggestion",
-   "Apple permissions and notifications"
+   "Dismiss suggestion"
   ],
   "fields": [
    "Your answer"
@@ -3372,18 +3492,18 @@
   "title": "Home",
   "route": null,
   "controls": [
-   "Friday Life Setup",
    "Daily briefing",
    "Day in focus",
    "Focus and alerts",
    "Workload by date",
    "Explore daily trends",
+   "Choose dock destinations",
+   "Appearance Studio",
+   "Friday Life Setup",
    "Financial summary",
    "Health summary",
    "Health before finances",
-   "Quick links",
-   "Totals",
-   "Focus"
+   "Quick links"
   ],
   "fields": []
  },
@@ -3487,6 +3607,7 @@
    "Friday",
    "Friday Life Setup",
    "Living Singularity settings",
+   "Appearance Studio and Live Editor",
    "Privacy",
    "Remembered access and drafts",
    "Workflow recovery",
@@ -3494,8 +3615,7 @@
    "Protected by Face ID or device passcode",
    "Connections",
    "App",
-   "Start Friday outside Compass",
-   "Apple Watch options"
+   "Start Friday outside Compass"
   ],
   "fields": []
  },
@@ -3701,14 +3821,14 @@
    "Pause ",
    "System checks",
    "Quick • command routing and dialogue",
+   "Appearance and layout recovery",
    "Full • local automated checks",
    "Retest failed checks",
    "Live account checks",
    "Storage integrity",
    "Isolated storage and endurance",
    "Duration",
-   "Larger dataset • 1,000 tasks",
-   "Exercise Friday rendering"
+   "Larger dataset • 1,000 tasks"
   ],
   "fields": [
    "Duration",
@@ -3728,6 +3848,18 @@
    "Review goal metrics",
    "Review routines"
   ],
+  "fields": []
+ },
+ "StudioScope": {
+  "title": "Studio Scope",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "StudioBackdrop": {
+  "title": "Studio Backdrop",
+  "route": null,
+  "controls": [],
   "fields": []
  },
  "ToolLibrary": {

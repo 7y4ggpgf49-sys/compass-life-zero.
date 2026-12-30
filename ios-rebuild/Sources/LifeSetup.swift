@@ -60,6 +60,7 @@ struct LifeSetup:View {
                 } else {
                     progress
                     modes
+                    NavigationLink("Open Live Editor") { AppearanceStudio() }
                     LifeLayoutReview(session:session,change:save)
                     LifeScheduleReview(session:session)
                     LifeNotificationReview(session:session,change:save)
