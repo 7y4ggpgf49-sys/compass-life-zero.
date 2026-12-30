@@ -3,6 +3,7 @@ import Foundation
 /// Catalog entries are capability ceilings. Neither an agent instruction nor a
 /// server response is deserialized into a permission, a workflow or a command.
 enum CrewTool:String,CaseIterable,Codable {
+    case weeklyNutrition, weeklyRecovery, weeklyTraining, weeklyLearning, monthlyCashFlow, weeklyWork, taskPriorities
     case commitments, conflicts, milestones, missed, spending, budget, workouts, wellness, hydration, sleep
     case records, research, drafts, reminders, alerts, focus, permissions, connections, diagnostics, workflows, memory, habits, income, bills
 }
@@ -36,24 +37,24 @@ struct CrewRole:Identifiable,Codable,Equatable {
         func add(_ id:String,_ name:String,_ division:Int,_ remit:String,_ symbol:String,_ tools:[CrewTool]) {
             rows.append(Self(id:id,name:name,division:divisions[division],remit:remit,symbol:symbol,tools:tools,color:(rows.count*137+38)%360))
         }
-        add("executive","Executive",0,"Rank priorities, unfinished work and operational risks for Friday","scope",[.commitments,.conflicts,.milestones,.diagnostics])
+        add("executive","Executive",0,"Rank priorities, unfinished work and operational risks for Friday","scope",[.commitments,.conflicts,.milestones,.diagnostics,.taskPriorities])
         add("secretary","Personal Secretary",0,"Prepare appointment, reminder and deadline briefings","calendar",[.commitments,.reminders,.alerts])
-        add("strategy","Life Strategist",0,"Evaluate long-term objectives and goal gaps","flag",[.milestones,.missed])
-        add("productivity","Productivity",0,"Find task collisions and review focus time","timer",[.conflicts,.focus,.commitments])
+        add("strategy","Life Strategist",0,"Evaluate long-term objectives and goal gaps","flag",[.milestones,.missed,.taskPriorities])
+        add("productivity","Productivity",0,"Find task collisions and review focus time","timer",[.conflicts,.focus,.commitments,.weeklyWork])
         add("relationships","Relationship and Commitments",0,"Plan personal follow-ups and important dates","person.2",[.reminders,.commitments])
         add("organizer","Personal Organizer",0,"Review indexed files, tasks and memory hygiene","tray.full",[.records,.memory,.commitments])
-        add("finance","Financial",1,"Compare recorded income and spending without estimating missing accounts","chart.bar",[.income,.spending,.budget])
-        add("budget","Budget and Savings",1,"Review spending limits, unpaid bills and savings opportunities","banknote",[.budget,.bills,.milestones])
+        add("finance","Financial",1,"Compare recorded income and spending without estimating missing accounts","chart.bar",[.income,.spending,.budget,.monthlyCashFlow])
+        add("budget","Budget and Savings",1,"Review spending limits, unpaid bills and savings opportunities","banknote",[.budget,.bills,.milestones,.monthlyCashFlow])
         add("investment","Investment Research",1,"Compare saved market evidence, risk and uncertainty. No trade instructions","chart.line.uptrend.xyaxis",[.research,.records])
         add("career","Career",1,"Review compensation, application materials and job evidence","briefcase",[.research,.drafts,.income])
         add("business","Business",1,"Review operating plans, recorded costs and evidence for revenue assumptions","building.2",[.drafts,.spending,.research])
         add("opportunity","Opportunity Scout",1,"Compare saved opportunities against goals and cost constraints","binoculars",[.research,.milestones,.budget])
-        add("health","Health",2,"Organize recorded wellness indicators. Never diagnose","heart",[.wellness,.sleep])
-        add("fitness","Fitness",2,"Review training volume with recovery context","figure.run",[.workouts,.sleep,.milestones])
-        add("nutrition","Nutrition",2,"Compare logged hydration, protein and meals against stated goals","fork.knife",[.wellness,.hydration])
-        add("sleep","Sleep and Recovery",2,"Review logged sleep and routine conflicts","moon",[.sleep,.conflicts])
+        add("health","Health",2,"Organize recorded wellness indicators. Never diagnose","heart",[.wellness,.sleep,.weeklyRecovery])
+        add("fitness","Fitness",2,"Review training volume with recovery context","figure.run",[.workouts,.sleep,.milestones,.weeklyTraining])
+        add("nutrition","Nutrition",2,"Compare logged hydration, protein and meals against stated goals","fork.knife",[.wellness,.hydration,.weeklyNutrition])
+        add("sleep","Sleep and Recovery",2,"Review logged sleep and routine conflicts","moon",[.sleep,.conflicts,.weeklyRecovery])
         add("habits","Habit and Discipline",2,"Review consistency and actionable daily routines","repeat",[.habits,.focus])
-        add("learning","Learning",2,"Plan study milestones from goals and saved learning resources","book",[.milestones,.research,.focus])
+        add("learning","Learning",2,"Plan study milestones from goals and saved learning resources","book",[.milestones,.research,.focus,.weeklyLearning])
         add("research","Research",3,"Review saved sources and flag claims requiring independent verification","magnifyingglass",[.research,.records])
         add("developer","Developer",3,"Review software evidence and draft fixes for Codex. Never deploy","chevron.left.forwardslash.chevron.right",[.diagnostics,.records,.drafts])
         add("automation","Automation",3,"Inspect workflow schedules and authorization limits","gearshape.2",[.workflows,.permissions])
@@ -65,7 +66,7 @@ struct CrewRole:Identifiable,Codable,Equatable {
         add("shopping","Shopping and Price Comparison",4,"Compare recorded prices against spending limits. Never purchase","cart",[.research,.budget])
         add("creative","Creative Studio",4,"Review writing, presentation and document projects","paintbrush",[.drafts,.records])
         add("communication","Communication",4,"Draft correspondence and review follow-ups. Never send","envelope",[.drafts,.reminders])
-        add("projects","Personal Projects",4,"Review milestones, dependencies and approaching deadlines","list.bullet.rectangle",[.milestones,.conflicts,.commitments])
+        add("projects","Personal Projects",4,"Review milestones, dependencies and approaching deadlines","list.bullet.rectangle",[.milestones,.conflicts,.commitments,.taskPriorities])
         return rows
     }()
 }

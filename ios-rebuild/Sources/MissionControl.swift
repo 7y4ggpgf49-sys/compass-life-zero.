@@ -244,6 +244,7 @@ struct CrewComposer:View {
     @ObservedObject private var e = MissionEngine.shared
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
+    @State private var warning = ""
     @State private var team = [String]()
     @State private var choices = [String:CrewTool]()
     @State private var priority = 1
@@ -272,6 +273,24 @@ struct CrewComposer:View {
     }
     var body:some View {
         Form {
+            if team.isEmpty && title.isEmpty {
+                Menu("Start from a Friday briefing") {
+                    ForEach(TeamBriefing.allCases,id:\.rawValue) { briefing in
+                        Button(briefing.rawValue) {
+                            let missing = briefing.missing(in:e.book)
+                            guard missing.isEmpty else {
+                                warning = "Unavailable. Review the following local permissions in Agent Studio. "+missing.joined(separator:", ")
+                                return
+                            }
+                            warning = ""
+                            title = briefing.rawValue
+                            team = briefing.steps.map{$0.0}
+                            choices = Dictionary(uniqueKeysWithValues:briefing.steps)
+                        }
+                    }
+                }
+                if !warning.isEmpty { Text(warning) }
+            }
             TextField("Objective",text:$title,axis:.vertical)
             CrewDictation(text:$title)
             Button("Suggest a team from the objective") { assign(CrewBook.team(for:title)) }

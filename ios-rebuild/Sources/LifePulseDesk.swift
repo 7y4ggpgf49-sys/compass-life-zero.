@@ -18,11 +18,13 @@ import Charts
         try priorities(tasks:db.fetch(FetchDescriptor<CompassTask>()),plans:db.fetch(FetchDescriptor<TaskPlan>()),now:.now)
     }
     static func review(_ db:ModelContext,days:Int,money:Bool,health:Bool) throws -> [Trend] {
+        try review(db,days:days,only:Measure.allCases.filter { (!$0.money || money) && (!$0.health || health) })
+    }
+    static func review(_ db:ModelContext,days:Int,only kinds:[Measure]) throws -> [Trend] {
         let now = Date(), cal = Calendar.current
         guard (1...31).contains(days),let start = cal.date(byAdding:.day,value:-2*days,to:cal.startOfDay(for:now)) else {
             throw CocoaError(.coderInvalidValue)
         }
-        let kinds = Measure.allCases.filter { (!$0.money || money) && (!$0.health || health) }
         let names = kinds.map(\.rawValue)
         let query = FetchDescriptor<DailyRecord>(predicate:#Predicate {
             $0.created >= start && $0.created < now && names.contains($0.category)

@@ -37,3 +37,4 @@ check_suite Sources/VerificationLedger.swift Sources/VerificationReport.swift Te
 check_suite Sources/MissionPolicy.swift Tests/MissionPolicyTest.swift
 check_suite Sources/PresenceMesh.swift Tests/PresenceMeshTest.swift
 check_suite Sources/VerificationCatalog.swift Sources/MissionPolicy.swift Sources/LifeInterview.swift Sources/AccessProbe.swift Sources/ConnectionAdapter.swift Sources/FridayContinuity.swift Sources/VerificationLedger.swift Sources/VerificationReport.swift Tests/ReleaseRecoveryTest.swift
+check_suite Sources/LifePulse.swift Sources/MissionPolicy.swift Sources/MissionBriefing.swift Tests/MissionBriefingTest.swift

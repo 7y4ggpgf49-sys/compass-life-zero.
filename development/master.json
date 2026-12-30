@@ -222,7 +222,8 @@
         "commitments",
         "conflicts",
         "milestones",
-        "diagnostics"
+        "diagnostics",
+        "taskPriorities"
       ],
       "status": "Partially implemented",
       "verified": "Policy permit and readback guards only. Live source operations require verification."
@@ -247,7 +248,8 @@
       "responsibility": "Evaluate long-term objectives and goal gaps",
       "tools": [
         "milestones",
-        "missed"
+        "missed",
+        "taskPriorities"
       ],
       "status": "Partially implemented",
       "verified": "Policy permit and readback guards only. Live source operations require verification."
@@ -260,7 +262,8 @@
       "tools": [
         "conflicts",
         "focus",
-        "commitments"
+        "commitments",
+        "weeklyWork"
       ],
       "status": "Partially implemented",
       "verified": "Policy permit and readback guards only. Live source operations require verification."
@@ -298,7 +301,8 @@
       "tools": [
         "income",
         "spending",
-        "budget"
+        "budget",
+        "monthlyCashFlow"
       ],
       "status": "Partially implemented",
       "verified": "Policy permit and readback guards only. Live source operations require verification."
@@ -311,7 +315,8 @@
       "tools": [
         "budget",
         "bills",
-        "milestones"
+        "milestones",
+        "monthlyCashFlow"
       ],
       "status": "Partially implemented",
       "verified": "Policy permit and readback guards only. Live source operations require verification."
@@ -374,7 +379,8 @@
       "responsibility": "Organize recorded wellness indicators. Never diagnose",
       "tools": [
         "wellness",
-        "sleep"
+        "sleep",
+        "weeklyRecovery"
       ],
       "status": "Partially implemented",
       "verified": "Policy permit and readback guards only. Live source operations require verification."
@@ -387,7 +393,8 @@
       "tools": [
         "workouts",
         "sleep",
-        "milestones"
+        "milestones",
+        "weeklyTraining"
       ],
       "status": "Partially implemented",
       "verified": "Policy permit and readback guards only. Live source operations require verification."
@@ -399,7 +406,8 @@
       "responsibility": "Compare logged hydration, protein and meals against stated goals",
       "tools": [
         "wellness",
-        "hydration"
+        "hydration",
+        "weeklyNutrition"
       ],
       "status": "Partially implemented",
       "verified": "Policy permit and readback guards only. Live source operations require verification."
@@ -411,7 +419,8 @@
       "responsibility": "Review logged sleep and routine conflicts",
       "tools": [
         "sleep",
-        "conflicts"
+        "conflicts",
+        "weeklyRecovery"
       ],
       "status": "Partially implemented",
       "verified": "Policy permit and readback guards only. Live source operations require verification."
@@ -436,7 +445,8 @@
       "tools": [
         "milestones",
         "research",
-        "focus"
+        "focus",
+        "weeklyLearning"
       ],
       "status": "Partially implemented",
       "verified": "Policy permit and readback guards only. Live source operations require verification."
@@ -583,7 +593,8 @@
       "tools": [
         "milestones",
         "conflicts",
-        "commitments"
+        "commitments",
+        "taskPriorities"
       ],
       "status": "Partially implemented",
       "verified": "Policy permit and readback guards only. Live source operations require verification."
@@ -4528,6 +4539,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -4539,6 +4551,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Attach all legacy research checkpoints and account policy",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -4578,6 +4591,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -4589,6 +4603,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Expand beyond scoped local tools into the full named duties",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -4628,6 +4643,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -4639,6 +4655,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Scope individual preference and resource overrides",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -4678,6 +4695,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -4689,6 +4707,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Individual motion profiles and cinematic materials",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -4734,6 +4753,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -4745,6 +4765,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Interactive live collaboration graph and spatial meeting controls",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -4784,6 +4805,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -4795,6 +4817,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Instrument remote stages and dependencies",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -4828,6 +4851,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -4839,6 +4863,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Evidence-driven planning beyond keyword assignment",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -4884,6 +4909,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -4895,6 +4921,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Independent citations, review of disagreements and joint synthesis",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -4934,6 +4961,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -4945,6 +4973,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "More permission-gated triggers beyond deadlines, failures and connections",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -4978,6 +5007,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -4989,6 +5019,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Parallel stages, cancellation across distributed jobs and timeout budgets",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5022,6 +5053,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5033,6 +5065,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Conversational edits and cross-service approval review",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5072,6 +5105,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5083,6 +5117,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Conversational creation, temporary expiry and specialist tests",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5116,6 +5151,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5127,6 +5163,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Per-provider usage and revision deltas",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5190,6 +5227,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5201,6 +5239,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Scoped knowledge provenance, confidence and corrections",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5240,6 +5279,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5251,12 +5291,13 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Approved verified write adapters and discovery beyond read-only tools",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
-      "sourceAudit": "24 typed local tools, matching readback checks. Approved writes still use separate existing paths.",
+      "sourceAudit": "31 typed local tools, matching readback checks. Approved writes still use separate existing paths.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5284,6 +5325,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5295,6 +5337,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Per-account data access and checkpointed reconnect",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5334,6 +5377,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5345,6 +5389,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Unify server research and local state without duplicating effects",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5390,6 +5435,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5401,6 +5447,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Compare verified outcomes between instruction versions",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5440,6 +5487,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5451,6 +5499,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Attribution of verified benefit and provider cost when observable",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5490,6 +5539,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5501,6 +5551,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Temporary access expiry and integration-scoped approval receipts",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5534,6 +5585,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5545,6 +5597,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Coordinate halt with existing server operations",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5584,6 +5637,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5595,6 +5649,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Provider handoff and automatic reassignment within approved scope",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5628,6 +5683,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5639,6 +5695,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Token and quota telemetry and fair concurrent scheduling",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5678,6 +5735,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5689,6 +5747,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Interactive moderated team responses and voice participation",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5728,6 +5787,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5739,6 +5799,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Linked evidence, comparative presentations and follow-up queries",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5778,6 +5839,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5789,12 +5851,13 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Preference-aware periodic summaries with deduplication",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
       "priorEvidence": null,
-      "sourceAudit": "One-off, daily, weekly or 30-day local report scheduling. No adaptive delivery.",
+      "sourceAudit": "Ten scoped briefing templates with one-off, daily, weekly or 30-day local report scheduling. No adaptive delivery.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
@@ -5828,6 +5891,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5839,6 +5903,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Complete cross-destination voice commands and search",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5878,6 +5943,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5889,6 +5955,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Validate contrast, frame pacing and offscreen use",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5928,6 +5995,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5939,6 +6007,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Exercise each tool against isolated live model containers",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
@@ -5984,6 +6053,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
         "ios-rebuild/Sources/MissionControl.swift",
@@ -5995,6 +6065,7 @@
       "dependencies": "Protected storage, registry tools, authority at execution, approved provider for AI requests",
       "remaining": "Complete simulator, physical, migration and distribution gates",
       "coverage": [
+        "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],

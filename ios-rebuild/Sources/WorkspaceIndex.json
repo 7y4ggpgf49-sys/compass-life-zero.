@@ -2804,6 +2804,7 @@
   "title": "Mission briefing",
   "route": null,
   "controls": [
+   "Start from a Friday briefing",
    "Objective",
    "Suggest a team from the objective",
    "Read sequence • up to eight agents",
@@ -2814,8 +2815,7 @@
    "Deadline",
    "Finish by",
    "Repeat",
-   "After",
-   "Save for approval"
+   "After"
   ],
   "fields": [
    "Objective",

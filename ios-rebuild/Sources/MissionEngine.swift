@@ -9,6 +9,11 @@ import UIKit
             try FridayRegistry.report(area,extra:extra,db:db)
         }
         switch tool {
+        case .taskPriorities: return try LifePulse.priorities(db).summary
+        case .weeklyNutrition,.weeklyRecovery,.weeklyTraining,.weeklyLearning,.monthlyCashFlow,.weeklyWork:
+            guard let scope = tool.pulseScope else { throw CrewFault.invalid }
+            let trends = try LifePulse.review(db,days:scope.days,only:scope.measures)
+            return tool.briefing(trends)
         case .commitments:return try report(.tasks)
         case .conflicts:return try report(.tasks,true)
         case .milestones:return try report(.goals)
