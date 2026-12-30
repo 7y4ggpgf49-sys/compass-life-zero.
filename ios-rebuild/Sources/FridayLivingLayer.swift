@@ -49,7 +49,8 @@ struct FridayLivingLayer:View {
         .onReceive(NotificationCenter.default.publisher(for:UIResponder.keyboardWillChangeFrameNotification)) { note in
             if let rect = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
                let window = owner.window {
-                owner.keyboard = window.convert(rect,from:window.screen.coordinateSpace).minY
+                let local = window.convert(rect,from:window.screen.coordinateSpace)
+                owner.keyboard = SingularityPolicy.keyboardEdge(local,in:window.bounds)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for:UIResponder.keyboardWillHideNotification)) { _ in owner.keyboard = .greatestFiniteMagnitude }
@@ -105,18 +106,15 @@ struct FridayLivingLayer:View {
             }
             do { try await Task.sleep(for:.milliseconds(1350)) } catch { return }
             owner.didWake = true
-            if available && owner.text.isEmpty {
-                owner.greetingRequested = false
-                promptIfAppropriate(startup:true)
-            }
         }
         while !Task.isCancelled {
             if let until = owner.hiddenUntil,until <= Date() { owner.hiddenUntil = nil }
             if Date() >= owner.eventUntil && owner.event != .idle { owner.event = .idle }
             if proactive != nil && FridayPersonality.isQuiet { stopInitiative() }
-            if owner.greetingRequested && available && owner.text.isEmpty {
-                owner.greetingRequested = false
-                promptIfAppropriate(startup:true)
+            if owner.greetingRequested {
+                // An interruption can invalidate the approach while an opening is in flight.
+                // Keep it pending until an eligible presentation or an explicit policy decision.
+                if proactive == nil && available && owner.text.isEmpty { promptIfAppropriate(startup:true) }
             } else { promptIfAppropriate() }
             do { try await Task.sleep(for:.seconds(3)) } catch { return }
         }
@@ -144,18 +142,21 @@ struct FridayLivingLayer:View {
     private func promptIfAppropriate(startup:Bool = false) {
         guard Stability.Service.initiative.enabled else { return }
         let arguments = ProcessInfo.processInfo.arguments
-        guard !arguments.contains("-FridayCheck") || arguments.contains("-FridayWakeCheck") else { return }
+        guard !arguments.contains("-FridayCheck") || arguments.contains("-FridayWakeCheck") else {
+            owner.greetingRequested = false
+            return
+        }
         guard proactive == nil,
               owner.text.isEmpty, startup || (nextReview <= Date() && Date().timeIntervalSince(owner.lastInteraction) > 15),
               available else { return }
         nextReview = Date().addingTimeInterval(120)
         guard enabled,(!startup || greeting),FridayPersonality.allowsInitiative else {
-            if startup { beginInput() }
+            if startup { owner.greetingRequested = false; beginInput() }
             return
         }
         do {
             guard let seed = try FridayPersonality.suggestion(db:db,area:owner.context ?? "",greeting:startup,hasChat:owner.restoredConversation != nil) else {
-                if startup { beginInput() }
+                if startup { owner.greetingRequested = false; beginInput() }
                 return
             }
             let topic = FridayPersonality.topic
@@ -168,7 +169,8 @@ struct FridayLivingLayer:View {
                     if initiativeID == token { owner.approach = false; proactive = nil }
                 }
                 var message = seed
-                if (topic == "casual" || (topic == "hello" && !UserDefaults.standard.bool(forKey:"friday.initiative.name"))), CompassIntelligence.available {
+                // Startup uses the local contextual seed without waiting for model warm-up.
+                if !startup && topic == "casual" && CompassIntelligence.available {
                     let request = "Compose one fresh, short conversational opening inspired by this context. Ask at most one question. Never invent facts, give commands or imply a task was done. Return only your sentence. " + seed
                     if let result = try? await CompassIntelligence.reply(request,history:[]),result.count <= 240 {
                         message = result
@@ -179,6 +181,8 @@ struct FridayLivingLayer:View {
                 owner.approach = false
                 owner.suggestionTopic = topic
                 owner.say(message,proactive:true)
+                guard owner.text == message else { return }
+                if startup { owner.greetingRequested = false }
                 FridayPersonality.didPresent()
                 if spoken {
                     do {
@@ -192,7 +196,10 @@ struct FridayLivingLayer:View {
                     if initiativeID == token { beginInput() }
                 }
             }
-        } catch { owner.react(.warning) }
+        } catch {
+            if startup { owner.greetingRequested = false }
+            owner.react(.warning)
+        }
     }
 }
 

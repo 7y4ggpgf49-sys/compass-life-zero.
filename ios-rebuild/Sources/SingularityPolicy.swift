@@ -8,6 +8,10 @@ enum SingularityMood:String,CaseIterable {
 }
 
 struct SingularityPolicy {
+    static func keyboardEdge(_ frame:CGRect,in bounds:CGRect) -> CGFloat {
+        let overlap = frame.intersection(bounds)
+        return overlap.isNull || overlap.isEmpty ? .greatestFiniteMagnitude : overlap.minY
+    }
     static func mood(listening:Bool,speaking:Bool,busy:Bool,working:Bool,sleeping:Bool,event:SingularityMood,research:Bool = false,approval:Bool = false) -> SingularityMood {
         if listening { return .listening }
         if speaking { return .speaking }

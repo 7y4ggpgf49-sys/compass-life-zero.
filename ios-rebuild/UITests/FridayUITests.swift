@@ -163,6 +163,7 @@ final class FridayUITests:XCTestCase {
     @MainActor func testAwakeningGreetsOnceWithoutMicrophone() {
         let app = XCUIApplication()
         app.launchArguments = ["-FridayCheck","-FridayTouch","-FridayWakeCheck","-friday.startup","YES",
+            "-compass.motion","NO","-singularity.roam","NO",
             "-friday.greeting","YES","-friday.initiative.enabled","YES","-friday.initiative.quiet","NO",
             "-friday.initiative.receipts","empty","-friday.automic","NO","-singularity.speech","NO"]
         // Exercise controls independently of the default 14-second reading timer.
