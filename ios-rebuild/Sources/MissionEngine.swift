@@ -220,26 +220,39 @@ import UIKit
         }
     }
     func inactive() { timer?.cancel(); haltAI() }
-    func ask(_ role:CrewRole,text:String,prompt:String,api:CompassBackend) {
+    func ask(_ role:CrewRole,text:String,prompt:String,api:CompassBackend,brief:CrewBrief? = nil) {
+        if let brief {
+            guard brief.role == role,brief.prompt == prompt,brief.question == text,book.current(brief) else {
+                notice = "The reviewed source or authority changed. Review again."; return
+            }
+        }
         guard safe,book.ai,book.enabled(role),book.role(role.id) == role,activeAI == nil,
               !UserDefaults.standard.bool(forKey:"compass.assistant.forceLocal"),api.isConfigured,
               api.status?.chatProvider == "Groq",prompt.utf16.count <= 2000 else {
             notice = "Enable agent AI and test Groq in Connections. Check local-only mode and message length."; return
         }
-        let origin = api.connectionID
+        let origin = api.connectionID, model = api.selectedModel
         guard change({ b in
             b.requests.removeAll{$0 < Date().addingTimeInterval(-86400)}
             guard b.requests.count < b.requestsPerDay else { throw CrewFault.forbidden }
             b.requests.append(.now)
-            b.notes[role.id,default:[]].append(.init(author:"You",text:text))
+            if let brief,let i = b.jobs.firstIndex(where:{$0.id == brief.mission}) {
+                b.jobs[i].notes.append(.init(author:"You",text:text,source:"Request for "+role.name))
+            } else { b.notes[role.id,default:[]].append(.init(author:"You",text:text)) }
         }) else { return }
         activeAI = role.id; let token = UUID(); nonce = token
         request = Task {
             defer { if token == nonce { activeAI = nil; request = nil } }
             do {
+                guard model == api.selectedModel,origin == api.connectionID,safe,book.ai,book.enabled(role),book.role(role.id) == role,!Task.isCancelled else { return }
+                if let brief,!book.current(brief) { return }
                 let answer = try await api.ask(prompt,history:[],allowBackup:false,specialist:"Chief reviewer")
                 try Task.checkCancellation()
                 guard token == nonce,origin == api.connectionID,safe,book.ai,book.role(role.id) == role,book.enabled(role),!answer.isEmpty else { return }
+                if let brief {
+                    change { try $0.record(brief,answer:answer) }
+                    return
+                }
                 change { $0.notes[role.id,default:[]].append(.init(author:role.name,text:String(answer.prefix(12000)),source:"AI advice • unverified")) }
             } catch { if nonce == token { notice = "Request interrupted or unavailable. No automatic resend. Review Connections." } }
         }

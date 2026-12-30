@@ -4,6 +4,11 @@ import Foundation
         func item(_ id:String,_ revision:String = "1",_ deps:[String] = []) -> VerificationItem {
             .init(id:id,title:id,kind:"Button",source:"Fixture",revision:revision,route:nil,dependencies:deps)
         }
+        var guided = VerificationLedger()
+        try guided.install(GuidedChecks.items,build:"test")
+        for check in GuidedChecks.items {
+            precondition(guided.verdict(check.id) == .untested && check.instruction.contains("test data") && !check.expected.isEmpty)
+        }
         let rows = [item("read"),item("edit","1",["read"]),item("restore","1",["edit"]),item("prior")]
         var book = VerificationLedger()
         try book.install(rows,build:"54")

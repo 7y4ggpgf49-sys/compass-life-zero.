@@ -36,3 +36,4 @@ check_suite Sources/WristDelivery.swift Tests/WristDeliveryTest.swift
 check_suite Sources/VerificationLedger.swift Sources/VerificationReport.swift Tests/VerificationReportTest.swift
 check_suite Sources/MissionPolicy.swift Tests/MissionPolicyTest.swift
 check_suite Sources/PresenceMesh.swift Tests/PresenceMeshTest.swift
+check_suite Sources/FridayContinuity.swift Sources/VerificationLedger.swift Sources/VerificationReport.swift Tests/ReleaseRecoveryTest.swift

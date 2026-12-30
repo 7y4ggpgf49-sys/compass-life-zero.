@@ -2957,6 +2957,22 @@
   "controls": [],
   "fields": []
  },
+ "CrewConsult": {
+  "title": "Evidence review",
+  "route": null,
+  "controls": [
+   "Question for the team",
+   "Ask about a finding or challenge a conclusion",
+   "Choose a verified source",
+   "Cancel active request",
+   "Contributions",
+   "Authorize this request",
+   "Cancel"
+  ],
+  "fields": [
+   "Ask about a finding or challenge a conclusion"
+  ]
+ },
  "MoneyHistory": {
   "title": "Money history",
   "route": 40,

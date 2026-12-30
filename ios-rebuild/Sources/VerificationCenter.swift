@@ -111,6 +111,7 @@ extension VerificationItem {
             VerificationItem(id:id,title:title,kind:kind,source:source,revision:title,route:route,dependencies:id.hasPrefix("life.") ? ["type:Sources/LifeInterview.LifeSchema"] : [])
         }
         var list = Self.probes.keys.sorted().map { row("auto."+$0,Self.probes[$0] ?? $0,"Diagnostic","StabilityDesk.swift") }
+        list += GuidedChecks.items
         for role in CrewRole.catalog {
             list.append(row("crew."+role.id,role.name+" • local source readback","Agent","MissionEngine.swift",10))
             for tool in role.tools { list.append(row("crew."+role.id+"."+tool.rawValue,role.name+" • "+tool.rawValue,"Agent capability","MissionPolicy.swift",10)) }
@@ -467,11 +468,12 @@ struct VerificationDetail:View {
         ConnectionAdapter.allCases.first { item.id == $0.id || item.id.hasPrefix($0.id+".") }
     }
     private var ready:Bool {
-        route != nil || item.setupOnly || adapter != nil || item.kind == "Diagnostic" || item.kind == "Alert observation" || item.kind == "Endurance" || item.kind == "Appearance" || item.kind == "Voice"
+        route != nil || item.kind == "Character observation" || item.setupOnly || adapter != nil || item.kind == "Diagnostic" || item.kind == "Alert observation" || item.kind == "Endurance" || item.kind == "Appearance" || item.kind == "Voice"
     }
     @ViewBuilder private var target:some View {
         if adapter != nil || ["setup.6","setup.7"].contains(item.id) { ConnectionCommandCenter() }
         else if let route { route.screen }
+        else if item.kind == "Character observation" { FridayPreferences() }
         else if item.id == "setup.5" { PersonalAppleDesk() }
         else if item.id == "setup.8" || item.kind == "Voice" { FridayPreferences() }
         else if item.id == "setup.9" { FridayAutonomyDesk() }

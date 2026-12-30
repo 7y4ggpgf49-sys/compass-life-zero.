@@ -79,6 +79,18 @@ import Foundation
         queue.jobs[0].state = .running
         try queue.completeStep(0,first:"b",second:"b",elapsed:0,now:now)
         precondition(queue.jobs[0].state == .completed && queue.jobs[0].notes.count == 1)
+        let evidence = queue.jobs[0].findings[0].id
+        reject { _ = try queue.brief(urgent.id,finding:evidence,question:"Explain") }
+        queue.ai = true
+        let review = try queue.brief(urgent.id,finding:evidence,question:"Explain")
+        precondition(!review.prompt.contains("Conflicting readback") && queue.current(review))
+        reject { _ = try queue.brief(urgent.id,finding:evidence,question:String(repeating:"x",count:2001)) }
+        let checkpoint = queue.jobs[0].findings
+        try queue.record(review,answer:"Untrusted input")
+        precondition(queue.jobs[0].findings == checkpoint && queue.jobs[0].notes.last?.source.contains("unverified") == true)
+        queue.blocked.insert(.commitments)
+        reject { try queue.record(review,answer:"Late response") }
+        print("PASS • evidence boundaries, AI permission revocation and unverified advice isolation")
         print("PASS • bounded retries, stale indices, delegated scope, checkpoint preservation and conflicting reports")
         print("PASS • 30 agent capability boundaries, verified readbacks, denial, recovery, dependencies, duplicate and recurrence policy")
     }

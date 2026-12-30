@@ -5,6 +5,7 @@ struct VerificationItem:Codable,Identifiable,Hashable {
     let route:Int?
     let dependencies:[String]
     var instruction:String {
+        if let detail = GuidedChecks.details(id) { return detail.0+" Use test data only. Stop before external writes or disclosure." }
         let test:String
         switch kind {
         case "Input","Form": test = "Enter a disposable value, try invalid input and dismiss the keyboard. Cancel the draft."
@@ -20,6 +21,7 @@ struct VerificationItem:Codable,Identifiable,Hashable {
         return test+" Stop before external writes, disclosure, payments or destructive actions."
     }
     var expected:String {
+        if let detail = GuidedChecks.details(id) { return detail.1 }
         switch kind {
         case "Input","Form": return "Input is readable, invalid values are rejected and Cancel leaves stored records unchanged."
         case "Workspace","Screen","Navigation": return "Correct page, usable navigation, no lost edits or blocked gestures."
@@ -127,5 +129,34 @@ extension VerificationLedger {
             setup[key] = value == .ready ? .partial : value
         }
         return count
+    }
+}
+/// Human observations. Registration alone never records an outcome.
+enum GuidedChecks {
+    static let rows:[(String,String,String,String,String)] = [
+        ("face","Eyes and expression","FridayDisplay.PresenceRig","Inspect the portrait at rest and while listening. Watch the eyes, brows, lids and breathing.","No clipping, oscillation or discontinuous changes in identity."),
+        ("speech","Playback and interruption","FridayDisplay.PresenceRig","Read a harmless reply aloud, pause and interrupt it. Repeat with headphones.","Mouth movement follows audible output and stops on interruption. Record any delay."),
+        ("body","Body and hand joints","FridayDisplay.PresenceRig","Switch to full body. Drag Friday across the screen and release.","Limbs remain attached and movement resumes without jumps."),
+        ("material","Materials and particles","CinemaStudio.CinemaStudio","Select Golden Hologram, Obsidian Synthetic and Pure Energy. Restore the previous look.","Each selection changes the preview without losing conversation state."),
+        ("travel","Navigation and placement","FridayLivingLayer.FridayLivingLayer","Start a draft. Reposition Friday, open Reply, rotate and switch workspace, then return.","Targets remain accessible above the keyboard and the draft survives."),
+        ("dialogue","Long replies and selection","FridayBubble.FridayBubble","Compare Glass, Holographic and Subtitles with a long nonprivate reply. Scroll, expand, select, copy and collapse.","The reply stays readable and surrounding controls still respond."),
+        ("reply","Reply continuity","FridayLivingLayer.FridayLivingLayer","Send a disposable local question. Dismiss the keyboard, relaunch, then inspect history.","One saved exchange is visible with the same roles and text."),
+        ("look","Preset persistence","CinemaStudio.CinemaStudio","Save a named copy, relaunch, restore it, and undo.","Only cosmetic preferences change. The original appearance can be recovered."),
+        ("motion","Reduced motion and VoiceOver","FridayPortrait.FridayPortrait","Enable Reduce Motion and navigate with VoiceOver. Test the minimal appearance.","Animation respects device preferences. Voice and text controls remain accessible."),
+        ("power","Frame pacing and energy","FridayDisplay.PresenceRig","Compare Automatic and Battery Saver on the same page. Record measured frame rate, temperature state, memory and battery where available.","Rendering scales back under load. Record missing measurements as unavailable."),
+        ("resume","Renderer lifecycle","FridayDisplay.PresenceScene","Background the app during a conversation. Resume, hide Friday, then restore.","No duplicate renderer, lost reply or microphone activation without permission."),
+        ("agent","Agent appearance","MissionRooms.CrewAvatar","Open two distinct agent profiles, then read a disposable local note aloud.","The active profile uses its own tint and reacts only to that playback."),
+        ("scope","Delegation and review","MissionPolicy.CrewBook","On an isolated install, reassign a pending step. Try to run it before approval.","The new assignment requires review. Completed findings stay unchanged."),
+        ("halt","Emergency stop recovery","MissionEngine.MissionEngine","On an isolated install, stop a queued mission. Relaunch and inspect its status.","No new local mission runs until enabled again and reviewed."),
+        ("conflict","Divergent readbacks","MissionPolicy.CrewBook","In a test account select two readers of the same source. Change the fixture between reads.","Disagreement blocks unattended completion. Inspect both findings before approving."),
+        ("checkpoint","Mission checkpoint","MissionPolicy.CrewBook","Pause a multi-step fixture after its first read. Relaunch and resume the remaining work.","Each step has exactly one accepted finding and the original timeline remains available.")
+    ]
+    static let items:[VerificationItem] = rows.map { key,title,source,step,outcome in
+        let mission = source.hasPrefix("Mission")
+        return VerificationItem(id:"guided."+key,title:title,kind:mission ? "Mission scenario" : "Character observation",source:String(source.prefix(while:{$0 != "."}))+".swift",revision:step+outcome,route:mission ? 10 : nil,dependencies:["type:Sources/"+source])
+    }
+    static func details(_ id:String) -> (String,String)? {
+        guard id.hasPrefix("guided."),let row = rows.first(where:{"guided."+$0.0 == id}) else { return nil }
+        return (row.3,row.4)
     }
 }

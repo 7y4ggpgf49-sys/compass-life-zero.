@@ -133,6 +133,7 @@ struct CrewProfile:View {
     @State private var preview = ""
     @State private var disclosure = false
     @State private var origin = UUID()
+    @State private var reviewedModel = ""
     @State private var error = ""
     @State private var removing:CrewNote?
     @State private var restore:CrewRole?
@@ -171,7 +172,7 @@ struct CrewProfile:View {
             Text("Server • "+(api.status?.chatProvider ?? "Check connection")+" • "+(api.selectedModel.isEmpty ? "Default model" : api.selectedModel))
             if e.activeAI == id { ProgressView("Waiting for provider");Button("Cancel request") { e.haltAI() } }
             else {
-                Button("Review AI question") { preview = prompt(r);origin = api.connectionID;disclosure = true }
+                Button("Review AI question") { preview = prompt(r);origin = api.connectionID;reviewedModel = api.selectedModel;disclosure = true }
                     .disabled(text.isEmpty || !e.book.enabled(r) || e.activeAI != nil)
             }
             Text(error.isEmpty ? e.notice : error)
@@ -182,11 +183,11 @@ struct CrewProfile:View {
                     Text("Only approve this exact prompt if you consent to sharing it with your configured server and provider. Check your provider’s quota. No mission records are attached automatically.")
                     Text(verbatim:preview).textSelection(.enabled)
                     Button("Send to "+api.baseURL) {
-                        guard preview == prompt(r),origin == api.connectionID else { return }
+                        guard reviewedModel == api.selectedModel,preview == prompt(r),origin == api.connectionID else { return }
                         e.ask(r,text:text,prompt:preview,api:api)
                         if e.activeAI == id { text = "" }
                         disclosure = false
-                    }.disabled(origin != api.connectionID || preview != prompt(r) || preview.utf16.count > 2000)
+                    }.disabled(reviewedModel != api.selectedModel || origin != api.connectionID || preview != prompt(r) || preview.utf16.count > 2000)
                     if preview.utf16.count > 2000 { Text("Shorten the prompt to 2,000 characters.") }
                     Button("Cancel") { disclosure = false }
                 }.navigationTitle("Disclosure review")
@@ -304,7 +305,10 @@ struct CrewReview:View {
                 }
                 commands(j)
                 Section("Meeting record") {
-                    ForEach(j.notes) { note in Text(verbatim:note.source+" • "+note.text).textSelection(.enabled) }
+                    ForEach(j.notes) { note in Text(verbatim:note.author+" • "+note.source+"\n"+note.text).textSelection(.enabled) }
+                    if !j.findings.isEmpty && j.state != .cancelled {
+                        NavigationLink("Ask a specialist about evidence") { CrewConsult(id:id) }
+                    }
                     Picker("Note",selection:$kind) { ForEach(["Decision","Disagreement","Question","Correction"],id:\.self){Text($0)} }
                     TextField("Add to the meeting",text:$comment,axis:.vertical)
                     CrewDictation(text:$comment)
@@ -448,5 +452,62 @@ private struct CrewAvatar:View {
                            frequency:voice.brightness,moving:!reduce && state != .idle,lowPower:FridayLivingLayer.conserve,
                            dispersing:false,velocity:.zero,stage:true,accentOverride:tint)
         }.frame(maxWidth:.infinity)
+    }
+}
+
+private struct CrewConsult:View {
+    let id:UUID
+    @ObservedObject private var engine = MissionEngine.shared
+    @EnvironmentObject private var api:CompassBackend
+    @State private var question = ""
+    @State private var proposal:CrewBrief?
+    @State private var origin = UUID()
+    @State private var model = ""
+    @State private var issue = ""
+    var body:some View {
+        Form {
+            Section("Question for the team") {
+                TextField("Ask about a finding or challenge a conclusion",text:$question,axis:.vertical)
+                CrewDictation(text:$question)
+                Text("Review each disclosure independently. Only the selected agent’s source excerpt is attached. Multiple contributions from a shared model are not independent evidence.")
+            }
+            if let j = engine.book.jobs.first(where:{$0.id == id}) {
+                Section("Choose a verified source") {
+                    ForEach(j.findings) { f in
+                        Button((engine.book.role(f.agent)?.name ?? f.agent)+" • "+f.tool.rawValue) {
+                            do {
+                                proposal = try engine.book.brief(id,finding:f.id,question:question)
+                                model = api.selectedModel;origin = api.connectionID;issue = ""
+                            } catch {
+                                issue = "Check agent AI, current role revision, tool access, and prompt length. Limit is 2,000 characters including evidence."
+                            }
+                        }.disabled(question.isEmpty || engine.activeAI != nil)
+                    }
+                    if let active = engine.activeAI {
+                        ProgressView("Waiting for "+active)
+                        Button("Cancel active request"){engine.haltAI()}
+                    }
+                    Text(issue.isEmpty ? engine.notice : issue)
+                }
+                Section("Contributions") {
+                    ForEach(j.notes) { n in Text(verbatim:n.author+" • "+n.source+"\n"+n.text).textSelection(.enabled) }
+                }
+            }
+        }.navigationTitle("Evidence review").scrollDismissesKeyboard(.interactively)
+        .sheet(item:$proposal) { review in
+            NavigationStack {
+                Form {
+                    Text("Review this exact disclosure to "+api.baseURL+" and Groq. Check your provider quota. The response will be stored as unverified advice.")
+                    Text(verbatim:review.prompt).textSelection(.enabled)
+                    Button("Authorize this request") {
+                        guard model == api.selectedModel,origin == api.connectionID else { return }
+                        engine.ask(review.role,text:review.question,prompt:review.prompt,api:api,brief:review)
+                        if engine.activeAI != nil { question = "" }
+                        proposal = nil
+                    }.disabled(!engine.book.current(review) || model != api.selectedModel || origin != api.connectionID)
+                    Button("Cancel") { proposal = nil }
+                }.navigationTitle("Review disclosure")
+            }
+        }
     }
 }
