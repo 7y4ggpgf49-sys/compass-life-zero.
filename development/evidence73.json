@@ -1,12 +1,154 @@
 [
   {
-    "tasks": ["D01.3","D03.1","D03.2"],
+    "tasks": [
+      "D01.3",
+      "D03.1",
+      "D03.2",
+      "17.1",
+      "17.2",
+      "12.1"
+    ],
     "implementationStatus": "Partially implemented",
     "evidence": "Linux Swift • FridayContinuityTest and FridayDialogueTest passed with 4,097 Unicode turns, revoked consent, legacy metadata and interior matches. Actual application, provider context and physical relaunch remain unverified."
   },
   {
-    "tasks": ["M01.1","M01.2","M01.6","M03.1","M03.3","M03.5","M03.10","M04.1","M04.3","M04.4","M04.10","M05.2","M05.3"],
+    "tasks": [
+      "M01.1",
+      "M01.2",
+      "M01.6",
+      "M03.1",
+      "M03.3",
+      "M03.5",
+      "M03.10",
+      "M04.1",
+      "M04.3",
+      "M04.4",
+      "M04.10",
+      "M05.2",
+      "M05.3",
+      "6.2",
+      "6.3"
+    ],
     "implementationStatus": "Partially implemented",
     "evidence": "Linux Swift • FlightTest passed idle, compression, swept obstacle clearance, replan, suspension, refusal and recovery at simulated 30/60/120 Hz. Test covers policy only. Device motion, geometry and accessibility must be observed."
+  },
+  {
+    "tasks": [
+      "D06.14",
+      "D06.21",
+      "D08.2",
+      "D08.3",
+      "D08.11",
+      "D08.12",
+      "43.3",
+      "86.1",
+      "17.4"
+    ],
+    "files": [
+      "backend/free-agent-router.mjs",
+      "backend/free-router.mjs",
+      "backend/server.mjs"
+    ],
+    "coverage": [
+      "backend/free-agent-router.test.mjs",
+      "backend/free-router.test.mjs",
+      "backend/server.test.mjs"
+    ],
+    "implementationStatus": "Partially implemented",
+    "evidence": "de378ad • backend regression 52997411652 passed 112 tests with isolated providers. Tested cooldown, abort, fallback boundaries and quota handling. Deployment and live integration not verified."
+  },
+  {
+    "tasks": [
+      "D08.4",
+      "D08.5",
+      "D08.8",
+      "D08.9",
+      "D08.10",
+      "D08.13",
+      "73.2",
+      "85.3"
+    ],
+    "files": [
+      "backend/agent-platform.mjs",
+      "backend/scheduler.mjs",
+      "backend/server.mjs"
+    ],
+    "coverage": [
+      "backend/agent-platform.test.mjs",
+      "backend/scheduler.test.mjs",
+      "backend/server.test.mjs"
+    ],
+    "implementationStatus": "Partially implemented",
+    "evidence": "de378ad • backend regression 52997411652 passed 112 tests with isolated providers. Tested stale leases, duplicate requests after restart and worker cancellation for scheduled public research. Deployment and live integration not verified."
+  },
+  {
+    "tasks": [
+      "D04.5",
+      "D04.7",
+      "D04.10",
+      "D04.11",
+      "D04.12",
+      "83.1",
+      "83.3",
+      "73.2"
+    ],
+    "files": [
+      "ios-rebuild/Sources/MissionPolicy.swift",
+      "ios-rebuild/Sources/MissionRooms.swift",
+      "ios-rebuild/Sources/MissionEngine.swift"
+    ],
+    "coverage": [
+      "ios-rebuild/Tests/MissionPolicyTest.swift"
+    ],
+    "implementationStatus": "Partially implemented",
+    "evidence": "200c04f • Swift policy suite passed inherited restrictions, budgets, suspension, cancellation, deadline and restart handling. Does not prove all agent duties."
+  },
+  {
+    "tasks": [
+      "D05.10",
+      "D05.14",
+      "D05.15",
+      "D05.16",
+      "D01.4"
+    ],
+    "files": [
+      "ios-rebuild/Sources/VerificationLedger.swift"
+    ],
+    "coverage": [
+      "ios-rebuild/Tests/VerificationLedgerTest.swift",
+      "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
+    ],
+    "implementationStatus": "Partially implemented",
+    "evidence": "200c04f • 7270 registered checks, 21810 isolated ledger entries. Verified round trips and build invalidation. Actual control outcomes and physical checks pending."
+  },
+  {
+    "tasks": [
+      "V05.14",
+      "V05.15",
+      "M10.6",
+      "V04.10"
+    ],
+    "files": [
+      "ios-rebuild/Sources/FridayDisplay.swift"
+    ],
+    "coverage": [
+      "ios-rebuild/UITests/FridayUITests.swift"
+    ],
+    "implementationStatus": "Partially implemented",
+    "evidence": "a88acc9 • shipping scene selects the energy fallback. Previous rig restricted to explicit simulator inspection. Human appearance and animation acceptance unmet."
+  },
+  {
+    "tasks": [
+      "D01.1",
+      "D01.2",
+      "D01.9",
+      "D01.10",
+      "17.1",
+      "17.3",
+      "M10.1",
+      "V05.14"
+    ],
+    "implementationStatus": "Partially implemented",
+    "evidence": "Build 74, 200c04f • 20 simulator cases passed. Mixed display gaps of 1.724, 1.465 and 3.337 s remain. 30-minute Linux endurance passed without graphics. See development/apple74.json, endurance74.txt and validation74.md. Physical device tests pending."
   }
 ]

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-BUILD = 73
+BUILD = 74
 STATUS = ['Not implemented', 'Partially implemented', 'Implemented',
           'Automatically verified', 'Physically verified', 'Failed', 'Blocked', 'Requires retesting']
 ORIGIN = '69c55e6918ae0d7a167a16f33e5499bc0df59921c9f5614f07496cac049c7ce6'
@@ -108,11 +108,16 @@ def reconcile(report):
     report['completionDirectives']=list(rows.values())
     ids=[t['id'] for p in phases+report['completionDirectives'] for t in p['tasks']]
     assert len(ids)==len(set(ids))
-    tasks={t['id']:t for row in rows.values() for t in row['tasks']}
+    tasks={t['id']:t for t in all_tasks+[x for row in rows.values() for x in row['tasks']]}
     for update in json.loads((ROOT/'evidence73.json').read_text()):
         assert update['evidence'].strip() and update['implementationStatus'] in STATUS[:3]
         for key in update['tasks']:
             current=tasks[key]
+            for field in ('files','coverage'):
+                extras=update.get(field,[])
+                for f in extras:
+                    assert not Path(f).is_absolute() and ".." not in Path(f).parts and f.startswith(("backend/","ios-rebuild/")),f
+                current[field]=list(dict.fromkeys([*current[field],*extras]))
             current['implementationStatus']=update['implementationStatus']
             current['verificationEvidence'].append(update['evidence'])
     for row in rows.values():
