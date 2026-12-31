@@ -1,0 +1,11 @@
+# Compass 1.6 · Build 75 intermediate evidence
+
+Source e12faae751e685855e8520c745d52a978527f5f0. See validation74.md for the retained changes and incomplete scope. Friday now stores transient panel state under property-specific Observation. The FridayDialogueTest regression confirms unrelated text and pin observers stay idle during gesture and transition changes. These tests cannot prove a hardware speedup.
+
+[Personal IPA](https://github.com/7y4ggpgf49-sys/compass-life-zero./actions/runs/53003951034/artifacts/18346437695) · [Windows package](https://github.com/7y4ggpgf49-sys/compass-life-zero./actions/runs/53003951034/artifacts/18346058485) · [Native results](https://github.com/7y4ggpgf49-sys/compass-life-zero./actions/runs/53003958614) · [Simulator captures](https://github.com/7y4ggpgf49-sys/compass-life-zero./actions/runs/53003958614/artifacts/18350182050) · [Regression](https://github.com/7y4ggpgf49-sys/compass-life-zero./actions/runs/53003958556)
+
+The Personal unsigned arm64 archive passed CI integrity checks. The full application, companion and widget compiled. The first simulator job was cancelled due to Mac capacity. Its retry passed 20 UI tests in 683.563 seconds, zero failures. Each of three mixed simulator checks reported the synthetic guidance target clear and the 11-record fixture passed. The backend suite passed 112 tests, plus the separate connection suite of 8, 157 encrypted command-path checks and 47 simulated checks. No physical verification. The isolated ledger exercised 21,813 rows for 7,271 checks.
+
+Mixed gaps remained at 1.704 seconds in energy, 3.675 in economy and 2.222 in still. The 2.222 second gap arrived during a 107 ms pin interval. This rules out attributing the full pause to pinning alone. Isolated draw callback means were 54.04 and 52.15 Hz. See apple75.json. Hardware pacing, battery, memory and thermal limits remain open.
+
+Visual review failed. Full75.jpg shows the temporary abstract core. Portrait75.jpg has a sharp horizontal discontinuity with thick, faceted strands below. The compact branch had a sixfold coarser sample step, a 5.5-fold stroke multiplier and different paths. These could explain the mismatched strands. A simulator capture artifact remains possible. No cinematic human is shown. Preserve this failure as regression evidence.

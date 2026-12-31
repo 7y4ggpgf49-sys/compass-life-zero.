@@ -1,0 +1,56 @@
+"""Create a review bundle from committed, nonpersonal development evidence."""
+import csv
+import hashlib
+import io
+import json
+from pathlib import Path
+import sys
+from zipfile import ZipFile, ZIP_DEFLATED
+
+root=Path(__file__).resolve().parent
+
+def table(rows):
+    stream=io.StringIO(newline='')
+    writer=csv.DictWriter(stream,list(rows[0]))
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({k:json.dumps(v,ensure_ascii=False) if isinstance(v,(list,dict)) else v for k,v in row.items()})
+    return stream.getvalue().encode('utf-8-sig')
+
+def export(folder):
+    data=(root/'master.json').read_bytes()
+    report=json.loads(data)
+    build=report['completionDirectives'][0]['lastUpdatedBuild']
+    assert build==75
+    groups=[t for p in report['phases'] for t in p['tasks']]
+    extras=[t for p in report['completionDirectives'] for t in p['tasks']]
+    assert len(groups)==report['requirementCounts']['original']
+    assert len(groups+extras)==len(set(t['id'] for t in groups+extras))
+    folder.mkdir(exist_ok=True,parents=True)
+    files={'Compass75-Master-Tracker.json':data}
+    for name in ('agents','connections'):
+        files[name+'.csv']=table(report[name])
+    for name,items in [('original',groups),('additional',extras)]:
+        fields=['id','phase','requirement','implementationStatus','verification','files','dependencies','coverage',
+                'verificationEvidence','remainingDefects','externalBlockers','lastUpdatedBuild']
+        files[name+'.csv']=table([{k:t[k] for k in fields} for t in items])
+    for file in ['CHECKPOINT.md','endurance74.txt','directives73.txt','evidence73.json']+[
+            f'{stem}{b}.{ext}' for b in (74,75) for stem,ext in [('DEVICE','md'),('validation','md'),('files','txt'),
+            ('apple','json'),('portable','txt'),('projection-images/Full','jpg'),('projection-images/Portrait','jpg')]]:
+        files[file]=(root/file).read_bytes()
+    for file in ['Character/README.md','Character/LICENSE.ASSETS.md','Character/inputs.sha256','WORKSPACE-AUDIT.md']:
+        files[file]=(root.parent/'ios-rebuild'/file).read_bytes()
+    files['SHA256SUMS.txt']=''.join(hashlib.sha256(raw).hexdigest()+'  '+n+'\n' for n,raw in files.items()).encode()
+    for name,raw in files.items():
+        target=folder/name
+        target.parent.mkdir(exist_ok=True,parents=True)
+        target.write_bytes(raw)
+    with ZipFile(folder/'Evidence.zip','w',compression=ZIP_DEFLATED) as z:
+        for name,raw in files.items():
+            z.writestr(name,raw)
+    with ZipFile(folder/'Evidence.zip') as z:
+        assert z.testzip() is None and all(z.read(name)==raw for name,raw in files.items())
+    print(len(files),'verified files',len(groups),'original groups',len(extras),'overlapping items')
+
+if __name__=='__main__':
+    export(Path(sys.argv[1]))

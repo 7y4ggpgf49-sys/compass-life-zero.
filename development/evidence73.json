@@ -150,5 +150,36 @@
     ],
     "implementationStatus": "Partially implemented",
     "evidence": "Build 74, 200c04f • 20 simulator cases passed. Mixed display gaps of 1.724, 1.465 and 3.337 s remain. 30-minute Linux endurance passed without graphics. See development/apple74.json, endurance74.txt and validation74.md. Physical device tests pending."
+  },
+  {
+    "tasks": [
+      "17.1",
+      "17.3",
+      "D01.1",
+      "D01.2",
+      "D01.6",
+      "V03.6"
+    ],
+    "implementationStatus": "Partially implemented",
+    "files": [
+      "ios-rebuild/Sources/SingularityWindow.swift",
+      "ios-rebuild/Sources/FridayDialogue.swift",
+      "ios-rebuild/Sources/FridaySimulatorCheck.swift"
+    ],
+    "coverage": [
+      "ios-rebuild/Tests/FridayDialogueTest.swift"
+    ],
+    "evidence": "Build 75 e12faae • Swift observation test confirms isolated panel invalidations. No evidence of hardware frame pacing."
+  },
+  {
+    "tasks": [
+      "D01.1",
+      "D01.9",
+      "M04.1",
+      "V05.14",
+      "M10.1"
+    ],
+    "implementationStatus": "Partially implemented",
+    "evidence": "Build 75 e12faae • 20 simulator UI passes and three clearances. Mixed economy gap 3.675 s. Portrait crop shows faceted strands with a horizontal discontinuity. Visual review failed. See development/validation75.md."
   }
 ]
