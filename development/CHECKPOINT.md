@@ -23,3 +23,9 @@ Use the native branch `compass-1-6-native`. The prior rollback source is Build 5
 ## Reproduction
 
 From `ios-rebuild` run `python3 Tests/workspace_audit.py --check`, `python3 Tests/web_parity.py --check`, `python3 -B Tests/verification_inventory_test.py`, `python3 Tests/verification_inventory.py --check` and `bash Tests/alerts.sh`. The last command includes the mission policy, briefing, mesh and full catalog persistence suites. Darwin-only tests run on macOS. For changed controls regenerate the three inventories before checking them. Keep verification fixtures isolated from personal data.
+
+## Build 67 continuation
+
+Start from 9d21ad6 on compass-1-6-native and check for subsequent fixes. Compare 528a35a with HEAD for this iteration. The master.json extensions retain G01–G20 and A01–A26 alongside all original phases. The portable Swift, Python, regression and guide matrix evidence is in validation67.md, matrix67.txt, files67.txt and portable67.txt. Never treat the portable matrix as a test of actual iPhone navigation.
+
+First check Apple run 52879208023 and package run 52879200109 for 9d21ad6. Address any compiler or UI test failures before using that artifact. Next finish G02 and G03 by emitting explicit scene and tagged-field identifiers from Tests/verification_inventory.py rather than inferring the first dependency. Map conditional targets without bypassing signing guards. Test entry from nested preferences and drafts. Check device relaunch after a deferred answer and a changed build, then implement cross-account prerequisite enforcement, attempt history and bounded repair adapters. Keep 66 as a rollback reference. Do not delete or reset storage.
