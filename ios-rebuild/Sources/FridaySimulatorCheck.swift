@@ -88,9 +88,9 @@ struct FridaySimulatorCheck:View {
     @State private var mounted = 0
     @State private var catalogResult = ""
     @ViewBuilder private var home: some View {
-        if ProcessInfo.processInfo.arguments.contains("-FridayPresentation") {
-            PresenceStage(owner:owner)
-        } else if ProcessInfo.processInfo.arguments.contains("-FridayEditors") {
+        // Presentation seeds a local metric only. Enter through the shipping
+        // Today → Quick commands route so navigation is exercised as well.
+        if ProcessInfo.processInfo.arguments.contains("-FridayEditors") {
             NavigationStack {
                 List {
                     NavigationLink("Travel checklist") { PackingTool() }
