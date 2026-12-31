@@ -235,7 +235,7 @@ struct FridayFollowUps: View {
                 Section(label) {
                     ForEach(tasks.filter { !$0.isComplete && $0.title.hasPrefix(label + " • ") }) { task in
                         Text(task.title)
-                        Text(task.dueDate.formatted()).foregroundStyle(.secondary).fridayLens(.deadline)
+                        Text(task.dueDate.formatted()).foregroundStyle(.secondary)
                         Button("Mark resolved") {
                             do {
                                 try TaskProgress.toggle(task,context:db)

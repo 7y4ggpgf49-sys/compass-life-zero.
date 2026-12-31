@@ -143,7 +143,7 @@ struct CashPlanner: View {
                 LineMark(x: .value("Day", row.id), y: .value("USD", Double(row.adjusted) / 100), series: .value("Case","Purchase")).foregroundStyle(.cyan)
             }.chartXSelection(value: $selected).frame(height: 185)
             if let row = plan.rows.first(where: { cal.isDate($0.id, inSameDayAs: selected ?? Date()) }) {
-                Text(row.id.formatted(date: .abbreviated, time: .omitted)).fridayLens()
+                Text(row.id.formatted(date: .abbreviated, time: .omitted))
                 LabeledContent("Deposits / bills", value: cash(row.deposit) + " / " + cash(row.bills))
                 LabeledContent("Base", value: cash(row.balance)).foregroundStyle(Atlas.accent)
                 LabeledContent("Miss first check", value: cash(row.stressed)).foregroundStyle(.orange)
@@ -171,7 +171,7 @@ struct CashPlanner: View {
         let first = plan.rows.first { $0[keyPath: key] < plan.reserve }
         let low = plan.rows.map { $0[keyPath: key] }.min() ?? 0
         return VStack(alignment: .leading) {
-            Text(title).font(.headline).fridayLens()
+            Text(title).font(.headline)
             if let first {
                 Text("First below reserve on " + first.id.formatted(date: .abbreviated, time: .omitted) + " · peak gap " + cash(plan.reserve - low))
             } else { Text("Reserve maintained across 90 days.") }

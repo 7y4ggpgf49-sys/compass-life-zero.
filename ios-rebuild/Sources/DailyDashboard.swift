@@ -27,7 +27,7 @@ struct DailyDashboard:View {
                 LabeledContent("Water",value:summary("Water (oz)","oz"))
                 LabeledContent("Protein",value:summary("Protein (g)","g"))
                 LabeledContent("Sleep",value:summary("Sleep (min)","min"))
-            }.padding().compassCard().fridayLens()
+            }.padding().compassCard()
         }.buttonStyle(.plain)
     }
     var body:some View {
@@ -38,7 +38,7 @@ struct DailyDashboard:View {
                     Label("Cash flow today",systemImage:"banknote").font(.headline)
                     LabeledContent("Income",value:summary("Income","USD"))
                     LabeledContent("Expenses",value:summary("Expense","USD"))
-                }.padding().compassCard().fridayLens()
+                }.padding().compassCard()
             }.buttonStyle(.plain)
         }
         if health && !healthFirst { wellness }

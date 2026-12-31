@@ -193,7 +193,7 @@ struct FridayPreferences:View {
                 Text("Pin pauses the passage. Dismiss still closes it immediately.").font(.caption)
                 LabeledContent("Animation duration", value: String(format:"%.2f s",FridayBubblePolicy.duration(speed:bubbleSpeed)))
                 Slider(value:$bubbleSpeed,in:0.5...2,step:0.1).accessibilityLabel("Dialogue animation speed")
-                Text("Long replies advance a few lines at a time. Tap the words for the full conversation. Pin to keep reading or hold Friday to reopen the last message.")
+                Text("Long replies advance a few lines at a time. Tap the words for the full conversation. Pin to keep reading or use Quick commands to reopen the last message.")
                     .font(.footnote)
             }.id("Dialogue transitions")
             Section("Energy and motion") {
@@ -217,8 +217,9 @@ struct FridayPreferences:View {
                 }
                 LabeledContent("Particle density",value:density.formatted(.percent))
                 Slider(value:$density,in:0...1,step:0.05).accessibilityLabel("Particle density")
-                LabeledContent("Transfer speed",value:travel.formatted(.percent))
-                Slider(value:$travel,in:0.5...2,step:0.1).accessibilityLabel("Transfer speed").disabled(!roam)
+                Toggle("Rotate energy by dragging in Presentation",isOn:$roam)
+                LabeledContent("Rotation sensitivity",value:travel.formatted(.percent))
+                Slider(value:$travel,in:0.5...2,step:0.1).accessibilityLabel("Rotation sensitivity").disabled(!roam)
                 Toggle("React to voice amplitude",isOn:$audio)
                 LabeledContent("Voice responsiveness",value:gain.formatted(.percent))
                 Slider(value:$gain,in:0...2,step:0.05).accessibilityLabel("Voice responsiveness").disabled(!audio)
@@ -237,7 +238,7 @@ struct FridayPreferences:View {
                 Toggle("Interrupt Friday by voice",isOn:$interrupt)
                 Text("During a voice conversation, say “Friday, wait” or “Friday, stop”. Wait for listening to resume before continuing. Uses the microphone and on-device recognition during playback on supported routes.").font(.footnote)
                 Toggle("Recover interrupted audio",isOn:$recover)
-                Text("Tap Reply to type, or tap the microphone beside the dialogue to speak. Double-tap Friday to start or stop a voice turn. Enable microphone and speech access with a manual voice request first. Listening pauses during playback and when Compass leaves the foreground.").font(.footnote)
+                Text("Tap Reply to type, or tap the microphone beside the dialogue to speak. Use the voice control in Friday to start or stop a voice turn. Enable microphone and speech access with a manual voice request first. Listening pauses during playback and when Compass leaves the foreground.").font(.footnote)
             }.id("Awakening and conversation")
             Section("Interruptions") {
                 Toggle("Allow local page context",isOn:$page)

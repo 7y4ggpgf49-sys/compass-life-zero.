@@ -165,7 +165,7 @@ struct RoutineDesk: View {
             ForEach(routines.filter { shelf == 0 || $0.paused == (shelf == 2) }) { routine in
                 Section(routine.title) {
                     Text(routine.steps.joined(separator:" → "))
-                    Text(routine.paused ? "Paused" : "Next · " + routine.next.formatted()).font(.caption).fridayLens()
+                    Text(routine.paused ? "Paused" : "Next · " + routine.next.formatted()).font(.caption)
                     if let id = routine.requiredTaskID {
                         let task = tasks.first { $0.id == id }
                         Label(task?.title ?? "Missing task • change requirements",

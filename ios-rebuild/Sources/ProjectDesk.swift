@@ -62,13 +62,13 @@ struct ProjectDesk: View {
                     ProjectDetail(project: project)
                 } label: {
                     VStack(alignment: .leading, spacing: 9) {
-                        Label(project.title, systemImage: project.shoot ? "camera.aperture" : "flag.checkered").fridayLens()
+                        Label(project.title, systemImage: project.shoot ? "camera.aperture" : "flag.checkered")
                             .font(.title3.weight(.semibold)).foregroundStyle(Atlas.metal)
-                        Text(project.scheduled.formatted()).font(.caption).fridayLens(.deadline)
+                        Text(project.scheduled.formatted()).font(.caption)
                         ProgressView(value: Double(project.done.count), total: Double(max(1, project.steps.count)))
-                        Text("\(project.done.count)/\(project.steps.count) " + (project.shoot ? "shots" : "milestones")).font(.caption).fridayLens()
+                        Text("\(project.done.count)/\(project.steps.count) " + (project.shoot ? "shots" : "milestones")).font(.caption)
                         if let next = project.steps.first(where: { !project.done.contains($0) }) {
-                            Text("Next • " + next).font(.subheadline).fridayLens()
+                            Text("Next • " + next).font(.subheadline)
                         }
                     }.padding(.vertical, 12)
                 }.swipeActions { Button("Delete", role: .destructive) { deleting = project } }
@@ -133,7 +133,7 @@ private struct ProjectDetail: View {
                     if let next = project.steps.first(where:{ !project.done.contains($0) }) {
                         Label(next,systemImage:project.shoot ? "camera" : "arrow.right.circle").font(.headline)
                     } else { Label("All steps finished",systemImage:"checkmark.circle") }
-                }.padding().compassCard().fridayLens()
+                }.padding().compassCard()
             }
             Section {
                 TextField("Project name", text: $project.title)

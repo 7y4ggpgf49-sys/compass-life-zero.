@@ -24,7 +24,7 @@ struct SportCoach: View {
                     }
                 }.frame(height:22).accessibilityHidden(true)
                 Text("\(rounds*work) seconds active · \((rounds-1)*rest) seconds resting")
-            }.padding().compassCard().fridayLens()
+            }.padding().compassCard()
             Section("Interval builder") {
                 Stepper("\(rounds) rounds", value: $rounds, in: 2...20)
                 Stepper("\(work) seconds active", value: $work, in: 30...300, step: 15)

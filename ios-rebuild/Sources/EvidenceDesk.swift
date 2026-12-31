@@ -37,7 +37,7 @@ struct EvidenceEditor: View {
             VStack(alignment:.leading,spacing:16) {
             Label("Check the original",systemImage:"link").font(.caption.bold())
             VStack(alignment:.leading,spacing:10) {
-                Text(verbatim: source.title).font(.headline).fridayLens()
+                Text(verbatim: source.title).font(.headline)
                 Link(destination: source.url) { Text(verbatim: source.id) }
                 Text("Record your own assessment. A search result alone does not verify a claim.").font(.caption)
             }.padding().compassCard().id("Check the original")

@@ -58,7 +58,7 @@ struct PDFTextEditor: View {
             .orbitSheet(isPresented: Binding(get:{ proposed != nil },set:{ if !$0 { proposed = nil } })) {
                 if let target = proposed {
                     VStack {
-                        Text("Text-only replacement").font(.headline).fridayLens()
+                        Text("Text-only replacement").font(.headline)
                         Image(uiImage:target.thumbnail(of:CGSize(width:900,height:1300),for:.mediaBox))
                             .resizable().scaledToFit().accessibilityLabel("Preview of rebuilt page")
                         Button("Replace original page in copy",role:.destructive) {

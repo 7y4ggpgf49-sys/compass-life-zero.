@@ -117,6 +117,11 @@ struct PresenceControls:View {
 }
 
 struct PresenceStage:View {
+    @AppStorage("singularity.roam") private var rotate = true
+    @AppStorage("gravity.travel") private var sensitivity = 1.0
+    private func rotation(_ width:CGFloat) -> Double {
+        Double(width) * min(2,max(0.5,sensitivity)) / 150
+    }
     @ObservedObject var owner:LivingFriday
     @Environment(\.dismiss) private var dismiss
     @AppStorage("compass.motion") private var motion = true
@@ -137,11 +142,11 @@ struct PresenceStage:View {
                     LivingOrb(owner:owner,diameter:min(geo.size.width,geo.size.height),moving:motion,
                               lowPower:FridayLivingLayer.conserve,stage:true,pointing:direction,yaw:bounded(yaw+turn))
                         .overlay {
-                            Color.clear.contentShape(Rectangle())
+                            if rotate { Color.clear.contentShape(Rectangle())
                                 .gesture(DragGesture(minimumDistance:12)
-                                    .updating($turn) { drag,state,_ in state = Double(drag.translation.width)/150 }
-                                    .onEnded { yaw = bounded(yaw+Double($0.translation.width)/150) })
-                                .accessibilityHidden(true)
+                                    .updating($turn) { drag,state,_ in state = rotation(drag.translation.width) }
+                                    .onEnded { yaw = bounded(yaw+rotation($0.translation.width)) })
+                                .accessibilityHidden(true) }
                         }
                         .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { frame = $0 }
                         .frame(maxWidth:.infinity,maxHeight:.infinity)

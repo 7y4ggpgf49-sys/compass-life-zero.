@@ -549,7 +549,7 @@ struct AssistantScreen: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
-                        if lines.isEmpty && assistantLayouts.current.face != .minimal { welcome.fridayLens().padding(.top, 38) }
+                        if lines.isEmpty && assistantLayouts.current.face != .minimal { welcome.padding(.top, 38) }
                         ForEach(lines) { line in
                             if assistantLayouts.current.face == .minimal { Text(verbatim:(line.role == "assistant" ? "Friday · " : "You · ")+line.text).textSelection(.enabled).id(line.id) } else { HStack {
                                 if line.role == "assistant" { bubble(line.text, assistant: true); Spacer(minLength: 28) }
@@ -654,7 +654,7 @@ struct AssistantScreen: View {
             }
             .padding()
             .background(.regularMaterial)
-            .fridayLens(.control)
+
         }
         .background { CompassSky() }
         .sensoryFeedback(.selection, trigger: lines.count)
@@ -820,7 +820,7 @@ struct AssistantScreen: View {
             .foregroundStyle(.primary)
             .textSelection(.enabled)
             .background { if !assistant { CompassPane(radius:18) } }
-            .fridayLens(.message)
+
             .frame(maxWidth: 310, alignment: assistant ? .leading : .trailing)
     }
 
@@ -1481,7 +1481,7 @@ struct NativeCalendarScreen: View {
                 }
                 ForEach(Array(calendar.events.enumerated()), id: \.offset) { _, event in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(event.title ?? "Untitled event").font(.headline).fridayLens(.deadline)
+                        Text(event.title ?? "Untitled event").font(.headline)
                         Text(event.startDate.formatted(date: .abbreviated, time: .shortened) + " · " + event.endDate.formatted(date: .omitted, time: .shortened))
                             .font(.caption).foregroundStyle(Atlas.muted)
                         if event.calendar?.allowsContentModifications == true {
@@ -1645,10 +1645,10 @@ struct NativeFinanceScreen: View {
                 }
                 ForEach(backend.accounts) { account in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(account.name).font(.headline).fridayLens()
+                        Text(account.name).font(.headline)
                         if let mask = account.mask { Text("•••• \(mask)").font(.caption).foregroundStyle(Atlas.muted) }
                         if let current = account.current {
-                            Text(current, format: .currency(code: account.currency ?? "USD")).font(.title3.weight(.semibold)).fridayLens()
+                            Text(current, format: .currency(code: account.currency ?? "USD")).font(.title3.weight(.semibold))
                         }
                     }
                 }
@@ -1853,7 +1853,7 @@ struct NativeDailyBriefingScreen: View {
                         Text(Date.now.formatted(.dateTime.weekday(.wide).day().month())).font(.headline)
                         Text("\(today.count-closed) left today · \(overdue.count) overdue")
                     }
-                }.padding().compassCard().fridayLens(.deadline)
+                }.padding().compassCard()
             }
             Section("Daily progress") {
                 LabeledContent("Completed today’s scheduled tasks", value: "\(today.filter { $0.isComplete }.count)/\(today.count)")

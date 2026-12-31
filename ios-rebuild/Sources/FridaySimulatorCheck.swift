@@ -109,10 +109,10 @@ struct FridaySimulatorCheck:View {
         for item in WorkspaceEntry.all {
             catalogID = item.id
             for _ in 0..<100 {
-                if mounted == item.id && owner.phase == .active && owner.orbFrame.isEmpty { break }
+                if mounted == item.id && owner.phase == .active && owner.surfaceFrames.isEmpty { break }
                 try? await Task.sleep(for:.milliseconds(100))
             }
-            guard mounted == item.id,owner.orbFrame.isEmpty else { catalogResult = "Mount failed " + item.title; return }
+            guard mounted == item.id,owner.surfaceFrames.isEmpty else { catalogResult = "Mount failed " + item.title; return }
             owner.submitOrbit("Help here")
             for _ in 0..<100 {
                 if owner.orbitQuestion == nil && !owner.busy && owner.text.hasPrefix(item.title + ".") { break }
@@ -148,7 +148,7 @@ struct FridaySimulatorCheck:View {
             } else if flags.contains("-FridayCatalog") { await walkRoutes() }
             else if flags.contains("-FridayBubbleCheck") {
                 for _ in 0..<120 {
-                    if owner.phase == .active && owner.orbFrame.isEmpty { break }
+                    if owner.phase == .active && owner.surfaceFrames.isEmpty { break }
                     try? await Task.sleep(for:.milliseconds(100))
                 }
                 if flags.contains("-FridayLongReply") {
@@ -230,12 +230,12 @@ struct FridaySimulatorCheck:View {
                 try verify(WorkspaceKnowledge.guide(entry.title)?.route == entry.id, "Missing context: " + entry.title)
                 try verify(WorkspaceKnowledge.answer("help here",page:entry.title)?.contains(entry.title) == true,"Missing help: " + entry.title)
             }
-            try verify(owner.orbFrame.isEmpty && owner.phase == .active,"unobstructed workspace")
+            try verify(owner.surfaceFrames.isEmpty && owner.phase == .active,"unobstructed workspace")
             let identity = ObjectIdentifier(owner)
             probe.begin()
             probe.mark("guidance")
             try await Task.sleep(for:.milliseconds(350))
-            try verify(owner.orbFrame.isEmpty && owner.bubbleFrame.isEmpty,"standby")
+            try verify(owner.surfaceFrames.isEmpty && owner.bubbleFrame.isEmpty,"standby")
             probe.mark("route")
             let actions = FridayActions()
             let calendar = CompassCalendar()
@@ -271,16 +271,16 @@ struct FridaySimulatorCheck:View {
             try verify(planResult.hasPrefix("Saved 2"),"plan link readback")
             probe.mark("planner")
             tab = 1
-            try await settle { identity == ObjectIdentifier(owner) && owner.orbFrame.isEmpty && owner.area == "Life" }
-            try verify(identity == ObjectIdentifier(owner) && owner.orbFrame.isEmpty && owner.area == "Life","navigation preserved session")
+            try await settle { identity == ObjectIdentifier(owner) && owner.surfaceFrames.isEmpty && owner.area == "Life" }
+            try verify(identity == ObjectIdentifier(owner) && owner.surfaceFrames.isEmpty && owner.area == "Life","navigation preserved session")
             probe.mark("assistant")
             owner.open()
-            try await settle { owner.expanded && tab == 2 && owner.orbFrame.isEmpty }
-            try verify(owner.expanded && tab == 2 && owner.orbFrame.isEmpty,"full conversation")
+            try await settle { owner.expanded && tab == 2 && owner.surfaceFrames.isEmpty }
+            try verify(owner.expanded && tab == 2 && owner.surfaceFrames.isEmpty,"full conversation")
             probe.mark("minimize")
             owner.minimize()
-            try await settle { !owner.expanded && tab == 1 && owner.orbFrame.isEmpty }
-            try verify(!owner.expanded && tab == 1 && owner.orbFrame.isEmpty,"return to Life")
+            try await settle { !owner.expanded && tab == 1 && owner.surfaceFrames.isEmpty }
+            try verify(!owner.expanded && tab == 1 && owner.surfaceFrames.isEmpty,"return to Life")
             probe.mark("firstBubble")
             owner.say("The task is saved for tomorrow.")
             try await settle { !owner.bubbleFrame.isEmpty }
@@ -322,10 +322,10 @@ struct FridaySimulatorCheck:View {
                 if owner.suggestions.isEmpty { break }
                 try await Task.sleep(for:.milliseconds(100))
             }
-            try verify(owner.suggestions.isEmpty && tab == 1,"conversation delivered on Planner")
+            try verify(owner.suggestions.isEmpty && tab == 1,"conversation delivered on Life")
             result = "PASS • 11-record encrypted recovery in both routine modes, navigation, confirmation, in-memory task readback, full conversation and bubble. " + metrics
         } catch { result = "FAIL • " + error.localizedDescription + " " + probe.end() }
-        result += " • " + String(describing:owner.orbFrame) + "\n"
+        result += " • " + "visible surfaces "+String(owner.surfaceFrames.count) + "\n"
         try? result.write(to:file,atomically:true,encoding:.utf8)
     }
 }

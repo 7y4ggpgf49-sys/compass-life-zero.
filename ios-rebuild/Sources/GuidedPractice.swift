@@ -178,7 +178,7 @@ struct PracticeLab: View {
             }.id("Next seven days")
             Section("Extra practice • missed cards") {
                 if let card = drill.first {
-                    Text(card.question).font(.headline).fridayLens()
+                    Text(card.question).font(.headline)
                     if revealed {
                         Text(card.answer)
                         Button("Recalled") { mark(true) }

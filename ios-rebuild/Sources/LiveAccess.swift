@@ -102,7 +102,7 @@ struct LiveAccess:View {
                 }
                 VStack(alignment:.leading,spacing:14) {
                     ForEach(AccessProbe.allCases) { probe in row(probe) }
-                }.padding().compassCard().fridayLens()
+                }.padding().compassCard()
                 NavigationLink("Manage server credentials") { NativeBackendSettingsScreen() }
                 NavigationLink("Manage Google connections") { GoogleDesk() }
                 NavigationLink("Manage bank links") { BankDesk() }

@@ -44,17 +44,21 @@ struct FridaySurface:View {
                     }.padding(.horizontal).background(.bar)
                     .tint(state == .listening ? Color.blue : state == .reasoning ? Color.purple : Color.primary)
                 }
-            }.accessibilityElement(children:.contain).accessibilityIdentifier("friday.surface")
+            }.modifier(FridaySurfaceBounds(owner:owner)).accessibilityElement(children:.contain).accessibilityIdentifier("friday.surface")
         }
     }
 }
 
 private struct FridaySignal:View {
+    @AppStorage("gravity.audio") private var enabled = true
+    @AppStorage("gravity.voiceGain") private var gain = 1.0
+    private func amplitude(_ level:Float) -> CGFloat { CGFloat(min(1,max(0,Double(level)*gain))) }
     @EnvironmentObject private var voice:CompassVoice
     var body:some View {
         HStack(spacing:2) {
-            ForEach(Array(voice.levels.indices.suffix(12)),id:\.self) { index in
-                Capsule().fill(.orange).frame(width:3,height:2+22*CGFloat(min(1,max(0,voice.levels[index]))))
+            if enabled { ForEach(Array(voice.levels.indices.suffix(12)),id:\.self) { index in
+                Capsule().fill(.orange).frame(width:3,height:2+22*amplitude(voice.levels[index]))
+            }
             }
         }.frame(height:28).accessibilityHidden(true).allowsHitTesting(false)
     }

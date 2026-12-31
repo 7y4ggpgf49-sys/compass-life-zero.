@@ -40,7 +40,7 @@ struct MonthlyBudget: View {
                             Text("Recorded cash flow").font(.caption)
                             Text(usd(current.income - current.spending))
                                 .font(.title.bold()).monospacedDigit().foregroundStyle(dashboardAccent)
-                        }.listRowBackground(CompassPane().fridayLens())
+                        }.listRowBackground(CompassPane())
                         if limit > 0 {
                             let remaining = limit - current.spending
                             ProgressView(value: min(1.0, Double(current.spending) / Double(limit))) {

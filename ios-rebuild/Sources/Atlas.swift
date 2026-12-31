@@ -45,7 +45,7 @@ struct DayCompass: View {
                     .accessibilityHidden(true)
             }.padding(20).frame(maxWidth:.infinity,alignment:.leading)
         }.frame(minHeight:176)
-        .compassCard(26,refract:true).fridayLens()
+        .compassCard(26,refract:true)
         .accessibilityElement(children:.ignore)
         .accessibilityLabel("Today’s planner")
         .accessibilityValue(total == 0 ? "No tasks scheduled" : "\(done) of \(total) tasks complete")
@@ -70,7 +70,7 @@ struct WorkspaceCard: View {
             Text(title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.leading)
         }
         .padding(15).frame(maxWidth:.infinity,minHeight:110,alignment:.leading)
-        .compassCard(19,refract:true).fridayLens()
+        .compassCard(19,refract:true)
     }
 }
 
@@ -100,7 +100,7 @@ struct WeekRail: View {
                             Capsule().frame(width:CGFloat(min(count,5) * 3 + 3),height:3).opacity(count == 0 ? 0.14 : 1)
                         }.padding(.vertical,12).frame(minWidth:max(44,dayWidth),maxWidth:.infinity)
                             .foregroundStyle(selected ? Color.white : Atlas.accent)
-                            .background(selected ? Atlas.accent : Atlas.panel,in:Capsule()).fridayLens()
+                            .background(selected ? Atlas.accent : Atlas.panel,in:Capsule())
                             .overlay(Capsule().stroke(Atlas.accent.opacity(selected ? 1 : 0.25), lineWidth:selected ? 2 : 1))
                     }.buttonStyle(.plain)
                     .accessibilityLabel(date.formatted(date:.long,time:.omitted) + ", \(count) open tasks")

@@ -29,7 +29,7 @@ struct GoalDesk: View {
         CompassList {
             Section {
                 let count = goals.filter(\.isComplete).count
-                Text("\(count) of \(goals.count) complete").font(.title.bold()).foregroundStyle(Atlas.metal).fridayLens()
+                Text("\(count) of \(goals.count) complete").font(.title.bold()).foregroundStyle(Atlas.metal)
                 ProgressView(value: Double(count), total: Double(max(1,goals.count)))
                 LifeFill(field:"goal",target:$name)
                 TextField("New goal", text: $name).guideField("New goal",empty:name.isEmpty)
@@ -39,7 +39,7 @@ struct GoalDesk: View {
                     catch { db.rollback(); self.error = error.localizedDescription }
                 }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
-            }.listRowBackground(CompassPane().fridayLens())
+            }.listRowBackground(CompassPane())
             Section("Track a goal") {
                 ForEach(goals) { goal in
                     let metric = metrics.first { $0.goalID == goal.id }
@@ -47,10 +47,10 @@ struct GoalDesk: View {
                         GoalEditor(goal: goal, metric: metric)
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            Label(goal.title, systemImage: goal.isComplete ? "checkmark.seal.fill" : "target").fridayLens()
+                            Label(goal.title, systemImage: goal.isComplete ? "checkmark.seal.fill" : "target")
                             if let metric {
                                 ProgressView(value: Double(min(metric.achieved,metric.target)), total: Double(metric.target))
-                                Text("\(metric.achieved)/\(metric.target) \(metric.unit) · " + metric.deadline.formatted(date: .abbreviated, time: .omitted)).font(.caption).fridayLens(.deadline)
+                                Text("\(metric.achieved)/\(metric.target) \(metric.unit) · " + metric.deadline.formatted(date: .abbreviated, time: .omitted)).font(.caption)
                             }
                         }.padding(.vertical, 6)
                     }
@@ -109,7 +109,7 @@ private struct GoalEditor: View {
                         Text("\(achieved) of \(target) \(unit)").monospacedDigit()
                     }
                     Label(deadline.formatted(date:.abbreviated,time:.shortened),systemImage:"flag.checkered")
-                }.padding().compassCard().fridayLens(.deadline)
+                }.padding().compassCard()
             }
             Section("Measurement") {
                 if let total = Int(target),total > 0,let value = Int(achieved),value >= 0 {
@@ -140,7 +140,7 @@ private struct GoalEditor: View {
                     Text("Use a positive whole-number target, a lower completed amount and a deadline in the next 365 days for an open goal.").font(.caption)
                 }
                 ForEach(steps) { step in
-                    Text(step.title + "\n" + step.due.formatted()).font(.callout).fridayLens(.deadline)
+                    Text(step.title + "\n" + step.due.formatted()).font(.callout)
                 }
                 Button("Save and add missing checkpoints to Tasks") { save(steps) }.disabled(steps.isEmpty)
                 Text("Existing tasks stay in place. Completing tasks does not change your measured progress.").font(.caption)

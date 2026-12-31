@@ -3,12 +3,11 @@ import SwiftData
 import UIKit
 
 @MainActor final class LivingFriday:ObservableObject {
-    let gravity = FridayGravity()
     // Use actual SwiftUI layout, independent of any hidden UIKit marker.
     struct Attention:Equatable { let id:UUID;let frame:CGRect }
     @Published var attention:Attention?
     @Published var touchPulse = UUID()
-    var orbFrame = CGRect.zero
+    var surfaceFrames:[UUID:CGRect] = [:]
     var bubbleFrame = CGRect.zero
     var window:UIWindow? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -94,6 +93,7 @@ import UIKit
         if interviewActive { interviewKeyboard = UUID(); return }
         guard !busy || inConversation else { return }
         awake = true
+        hiddenUntil = nil
         lastInteraction = Date()
         respondToSuggestion(true)
         menu = false
@@ -216,6 +216,7 @@ import UIKit
     func listen() {
         if interviewActive { interviewVoice = UUID(); return }
         lastInteraction = Date()
+        hiddenUntil = nil
         if !expanded { direct = true; awake = true }
         needsMic = true
         listeningRequest = UUID()
@@ -267,32 +268,5 @@ import UIKit
         menu = false
         say(lastBubble)
         bubblePinned = !text.isEmpty
-    }
-
-    // Only inspect visible geometry. No field values, accessibility labels
-    // or rendered pixels are collected or transmitted.
-    func obstacles() -> [CGRect] {
-        guard let window else { return [] }
-        var result = gravity.controls
-        var count = 0
-        func inspect(_ view:UIView) {
-            guard !view.isHidden,view.alpha > 0.05,count < 450 else { return }
-            count += 1
-            let r = view.convert(view.bounds,to:window)
-            guard r.intersects(window.bounds) else { return }
-            if (view as? UIControl)?.isTracking == true || (view.isFirstResponder && view is UIKeyInput) ||
-               (view as? UIScrollView)?.isDragging == true || (view as? UIScrollView)?.isDecelerating == true {
-                gravity.interactingUntil = ProcessInfo.processInfo.systemUptime + 0.85
-            }
-            if view is UIControl || view is UITextView || view is UILabel ||
-                view is UINavigationBar || view is UITabBar || view is UIToolbar ||
-                (view.isAccessibilityElement && r.height < 180) {
-                result.append(r)
-                return
-            }
-            for v in view.subviews { inspect(v) }
-        }
-        inspect(window)
-        return result
     }
 }

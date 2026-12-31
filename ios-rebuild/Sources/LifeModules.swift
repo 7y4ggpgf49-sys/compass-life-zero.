@@ -24,7 +24,7 @@ struct LifeModules: View {
             NavigationLink { WeeklyInsights() } label: {
                 Label("Weekly insights and daily alerts", systemImage: "chart.xyaxis.line")
                     .font(.headline).foregroundStyle(dashboardAccent).padding(.vertical, 10)
-            }.listRowBackground(CompassPane().fridayLens())
+            }.listRowBackground(CompassPane())
             NavigationLink("Mood, energy and stress") { MoodEntry() }
             }
             let matches = Self.categories.values.sorted().filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
@@ -99,13 +99,13 @@ struct WeeklyInsights: View {
             }.tint(dashboardAccent)
             HStack {
                 VStack(alignment: .leading) {
-                    Text("Last 7 days").font(.caption).fridayLens()
-                    Text(total(current)).font(.title.bold()).foregroundStyle(dashboardAccent).fridayLens()
+                    Text("Last 7 days").font(.caption)
+                    Text(total(current)).font(.title.bold()).foregroundStyle(dashboardAccent)
                 }
                 Spacer()
                 VStack(alignment: .trailing) {
-                    Text("Prior 7 days").font(.caption).fridayLens()
-                    Text(total(prior)).font(.title2.weight(.medium)).fridayLens()
+                    Text("Prior 7 days").font(.caption)
+                    Text(total(prior)).font(.title2.weight(.medium))
                 }
             }.monospacedDigit()
             if !days.isEmpty {
@@ -115,7 +115,7 @@ struct WeeklyInsights: View {
                         .foregroundStyle(day < week ? Color.gray : dashboardAccent)
                         .cornerRadius(3)
                 }.frame(height: 110)
-                Text("\(days.count) of 14 days logged • missing days are unknown.").font(.caption).fridayLens()
+                Text("\(days.count) of 14 days logged • missing days are unknown.").font(.caption)
             } else { Text("No entries in the last 14 days.").font(.caption) }
             NavigationLink("Log \(feature)") { DailyBook(category: feature) }
         }.padding(.vertical, 8)
@@ -130,7 +130,7 @@ struct WeeklyInsights: View {
         let previous = calendar.date(byAdding: .day,value: -7,to: week) ?? week
         let recent = rows.filter { $0.created >= previous && $0.created <= now }
         CompassList("WeeklyInsights",["Today's alerts", "Your daily targets • zero disables", "Recorded totals • this week / prior week"]) {
-            comparison(recent, week: week).listRowBackground(CompassPane().fridayLens())
+            comparison(recent, week: week).listRowBackground(CompassPane())
             Section("Today's alerts") {
                 LabeledContent("Overdue tasks",value: String(tasks.filter { !$0.isComplete && $0.dueDate < now }.count))
                 ForEach(bills.filter { !$0.paid && $0.due <= now || !$0.paid && calendar.isDateInToday($0.due) }) { bill in

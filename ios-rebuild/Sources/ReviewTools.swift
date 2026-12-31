@@ -11,7 +11,7 @@ struct ReviewTools: View {
             }
             Spacer()
             Image(systemName:"chevron.right")
-        }.multilineTextAlignment(.leading).padding().compassCard().fridayLens()
+        }.multilineTextAlignment(.leading).padding().compassCard()
     }
     var body: some View {
         ScrollView {

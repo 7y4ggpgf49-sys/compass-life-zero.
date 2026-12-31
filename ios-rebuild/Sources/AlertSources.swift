@@ -188,7 +188,7 @@ struct AlertSourcesPanel: View {
                 Text("\(enabled.count) of \(channels.count) automatic sources").font(.headline)
                 ProgressView(value:Double(enabled.count),total:Double(channels.count))
                 Text(enabled.map(\.label).joined(separator:" · ")).font(.caption)
-            }.padding().compassCard().fridayLens()
+            }.padding().compassCard()
             Section {
                 Text("Choose which records Compass may use for local alerts. Source switches apply immediately. Save timing changes below.")
                 Text("Schedules use the latest saved records at refresh time. Schedules cover today and the next seven days. iOS may limit the number delivered.").font(.footnote)

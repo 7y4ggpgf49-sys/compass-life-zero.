@@ -126,13 +126,13 @@ struct OfficeDesk: View {
                     }),layout:$layout)
                 } else {
                 documentTools
-                TextEditor(text: Binding(get: { text }, set: { text = $0; previousText = nil })).accessibilityLabel("Document text").fridayLens(.control)
+                TextEditor(text: Binding(get: { text }, set: { text = $0; previousText = nil })).accessibilityLabel("Document text")
                 }
             } else {
                 worksheetControls
                 formatBar
                 HStack {
-                    Text(OfficeSheet.address(selected)).foregroundStyle(.yellow).fridayLens()
+                    Text(OfficeSheet.address(selected)).foregroundStyle(.yellow)
                     TextField("Value or formula", text: cellBinding(page, selected))
                         .textFieldStyle(.roundedBorder).autocorrectionDisabled().textInputAutocapitalization(.never)
                 }
@@ -184,7 +184,7 @@ struct OfficeDesk: View {
                 }
             }
             Spacer()
-            Text("\(text.split(whereSeparator: { $0.isWhitespace }).count) words • \(text.count) characters").fridayLens()
+            Text("\(text.split(whereSeparator: { $0.isWhitespace }).count) words • \(text.count) characters")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .orbitSheet(isPresented: $replacing) {
@@ -193,7 +193,7 @@ struct OfficeDesk: View {
                     TextField("Find exact text", text: $find).guideField("Find exact text",empty:find.isEmpty)
                     TextField("Replace with", text: $replacement).guideField("Replace with",empty:replacement.isEmpty)
                     let count = find.isEmpty ? 0 : text.components(separatedBy: find).count - 1
-                    Text("\(count) matches • case sensitive").fridayLens()
+                    Text("\(count) matches • case sensitive")
                     if count > 0, let first = text.range(of: find) {
                         Text(String(text[..<first.lowerBound].suffix(60)) + replacement + String(text[first.upperBound...].prefix(60)))
                     }

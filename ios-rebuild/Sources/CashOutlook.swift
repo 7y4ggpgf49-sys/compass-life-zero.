@@ -98,7 +98,7 @@ struct CashOutlook:View {
                                 Text(money(values[index])).font(.caption2).monospacedDigit()
                             }
                         }
-                    }.accessibilityHidden(true).fridayLens()
+                    }.accessibilityHidden(true)
                     LabeledContent("Lower income, higher costs",value:money(result.guarded))
                     LabeledContent("Median month",value:money(result.typical))
                     LabeledContent("Higher income, lower costs",value:money(result.strong))

@@ -36,7 +36,7 @@ struct ToolOrbit: View {
             let xRadius = max(1, min(145, center.x - 40))
             let yRadius = center.y - 37
             ZStack {
-                CompassPane(radius:24,refract:true).fridayLens()
+                CompassPane(radius:24,refract:true)
                 ForEach([0.68, 1.0, 1.18], id: \.self) { scale in
                     Ellipse().stroke(amber.opacity(scale == 1 ? 0.55 : 0.2), lineWidth: 0.6)
                         .frame(width: xRadius * 2 * CGFloat(scale), height: yRadius * 2 * CGFloat(scale))
@@ -111,7 +111,7 @@ struct MemoryMap: View {
                 let locations = points.map { CGPoint(x: $0.x * geo.size.width, y: $0.y * geo.size.height) }
                 let words = nodes.map(keywords)
                 ZStack {
-                    CompassPane(radius:24,refract:true).fridayLens()
+                    CompassPane(radius:24,refract:true)
                     Canvas { context, _ in
                         for i in nodes.indices {
                             for j in nodes.indices where j < i && !words[i].isDisjoint(with: words[j]) {

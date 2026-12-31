@@ -57,7 +57,7 @@ struct MonitorRuleEditor: View {
                     Stepper(rule.remaining == 0 ? "No run cap" : "Stop after \(rule.remaining) successes",value:$rule.remaining,in:0...90)
                 }
                 Label(rule.description,systemImage:"arrow.triangle.branch")
-                    .padding().compassCard().fridayLens()
+                    .padding().compassCard()
                 Text("The server still performs scheduled lookups. Matching controls the review queue and existing agent push notifications. Change rules need a previous successful result. An absent URL does not establish that a page was deleted.")
                 Button("Review rule") { confirm = true }.compassAction()
                     .disabled(rule.usesPhrase && !(2...80).contains(rule.phrase.trimmingCharacters(in:.whitespacesAndNewlines).count))

@@ -6,6 +6,7 @@ import Foundation
         }
         var guided = VerificationLedger()
         try guided.install(GuidedChecks.items,build:"test")
+        precondition(GuidedChecks.items.filter { $0.id.hasPrefix("guided.F19.") }.count == 40)
         for check in GuidedChecks.items {
             precondition(guided.verdict(check.id) == .untested && check.instruction.contains("test data") && !check.expected.isEmpty)
         }

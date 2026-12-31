@@ -181,5 +181,155 @@
     ],
     "implementationStatus": "Partially implemented",
     "evidence": "Build 75 e12faae • 20 simulator UI passes and three clearances. Mixed economy gap 3.675 s. Portrait crop shows faceted strands with a horizontal discontinuity. Visual review failed. See development/validation75.md."
+  },
+  {
+    "tasks": [
+      "P02.1",
+      "P02.2",
+      "P02.3",
+      "P02.4",
+      "P02.5",
+      "P02.6",
+      "P02.10",
+      "P04.1",
+      "N04.1"
+    ],
+    "implementationStatus": "Partially implemented",
+    "files": [
+      "ios-rebuild/Sources/NativeDestinations.swift",
+      "ios-rebuild/Sources/RootView.swift",
+      "ios-rebuild/Sources/FridayAccess.swift",
+      "ios-rebuild/Sources/FridayNavigation.swift",
+      "ios-rebuild/Sources/StudioLayout.swift"
+    ],
+    "coverage": [
+      "ios-rebuild/Tests/FridayNavigationTest.swift",
+      "ios-rebuild/Tests/StudioLayoutTest.swift"
+    ],
+    "evidence": "Native tab and directory wiring. Linux Swift verified route mapping, restoration rules, legacy shortcuts and pins. Requires real navigation and layout checks."
+  },
+  {
+    "tasks": [
+      "F01.1",
+      "F01.2",
+      "F01.3",
+      "F01.4",
+      "F01.9",
+      "F02.1",
+      "F02.2",
+      "F02.3",
+      "F02.4",
+      "F02.5",
+      "F14.1",
+      "F14.2",
+      "F14.3"
+    ],
+    "implementationStatus": "Partially implemented",
+    "files": [
+      "ios-rebuild/Sources/FridayOrbit.swift",
+      "ios-rebuild/Sources/FridayTouch.swift",
+      "ios-rebuild/Sources/FridayGravity.swift",
+      "ios-rebuild/Sources/FridayLivingLayer.swift",
+      "ios-rebuild/Sources/FridayPresence.swift"
+    ],
+    "coverage": [
+      "ios-rebuild/Tests/FridayPresenceTest.swift"
+    ],
+    "evidence": "Retired the ordinary character host and landmark collection. Portable priority policy exercised 64 combinations. Native interaction, audio, power and visual acceptance outstanding."
+  },
+  {
+    "tasks": [
+      "F04.1",
+      "F04.8",
+      "F04.9",
+      "F04.10",
+      "F04.11",
+      "F04.12",
+      "F01.5",
+      "F01.6"
+    ],
+    "implementationStatus": "Partially implemented",
+    "files": [
+      "ios-rebuild/Sources/GuidedWalkthrough.swift",
+      "ios-rebuild/Sources/VerificationCenter.swift",
+      "ios-rebuild/Sources/VerificationLedger.swift"
+    ],
+    "coverage": [
+      "ios-rebuild/Tests/GuideQueueTest.swift",
+      "ios-rebuild/Tests/VerificationLedgerTest.swift"
+    ],
+    "evidence": "Manual guide presentation uses the existing ledger. Local queue checks passed. Exact native target coverage, pause and dismissal still need screen evidence."
+  },
+  {
+    "tasks": [
+      "N12.2",
+      "N12.3",
+      "N12.5",
+      "N12.6",
+      "N12.7",
+      "N12.10"
+    ],
+    "implementationStatus": "Partially implemented",
+    "files": [
+      "ios-rebuild/Sources/NativeActivityCenter.swift",
+      "ios-rebuild/Sources/MissionEngine.swift"
+    ],
+    "coverage": [
+      "ios-rebuild/Tests/NativeActivityCenterTest.swift"
+    ],
+    "evidence": "Build 77 activity center. Local Swift tests exercise pause, cancellation, stale review and mission history. Pending native review."
+  },
+  {
+    "tasks": [
+      "F19.1",
+      "F19.2",
+      "F19.3",
+      "F19.4",
+      "F19.5",
+      "F19.6",
+      "F19.7",
+      "F19.8",
+      "F19.9",
+      "F19.10",
+      "F19.11",
+      "F19.12",
+      "F19.13",
+      "F19.14",
+      "F19.15",
+      "F19.16",
+      "F19.17",
+      "F19.18",
+      "F19.19",
+      "F19.20",
+      "F19.21",
+      "F19.22",
+      "F19.23",
+      "F19.24",
+      "F19.25",
+      "F19.26",
+      "F19.27",
+      "F19.28",
+      "F19.29",
+      "F19.30",
+      "F19.31",
+      "F19.32",
+      "F19.33",
+      "F19.34",
+      "F19.35",
+      "F19.36",
+      "F19.37",
+      "F19.38",
+      "F19.39",
+      "F19.40"
+    ],
+    "implementationStatus": "Partially implemented",
+    "files": [
+      "ios-rebuild/Sources/VerificationLedger.swift"
+    ],
+    "coverage": [
+      "ios-rebuild/Tests/VerificationLedgerTest.swift",
+      "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
+    ],
+    "evidence": "Registered individual observation and expected behavior in GuidedChecks. The portable recovery suite validated registry dependencies. No physical result recorded."
   }
 ]

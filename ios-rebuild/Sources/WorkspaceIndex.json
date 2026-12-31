@@ -1497,8 +1497,8 @@
   "controls": [],
   "fields": []
  },
- "GravitySurface": {
-  "title": "Gravity Surface",
+ "FridaySurfaceBounds": {
+  "title": "Friday Surface Bounds",
   "route": null,
   "controls": [],
   "fields": []

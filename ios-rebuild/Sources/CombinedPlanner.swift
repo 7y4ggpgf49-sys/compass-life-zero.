@@ -131,7 +131,7 @@ struct CombinedPlanner: View {
             if entries.isEmpty { Text("No events returned in this period.") }
             ForEach(entries) { item in
                 DisclosureGroup(item.title) {
-                    Text(item.label).fridayLens(.deadline)
+                    Text(item.label)
                     Text(item.source + (item.mirrored ? " • matching Google title and time" : "") + (item.busy ? " • busy" : " • free"))
                     actions(item)
                 }
@@ -177,10 +177,10 @@ struct CombinedPlanner: View {
                 DisclosureGroup(pair.a.title + " / " + pair.b.title) {
                     let start = max(pair.a.span.start, pair.b.span.start)
                     let end = min(pair.a.span.end, pair.b.span.end)
-                    Text("Overlap • \(Int(ceil(end.timeIntervalSince(start) / 60))) min").fridayLens()
+                    Text("Overlap • \(Int(ceil(end.timeIntervalSince(start) / 60))) min")
                     ForEach([pair.a, pair.b]) { item in
-                        Text(item.source + " • " + item.title).bold().fridayLens()
-                        Text(item.label).font(.caption).fridayLens()
+                        Text(item.source + " • " + item.title).bold()
+                        Text(item.label).font(.caption)
                         actions(item)
                         if let event = item.apple, !event.isAllDay, !item.mirrored,
                            !event.hasRecurrenceRules, event.calendar?.allowsContentModifications == true {
@@ -333,7 +333,7 @@ private struct CalendarFollowUp: View {
                 Text(event.label)
                 Divider()
                 Label("\(offset) minutes " + (before ? "before" : "after"),systemImage:before ? "arrow.up.backward" : "arrow.down.forward")
-            }.padding().compassCard().fridayLens(.deadline)
+            }.padding().compassCard()
             HStack { ForEach([15,30,60,1440],id:\.self) { n in Button(n == 1440 ? "1 d" : "\(n) m") { offset = n } } }.buttonStyle(.bordered)
             Picker("Plan", selection: $before) {
                 Text("Prepare").tag(true)

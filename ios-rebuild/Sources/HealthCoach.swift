@@ -256,7 +256,7 @@ private struct BoxingPlan: View {
                     let value = seconds(timeline.date)
                     let remaining = duration - value
                     VStack(alignment: .leading) {
-                        Text(prompt(value)).font(.headline).fridayLens()
+                        Text(prompt(value)).font(.headline)
                         Text(String(format: "%02d:%02d", remaining / 60, remaining % 60))
                             .font(.system(size: 48, weight: .light, design: .rounded)).monospacedDigit().foregroundStyle(Atlas.metal)
                         ProgressView(value: Double(value), total: Double(duration))

@@ -52,7 +52,7 @@ struct LifePulseLink:View {
                     Label("Next move",systemImage:"arrow.triangle.branch").font(.headline)
                     Text(focus.summary).foregroundStyle(.primary).multilineTextAlignment(.leading)
                     Label("Review progress",systemImage:"chart.line.uptrend.xyaxis").font(.subheadline)
-                }.frame(maxWidth:.infinity,alignment:.leading).padding().compassCard().fridayLens()
+                }.frame(maxWidth:.infinity,alignment:.leading).padding().compassCard()
             }.buttonStyle(.plain)
         }
     }

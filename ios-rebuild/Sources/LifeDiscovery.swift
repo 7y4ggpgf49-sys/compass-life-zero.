@@ -77,7 +77,7 @@ struct LifeDiscovery: View {
                     Label("\(publishers.count) domains",systemImage:"globe")
                     Spacer()
                     Text("\(selected.count) selected").monospacedDigit()
-                }.padding().compassCard().fridayLens()
+                }.padding().compassCard()
             }
             Section("Discover public sources") {
                 TextField("Public topic or role",text:$topic,axis:.vertical)

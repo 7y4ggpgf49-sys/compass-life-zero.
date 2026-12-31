@@ -80,7 +80,7 @@ private struct ProfileApplication: View {
                 Label("Saved answer",systemImage:"person.crop.circle")
                 Image(systemName:"arrow.right")
                 Text(destination.rawValue).bold()
-            }.padding().compassCard().fridayLens()
+            }.padding().compassCard()
             Section("Saved answer") { Text(answer).textSelection(.enabled) }
             Section("Choose a destination") {
                 Picker("Use for",selection:$destination) {

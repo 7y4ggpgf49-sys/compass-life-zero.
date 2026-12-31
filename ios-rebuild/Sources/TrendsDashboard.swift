@@ -145,20 +145,20 @@ struct TrendsDashboard: View {
                 .foregroundStyle(.secondary)
         } else if let day = focus(in: data) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(metric.rawValue) · \(length) days").font(.subheadline).fridayLens()
+                Text("\(metric.rawValue) · \(length) days").font(.subheadline)
                 Text(metric.display(values.reduce(0,+)))
                     .font(.title.bold()).monospacedDigit().foregroundStyle(dashboardAccent)
                 if metric != .tasks {
-                    Text("\(values.count) days logged").font(.caption).foregroundStyle(.secondary).fridayLens()
+                    Text("\(values.count) days logged").font(.caption).foregroundStyle(.secondary)
                 }
-            }.accessibilityElement(children: .combine).listRowBackground(CompassPane().fridayLens())
+            }.accessibilityElement(children: .combine).listRowBackground(CompassPane())
             TrendPlot(days: data, metric: metric, focused: day.id, selected: $selected)
             NavigationLink {
                 TrendDetails(day: day, metric: metric)
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(day.id.formatted(date: .abbreviated, time: .omitted)).font(.caption).fridayLens()
-                    Text(day.value(metric).map(metric.display) ?? "No entry").font(.headline.monospacedDigit()).fridayLens()
+                    Text(day.id.formatted(date: .abbreviated, time: .omitted)).font(.caption)
+                    Text(day.value(metric).map(metric.display) ?? "No entry").font(.headline.monospacedDigit())
                     Text(metric == .tasks ? "View tasks due" : "View entries").font(.subheadline)
                 }
             }
@@ -204,7 +204,7 @@ private struct TrendDetails: View {
                     Text(metric.rawValue).font(.caption)
                     Text(metric.display(value)).font(.largeTitle.bold()).monospacedDigit()
                     ShareLink(item:day.id.formatted(date:.long,time:.omitted) + " · " + metric.rawValue + " · " + metric.display(value))
-                }.padding().compassCard().fridayLens()
+                }.padding().compassCard()
             }
             Section(day.id.formatted(date: .long, time: .omitted)) {
                 if metric == .tasks {
@@ -212,7 +212,7 @@ private struct TrendDetails: View {
                     ForEach(day.tasks) { task in
                         VStack(alignment: .leading) {
                             Text(task.title)
-                            Text(task.isComplete ? "Complete" : "Open").font(.caption).fridayLens()
+                            Text(task.isComplete ? "Complete" : "Open").font(.caption)
                         }.accessibilityElement(children: .combine)
                     }
                 } else {
@@ -220,8 +220,8 @@ private struct TrendDetails: View {
                     if entries.isEmpty { Text("No entries recorded.") }
                     ForEach(entries) { row in
                         VStack(alignment: .leading) {
-                            Text(row.category).font(.caption).fridayLens()
-                            Text(metric.display(row.amount)).font(.headline.monospacedDigit()).fridayLens()
+                            Text(row.category).font(.caption)
+                            Text(metric.display(row.amount)).font(.headline.monospacedDigit())
                             if !row.note.isEmpty { Text(row.note) }
                         }.accessibilityElement(children: .combine)
                     }

@@ -48,7 +48,7 @@ private struct LifeRow: View {
     let item:LifeEntry
     var body: some View {
         VStack(alignment:.leading,spacing:4) {
-            Text(verbatim:item.title).font(.headline).fridayLens()
+            Text(verbatim:item.title).font(.headline)
             Text(verbatim:[item.group,item.kind.form.label,item.state].filter{ !$0.isEmpty }.joined(separator:" • ")).font(.caption)
             Text(item.scheduled.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundStyle(.secondary)
             if let amount = item.measure { Text(verbatim:amount).font(.subheadline).monospacedDigit() }
@@ -273,12 +273,12 @@ private struct LifeEdit: View {
     private var missing:[String] { spec.details.filter { entry[$0].trimmingCharacters(in:.whitespacesAndNewlines).isEmpty } }
     private var highlights:some View {
         VStack(alignment:.leading,spacing:10) {
-            Label(spec.label,systemImage:area.icon).font(.title2.bold()).fridayLens()
+            Label(spec.label,systemImage:area.icon).font(.title2.bold())
             switch area {
             case .people:
                 Label(entry.scheduled.formatted(date:.long,time:.omitted),systemImage:"person.crop.circle")
             case .travel:
-                Label(entry.scheduled.formatted(),systemImage:"mappin.and.ellipse").fridayLens(.deadline)
+                Label(entry.scheduled.formatted(),systemImage:"mappin.and.ellipse")
             case .work:
                 Label(spec.date + " · " + entry.date.formatted(),systemImage:"calendar.badge.clock")
             case .sources:

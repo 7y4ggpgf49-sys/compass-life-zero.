@@ -99,7 +99,7 @@ struct FinanceReview: View {
         let matches = recurring
         CompassList("FinanceReview",["Recorded income • 28 days through yesterday", "Possible recurring expenses"]) {
             NavigationLink("7 or 30 day cash flow") { CashWindow() }
-            overview(weeks).listRowBackground(CompassPane().fridayLens())
+            overview(weeks).listRowBackground(CompassPane())
             NavigationLink("Payday forecast and savings scenarios") { CashPlanner() }
             NavigationLink("Monthly budget") { MonthlyBudget() }
             NavigationLink("Compare debt payoff strategies") { DebtComparison() }
@@ -253,7 +253,7 @@ struct BillReview: View {
                     Label(reminder.formatted(),systemImage:"checklist")
                     Text("\(lead) days until payment").font(.caption)
                     Label(due.formatted(),systemImage:"calendar.badge.clock")
-                }.padding().compassCard().fridayLens(.deadline)
+                }.padding().compassCard()
                 Text("Appears in Tasks. No payment or push notification is sent.").font(.caption)
                 Button("Save bill task") {
                     guard reminder > Date() else { status = "Choose a future reminder."; return }

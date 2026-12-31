@@ -263,7 +263,7 @@ private struct HomeActivityLink:View {
                 }
                 Image(systemName:"chevron.forward").font(.caption).accessibilityHidden(true)
             }.frame(minHeight:44).contentShape(Rectangle())
-        }.accessibilityIdentifier("home.activity").fridayLens(.control)
+        }.accessibilityIdentifier("home.activity")
     }
 }
 
@@ -296,7 +296,7 @@ struct HomeScreen: View {
         case .day:
             Button { UserDefaults.standard.set(CompassDestination.planner.id,forKey:"compass.shortcut") } label: {
                 DayCompass(done:today.filter(\.isComplete).count,total:today.count)
-            }.buttonStyle(.plain).fridayLens(.control)
+            }.buttonStyle(.plain)
         case .friday:
             Button { tab = 2 } label: {
                 HStack {
@@ -305,9 +305,9 @@ struct HomeScreen: View {
                     Spacer()
                     if !typeSize.isAccessibilitySize { Image(systemName:"arrow.up.right").accessibilityHidden(true) }
                 }.padding(16).foregroundStyle(.primary)
-                    .compassCard(20,refract:true).fridayLens()
+                    .compassCard(20,refract:true)
                     .multilineTextAlignment(.leading)
-            }.fridayLens(.control)
+            }
         case .summaries:
             if money || wellness { DailyDashboard(money:money,health:wellness,healthFirst:wellnessFirst) }
         case .links:
@@ -326,12 +326,12 @@ struct HomeScreen: View {
                 NavigationLink { WorkloadDesk() } label: {
                     Label("Workload by date",systemImage:"chart.bar.xaxis").font(.headline)
                         .frame(maxWidth:.infinity,alignment:.leading).padding(14)
-                        .compassCard(16).fridayLens()
+                        .compassCard(16)
                 }.tint(Atlas.accent)
                 NavigationLink { TrendsDashboard() } label: {
                     Label("Explore daily trends", systemImage:"chart.xyaxis.line").font(.headline)
                         .frame(maxWidth:.infinity, alignment:.leading).padding(14)
-                        .compassCard(16).fridayLens()
+                        .compassCard(16)
                 }.tint(Atlas.accent)
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:12)) : AnyLayout(HStackLayout(spacing:12))
                 layout {
@@ -360,7 +360,7 @@ struct HomeScreen: View {
                             }
                             Spacer()
                         }
-                        .padding(.vertical,9).frame(minHeight:44).contentShape(Rectangle()).fridayLens(.deadline)
+                        .padding(.vertical,9).frame(minHeight:44).contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityHint("Edit this task")
                     }
                     NavigationLink("All tasks") { TasksScreen() }.frame(minHeight:44)
@@ -382,7 +382,7 @@ struct HomeScreen: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16).compassCard(16).fridayLens()
+                    .padding(16).compassCard(16)
                 } else {
                     EmptyPanel(symbol: "scope", title: "Set a direction", detail: "Add a goal to keep your priorities visible.")
                 }
@@ -416,7 +416,7 @@ struct HomeScreen: View {
                                 }
                             }.frame(maxWidth:.infinity,alignment:.leading)
                         }.frame(minHeight:44)
-                    }.fridayLens()
+                    }
                     if !board.steps.isEmpty { StudioBriefing(steps:board.steps) }
                     ForEach(board.cards,id:\.self) { card in
                         dashboard(card)
@@ -471,7 +471,7 @@ struct HomeScreen: View {
             .multilineTextAlignment(.leading).foregroundStyle(Atlas.accent)
             .padding(.horizontal,10).padding(.vertical,6)
             .frame(maxWidth:.infinity,minHeight:48,alignment:.leading)
-            .compassCard(14).fridayLens()
+            .compassCard(14)
     }
 
     private var name:String? {
@@ -669,7 +669,7 @@ private struct TaskRow: View {
                         .font(.caption).foregroundStyle(Atlas.muted)
                 }
                 Spacer()
-            }.fridayLens()
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(task.title + ", due " + task.dueDate.formatted(date:.abbreviated,time:.shortened))
@@ -712,7 +712,7 @@ struct AddTaskSheet: View {
                     }.buttonStyle(.bordered)
                     DatePicker("Due date",selection:$dueDate).datePickerStyle(.graphical)
                         .padding(8).compassCard()
-                    Label(dueDate.formatted(),systemImage:"clock").fridayLens(.deadline)
+                    Label(dueDate.formatted(),systemImage:"clock")
                     if original == nil {
                         Picker("Priority",selection:$priority) { Text("Low").tag(0); Text("Normal").tag(1); Text("High").tag(2) }.pickerStyle(.segmented)
                         Picker("Repeat",selection:$interval) {
@@ -807,7 +807,7 @@ struct GoalsScreen: View {
                             Text("\(goals.count - completed) active goals").font(.title3.bold())
                             Text("\(completed) of \(goals.count) complete").foregroundStyle(.secondary)
                         }
-                    }.padding(.vertical,8).fridayLens()
+                    }.padding(.vertical,8)
                 }
                 ForEach(goals) { goal in
                     Button {
@@ -875,7 +875,7 @@ struct AddGoalSheet: View {
                     TextField("Why does this matter?",text:$detail,axis:.vertical)
                         .lineLimit(4...12).padding().compassCard()
                     if !title.isEmpty {
-                        Label(title,systemImage:"flag.checkered").font(.headline).fridayLens()
+                        Label(title,systemImage:"flag.checkered").font(.headline)
                         Text(detail).foregroundStyle(.secondary)
                         ShareLink(item:title + "\n" + detail)
                     }
@@ -936,7 +936,7 @@ struct SettingsScreen: View {
                     RememberDevicePanel()
                     NavigationLink("Workflow recovery") { WorkflowRecoveryDesk() }
                     NavigationLink("Permissions and diagnostics") { PermissionDesk() }
-                    Label("Protected by Face ID or device passcode", systemImage: "faceid").fridayLens()
+                    Label("Protected by Face ID or device passcode", systemImage: "faceid")
                     Text("Tasks and goals are stored on this device. You can enable encrypted sync in Connections.")
                         .font(.footnote).foregroundStyle(Atlas.muted)
                 }
@@ -993,7 +993,7 @@ private struct MetricCard: View {
         .accessibilityLabel(title)
         .accessibilityValue(value)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16).compassCard(16).fridayLens()
+        .padding(16).compassCard(16)
     }
 }
 
@@ -1002,8 +1002,8 @@ private struct SectionHeading: View {
     let subtitle: String
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader).fridayLens()
-            Text(subtitle).font(.caption).foregroundStyle(Atlas.muted).fridayLens()
+            Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(subtitle).font(.caption).foregroundStyle(Atlas.muted)
         }
     }
 }
@@ -1019,6 +1019,6 @@ private struct EmptyPanel: View {
             Text(detail).font(.subheadline).foregroundStyle(Atlas.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16).compassCard(16).fridayLens()
+        .padding(16).compassCard(16)
     }
 }

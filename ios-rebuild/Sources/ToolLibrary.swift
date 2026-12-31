@@ -200,7 +200,7 @@ private struct CalculationSheet: View {
                 Text(item.fields.indices.contains(where:{inputs[$0].isEmpty}) ? "— " + item.unit : result)
                     .font(.largeTitle.weight(.medium)).monospacedDigit()
                     .frame(maxWidth:.infinity,alignment:.trailing).textSelection(.enabled)
-                    .contentTransition(.numericText()).padding(.vertical,12).fridayLens()
+                    .contentTransition(.numericText()).padding(.vertical,12)
                 Divider()
                 ForEach(item.fields.indices,id: \.self) { i in
                     VStack(alignment:.leading) {
@@ -250,7 +250,7 @@ private struct TextMetrics: View {
                     }
                     Spacer()
                     Label("\((words + speed - 1) / speed) min",systemImage:"book")
-                }.padding().compassCard().fridayLens()
+                }.padding().compassCard()
                 TextEditor(text:$text).frame(minHeight:240).scrollContentBackground(.hidden)
                     .accessibilityLabel("Writing sample").padding(12).compassCard()
                 LabeledContent("Characters",value:text.count.formatted())
@@ -332,7 +332,7 @@ private struct WorldClockTool: View {
                 Text(date,style:.date).font(.subheadline)
             }
             Spacer()
-        }.environment(\.timeZone,place).padding().compassCard().fridayLens()
+        }.environment(\.timeZone,place).padding().compassCard()
     }
     var body:some View {
         ScrollView {

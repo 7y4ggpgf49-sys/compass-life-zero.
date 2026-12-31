@@ -141,8 +141,48 @@ extension VerificationLedger {
 /// Human observations. Registration alone never records an outcome.
 enum GuidedChecks {
     static let rows:[(String,String,String,String,String)] = [
-        ("transfer","Purposeful energy travel","FridayFlight.FridayFlight","After startup leave Friday untouched for a minute. Start guidance, open a field and switch workspaces. Repeat with movement locked.","No wandering. Transfers compress before moving, avoid controls and restore at rest. Locked position remains stable except for safety."),
-        ("placement","Workspace clearance","FridayOrbit.FridaySurface","Switch tabs, open and dismiss the keyboard, then rotate the phone. Repeat with Reduce Motion.","No idle overlay or clipped edges. Touch and keyboard controls remain available."),
+        ("F19.01","Launch inactive","NativeDestinations.CompassDestinations","Cold launch with guidance paused.","The workspace is immediately usable."),
+        ("F19.02","Confirm no banner","NativeDestinations.CompassDestinations","Reopen with unfinished setup.","No setup strip appears."),
+        ("F19.03","Confirm no orb","NativeDestinations.CompassDestinations","Wait one minute without interacting.","There is no avatar or touch interceptor."),
+        ("F19.04","Confirm no top gap","NativeDestinations.CompassDestinations","Compare header position with and without a dismissed reply.","The original safe area returns."),
+        ("F19.05","Scroll primary pages","NativeDestinations.CompassDestinations","Scroll each of Today, Life, Friday, Missions and Search.","Content reaches its first and last item."),
+        ("F19.06","Verify unobstructed scrolling","NativeDestinations.CompassDestinations","Swipe where Friday previously floated.","The list scrolls and taps reach their intended destinations."),
+        ("F19.07","Present and dismiss keyboard","NativeDestinations.CompassDestinations","Type a disposable question, dismiss and reopen the keyboard.","The draft remains editable."),
+        ("F19.08","Verify unobstructed input","NativeDestinations.CompassDestinations","Check Send and Cancel above the keyboard.","Both targets remain visible and tappable."),
+        ("F19.09","Navigate primary tabs","NativeDestinations.CompassDestinations","Visit all five tabs twice with different open pages.","Tab order and navigation histories persist."),
+        ("F19.10","Open Friday manually","NativeDestinations.CompassDestinations","Select Friday from Life.","The existing session opens."),
+        ("F19.11","Test listening","FridayTouch.FridaySurface","With microphone permission, start voice input and then stop.","Listening reflects capture and ends on stop."),
+        ("F19.12","Test reasoning","FridayTouch.FridaySurface","Submit a local question that requires processing.","Any thinking label follows actual pending work and clears."),
+        ("F19.13","Verify actual speech reactivity","FridayTouch.FridaySurface","Play a nonprivate reply, pause and interrupt playback.","Activity follows measured audio or speech timing and stops with playback."),
+        ("F19.14","Expand","FridayTouch.FridaySurface","Expand a compact reply.","The same message is available in Friday."),
+        ("F19.15","Minimize","FridayTouch.FridaySurface","Use Minimize Friday.","The prior workspace is restored."),
+        ("F19.16","Verify continuity","FridayTouch.FridaySurface","Ask a follow-up about the test message.","History retains both messages once."),
+        ("F19.17","Start guidance","VerificationCenter.GuidePresenter","Start a guided session in Verification.","Only one guide is shown."),
+        ("F19.18","Verify exact navigation","VerificationCenter.GuidePresenter","Choose a supported Life field.","The exact requested field is reached."),
+        ("F19.19","Verify highlighting","VerificationCenter.GuidePresenter","Scroll and rotate with the field selected.","The highlight tracks the field."),
+        ("F19.20","Pause guidance","VerificationCenter.GuidePresenter","Pause from the session controls.","The pending requirement is saved."),
+        ("F19.21","Verify guidance disappears","VerificationCenter.GuidePresenter","Switch tabs after pausing.","No idle guide or spacer remains."),
+        ("F19.22","Resume guidance","VerificationCenter.GuidePresenter","Resume through Verification.","The same unresolved requirement returns."),
+        ("F19.23","Complete guided work","VerificationCenter.GuidePresenter","Confirm a reversible local setup answer and reopen its editor.","The stored value matches the answer."),
+        ("F19.24","Verify automatic dismissal","VerificationCenter.GuidePresenter","Finish the last item in a one-item session.","Guidance closes without covering the workspace."),
+        ("F19.25","Start real authorized autonomous operation","NativeDestinations.MissionsDestination","Run an authorized local read-only mission on isolated data.","A genuine assignment is recorded."),
+        ("F19.26","Inspect progress","NativeDestinations.MissionsDestination","Compare activity with the mission timeline.","Only recorded stages or indeterminate work appear."),
+        ("F19.27","Verify completion","NativeDestinations.MissionsDestination","Open the result and compare against the source.","A verified result has matching evidence."),
+        ("F19.28","Verify indicator removal","NativeDestinations.MissionsDestination","Return to Today after completion.","No stale progress remains and history is available."),
+        ("F19.29","Enter cinema","GravityPreview.PresenceStage","Open Quick commands and Presentation.","The dedicated environment opens. Energy alone does not pass cinematic character acceptance."),
+        ("F19.30","Exit cinema","GravityPreview.PresenceStage","Dismiss Presentation.","The previous workspace remains interactive."),
+        ("F19.31","Confirm no residual object","GravityPreview.PresenceStage","Switch to Search and scroll.","No residual projection or invisible gesture layer remains."),
+        ("F19.32","Check light appearance","NativeDestinations.CompassDestinations","Select light appearance and display a reply.","Text and controls remain legible."),
+        ("F19.33","Check dark appearance","NativeDestinations.CompassDestinations","Select dark appearance and display a reply.","Text and controls remain legible."),
+        ("F19.34","Check Reduce Motion","NativeDestinations.CompassDestinations","Enable Reduce Motion and switch presentations.","No uncontrolled movement occurs."),
+        ("F19.35","Check accessibility sizes","NativeDestinations.CompassDestinations","Use largest accessibility type with VoiceOver.","All essential actions remain reachable and labelled."),
+        ("F19.36","Check different iPhone dimensions","NativeDestinations.CompassDestinations","Repeat on compact and large iPhones in both orientations.","No clipped controls or unsafe-area collisions occur."),
+        ("F19.37","Interrupt activity","NativeDestinations.CompassDestinations","Interrupt a spoken reply and start another.","The previous audio ends without overlapping speech."),
+        ("F19.38","Reopen Compass","NativeDestinations.CompassDestinations","Background, then immediately reopen.","The app resumes without forced guidance or repeated greetings."),
+        ("F19.39","Verify memory and conversation restoration","NativeDestinations.CompassDestinations","Save a unique local conversation, terminate and relaunch.","History and authorized recall preserve the actual turn."),
+        ("F19.40","Measure endurance, battery and thermal behavior","NativeDestinations.CompassDestinations","Measure 30 seconds, 2, 5, 15 and 30 minutes of use. Attach battery, memory, display and thermal traces.","Record device, duration and observed stalls. Require evidence of stable interaction and 60 FPS on supported hardware."),
+        ("transfer","Purposeful energy travel","FridayFlight.FridayFlight","Open the dedicated presentation. Test energy transitions, then leave the stage and start guidance.","Cinematic transfers stay within the stage. No floating object follows during ordinary use."),
+        ("placement","Workspace clearance","FridayTouch.FridaySurface","Switch tabs, open and dismiss the keyboard, then rotate the phone. Repeat with Reduce Motion.","No idle overlay or clipped edges. Touch and keyboard controls remain available."),
         ("standby","Standby and voice response","FridayDisplay.PresenceScene","Compare active speech with silence, interruption, sleep and Low Power Mode. Check both light and dark mode.","The energy display follows measured speech, stops reacting on interruption and leaves navigation responsive."),
         ("gait","Character movement acceptance","FridayDisplay.PresenceRig","Blocked until an approved rig is enabled. Record walking, turns, seated rest, standing, weight shifts, pointing, landing and takeoff.","Inspect planted feet, hands, eyes and clothing. Energy motion does not verify skeletal animation."),
         ("briefing","Present a saved record","GravityPreview.ProjectionBriefing","Open fullscreen presence. In Present choose a logged metric, inspect a bar, then compare Missions with Mission Control. Use a test profile.","The selected date matches the local record. Missing days stay unknown. Friday follows the visible panel and does not cover its controls."),
@@ -156,7 +196,7 @@ enum GuidedChecks {
         ("speech","Playback and interruption","FridayDisplay.PresenceRig","Blocked until an approved rig is enabled. Read a harmless reply aloud, pause and interrupt it. Repeat with headphones.","Mouth movement follows audible output and stops on interruption. Record any delay."),
         ("body","Body and hand joints","FridayDisplay.PresenceRig","Blocked until an approved rig is enabled. Switch to full body. Drag Friday across the screen and release.","Limbs remain attached and movement resumes without jumps."),
         ("material","Materials and particles","CinemaStudio.CinemaStudio","Select Golden Hologram, Obsidian Synthetic and Pure Energy. Restore the previous look.","Each selection changes the preview without losing conversation state."),
-        ("travel","Navigation and placement","FridayLivingLayer.FridayLivingLayer","Start a draft. Reposition Friday, open Reply, rotate and switch workspace, then return.","Targets remain accessible above the keyboard and the draft survives."),
+        ("travel","Navigation and placement","FridayLivingLayer.FridayLivingLayer","Start a draft. Open Reply, rotate and switch workspace, then return.","Targets remain accessible above the keyboard and the draft survives."),
         ("dialogue","Long replies and selection","FridayBubble.FridayBubble","Compare Glass, Holographic and Subtitles with a long nonprivate reply. Scroll, expand, select, copy and collapse.","The reply stays readable and surrounding controls still respond."),
         ("reply","Reply continuity","FridayLivingLayer.FridayLivingLayer","Send a disposable local question. Dismiss the keyboard, relaunch, then inspect history.","One saved exchange is visible with the same roles and text."),
         ("look","Preset persistence","CinemaStudio.CinemaStudio","Save a named copy, relaunch, restore it, and undo.","Only cosmetic preferences change. The original appearance can be recovered."),
@@ -175,7 +215,7 @@ enum GuidedChecks {
     ]
     static let items:[VerificationItem] = rows.map { key,title,source,step,outcome in
         let mission = source.hasPrefix("Mission")
-        return VerificationItem(id:"guided."+key,title:title,kind:mission ? "Mission scenario" : "Character observation",source:String(source.prefix(while:{$0 != "."}))+".swift",revision:step+outcome,route:mission ? 10 : nil,dependencies:["type:Sources/"+source])
+        return VerificationItem(id:"guided."+key,title:title,kind:key.hasPrefix("F19.") ? "Presence review" : mission ? "Mission scenario" : "Character observation",source:String(source.prefix(while:{$0 != "."}))+".swift",revision:step+outcome,route:mission ? 10 : nil,dependencies:["type:Sources/"+source])
     }
     static func details(_ id:String) -> (String,String)? {
         guard id.hasPrefix("guided."),let row = rows.first(where:{"guided."+$0.0 == id}) else { return nil }

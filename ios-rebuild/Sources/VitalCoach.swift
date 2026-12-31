@@ -215,7 +215,7 @@ struct VitalPatterns: View {
                 let others = logs.count-examples.count
                 let mean = Double(examples.reduce(0) { $0 + $1.amount }) / Double(max(1,examples.count))
                 VStack(alignment:.leading) {
-                    Text(name).font(.headline).fridayLens()
+                    Text(name).font(.headline)
                     Text("Mean mood " + Vital.decimal(mean) + " · \(examples.count) check-ins")
                     if others >= 3 {
                         let baseline = Double(logs.reduce(0) { $0 + $1.amount } - examples.reduce(0) { $0 + $1.amount }) / Double(others)

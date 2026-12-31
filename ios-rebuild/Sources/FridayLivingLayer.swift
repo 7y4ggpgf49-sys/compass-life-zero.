@@ -27,9 +27,7 @@ struct FridayLivingLayer:View {
         let info = ProcessInfo.processInfo
         return info.isLowPowerModeEnabled || info.thermalState == .serious || info.thermalState == .critical
     }
-    @State private var lowPower = FridayLivingLayer.conserve
     @AppStorage("presence.still") private var still = false
-    private var moving:Bool { motion && !still && !reduced && owner.phase == .active }
     private var display:some View {
         Color.clear.frame(width:0,height:0).allowsHitTesting(false).accessibilityHidden(true)
         .onReceive(NotificationCenter.default.publisher(for:UIResponder.keyboardWillChangeFrameNotification)) { note in
@@ -212,6 +210,3 @@ struct LivingOrb:View {
             .accessibilityLabel("Friday").accessibilityValue(mood.rawValue)
     }
 }
-
-/// Restrict the measured companion container to its two interactive islands.
-/// Never override child accessibilityHidden flags on the parent container.

@@ -105,7 +105,7 @@ struct NativeAlerts:View {
                 NavigationLink { AlertEditor() } label: {
                     Label("New reminder",systemImage:"plus.circle.fill")
                         .font(.headline).frame(maxWidth:.infinity).padding(15)
-                        .foregroundStyle(Color.white).background(Atlas.accent,in:RoundedRectangle(cornerRadius:17)).fridayLens()
+                        .foregroundStyle(Color.white).background(Atlas.accent,in:RoundedRectangle(cornerRadius:17))
                 }
                 upcoming
                 VStack(spacing:0) {
@@ -143,7 +143,7 @@ struct NativeAlerts:View {
     private var upcoming:some View {
         VStack(alignment:.leading,spacing:12) {
             HStack {
-                Text("Up next").font(.headline).fridayLens()
+                Text("Up next").font(.headline)
                 Spacer()
                 NavigationLink("Manage") { AlertSchedule() }
             }
@@ -167,7 +167,7 @@ struct NativeAlerts:View {
 private extension View {
     func alertCard() -> some View {
         frame(maxWidth:.infinity,alignment:.leading).padding(16)
-            .compassCard(20).fridayLens()
+            .compassCard(20)
     }
 }
 private struct AlertRow:View {
@@ -214,7 +214,7 @@ private struct AlertEditor:View {
                     Label(delivery == date ? "First alert" : "After quiet hours",systemImage:"bell.badge")
                     Text(delivery.formatted()).font(.headline)
                     if !title.isEmpty { Text(title).lineLimit(3) }
-                }.padding().compassCard().fridayLens(.deadline)
+                }.padding().compassCard()
                 Button("Schedule reminder") {
                     editing = false
                     saving = true

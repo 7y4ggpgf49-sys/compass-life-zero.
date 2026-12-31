@@ -84,9 +84,9 @@ struct BillDesk: View {
             if visibleBills.isEmpty { Text("No outstanding bills in this window.").foregroundStyle(.secondary) }
             ForEach(visibleBills) { bill in
                 Section(bill.title) {
-                    LabeledContent(bill.category, value: billUSD(bill.cents)).fridayLens()
+                    LabeledContent(bill.category, value: billUSD(bill.cents))
                     Text(bill.due.formatted(date: .long, time: .omitted) + " · " + bill.frequency)
-                        .foregroundStyle(bill.due < Calendar.current.startOfDay(for: Date()) ? Color.orange : Color.primary).fridayLens(.deadline)
+                        .foregroundStyle(bill.due < Calendar.current.startOfDay(for: Date()) ? Color.orange : Color.primary)
                     NavigationLink("Record payment") { BillForm(bill: bill, paying: true) }
                     NavigationLink("Edit bill") { BillForm(bill: bill) }
                     Button("Remove bill", role: .destructive) { removing = bill }
@@ -134,7 +134,7 @@ struct BillForm: View {
                 Label(paying ? "Payment review" : "Scheduled amount",systemImage:paying ? "checkmark.seal" : "calendar")
                 Text(amount.isEmpty ? "—" : amount).font(.largeTitle.bold()).monospacedDigit()
                 Text(date.formatted(date:.long,time:.omitted) + " · " + frequency.capitalized)
-            }.padding().compassCard().fridayLens(.deadline)
+            }.padding().compassCard()
             if paying { Text(title).font(.headline) }
             else {
                 if bill == nil { LifeFill(field:"bill",target:$title,date:$date,amount:$amount,frequency:$frequency) }

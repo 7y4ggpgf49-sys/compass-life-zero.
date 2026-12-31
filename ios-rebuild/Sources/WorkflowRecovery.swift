@@ -102,7 +102,7 @@ struct WorkflowRecoveryDesk:View {
                 ForEach(engine.delays.keys.sorted(),id:\.self) { id in
                     if let delay = engine.delays[id] {
                         VStack(alignment:.leading) {
-                            Text(routines.first { $0.id.uuidString == id }?.title ?? id).font(.headline).fridayLens()
+                            Text(routines.first { $0.id.uuidString == id }?.title ?? id).font(.headline)
                             Text(delay.needsReview ? "Automatic retries stopped. Review the cause before resuming." : "\(delay.failures) failures • retry after " + delay.next.formatted())
                             Button("Resume eligible retries") {
                                 guard Stability.Service.automation.enabled,engine.notice.isEmpty else { return }

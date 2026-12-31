@@ -53,7 +53,7 @@ struct PackingTool: View {
             let packed = checked.intersection(list)
             ProgressView(value:Double(packed.count),total:Double(list.count)) {
                 Text("\(packed.count) of \(list.count) packed").font(.headline)
-            }.padding().compassCard().fridayLens()
+            }.padding().compassCard()
             ForEach(list,id:\.self) { item in
                 Button {
                     if !checked.insert(item).inserted { checked.remove(item) }
@@ -120,7 +120,7 @@ struct FlightClock: View {
                 Text(arrival, style: .date)
                 Text(arrival, style: .time).font(.largeTitle.bold())
                 Text(destination)
-            }.padding().frame(maxWidth:.infinity,alignment:.leading).compassCard(20,refract:true).fridayLens().environment(\.timeZone, TimeZone(identifier: destination) ?? .current)
+            }.padding().frame(maxWidth:.infinity,alignment:.leading).compassCard(20,refract:true).environment(\.timeZone, TimeZone(identifier: destination) ?? .current)
             Text("Select the origin first. Changing the zone preserves the same instant. Include layovers in elapsed time.")
             }.padding()
         }.background { CompassSky() }.pageIdentity("FlightClock").navigationTitle("Arrival calculator")

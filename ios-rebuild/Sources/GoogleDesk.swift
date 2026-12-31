@@ -112,13 +112,13 @@ struct GoogleDesk: View {
                         if events.isEmpty { Text("No events returned.") }
                         ForEach(events.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) }) { event in
                             VStack(alignment: .leading) {
-                                Text(event.title).fridayLens(.deadline)
+                                Text(event.title)
                                 if calendar?.writeConfigured == true,event.moveTag != nil,let interval = event.range,interval.start > Date() {
                                     Button("Delete owned event…",role:.destructive) { removal = event }.buttonStyle(.borderless)
                                 }
                                 if event.allDay == true { Text("All day • " + event.start + " until " + event.end + " (exclusive)").font(.caption) }
                                 else if let range = event.range {
-                                    Text(range.start.formatted() + " – " + range.end.formatted()).font(.caption).fridayLens()
+                                    Text(range.start.formatted() + " – " + range.end.formatted()).font(.caption)
                                 } else { Text(event.start + " – " + event.end).font(.caption) }
                             }
                         }
@@ -215,7 +215,7 @@ private struct GoogleEventEditor: View {
             if allDay { Stepper("Days • \(days)",value:$days,in:1...31) }
             else { Stepper("Duration • \(minutes) min", value:$minutes,in:15...480,step:15) }
             Label(description(first),systemImage:allDay ? "sun.max" : "clock").font(.headline)
-                .padding().frame(maxWidth:.infinity,alignment:.leading).compassCard().fridayLens(.deadline)
+                .padding().frame(maxWidth:.infinity,alignment:.leading).compassCard()
             Toggle("Check Apple calendars too",isOn:$compareApple)
             Text("Checks busy events on the linked Google calendar. Apple events stay on your device. Participants may see your event title.").font(.caption)
             Button("Review event") { confirm = true }.compassAction()

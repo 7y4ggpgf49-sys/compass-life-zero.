@@ -66,7 +66,7 @@ struct FridayDayDesk: View {
                 Text("Planning window").font(.caption)
                 Text("\(window/60) h \(window%60) min").font(.title.monospacedDigit())
                 Text("\(busy.count) calendar blocks loaded · \(gap) min between tasks")
-            }.padding().compassCard().fridayLens(.deadline)
+            }.padding().compassCard()
             Section("Day plan") {
                 DatePicker("Start",selection:$start)
                 DatePicker("Finish",selection:$end)
@@ -76,7 +76,7 @@ struct FridayDayDesk: View {
                 Button(includeGoogle ? "Reserve Apple and Google busy times" : "Reserve busy times from Apple Calendar") {
                     Task { await loadBusy() }
                 }.disabled(start >= end || end.timeIntervalSince(start) > 86400)
-                Text("\(busy.count) calendar blocks loaded. Estimates use coaching corrections, Work logs or title keywords. Due times stay unchanged.").font(.caption).fridayLens()
+                Text("\(busy.count) calendar blocks loaded. Estimates use coaching corrections, Work logs or title keywords. Due times stay unchanged.").font(.caption)
                 if !loaded { Text("Preview excludes calendar events until loaded.").foregroundStyle(.orange) }
                 if start >= end { Text("Choose a finish after the start.") }
                 else if lines.isEmpty { Text("No open tasks due by the finish time.") }
@@ -215,7 +215,7 @@ struct FridayTimeAudit: View {
                 }
                 Spacer()
                 Image(systemName:kind == "Time lost" ? "hourglass" : "clock.badge.checkmark").font(.largeTitle)
-            }.padding().compassCard().fridayLens()
+            }.padding().compassCard()
             Section("Record time") {
                 Picker("Type",selection:$kind) {
                     Text("Avoidable time").tag("Time lost")
@@ -255,7 +255,7 @@ struct FridayTimeAudit: View {
                     } label: {
                         VStack(alignment:.leading) {
                             Text(routine.title)
-                            Text("\(runs) runs in seven days • " + (runs == 0 ? "Review triggers and timing" : "Review steps and remove duplication")).font(.caption).fridayLens()
+                            Text("\(runs) runs in seven days • " + (runs == 0 ? "Review triggers and timing" : "Review steps and remove duplication")).font(.caption)
                         }
                     }
                 }

@@ -82,9 +82,9 @@ struct Project365Desk:View {
                     Button { selected = i } label: {
                         HStack {
                             Image(systemName:completed.contains(i) ? "checkmark.circle.fill" : i == selected ? "circle.inset.filled" : "circle")
-                            Text(plan.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())).fridayLens()
+                            Text(plan.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
                             Spacer()
-                            Text(completed.contains(i) ? "Logged" : plan.title).fridayLens()
+                            Text(completed.contains(i) ? "Logged" : plan.title)
                         }
                     }
                 }
@@ -93,7 +93,7 @@ struct Project365Desk:View {
             }
             if let row = history.first(where:{ offset($0.created) == selected }) {
                 Section("Day \(selected+1) • Saved") {
-                    Text(verbatim:row.note).fridayLens()
+                    Text(verbatim:row.note)
                     ShareLink("Share this day",item:row.note)
                 }
             } else {
@@ -195,7 +195,7 @@ private struct Project365Session:View {
                 }
             }
             Section(day.title) {
-                Text(day.date.formatted(date:.long,time:.omitted)).fridayLens()
+                Text(day.date.formatted(date:.long,time:.omitted))
                 Toggle("Take a recovery day",isOn:$day.rest)
                 if !status.isEmpty { Text(status) }
             }
@@ -206,7 +206,7 @@ private struct Project365Session:View {
                         LabeledContent("Elapsed",value:String(format:"%02d:%02d",elapsed/60,elapsed%60)).monospacedDigit()
                         if let end = day.breakEnd {
                             let left = max(0,Int(ceil(end.timeIntervalSince(tick.date))))
-                            Text(left > 0 ? "Rest • \(left) seconds left" : "Rest timer complete").fridayLens()
+                            Text(left > 0 ? "Rest • \(left) seconds left" : "Rest timer complete")
                                 .font(.headline).foregroundStyle(Atlas.accent)
                         }
                     }

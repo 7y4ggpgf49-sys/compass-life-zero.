@@ -142,6 +142,7 @@ jobs:
           done
           exit "$result"
       - name: Verify isolated character assets and capture projection
+        timeout-minutes: 7
         run: |
           set -euo pipefail
           APP=ios-rebuild/personal-sim/Build/Products/Debug-iphonesimulator/Compass.app
@@ -169,7 +170,17 @@ jobs:
           recorder=$!
           sleep 6
           kill -INT "$recorder"
+          for attempt in {1..20}; do
+            if ! kill -0 "$recorder" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if kill -0 "$recorder" 2>/dev/null; then
+            kill -TERM "$recorder" || true
+            echo "::error::Simulator video capture failed to finalize"
+            exit 1
+          fi
           wait "$recorder" || test -s Friday-Motion.mp4
+          test -s Friday-Motion.mp4
       - name: Tap contextual Friday, quick commands, minimize and Assistant controls
         if: always() && !cancelled() && steps.install.outcome == 'success'
         run: |

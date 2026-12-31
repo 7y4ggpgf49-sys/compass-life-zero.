@@ -105,7 +105,7 @@ private struct MemoryPolicyEditor: View {
             ScrollView {
                 VStack(alignment:.leading,spacing:16) {
                 Label(policy.restricted ? "Private memory" : "Memory settings",systemImage:policy.restricted ? "lock" : "bookmark").font(.headline)
-                Text(note.content).textSelection(.enabled).padding().compassCard().fridayLens()
+                Text(note.content).textSelection(.enabled).padding().compassCard()
                 Picker("Topic", selection: $policy.category) {
                     ForEach(MemoryPolicy.categories, id: \.self) { Text($0) }
                 }

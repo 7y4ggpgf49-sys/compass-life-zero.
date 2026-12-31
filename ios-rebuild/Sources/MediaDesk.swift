@@ -16,7 +16,7 @@ struct MediaDesk: View {
                             .mask(Image(systemName:"camera.filters").resizable().scaledToFit())
                             .frame(height:108).accessibilityHidden(true)
                         Label("Edit a photo",systemImage:"slider.horizontal.3").font(.title2.bold())
-                    }.padding(22).compassCard(28,refract:true).fridayLens()
+                    }.padding(22).compassCard(28,refract:true)
                 }
                 NavigationLink { PDFMarkupDesk() } label: {
                     HStack(spacing:18) {
@@ -24,7 +24,7 @@ struct MediaDesk: View {
                         Text("Annotate a PDF").font(.headline)
                         Spacer()
                         Image(systemName:"highlighter")
-                    }.padding(22).compassCard(18).fridayLens()
+                    }.padding(22).compassCard(18)
                 }
                 Text("Edits stay on this device until you export or share. Save a copy before leaving the editor.")
                     .font(.footnote).foregroundStyle(.secondary)

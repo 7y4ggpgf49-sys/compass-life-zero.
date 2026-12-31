@@ -16,10 +16,6 @@ struct OrbitComposer:View {
     @ObservedObject var owner:LivingFriday
     @FocusState private var writing:Bool
     @EnvironmentObject private var voice:CompassVoice
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    @AppStorage("compass.motion") private var motion = true
-    @State private var frame = CGRect.zero
-    @State private var progress = 0.0
     @State private var sending = false
     private var canSend:Bool {
         !owner.orbitDraft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
@@ -41,14 +37,11 @@ struct OrbitComposer:View {
                 if sending {
                     Text(verbatim:owner.orbitDraft).lineLimit(4)
                         .frame(maxWidth:.infinity,minHeight:44)
-                        .opacity(1-progress)
-                        .offset(y:-10*progress)
                 } else {
                     TextField("Ask Friday",text:$owner.orbitDraft,axis:.vertical)
                         .textFieldStyle(.plain).lineLimit(1...4).focused($writing)
                         .accessibilityIdentifier("orbit.input")
                         .padding(.horizontal,8).frame(minHeight:40)
-                        .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { frame = $0 }
                 }
                 if owner.draftSaveFailed { Text("Could not save this draft.").font(.caption) }
                 if owner.orbitDraft.utf16.count > 2000 { Text("Shorten to 2,000 characters.").font(.caption) }
@@ -97,7 +90,7 @@ struct OrbitHost:ViewModifier {
     var settings = false
     var modal:UUID?
     func body(content:Content) -> some View {
-        content.environment(\.orbitSession,owner).environment(\.fridayGravity,owner.gravity)
+        content.environment(\.orbitSession,owner)
             .background {
                 if modal == nil { FridayLivingLayer(owner:owner,settings:settings) }
             }
