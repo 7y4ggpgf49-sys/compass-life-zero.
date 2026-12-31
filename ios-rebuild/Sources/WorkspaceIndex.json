@@ -4317,13 +4317,13 @@
    "System checks",
    "Quick • command routing and dialogue",
    "Appearance and layout recovery",
+   "Test isolated mission recovery",
    "Full • local automated checks",
    "Retest failed checks",
    "Cancel local checks",
    "Live account checks",
    "Storage integrity",
-   "Isolated storage and endurance",
-   "Duration"
+   "Isolated storage and endurance"
   ],
   "fields": [
    "Duration",

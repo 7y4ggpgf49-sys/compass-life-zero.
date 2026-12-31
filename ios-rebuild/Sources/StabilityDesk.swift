@@ -94,7 +94,8 @@ struct StabilityDesk:View {
             Section("System checks") {
                 Button("Quick • command routing and dialogue") { runChecks(["Friday"]) }.disabled(checking || job != nil)
                 Button("Appearance and layout recovery") { runChecks(["Studio"]) }.disabled(checking || job != nil)
-                Button("Full • local automated checks") { runChecks(["Friday","Catalog","Storage","Access","Studio"]) }.disabled(checking || job != nil)
+                Button("Test isolated mission recovery") { runChecks(["Missions"]) }.disabled(checking || job != nil)
+                Button("Full • local automated checks") { runChecks(Set(VerificationCatalog.probes.keys)) }.disabled(checking || job != nil)
                 if !failed.isEmpty { Button("Retest failed checks") { runChecks(failed) }.disabled(checking || job != nil) }
                 if checking {
                     ProgressView("Running local checks")
@@ -181,7 +182,7 @@ struct StabilityDesk:View {
             guard automatic,!started else { return }
             started = true
             guard !Task.isCancelled,phase == .active else { return }
-            runChecks(["Friday","Catalog","Storage","Access","Studio"])
+            runChecks(Set(VerificationCatalog.probes.keys))
         }
         .onDisappear { stopTests() }
         .onChange(of:phase) { _,v in if v != .active { stopTests() } }
@@ -218,6 +219,17 @@ struct StabilityDesk:View {
                 let name = MemoryRelevance.preference("Call me Sam")
                 lines.append("Life Setup • isolated selection, extraction and resume")
                 record("Friday",LifeInterview.diagnostic() && routes && first.value+rest.value == sample && name?.title == ProfileInterview.name)
+            }
+            if subset.contains("Missions") {
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                if ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue {
+                    VerificationStore.shared.probe("Missions",.blocked,"Thermal pressure")
+                    lines.append("Missions • blocked by thermal pressure")
+                } else {
+                    do { try MissionDiagnostic.check();record("Missions",true) }
+                    catch { record("Missions",false) }
+                }
             }
             if subset.contains("Studio") {
                 do {

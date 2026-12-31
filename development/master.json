@@ -4539,6 +4539,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -4591,6 +4592,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -4643,6 +4645,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -4695,6 +4698,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -4753,6 +4757,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -4805,6 +4810,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -4851,6 +4857,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -4909,6 +4916,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -4961,6 +4969,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5007,6 +5016,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5053,6 +5063,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5105,6 +5116,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5151,6 +5163,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5227,6 +5240,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5279,6 +5293,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5325,6 +5340,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5377,6 +5393,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5435,6 +5452,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5487,6 +5505,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5539,6 +5558,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5585,6 +5605,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5637,6 +5658,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5683,6 +5705,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5735,6 +5758,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5787,6 +5811,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5839,6 +5864,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5891,6 +5917,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5943,6 +5970,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -5995,6 +6023,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",
@@ -6053,6 +6082,7 @@
         }
       ],
       "files": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
         "ios-rebuild/Sources/MissionBriefing.swift",
         "ios-rebuild/Sources/MissionPolicy.swift",
         "ios-rebuild/Sources/MissionEngine.swift",

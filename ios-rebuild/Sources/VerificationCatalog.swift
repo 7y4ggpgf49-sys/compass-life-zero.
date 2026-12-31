@@ -1,7 +1,7 @@
 import Foundation
 
 enum VerificationCatalog {
-    static let probes = ["Storage":"Reopen a temporary database after rollback","Friday":"Check local command routing, setup and dialogue","Catalog":"Validate all workspace routes and guides","Studio":"Restore isolated layout history","Access":"Validate alert destinations"]
+    static let probes = ["Missions":"Verify an isolated task and recorded net flow across encrypted checkpoints","Storage":"Reopen a temporary database after rollback","Friday":"Check local command routing, setup and dialogue","Catalog":"Validate all workspace routes and guides","Studio":"Restore isolated layout history","Access":"Validate alert destinations"]
     static let sections:[(String,Int?)] = [
         ("Personal profile and life goals",26),("Income, bills and savings",21),("Health, nutrition and sleep",27),
         ("Work and daily routines",35),("Calendar and Reminders",17),("Health and Watch access",nil),

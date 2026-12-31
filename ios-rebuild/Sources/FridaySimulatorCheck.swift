@@ -177,6 +177,7 @@ struct FridaySimulatorCheck:View {
             #if PERSONAL_BUILD
             try verify(WorkspaceEntry.all.count == 64,"Personal route count")
             #endif
+            try MissionDiagnostic.check()
             try StudioStore.checkRecovery()
             for topic in ReminderTopic.allCases {
                 if let target = topic.destination { try verify(StudioStore.routes.contains(target),"Invalid reminder target") }

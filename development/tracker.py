@@ -71,7 +71,7 @@ for n in range(1,94):
         need='Verify source adapter and close missing reconciliation and authorization paths.'
         deps='Provider authorization and device permissions. HealthKit and companion targets require suitable provisioning.'
     else:
-        files='MissionBriefing MissionPolicy MissionEngine MissionControl MissionRooms FridayRegistryReports ConnectionEngine VerificationCenter'
+        files='MissionDiagnostic MissionBriefing MissionPolicy MissionEngine MissionControl MissionRooms FridayRegistryReports ConnectionEngine VerificationCenter'
         tests='MissionBriefing MissionPolicy ReleaseRecovery'
         device='Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.'
         need=areas[n-64].split('|')[1]
