@@ -50,6 +50,23 @@ enum DeviceEnvelope {
     static func save<T:Encodable>(_ value:T,to url:URL) throws {
         generation.lock(); defer { generation.unlock() }
         let bytes = try encode(JSONEncoder().encode(value),key:key(create:true),purpose:url.lastPathComponent)
+        try commit(bytes,to:url)
+    }
+    // Authenticate and validate a large immutable snapshot off the UI thread.
+    // The caller decides whether this generation still has permission to commit.
+    static func prepare<T:Codable & Equatable>(_ value:T,to url:URL) throws -> @Sendable () throws -> Void {
+        let secret = try key(create:true)
+        let plain = try JSONEncoder().encode(value)
+        let bytes = try encode(plain,key:secret,purpose:url.lastPathComponent)
+        let verified = try decode(bytes,key:secret,purpose:url.lastPathComponent)
+        guard try JSONDecoder().decode(T.self,from:verified) == value else { throw CocoaError(.fileWriteUnknown) }
+        return {
+            generation.lock();defer { generation.unlock() }
+            guard try key(create:false) == secret else { throw CocoaError(.fileWriteNoPermission) }
+            try commit(bytes,to:url)
+        }
+    }
+    private static func commit(_ bytes:Data,to url:URL) throws {
         let mirror = url.appendingPathExtension("repair")
         // Invalidate the old generation before updating, so a deleted record cannot
         // reappear through a stale repair copy after an interrupted write.

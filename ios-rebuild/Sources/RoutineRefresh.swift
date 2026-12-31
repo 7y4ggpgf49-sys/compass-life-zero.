@@ -49,7 +49,7 @@ import UIKit
         guard Stability.Service.automation.enabled,!Task.isCancelled, UIApplication.shared.applicationState == .background,
               UIApplication.shared.isProtectedDataAvailable else { return }
         guard let container = try? CompassRebuiltApp.store.get() else { return }
-        MissionEngine.shared.tick(container,background:true)
+        await MissionEngine.shared.tick(container,background:true)
         if MissionEngine.shared.needsRefresh { schedule() }
         if RecoveryRotation.background { RecoveryRotation.check(container) }
         if VitalMonitor.background { await VitalMonitor.check(container,background:true) }

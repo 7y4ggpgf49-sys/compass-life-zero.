@@ -81,6 +81,8 @@ import UIKit
     private var nonce = UUID()
     private var timer:Task<Void,Never>?
     private var executing = false
+    private var session = UUID()
+    @Published private(set) var reading:UUID?
     private var latch:String { "mission.emergency.stop" + (file.lastPathComponent.hasPrefix("CrewTest-") ? ".test" : "") }
     private var file:URL {
         #if DEBUG && targetEnvironment(simulator)
@@ -175,29 +177,63 @@ import UIKit
         loaded && !book.stop && Stability.Service.automation.enabled && !UserDefaults.standard.bool(forKey:latch) &&
         ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
     }
-    func tick(_ container:ModelContainer,background:Bool = false,only:UUID? = nil) {
+    func tick(_ container:ModelContainer,background:Bool = false,only:UUID? = nil) async {
+        let startSession = session
+        @MainActor func eligible() -> Bool {
+            guard startSession == session,safe,!Task.isCancelled else { return false }
+            if background { return book.background && UIApplication.shared.applicationState == .background }
+            return UIApplication.shared.applicationState == .active
+        }
         load()
-        guard safe,!executing,!Task.isCancelled,(!background || book.background),
+        guard eligible(),!executing,
               only != nil || !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
         executing = true
-        defer { executing = false }
+        defer {
+            executing = false
+            reading = nil
+            if !background { schedule(container) }
+        }
         if only == nil { opportunities(container) }
         var allocation = [String:Int]()
         for _ in 0..<min(8,max(1,book.runsPerWake)) {
-            guard safe,!Task.isCancelled,let id = only ?? book.next(now:.now,allocation:allocation),
+            guard eligible(),let id = only ?? book.next(now:.now,allocation:allocation),
                   let i = book.jobs.firstIndex(where:{$0.id == id}),book.ready(book.jobs[i],now:.now) else { break }
             let job = book.jobs[i]
             do {
                 let (r,tool) = try book.authorize(job,now:.now)
                 guard allocation[r.id,default:0] < r.limit else { break }
                 allocation[r.id,default:0] += 1
-                guard change({ $0.jobs[i].mark(.running,"Reading "+tool.rawValue,at:.now) }) else { break }
+                reading = id
+                let generation = book.marker
+                let destination = file
+                // Read-only sources can safely repeat after a termination. Only the
+                // authenticated result checkpoint advances this mission.
+                var candidate = book
+                candidate.jobs[i].mark(.running,"Reading "+tool.rawValue,at:.now)
                 let start = ProcessInfo.processInfo.systemUptime
                 let a = try CrewSources.read(tool,container:container)
                 let b = try CrewSources.read(tool,container:container)
                 guard !Task.isCancelled,a == b,!a.isEmpty else { throw CrewFault.changed }
                 let elapsed = ProcessInfo.processInfo.systemUptime-start
-                guard change({ try $0.completeStep(i,first:a,second:b,elapsed:elapsed,now:.now) }) else { break }
+                try candidate.completeStep(i,first:a,second:b,elapsed:elapsed,now:.now)
+                candidate.marker = UUID()
+                let snapshot = candidate
+                do {
+                    let commit = try await Task.detached(priority:.utility) {
+                        try DeviceEnvelope.prepare(snapshot,to:destination)
+                    }.value
+                    // Any edit, revocation, scene change or expiration invalidates
+                    // this result. Never replace a newer user edit with old reads.
+                    guard eligible(),book.acceptsResult(for:job,generation:generation,now:.now) else { break }
+                    try commit()
+                    book = snapshot
+                    notice = ""
+                } catch {
+                    guard book.marker == generation else { break }
+                    loaded = false;haltAI();timer?.cancel()
+                    notice = "Mission checkpoint unavailable. Reload the saved checkpoint before continuing."
+                    break
+                }
                 if book.jobs.first(where:{$0.id == id})?.state == .blocked {
                     VerificationStore.shared.observe("crew."+r.id+"."+tool.rawValue,.blocked,"Conflicting snapshots")
                     continue
@@ -214,6 +250,7 @@ import UIKit
         }
     }
     func schedule(_ container:ModelContainer) {
+        guard !executing else { return }
         timer?.cancel()
         guard safe, UIApplication.shared.applicationState == .active,!ProcessInfo.processInfo.isLowPowerModeEnabled,
               let next = book.jobs.filter({book.ready($0,now:.distantFuture)}).map(\.due).min() else { return }
@@ -221,11 +258,10 @@ import UIKit
         timer = Task { [weak self] in
             do { try await Task.sleep(for:.seconds(delay)) } catch { return }
             guard let self,UIApplication.shared.applicationState == .active else { return }
-            self.tick(container)
-            self.schedule(container)
+            await self.tick(container)
         }
     }
-    func inactive() { timer?.cancel(); haltAI() }
+    func inactive() { session = UUID(); timer?.cancel(); haltAI() }
     func ask(_ role:CrewRole,text:String,prompt:String,api:CompassBackend,brief:CrewBrief? = nil) {
         if let brief {
             guard brief.role == role,brief.prompt == prompt,brief.question == text,book.current(brief) else {

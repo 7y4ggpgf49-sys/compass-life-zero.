@@ -269,7 +269,7 @@ struct CrewReview:View {
                     if let dep = j.dependency {
                         Text("Requires "+(e.book.jobs.first{$0.id == dep}?.objective ?? "Unavailable dependency"))
                     }
-                    Button("Process approved steps now") { e.tick(db.container,only:id) }.disabled(!e.book.ready(j,now:.now))
+                    Button("Process approved steps now") { Task { await e.tick(db.container,only:id) } }.disabled(!e.book.ready(j,now:.now))
                     Button("Pause") { e.edit(id){$0.mark(.paused,"User pause",at:.now)} }
                 }
                 DatePicker("New start",selection:$due)

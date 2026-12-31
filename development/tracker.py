@@ -72,7 +72,7 @@ for n in range(1,94):
         deps='Provider authorization and device permissions. HealthKit and companion targets require suitable provisioning.'
     else:
         files='MissionDiagnostic MissionBriefing MissionPolicy MissionEngine MissionControl MissionRooms FridayRegistryReports ConnectionEngine VerificationCenter'
-        tests='MissionBriefing MissionPolicy ReleaseRecovery'
+        tests="MissionBriefing MissionPolicy MissionHistory ReleaseRecovery"
         device='Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.'
         need=areas[n-64].split('|')[1]
         deps='Protected storage, registry tools, authority at execution, approved provider for AI requests'

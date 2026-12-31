@@ -4554,6 +4554,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -4607,6 +4608,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -4660,6 +4662,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -4713,6 +4716,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -4772,6 +4776,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -4825,6 +4830,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -4872,6 +4878,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -4931,6 +4938,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -4984,6 +4992,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5031,6 +5040,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5078,6 +5088,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5131,6 +5142,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5178,6 +5190,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5255,6 +5268,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5308,6 +5322,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5355,6 +5370,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5408,6 +5424,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5467,6 +5484,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5520,6 +5538,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5573,6 +5592,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5620,6 +5640,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5673,6 +5694,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5720,6 +5742,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5773,6 +5796,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5826,6 +5850,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5879,6 +5904,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5932,6 +5958,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -5985,6 +6012,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -6038,6 +6066,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
@@ -6097,6 +6126,7 @@
       "coverage": [
         "ios-rebuild/Tests/MissionBriefingTest.swift",
         "ios-rebuild/Tests/MissionPolicyTest.swift",
+        "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
       "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",

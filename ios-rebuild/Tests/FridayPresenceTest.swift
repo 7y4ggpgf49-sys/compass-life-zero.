@@ -15,6 +15,17 @@ import Foundation
         precondition(off.mouth == 0 && off.pulse == 0 && off.shimmer == 0)
         let on = FridaySignal(speaking:true,listening:false,amplitude:0.75,frequency:1)
         precondition(on.mouth == 0.75 && on.shimmer == 0.75)
+        var samples = [Double]()
+        for fps in [30,60,120] {
+            var face = FridayExpression()
+            let speaking = FridayPose(time:0,travel:0,turn:0,expression:1,gesture:1,mood:.speaking)
+            for _ in 0..<(fps/10) { face.update(pose:speaking,signal:on,elapsed:1/Double(fps),snap:false) }
+            samples.append(face.jaw)
+            precondition(face.jaw > 0.7)
+            face.update(pose:speaking,signal:off,elapsed:1/Double(fps),snap:false)
+            precondition(face.jaw == 0)
+        }
+        precondition(samples.allSatisfy { abs($0-samples[0]) < 0.000001 })
         let start = Date()
         var total = 0
         for mood in SingularityMood.allCases {

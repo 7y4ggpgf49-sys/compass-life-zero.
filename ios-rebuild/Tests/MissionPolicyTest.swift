@@ -98,7 +98,13 @@ import Foundation
         try access.enqueue(urgent,now:now)
         try access.approve(0,now:now)
         reject { _ = try access.authorize(access.jobs[0],now:now.addingTimeInterval(11)) }
+        let pending = access.jobs[0],generation = access.marker
+        precondition(access.acceptsResult(for:pending,generation:generation,now:now))
+        precondition(!access.acceptsResult(for:pending,generation:generation,now:now.addingTimeInterval(11)))
+        access.marker = UUID()
+        precondition(!access.acceptsResult(for:pending,generation:generation,now:now))
         access.restrict(tool:.commitments,deny:true,now:now)
+        precondition(!access.acceptsResult(for:pending,generation:access.marker,now:now))
         access.restrict(tool:.commitments,deny:false,now:now)
         reject { _ = try access.authorize(access.jobs[0],now:now) }
         try access.approve(0,now:now)

@@ -10,7 +10,7 @@ struct MissionHost:ViewModifier {
 
     private func activate() {
         guard phase == .active,!ProcessInfo.processInfo.arguments.contains("-FridayCheck") else { return }
-        engine.tick(db.container); engine.schedule(db.container)
+        Task { await engine.tick(db.container) }
     }
     func body(content:Content) -> some View {
         content.onAppear { activate() }
@@ -97,6 +97,7 @@ struct AgentDesk:View {
         List {
             Section {
                 Text(e.summary).font(.headline)
+                if e.reading != nil { ProgressView("Verifying local sources") }
                 if !e.notice.isEmpty { Text(e.notice).foregroundStyle(.orange) }
                 if !e.loaded { Button("Load protected missions") { e.load() } }
                 if e.book.stop {
@@ -118,7 +119,7 @@ struct AgentDesk:View {
                 ForEach(jobs) { job in
                     NavigationLink { CrewReview(id:job.id) } label: { CrewRow(job:job) }
                 }
-                Button("Process due local steps") { e.tick(db.container) }.disabled(e.book.next(now:.now) == nil)
+                Button("Process due local steps") { Task { await e.tick(db.container) } }.disabled(e.book.next(now:.now) == nil)
             }
             Section("Friday supervision") {
                 NavigationLink("Agent Directory and Agent Studio") { CrewDirectory() }

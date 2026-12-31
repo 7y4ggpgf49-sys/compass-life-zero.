@@ -33,6 +33,8 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
     private var eyes = [SCNNode](),pupils = [SCNNode](),brows = [SCNNode]()
     private var arms = [SCNNode](),forearms = [SCNNode](),legs = [SCNNode](),knees = [SCNNode]()
     private var prior = 0.0,time = 0.0,blend = 0.0,crop = 0.0,focus = 0.0,wave = 0.0,look = 0.0
+    private var expression = FridayExpression()
+    private var lastAlpha = -1.0
     private var smile = 0.0,walk = 0.0,color = SIMD3<Double>.zero
     private var counter = 0, budget = MotionBudget(),previousMaterial = -1
     private let lock = NSLock()
@@ -161,6 +163,7 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
         crop += (scale-crop)*k;focus += (target-focus)*k
         camera.camera?.orthographicScale = crop;camera.position.y = Float(focus)
         let pose = FridayPose(time:t,travel:p.travel,turn:p.turn,expression:p.expression,gesture:p.gestures,mood:p.mood)
+        expression.update(pose:pose,signal:p.signal,elapsed:delta,snap:instant)
         let desired = p.mood == .celebrating || p.mood == .greeting ? 0.9 : p.mood == .speaking ? 0.32 : 0.05
         smile += (desired*p.expression-smile)*k
         let attentive = p.mood == .listening || p.mood == .approval
@@ -172,11 +175,11 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
         let breath = sin(t*1.61+0.2*sin(t*0.53))
         body.position.y = Float(0.012*breath)
         body.eulerAngles.y = Float(look*0.19+0.085*sin(t*0.75))
-        head.eulerAngles = .init(Float((attentive ? -0.07 : 0)+sin(t*1.33)*0.028),Float(look*0.29+sin(t*0.81)*0.08),Float(0.055*sin(t*0.68)))
+        head.eulerAngles = .init(Float(expression.nod+sin(t*1.33)*0.028),Float(look*0.29+sin(t*0.81)*0.08),Float(0.055*sin(t*0.68)))
         locks.eulerAngles.z = Float(0.028*sin(t*1.76)*p.swirl)
         head.scale.x = Float(0.93+0.14*p.face)
         morph.setWeight(CGFloat(smile),forTargetAt:0)
-        let mouth = p.signal.mouth
+        let mouth = expression.jaw
         jaw.position.y = Float(-0.083-0.016*mouth)
         jaw.scale.x = Float(1+smile*0.14)
         if let gap = head.childNode(withName:"mouth",recursively:false) {
@@ -185,9 +188,11 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
         for i in 0..<2 {
             let s:Double = i == 0 ? -1 : 1
             eyes[i].scale.y = Float(max(0.055,pose.blink)*(0.88+0.24*p.eyes))
-            pupils[i].position.x = Float(look*0.006-s*0.001)
-            brows[i].position.y = Float(0.028+0.004*wave+0.003*smile)
-            brows[i].eulerAngles.z = Float(-s*(0.12-smile*0.11))
+            pupils[i].position.x = Float(expression.gaze.x*0.006-s*0.001)
+            pupils[i].position.y = Float(expression.gaze.y*0.004)
+            pupils[i].position.z = Float(0.006-0.001*abs(expression.gaze.x))
+            brows[i].position.y = Float(0.028+0.003*wave+0.002*smile+0.005*expression.brow)
+            brows[i].eulerAngles.z = Float(-s*(0.12-smile*0.11+expression.brow*0.13))
             let gait = sin(t*5)*s*walk
             arms[i].eulerAngles.z = Float(s*(0.12+0.034*breath+(i == 1 ? wave*0.67 : 0)))
             arms[i].eulerAngles.x = Float(gait*0.23)
@@ -201,7 +206,10 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
         spray.particleSize = CGFloat(0.004+0.009*p.point)
         spray.particleVelocity = CGFloat(0.25+p.swirl*0.23+p.signal.shimmer*0.3)
         let alpha = (p.material == 2 ? 0.48 : 1.0)*(1-blend*0.91)
-        for node in body.childNodes { node.opacity = CGFloat(alpha) }
+        if abs(alpha-lastAlpha) > 0.001 {
+            for node in body.childNodes { node.opacity = CGFloat(alpha) }
+            lastAlpha = alpha
+        }
         counter += 1
         if instant || previousMaterial != p.material || counter % (small ? 6 : 3) == 0 {
             previousMaterial = p.material

@@ -33,7 +33,8 @@ import SwiftData
             let b = try CrewSources.read(tool,container:store)
             guard a.contains(expected) else { throw CrewFault.mismatch }
             try book.completeStep(0,first:a,second:b,elapsed:0,now:now)
-            try DeviceEnvelope.save(book,to:url)
+            let commit = try DeviceEnvelope.prepare(book,to:url)
+            try commit()
             guard let reload = try DeviceEnvelope.load(CrewBook.self,from:url),reload == book else { throw CrewFault.mismatch }
             book = reload
             try book.recover(now:now)

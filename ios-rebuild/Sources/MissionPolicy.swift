@@ -208,6 +208,10 @@ struct CrewBook:Codable,Equatable {
               let r = role(j.team[n]),r.revision == j.versions[r.id],allowed(r,j.tools[n],now:now) else { throw CrewFault.forbidden }
         return (r,j.tools[n])
     }
+    func acceptsResult(for job:CrewJob,generation:UUID,now:Date) -> Bool {
+        guard marker == generation,let live = jobs.first(where:{$0.id == job.id}),live == job else { return false }
+        return (try? authorize(live,now:now)) != nil
+    }
     mutating func recover(now:Date) throws {
         guard schema == 1,Set(roles.map(\.id)).count == roles.count,Set(jobs.map(\.id)).count == jobs.count,
               CrewRole.catalog.allSatisfy({role($0.id) != nil}) else { throw CrewFault.mismatch }

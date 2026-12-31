@@ -93,3 +93,34 @@ struct FridayPose {
         return CGPoint(x:x+(dest-x)*scatter,y:y+wave*2)
     }
 }
+
+/// The eye targets lead the slower head turn. Only measured speech levels
+/// affect the jaw. Damping uses seconds so the response matches across displays.
+struct FridayExpression {
+    private(set) var gaze = SIMD2<Double>.zero
+    private(set) var brow = 0.0
+    private(set) var nod = 0.0
+    private(set) var jaw = 0.0
+    mutating func update(pose:FridayPose,signal:FridaySignal,elapsed:Double,snap:Bool) {
+        let dt = min(0.1,max(0,elapsed))
+        let eye = snap ? 1 : 1-exp(-dt*26)
+        let ease = snap ? 1 : 1-exp(-dt*7)
+        let t = pose.time
+        let facing = pose.mood == .listening || pose.mood == .speaking
+        let thinking = pose.mood == .thinking || pose.mood == .researching || pose.mood == .planning
+        let caution = pose.mood == .warning || pose.mood == .recovering
+        let scale = min(1,max(0,pose.expression))
+        let glance = tanh(4*sin(t*1.18+sin(t*0.7)))
+        let horizontal = (facing ? 0.035 : 0.21)*glance + (thinking ? 0.28 : 0)
+        let vertical = (thinking ? 0.33 : caution ? -0.25 : 0.0)+0.06*sin(t*1.71)
+        let target = SIMD2<Double>(min(1,max(-1,pose.gaze+horizontal*scale)),vertical*scale)
+        gaze += (target-gaze)*eye
+        let raise = caution ? -0.67 : pose.mood == .approval ? 0.85 : facing ? 0.5 : thinking ? 0.22 : 0
+        brow += (raise*scale-brow)*ease
+        let pitch = pose.mood == .listening ? -0.07 : caution ? 0.05 : thinking ? -0.04 : 0
+        nod += (pitch*scale-nod)*ease
+        if pose.mood == .speaking && signal.mouth > 0 {
+            jaw += (signal.mouth-jaw)*(snap ? 1 : 1-exp(-dt*40))
+        } else { jaw = 0 }
+    }
+}
