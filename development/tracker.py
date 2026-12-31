@@ -42,6 +42,12 @@ Release|Complete simulator, physical, migration and distribution gates""".splitl
 roles=re.findall(r'^        add\("([^"]+)","([^"]+)",(\d),"([^"]+)","[^"]+",\[([^\]]+)\]\)',(src/'MissionPolicy.swift').read_text(),re.M)
 assert len(roles)==len({v[0] for v in roles})==30
 agents=[dict(id=i,name=name,division=int(d)+1,responsibility=r,tools=tools.replace('.','').split(','),status=partial,verified='Policy permit and readback guards only. Live source operations require verification.') for i,name,d,r,tools in roles]
+duties=json.loads((root/'agent-acceptance.json').read_text())
+assert set(duties)=={a['id'] for a in agents}
+for a in agents:
+    a['requiredDuties']=duties[a['id']]
+    a['phase']=65
+    a['acceptance']='For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating.'
 observed=json.loads((root/'evidence.json').read_text())
 connections=[]
 for k,name,needs,cap,check in re.findall(r'case \.([a-zA-Z]+):return \("([^"]*)","([^"]*)","([^"]*)","([^"]*)"\)',(src/'ConnectionAdapter.swift').read_text()):
@@ -87,11 +93,46 @@ for n in range(1,94):
         coverage=coverage,actualResults='Related Swift suites passed on Linux. No phase-wide pass.',priorEvidence=baseline,sourceAudit=observed.get(i,baseline and baseline["evidenceAndLimits"]),
         knownFailures='Build 57 Intel UI timing failures on Assistant and Life Setup. Retest current build.' if n in (12,17,18,21,25,93) else 'No phase-specific failure established by local policy tests. See prior evidence and open requirements.',
         physical=device,acceptance='Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. '+device))
-report=dict(connections=connections,statuses=statuses,baseline=base['commit'],scope='Requirements normalized from the three directives and agent extension. C1–18 are additional acceptance gates, not extra phases. All tasks remain open for individual evidence. Related tests are not end-to-end coverage.',agents=agents,phases=phases)
+progress=json.loads((root/'progress.json').read_text())
+seen=set()
+for phase in phases:
+    for task in phase['tasks']:
+        key=task['id']
+        assert key not in seen
+        seen.add(key)
+        if key not in progress: continue
+        update=progress[key]
+        assert update['status'] in statuses[:4] and update['evidence'].strip()
+        assert set(update) <= {'status','evidence','verification','automated','physical','blockedReason'}
+        result=update.get('verification')
+        if result:
+            assert result in statuses[4:]
+            if result in ('Automated verification passed','Fully verified'):
+                assert update.get('automated') and update['status']=='Implementation complete'
+            if result=='Fully verified':
+                assert update.get('physical')
+            if result=='Blocked':
+                assert update.get('blockedReason')
+        task.update(update)
+    if all(t['status']=='Implementation complete' for t in phase['tasks']):
+        phase['implementation']='Implementation complete'
+        if all(t['verification']=='Fully verified' for t in phase['tasks']):
+            phase['verification']='Fully verified'
+assert not set(progress)-seen
+apple=json.loads((root/'apple66.json').read_text())
+assert len(apple['simulator'])==len({x['test'] for x in apple['simulator']})==18
+for phase in phases:
+    n=phase['phase']
+    phase['actualResults']='Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.'
+    if n in (12,17,18,21,25,93):
+        phase['knownFailures']='Build 57 Intel timing failures in Assistant and Life Setup. Build 66 passed both on Apple silicon. Intel not rerun.'
+    if n in (14,15,17,28,91):
+        phase['knownFailures']+=' Simulator callback gaps of 1.19s and 3.22s. Profile hardware before judging cause or smoothness.'
+report=dict(apple66=apple,connections=connections,statuses=statuses,baseline=base['commit'],scope='Requirements normalized from the three directives and agent extension. C1–18 are additional acceptance gates, not extra phases. All tasks remain open for individual evidence. Related tests are not end-to-end coverage.',agents=agents,phases=phases)
 body=json.dumps(report,indent=2,ensure_ascii=False)+'\n'
 path=root/'master.json'
 if '--check' in sys.argv:
     assert path.read_text()==body
 else:
     path.write_text(body)
-print(len(phases),'phases,',len(agents),'agents,',sum(len(p['tasks']) for p in phases),'open requirement groups')
+print(len(phases),'phases,',len(agents),'agents,',sum(t['status']!='Implementation complete' for p in phases for t in p['tasks']),'open requirement groups')

@@ -1,4 +1,122 @@
 {
+  "apple66": {
+    "build": 66,
+    "source": "c5495a7a4a497e172f4e7a704daa3effc57a810c",
+    "nativeRun": 52867257969,
+    "personalJob": 163685088783,
+    "regressionRun": 52867257966,
+    "packageRun": 52867249193,
+    "artifactID": 18290481173,
+    "artifactSHA256": "23439b2297de448a0a694acf0b128c3111b30a0fa5994b3f9cfdf2fb93e8c252",
+    "signing": "Unsigned Personal. CI checksum and archive passed. Independent download denied by artifact storage.",
+    "simulator": [
+      {
+        "test": "testAppearanceStudioEntry",
+        "seconds": 32.654,
+        "result": "passed"
+      },
+      {
+        "test": "testAssistantAndRoamingControls",
+        "seconds": 39.819,
+        "result": "passed"
+      },
+      {
+        "test": "testAwakeningGreetsOnceWithoutMicrophone",
+        "seconds": 23.775,
+        "result": "passed"
+      },
+      {
+        "test": "testGlassControlsRemainInteractive",
+        "seconds": 42.728,
+        "result": "passed"
+      },
+      {
+        "test": "testIsolatedRelaunch",
+        "seconds": 12.55,
+        "result": "passed"
+      },
+      {
+        "test": "testLifeSetupResume",
+        "seconds": 59.695,
+        "result": "passed"
+      },
+      {
+        "test": "testLongConversationKeepsFullTextAsPassagesAdvance",
+        "seconds": 15.07,
+        "result": "passed"
+      },
+      {
+        "test": "testManualDragAndReopen",
+        "seconds": 15.454,
+        "result": "passed"
+      },
+      {
+        "test": "testMissionControlReviewGate",
+        "seconds": 21.067,
+        "result": "passed"
+      },
+      {
+        "test": "testNestedEditorsWithFriday",
+        "seconds": 31.349,
+        "result": "passed"
+      },
+      {
+        "test": "testOrbitalReplyFocusesKeyboard",
+        "seconds": 24.977,
+        "result": "passed"
+      },
+      {
+        "test": "testPersonalWorkspaceConversations",
+        "seconds": 56.67,
+        "result": "passed"
+      },
+      {
+        "test": "testPinDismissReopenAndExpand",
+        "seconds": 27.652,
+        "result": "passed"
+      },
+      {
+        "test": "testPresenceChangesPixelsWithoutRoaming",
+        "seconds": 9.631,
+        "result": "passed"
+      },
+      {
+        "test": "testPresenceChangesWithActivityAndRestores",
+        "seconds": 10.276,
+        "result": "passed"
+      },
+      {
+        "test": "testRepeatedReplyAndCancel",
+        "seconds": 49.974,
+        "result": "passed"
+      },
+      {
+        "test": "testSettingsAndEveryRootTabWithFriday",
+        "seconds": 75.794,
+        "result": "passed"
+      },
+      {
+        "test": "testVerificationCenterOpensFromSettings",
+        "seconds": 19.966,
+        "result": "passed"
+      }
+    ],
+    "physical": "No new evidence",
+    "performance": [
+      {
+        "mode": "hologram",
+        "callbacks": 124,
+        "meanHz": 19.689867774133752,
+        "longestGapSeconds": 1.1895914583333251
+      },
+      {
+        "mode": "economy",
+        "callbacks": 72,
+        "meanHz": 8.451521253242337,
+        "longestGapSeconds": 3.222958791666656
+      }
+    ]
+  },
   "connections": [
     {
       "id": "server",
@@ -226,7 +344,15 @@
         "taskPriorities"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Executive coordination",
+        "Mission prioritization",
+        "Operational planning",
+        "Supervision support under Friday"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "secretary",
@@ -239,7 +365,17 @@
         "alerts"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Calendar",
+        "Appointments",
+        "Reminders",
+        "Tasks",
+        "Daily briefings",
+        "Commitments"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "strategy",
@@ -252,7 +388,15 @@
         "taskPriorities"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Long-term objectives",
+        "Life planning",
+        "Strategic decisions",
+        "Goal progression"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "productivity",
@@ -266,7 +410,15 @@
         "weeklyWork"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Time management",
+        "Scheduling efficiency",
+        "Focus",
+        "Workflow optimization"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "relationships",
@@ -278,7 +430,15 @@
         "commitments"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Personal commitments",
+        "Important dates",
+        "Communication planning",
+        "Relationship obligations"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "organizer",
@@ -291,7 +451,16 @@
         "commitments"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Information organization",
+        "Records",
+        "Documents",
+        "Tasks",
+        "Workspace maintenance"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "finance",
@@ -305,7 +474,16 @@
         "monthlyCashFlow"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Income",
+        "Spending",
+        "Transactions",
+        "Financial analysis",
+        "Financial forecasting"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "budget",
@@ -319,7 +497,16 @@
         "monthlyCashFlow"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Budget management",
+        "Savings targets",
+        "Expenses",
+        "Bills",
+        "Debt planning"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "investment",
@@ -331,7 +518,15 @@
         "records"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Market research",
+        "Investment analysis",
+        "Portfolio research",
+        "Risk evaluation"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "career",
@@ -344,7 +539,16 @@
         "income"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Job research",
+        "Compensation comparisons",
+        "Applications",
+        "Resumes",
+        "Career progression"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "business",
@@ -357,7 +561,15 @@
         "research"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Business models",
+        "Profitability analysis",
+        "Operating plans",
+        "Business development"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "opportunity",
@@ -370,7 +582,15 @@
         "budget"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Relevant income opportunities",
+        "Career opportunities",
+        "Cost-saving opportunities",
+        "Emerging possibilities"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "health",
@@ -383,7 +603,14 @@
         "weeklyRecovery"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Authorized health information",
+        "Wellness trends",
+        "Health-related organization"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "fitness",
@@ -397,7 +624,15 @@
         "weeklyTraining"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Workout programming",
+        "Strength progression",
+        "Exercise tracking",
+        "Recovery-aware training"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "nutrition",
@@ -410,7 +645,16 @@
         "weeklyNutrition"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Nutrition tracking",
+        "Protein",
+        "Calories",
+        "Hydration",
+        "Meal planning"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "sleep",
@@ -423,7 +667,14 @@
         "weeklyRecovery"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Sleep patterns",
+        "Recovery measurements",
+        "Routine recommendations"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "habits",
@@ -435,7 +686,15 @@
         "focus"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Habit formation",
+        "Consistency tracking",
+        "Accountability",
+        "Behavioral patterns"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "learning",
@@ -449,7 +708,15 @@
         "weeklyLearning"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Skill development",
+        "Educational plans",
+        "Learning resources",
+        "Progress tracking"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "research",
@@ -461,7 +728,15 @@
         "records"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Internet research",
+        "Source verification",
+        "Comparisons",
+        "Evidence-based reports"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "developer",
@@ -474,7 +749,15 @@
         "drafts"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Software analysis",
+        "Development planning",
+        "Code review where supported",
+        "Codex directives"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "automation",
@@ -486,7 +769,15 @@
         "permissions"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Recurring workflows",
+        "Conditional triggers",
+        "Scheduling",
+        "Automation maintenance"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "security",
@@ -498,7 +789,15 @@
         "alerts"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Permission monitoring",
+        "Privacy controls",
+        "Security diagnostics",
+        "Authorization review"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "maintenance",
@@ -510,7 +809,15 @@
         "connections"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Application diagnostics",
+        "Performance monitoring",
+        "Failure recovery",
+        "Repair coordination"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "connection",
@@ -522,7 +829,15 @@
         "permissions"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Integration health",
+        "Synchronization",
+        "Authentication recovery",
+        "Connection maintenance"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "data",
@@ -534,7 +849,15 @@
         "records"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Information integrity",
+        "Memory organization",
+        "Duplicate prevention",
+        "Knowledge retrieval"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "travel",
@@ -547,7 +870,16 @@
         "budget"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Travel research",
+        "Itineraries",
+        "Transportation",
+        "Accommodation",
+        "Trip budgeting"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "shopping",
@@ -559,7 +891,15 @@
         "budget"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Product research",
+        "Price comparisons",
+        "Purchase planning",
+        "Savings opportunities"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "creative",
@@ -571,7 +911,16 @@
         "records"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Supported document workflows",
+        "Presentations",
+        "Images",
+        "Writing",
+        "Creative workflows"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "communication",
@@ -583,7 +932,15 @@
         "reminders"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Message preparation",
+        "Email drafts",
+        "Communication organization",
+        "Approved external communication"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     },
     {
       "id": "projects",
@@ -597,7 +954,16 @@
         "taskPriorities"
       ],
       "status": "Partially implemented",
-      "verified": "Policy permit and readback guards only. Live source operations require verification."
+      "verified": "Policy permit and readback guards only. Live source operations require verification.",
+      "requiredDuties": [
+        "Project planning",
+        "Milestones",
+        "Dependencies",
+        "Deadlines",
+        "Progress monitoring"
+      ],
+      "phase": 65,
+      "acceptance": "For each duty, verify the role and source permission, inspect the result against an isolated fixture and revoke access before repeating."
     }
   ],
   "phases": [
@@ -677,7 +1043,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 1,
         "title": "Renderer replacement",
@@ -741,7 +1107,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 2,
         "title": "Digital identity",
@@ -823,7 +1189,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 3,
         "title": "Particle anatomy",
@@ -893,7 +1259,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 4,
         "title": "Energy spectrum",
@@ -963,7 +1329,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 5,
         "title": "Physical presence",
@@ -1045,7 +1411,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 6,
         "title": "Embodied movement",
@@ -1127,7 +1493,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 7,
         "title": "Adaptive realism",
@@ -1209,7 +1575,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 8,
         "title": "Speech synchronization",
@@ -1279,7 +1645,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 9,
         "title": "Behavioral states",
@@ -1349,7 +1715,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 10,
         "title": "Communication",
@@ -1431,7 +1797,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 11,
         "title": "Environment",
@@ -1507,7 +1873,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 12,
         "title": "Global interactions",
@@ -1515,7 +1881,7 @@
         "evidenceAndLimits": "Existing reply, drag, hide, history and voice paths retained. Retest keyboard, VoiceOver and saved drafts."
       },
       "sourceAudit": "Global overlay preserved. Rerun UI tests on Apple hardware after renderer replacement.",
-      "knownFailures": "Build 57 Intel UI timing failures on Assistant and Life Setup. Retest current build.",
+      "knownFailures": "Build 57 Intel timing failures in Assistant and Life Setup. Build 66 passed both on Apple silicon. Intel not rerun.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
     },
@@ -1589,7 +1955,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 13,
         "title": "Appearance",
@@ -1659,7 +2025,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 14,
         "title": "Rendering architecture",
@@ -1667,7 +2033,7 @@
         "evidenceAndLimits": "Asynchronous SwiftUI Canvas and bounded particle calculations. Comparative GPU benchmarks outstanding."
       },
       "sourceAudit": "SCNView coordinator and locked inputs. No measured GPU workload or proven cross-view pooling.",
-      "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
+      "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements. Simulator callback gaps of 1.19s and 3.22s. Profile hardware before judging cause or smoothness.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
     },
@@ -1735,7 +2101,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 15,
         "title": "Thermal response",
@@ -1743,7 +2109,7 @@
         "evidenceAndLimits": "Conservation and thermal fallback. Actual device frame rate, power and GPU load unknown."
       },
       "sourceAudit": "MotionBudget reduces particle birth rate and update frequency. Measure frame pacing and energy on device.",
-      "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
+      "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements. Simulator callback gaps of 1.19s and 3.22s. Profile hardware before judging cause or smoothness.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
     },
@@ -1799,7 +2165,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 16,
         "title": "Accessibility",
@@ -1875,7 +2241,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 17,
         "title": "Memory and freezes",
@@ -1883,7 +2249,7 @@
         "evidenceAndLimits": "Role restoration and credential-scoped opt-in history, draft debounce and bounded waits. No confirmed device freeze cause."
       },
       "sourceAudit": "Offline continuity tests cover Unicode, stale fingerprints and revocation. Real freeze and memory reports unresolved.",
-      "knownFailures": "Build 57 Intel UI timing failures on Assistant and Life Setup. Retest current build.",
+      "knownFailures": "Build 57 Intel timing failures in Assistant and Life Setup. Build 66 passed both on Apple silicon. Intel not rerun. Simulator callback gaps of 1.19s and 3.22s. Profile hardware before judging cause or smoothness.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
     },
@@ -1951,7 +2317,7 @@
         "ios-rebuild/Tests/FridayPresenceTest.swift",
         "ios-rebuild/Tests/FridayContinuityTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 18,
         "title": "Integration and validation",
@@ -1959,7 +2325,7 @@
         "evidenceAndLimits": "Uses existing voice, memory, automation and setup paths. Watch and physical tests pending."
       },
       "sourceAudit": "Guided device checks registered. Native build, device, appearance and performance acceptance remain open.",
-      "knownFailures": "Build 57 Intel UI timing failures on Assistant and Life Setup. Retest current build.",
+      "knownFailures": "Build 57 Intel timing failures in Assistant and Life Setup. Build 66 passed both on Apple silicon. Intel not rerun.",
       "physical": "Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Check speech, transitions, interruptions, navigation, frame pacing and energy at 30s, 2m, 5m, 15m, 30m on iPhone."
     },
@@ -2020,7 +2386,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 1,
         "title": "Startup",
@@ -2083,7 +2449,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 2,
         "title": "Inventory",
@@ -2146,7 +2512,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 3,
         "title": "Adaptive setup",
@@ -2154,7 +2520,7 @@
         "evidenceAndLimits": "Sixteen category paths and existing Life Setup. Coverage varies by form."
       },
       "sourceAudit": "Sixteen category paths and existing Life Setup. Coverage varies by form.",
-      "knownFailures": "Build 57 Intel UI timing failures on Assistant and Life Setup. Retest current build.",
+      "knownFailures": "Build 57 Intel timing failures in Assistant and Life Setup. Build 66 passed both on Apple silicon. Intel not rerun.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
     },
@@ -2203,7 +2569,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 4,
         "title": "Checklist",
@@ -2266,7 +2632,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 5,
         "title": "Hybrid testing",
@@ -2317,7 +2683,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 6,
         "title": "Modes",
@@ -2368,7 +2734,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 7,
         "title": "Test coverage",
@@ -2376,7 +2742,7 @@
         "evidenceAndLimits": "Source-based instructions and dedicated checks. No claim of executable coverage for every site."
       },
       "sourceAudit": "Repeated persistence tests exercise the registry itself. Each control still needs functional evidence.",
-      "knownFailures": "Build 57 Intel UI timing failures on Assistant and Life Setup. Retest current build.",
+      "knownFailures": "Build 57 Intel timing failures in Assistant and Life Setup. Build 66 passed both on Apple silicon. Intel not rerun.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
     },
@@ -2425,7 +2791,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 8,
         "title": "Isolation",
@@ -2476,7 +2842,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 9,
         "title": "Friday checks",
@@ -2539,7 +2905,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 10,
         "title": "Performance",
@@ -2547,7 +2913,7 @@
         "evidenceAndLimits": "Existing stability measurements and endurance options. No device battery or GPU measurements."
       },
       "sourceAudit": "Existing stability measurements and endurance options. No device battery or GPU measurements.",
-      "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
+      "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements. Simulator callback gaps of 1.19s and 3.22s. Profile hardware before judging cause or smoothness.",
       "physical": "Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Upgrade a test install, interrupt and resume the corresponding check. Compare stored results and exported evidence."
     },
@@ -2596,7 +2962,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 11,
         "title": "Notifications",
@@ -2653,7 +3019,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 12,
         "title": "Diagnosis",
@@ -2716,7 +3082,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 13,
         "title": "Repair management",
@@ -2779,7 +3145,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 14,
         "title": "Build comparison",
@@ -2836,7 +3202,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 15,
         "title": "Readiness",
@@ -2899,7 +3265,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 16,
         "title": "Reports",
@@ -2956,7 +3322,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 17,
         "title": "Codex directive",
@@ -3007,7 +3373,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 18,
         "title": "Ongoing verification",
@@ -3058,7 +3424,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 19,
         "title": "Guidance",
@@ -3121,7 +3487,7 @@
         "ios-rebuild/Tests/VerificationReportTest.swift",
         "ios-rebuild/Tests/LifeInterviewTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 20,
         "title": "Persistence and security",
@@ -3172,7 +3538,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 1,
         "title": "Architecture",
@@ -3223,7 +3589,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 2,
         "title": "Coverage",
@@ -3274,7 +3640,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 3,
         "title": "Continuity",
@@ -3325,7 +3691,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 4,
         "title": "Credentials",
@@ -3382,7 +3748,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 5,
         "title": "Maintenance",
@@ -3445,7 +3811,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 6,
         "title": "Bidirectional sync",
@@ -3502,7 +3868,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 7,
         "title": "Calendar",
@@ -3559,7 +3925,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 8,
         "title": "Reminders",
@@ -3610,7 +3976,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 9,
         "title": "Health",
@@ -3661,7 +4027,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 10,
         "title": "Watch",
@@ -3718,7 +4084,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 11,
         "title": "Apple services",
@@ -3775,7 +4141,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 12,
         "title": "Google and Microsoft",
@@ -3838,7 +4204,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 13,
         "title": "Financial services",
@@ -3889,7 +4255,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 14,
         "title": "AI and server",
@@ -3946,7 +4312,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 15,
         "title": "Scheduling",
@@ -4009,7 +4375,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 16,
         "title": "Offline queues",
@@ -4060,7 +4426,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 17,
         "title": "Conflict handling",
@@ -4111,7 +4477,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 18,
         "title": "Shared intelligence",
@@ -4168,7 +4534,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 19,
         "title": "Authority",
@@ -4219,7 +4585,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 20,
         "title": "Command center",
@@ -4270,7 +4636,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 21,
         "title": "Health recovery",
@@ -4327,7 +4693,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 22,
         "title": "Adapters",
@@ -4384,7 +4750,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 23,
         "title": "Verification integration",
@@ -4441,7 +4807,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 24,
         "title": "Privacy and recovery",
@@ -4498,7 +4864,7 @@
         "ios-rebuild/Tests/ReminderLinkPolicyTest.swift",
         "ios-rebuild/Tests/WristDeliveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": {
         "phase": 25,
         "title": "Validation",
@@ -4557,7 +4923,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "MissionEngine coordinates the protected book, local report reads and optional agent consultations. Legacy remote schedules are separate.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -4611,7 +4977,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Thirty permanent profiles with typed local capability ceilings. Full specialist duties remain open.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -4665,7 +5031,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Editable style, instructions, voice, colors, authority and history. Live conversations unverified.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -4719,7 +5085,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Badges and shared tinted profile rig. Independent motion and identity assets remain open.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -4779,7 +5145,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Three selectable layouts in AgentDesk. Headquarters is a roster and stage, not a spatial collaboration simulation.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -4833,7 +5199,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Visible assignment, AI, suspension and job state. Stage-specific remote evidence missing.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -4881,7 +5247,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Keyword-based proposal and approved local work. No general planning or deadline optimization.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -4906,8 +5272,9 @@
         {
           "id": "71.2",
           "requirement": "log actual contributions",
-          "status": "In progress",
-          "verification": "No individual pass recorded"
+          "status": "Partially implemented",
+          "verification": "No individual pass recorded",
+          "evidence": "MissionRooms and CrewBook.record keep user decisions and reviewed replies. Live Groq responses still need a configured account."
         },
         {
           "id": "71.3",
@@ -4941,7 +5308,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Reassignment, conflict flag, user contributions and approved AI consultation per source. No independent evidence synthesis.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -4995,7 +5362,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Managed deadline, connection and verification proposals with daily suppression.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5020,8 +5387,9 @@
         {
           "id": "73.2",
           "requirement": "durable state, checkpoints, history, timeouts, cancel, pause, resume, reschedule, dependencies, idempotency and verification",
-          "status": "In progress",
-          "verification": "No individual pass recorded"
+          "status": "Partially implemented",
+          "verification": "No individual pass recorded",
+          "evidence": "MissionPolicyTest covers approved local checkpoints, interrupted steps, cycles and bounded retries. No server replay proof."
         }
       ],
       "files": [
@@ -5043,7 +5411,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Sequential up to eight steps, priorities, dependency, recurring intervals, retries, local replay and pause. Distributed parallel execution missing.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5091,7 +5459,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Review, reschedule, approval, cancel, reassign, reopen, inspect. Natural language scope remains limited.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5110,8 +5478,9 @@
         {
           "id": "75.1",
           "requirement": "Agent Studio with manual and conversational creation, temporary and permanent proposals, duplicates, templates, identity, instructions, selected capabilities, permissions, testing, suspension, retirement, restoration and versions",
-          "status": "In progress",
-          "verification": "No individual pass recorded"
+          "status": "Partially implemented",
+          "verification": "No individual pass recorded",
+          "evidence": "MissionPolicyTest exercises named creation, duplicate rejection and disabled default. Real voice setup not exercised."
         },
         {
           "id": "75.2",
@@ -5145,7 +5514,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Typed or spoken template proposals, copies start disabled. Temporary access can expire. No autonomous privilege grants.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5193,7 +5562,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Directory, authority, assignment and version history. Full usage reporting missing.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5271,7 +5640,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Encrypted device notes, shared guidance and per-job evidence. No verified general-purpose learning.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5302,8 +5671,9 @@
         {
           "id": "78.3",
           "requirement": "AI text alone is not proof",
-          "status": "In progress",
-          "verification": "No individual pass recorded"
+          "status": "Partially implemented",
+          "verification": "No individual pass recorded",
+          "evidence": "CrewBook.record appends advisory notes only. A synthetic answer did not change verified findings in MissionPolicyTest."
         }
       ],
       "files": [
@@ -5325,7 +5695,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "31 typed local tools, matching readback checks. Approved writes still use separate existing paths.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5373,7 +5743,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Connection status uses adapter evidence only. No implicit live service access.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5427,7 +5797,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Foreground and opt-in iOS refresh hook. Existing server research remains separate.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5487,7 +5857,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Manual corrections and restore with current permissions. Controlled outcome experiments missing.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5541,7 +5911,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Local step times, assignment counts, completion ratio and recovered count. No invented savings or spend.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5560,8 +5930,9 @@
         {
           "id": "83.1",
           "requirement": "Enforce individual, mission and temporary authority at tools with disabled, advisory, read, approval, routine and managed limits",
-          "status": "In progress",
-          "verification": "No individual pass recorded"
+          "status": "Partially implemented",
+          "verification": "No individual pass recorded",
+          "evidence": "MissionPolicyTest covers expiring authority and tool, role and division suspension. Remote enforcement remains open."
         },
         {
           "id": "83.2",
@@ -5595,7 +5966,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Per-role levels, expiration, revision and reauthorization, blocked tools and divisions. Distributed grants missing.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5643,7 +6014,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Local stop latch, request cancellation, suspension and disclosure checks. Cannot recall a remote request.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5662,8 +6033,9 @@
         {
           "id": "85.1",
           "requirement": "Classify failure, preserve work and evidence, identify dependencies, bounded recovery, strategy change, failover, reassignment and replacement teams",
-          "status": "In progress",
-          "verification": "No individual pass recorded"
+          "status": "Partially implemented",
+          "verification": "No individual pass recorded",
+          "evidence": "Bounded retry, deadline guard, reassignment and divergent reads tested. Provider reallocation remains open."
         },
         {
           "id": "85.2",
@@ -5697,7 +6069,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Bounded retry, deadline-safe checkpoint, conflict review and manual redelegation.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5745,7 +6117,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Step limits, 24-hour request budget, one consultation at once. No live quota meter.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5799,7 +6171,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Saved meeting record and explicit specialist consultation. No autonomous group dialogue.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5853,7 +6225,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Shareable local findings and decision timeline. No independent source validation.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5872,8 +6244,9 @@
         {
           "id": "89.1",
           "requirement": "Morning, evening, weekly, monthly, financial, career, fitness, project, system and event reviews",
-          "status": "In progress",
-          "verification": "No individual pass recorded"
+          "status": "Partially implemented",
+          "verification": "No individual pass recorded",
+          "evidence": "MissionBriefingTest validates ten templates, tool availability and missing cash flow. Temporal delivery and availability on iPhone remain open."
         },
         {
           "id": "89.2",
@@ -5907,7 +6280,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Ten scoped briefing templates with one-off, daily, weekly or 30-day local report scheduling. No adaptive delivery.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5961,7 +6334,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Destinations grouped in AgentDesk, manual search and selected Friday routes.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -5992,8 +6365,9 @@
         {
           "id": "91.3",
           "requirement": "measure device performance",
-          "status": "In progress",
-          "verification": "No individual pass recorded"
+          "status": "Not started",
+          "verification": "No individual pass recorded",
+          "evidence": "No current physical device measurements. Linux tests are not a substitute."
         }
       ],
       "files": [
@@ -6015,10 +6389,10 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Adaptive tactical fallback, labels and noninteractive rendering. No measured device performance.",
-      "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
+      "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements. Simulator callback gaps of 1.19s and 3.22s. Profile hardware before judging cause or smoothness.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
     },
@@ -6034,8 +6408,9 @@
         {
           "id": "92.1",
           "requirement": "Register agents, capabilities, controls, mission types and workflows",
-          "status": "In progress",
-          "verification": "No individual pass recorded"
+          "status": "Partially implemented",
+          "verification": "No individual pass recorded",
+          "evidence": "ReleaseRecoveryTest validates catalog ID uniqueness and dependencies. Controls and workflow semantics need further coverage."
         },
         {
           "id": "92.2",
@@ -6069,7 +6444,7 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Permanent role and tool rows plus guided tests. Registration is not functional testing.",
       "knownFailures": "No phase-specific failure established by local policy tests. See prior evidence and open requirements.",
@@ -6129,10 +6504,10 @@
         "ios-rebuild/Tests/MissionHistoryTest.swift",
         "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
       ],
-      "actualResults": "Related Swift suites passed on Linux. No phase-wide pass.",
+      "actualResults": "Related Swift suites passed on Linux. Build 66 compiled and launched in simulator. No phase-wide pass.",
       "priorEvidence": null,
       "sourceAudit": "Linux architecture and regression checks only. No approved release gate.",
-      "knownFailures": "Build 57 Intel UI timing failures on Assistant and Life Setup. Retest current build.",
+      "knownFailures": "Build 57 Intel timing failures in Assistant and Life Setup. Build 66 passed both on Apple silicon. Intel not rerun.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
     }

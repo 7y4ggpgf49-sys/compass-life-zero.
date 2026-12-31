@@ -1,0 +1,118 @@
+{
+  "build": 66,
+  "source": "c5495a7a4a497e172f4e7a704daa3effc57a810c",
+  "nativeRun": 52867257969,
+  "personalJob": 163685088783,
+  "regressionRun": 52867257966,
+  "packageRun": 52867249193,
+  "artifactID": 18290481173,
+  "artifactSHA256": "23439b2297de448a0a694acf0b128c3111b30a0fa5994b3f9cfdf2fb93e8c252",
+  "signing": "Unsigned Personal. CI checksum and archive passed. Independent download denied by artifact storage.",
+  "simulator": [
+    {
+      "test": "testAppearanceStudioEntry",
+      "seconds": 32.654,
+      "result": "passed"
+    },
+    {
+      "test": "testAssistantAndRoamingControls",
+      "seconds": 39.819,
+      "result": "passed"
+    },
+    {
+      "test": "testAwakeningGreetsOnceWithoutMicrophone",
+      "seconds": 23.775,
+      "result": "passed"
+    },
+    {
+      "test": "testGlassControlsRemainInteractive",
+      "seconds": 42.728,
+      "result": "passed"
+    },
+    {
+      "test": "testIsolatedRelaunch",
+      "seconds": 12.55,
+      "result": "passed"
+    },
+    {
+      "test": "testLifeSetupResume",
+      "seconds": 59.695,
+      "result": "passed"
+    },
+    {
+      "test": "testLongConversationKeepsFullTextAsPassagesAdvance",
+      "seconds": 15.07,
+      "result": "passed"
+    },
+    {
+      "test": "testManualDragAndReopen",
+      "seconds": 15.454,
+      "result": "passed"
+    },
+    {
+      "test": "testMissionControlReviewGate",
+      "seconds": 21.067,
+      "result": "passed"
+    },
+    {
+      "test": "testNestedEditorsWithFriday",
+      "seconds": 31.349,
+      "result": "passed"
+    },
+    {
+      "test": "testOrbitalReplyFocusesKeyboard",
+      "seconds": 24.977,
+      "result": "passed"
+    },
+    {
+      "test": "testPersonalWorkspaceConversations",
+      "seconds": 56.67,
+      "result": "passed"
+    },
+    {
+      "test": "testPinDismissReopenAndExpand",
+      "seconds": 27.652,
+      "result": "passed"
+    },
+    {
+      "test": "testPresenceChangesPixelsWithoutRoaming",
+      "seconds": 9.631,
+      "result": "passed"
+    },
+    {
+      "test": "testPresenceChangesWithActivityAndRestores",
+      "seconds": 10.276,
+      "result": "passed"
+    },
+    {
+      "test": "testRepeatedReplyAndCancel",
+      "seconds": 49.974,
+      "result": "passed"
+    },
+    {
+      "test": "testSettingsAndEveryRootTabWithFriday",
+      "seconds": 75.794,
+      "result": "passed"
+    },
+    {
+      "test": "testVerificationCenterOpensFromSettings",
+      "seconds": 19.966,
+      "result": "passed"
+    }
+  ],
+  "physical": "No new evidence",
+  "performance": [
+    {
+      "mode": "hologram",
+      "callbacks": 124,
+      "meanHz": 19.689867774133752,
+      "longestGapSeconds": 1.1895914583333251
+    },
+    {
+      "mode": "economy",
+      "callbacks": 72,
+      "meanHz": 8.451521253242337,
+      "longestGapSeconds": 3.222958791666656
+    }
+  ]
+}

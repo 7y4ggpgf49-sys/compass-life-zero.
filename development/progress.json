@@ -1,0 +1,11 @@
+{
+  "71.2":{"status":"Partially implemented","evidence":"MissionRooms and CrewBook.record keep user decisions and reviewed replies. Live Groq responses still need a configured account."},
+  "73.2":{"status":"Partially implemented","evidence":"MissionPolicyTest covers approved local checkpoints, interrupted steps, cycles and bounded retries. No server replay proof."},
+  "75.1":{"status":"Partially implemented","evidence":"MissionPolicyTest exercises named creation, duplicate rejection and disabled default. Real voice setup not exercised."},
+  "78.3":{"status":"Partially implemented","evidence":"CrewBook.record appends advisory notes only. A synthetic answer did not change verified findings in MissionPolicyTest."},
+  "83.1":{"status":"Partially implemented","evidence":"MissionPolicyTest covers expiring authority and tool, role and division suspension. Remote enforcement remains open."},
+  "85.1":{"status":"Partially implemented","evidence":"Bounded retry, deadline guard, reassignment and divergent reads tested. Provider reallocation remains open."},
+  "89.1":{"status":"Partially implemented","evidence":"MissionBriefingTest validates ten templates, tool availability and missing cash flow. Temporal delivery and availability on iPhone remain open."},
+  "91.3":{"status":"Not started","evidence":"No current physical device measurements. Linux tests are not a substitute."},
+  "92.1":{"status":"Partially implemented","evidence":"ReleaseRecoveryTest validates catalog ID uniqueness and dependencies. Controls and workflow semantics need further coverage."}
+}
