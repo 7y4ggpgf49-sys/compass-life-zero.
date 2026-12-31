@@ -16,6 +16,31 @@ import CryptoKit
     private var pulse:Task<Void,Never>?
     private var slowestWake = 0.0
     private var fromStage = "startup", toStage = "startup"
+    // This weak hook is installed only by the synthetic mixed workload.
+    // Timings start immediately before the actual tab selection or command.
+    static weak var navigation:FrameProbe?
+    private var pendingTab:Int?
+    private var appearedAt:Double?
+    private var tabSpans:[String] = []
+    private var tickStage:String?
+    func select(_ tab:Int,stage:String) {
+        mark(stage)
+        pendingTab = tab
+        appearedAt = nil
+        tickStage = nil
+    }
+    func appeared(_ tab:Int) {
+        guard pendingTab == tab,appearedAt == nil else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        appearedAt = now
+        tabSpans.append(label+"Appear="+String(Int((now-started)*1000)))
+    }
+    func measuredSetup(since start:Double) {
+        guard pendingTab == 2 else { return }
+        let elapsed = ProcessInfo.processInfo.systemUptime - start
+        tabSpans.append(label+"Setup="+String(Int(elapsed*1000)))
+    }
+    var rendered:Bool { tickStage == label }
     func mark(_ next:String) {
         let now = ProcessInfo.processInfo.systemUptime
         spans.append(label+"="+String(Int((now-started)*1000)))
@@ -25,6 +50,7 @@ import CryptoKit
     func begin() {
         link?.invalidate()
         label = "startup"
+        tabSpans.removeAll(); pendingTab = nil; appearedAt = nil; tickStage = nil
         started = ProcessInfo.processInfo.systemUptime
         stamps.removeAll(); spans.removeAll(); worst = 0; stalled = "none"
         // A late display callback can span several operations. Measure
@@ -50,6 +76,13 @@ import CryptoKit
         link = source
     }
     @objc private func frame(_ sender:CADisplayLink) {
+        // A CADisplayLink delivery can describe a display interval that
+        // preceded onAppear. Ignore those for the transition measurement.
+        if pendingTab != nil,let appearedAt,sender.timestamp >= appearedAt {
+            tabSpans.append(label+"Tick="+String(Int((sender.timestamp-started)*1000)))
+            tickStage = label
+            pendingTab = nil
+        }
         if let last = stamps.last,sender.timestamp-last > worst {
             worst = sender.timestamp-last
             stalled = label
@@ -59,12 +92,14 @@ import CryptoKit
     func end() -> String {
         link?.invalidate()
         link = nil
+        if Self.navigation === self { Self.navigation = nil }
         pulse?.cancel(); pulse = nil
         guard stamps.count > 1,let first = stamps.first,let last = stamps.last,last > first else { return "No display ticks" }
         mark("end")
         let gaps = zip(stamps.dropFirst(),stamps).map { next,prior in next-prior }
         let wake = " • wake delay "+String(slowestWake)+"s from "+fromStage+" to "+toStage
-        return "Simulator display callbacks \(stamps.count) • mean Hz \(Double(gaps.count)/(last-first)) • longest gap \(gaps.max() ?? 0)s • observed during \(stalled) • wall ms "+spans.joined(separator:",")+wake
+        let navigationDetails = tabSpans.isEmpty ? "" : " • tab ms " + tabSpans.joined(separator:",")
+        return "Simulator display callbacks \(stamps.count) • mean Hz \(Double(gaps.count)/(last-first)) • longest gap \(gaps.max() ?? 0)s • observed during \(stalled) • wall ms "+spans.joined(separator:",")+wake+navigationDetails
     }
 }
 
@@ -269,14 +304,19 @@ struct FridaySimulatorCheck:View {
             let plan = ActionPlan.chain(["Fixture outline","Fixture review"])
             let planResult = try plan.apply(ModelContext(fixture))
             try verify(planResult.hasPrefix("Saved 2"),"plan link readback")
-            probe.mark("planner")
-            tab = 1
-            try await settle { identity == ObjectIdentifier(owner) && owner.surfaceFrames.isEmpty && owner.area == "Life" }
-            try verify(identity == ObjectIdentifier(owner) && owner.surfaceFrames.isEmpty && owner.area == "Life","navigation preserved session")
-            probe.mark("assistant")
-            owner.open()
-            try await settle { owner.expanded && tab == 2 && owner.surfaceFrames.isEmpty }
-            try verify(owner.expanded && tab == 2 && owner.surfaceFrames.isEmpty,"full conversation")
+            FrameProbe.navigation = probe
+            // Wait for the destination to actually mount, then for the next
+            // display callback. Never equate a changed binding with a frame.
+            for first in [true,false] {
+                probe.select(1,stage:first ? "lifeFirst" : "lifeReturn")
+                if first { tab = 1 } else { owner.minimize() }
+                try await settle { probe.rendered && !owner.expanded && tab == 1 && owner.area == "Life" && owner.surfaceFrames.isEmpty }
+                try verify(probe.rendered && !owner.expanded && tab == 1 && owner.area == "Life" && identity == ObjectIdentifier(owner) && owner.surfaceFrames.isEmpty,"Life mount and shared session")
+                probe.select(2,stage:first ? "fridayFirst" : "fridayReturn")
+                owner.open()
+                try await settle { probe.rendered && owner.expanded && tab == 2 && owner.surfaceFrames.isEmpty }
+                try verify(probe.rendered && owner.expanded && tab == 2 && owner.surfaceFrames.isEmpty,"Friday mount and full conversation")
+            }
             probe.mark("minimize")
             owner.minimize()
             try await settle { !owner.expanded && tab == 1 && owner.surfaceFrames.isEmpty }

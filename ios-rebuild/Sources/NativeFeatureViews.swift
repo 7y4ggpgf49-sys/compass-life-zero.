@@ -53,7 +53,7 @@ struct AssistantScreen: View {
     private func fingerprint(_ text:String) -> Data {
         Data(SHA256.hash(data:Data((backend.baseURL+"\u{0}"+(CompassKeychain.read() ?? "")+"\u{0}"+text).utf8)))
     }
-    private func restoreSession() {
+    private func restoreSession(connected:Bool? = nil) {
         guard archiveEnabled else { return }
         if !draftReadable {
             do {
@@ -80,7 +80,7 @@ struct AssistantScreen: View {
             let note = entity.takeConversation(id:key,verified:record.note)
             if let id = UUID(uuidString:String(key.dropFirst(5))),key == "chat:"+id.uuidString,
                let index = try? DeviceEnvelope.load(FridayContinuity.self,from:indexURL),
-               let turns = index.restore(key:key,fingerprint:fingerprint(note),text:note,allowContext:resumeContext && shareHistory && backend.isConfigured,historyEpoch:historyEpoch.isEmpty ? nil : historyEpoch) {
+               let turns = index.restore(key:key,fingerprint:fingerprint(note),text:note,allowContext:resumeContext && shareHistory && (connected ?? backend.isConfigured),historyEpoch:historyEpoch.isEmpty ? nil : historyEpoch) {
                 lines = turns.map { ChatLine(local:$0.local,role:$0.role,text:$0.text) }
                 archiveStart = 0
                 archiveID = id
@@ -343,12 +343,24 @@ struct AssistantScreen: View {
     @AppStorage("compass.friday.siri.confirm") private var spokenConfirmation = false
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var memories: [CompassMemory]
 
+    private var cinematicReply:String {
+        guard let line = lines.last, line.role == "assistant" else { return "" }
+        return line.text
+    }
+    private func refreshSession() {
+        // Keep the Keychain lookup local to this refresh. The visibility
+        // and context gates must use the same current connection state.
+        let connected = backend.isConfigured
+        if configured != connected { configured = connected }
+        restoreSession(connected:connected)
+    }
+
     var body: some View {
         pages(AnyView(NavigationStack { conversationControls }))
             .environment(\.orbitSession,entity)
-            .onAppear {
-                configured = backend.isConfigured
-                restoreSession()
+            .onAppear { refreshSession() }
+            .onChange(of:cinematicReply,initial:true) { _,reply in
+                if entity.stageReply != reply { entity.stageReply = reply }
             }
             .onChange(of:shareHistory) { _,enabled in
                 if !enabled { excludePastTurns() }
@@ -412,7 +424,7 @@ struct AssistantScreen: View {
                 if phase == .background { entity.keyboardReply = false; entity.direct = false; messageJob?.cancel(); includeMemory = false; recall = ""; recallPicker = false; failedPrompt = nil; contextReview = false }
                 if phase == .background || (phase == .inactive && (voice.listening || voice.speaking)) { stopVoice() }
             }
-            .onDisappear { messageJob?.cancel(); stopVoice() }
+            .onDisappear { if !entity.cinematic { messageJob?.cancel(); stopVoice() } }
     }
 
     private var conversationControls: some View {
@@ -510,9 +522,13 @@ struct AssistantScreen: View {
         conversationSurface
             .onChange(of: preferencesOpen) { _, open in if !open { configured = backend.isConfigured } }
             .onAppear {
+                #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
+                let setupStart = ProcessInfo.processInfo.systemUptime
+                FrameProbe.navigation?.appeared(2)
+                defer { FrameProbe.navigation?.measuredSetup(since:setupStart) }
+                #endif
                 assistantVisible = true
-                restoreSession()
-                configured = backend.isConfigured
+                refreshSession()
                 processShortcut()
                 receiveCompanion()
                 if !entity.keyboardReply && entity.expanded && automaticVoiceAllowed && voicePhase == .active && voiceSession == nil && !working && !awaitingConfirmation
@@ -531,7 +547,7 @@ struct AssistantScreen: View {
             .onDisappear {
                 assistantVisible = false
                 composerFocused = false
-                if !entity.direct && (!followPages || awaitingConfirmation) { stopVoice() }
+                if !entity.cinematic && !entity.direct && (!followPages || awaitingConfirmation) { stopVoice() }
             }
             .orbitSheet(isPresented:$recallPicker) {
                 ConversationRecall { edited in

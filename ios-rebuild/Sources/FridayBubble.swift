@@ -3,8 +3,6 @@ import SwiftUI
 struct FridayBubble:View {
     @ObservedObject var owner:LivingFriday
     let identity:UUID
-    let offset,size:CGSize
-    let diameter:CGFloat
     let moving,lowPower:Bool
     @EnvironmentObject private var voice:CompassVoice
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -24,10 +22,12 @@ struct FridayBubble:View {
     @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo:.callout) private var fontSize:CGFloat = 15
     @ScaledMetric(relativeTo:.callout) private var characterWidth:CGFloat = 10
+    @Environment(\.verticalSizeClass) private var heightClass
+    @State private var availableWidth:CGFloat = 300
     private var passage:(value:String,next:Int?) {
         guard !voiceOver else { return (owner.text,nil) }
-        let width = max(100,size.width-20)
-        let lines = type.isAccessibilitySize ? 1 : 3
+        let width = max(100,availableWidth-32)
+        let lines = type.isAccessibilitySize || heightClass == .compact ? 1 : 3
         return FridayBubblePolicy.passage(owner.text,from:cursor,limit:max(6,Int(width/(characterWidth*magnification))*lines))
     }
     private struct Turn:Equatable {
@@ -62,34 +62,31 @@ struct FridayBubble:View {
             ? String(value.prefix(max(1,revealed))) : value
     }
 
-    private var dialogue: some View {
-        let style = appearance != "Automatic" ? appearance : type.isAccessibilitySize ? "Subtitles" : owner.inConversation || owner.text.count < 90 ? "Glass" : "Holographic"
-        let glass = style == "Glass"
-        let high = opaque || contrast == .increased || style == "Subtitles"
-        let line = Text(verbatim:message)
-        return ZStack {
-            Text(verbatim:passage.value).hidden().accessibilityHidden(true)
-            line
+    @ViewBuilder private var material:some View {
+        let shape = RoundedRectangle(cornerRadius:20,style:.continuous)
+        if opaque || contrast == .increased || appearance == "Subtitles" {
+            shape.fill(Color(uiColor:.secondarySystemBackground))
+        } else if #available(iOS 26.0,*), appearance != "Holographic" {
+            shape.fill(.clear).glassEffect(.regular,in:shape).opacity(max(0.5,transparency))
+        } else {
+            shape.fill(.regularMaterial).opacity(panel ? max(0.6,transparency) : 0.5)
         }
-        .multilineTextAlignment(.leading).font(.system(size:fontSize*magnification,weight:.medium))
-        .foregroundStyle(high ? Color.white : Color.primary)
-        .padding(.vertical,5).padding(.horizontal,9)
-        .background {
-            let shape = RoundedRectangle(cornerRadius:glass ? 16 : 9)
-            if high { shape.fill(Color.black.opacity(opaque ? 1 : 0.88)) }
-            else if glass {
-                if #available(iOS 26.0, *) { shape.fill(.clear).glassEffect(.regular,in:shape).opacity(max(0.4,transparency)) }
-                else { shape.fill(.thinMaterial).opacity(max(0.4,transparency)) }
-            } else {
-                shape.fill(.ultraThinMaterial).opacity(panel ? 0.7 : 0.4)
-                shape.stroke(LinearGradient(colors:[.white.opacity(0.55),Color.accentColor.opacity(0.38),.clear],startPoint:.topLeading,endPoint:.bottomTrailing),lineWidth:1)
-            }
-        }
-        .opacity(animate ? 1-max(progress,sweep) : 1)
-        .offset(y:animate ? -8*max(progress,sweep) : 0)
     }
+    private var dialogue:some View {
+        ZStack(alignment:.leading) {
+            Text(verbatim:passage.value).hidden().accessibilityHidden(true)
+            Text(verbatim:message)
+        }
+        .lineLimit(heightClass == .compact || type.isAccessibilitySize ? 1 : 3)
+        .multilineTextAlignment(.leading)
+        .font(.system(size:fontSize*magnification,weight:.medium))
+        .foregroundStyle(.primary)
+        .frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
+        .padding(.horizontal,12)
+    }
+
     var body:some View {
-        VStack(alignment:offset.width > 0 ? .trailing : .leading,spacing:4) {
+        VStack(spacing:0) {
             Button { owner.open() } label: { dialogue.contentShape(Rectangle()) }
                 .buttonStyle(.plain).accessibilityLabel(Text(verbatim:owner.text))
                 .contextMenu {
@@ -100,12 +97,17 @@ struct FridayBubble:View {
                     }.disabled(muted || FridayPersonality.isQuiet || UserDefaults.standard.bool(forKey:"singularity.sleep") || voice.listening || voice.speaking)
                 }
                 .accessibilityValue(voiceOver ? "" : "Passage offset \(cursor)").accessibilityHint("Expand conversation").accessibilityIdentifier("friday.bubble.expand")
-            if #available(iOS 26.0, *) {
-                GlassEffectContainer(spacing:4) { controls.buttonStyle(.glass) }
-            } else {
-                controls.buttonStyle(.bordered).background(.regularMaterial,in:Capsule())
-            }
+            Divider().padding(.horizontal,12)
+            controls
         }
+        .onGeometryChange(for:CGFloat.self) { $0.size.width } action: { availableWidth = $0 }
+        .background(material)
+        .overlay(alignment:.leading) {
+            Capsule().fill(LinearGradient(colors:[.orange,.yellow],startPoint:.top,endPoint:.bottom))
+                .frame(width:3).padding(.vertical,18).allowsHitTesting(false).accessibilityHidden(true)
+        }
+        .opacity(animate ? 1-max(progress,sweep) : 1)
+        .allowsHitTesting(!owner.absorbing)
         .simultaneousGesture(DragGesture(minimumDistance:0).updating($touching) { _,held,_ in held = true })
         .onChange(of:touching) { _,held in owner.touchingBubble = held }
         .task(id:owner.burst) {
@@ -132,30 +134,32 @@ struct FridayBubble:View {
         }
     }
     private var controls:some View {
-        HStack(spacing:4) {
+        HStack(spacing:0) {
             Button {
                 owner.dismissRequested = false
                 owner.bubblePinned.toggle()
                 if owner.bubblePinned { owner.respondToSuggestion(true) }
-            } label: { Image(systemName:owner.bubblePinned ? "pin.slash" : "pin") }
+            } label: { Image(systemName:owner.bubblePinned ? "pin.slash" : "pin").frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle()) }
             .accessibilityLabel(owner.bubblePinned ? "Unpin" : "Pin")
             .accessibilityIdentifier("friday.bubble.pin")
-            Button("Reply") {
-                owner.compose()
-            }.accessibilityIdentifier("friday.bubble.reply")
+            Button { owner.compose() } label: {
+                Label("Reply",systemImage:"arrowshape.turn.up.left")
+                    .labelStyle(.iconOnly).frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle())
+            }.accessibilityLabel("Reply").accessibilityIdentifier("friday.bubble.reply")
             Button {
                 if owner.inConversation { owner.voiceStop = UUID() }
                 else { owner.listen() }
-            } label: { Image(systemName:owner.inConversation ? "stop.fill" : "mic") }
+            } label: { Image(systemName:owner.inConversation ? "stop.fill" : "mic").frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle()) }
+            .accessibilityIdentifier("friday.bubble.mic")
             .accessibilityLabel(owner.inConversation ? "Stop" : "Speak")
             .contextMenu { Button("Mute") { muted = true; owner.voiceStop = UUID(); owner.text = "" } }
             Button { owner.dismissRequested.toggle() } label: {
-                Image(systemName:owner.dismissRequested ? "arrow.uturn.backward" : "xmark")
+                Image(systemName:owner.dismissRequested ? "arrow.uturn.backward" : "xmark").frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle())
             }.accessibilityLabel(owner.dismissRequested ? "Cancel" : "Dismiss")
                 .accessibilityIdentifier("friday.bubble.dismiss")
-        }.controlSize(.regular).dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .frame(height:44).opacity(owner.absorbing ? 0 : 1).allowsHitTesting(!owner.absorbing)
-            .animation(animate ? .easeOut(duration:0.17) : nil,value:owner.absorbing)
+        }.buttonStyle(.plain).font(.body.weight(.medium))
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .padding(.horizontal,6)
     }
     // Credit a half second at most per main-actor wake. A stalled UI cannot
     // consume the reading interval while the controls are unresponsive.

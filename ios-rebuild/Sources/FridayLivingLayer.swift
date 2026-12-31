@@ -61,7 +61,7 @@ struct FridayLivingLayer:View {
         .onChange(of:settings || owner.menu || !enabled) { _,blocked in
             if blocked && proactive != nil { stopInitiative() }
         }
-        .onDisappear { stopInitiative(); voice.stop() }
+        .onDisappear { if !owner.cinematic { stopInitiative(); voice.stop() } }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
             stopInitiative()
             voice.stop()

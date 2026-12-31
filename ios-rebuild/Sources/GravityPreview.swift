@@ -131,6 +131,11 @@ struct PresenceStage:View {
     private func bounded(_ value:Double) -> Double { min(1.2,max(-1.2,value)) }
     @State private var focus = CGRect.zero
     @State private var frame = CGRect.zero
+    private var reply:String {
+        owner.cinematic ? owner.stageReply : owner.lastBubble
+    }
+    @EnvironmentObject private var voice:CompassVoice
+    @Environment(\.accessibilityReduceMotion) private var reduce
     private var direction:CGPoint? {
         guard section != "Conversation",!focus.isEmpty,!frame.isEmpty else { return nil }
         return CGPoint(x:focus.midX-frame.midX,y:focus.midY-frame.midY)
@@ -139,7 +144,7 @@ struct PresenceStage:View {
         NavigationStack {
             VStack {
                 GeometryReader { geo in
-                    LivingOrb(owner:owner,diameter:min(geo.size.width,geo.size.height),moving:motion,
+                    LivingOrb(owner:owner,diameter:min(geo.size.width,geo.size.height),moving:motion && !reduce,
                               lowPower:FridayLivingLayer.conserve,stage:true,pointing:direction,yaw:bounded(yaw+turn))
                         .overlay {
                             if rotate { Color.clear.contentShape(Rectangle())
@@ -148,6 +153,7 @@ struct PresenceStage:View {
                                     .onEnded { yaw = bounded(yaw+rotation($0.translation.width)) })
                                 .accessibilityHidden(true) }
                         }
+                        .accessibilityIdentifier("friday.projection")
                         .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { frame = $0 }
                         .frame(maxWidth:.infinity,maxHeight:.infinity)
                 }
@@ -160,10 +166,16 @@ struct PresenceStage:View {
                         .overlay { RoundedRectangle(cornerRadius:20).stroke(Color.accentColor,lineWidth:1).allowsHitTesting(false) }
                         .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { focus = $0 }
                         .privacySensitive()
-                } else if !owner.lastBubble.isEmpty {
-                    ScrollView { Text(verbatim:owner.lastBubble).textSelection(.enabled).privacySensitive() }
+                } else if !reply.isEmpty {
+                    ScrollView { Text(verbatim:reply).textSelection(.enabled).privacySensitive() }
                         .frame(maxHeight:150)
-                    ShareLink(item:owner.lastBubble)
+                    ShareLink(item:reply)
+                }
+                if voice.speaking || voice.listening {
+                    Button(voice.speaking ? "Stop speaking" : "Stop listening") {
+                        owner.voiceStop = UUID()
+                        voice.stop()
+                    }.frame(minHeight:44)
                 }
                 Button("Return and reply") { dismiss(); owner.compose() }.buttonStyle(.borderedProminent)
             }.padding().navigationTitle("Friday")
@@ -181,7 +193,7 @@ struct PresenceStage:View {
                         }
                     }.accessibilityIdentifier("friday.presentation")
                 }
-                ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("friday.stage.done") }
             }
         }
     }

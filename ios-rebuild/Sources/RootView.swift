@@ -403,7 +403,7 @@ struct HomeScreen: View {
                         Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()).uppercased())
                             .font(.caption.weight(.medium)).tracking(2).foregroundStyle(Atlas.accent)
                         Text(greeting).font(.largeTitle.weight(.semibold)).fontDesign(.rounded)
-                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityAddTraits(.isHeader).accessibilityIdentifier("today.greeting")
                         TodayActions()
                         HomeActivityLink()
                         DisclosureGroup("Setup and preferences") {

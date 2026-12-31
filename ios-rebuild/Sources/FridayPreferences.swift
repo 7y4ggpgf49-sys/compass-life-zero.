@@ -52,9 +52,14 @@ struct FridayHome:View {
                     .accessibilityLabel("Friday Life Setup")
                     .orbitSheet(isPresented:$setup) { NavigationStack { LifeSetup().toolbar { Button("Close") { setup = false } } } }
                 Spacer()
+                Button { owner.cinematic = true } label: {
+                    Image(systemName:"sparkles").font(.title3).foregroundStyle(.orange)
+                        .frame(width:44,height:44).background(.orange.opacity(0.12),in:Circle())
+                }.accessibilityLabel("Open cinematic Friday").accessibilityIdentifier("friday.cinema")
+                Spacer()
                 FridayHeaderControl(symbol:"waveform",label:"Start or stop listening",identifier:"friday.voice") {
                     owner.listen()
-                }.frame(width:76,height:44)
+                }.frame(width:48,height:44)
                 Spacer()
                 FridayHeaderControl(symbol:"slider.horizontal.3",label:"Quick commands",identifier:"friday.commands") {
                     owner.menu = true
@@ -64,6 +69,7 @@ struct FridayHome:View {
             if !paused { StudioAssistant(layout:studio.current) }
             conversation
         }
+        .fullScreenCover(isPresented:$owner.cinematic) { PresenceStage(owner:owner) }
     }
 }
 

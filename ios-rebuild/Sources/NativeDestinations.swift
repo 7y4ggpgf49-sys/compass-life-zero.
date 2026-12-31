@@ -93,14 +93,20 @@ struct LifeDirectory: View {
     @State private var search = ""
     @State private var planner = false
 
-    private var words: [String] { search.split(whereSeparator: { $0.isWhitespace }).map(String.init) }
-    private func matches(_ text: String) -> Bool {
-        words.allSatisfy { text.localizedCaseInsensitiveContains($0) }
+    // Scope this immutable index to the current Personal or full binary.
+    // Saved pins, visited IDs and permission decisions remain live.
+    private static let entriesByID = Dictionary(grouping: WorkspaceEntry.all, by: \.id)
+    private static let categories = Dictionary(grouping: WorkspaceEntry.all) {
+        LifeDirectoryCategory.area(for: $0.id)
+    }
+    private static let searchEntries = WorkspaceEntry.all.map { item in
+        (item, [item.title, item.group, item.terms, LifeDirectoryCategory.area(for: item.id).rawValue].joined(separator: " "))
     }
 
+    private var words: [String] { search.split(whereSeparator: { $0.isWhitespace }).map(String.init) }
     private func ordered(_ raw: String) -> [WorkspaceEntry] {
         FridayNavigation.uniquePins(raw, allowed: WorkspaceEntry.availableIDs).compactMap { id in
-            WorkspaceEntry.all.first { $0.id == id }
+            Self.entriesByID[id]?.first
         }
     }
 
@@ -130,7 +136,7 @@ struct LifeDirectory: View {
         }
         Section {
             ForEach(LifeDirectoryCategory.allCases, id: \.self) { area in
-                let entries = WorkspaceEntry.all.filter { LifeDirectoryCategory.area(for: $0.id) == area }
+                let entries = Self.categories[area] ?? []
                 if !entries.isEmpty {
                     NavigationLink {
                         List(entries) { LifeLaunchRow(entry: $0) }
@@ -153,11 +159,11 @@ struct LifeDirectory: View {
     }
 
     @ViewBuilder private var results: some View {
-        let found = WorkspaceEntry.all.filter { item in
-            let area = LifeDirectoryCategory.area(for: item.id)
-            return matches([item.title, item.group, item.terms, area.rawValue].joined(separator: " "))
+        let terms = words
+        let found = Self.searchEntries.compactMap { pair -> WorkspaceEntry? in
+            terms.allSatisfy { pair.1.localizedCaseInsensitiveContains($0) } ? pair.0 : nil
         }
-        let plannerMatches = matches("Planner day week schedule deadlines tasks")
+        let plannerMatches = terms.allSatisfy { "Planner day week schedule deadlines tasks".localizedCaseInsensitiveContains($0) }
         if plannerMatches { plannerButton }
         ForEach(found) { LifeLaunchRow(entry: $0) }
         if !plannerMatches && found.isEmpty { ContentUnavailableView.search(text: search) }
@@ -168,6 +174,9 @@ struct LifeDirectory: View {
             List {
                 if words.isEmpty { browse } else { results }
             }
+            #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
+            .onAppear { FrameProbe.navigation?.appeared(1) }
+            #endif
             .navigationTitle("Life")
             .searchable(text: $search, prompt: "Search all workspaces")
             .scrollDismissesKeyboard(.interactively)

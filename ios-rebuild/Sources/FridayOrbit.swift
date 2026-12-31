@@ -90,12 +90,17 @@ struct OrbitHost:ViewModifier {
     var settings = false
     var modal:UUID?
     func body(content:Content) -> some View {
-        content.environment(\.orbitSession,owner)
+        // Keep the navigation hierarchy mounted in its own layout region.
+        // A scroll view may extend underneath an inset even when at rest.
+        VStack(spacing:0) {
+            if owner.modalHosts.last == modal {
+                FridaySurface(owner:owner).fixedSize(horizontal:false,vertical:true)
+            }
+            content.environment(\.orbitSession,owner)
+                .frame(maxWidth:.infinity,maxHeight:.infinity)
+        }
             .background {
                 if modal == nil { FridayLivingLayer(owner:owner,settings:settings) }
-            }
-            .safeAreaInset(edge:.top,spacing:0) {
-                if owner.modalHosts.last == modal { FridaySurface(owner:owner) }
             }
             .safeAreaInset(edge:.bottom,spacing:0) {
                 if owner.modalHosts.last == modal && owner.phase == .active &&

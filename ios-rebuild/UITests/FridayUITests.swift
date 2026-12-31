@@ -97,7 +97,26 @@ final class FridayUITests:XCTestCase {
                 XCTAssertFalse(control.frame.insetBy(dx:1,dy:1).intersects(other.frame),name)
             }
         }
-        let capture = XCTAttachment(screenshot:app.screenshot())
+        let screenshot = app.screenshot()
+        #if targetEnvironment(simulator)
+        // CI runs only on a freshly erased simulator with an isolated test store.
+        if ["Compact","Stage"].contains(name), app.launchArguments.contains("-FridayCheck"),
+           app.launchEnvironment["LIFE_TEST"] != nil, ProcessInfo.processInfo.environment["SIMULATOR_UDID"] != nil {
+            let source = screenshot.image
+            let size = CGSize(width:390,height:390*source.size.height/source.size.width)
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let image = UIGraphicsImageRenderer(size:size,format:format).image { _ in
+                source.draw(in:CGRect(origin:.zero,size:size))
+            }
+            if let data = image.jpegData(compressionQuality:0.84) {
+                for part in data.base64EncodedString(options:.lineLength76Characters).split(whereSeparator: { $0.isNewline }) {
+                    print("SURFACE-"+name+"-"+String(part))
+                }
+            }
+        }
+        #endif
+        let capture = XCTAttachment(screenshot:screenshot)
         capture.name = "Layout-"+name
         capture.lifetime = .keepAlways
         add(capture)
@@ -254,6 +273,7 @@ final class FridayUITests:XCTestCase {
             "-compass.motion","NO",
             "-friday.greeting","YES","-friday.initiative.enabled","YES","-friday.initiative.quiet","NO",
             "-friday.initiative.receipts","empty","-friday.automic","NO","-singularity.speech","NO"]
+        app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
         // Exercise controls independently of the default 14-second reading timer.
         app.launchArguments += ["-gravity.readingSeconds","120"]
         app.launch()
@@ -262,6 +282,16 @@ final class FridayUITests:XCTestCase {
         XCTAssertTrue(pin.waitForExistence(timeout:30),app.debugDescription)
         XCTAssertTrue(pin.wait(for:\.isHittable,toEqual:true,timeout:8))
         XCTAssertTrue(app.descendants(matching:.any).matching(identifier:"friday.surface").firstMatch.exists)
+        let greeting = app.staticTexts["today.greeting"].firstMatch
+        XCTAssertTrue(greeting.waitForExistence(timeout:10))
+        let row = ["pin","reply","mic","dismiss"].map { app.buttons["friday.bubble."+$0].firstMatch }
+        for button in row {
+            XCTAssertTrue(button.wait(for:\.isHittable,toEqual:true,timeout:5))
+            XCTAssertGreaterThanOrEqual(button.frame.height,43)
+            XCTAssertGreaterThanOrEqual(button.frame.width,43)
+            XCTAssertLessThanOrEqual(button.frame.maxY,greeting.frame.minY)
+        }
+        captureLayout("Compact",app:app,controls:row)
         let initial = pin.frame
         XCTAssertTrue(app.frame.contains(initial))
         pin.tap()
@@ -278,6 +308,7 @@ final class FridayUITests:XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-FridayCheck","-FridayBubbleCheck"]
+        app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
         // Exercise controls independently of the default 14-second reading timer.
         app.launchArguments += ["-gravity.readingSeconds","120"]
         app.launch()
@@ -301,6 +332,7 @@ final class FridayUITests:XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-FridayCheck","-FridayBubbleCheck"]
+        app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
         // Exercise controls independently of the default 14-second reading timer.
         app.launchArguments += ["-gravity.readingSeconds","120"]
         app.launch()
@@ -339,6 +371,7 @@ final class FridayUITests:XCTestCase {
     @MainActor func testLongConversationKeepsFullTextAsPassagesAdvance() {
         let app = XCUIApplication()
         app.launchArguments = ["-FridayCheck","-FridayBubbleCheck","-FridayLongReply","-gravity.bubbleSpeed","2"]
+        app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
         // Exercise controls independently of the default 14-second reading timer.
         app.launchArguments += ["-gravity.readingSeconds","120"]
         app.launch()
@@ -454,7 +487,19 @@ final class FridayUITests:XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-FridayCheck","-FridayTouch","-FridayPresentation","-compass.motion","NO"]
+        app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
         app.launch()
+        tapWhenReady(app.tabBars.buttons["Friday"])
+        tapWhenReady(app.buttons["friday.cinema"])
+        let done = app.buttons["friday.stage.done"].firstMatch
+        XCTAssertTrue(done.wait(for:\.isHittable,toEqual:true,timeout:15))
+        let present = app.buttons["friday.presentation"].firstMatch
+        XCTAssertTrue(present.wait(for:\.isHittable,toEqual:true,timeout:10))
+        captureLayout("Stage",app:app,controls:[done,present])
+        done.tap()
+        XCTAssertTrue(app.buttons["friday.cinema"].wait(for:\.isHittable,toEqual:true,timeout:15))
+        XCTAssertTrue(app.tabBars.buttons["Friday"].isSelected)
+        tapWhenReady(app.tabBars.buttons["Today"])
         tapToday("commands",app:app)
         tapWhenReady(app.buttons["Presentation"].firstMatch)
         let menu = app.buttons["friday.presentation"].firstMatch

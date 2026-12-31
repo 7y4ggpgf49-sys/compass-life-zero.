@@ -13,7 +13,7 @@ struct FridaySurface:View {
     @AppStorage("presence.still") private var still = false
     private var mode:FridayPresenceController {
         .select(active:owner.phase == .active && owner.awake && (visible || owner.direct) && owner.hiddenUntil == nil,
-                occupied:owner.preview || owner.menu || owner.keyboardReply || owner.reviewMessage != nil ||
+                occupied:owner.cinematic || owner.preview || owner.menu || owner.keyboardReply || owner.reviewMessage != nil ||
                     owner.keyboard < 2000 || verification.activeGuidance || (owner.expanded && !owner.direct),
                 message:!owner.text.isEmpty && (!muted || owner.direct),
                 listening:voice.listening,speaking:voice.speaking,thinking:owner.busy && owner.direct)
@@ -24,9 +24,9 @@ struct FridaySurface:View {
         if state != .standby {
             VStack(spacing:0) {
                 if state == .message {
-                    FridayBubble(owner:owner,identity:owner.burst,offset:.zero,size:CGSize(width:320,height:100),
-                                 diameter:0,moving:animate,lowPower:!animate)
-                        .id(owner.burst).frame(maxWidth:360)
+                    FridayBubble(owner:owner,identity:owner.burst,
+                                 moving:animate,lowPower:!animate)
+                        .id(owner.burst).frame(maxWidth:540).padding(.horizontal,12).padding(.vertical,6)
                         .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.bubbleFrame = $0 }
                         .onDisappear { owner.bubbleFrame = .zero }
                         .privacySensitive()
@@ -44,7 +44,7 @@ struct FridaySurface:View {
                     }.padding(.horizontal).background(.bar)
                     .tint(state == .listening ? Color.blue : state == .reasoning ? Color.purple : Color.primary)
                 }
-            }.modifier(FridaySurfaceBounds(owner:owner)).accessibilityElement(children:.contain).accessibilityIdentifier("friday.surface")
+            }.frame(maxWidth:.infinity).background(Color(uiColor:.systemBackground)).modifier(FridaySurfaceBounds(owner:owner)).accessibilityElement(children:.contain).accessibilityIdentifier("friday.surface")
         }
     }
 }

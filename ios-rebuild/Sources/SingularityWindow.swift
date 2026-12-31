@@ -27,6 +27,8 @@ import UIKit
     @Published var expanded = false
     @Published var menu = false
     @Published var preview = false
+    @Published var cinematic = false
+    @Published var stageReply = ""
     @Published var hiddenUntil:Date?
     @Published var inConversation = false
     @Published var keyboardReply = false
