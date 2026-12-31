@@ -192,7 +192,7 @@ struct GuidedWalkthrough:View {
         } else if item.kind == "Agent" || item.kind == "Agent capability" {
 
             CrewProfile(id:String(item.id.dropFirst(5).prefix(while:{$0 != "."}))).onAppear { MissionEngine.shared.load() }
-        } else if ["guided.asset","guided.briefing","guided.body","guided.face","guided.hair","guided.battery"].contains(item.id) {
+        } else if ["guided.transfer","guided.placement","guided.standby","guided.gait","guided.asset","guided.briefing","guided.body","guided.face","guided.hair","guided.battery"].contains(item.id) {
             Form { GravityPreview(owner:friday); PresenceControls() }
         } else if ["guided.light","guided.look","guided.material","guided.power"].contains(item.id) {
             CinemaStudio()

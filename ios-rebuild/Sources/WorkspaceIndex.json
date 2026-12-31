@@ -1458,14 +1458,20 @@
    "Activity or task title"
   ]
  },
+ "PresenceScene": {
+  "title": "Presence Scene",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
  "FridayCore": {
   "title": "Friday Core",
   "route": null,
   "controls": [],
   "fields": []
  },
- "PresenceScene": {
-  "title": "Presence Scene",
+ "RigCalibrationScene": {
+  "title": "Rig Calibration Scene",
   "route": null,
   "controls": [],
   "fields": []
@@ -1671,9 +1677,9 @@
    "Living Intelligence",
    "Show Friday",
    "App animations",
-   "Start animation and roaming",
+   "Enable contextual movement",
    "Friday diameter",
-   "Explore open space",
+   "Move for guidance and clearance",
    "Return to the upper right",
    "Friday appearance and presets",
    "Dialogue transitions",
@@ -2006,7 +2012,7 @@
    "Adapt to space and activity",
    "Presence",
    "Open fullscreen presence",
-   "Character detail",
+   "Energy detail",
    "Rendering",
    "Still presence",
    "Stronger dialogue background",
@@ -2017,7 +2023,7 @@
   ],
   "fields": [
    "Presence",
-   "Character detail",
+   "Energy detail",
    "Rendering"
   ]
  },

@@ -175,7 +175,7 @@ struct FridayPreferences:View {
             Section("Living Intelligence") {
                 Toggle("Show Friday",isOn:$visible)
                 Toggle("App animations",isOn:$motion)
-                Button("Start animation and roaming") {
+                Button("Enable contextual movement") {
                     visible = true
                     owner.hiddenUntil = nil
                     sleeping = false
@@ -193,10 +193,10 @@ struct FridayPreferences:View {
                 else if voiceOver { Text("Roaming and gestures are paused for VoiceOver.") }
                 else if !motion { Text("App animations are off. Turn them on to see Friday move.") }
                 else if sleeping || focus { Text("Sleep or Focus is pausing movement. Review Interruptions below.") }
-                else if !roam { Text("Exploration is off. Drag Friday to reposition her.") }
+                else if !roam { Text("Position is locked. Drag Friday to reposition her.") }
                 LabeledContent("Diameter",value:"\(Int(size)) pt")
                 Slider(value:$size,in:30...80,step:1).accessibilityIdentifier("friday.diameter").accessibilityLabel("Friday diameter").accessibilityValue("\(Int(size)) points")
-                Toggle("Explore open space",isOn:$roam)
+                Toggle("Move for guidance and clearance",isOn:$roam)
                 Button("Return to the upper right") {
                     visible = true; owner.hiddenUntil = nil; x = 0.97; y = 0.10; owner.reset = UUID()
                 }
@@ -239,8 +239,8 @@ struct FridayPreferences:View {
                 }
                 LabeledContent("Particle density",value:density.formatted(.percent))
                 Slider(value:$density,in:0...1,step:0.05).accessibilityLabel("Particle density")
-                LabeledContent("Roaming speed",value:travel.formatted(.percent))
-                Slider(value:$travel,in:0.5...2,step:0.1).accessibilityLabel("Roaming speed").disabled(!roam)
+                LabeledContent("Transfer speed",value:travel.formatted(.percent))
+                Slider(value:$travel,in:0.5...2,step:0.1).accessibilityLabel("Transfer speed").disabled(!roam)
                 Toggle("React to voice amplitude",isOn:$audio)
                 LabeledContent("Voice responsiveness",value:gain.formatted(.percent))
                 Slider(value:$gain,in:0...2,step:0.05).accessibilityLabel("Voice responsiveness").disabled(!audio)
@@ -267,7 +267,7 @@ struct FridayPreferences:View {
                 Toggle("Speak suggestions aloud",isOn:$speech)
                 Toggle("Sleep",isOn:$sleeping)
                 Toggle("Focus",isOn:$focus)
-                Text("Sleep, Focus and active focus sessions pause suggestions and roaming. Direct requests remain available. Spoken suggestions can be heard by others.").font(.footnote)
+                Text("Sleep, Focus and active focus sessions pause suggestions and movement. Direct requests remain available. Spoken suggestions can be heard by others.").font(.footnote)
             }.id("Interruptions")
             FridayPersonalityPanel()
             NavigationLink("Action permissions and history") { FridayAutonomyDesk() }

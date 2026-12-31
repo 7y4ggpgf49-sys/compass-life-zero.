@@ -26,20 +26,31 @@ enum FridayDialogue {
     static func relevant(_ question:String,rows:[String],limit:Int = 3) -> [String] {
         let stop:Set<String> = ["your","this","that","they","what","about","with","have","from","would","when","there","assistant","user"]
         let terms = Set(words(question).split(separator:" ").map(String.init).filter { $0.count >= 3 }).subtracting(stop)
-        var seen = Set<String>()
-        var ranked:[(Int,Int,String)] = []
-        for (index,row) in rows.enumerated() {
-            for part in row.components(separatedBy:"\n\n") {
-                let excerpt = String(part.prefix(400))
-                guard !excerpt.isEmpty,seen.insert(excerpt).inserted else { continue }
+        guard !terms.isEmpty,limit > 0 else { return [] }
+        var ranked:[(score:Int,excerpt:String)] = []
+        // Keep at most limit excerpts. Scan the entire record with bounded
+        // overlapping windows so a match deep inside a long turn is visible.
+        for row in rows {
+            var part = row[...]
+            while !part.isEmpty {
+                if Task.isCancelled { return [] }
+                let window = part.prefix(400)
+                let separator = window.range(of:"\n\n")
+                let excerpt = String(part[..<(separator?.lowerBound ?? window.endIndex)])
                 let score = terms.intersection(words(excerpt).split(separator:" ").map(String.init)).count
-                if score > 0 { ranked.append((score,index,excerpt)) }
+                if score > 0 && !ranked.contains(where:{ $0.excerpt == excerpt }) {
+                    let index = ranked.firstIndex(where:{ $0.score < score }) ?? ranked.count
+                    if index < limit {
+                        ranked.insert((score,excerpt),at:index)
+                        if ranked.count > limit { ranked.removeLast() }
+                    }
+                }
+                if let separator { part = part[separator.upperBound...] }
+                else if window.endIndex == part.endIndex { break }
+                else { part = part.dropFirst(340) }
             }
         }
-        return ranked.sorted { a,b in
-            if a.0 != b.0 { return a.0 > b.0 }
-            return a.1 != b.1 ? a.1 < b.1 : a.2 < b.2
-        }.prefix(max(0,limit)).map { $0.2 }
+        return ranked.map(\.excerpt)
     }
 
     static func starter(period:String,weekday:String,playful:Bool,previous:String?) -> String {

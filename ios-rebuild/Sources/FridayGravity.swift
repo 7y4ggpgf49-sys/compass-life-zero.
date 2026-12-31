@@ -1,8 +1,10 @@
 import SwiftUI
+import Combine
 
 /// Existing layout landmarks are used only for steering and control avoidance.
 final class FridayGravity {
     var interactingUntil:Double = 0
+    let changes = PassthroughSubject<Void,Never>()
     var surfaces:[UUID:CGRect] = [:]
     enum Landmark { case ordinary, message, deadline, focus, control }
     var landmarks:[UUID:Landmark] = [:]
@@ -35,12 +37,15 @@ private struct GravitySurface:ViewModifier {
     let role:FridayGravity.Landmark
     func body(content:Content) -> some View {
         content.onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { rect in
+            guard field?.surfaces[id] != rect else { return }
             field?.surfaces[id] = rect
+            field?.changes.send(())
         }
         .onAppear { field?.landmarks[id] = role }
         .onDisappear {
             field?.surfaces.removeValue(forKey:id)
             field?.landmarks.removeValue(forKey:id)
+            field?.changes.send(())
         }
     }
 }

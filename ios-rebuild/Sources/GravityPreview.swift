@@ -83,10 +83,10 @@ struct PresenceControls:View {
             Picker("Presence",selection:$form) {
                 ForEach(FridayForm.allCases,id:\.rawValue) { Text($0.rawValue).tag($0.rawValue) }
             }.disabled(automatic)
-            Text("Lock a form by turning off adaptation. Fullscreen stays compact over other workspaces.").font(.caption)
+            Text("Friday currently uses energy forms. Lock a form by turning off adaptation. Fullscreen stays compact over other workspaces.").font(.caption)
             Button("Open fullscreen presence") { enlarged = true }
                 .fullScreenCover(isPresented:$enlarged) { PresenceStage(owner:owner) }
-            Picker("Character detail",selection:$detail) {
+            Picker("Energy detail",selection:$detail) {
                 Text("Abstract").tag(0); Text("Stylized").tag(1); Text("Hologram").tag(2)
             }
             Picker("Rendering",selection:$quality) { Text("Economy").tag(0); Text("Adaptive").tag(1) }
@@ -94,8 +94,8 @@ struct PresenceControls:View {
             Toggle("Stronger dialogue background",isOn:$panel)
             DisclosureGroup("Expression and particles") {
                 slider("Opacity",$opacity,0.4...1)
-                slider("Gesture intensity",$gesture)
-                slider("Facial expression",$expression)
+                slider("Motion intensity",$gesture)
+                slider("Voice response",$expression)
                 slider("Particle size",$point,0.5...2)
                 slider("Turbulence",$turbulence)
             }

@@ -186,6 +186,8 @@ assert len({test['test'] for test in verified72['simulator'] if test['result']==
 assert len(verified72['measurements'])==6
 report['projectionBuild72']=verified72
 report['scope']+=' H01–26 supersede the primitive rendering design. No visual acceptance is inferred from source checks.'
+from completion73 import reconcile
+reconcile(report)
 body=json.dumps(report,indent=2,ensure_ascii=False)+'\n'
 path=root/'master.json'
 if '--check' in sys.argv:

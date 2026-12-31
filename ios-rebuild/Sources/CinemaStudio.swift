@@ -134,7 +134,7 @@ struct CinemaStudio:View {
                     Text("Studio").tag(0);Text("Synthetic").tag(1);Text("Hologram").tag(2);Text("Liquid Glass").tag(3)
                 }
                 palette("Signature", $hue);palette("Clothing",$secondary)
-                adjust("Face width",$face);adjust("Eye aperture",$eyes);adjust("Hair highlights",$hair)
+                adjust("Ribbon width",$face);adjust("Core aperture",$eyes);adjust("Filament highlights",$hair)
                 adjust("Movement speed",$speed,0.5...1.5);adjust("Key light",$light);adjust("Particles",$density)
             }
             Section("Dialogue") {

@@ -1,7 +1,7 @@
 import Foundation
 
 @main enum FridayDialogueTest {
-    static func main() {
+    static func main() async {
         precondition(FridayDialogue.interruption("Hey Friday, wait!",output:"We have a meeting."))
         precondition(!FridayDialogue.interruption("Friday, stop",output:"You can say Friday stop."))
         precondition(!FridayDialogue.interruption("stop",output:"Nothing scheduled."))
@@ -17,6 +17,25 @@ import Foundation
         let matches = FridayDialogue.relevant("river hiking",rows:rows)
         precondition(matches.count == 3 && matches[0].contains("June"))
         precondition(FridayDialogue.relevant("a",rows:rows).isEmpty)
+        let deep = "user · compass cedar" + String(repeating:" 🌿 ",count:5000) + "coral borneo"
+        precondition(FridayDialogue.relevant("cedar",rows:[deep]).first?.contains("cedar") == true)
+        precondition(FridayDialogue.relevant("borneo",rows:[deep]).first?.contains("borneo") == true)
+        let crossing = String(repeating:" ",count:397)+"sunflower field"
+        precondition(FridayDialogue.relevant("sunflower",rows:[crossing]).first?.contains("sunflower") == true)
+        precondition(FridayDialogue.relevant("copper",rows:["copper","copper","copper mine"],limit:1)==["copper"])
+        precondition(FridayDialogue.relevant("copper",rows:["copper"],limit:0).isEmpty)
+        print("PASS • recall spans long archives, interior Unicode and cross-window matches")
+        let large = (0..<120).map { i in "\(i) archaeology. " + String(repeating:"water journal ",count:800) }
+        let start = Date()
+        let hits = await Task.detached { FridayDialogue.relevant("archaeology",rows:large,limit:12) }.value
+        precondition(hits.count == 12 && hits.first?.hasPrefix("0 archaeology") == true)
+        print("PASS • bounded results from 120 synthetic chats, 1.34M characters in",Date().timeIntervalSince(start),"s")
+        let interrupted = await Task.detached {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return FridayDialogue.relevant("archaeology",rows:large,limit:12)
+        }.value
+        precondition(interrupted.isEmpty)
+        print("PASS • interrupted recall")
         var previous:String?
         for _ in 0..<100 {
             let next = FridayDialogue.starter(period:"evening",weekday:"Monday",playful:true,previous:previous)

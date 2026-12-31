@@ -1,0 +1,12 @@
+[
+  {
+    "tasks": ["D01.3","D03.1","D03.2"],
+    "implementationStatus": "Partially implemented",
+    "evidence": "Linux Swift • FridayContinuityTest and FridayDialogueTest passed with 4,097 Unicode turns, revoked consent, legacy metadata and interior matches. Actual application, provider context and physical relaunch remain unverified."
+  },
+  {
+    "tasks": ["M01.1","M01.2","M01.6","M03.1","M03.3","M03.5","M03.10","M04.1","M04.3","M04.4","M04.10","M05.2","M05.3"],
+    "implementationStatus": "Partially implemented",
+    "evidence": "Linux Swift • FlightTest passed idle, compression, swept obstacle clearance, replan, suspension, refusal and recovery at simulated 30/60/120 Hz. Test covers policy only. Device motion, geometry and accessibility must be observed."
+  }
+]

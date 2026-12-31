@@ -5,6 +5,7 @@ import Metal
 struct PresenceInput:Sendable {
     let direction:CGPoint?
     var yaw:Double = 0
+    var transport:Double = 0
     let detailed:Bool
     let mood:SingularityMood,form:FridayForm,signal:FridaySignal
     let active:Bool,quiet:Bool,dissolving:Bool
@@ -268,38 +269,235 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
     }
 }
 
-/// Energy only, including the no-Metal and failed-resource path.
-struct FridayCore:View {
-    let rgb:Int
-    let pulse:Double
-    let animate:Bool
+/// The shipped representation is a continuous bundle of light. The skinned
+/// character remains available only for explicit, isolated simulator review.
+struct PresenceScene:View {
+    let input:PresenceInput
     var body:some View {
-        TimelineView(.animation(minimumInterval:1.0/24,paused:!animate)) { clock in
-            Canvas { context,size in
-                let t = animate ? clock.date.timeIntervalSinceReferenceDate : 0
-                let hue = FridayEnergy.signature.color(rgb)
-                let d = min(size.width,size.height)
-                context.translateBy(x:size.width/2,y:size.height/2)
-                let r = d*0.46
-                context.fill(Path(ellipseIn:CGRect(x:-r,y:-r,width:r*2,height:r*2)),
-                    with:.radialGradient(Gradient(colors:[.white,hue,hue.opacity(0.12),.clear]),center:.zero,startRadius:0,endRadius:r))
-                for i in 0..<7 {
-                    var path = Path()
-                    for j in 0...72 {
-                        let angle = Double(j)*Double.pi/36
-                        let phase = Double(i)*0.86+t*0.8
-                        let amplitude = 0.27+0.08*sin(angle*3+phase)+0.052*pulse
-                        let point = CGPoint(x:d*amplitude*cos(angle),y:d*amplitude*sin(angle)*cos(phase))
-                        if j==0 { path.move(to:point) } else { path.addLine(to:point) }
-                    }
-                    context.stroke(path,with:.color(hue.opacity(0.84)),lineWidth:max(0.6,d*0.005))
-                }
-            }
-        }.allowsHitTesting(false).accessibilityHidden(true)
+        #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
+        if Self.inspectRig && input.form != .minimal {
+            RigCalibrationScene(input:input)
+        } else {
+            energy
+        }
+        #else
+        energy
+        #endif
+    }
+    private var energy:some View {
+        FridayCore(input:input)
+            .animation(input.active ? .easeInOut(duration:0.32) : nil,value:input.color)
+    }
+    #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
+    private static let inspectRig = ProcessInfo.processInfo.arguments.contains("-ProjectionRig")
+        && ProcessInfo.processInfo.arguments.contains("-PresenceCalibration")
+    #endif
+}
+
+/// Points on a twisted bundle in local space. Camera yaw and voice affect
+/// the light paths, never the layout or size of the interactive target.
+private struct EnergyFlow {
+    struct Sample {
+        let x,y,wave,fold:Double
+        init(_ angle:Double) {
+            x = cos(angle);y = sin(angle)
+            wave = cos(3*angle);fold = sin(3*angle)
+        }
+    }
+    static let samples = (0..<144).map { Sample(Double($0)*Double.pi/72) }
+    let phase,roll,width,voice,shimmer,compression:Double
+    func ribbon(_ index:Int,strands:Int,radius:Double,step:Int) -> Path {
+        // Each layer shares the same trajectory with a slight phase lag.
+        let fraction = Double(index)/Double(strands)
+        let group = Double(index%3)
+        let lane = 2*Double.pi*group/3
+        let shift = lane+phase+fraction*1.2
+        let c = cos(shift),s = sin(shift)
+        let bank = roll+lane+0.33*sin(phase*0.7+fraction)
+        let a = cos(bank),b = sin(bank)
+        let thickness = width*(0.12+0.13*voice)*(1-compression*0.8)
+        let squeeze = 0.65+compression*0.26+0.11*sin(shift*0.6)
+        let plane = 0.71+0.09*cos(fraction*6.2831853)
+        var path = Path()
+        for j in stride(from:0,to:Self.samples.count,by:step) {
+            let p = Self.samples[j]
+            let twist = p.wave*c-p.fold*s
+            let depth = p.wave*s+p.fold*c
+            let ripple = shimmer*0.025*(twist*twist-depth*depth)
+            let distance = min(0.985,plane+thickness*twist+ripple)
+            let x = distance*p.x
+            let y = distance*p.y*squeeze+depth*0.11*(1-compression)
+            let point = CGPoint(x:radius*(a*x-b*y),y:radius*(b*x+a*y))
+            if j == 0 { path.move(to:point) } else { path.addLine(to:point) }
+        }
+        path.closeSubpath()
+        return path
     }
 }
 
-struct PresenceScene:View {
+#if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
+private final class EnergyProbe:@unchecked Sendable {
+    static let shared = EnergyProbe()
+    let enabled = ProcessInfo.processInfo.arguments.contains("-PresenceCalibration")
+    private let lock = NSLock()
+    private var captured = false
+    func drewFrame() {
+        guard enabled else { return }
+        ProjectionCadence.shared.rendered()
+        let notify = lock.withLock {
+            if captured { return false }
+            captured = true
+            return true
+        }
+        if notify {
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name:Notification.Name("ProjectionFirstFrame"),object:nil)
+            }
+        }
+    }
+}
+#endif
+
+/// One clock per mounted projection. Integrating time keeps the phase
+/// continuous through speed changes and ignores time spent offscreen.
+/// Canvas may render asynchronously, so this state never publishes into
+/// SwiftUI and every mutation is protected by the same lock.
+private final class EnergyClock:ObservableObject,@unchecked Sendable {
+    private let lock = NSLock()
+    private var phase = 0.0
+    private var last:Double?
+    private var budget = MotionBudget()
+    func sample(now:Double,rate:Int,speed:Double,active:Bool) -> (time:Double,reduced:Bool) {
+        lock.withLock {
+            guard active else {
+                last = nil
+                return (phase,budget.reduced)
+            }
+            if let previous = last {
+                let gap = now-previous
+                guard gap>0 else { return (phase,budget.reduced) }
+                if gap<0.5 {
+                    budget.sample(gap,rate:rate)
+                    phase += min(0.08,gap)*min(1.5,max(0.5,speed))
+                }
+            }
+            last = now
+            return (phase,budget.reduced)
+        }
+    }
+}
+
+private struct FridayCore:View,Animatable {
+    @StateObject private var timer = EnergyClock()
+    let input:PresenceInput
+    var red,green,blue:Double
+    init(input:PresenceInput) {
+        self.input = input
+        red = Double((input.color >> 16)&255)/255
+        green = Double((input.color >> 8)&255)/255
+        blue = Double(input.color&255)/255
+    }
+    var animatableData:AnimatablePair<Double,AnimatablePair<Double,Double>> {
+        get { .init(red,.init(green,blue)) }
+        set { red = newValue.first;green = newValue.second.first;blue = newValue.second.second }
+    }
+    var body:some View {
+        let clockState = timer
+        let idle = input.mood == .idle || input.mood == .quiet || input.mood == .waiting
+        let limit = input.quiet ? 15 : (idle && !input.detailed && input.transport == 0 ? 24 : 60)
+        let rate = max(1,min(input.rate,limit))
+        TimelineView(.animation(minimumInterval:1/Double(rate),paused:!input.active)) { clock in
+            Canvas(opaque:false,colorMode:.nonLinear,rendersAsynchronously:true) { context,size in
+                let diameter = Double(min(size.width,size.height))
+                guard diameter.isFinite,diameter>0 else { return }
+                context.translateBy(x:size.width/2,y:size.height/2)
+                let frame = clockState.sample(now:clock.date.timeIntervalSinceReferenceDate,
+                    rate:rate,speed:input.speed,active:input.active)
+                paint(&context,diameter:diameter,time:frame.time,reduced:frame.reduced)
+                #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
+                EnergyProbe.shared.drewFrame()
+                #endif
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+    private func paint(_ g:inout GraphicsContext,diameter:Double,time:Double,reduced:Bool) {
+        let compact = reduced || input.quiet || input.form == .minimal || input.detail == 0
+        let rich = input.detailed && !compact && diameter>110
+        let compression = min(1,max(0,input.transport))
+        let light = min(1,max(0.2,input.brightness))
+        let beat = input.signal.pulse*min(1,max(0,input.expression))
+        let tint = Color(red:red,green:green,blue:blue)
+        let amber = Color(red:0.99,green:0.51,blue:0.1)
+        let base = FridayEnergy.signature.color(input.accent)
+        let glow = Color(red:1,green:0.91,blue:0.66)
+        let r = diameter*0.46*(1-0.56*compression)
+        let t = time
+        let glass = input.material == 3
+        let offset = input.dissolving ? 0.035 : 0
+        let ambient = min(1,max(0,input.ambient))
+        let ink = input.material == 1 ? 0.94 : (glass ? 0.38 : 0.72)
+        let shell = Gradient(colors:[tint.opacity(0.82),base.opacity(ink),tint.opacity(0.28+ambient*0.17),.clear])
+        halo(&g,radius:r*1.06,gradient:shell)
+        let center = Gradient(colors:[.white,glow,tint,tint.opacity(0.34),.clear])
+        let aperture = 0.34+0.16*min(1,max(0,input.eyes))
+        let width = 0.72+min(1,max(0,input.face))*0.55
+        let swirl = min(1,max(0,input.swirl))
+        let twist = 0.22*sin(t*0.37)+0.38*swirl*cos(t*0.62)
+        let yaw = input.yaw+twist+min(1,max(-1,input.turn))*0.17
+        let flow = EnergyFlow(phase:t*0.76,roll:yaw,width:width,voice:beat,
+                              shimmer:input.signal.shimmer,compression:compression)
+        let strands = compact ? 6 : (rich ? 27 : 12)
+        let step = compact ? 6 : (rich ? 1 : 3)
+        let line = max(0.48,r*(rich ? 0.004 : 0.022))
+        let highlight = min(1,max(0,input.hair))
+        let fade = 0.45+light*0.55
+        let ribbon = Gradient(colors:[amber.opacity(0.3),tint.opacity(0.9),glow,tint,amber.opacity(0.35)])
+        let angle = t*0.53+yaw
+        let x = cos(angle)*r,y = sin(angle)*r
+        let shading = GraphicsContext.Shading.linearGradient(ribbon,startPoint:CGPoint(x:-x,y:-y),endPoint:CGPoint(x:x,y:y))
+        g.blendMode = .screen
+        for i in 0..<strands {
+            let path = flow.ribbon(i,strands:strands,radius:r,step:step)
+            if i<3 && !compact {
+                g.opacity = 0.14*fade
+                g.stroke(path,with:.color(tint),lineWidth:line*5)
+            }
+            g.opacity = (i<3 ? 0.91 : (0.29+highlight*0.48))*fade
+            g.stroke(path,with:shading,lineWidth:i<3 ? line*1.75 : line)
+        }
+        g.opacity = fade
+        halo(&g,radius:r*(aperture+beat*0.14+compression*0.18),gradient:center)
+        if !compact {
+            let count = Int(min(1,max(0,input.density)) * (rich ? 156 : 20))
+            let dot = max(0.55,diameter*0.0025)*min(2,max(0.5,input.point))
+            var seeds = Path()
+            for seed in FridaySpark.pool.prefix(count) {
+                let theta = seed.u*Double.pi*2+t*(0.12+seed.w*0.28)
+                let orbit = 0.36+seed.v*0.5+offset+sin(theta*3+t*0.37)*0.08
+                let d = dot*(0.46+seed.w)
+                let px = r*orbit*cos(theta),py = r*orbit*sin(theta)
+                seeds.addEllipse(in:CGRect(x:px-d,y:py-d,width:d*2,height:d*2))
+            }
+            g.fill(seeds,with:.color(glow.opacity(0.88)))
+        }
+        if let target = input.direction,target.x.isFinite,target.y.isFinite {
+            let length = hypot(target.x,target.y)
+            if length>1 {
+                let strength = min(1,max(0,input.gestures))
+                g.translateBy(x:target.x/length*r*0.75,y:target.y/length*r*0.75)
+                halo(&g,radius:r*0.22*strength,gradient:center)
+            }
+        }
+    }
+    private func halo(_ g:inout GraphicsContext,radius:Double,gradient:Gradient) {
+        guard radius>0 else { return }
+        let bounds = CGRect(x:-radius,y:-radius,width:radius*2,height:radius*2)
+        g.fill(Path(ellipseIn:bounds),with:.radialGradient(gradient,center:.zero,startRadius:0,endRadius:radius))
+    }
+}
+
+#if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
+private struct RigCalibrationScene:View {
     let input:PresenceInput
     @State private var rig:PresenceRig?
     @State private var compact = false
@@ -307,7 +505,7 @@ struct PresenceScene:View {
         ZStack {
             if let rig { ProjectionSurface(rig:rig,input:input) }
             if rig == nil || compact {
-                FridayCore(rgb:input.color,pulse:input.signal.pulse,animate:input.active && !input.quiet)
+                FridayCore(input:input)
                     .transition(.opacity.combined(with:.scale(scale:0.22)))
             }
         }
@@ -359,3 +557,5 @@ private struct ProjectionSurface:UIViewRepresentable {
         view.isPlaying = false;view.rendersContinuously = false;view.delegate = nil;view.scene = nil
     }
 }
+
+#endif

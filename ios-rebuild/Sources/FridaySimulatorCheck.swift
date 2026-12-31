@@ -8,18 +8,39 @@ import CryptoKit
 @MainActor final class FrameProbe:NSObject,ObservableObject {
     private var link:CADisplayLink?
     private var stamps:[Double] = []
+    private var label = "startup"
+    private var started = 0.0
+    private var spans = [String]()
+    private var worst = 0.0
+    private var stalled = "none"
+    func mark(_ next:String) {
+        let now = ProcessInfo.processInfo.systemUptime
+        spans.append(label+"="+String(Int((now-started)*1000)))
+        started = now
+        label = next
+    }
     func begin() {
+        link?.invalidate()
+        started = ProcessInfo.processInfo.systemUptime
+        stamps.removeAll(); spans.removeAll(); worst = 0; stalled = "none"
         let source = CADisplayLink(target:self,selector:#selector(frame(_:)))
         source.add(to:.main,forMode:.common)
         link = source
     }
-    @objc private func frame(_ sender:CADisplayLink) { stamps.append(sender.timestamp) }
+    @objc private func frame(_ sender:CADisplayLink) {
+        if let last = stamps.last,sender.timestamp-last > worst {
+            worst = sender.timestamp-last
+            stalled = label
+        }
+        stamps.append(sender.timestamp)
+    }
     func end() -> String {
         link?.invalidate()
         link = nil
         guard stamps.count > 1,let first = stamps.first,let last = stamps.last,last > first else { return "No display ticks" }
+        mark("end")
         let gaps = zip(stamps.dropFirst(),stamps).map { next,prior in next-prior }
-        return "Simulator display callbacks \(stamps.count) • mean Hz \(Double(gaps.count)/(last-first)) • longest gap \(gaps.max() ?? 0)s"
+        return "Simulator display callbacks \(stamps.count) • mean Hz \(Double(gaps.count)/(last-first)) • longest gap \(gaps.max() ?? 0)s • observed during \(stalled) • wall ms "+spans.joined(separator:",")
     }
 }
 
@@ -201,16 +222,18 @@ struct FridaySimulatorCheck:View {
                        "orb bounds " + String(describing:frame) + ", phase " + String(describing:owner.phase))
             let identity = ObjectIdentifier(owner)
             probe.begin()
-            if !UIAccessibility.isReduceMotionEnabled && !ProcessInfo.processInfo.isLowPowerModeEnabled {
-                let initial = owner.orbFrame
-                var moved = false
-                for _ in 0..<90 {
-                    try await Task.sleep(for:.milliseconds(100))
-                    let next = owner.orbFrame
-                    if !next.isEmpty && hypot(initial.midX-next.midX,initial.midY-next.midY) > 4 { moved = true; break }
-                }
-                try verify(moved,"autonomous motion")
-            }
+            // Exercise deliberate relocation. An arbitrary coordinate change
+            // while idle is a regression, not evidence of active intelligence.
+            probe.mark("guidance")
+            let originalFrame = owner.orbFrame
+            let testID = UUID()
+            owner.attention = .init(id:testID,frame:originalFrame)
+            try await Task.sleep(for:.milliseconds(1400))
+            let cleared = !owner.orbFrame.intersects(originalFrame)
+            if owner.attention?.id == testID { owner.attention = nil }
+            print("Guided clearance observation",cleared ? "clear" : "no verified clearance")
+            try verify(!owner.orbFrame.isEmpty,"companion remained available")
+            probe.mark("route")
             let actions = FridayActions()
             let calendar = CompassCalendar()
             let page = try await FridayRegistry.handle("Open Tasks",context:nil,db:db,actions:actions,calendar:calendar)
@@ -218,6 +241,7 @@ struct FridaySimulatorCheck:View {
             _ = try await actions.respond("add task Measure orbit tomorrow at noon",context:db,calendar:calendar,backend:nil)
             try verify(actions.waiting,"approval gate")
             _ = try await actions.respond("confirm",context:db,calendar:calendar,backend:nil)
+            probe.mark("readback")
             let tasks = try ModelContext(db.container).fetch(FetchDescriptor<CompassTask>())
             try verify(tasks.count == 1 && tasks[0].title.lowercased().contains("measure orbit"),"verified task save")
             @MainActor func settle(_ condition: () -> Bool) async throws {
@@ -226,8 +250,10 @@ struct FridaySimulatorCheck:View {
                     if condition() { return }
                 }
             }
+            probe.mark("priorities")
             let review = try await FridayRegistry.handle("Check my next move",context:nil,db:db,actions:actions,calendar:calendar)
             try verify(review?.message.lowercased().contains("measure orbit") == true,"shared priority readback")
+            probe.mark("receipt")
             let fixture = Self.makeStore()
             let batch = try FridayBatch(commands:[.journal("Isolated receipt check")],in:fixture)
             let firstSave = try batch.apply(in:fixture)
@@ -240,20 +266,25 @@ struct FridaySimulatorCheck:View {
             let plan = ActionPlan.chain(["Fixture outline","Fixture review"])
             let planResult = try plan.apply(ModelContext(fixture))
             try verify(planResult.hasPrefix("Saved 2"),"plan link readback")
+            probe.mark("planner")
             tab = 1
             try await settle { identity == ObjectIdentifier(owner) && !owner.orbFrame.isEmpty && owner.area == "Planner" }
             try verify(identity == ObjectIdentifier(owner) && !owner.orbFrame.isEmpty && owner.area == "Planner","navigation preserved the overlay")
+            probe.mark("assistant")
             owner.open()
             try await settle { owner.expanded && tab == 2 && !owner.orbFrame.isEmpty }
             try verify(owner.expanded && tab == 2 && !owner.orbFrame.isEmpty,"full conversation")
+            probe.mark("minimize")
             owner.minimize()
             try await settle { !owner.expanded && tab == 1 && !owner.orbFrame.isEmpty }
             try verify(!owner.expanded && tab == 1 && !owner.orbFrame.isEmpty,"return to orbit")
+            probe.mark("firstBubble")
             owner.say("The task is saved for tomorrow.")
             try await settle { !owner.bubbleFrame.isEmpty }
             try verify(!owner.bubbleFrame.isEmpty,"attached bubble")
             let original = owner.lastBubble
             try verify(!original.isEmpty,"last bubble retained")
+            probe.mark("pin")
             owner.bubblePinned = true
             owner.say("A second message")
             try verify(owner.text == original,"pin protects current message")
@@ -269,6 +300,7 @@ struct FridaySimulatorCheck:View {
                 try await Task.sleep(for:.milliseconds(100))
             }
             try verify(owner.text.isEmpty && !owner.absorbing,"absorption ends")
+            probe.mark("reopen")
             owner.reopenBubble()
             try verify(owner.bubblePinned && owner.text == "A second message","reopen last bubble")
             let metrics = probe.end()
@@ -310,8 +342,8 @@ final class ProjectionCadence:@unchecked Sendable {
     }
     func report() -> String {
         lock.withLock {
-            guard frames >= 2,last > first else { return "SceneKit cadence unavailable" }
-            return "SceneKit draw callbacks \(frames) • mean Hz \(Double(frames-1)/(last-first)) • longest gap \(worst)s"
+            guard frames >= 2,last > first else { return "Projection cadence unavailable" }
+            return "Projection draw callbacks \(frames) • mean Hz \(Double(frames-1)/(last-first)) • longest gap \(worst)s"
         }
     }
 }

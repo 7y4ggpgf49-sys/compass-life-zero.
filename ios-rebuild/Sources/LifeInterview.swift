@@ -113,7 +113,7 @@ enum LifeSchema {
         .init("wellness","Home","Show wellness totals on Home?",.binary,false,"home.wellness"),
         .init("shortcuts","Home","Show quick actions on Home?",.binary,false,"home.shortcuts"),
         .init("tone","Friday","How should I sound?",.choices(["Natural","Warm","Direct","Professional"],false),false,"friday.style.tone"),
-        .init("roam","Friday","Should Friday roam across Compass?",.binary,false,"singularity.roam"),
+        .init("roam","Friday","May Friday move to make room for controls and guidance?",.binary,false,"singularity.roam"),
         .init("size","Friday","What diameter should Friday use in points?",.integer(30...80),false,"singularity.diameter"),
         .init("curious","Friday","Should I ask curious follow-up questions?",.binary,false,"friday.style.curious"),
         .init("sleepTarget","Sleep","How many minutes of sleep are you aiming for daily?",.integer(1...1440),false,"daily.sleep"),

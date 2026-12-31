@@ -141,6 +141,10 @@ extension VerificationLedger {
 /// Human observations. Registration alone never records an outcome.
 enum GuidedChecks {
     static let rows:[(String,String,String,String,String)] = [
+        ("transfer","Purposeful energy travel","FridayFlight.FridayFlight","After startup leave Friday untouched for a minute. Start guidance, open a field and switch workspaces. Repeat with movement locked.","No wandering. Transfers compress before moving, avoid controls and restore at rest. Locked position remains stable except for safety."),
+        ("placement","Manual position and scale","FridayLivingLayer.SingularityField","Drag to all four corners, change diameter, open and dismiss the keyboard, then rotate the phone. Repeat with Reduce Motion.","No clipped edges, unwanted scaling or lost edits. Touch and keyboard controls remain available."),
+        ("standby","Standby and voice response","FridayDisplay.PresenceScene","Compare active speech with silence, interruption, sleep and Low Power Mode. Check both light and dark mode.","The energy display follows measured speech, stops reacting on interruption and leaves navigation responsive."),
+        ("gait","Character movement acceptance","FridayDisplay.PresenceRig","Blocked until an approved rig is enabled. Record walking, turns, seated rest, standing, weight shifts, pointing, landing and takeoff.","Inspect planted feet, hands, eyes and clothing. Energy motion does not verify skeletal animation."),
         ("briefing","Present a saved record","GravityPreview.ProjectionBriefing","Open fullscreen presence. In Present choose a logged metric, inspect a bar, then compare Missions with Mission Control. Use a test profile.","The selected date matches the local record. Missing days stay unknown. Friday follows the visible panel and does not cover its controls."),
         ("asset","Character load and energy recovery","FridayDisplay.PresenceRig","Open the full stage after a cold launch. Hide and restore Friday, then try the minimal mode.","A clothed continuous figure loads without blocking navigation. Minimal mode keeps Reply accessible."),
         ("hair","Hair and fitted clothing","FridayDisplay.PresenceRig","Inspect the hairline and cuffs in portrait and body views. Turn and reposition Friday.","Hair follows the head, hands stay attached, and clothing does not intersect skin."),
@@ -171,7 +175,9 @@ enum GuidedChecks {
     }
     static func details(_ id:String) -> (String,String)? {
         guard id.hasPrefix("guided."),let row = rows.first(where:{"guided."+$0.0 == id}) else { return nil }
-        return (row.3,row.4)
+        let gated = ["asset","hair","face","body","light","speech"].contains(row.0)
+        let notice = gated ? "Character review blocked while the energy fallback is active. " : ""
+        return (notice+row.3,row.4)
     }
 }
 

@@ -1,0 +1,470 @@
+# Stable section key | title | prior phases and related requirements | native source stems | tests | outstanding acceptance
+D01|Stability and performance|17 28 30 38 A16 H22|FridaySimulatorCheck FridayContinuity NativeFeatureViews FridayDialogue FridayLivingLayer Stability LocalRecovery|FridayContinuity FridayDialogue ReliabilityPolicy ReleaseRecovery|Isolate the mixed simulator gap and repeat persistence, migration, relaunch, thermal and endurance runs on supported hardware.
+Investigate and resolve the 4.58-second simulator interruption
+Eliminate freezing and excessive loading
+Repair permanent conversation memory
+Verify data persistence and migration
+Implement automatic crash recovery
+Eliminate unnecessary main-thread operations
+Optimize CPU, GPU and memory consumption
+Implement battery and thermal protection
+Target sustained 60 FPS on supported hardware
+Complete endurance and regression testing
+D02|Friday visual reconstruction|1 6 7 18 67 H02 H08 H14 H24 H25|FridayDisplay FridayPortrait FridayPresence FridayLivingLayer CinemaStudio MissionRooms|FridayPresence PresenceMesh SingularityPolicy|Review the same licensed identity in motion under each form, conversation, presentation and resource condition.
+Complete H01 through H26 while preserving all approved functional requirements
+Hyperrealistic cinematic holographic woman
+Professional continuous character mesh and skeletal rig
+Realistic facial features, eyes and skin
+Modern minimalist black clothing
+Flowing holographic energy hair
+Natural walking, sitting and gestures
+Accurate speech synchronization
+Adaptive facial expressions
+Cinematic camera movement
+Seamless energy transformations
+Spatial conversation panels
+Interactive holographic presentations
+Contextual touch intelligence
+Proactive arrival
+Independent physical behavior
+Adaptive rendering and appearance
+Individual cinematic agent appearances
+Prohibit a geometric mannequin substitute
+Document genuine asset dependencies and continue independent work
+D03|Friday intelligence|17 27 56 A02 A03 A04 A05 A06 A07 A08 A11 A13 A14 A15 A16 A17|FridayActions FridayContinuity NativeFeatureViews FridayDialogue FridayRegistry FridayPersonality FridayPlanning LifeInterview LifePulse|FridayRegistry FridayAuthority FridayContinuity FridayDialogue FridayPlanning FridayPersonality LifeInterview|Verify actual effects, permissions, provenance, denials, offline fallback and recovery in each authorized domain.
+Permanent memory
+Conversation continuity
+Universal workspace awareness
+Natural voice interaction
+Automatic information collection
+Automatic authorized data population
+Universal application control
+Predictive intelligence
+Personal operating system
+Digital twin
+Life simulation engine
+Environmental awareness
+Intelligent notifications
+Personal knowledge system
+Opportunity intelligence
+Decision intelligence
+Proactive life management
+Continuous personal optimization
+Adaptive personality
+Independent operation
+Self-maintenance and recovery
+Perform real authorized operations and verify outcomes
+D04|Autonomous agent ecosystem|64 65 68 70 73 75 77 83 85 92 93 A18|MissionPolicy MissionControl MissionEngine MissionRooms MissionBriefing|MissionPolicy MissionHistory MissionBriefing|Exercise the full role duties, permissions, operations and revocation paths in isolated mission workflows.
+Complete all 30 specialist roles and their required duties under Friday's executive supervision
+Individual identities
+Specialized tools
+Persistent memory
+Mission execution
+Collaboration
+Delegation
+Independent verification
+Performance tracking
+Recovery
+Permissions
+Complete Agent Studio
+Complete all Mission Control environments
+D05|Guided intelligence|19 21 23 32 37 G01 G20 A19|GuidedWalkthrough VerificationCenter VerificationCatalog VerificationLedger LifeInterview|GuideQueue VerificationLedger LifeInterview ReleaseRecovery|Reopen an interrupted session and verify the exact control, saved result and next applicable requirement. Request participation only when necessary.
+Persistent top-screen guidance
+Automatic navigation to exact destinations
+Automatic control highlighting
+Adaptive personal interviews
+One question at a time
+Authorized automatic information retrieval
+Cross-workspace data population
+Automatic configuration
+Automatic verification
+Guided physical testing
+Failure investigation
+Supported automatic repair
+Continuous progression
+Persistent session recovery
+Build-aware verification
+Complete coverage registry
+Independently handle supported operations within authority
+D06|Connections and synchronization|39 40 41 42 44 54 55 57 60 61 63|ConnectionAdapter ConnectionCommandCenter ConnectionEngine CloudSession AppleLinkMonitor BankDesk GoogleDesk|AccessProbe ConnectionAdapter CloudSession ReminderLinkPolicy WristDelivery Bank VaultSyncPolicy|Check per-service scopes and live readbacks with authorized test accounts, upgrade continuity, lost-network replay, conflicts and revocation.
+Apple Calendar
+Apple Reminders
+Apple Health
+Apple Watch
+Apple Contacts
+Apple Notes through supported mechanisms
+iCloud and file storage
+Siri and Shortcuts
+Google Calendar
+Google Tasks
+Gmail
+Outlook and Microsoft services
+Banking and Chime through supported authorized providers
+AI providers
+Private server and database
+Notifications and background services
+Location and travel services
+Persistent authorization
+Secure credential storage
+Token renewal
+Connection recovery
+Bidirectional synchronization
+Offline queues
+Duplicate prevention
+Conflict resolution
+Preserve functioning connections across compatible application updates
+Never claim unsupported or unauthorized integrations are connected
+D07|Workspace completion|20 25 56 G03 A01 A12 A17 A20 A21|WorkspaceJourney FridayRegistry FridayRegistryService FridayActions LifePulseDesk|FridayRegistry LifeWorkflows Office StudioLayout LifePulse Budget VitalAnalysis|Trace every workspace and nested screen to real services, data models, interfaces, calculations, validation, persistence, Friday actions and tests.
+Audit every workspace, nested screen, form, calculator, button, setting and workflow
+Personal profile
+Goals
+Career
+Income
+Expenses
+Budgeting
+Bills
+Debt
+Savings
+Assets
+Investments
+Financial forecasting
+Calendar
+Scheduling
+Tasks
+Reminders
+Daily planning
+Health
+Fitness
+Nutrition
+Hydration
+Sleep
+Recovery
+Habits
+Relationships
+Learning
+Personal projects
+Research
+Travel
+Shopping
+Communication
+Document management
+Creative Studio
+Live Editor
+Appearance Studio
+Automation
+Agent management
+Security
+Privacy
+Diagnostics
+Application settings
+Eliminate placeholder controls and unfinished screens
+D08|Independent operation|52 53 54 73 80 84 85 86 A11|MissionEngine MissionPolicy FridayWorkflow WorkflowRecovery ConnectionEngine|MissionPolicy MissionHistory ReliabilityPolicy ConnectionAdapter|Prove bounded, authorized, idempotent recovery through outages and offline-to-server handoffs.
+Local offline functionality
+AI provider failover
+Free-provider optimization
+Persistent background missions
+Scheduled operations
+Conditional operations
+Event-triggered operations
+Durable execution queues
+Server-side mission execution
+Checkpoint recovery
+Automatic retries
+Resource management
+Emergency stop
+Execution history
+Authorized autonomous operation
+Respect iOS background restrictions and provider limitations
+Require approval before introducing paid services
+D09|Apple ecosystem|45 46 47 48 49 A09|PersonalAppleDesk AppleLinkMonitor WatchWorkoutSync CompassVoice NativeServices|WristDelivery ReminderLinkPolicy AlertPolicy VoiceEndpoint|Separate coding gaps, platform restrictions, signing, entitlements, provisioning and physical device results.
+Native iPhone application
+Apple Watch companion
+HealthKit
+WatchConnectivity
+Widgets
+Live Activities
+Siri
+App Intents
+Shortcuts
+Action Button
+Focus integration
+Bluetooth audio
+AirPods
+Notifications
+Haptic feedback
+Device synchronization
+D10|Security and self-maintenance|31 38 42 57 59 62 83 A10 A12 A16|PermissionDesk LocalRecovery Stability ConnectionEngine FridayAuthority WorkflowRecovery|FridayAuthority ReleaseRecovery AccessProbe VaultSyncPolicy StudioLayout|Test denials and rollback without exposing secrets, authorizing external actions or altering genuine records.
+Secure data storage
+Permission enforcement
+Sensitive information protection
+Backup and restoration
+Database integrity verification
+Automatic recovery
+Safe mode
+Connection health monitoring
+AI provider health monitoring
+Performance monitoring
+Diagnostic reporting
+Controlled interface adaptation
+Versioned workflow improvements
+Authorized autonomous maintenance
+Require controlled development, testing and signed builds for native source changes
+D11|Continuous execution protocol|A20 A21 A22 A25|VerificationCenter VerificationReport|VerificationReport|Keep exact continuation checkpoints and preserve evidence independently of builds.
+Inspect each implementation
+Identify missing functionality
+Resolve dependencies
+Implement all required layers
+Compile
+Execute automated tests
+Investigate failures
+Repair failures
+Retest
+Record verification evidence
+Update the master tracker
+Immediately continue to the next unresolved requirement
+Use dependency-aware parallel development where safe
+Continue beyond individual phases, compilation, IPA generation and interface-only work
+Avoid repeated permission requests for already approved ordinary development
+Document genuine external blockers and continue unrelated work
+Save and resume exact checkpoints when execution limits intervene
+D12|Master tracker requirements|20 22 A23|VerificationLedger VerificationCatalog|VerificationLedger|Check stable IDs, accurate status separation, provenance and preservation of all prior requirements.
+Maintain the eight requested statuses separately from the legacy audit trail
+Unique identifier
+Requirement description
+Associated phase
+Dependencies
+Implementation status
+Source files
+Test coverage
+Verification evidence
+Remaining defects
+External blockers
+Last updated build
+Do not delete requirements, weaken acceptance or count unverified work as complete
+D13|Final verification|23 25 26 28 61 92 A24 H25|VerificationCenter VerificationLedger FridaySimulatorCheck StabilityDesk|ReleaseRecovery VerificationReport|Run the full supported suite after integration. Keep manual and automated evidence separate.
+Unit tests
+Integration tests
+Native compilation
+Simulator interface tests
+End-to-end workflow tests
+Persistence tests
+Migration tests
+Security tests
+Permission tests
+Offline tests
+Recovery tests
+Performance tests
+Regression tests
+IPA integrity verification
+Prepare physical iPhone and Apple Watch tests inside guided verification
+Keep physical verification separate from simulator verification
+D14|Final release|18 63 93 A26 H26|VerificationReport VerificationExport|VerificationReport|Withhold completion while mandatory implementation or verification is outstanding.
+Preserve Build 72 as a recovery baseline
+Complete and verify every technically supported unblocked requirement
+Final implementation report
+Updated complete master tracker
+Original requirement count
+Completed requirement count
+Remaining requirement count
+Genuine external blockers
+Physical verification requirements
+Performance results
+Regression results
+Source commit identification
+Final build identification
+Downloadable IPA artifact
+Compatible personal-signing instructions
+M01|Remove defective movement|6 12 H10 H11|FridayLivingLayer FridayPresence FridayFlight FridayMotion|Flight SingularityPolicy FridayPresence|Replace the movement controller. Speed, random coordinates, opacity and size changes alone cannot satisfy the physical rejection.
+Eliminate random screen roaming
+Eliminate unnatural diagonal sliding
+Eliminate unexplained size changes
+Eliminate unnecessary transparency changes
+Eliminate abrupt direction changes
+Eliminate movement across interactive controls
+Eliminate screen-edge clipping
+Remove unnecessary floating controls following Friday
+Eliminate movement without corresponding body animation
+M02|Professional skeletal animation|6 7 H02 H10|PresenceMesh FridayPresence FridayDisplay|PresenceMesh FridayPresence|Use a compatible genuine rig. Verify foot contact and joint continuity at different speeds on hardware.
+Natural walking and turning
+Sitting and standing
+Weight shifting
+Breathing and blinking
+Hand and finger movement
+Head rotation
+Eye tracking
+Natural posture changes
+Conversational gestures
+Contextual pointing
+Controlled levitation
+Landing and takeoff
+Animation blending
+Inverse kinematics where supported
+Acceleration and deceleration
+Natural movement transitions
+Walking matched to actual movement speed
+Prevent foot sliding and unnatural joint movement
+M03|Purposeful movement intelligence|6 9 H10 H20|FridayLivingLayer FridayFlight FridayMotion WorkspaceJourney|Flight SingularityPolicy FridayPresence|Require a reason and a safe destination before relocation. Hold position when movement provides no benefit.
+Approach the conversation area
+Present information
+Highlight an actual control
+Move away from the keyboard
+Avoid interactive content
+Relocate to an available resting position
+Enter standby
+Respond to user interaction
+Transition between workspaces
+Prohibit continuous random movement
+M04|Spatial awareness|5 12 G13 H11|FridayLivingLayer FridayFlight SingularityWindow SingularityPolicy WorkspaceJourney|Flight SingularityPolicy FridayBubble|Use actual interface geometry for safe paths and destinations without interfering with operation.
+Screen boundaries
+Safe areas
+Navigation controls
+Dashboard cards
+Keyboard position
+Scrollable content
+Forms
+Conversation panels
+Charts
+Available empty space
+M05|Holographic transportation|H04 H14|FridayDisplay FridayPortrait FridayLivingLayer FridayFlight|Flight FridayPresence|Use when walking is inappropriate. Never translate a static humanoid as a substitute.
+Dissolve into golden energy
+Compress into a concentrated energy field
+Travel smoothly toward the destination
+Reconstruct physical appearance
+Resume natural posture and activity
+Preserve conversation, identity and operational state through all stages
+M06|Persistent behavioral intelligence|9 H20 69|FridayPresence FridayLivingLayer FridayFlight SingularityWindow MissionEngine|FridayPresence MissionPolicy|Drive persistent behavior from context and actual operations. Prevent repetitive loops and unnecessary movement.
+Idle
+Resting
+Observing
+Listening
+Speaking
+Walking
+Sitting
+Presenting
+Researching
+Executing an actual mission
+Interacting
+Transforming
+Standby
+M07|Adaptive physical scale|5 H04 H16|FridayPortrait FridayDisplay CinemaStudio|FridayPresence|Maintain consistent proportions and transition intentionally. Never randomly resize.
+Miniature companion
+Upper-body projection
+Cinematic portrait
+Full-body projection
+Immersive presentation
+Compact energy representation
+M08|Physical interaction|12 16 H15|FridayTouch FridayLivingLayer FridayBubble GravityPreview|SingularityPolicy FridayBubble|Keep microphone, mute and reply accessible without unnecessary attached buttons.
+Natural reactions to touch
+Controlled dragging
+Resizing
+Contextual gestures
+Eye contact
+Localized energy reactions
+User-controlled positioning
+Movement locking
+Reduced-motion preferences
+M09|Conversation-linked movement|8 H09|CompassVoice FridayPresence FridayDisplay FridayInterruption|FridayPresence FridayWaveform VoiceEndpoint|Use real speech and conversation events. Acknowledge interruptions and transition smoothly between speaking and listening.
+Lip movement
+Facial expressions
+Hand gestures
+Head movement
+Eye contact
+Posture
+Holographic illumination
+M10|Performance protection|15 28 H22|FridayPortrait FridayDisplay FridaySimulatorCheck Stability|PresenceMesh FridayPresence|Sustain 60 FPS where supported and preserve navigation, voice and intelligence under resource pressure.
+Monitor rendering performance
+Monitor memory
+Monitor battery
+Monitor thermal conditions
+Reduce secondary visual effects when necessary
+Use compact energy standby under excessive load
+M11|Mandatory physical verification|18 25 28 H24 H25|VerificationLedger GuidedWalkthrough FridaySimulatorCheck|ReleaseRecovery FridayPresence|Record and inspect actual demonstrations. Compilation and coordinate changes are insufficient. Replace inadequate assets or document the exact rig or animation dependency.
+Walking
+Turning
+Sitting
+Standing
+Speaking
+Gesturing
+Levitation
+Energy transformation
+Workspace navigation
+Keyboard avoidance
+Interactive presentations
+Independent idle behavior
+User-controlled movement
+Test across every applicable workspace
+Never fake skeletal animation
+M12|Movement completion|H26 A22 A23|VerificationLedger FridayPresence|ReleaseRecovery|Reconcile all movement requirements in the master tracker and continue all previous work.
+Preserve all approved visual, intelligence, autonomous and functional requirements
+Complete movement controller
+Complete animation architecture
+Complete spatial awareness
+Complete behavior engine
+Complete rendering integration
+Complete verification
+Continue remaining development after the correction
+V01|Character quality|2 7 H02 H03 H07|PresenceMesh FridayDisplay|PresenceMesh|Use professionally detailed, legally usable assets. The rejected generic avatar cannot satisfy cinematic acceptance.
+Replace low-quality character assets
+Improve facial anatomy
+Improve skin textures
+Improve eyes
+Improve eyelashes
+Improve eyebrows
+Improve hands
+Improve clothing
+Eliminate pixelated edges and visible artifacts
+Implement natural clothing geometry in place of a generic bodysuit
+Realistic facial lighting and material detail
+V02|Holographic identity|3 4 H05 H06 H14|FridayDisplay FridayPresence FridayPortrait|FridayPresence PresenceMesh|Verify controlled holographic illumination without washing out facial details.
+Flowing golden energy hair
+Translucent holographic materials
+Fine internal energy filaments
+Controlled golden edge illumination
+Realistic volumetric effects where supported
+Preserve facial clarity
+Continuous energy transformations
+V03|Screen reconstruction|10 12 H11 H12 H16|FridayBubble FridayLivingLayer GravityPreview FridayTouch|FridayBubble SingularityPolicy|Inspect layouts on small and large screens during interaction. Maintain global access.
+Remove excessive empty space
+Replace awkward framing
+Adaptive cinematic camera positioning
+Integrate Friday into the living Compass environment
+Replace generic blue controls with consistent transparent interface materials
+Spatial conversation panels
+Accessible reply, microphone and navigation controls
+Eliminate unnecessary full-screen modal presentation
+Keep Friday available throughout Compass
+V04|Living character behavior|6 8 9 H08 H09 H10 H20|FridayDisplay FridayPresence FridayPortrait|FridayPresence|Demonstrate contextually appropriate movement, gaze and conversation on the target device.
+Natural breathing and blinking
+Realistic posture changes
+Natural hand movements
+Walking and sitting animations
+Contextual facial expressions
+Eye contact
+Speech synchronization
+Independent movement
+Interactive presentation gestures
+Intelligent energy standby
+V05|Visual verification|H24 H25|FridaySimulatorCheck VerificationLedger GuidedWalkthrough|PresenceMesh ReleaseRecovery|Generate and inspect actual screenshots and recordings before completion. Never label the current avatar hyperrealistic.
+Facial close-up
+Full-body appearance
+Clothing
+Hair
+Hands
+Holographic materials
+Conversation interface
+Workspace integration
+Animation quality
+Transformation quality
+Light and dark environments
+Physical device performance
+Document exact dependency if a suitable character asset is unavailable
+Use polished abstract energy temporarily while awaiting a suitable asset
+Do not introduce another low-quality humanoid replacement
+V06|Visual execution|H26 A22 A23|VerificationLedger FridayDisplay|ReleaseRecovery|Add each item without losing previous scope. Continue independent work beyond asset replacement.
+Continue all previously approved development alongside the correction
+Complete rendering
+Complete animation
+Complete interaction
+Complete intelligence
+Complete integration
+Complete verification before declaring completion

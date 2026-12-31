@@ -1,5 +1,4 @@
 import SwiftUI
-import Metal
 
 extension FridayEnergy {
     func color(_ value:Int) -> Color {
@@ -16,6 +15,7 @@ struct FridayPortrait:View {
     let stage:Bool
     var pointing:CGPoint? = nil
     var yaw:Double = 0
+    var transport:Double = 0
     @AppStorage("cinema.profile") private var performance = FrameProfile.automatic.rawValue
     @AppStorage("cinema.rate") private var rate = 60
     @AppStorage("cinema.accent") private var secondary = 0x183446
@@ -25,7 +25,6 @@ struct FridayPortrait:View {
     @AppStorage("cinema.face") private var face = 0.5
     @AppStorage("cinema.motion") private var pace = 1.0
     @State private var visible = false
-    private static let metal = MTLCreateSystemDefaultDevice() != nil
     var accentOverride:Int? = nil
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduce
@@ -45,10 +44,11 @@ struct FridayPortrait:View {
     @AppStorage("gravity.disk") private var brightness = 0.82
     @AppStorage("gravity.density") private var density = 0.7
     @State private var pressure = false
+    @State private var critical = ProcessInfo.processInfo.thermalState == .critical
     @State private var constrained = FridayLivingLayer.conserve
     @AppStorage("compass.motion") private var motion = true
 
-    private var stillImage:Bool { !moving || !motion || reduce || reader || still || phase != .active || state == .sleeping }
+    private var stillImage:Bool { critical || !moving || !motion || reduce || reader || still || phase != .active || state == .sleeping }
     private var conserve:Bool { lowPower || pressure || constrained || quality == 0 }
     private var speed:Double { min(1,hypot(velocity.x,velocity.y)/95) }
     private var form:FridayForm {
@@ -65,17 +65,13 @@ struct FridayPortrait:View {
         let energy = FridayEnergy.forMood(state)
         let frequency = profile.rate(maximum:UIScreen.main.maximumFramesPerSecond,low:quiet,custom:rate)
         ZStack(alignment:.bottomTrailing) {
-            if appearance == .minimal || !Self.metal {
-                FridayCore(rgb:accentOverride ?? energy.rgb,pulse:audio.pulse,animate:active && !quiet)
-            } else {
-                TintedRig(energy:energy,override:accentOverride,input:PresenceInput(
-                    direction:pointing,yaw:yaw,detailed:stage && !quiet && detail>0,mood:state,form:appearance,signal:audio,active:active,quiet:quiet,dissolving:dispersing && active,
+            TintedRig(energy:energy,override:accentOverride,input:PresenceInput(
+                    direction:pointing,yaw:yaw,transport:stillImage ? 0 : transport,detailed:stage && !quiet && detail>0,mood:state,form:appearance,signal:audio,active:active,quiet:quiet,dissolving:dispersing && active,
                     travel:active ? speed : 0,turn:active ? velocity.x/100 : 0,expression:expression,gestures:gesture,
                     brightness:brightness,density:density,point:point,swirl:turbulence,ambient:ambient && !quiet ? light : 0,
                     speed:pace,color:energy.rgb,accent:secondary,material:surface,detail:quiet ? min(detail,1) : detail,
                     rate:frequency,eyes:eyes,hair:hair,face:face))
                     .opacity(min(1,max(0.4,opacity)))
-            }
             if state != .idle {
                 Image(systemName:state.presenceSymbol).font(.system(size:min(18,diameter*0.22),weight:.semibold))
                     .padding(3).background(.regularMaterial,in:Circle())
@@ -85,13 +81,18 @@ struct FridayPortrait:View {
         .frame(width:diameter,height:diameter)
         .onReceive(NotificationCenter.default.publisher(for:ProcessInfo.thermalStateDidChangeNotification)) { _ in
             constrained = FridayLivingLayer.conserve
+            critical = ProcessInfo.processInfo.thermalState == .critical
         }
         .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange)) { _ in
             constrained = FridayLivingLayer.conserve
         }
         .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in pressure = true }
         .onDisappear { visible = false }
-        .onAppear { visible = true }
+        .onAppear {
+            critical = ProcessInfo.processInfo.thermalState == .critical
+            constrained = FridayLivingLayer.conserve
+            visible = true
+        }
         .allowsHitTesting(false)
     }
 }

@@ -14,7 +14,7 @@ class GateTests(unittest.TestCase):
         current=Path(__file__).resolve().parent
         self.root=Path(scratch.name)/'development'
         self.root.mkdir()
-        for name in ['tracker.py','apple72.json','projection69.json','extensions.txt','apple67.json','apple68.json','apple66.json','baseline57.json','progress.json','evidence.json','requirements.txt','agent-acceptance.json']:
+        for name in ['tracker.py','completion73.py','evidence73.json','directives73.txt','apple72.json','projection69.json','extensions.txt','apple67.json','apple68.json','apple66.json','baseline57.json','progress.json','evidence.json','requirements.txt','agent-acceptance.json']:
             shutil.copy(current/name,self.root/name)
         (self.root.parent/'ios-rebuild').symlink_to(current.parent/'ios-rebuild',target_is_directory=True)
         self.progress=self.root/'progress.json'
@@ -35,6 +35,36 @@ class GateTests(unittest.TestCase):
         self.assertTrue(all(x["physical"]=="Physical verification required" for x in report["extensions"]))
         for p in report['phases'][:18]:
             self.assertIn('C'+str(p['phase']),p['originalRequirements'])
+
+    def test_baseline_and_overlapping_scope(self):
+        report=self.generate()
+        counts=report['requirementCounts']
+        self.assertEqual(330,counts['original'])
+        self.assertEqual(counts['original'], counts['fullyVerified']+counts['remaining'])
+        sections=report['completionDirectives']
+        self.assertEqual([10,20,22,43,17,27,43,17,16,15,17,13,16,15,9,18,10,10,6,13,6,9,7,6,15,8,11,7,9,10,15,7],
+                         [len(s['tasks']) for s in sections])
+        self.assertEqual({a['id'] for a in report['agents']},{t['agentID'] for t in sections[3]['tasks'] if 'agentID' in t})
+        self.assertTrue({'M01','V01'} <= {s['id'] for s in sections if s['verification']=='Failed'})
+        ids=set()
+        for phase in report['phases']+sections:
+            for task in phase['tasks']:
+                self.assertTrue({'phase','id','requirement','dependencies','files','coverage','verificationEvidence','remainingDefects','externalBlockers','lastUpdatedBuild'} <= task.keys())
+                self.assertIn(task['implementationStatus'],report['assessmentStatuses'])
+                self.assertNotIn(task['id'],ids)
+                ids.add(task['id'])
+
+    def test_reject_modified_acceptance(self):
+        path=self.root/'requirements.txt'
+        path.write_text(path.read_text().replace('Audit legacy renderer','Ignore legacy renderer'))
+        self.generate(False)
+
+    def test_reject_unsupported_verification(self):
+        path=self.root/'evidence73.json'
+        data=json.loads(path.read_text())
+        data[0]['implementationStatus']='Physically verified'
+        path.write_text(json.dumps(data))
+        self.generate(False)
 
     def test_no_inferred_completion(self):
         self.updates['1.1']=dict(status='Implementation complete',verification='Automated verification passed',automated='test fixture',evidence='fixture only')
