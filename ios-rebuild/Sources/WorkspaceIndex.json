@@ -1458,8 +1458,20 @@
    "Activity or task title"
   ]
  },
+ "FridayCore": {
+  "title": "Friday Core",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
  "PresenceScene": {
   "title": "Presence Scene",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "ProjectionSurface": {
+  "title": "Projection Surface",
   "route": null,
   "controls": [],
   "fields": []

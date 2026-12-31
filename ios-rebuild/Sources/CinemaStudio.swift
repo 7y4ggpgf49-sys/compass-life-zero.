@@ -17,14 +17,14 @@ struct CinemaLook:Codable,Identifiable {
         Self(name:"Pure Energy",material:2,density:1,form:FridayForm.ambient.rawValue,automatic:false),
         Self(name:"Quantum Hologram",hue:0x9ACFFF,secondary:0x6D57B5,material:2,pace:1.2,dialogue:"Holographic"),
         Self(name:"Studio portrait",secondary:0x37303D,hair:0.4,density:0.05,dialogue:"Subtitles",form:FridayForm.portrait.rawValue,automatic:false),
-        Self(name:"Liquid Glass",hue:0xBDEDF7,secondary:0x48729A,material:1,dialogue:"Glass",opacity:0.5),
+        Self(name:"Liquid Glass",hue:0xBDEDF7,secondary:0x48729A,material:3,dialogue:"Glass",opacity:0.5),
         Self(name:"Celestial Intelligence",hue:0xD2ABFF,secondary:0x283D6C,material:2,hair:0.64,density:0.92),
         Self(name:"Midnight Gold",secondary:0x120E22,material:1,pace:0.84),
         Self(name:"Minimal Companion",density:0,form:FridayForm.minimal.rawValue,automatic:false)
     ]
     var valid:Bool {
         version == 1 && !name.isEmpty && name.count <= 60 && (0...0xFFFFFF).contains(hue) && (0...0xFFFFFF).contains(secondary) &&
-        (0...2).contains(material) && [eyes,hair,face,density,light,opacity].allSatisfy{(0...1).contains($0)} &&
+        (0...3).contains(material) && [eyes,hair,face,density,light,opacity].allSatisfy{(0...1).contains($0)} &&
         (0.5...1.5).contains(pace) && (0.85...1.4).contains(type) && Self.styles.contains(dialogue) && FridayForm(rawValue:form) != nil
     }
 }
@@ -42,7 +42,7 @@ struct CinemaStudio:View {
     @EnvironmentObject private var owner:LivingFriday
     @AppStorage("cinema.profile") private var profile = FrameProfile.automatic.rawValue
     @AppStorage("cinema.rate") private var hz = 60
-    @AppStorage("cinema.surface") private var material = 0
+    @AppStorage("cinema.surface") private var material = 2
     @AppStorage("cinema.accent") private var secondary = 0x183446
     @AppStorage("cinema.face") private var face = 0.5
     @AppStorage("cinema.eyes") private var eyes = 0.5
@@ -131,7 +131,7 @@ struct CinemaStudio:View {
             library
             Section("Figure") {
                 Picker("Surface",selection:$material) {
-                    Text("Studio").tag(0);Text("Synthetic").tag(1);Text("Hologram").tag(2)
+                    Text("Studio").tag(0);Text("Synthetic").tag(1);Text("Hologram").tag(2);Text("Liquid Glass").tag(3)
                 }
                 palette("Signature", $hue);palette("Clothing",$secondary)
                 adjust("Face width",$face);adjust("Eye aperture",$eyes);adjust("Hair highlights",$hair)

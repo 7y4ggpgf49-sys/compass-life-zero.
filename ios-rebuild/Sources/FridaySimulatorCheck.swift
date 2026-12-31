@@ -286,16 +286,32 @@ struct FridaySimulatorCheck:View {
     }
 }
 
-/// A static grid of live SwiftUI paths isolates sampling from particle motion.
+/// No production records, microphone, model requests or private text in this view.
 struct PresenceCalibration:View {
     @State private var speaking = false
+    @State private var ready = false
+    @StateObject private var probe = FrameProbe()
+    private let film = ProcessInfo.processInfo.arguments.contains("-ProjectionFilm")
     var body:some View {
         VStack {
-            FridayPortrait(diameter:240,state:speaking ? .speaking : .idle,amplitude:speaking ? 0.9 : 0,
-                           frequency:0.3,moving:false,lowPower:false,dispersing:false,velocity:.zero,stage:true)
+            FridayPortrait(diameter:film ? 380 : 240,state:speaking ? .speaking : .idle,amplitude:speaking ? 0.9 : 0,
+                           frequency:0.3,moving:film,lowPower:false,dispersing:false,velocity:.zero,stage:true)
                 .accessibilityElement(children:.ignore).accessibilityLabel("Presence")
-                .accessibilityIdentifier("presence.preview")
-            Button(speaking ? "Reset" : "Change activity") { speaking.toggle() }
+                 .accessibilityIdentifier(ready ? "presence.preview" : "presence.loading")
+            if !film { Button(speaking ? "Reset" : "Change activity") { speaking.toggle() } }
+        }
+        .frame(maxWidth:.infinity,maxHeight:.infinity)
+        .background(Color.black.ignoresSafeArea())
+        .onReceive(NotificationCenter.default.publisher(for:Notification.Name("ProjectionFirstFrame"))) { _ in ready = true }
+        .task(id:ready) {
+            guard ready,film else { return }
+            let path = URL.documentsDirectory.appendingPathComponent("ProjectionProbe.txt")
+            probe.begin()
+            do {
+                try await Task.sleep(for:.seconds(8))
+                let report = probe.end()
+                try report.write(to:path,atomically:true,encoding:.utf8)
+            } catch { _ = probe.end() }
         }
     }
 }

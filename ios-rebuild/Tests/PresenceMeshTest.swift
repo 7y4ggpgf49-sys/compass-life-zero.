@@ -1,14 +1,25 @@
 import Foundation
 @main enum PresenceMeshTest {
-    static func main() {
-        let face = PresenceMesh.face
-        for mesh in [face,PresenceMesh.smile,PresenceMesh.suit] {
-            precondition(mesh.vertices.count == mesh.normals.count)
-            precondition(mesh.indices.allSatisfy{$0 >= 0 && Int($0) < mesh.vertices.count})
-            precondition(mesh.indices.count % 3 == 0)
-            for n in mesh.normals { precondition(abs(n.x*n.x+n.y*n.y+n.z*n.z-1)<0.001) }
+    static func main() throws {
+        var identity = [String]()
+        for level in ["Mobile","Studio"] {
+            let path = "Sources/Friday"+level+".bin"
+            let bytes = try Data(contentsOf:URL(fileURLWithPath:path))
+            let pack = try ProjectionAsset.decode(bytes)
+            if identity.isEmpty { identity = pack.model.names }
+            precondition(pack.model.names == identity)
+            for part in pack.model.parts {
+                for target in part.targets { precondition(pack.data(target) != pack.data(part.positions)) }
+            }
+            var broken = bytes
+            broken[0] = 0
+            precondition((try? ProjectionAsset.decode(broken)) == nil)
+            let offset = bytes.count-pack.bytes.count+pack.model.parts[0].indices[0]
+            broken = bytes;broken[offset] = 255;broken[offset+1] = 255
+            precondition((try? ProjectionAsset.decode(broken)) == nil)
+            precondition((try? ProjectionAsset.decode(Data(bytes.prefix(bytes.count/2)))) == nil)
+            print(level,identity.count,"bones",pack.model.parts.map{$0.indices[1]/6}.reduce(0,+),"triangles")
         }
-        precondition(face.indices == PresenceMesh.smile.indices && face.vertices != PresenceMesh.smile.vertices)
         for p in FrameProfile.allCases {
             precondition(p.rate(maximum:120,low:true,custom:999)<=24)
             precondition(p.rate(maximum:60,low:false,custom:999)<=60)
@@ -18,6 +29,6 @@ import Foundation
         precondition(policy.reduced)
         for _ in 0..<250 { policy.sample(1/60,rate:60) }
         precondition(!policy.reduced)
-        print("PASS • original neutral and smile mesh topology, indices, normals, frame-rate bounds and load recovery")
+        print("PASS • skin weights, rig hierarchy, six facial targets, corruption fallback, frame-rate bounds and load recovery")
     }
 }

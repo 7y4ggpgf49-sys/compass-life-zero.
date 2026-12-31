@@ -2,7 +2,9 @@ import SwiftUI
 @preconcurrency import SceneKit
 import Metal
 
-struct PresenceInput {
+struct PresenceInput:Sendable {
+    let direction:CGPoint?
+    let detailed:Bool
     let mood:SingularityMood,form:FridayForm,signal:FridaySignal
     let active:Bool,quiet:Bool,dissolving:Bool
     var travel:Double,turn:Double,expression:Double,gestures:Double,brightness:Double
@@ -11,137 +13,121 @@ struct PresenceInput {
     let eyes:Double,hair:Double,face:Double
 }
 
-private extension PresenceMesh {
-    func geometry() -> SCNGeometry {
-        let v = vertices.map{SCNVector3($0.x,$0.y,$0.z)}
-        let n = normals.map{SCNVector3($0.x,$0.y,$0.z)}
-        return SCNGeometry(sources:[SCNGeometrySource(vertices:v),SCNGeometrySource(normals:n)],
-                           elements:[SCNGeometryElement(indices:indices,primitiveType:.triangles)])
+/// Cached, read-only CPU buffers. Scene graph nodes and animation clocks are
+/// owned by the individual visible renderer, never shared between windows.
+private actor ProjectionLibrary {
+    static let shared = ProjectionLibrary()
+    private var packages = [String:ProjectionAsset.Package]()
+    func package(detailed:Bool) throws -> ProjectionAsset.Package {
+        let key = detailed ? "FridayStudio" : "FridayMobile"
+        if let loaded = packages[key] { return loaded }
+        guard let file = Bundle.main.url(forResource:key,withExtension:"bin") else {
+            throw ProjectionAsset.Failure.damaged
+        }
+        let loaded = try ProjectionAsset.decode(Data(contentsOf:file,options:.mappedIfSafe))
+        packages[key] = loaded
+        return loaded
     }
+    func purge() { packages.removeAll() }
 }
 
-/// Nodes belong to a single scene. The render delegate receives only scalar
-/// inputs. It never reads the SwiftUI environment or any model context.
 final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
-    let scene = SCNScene()
-    let camera = SCNNode()
-    private let body = SCNNode(),head = SCNNode(),jaw = SCNNode(),locks = SCNNode()
-    private let skin = SCNMaterial(),cloth = SCNMaterial(),trim = SCNMaterial(),hair = SCNMaterial(),lips = SCNMaterial()
-    private let dark = SCNMaterial(),glint = SCNMaterial(),white = SCNMaterial()
-    private let key = SCNLight(),rim = SCNLight(),fill = SCNLight()
+    let scene = SCNScene(), camera = SCNNode()
+    private let root = SCNNode(),projection = SCNNode()
+    private let key = SCNLight(),rim = SCNLight()
     private let morph = SCNMorpher(),spray = SCNParticleSystem()
-    private var eyes = [SCNNode](),pupils = [SCNNode](),brows = [SCNNode]()
-    private var arms = [SCNNode](),forearms = [SCNNode](),legs = [SCNNode](),knees = [SCNNode]()
+    private var bones = [String:SCNNode](),surfaces = [String:SCNNode]()
     private var prior = 0.0,time = 0.0,blend = 0.0,crop = 0.0,focus = 0.0,wave = 0.0,look = 0.0
     private var expression = FridayExpression()
-    private var lastAlpha = -1.0
+    private var aimX = 0.0,aimY = 0.0
     private var smile = 0.0,walk = 0.0,color = SIMD3<Double>.zero
-    private var counter = 0, budget = MotionBudget(),previousMaterial = -1
+    private var counter = 0,budget = MotionBudget(),glass = 0.0,synthetic = 0.0,hologram = 0.0
     private let lock = NSLock()
     private var value:PresenceInput?
     func submit(_ input:PresenceInput) { lock.withLock { value = input } }
-    private func attach(_ parent:SCNNode,_ pos:SCNVector3) -> SCNNode {
-        let node = SCNNode();node.position = pos;parent.addChildNode(node);return node
-    }
-    @discardableResult private func volume(_ parent:SCNNode,_ pos:SCNVector3,_ radii:SCNVector3,_ finish:SCNMaterial) -> SCNNode {
-        let node = attach(parent,pos)
-        let sphere = SCNSphere(radius:1)
-        sphere.segmentCount = 16;sphere.materials = [finish]
-        node.geometry = sphere;node.scale = radii
-        return node
-    }
-    private func light(_ lamp:SCNLight,_ pos:SCNVector3,_ power:CGFloat) {
-        let node = attach(scene.rootNode,pos)
-        node.light = lamp;lamp.type = .omni;lamp.intensity = power
-    }
-    override init() {
+
+    init(_ package:ProjectionAsset.Package) throws {
         super.init()
+        scene.rootNode.addChildNode(root)
+        root.addChildNode(projection)
+        let model = package.model
+        var joints = [SCNNode](),inverses = [NSValue]()
+        for i in model.names.indices {
+            let joint = SCNNode()
+            let parent = model.parents[i]
+            let point = model.pivots[i]
+            let base:[Float] = parent<0 ? [0,0,0] : model.pivots[parent]
+            joint.name = model.names[i]
+            joint.position = SCNVector3(point[0]-base[0],point[1]-base[1],point[2]-base[2])
+            (parent<0 ? projection : joints[parent]).addChildNode(joint)
+            joints.append(joint)
+            inverses.append(NSValue(scnMatrix4:SCNMatrix4MakeTranslation(-point[0],-point[1],-point[2])))
+            bones[model.names[i]] = joint
+        }
+        for part in model.parts {
+            func source(_ range:[Int],_ semantic:SCNGeometrySource.Semantic,_ components:Int = 3,_ floating:Bool = true) -> SCNGeometrySource {
+                let width = floating ? 4 : 2
+                return SCNGeometrySource(data:package.data(range),semantic:semantic,vectorCount:part.count,
+                    usesFloatComponents:floating,componentsPerVector:components,bytesPerComponent:width,dataOffset:0,dataStride:width*components)
+            }
+            let element = SCNGeometryElement(data:package.data(part.indices),primitiveType:.triangles,
+                primitiveCount:part.indices[1]/6,bytesPerIndex:2)
+            let normal = source(part.normals,.normal)
+            let uv = source(part.uv,.texcoord,2)
+            let geometry = SCNGeometry(sources:[source(part.positions,.vertex),normal,uv],elements:[element])
+            let material = SCNMaterial()
+            material.lightingModel = .physicallyBased
+            material.isDoubleSided = part.name == "hair" || part.name == "filaments"
+            material.roughness.contents = part.name == "eyes" ? 0.22 : (part.name == "suit" ? 0.66 : 0.48)
+            if part.texture[1]>0 {
+                guard let image = UIImage(data:package.data(part.texture)) else { throw ProjectionAsset.Failure.damaged }
+                material.diffuse.contents = image
+                if part.name == "suit" { material.diffuse.wrapS = .repeat;material.diffuse.wrapT = .repeat }
+            }
+            geometry.materials = [material]
+            let node = SCNNode(geometry:geometry)
+            node.name = part.name
+            if !part.targets.isEmpty {
+                morph.calculationMode = .additive
+                morph.targets = part.targets.map {
+                    SCNGeometry(sources:[source($0,.vertex),normal,uv],elements:[element])
+                }
+                node.morpher = morph
+            }
+            let skin = SCNSkinner(baseGeometry:geometry,bones:joints,boneInverseBindTransforms:inverses,
+                boneWeights:source(part.weights,.boneWeights,4),boneIndices:source(part.bones,.boneIndices,4,false))
+            skin.skeleton = joints.first
+            node.skinner = skin
+            surfaces[part.name] = node
+            projection.addChildNode(node)
+        }
         camera.camera = SCNCamera()
         camera.camera?.usesOrthographicProjection = true
-        camera.camera?.zNear = 0.01;camera.camera?.zFar = 12
-        camera.position = SCNVector3(0,0,4)
-        scene.rootNode.addChildNode(camera);scene.rootNode.addChildNode(body)
-        light(key,SCNVector3(-1.3,2.3,2.1),900)
-        light(rim,SCNVector3(1.1,1.4,-1.2),1450)
-        light(fill,SCNVector3(1,-0.2,2.5),380)
-        scene.lightingEnvironment.contents = UIColor(white:0.55,alpha:1)
-        scene.lightingEnvironment.intensity = 0.42
-        for m in [skin,cloth,trim,hair,lips,dark,glint,white] {
-            m.lightingModel = .physicallyBased
-            m.roughness.contents = 0.45
+        camera.camera?.zNear = 1;camera.camera?.zFar = 80
+        camera.position = SCNVector3(0,0,30)
+        scene.rootNode.addChildNode(camera)
+        for (light,point,power) in [(key,SCNVector3(-6,8,9),890),(rim,SCNVector3(4,5,-7),680)] {
+            light.type = .directional;light.intensity = CGFloat(power)
+            let lamp = SCNNode();lamp.light = light;lamp.position = point
+            scene.rootNode.addChildNode(lamp);lamp.look(at:SCNVector3Zero)
         }
-        cloth.metalness.contents = 0.54;trim.metalness.contents = 0.68
-        hair.roughness.contents = 0.27
-        dark.diffuse.contents = UIColor(white:0.028,alpha:1)
-        white.diffuse.contents = UIColor(white:0.89,alpha:1)
-        glint.emission.contents = UIColor.white
-        lips.diffuse.contents = UIColor(red:0.53,green:0.19,blue:0.2,alpha:1)
-        let suit = SCNNode(geometry:PresenceMesh.suit.geometry())
-        suit.geometry?.materials = [cloth];body.addChildNode(suit)
-        volume(body,.init(0,0.59,0),.init(0.057,0.122,0.052),skin)
-        volume(body,.init(0,0.574,0),.init(0.071,0.019,0.066),trim)
-        volume(body,.init(0,0.19,0),.init(0.11,0.018,0.09),trim)
-        volume(body,.init(0,0.485,0.097),.init(0.018,0.034,0.014),trim)
-        head.position = .init(0,0.765,0.007);body.addChildNode(head)
-        let mask = SCNNode(geometry:PresenceMesh.face.geometry())
-        mask.geometry?.materials = [skin];head.addChildNode(mask)
-        morph.targets = [PresenceMesh.smile.geometry()];morph.calculationMode = .normalized;mask.morpher = morph
-        head.addChildNode(locks)
-        volume(locks,.init(0,0.037,-0.055),.init(0.113,0.125,0.113),hair)
-        volume(locks,.init(-0.026,0.107,0.013),.init(0.092,0.051,0.073),hair).eulerAngles.z = 0.32
-        for sign:Float in [-1,1] {
-            let eye = attach(head,.init(sign*0.037,0.001,0.08));eyes.append(eye)
-            volume(eye,.init(0,0,0),.init(0.023,0.008,0.007),white)
-            eye.eulerAngles.y = sign*0.35;eye.eulerAngles.z = sign*0.095
-            let pupil = attach(eye,.init(0,0,0.006));pupils.append(pupil)
-            volume(pupil,.init(0,0,0),.init(0.0078,0.0078,0.002),trim)
-            volume(pupil,.init(0,0,0.0018),.init(0.004,0.004,0.001),dark)
-            volume(pupil,.init(-0.002,0.003,0.003),.init(0.0015,0.0015,0.001),glint)
-            volume(eye,.init(0,0.007,0.004),.init(0.024,0.0018,0.002),dark)
-            let brow = volume(head,.init(sign*0.04,0.028,0.094),.init(0.026,0.0037,0.003),hair)
-            brow.eulerAngles.y = sign*0.44;brows.append(brow)
-            volume(head,.init(sign*0.097,-0.016,0),.init(0.012,0.028,0.012),skin)
-            volume(head,.init(sign*0.098,-0.053,0.008),.init(0.007,0.019,0.007),trim)
-            volume(head,.init(sign*0.012,-0.074,0.105),.init(0.018,0.0044,0.004),lips).eulerAngles.z = -sign*0.12
-            for n in 0..<7 {
-                let strand = Float(n)
-                let x = sign*(0.09+strand*0.007)
-                let ribbon = volume(locks,.init(x,-0.079-strand*0.008,0.035-strand*0.021),.init(0.017,0.177+strand*0.014,0.021),n == 4 ? trim : hair)
-                ribbon.eulerAngles.z = sign*(0.055+strand*0.032)
-                ribbon.eulerAngles.x = 0.16
-            }
-            let shoulder = attach(body,.init(sign*0.185,0.502,0));arms.append(shoulder)
-            volume(shoulder,.init(0,-0.115,0),.init(0.054,0.169,0.055),cloth)
-            let elbow = attach(shoulder,.init(0,-0.26,0));forearms.append(elbow)
-            volume(elbow,.init(0,-0.111,0),.init(0.04,0.15,0.042),cloth)
-            volume(elbow,.init(0,-0.217,0),.init(0.032,0.019,0.035),trim)
-            volume(elbow,.init(0,-0.269,0),.init(0.033,0.056,0.019),skin)
-            for finger in 0..<5 {
-                let x = Float(finger-2)
-                volume(elbow,.init(x*0.012,-0.329+abs(x)*0.009,0),.init(0.0058,0.045-abs(x)*0.006,0.007),skin)
-            }
-            let hip = attach(body,.init(sign*0.08,-0.068,0));legs.append(hip)
-            volume(hip,.init(0,-0.155,0),.init(0.078,0.247,0.085),cloth)
-            let knee = attach(hip,.init(0,-0.367,0));knees.append(knee)
-            volume(knee,.init(0,-0.19,0),.init(0.052,0.218,0.057),cloth)
-            volume(knee,.init(0,-0.39,0.044),.init(0.043,0.044,0.1),trim)
-        }
-        jaw.position = .init(0,-0.083,0.105);head.addChildNode(jaw)
-        volume(jaw,.init(0,0,0),.init(0.026,0.005,0.004),lips)
-        let mouth = volume(head,.init(0,-0.078,0.103),.init(0.024,0.003,0.003),dark)
-        mouth.name = "mouth"
-        spray.emitterShape = PresenceMesh.suit.geometry()
-        spray.birthLocation = .surface;spray.particleLifeSpan = 1.55;spray.particleLifeSpanVariation = 0.3
-        spray.emittingDirection = .init(0,1,0);spray.birthDirection = .constant
-        spray.spreadingAngle = 21;spray.particleVelocity = 0.39;spray.particleVelocityVariation = 0.2
-        spray.blendMode = .additive;spray.particleSize = 0.008;spray.birthRate = 0
-        spray.isLocal = true;body.addParticleSystem(spray)
+        let fill = SCNLight();fill.type = .ambient;fill.intensity = 360
+        let bounce = SCNNode();bounce.light = fill;scene.rootNode.addChildNode(bounce)
+        spray.birthLocation = .surface
+        spray.emitterShape = surfaces["skin"]?.geometry
+        spray.particleLifeSpan = 0.48;spray.particleVelocity = 0.58;spray.spreadingAngle = 75
+        spray.blendMode = .additive;spray.particleColorVariation = SCNVector4(0,0,0.12,0.34)
+        spray.birthRate = 0
+        root.addParticleSystem(spray)
     }
     private func rgb(_ code:Int) -> SIMD3<Double> {
-        SIMD3(Double((code>>16)&255),Double((code>>8)&255),Double(code&255))/255
+        SIMD3(Double(code>>16 & 255),Double(code>>8 & 255),Double(code & 255))/255
     }
     private func tint(_ v:SIMD3<Double>,_ scale:Double = 1) -> UIColor {
-        UIColor(red:min(1,max(0,v.x*scale)),green:min(1,max(0,v.y*scale)),blue:min(1,max(0,v.z*scale)),alpha:1)
+        UIColor(red:CGFloat(min(1,v.x*scale)),green:CGFloat(min(1,v.y*scale)),blue:CGFloat(min(1,v.z*scale)),alpha:1)
+    }
+    private func angle(_ name:String,_ x:Double = 0,_ y:Double = 0,_ z:Double = 0) {
+        bones[name]?.eulerAngles = SCNVector3(Float(x),Float(y),Float(z))
     }
     func renderer(_ renderer:SCNSceneRenderer,updateAtTime now:TimeInterval) {
         guard let p = lock.withLock({value}) else { return }
@@ -149,105 +135,198 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
         let instant = prior == 0 || !p.active
         if !instant { budget.sample(dt,rate:p.rate) }
         prior = now
-        let delta = min(0.05,max(0,dt))
+        let delta = min(0.08,max(0,dt))
         if p.active { time += delta*p.speed }
         let t = p.active ? time : 0
-        let k = instant ? 1 : 1-exp(-delta*6.5)
-        let small = p.quiet || budget.reduced
+        let k = instant ? 1 : 1-exp(-delta*7)
+        let small = p.quiet || budget.reduced || p.detail==0
         let full = p.form == .body || p.form == .immersive
         let free = p.form == .ambient || p.form == .environment || p.dissolving
         let wide = full || free
         let portrait = p.form == .portrait
-        let scale = wide ? 2.04 : p.form == .floating ? 1.17 : portrait ? 0.45 : 0.65
-        let target = wide ? 0.0 : p.form == .floating ? 0.404 : portrait ? 0.73 : 0.645
+        let scale = wide ? 17.6 : p.form == .floating ? 9.7 : portrait ? 3.26 : 4.68
+        let target = wide ? -0.14 : p.form == .floating ? 3.61 : portrait ? 6.54 : 5.99
         crop += (scale-crop)*k;focus += (target-focus)*k
         camera.camera?.orthographicScale = crop;camera.position.y = Float(focus)
         let pose = FridayPose(time:t,travel:p.travel,turn:p.turn,expression:p.expression,gesture:p.gestures,mood:p.mood)
         expression.update(pose:pose,signal:p.signal,elapsed:delta,snap:instant)
-        let desired = p.mood == .celebrating || p.mood == .greeting ? 0.9 : p.mood == .speaking ? 0.32 : 0.05
+        let desired = p.mood == .celebrating || p.mood == .greeting ? 0.58 : p.mood == .speaking ? 0.19 : 0.12
         smile += (desired*p.expression-smile)*k
-        let attentive = p.mood == .listening || p.mood == .approval
-        wave += ((pose.lift+(attentive ? 0.24 : 0))*p.gestures-wave)*k
+        wave += ((pose.lift+p.signal.pulse*0.18)*p.gestures-wave)*k
         walk += (p.travel-walk)*k;look += (pose.gaze-look)*k
         blend += ((free ? 1 : 0)-blend)*k
         color += (rgb(p.color)-color)*k
+        let vector = p.direction ?? .zero
+        let reach = max(1,hypot(Double(vector.x),Double(vector.y)))
+        aimX += ((p.active ? Double(vector.x)/reach : 0)-aimX)*k
+        aimY += ((p.active ? Double(vector.y)/reach : 0)-aimY)*k
         let level = p.signal.pulse
         let breath = sin(t*1.61+0.2*sin(t*0.53))
-        body.position.y = Float(0.012*breath)
-        body.eulerAngles.y = Float(look*0.19+0.085*sin(t*0.75))
-        head.eulerAngles = .init(Float(expression.nod+sin(t*1.33)*0.028),Float(look*0.29+sin(t*0.81)*0.08),Float(0.055*sin(t*0.68)))
-        locks.eulerAngles.z = Float(0.028*sin(t*1.76)*p.swirl)
-        head.scale.x = Float(0.93+0.14*p.face)
-        morph.setWeight(CGFloat(smile),forTargetAt:0)
-        let mouth = expression.jaw
-        jaw.position.y = Float(-0.083-0.016*mouth)
-        jaw.scale.x = Float(1+smile*0.14)
-        if let gap = head.childNode(withName:"mouth",recursively:false) {
-            gap.position.y = Float(-0.078-0.007*mouth);gap.scale.y = Float(0.003+0.008*mouth)
+        root.position.y = Float(0.035*breath)
+        root.eulerAngles.y = Float(look*0.24+0.068*sin(t*0.75))
+        angle("spine01",0.009*breath,0.041*sin(t*0.67),0.017*sin(t*0.58))
+        angle("head",aimY*0.16+expression.nod+sin(t*1.33)*0.022+level*0.026,aimX*0.31+look*0.22+sin(t*0.81)*0.055,-0.027+0.033*sin(t*0.68))
+        bones["head"]?.scale.x = Float(0.965+0.07*p.face)
+        let closure = min(1,max(0,1-pose.blink+0.12*(0.5-p.eyes)))
+        let face = [closure,expression.jaw*0.56,smile,max(0,expression.brow),max(0,-expression.brow),p.signal.shimmer*0.24]
+        for i in face.indices { morph.setWeight(CGFloat(face[i]),forTargetAt:i) }
+        for (suffix,s) in [(".L",1.0),(".R",-1.0)] {
+            let stride = pose.stride*s
+            let aim = max(0,s*aimX)
+            let lift = min(1,(s>0 ? wave : wave*0.16)+aim)
+            angle("eye"+suffix,-expression.gaze.y*0.13,expression.gaze.x*0.19-s*0.008)
+            angle("upperarm01"+suffix,0.12*stride,0,s*(-0.60+lift*0.51+aim*(0.88-aimY*0.74)))
+            angle("lowerarm01"+suffix,-0.53*lift,0.03*stride,s*lift*0.21)
+            angle("wrist"+suffix,0.12*lift,s*0.22*lift,0.11*lift*sin(5*t))
+            angle("upperleg01"+suffix,-0.19*stride,0,-s*0.055)
+            angle("lowerleg01"+suffix,0.19*max(0,-stride))
+            for i in 2...5 {
+                angle("finger"+String(i)+"-1"+suffix,-0.125+0.074*lift,0,s*Double(i-3)*0.016*lift)
+            }
         }
-        for i in 0..<2 {
-            let s:Double = i == 0 ? -1 : 1
-            eyes[i].scale.y = Float(max(0.055,pose.blink)*(0.88+0.24*p.eyes))
-            pupils[i].position.x = Float(expression.gaze.x*0.006-s*0.001)
-            pupils[i].position.y = Float(expression.gaze.y*0.004)
-            pupils[i].position.z = Float(0.006-0.001*abs(expression.gaze.x))
-            brows[i].position.y = Float(0.028+0.003*wave+0.002*smile+0.005*expression.brow)
-            brows[i].eulerAngles.z = Float(-s*(0.12-smile*0.11+expression.brow*0.13))
-            let gait = sin(t*5)*s*walk
-            arms[i].eulerAngles.z = Float(s*(0.12+0.034*breath+(i == 1 ? wave*0.67 : 0)))
-            arms[i].eulerAngles.x = Float(gait*0.23)
-            forearms[i].eulerAngles.x = Float(-0.17-(i == 1 ? wave*1.58 : 0))
-            forearms[i].eulerAngles.z = Float(i == 1 ? wave*(0.65+0.12*sin(t*4)) : 0)
-            legs[i].eulerAngles.x = Float(-gait*0.35)
-            knees[i].eulerAngles.x = Float(max(0,gait)*0.55)
+        for i in 0..<6 {
+            let phase = t*(1.25+0.09*Double(i))+Double(i)
+            let drift = sin(phase)*0.033*p.swirl+0.048*look
+            angle("stream"+String(i),0.03*sin(phase*0.7),drift*0.45,drift)
         }
-        let density = min(1,max(0,p.density))
-        spray.birthRate = p.active ? CGFloat((small ? 22.0 : 146.0)*density*(1+blend*2+level)) : 0
-        spray.particleSize = CGFloat(0.004+0.009*p.point)
-        spray.particleVelocity = CGFloat(0.25+p.swirl*0.23+p.signal.shimmer*0.3)
-        let alpha = (p.material == 2 ? 0.48 : 1.0)*(1-blend*0.91)
-        if abs(alpha-lastAlpha) > 0.001 {
-            for node in body.childNodes { node.opacity = CGFloat(alpha) }
-            lastAlpha = alpha
-        }
+        let size = Float(1-blend*0.84)
+        projection.scale = SCNVector3(size,size,size)
+        projection.opacity = CGFloat(1-blend)
+        synthetic += ((p.material==1 ? 1.0 : 0)-synthetic)*k
+        glass += ((p.material==3 ? 1.0 : 0)-glass)*k
+        hologram += ((p.material==2 ? 1.0 : 0)-hologram)*k
         counter += 1
-        if instant || previousMaterial != p.material || counter % (small ? 6 : 3) == 0 {
-            previousMaterial = p.material
-            let secondary = rgb(p.accent)
-            let synthetic = p.material == 1
-            let base = SIMD3<Double>(0.78,0.504,0.39)
-            skin.diffuse.contents = tint(synthetic ? secondary*0.55 : base*0.68+color*0.32)
-            skin.metalness.contents = synthetic ? 0.68 : 0.08
-            skin.emission.contents = tint(color,p.detail == 0 ? 0.34 : 0.075)
-            cloth.diffuse.contents = tint(secondary,0.48)
-            hair.diffuse.contents = tint(color,0.06+p.hair*0.42)
-            trim.diffuse.contents = tint(color);trim.emission.contents = tint(color,0.32+0.55*level)
-            rim.color = tint(color);spray.particleColor = tint(color)
-            key.intensity = CGFloat(410+670*p.brightness+level*180)
-            rim.intensity = CGFloat(560+980*p.ambient+level*530)
+        if instant || counter % (small ? 6 : 2) == 1 {
+            lighting(p,small:small)
+        }
+    }
+    #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
+    private var captured = false
+    func renderer(_ renderer:SCNSceneRenderer,didRenderScene scene:SCNScene,atTime time:TimeInterval) {
+        guard !captured,ProcessInfo.processInfo.arguments.contains("-PresenceCalibration") else { return }
+        captured = true
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name:Notification.Name("ProjectionFirstFrame"),object:nil)
+        }
+    }
+    #endif
+    private func lighting(_ p:PresenceInput,small:Bool) {
+        let level = p.signal.pulse
+        key.intensity = CGFloat(490+455*p.brightness+level*68)
+        rim.intensity = CGFloat(410+470*p.ambient+level*110)
+        rim.color = tint(color)
+        let metal = 0.055+synthetic*0.43+glass*0.22
+        for (id,node) in surfaces {
+            guard let mat = node.geometry?.firstMaterial else { continue }
+            let fine = id == "filaments"
+            if fine { node.isHidden = small }
+            mat.metalness.contents = metal
+            if id=="hair" || fine {
+                mat.diffuse.contents = tint(color,0.12+p.hair*0.12)
+                mat.emission.contents = tint(color,(fine ? 0.48 : 0.052)*(0.55+p.hair+level*0.25))
+            } else if id=="suit" {
+                mat.multiply.contents = tint(rgb(p.accent)*0.43+SIMD3(repeating:0.65))
+                mat.emission.contents = tint(color,0.025+0.055*hologram)
+            } else {
+                mat.emission.contents = tint(color,id=="eyes" ? 0.11 : 0.016+0.055*hologram)
+                mat.roughness.contents = id=="eyes" ? 0.2 : 0.49-glass*0.32
+            }
+            mat.transparency = CGFloat(1-(id=="skin" ? 0.075 : 0.21)*glass-0.045*hologram)
+        }
+        spray.particleColor = tint(color)
+        spray.particleSize = CGFloat(0.018*p.point)
+        spray.birthRate = p.active && !small ? CGFloat((14+76*level+240*blend)*p.density) : 0
+    }
+}
+
+/// Energy only, including the no-Metal and failed-resource path.
+struct FridayCore:View {
+    let rgb:Int
+    let pulse:Double
+    let animate:Bool
+    var body:some View {
+        TimelineView(.animation(minimumInterval:1.0/24,paused:!animate)) { clock in
+            Canvas { context,size in
+                let t = animate ? clock.date.timeIntervalSinceReferenceDate : 0
+                let hue = FridayEnergy.signature.color(rgb)
+                let d = min(size.width,size.height)
+                context.translateBy(x:size.width/2,y:size.height/2)
+                let r = d*0.46
+                context.fill(Path(ellipseIn:CGRect(x:-r,y:-r,width:r*2,height:r*2)),
+                    with:.radialGradient(Gradient(colors:[.white,hue,hue.opacity(0.12),.clear]),center:.zero,startRadius:0,endRadius:r))
+                for i in 0..<7 {
+                    var path = Path()
+                    for j in 0...72 {
+                        let angle = Double(j)*Double.pi/36
+                        let phase = Double(i)*0.86+t*0.8
+                        let amplitude = 0.27+0.08*sin(angle*3+phase)+0.052*pulse
+                        let point = CGPoint(x:d*amplitude*cos(angle),y:d*amplitude*sin(angle)*cos(phase))
+                        if j==0 { path.move(to:point) } else { path.addLine(to:point) }
+                    }
+                    context.stroke(path,with:.color(hue.opacity(0.84)),lineWidth:max(0.6,d*0.005))
+                }
+            }
+        }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+struct PresenceScene:View {
+    let input:PresenceInput
+    @State private var rig:PresenceRig?
+    @State private var compact = false
+    var body:some View {
+        ZStack {
+            if let rig { ProjectionSurface(rig:rig,input:input) }
+            if rig == nil || compact {
+                FridayCore(rgb:input.color,pulse:input.signal.pulse,animate:input.active && !input.quiet)
+                    .transition(.opacity.combined(with:.scale(scale:0.22)))
+            }
+        }
+        .onChange(of:input.dissolving || input.form == .ambient || input.form == .environment,initial:true) { _,value in
+            withAnimation(input.active ? .easeInOut(duration:0.38) : nil) { compact = value }
+        }
+        .task(id:input.detailed) {
+            let detail = input.detailed
+            let work = Task.detached(priority:.userInitiated) { () -> PresenceRig? in
+                for level in (detail ? [true,false] : [false]) {
+                    guard !Task.isCancelled else { return nil }
+                    do {
+                        let assets = try await ProjectionLibrary.shared.package(detailed:level)
+                        try Task.checkCancellation()
+                        return try PresenceRig(assets)
+                    } catch { continue }
+                }
+                return nil
+            }
+            let result = await withTaskCancellationHandler(operation:{ await work.value },onCancel:{work.cancel()})
+            if !Task.isCancelled { rig = result }
+        }
+        .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            Task { await ProjectionLibrary.shared.purge() }
         }
     }
 }
 
-struct PresenceScene:UIViewRepresentable {
+private struct ProjectionSurface:UIViewRepresentable {
+    let rig:PresenceRig
     let input:PresenceInput
-    func makeCoordinator() -> PresenceRig { PresenceRig() }
     func makeUIView(context:Context) -> SCNView {
         let view = SCNView(frame:.zero,options:nil)
         view.backgroundColor = .clear;view.isOpaque = false;view.isUserInteractionEnabled = false
         view.accessibilityElementsHidden = true;view.autoenablesDefaultLighting = false
-        let rig = context.coordinator
-        rig.submit(input);view.scene = rig.scene;view.pointOfView = rig.camera;view.delegate = rig
         return view
     }
     func updateUIView(_ view:SCNView,context:Context) {
-        context.coordinator.submit(input)
+        rig.submit(input)
+        if view.scene !== rig.scene {
+            view.delegate = nil;view.scene = rig.scene;view.pointOfView = rig.camera;view.delegate = rig
+        }
         view.preferredFramesPerSecond = input.rate
-        view.contentScaleFactor = input.quiet ? 1 : min(3,view.traitCollection.displayScale)
+        view.contentScaleFactor = input.quiet ? 1 : min(input.detailed ? 3 : 2,view.traitCollection.displayScale)
         view.isPlaying = input.active;view.rendersContinuously = input.active
         if !input.active { view.setNeedsDisplay() }
     }
-    static func dismantleUIView(_ view:SCNView,coordinator:PresenceRig) {
+    static func dismantleUIView(_ view:SCNView,coordinator:()) {
         view.isPlaying = false;view.rendersContinuously = false;view.delegate = nil;view.scene = nil
     }
 }

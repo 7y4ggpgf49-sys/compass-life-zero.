@@ -141,6 +141,12 @@ extension VerificationLedger {
 /// Human observations. Registration alone never records an outcome.
 enum GuidedChecks {
     static let rows:[(String,String,String,String,String)] = [
+        ("asset","Character load and energy recovery","FridayDisplay.PresenceRig","Open the full stage after a cold launch. Hide and restore Friday, then try the minimal mode.","A clothed continuous figure loads without blocking navigation. Minimal mode keeps Reply accessible."),
+        ("hair","Hair and fitted clothing","FridayDisplay.PresenceRig","Inspect the hairline and cuffs in portrait and body views. Turn and reposition Friday.","Hair follows the head, hands stay attached, and clothing does not intersect skin."),
+        ("light","Light and shadow","CinemaStudio.CinemaStudio","Compare studio, synthetic, hologram and glass in both appearances.","Eyes and facial features remain readable with no flashing or overexposure."),
+        ("guide","Attention and keyboard","WorkspaceJourney.FieldPresence","Open a guided field. Scroll, edit, rotate and dismiss the keyboard.","The highlighted field remains interactive. Friday stays clear of the target."),
+        ("arrival","Arrival after interruption","FridayLivingLayer.FridayLivingLayer","Resume offline after switching away during a conversation. Check quiet hours.","History remains available locally and a repeated greeting does not interrupt typing."),
+        ("battery","Low Power and thermal adaptation","FridayDisplay.PresenceRig","Record charge and thermal state, activate Low Power Mode and repeat a normal foreground session.","Reduced effects retain voice and keyboard access. Stop at a thermal warning."),
         ("face","Eyes and expression","FridayDisplay.PresenceRig","Inspect the portrait at rest and while listening. Watch the eyes, brows, lids and breathing.","No clipping, oscillation or discontinuous changes in identity."),
         ("speech","Playback and interruption","FridayDisplay.PresenceRig","Read a harmless reply aloud, pause and interrupt it. Repeat with headphones.","Mouth movement follows audible output and stops on interruption. Record any delay."),
         ("body","Body and hand joints","FridayDisplay.PresenceRig","Switch to full body. Drag Friday across the screen and release.","Limbs remain attached and movement resumes without jumps."),

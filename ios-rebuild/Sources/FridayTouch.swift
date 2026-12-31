@@ -74,6 +74,7 @@ struct FridayTouch:UIViewRepresentable {
         }
         override func accessibilityActivate() -> Bool { tap(); return true }
         @objc private func tap() {
+            owner?.touchPulse = UUID()
             owner?.compose()
         }
         @objc private func doubleTap() { owner?.listen() }

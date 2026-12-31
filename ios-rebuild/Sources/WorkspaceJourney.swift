@@ -105,6 +105,10 @@ private struct FieldPresence:ViewModifier {
                         RoundedRectangle(cornerRadius:8).stroke(Color.accentColor,lineWidth:2)
                             .padding(-4).allowsHitTesting(false).accessibilityHidden(true)
                     }
+                    .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { rect in
+                        if !rect.isEmpty { owner?.attention = .init(id:id,frame:rect) }
+                    }
+                    .onDisappear { if owner?.attention?.id == id { owner?.attention = nil } }
                     .accessibilityHint("Current guided field")
                     .id("guide."+target.id)
                     .task { await Task.yield();if !Task.isCancelled { focused = true } }

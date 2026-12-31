@@ -63,7 +63,7 @@ struct FridayBubble:View {
     }
 
     private var dialogue: some View {
-        let style = appearance != "Automatic" ? appearance : owner.text.count > 140 || owner.inConversation ? "Subtitles" : size.width < 230 ? "Holographic" : "Glass"
+        let style = appearance != "Automatic" ? appearance : type.isAccessibilitySize ? "Subtitles" : owner.inConversation || owner.text.count < 90 ? "Glass" : "Holographic"
         let glass = style == "Glass"
         let high = opaque || contrast == .increased || style == "Subtitles"
         let line = Text(verbatim:message)
@@ -71,7 +71,7 @@ struct FridayBubble:View {
             Text(verbatim:passage.value).hidden().accessibilityHidden(true)
             line
         }
-        .multilineTextAlignment(.center).font(.system(size:fontSize*magnification,weight:.medium,design:.rounded))
+        .multilineTextAlignment(.leading).font(.system(size:fontSize*magnification,weight:.medium))
         .foregroundStyle(high ? Color.white : Color.primary)
         .padding(.vertical,5).padding(.horizontal,9)
         .background {
@@ -82,14 +82,14 @@ struct FridayBubble:View {
                 else { shape.fill(.thinMaterial).opacity(max(0.4,transparency)) }
             } else {
                 shape.fill(.ultraThinMaterial).opacity(panel ? 0.7 : 0.4)
-                shape.stroke(Color.cyan.opacity(0.6),lineWidth:0.8)
+                shape.stroke(LinearGradient(colors:[.white.opacity(0.55),Color.accentColor.opacity(0.38),.clear],startPoint:.topLeading,endPoint:.bottomTrailing),lineWidth:1)
             }
         }
         .opacity(animate ? 1-max(progress,sweep) : 1)
         .offset(y:animate ? -8*max(progress,sweep) : 0)
     }
     var body:some View {
-        VStack(spacing:0) {
+        VStack(alignment:offset.width > 0 ? .trailing : .leading,spacing:4) {
             Button { owner.open() } label: { dialogue.contentShape(Rectangle()) }
                 .buttonStyle(.plain).accessibilityLabel(Text(verbatim:owner.text))
                 .contextMenu {

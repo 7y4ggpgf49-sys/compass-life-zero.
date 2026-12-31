@@ -5,6 +5,9 @@ import UIKit
 @MainActor final class LivingFriday:ObservableObject {
     let gravity = FridayGravity()
     // Use actual SwiftUI layout, independent of any hidden UIKit marker.
+    struct Attention:Equatable { let id:UUID;let frame:CGRect }
+    @Published var attention:Attention?
+    @Published var touchPulse = UUID()
     var orbFrame = CGRect.zero
     var bubbleFrame = CGRect.zero
     var window:UIWindow? {

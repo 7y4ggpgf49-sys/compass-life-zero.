@@ -214,6 +214,7 @@ struct LivingOrb:View {
     let lowPower:Bool
     var velocity = CGPoint.zero
     var stage = false
+    var pointing:CGPoint? = nil
     @AppStorage("gravity.audio") private var audio = true
     @AppStorage("gravity.voiceGain") private var voiceGain = 1.0
     @EnvironmentObject private var voice:CompassVoice
@@ -223,7 +224,7 @@ struct LivingOrb:View {
         let level = audio && (voice.listening || voice.speaking) ? min(1,Double(voice.levels.last ?? 0)*voiceGain) : 0
         FridayPortrait(diameter:diameter,state:mood,amplitude:level,frequency:voice.brightness,
                        moving:moving,lowPower:lowPower,dispersing:owner.absorbing || owner.sweeping,
-                       velocity:velocity,stage:stage)
+                       velocity:velocity,stage:stage,pointing:pointing)
             .frame(width:diameter,height:diameter)
             .accessibilityElement(children:.ignore)
             .accessibilityLabel("Friday").accessibilityValue(mood.rawValue)
@@ -266,6 +267,7 @@ struct SingularityField:View {
     @State private var lastTick = 0.0
     @State private var nextReview = 0.0
     @State private var dragStart:CGPoint?
+    @State private var ripple = false
     @State private var bubbleSize = CGSize(width:260,height:120)
     @State private var nextExplore = 0.0
     private var diameter:CGFloat { min(80,max(30,size)) }
@@ -285,7 +287,10 @@ struct SingularityField:View {
         let docking = owner.keyboardReply || owner.reviewMessage != nil
         let dock = CGPoint(x:screen.midX,y:min(screen.maxY,owner.keyboard)-215-diameter/2)
         let center = SingularityPolicy.clamp(docking ? dock : (flight?.position ?? saved(bounds)),bounds)
-        companion(center,bounds)
+        let protected = owner.attention?.frame.intersection(screen) ?? .null
+        let placed = protected.isNull || docking || dragStart != nil ? center :
+            SingularityPolicy.place(center,within:bounds,diameter:diameter,avoiding:[protected.insetBy(dx:-9,dy:-9)])
+        companion(placed,bounds)
             .onChange(of:bounds,initial:true) { _,b in
                 let start = flight?.position ?? owner.gravity.lastPosition ?? saved(b)
                 let p = SingularityPolicy.clamp(start,b)
@@ -347,13 +352,21 @@ struct SingularityField:View {
         let showBubble = !owner.keyboardReply && owner.reviewMessage == nil && !owner.text.isEmpty && (!muted || owner.direct) && owner.keyboard > 2000
         let available = CGRect(x:screen.minX+8,y:screen.minY+6,width:screen.width-16,
                                        height:max(110,min(owner.keyboard,screen.maxY)-screen.minY-12))
-        let anchor = SingularityPolicy.bubble(center:center,size:bubbleSize,screen:available,diameter:diameter)
+        let anchor = SingularityPolicy.bubble(center:center,size:bubbleSize,screen:available,diameter:diameter,avoid:owner.attention?.frame ?? .zero)
         let message = CGRect(x:anchor.x-bubbleSize.width/2,y:anchor.y-bubbleSize.height/2,
                              width:bubbleSize.width,height:bubbleSize.height)
         let layout = SingularityPolicy.CompanionLayout(center:center,diameter:diameter,message:showBubble ? message : nil)
         let region = FridayTouchRegion(center:CGPoint(x:layout.body.midX,y:layout.body.midY),
                                        diameter:diameter,bubble:layout.dialogue)
         return ZStack(alignment:.topLeading) {
+            if let card = layout.dialogue,moving,!voiceOver {
+                Path { line in
+                    let a = CGPoint(x:layout.body.midX,y:layout.body.midY)
+                    let b = CGPoint(x:min(card.maxX,max(card.minX,a.x)),y:min(card.maxY,max(card.minY,a.y)))
+                    line.move(to:a);line.addLine(to:b)
+                }.stroke(Color.accentColor.opacity(0.38),lineWidth:1)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
             orb(center,bounds)
                 .offset(x:layout.body.minX,y:layout.body.minY)
             if let card = layout.dialogue {
@@ -381,10 +394,19 @@ struct SingularityField:View {
         // Only the circular body contributes layout. The field and message
         // draw relative to it without a transparent window-sized sibling.
         ZStack {
-            LivingOrb(owner:owner,diameter:diameter,moving:moving && !voiceOver && !sleeping,lowPower:lowPower,velocity:flight?.velocity ?? .zero)
+            LivingOrb(owner:owner,diameter:diameter,moving:moving && !voiceOver && !sleeping,lowPower:lowPower,velocity:flight?.velocity ?? .zero,
+                      pointing:owner.attention.map { CGPoint(x:$0.frame.midX-center.x,y:$0.frame.midY-center.y) })
                 .opacity(vortex ? 0 : 1)
                 .scaleEffect(vortex ? 0.04 : 1)
                 .allowsHitTesting(false).accessibilityHidden(true)
+            if moving && !voiceOver && !still {
+                Circle().stroke(.orange.opacity(ripple ? 0 : 0.65),lineWidth:ripple ? 1 : 0)
+                    .scaleEffect(ripple ? 1.5 : 0.65).allowsHitTesting(false).accessibilityHidden(true)
+                    .onChange(of:owner.touchPulse) { _,_ in
+                        ripple = false
+                        withAnimation(.easeOut(duration:0.46)) { ripple = true }
+                    }
+            }
             if !owner.keyboardReply && owner.reviewMessage == nil {
                 FridayTouch(owner:owner,diameter:diameter,status:owner.presentation(voice).rawValue) { offset,finished in
                     drag(center,bounds,offset:offset,finished:finished)

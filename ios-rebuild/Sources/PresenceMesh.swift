@@ -1,63 +1,72 @@
 import Foundation
 
-/// Original, right-handed mesh. +Y up, face toward +Z. Rows are anatomical
-/// cross sections interpolated along a single shared neutral/smile topology.
-struct PresenceMesh {
-    typealias V = SIMD3<Float>
-    let vertices:[V], normals:[V], indices:[Int32]
-    static let face = head(smile:0)
-    static let smile = head(smile:1)
-    static func head(smile:Float) -> Self {
-        loft([(-0.14,0.009,0.014,0.061),(-0.131,0.033,0.044,0.042),
-              (-0.109,0.058,0.069,0.019),(-0.074,0.08,0.097,-0.001),
-              (-0.027,0.094,0.109,-0.014),(0.016,0.096,0.113,-0.017),
-              (0.067,0.095,0.11,-0.016),(0.108,0.077,0.088,-0.017),
-              (0.135,0.041,0.053,-0.016),(0.144,0.002,0.003,-0.015)],sides:80,steps:9) { x,y in
-            func bulb(_ dx:Float,_ dy:Float,_ width:Float,_ height:Float) -> Float {
-                let u = (abs(x)-dx)/width, v = (y-dy)/height
-                return exp(-u*u-v*v)
-            }
-            let nose = 0.019*bulb(0,-0.008,0.012,0.048)+0.024*bulb(0,-0.041,0.016,0.013)
-            let orbital = 0.007*bulb(0.04,0.027,0.034,0.012)-0.009*bulb(0.038,0.002,0.024,0.014)
-            let cheek = (0.008+smile*0.004)*bulb(0.053,-0.035+smile*0.006,0.023,0.023)
-            return nose+orbital+cheek+0.007*bulb(0,-0.078,0.046,0.025)+0.005*bulb(0,-0.116,0.028,0.011)
-        }
+/// Fixed local assets. No downloaded models, embedded code or external resources.
+struct ProjectionAsset:Decodable,Sendable {
+    struct Surface:Decodable,Sendable {
+        let name:String
+        let count:Int
+        let positions,normals,uv,indices,bones,weights,texture:[Int]
+        let targets:[[Int]]
     }
-    static let suit = loft([(-0.135,0.089,0.074,0),(-0.053,0.161,0.116,-0.012),
-        (0.055,0.15,0.101,-0.005),(0.186,0.104,0.085,0),(0.294,0.128,0.097,0),
-        (0.4,0.153,0.119,0.015),(0.49,0.171,0.094,0),(0.525,0.188,0.085,0),
-        (0.557,0.136,0.078,0),(0.592,0.062,0.058,0)],sides:36,steps:4)
-    static func loft(_ rings:[(Float,Float,Float,Float)],sides:Int,steps:Int,
-                     sculpt:(Float,Float)->Float = {_,_ in 0}) -> Self {
-        var points = [V](), tri = [Int32]()
-        for row in 0...((rings.count-1)*steps) {
-            let index = min(rings.count-2,row/steps), f = Float(row-index*steps)/Float(steps)
-            let a = rings[index], b = rings[index+1]
-            func blend(_ x:Float,_ y:Float) -> Float { x+(y-x)*f }
-            let y = blend(a.0,b.0)
-            for i in 0..<sides {
-                let angle = Float(i)*2*Float.pi/Float(sides)
-                let x = sin(angle)*blend(a.1,b.1), front = cos(angle)
-                let z = blend(a.3,b.3)+front*blend(a.2,b.2)+max(0,front)*sculpt(x,y)
-                points.append(V(x,y,z))
-                if row > 0 {
-                    let p = Int32((row-1)*sides+i),q = Int32((row-1)*sides+(i+1)%sides),s = Int32(sides)
-                    tri += [p,q,p+s,p+s,q,q+s]
+    let names:[String],parents:[Int],pivots:[[Float]],parts:[Surface]
+    enum Failure:Error { case damaged }
+    struct Package:Sendable {
+        let model:ProjectionAsset
+        let bytes:Data
+        func data(_ range:[Int]) -> Data { bytes.subdata(in:range[0]..<(range[0]+range[1])) }
+    }
+    static func decode(_ input:Data) throws -> Package {
+        guard input.count>8,input.count<20_000_000,input.prefix(4)==Data("FRY1".utf8) else { throw Failure.damaged }
+        let offset = Int(input.withUnsafeBytes { $0.loadUnaligned(fromByteOffset:4,as:UInt32.self) })+8
+        guard offset < input.count,offset < 131072 else { throw Failure.damaged }
+        let model = try JSONDecoder().decode(Self.self,from:input.subdata(in:8..<offset))
+        let pack = Package(model:model,bytes:input.subdata(in:offset..<input.count))
+        try model.check(pack)
+        return pack
+    }
+    private func check(_ pack:Package) throws {
+        guard names.count == 74,Set(names).count == names.count,parents.count == names.count,
+              pivots.count == names.count,parents.first == -1,names.first == "root",names.contains("head"),
+              parts.map(\.name) == ["suit","skin","eyes","hair"] || parts.map(\.name) == ["suit","skin","eyes","hair","filaments"]
+        else { throw Failure.damaged }
+        for i in names.indices {
+            guard (i == 0 || (0..<i).contains(parents[i])),pivots[i].count == 3,
+                  pivots[i].allSatisfy({$0.isFinite && abs($0)<12}) else { throw Failure.damaged }
+        }
+        func range(_ r:[Int],_ length:Int? = nil) throws {
+            guard r.count==2,r[0]>=0,r[1]>=0,r[1]<=pack.bytes.count,r[0]<=pack.bytes.count-r[1],
+                  r[0]%4==0,length == nil || length == r[1] else { throw Failure.damaged }
+        }
+        for part in parts {
+            let n = part.count
+            guard (1...65535).contains(n),part.targets.count == (part.name == "skin" ? 6 : 0) else { throw Failure.damaged }
+            for r in [part.positions,part.normals]+part.targets { try range(r,n*12) }
+            try range(part.indices);try range(part.bones,n*8);try range(part.weights,n*16)
+            try range(part.uv,n*8);try range(part.texture)
+            guard part.indices[1]>0,part.indices[1]%6==0,part.indices[1]<=n*24 else { throw Failure.damaged }
+            try pack.bytes.withUnsafeBytes { (raw:UnsafeRawBufferPointer) in
+                for (r,limit) in [(part.indices,n),(part.bones,names.count)] {
+                    for i in stride(from:r[0],to:r[0]+r[1],by:2) {
+                        if Int(raw.loadUnaligned(fromByteOffset:i,as:UInt16.self))>=limit { throw Failure.damaged }
+                    }
+                }
+                for r in [part.positions,part.normals,part.uv]+part.targets {
+                    for i in stride(from:r[0],to:r[0]+r[1],by:4) {
+                        let x = raw.loadUnaligned(fromByteOffset:i,as:Float.self)
+                        guard x.isFinite,abs(x)<20 else { throw Failure.damaged }
+                    }
+                }
+                for i in 0..<n {
+                    var sum:Float = 0
+                    for j in 0..<4 {
+                        let x = raw.loadUnaligned(fromByteOffset:part.weights[0]+i*16+j*4,as:Float.self)
+                        guard (0...1).contains(x) else { throw Failure.damaged }
+                        sum += x
+                    }
+                    guard abs(sum-1)<0.001 else { throw Failure.damaged }
                 }
             }
         }
-        var normals = [V](repeating:.zero,count:points.count)
-        for i in stride(from:0,to:tri.count,by:3) {
-            let a = Int(tri[i]),b = Int(tri[i+1]),c = Int(tri[i+2])
-            let u = points[b]-points[a],v = points[c]-points[a]
-            let normal = V(u.y*v.z-u.z*v.y,u.z*v.x-u.x*v.z,u.x*v.y-u.y*v.x)
-            normals[a] += normal;normals[b] += normal;normals[c] += normal
-        }
-        for i in normals.indices {
-            let n = normals[i]
-            normals[i] /= max(1e-12,sqrt(n.x*n.x+n.y*n.y+n.z*n.z))
-        }
-        return Self(vertices:points,normals:normals,indices:tri)
     }
 }
 
@@ -79,8 +88,8 @@ struct MotionBudget {
     var interval = 1.0/60,stress = 0
     var reduced = false
     mutating func sample(_ delta:Double,rate:Int) {
-        guard delta.isFinite,delta > 0,delta < 1 else { return }
-        interval += (delta-interval)*0.08
+        guard delta.isFinite,delta > 0 else { return }
+        interval += (min(0.25,delta)-interval)*0.08
         if interval > 1.5/Double(max(1,rate)) { stress = min(120,stress+4) }
         else { stress = max(0,stress-1) }
         if stress >= 40 { reduced = true }

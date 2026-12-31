@@ -14,6 +14,13 @@ import CoreGraphics
         precondition(SingularityPolicy.keyboardEdge(CGRect(x:0,y:600,width:400,height:260),in:area) == .greatestFiniteMagnitude)
         precondition(SingularityPolicy.keyboardEdge(CGRect(x:0,y:440,width:400,height:260),in:area) == 440)
         precondition(SingularityPolicy.keyboardEdge(.zero,in:area) == .greatestFiniteMagnitude)
+        let stage = CGRect(x:0,y:0,width:1024,height:768)
+        let point = CGPoint(x:512,y:384)
+        let panel = CGSize(width:242,height:102)
+        let initialPanel = SingularityPolicy.bubble(center:point,size:panel,screen:stage,diameter:60)
+        let field = CGRect(x:initialPanel.x-121,y:initialPanel.y-51,width:242,height:102)
+        let shifted = SingularityPolicy.bubble(center:point,size:panel,screen:stage,diameter:60,avoid:field)
+        precondition(initialPanel.x>point.x && shifted.x<point.x)
         for diameter:CGFloat in [30,48,80] {
             for x:CGFloat in [42,200,358] {
                 for y:CGFloat in [48,300,552] {

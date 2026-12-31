@@ -140,6 +140,33 @@ jobs:
             grep -q '^PASS' "Friday-$renderer.txt" || result=1
           done
           exit "$result"
+      - name: Verify isolated character assets and capture projection
+        run: |
+          set -euo pipefail
+          APP=ios-rebuild/personal-sim/Build/Products/Debug-iphonesimulator/Compass.app
+          for level in Mobile Studio; do cmp "ios-rebuild/Sources/Friday$level.bin" "$APP/Friday$level.bin"; done
+          dir=$(xcrun simctl get_app_container "$DEVICE_ID" com.compasslifezero.personal data)
+          report="$dir/Documents/ProjectionProbe.txt"
+          for framing in Portrait "Full body"; do
+            label=${framing%% *}
+            xcrun simctl launch --terminate-running-process "$DEVICE_ID" com.compasslifezero.personal -PresenceCalibration -ProjectionFilm -presence.automatic NO -presence.form "$framing"
+            for attempt in {1..60}; do
+              if [ -s "$report" ]; then break; fi
+              sleep 1
+            done
+            grep '^Simulator display callbacks' "$report"
+            mv "$report" "Friday-$label.txt"
+            xcrun simctl io "$DEVICE_ID" screenshot "Friday-$label.png"
+            # Only the center of the synthetic, model-free calibration screen.
+            sips -c 1120 1120 -Z 540 -s format jpeg "Friday-$label.png" --out "$RUNNER_TEMP/frame.jpg" >/dev/null
+            base64 -i "$RUNNER_TEMP/frame.jpg" | fold -w 160 | sed "s/^/FRAME-$label-/"
+            echo
+          done
+          xcrun simctl io "$DEVICE_ID" recordVideo --codec=h264 Friday-Motion.mp4 &
+          recorder=$!
+          sleep 6
+          kill -INT "$recorder"
+          wait "$recorder" || test -s Friday-Motion.mp4
       - name: Tap roaming Friday, quick commands, minimize and Assistant controls
         if: always() && !cancelled() && steps.install.outcome == 'success'
         run: |
@@ -156,6 +183,7 @@ jobs:
           name: Friday-simulator-checks
           path: |
             Friday-*.png
+            Friday-Motion.mp4
             Friday-*.txt
             Compass-Personal-Simulator.png
           retention-days: 7

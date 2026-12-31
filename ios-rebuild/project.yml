@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.6"
-    CURRENT_PROJECT_VERSION: "68"
+    CURRENT_PROJECT_VERSION: "69"
     SWIFT_STRICT_CONCURRENCY: complete
 targets:
   CompassRebuilt:
@@ -16,6 +16,11 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+        excludes: [FridayMobile.bin, FridayStudio.bin]
+      - path: Sources/FridayMobile.bin
+        buildPhase: resources
+      - path: Sources/FridayStudio.bin
+        buildPhase: resources
     preBuildScripts:
       - name: Bundle editable Swift source copies
         inputFiles:

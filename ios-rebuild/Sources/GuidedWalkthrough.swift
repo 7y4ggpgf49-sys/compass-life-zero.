@@ -192,7 +192,7 @@ struct GuidedWalkthrough:View {
         } else if item.kind == "Agent" || item.kind == "Agent capability" {
 
             CrewProfile(id:String(item.id.dropFirst(5).prefix(while:{$0 != "."}))).onAppear { MissionEngine.shared.load() }
-        } else if ["guided.face","guided.look","guided.material","guided.power","guided.body"].contains(item.id) {
+        } else if ["guided.asset","guided.hair","guided.light","guided.battery","guided.face","guided.look","guided.material","guided.power","guided.body"].contains(item.id) {
             CinemaStudio()
         } else if let nested = item.nestedDestination() { nested }
         else if let entry = WorkspaceEntry.all.first(where:{$0.id == item.route}) { entry.screen }

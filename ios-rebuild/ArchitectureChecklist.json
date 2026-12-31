@@ -1,7 +1,7 @@
 {
   "baseline": "698203d",
   "rollback": "rollback/compass-build-50",
-  "build": 68,
+  "build": 69,
   "deviceVerification": "untested",
   "phases": [
     {

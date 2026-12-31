@@ -417,16 +417,18 @@ final class FridayUITests:XCTestCase {
 
     @MainActor func testPresenceChangesWithActivityAndRestores() {
         let app = XCUIApplication()
-        app.launchArguments = ["-PresenceCalibration"]
+        app.launchArguments = ["-PresenceCalibration","-presence.automatic","NO","-presence.form","Portrait"]
         app.launch()
         let figure = app.descendants(matching:.any).matching(identifier:"presence.preview").firstMatch
         XCTAssertTrue(figure.waitForExistence(timeout:25))
+        Thread.sleep(forTimeInterval:0.6)
         let initial = figure.screenshot().pngRepresentation
         app.buttons["Change activity"].tap()
         XCTAssertTrue(app.buttons["Reset"].waitForExistence(timeout:10))
         XCTAssertNotEqual(initial,figure.screenshot().pngRepresentation)
         app.buttons["Reset"].tap()
         XCTAssertTrue(app.buttons["Change activity"].waitForExistence(timeout:10))
+        Thread.sleep(forTimeInterval:0.6)
         XCTAssertEqual(initial,figure.screenshot().pngRepresentation)
     }
 }

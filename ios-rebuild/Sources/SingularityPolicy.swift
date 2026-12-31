@@ -132,12 +132,23 @@ struct SingularityPolicy {
         }
     }
 
-    static func bubble(center:CGPoint,size:CGSize,screen:CGRect,diameter:CGFloat) -> CGPoint {
-        let above = center.y-diameter/2-12-size.height/2
-        let below = center.y+diameter/2+12+size.height/2
-        let proposed = above >= screen.minY+size.height/2 ? above : below
+    static func bubble(center:CGPoint,size:CGSize,screen:CGRect,diameter:CGFloat,avoid:CGRect = .zero) -> CGPoint {
+        let x = diameter/2+10+size.width/2, y = diameter/2+10+size.height/2
         let safe = CGRect(x:screen.minX+size.width/2,y:screen.minY+size.height/2,
                           width:max(0,screen.width-size.width),height:max(0,screen.height-size.height))
-        return clamp(CGPoint(x:center.x,y:proposed),safe)
+        let body = CGRect(x:center.x-diameter/2,y:center.y-diameter/2,width:diameter,height:diameter)
+        let candidates = [CGPoint(x:center.x+x,y:center.y),CGPoint(x:center.x-x,y:center.y),
+                          CGPoint(x:center.x,y:center.y-y),CGPoint(x:center.x,y:center.y+y)]
+        var best = clamp(candidates[2],safe),cost = CGFloat.greatestFiniteMagnitude
+        for (i,p) in candidates.enumerated() {
+            let q = clamp(p,safe)
+            let rect = CGRect(x:q.x-size.width/2,y:q.y-size.height/2,width:size.width,height:size.height)
+            let overlap = rect.intersection(avoid)
+            var score = abs(p.x-q.x)+abs(p.y-q.y)+CGFloat(i)
+            if rect.intersects(body) { score += 1_000_000 }
+            if !overlap.isNull { score += overlap.width*overlap.height }
+            if score<cost { cost = score;best = q }
+        }
+        return best
     }
 }

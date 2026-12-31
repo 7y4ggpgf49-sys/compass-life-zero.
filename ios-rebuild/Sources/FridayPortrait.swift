@@ -14,10 +14,11 @@ struct FridayPortrait:View {
     let moving,lowPower,dispersing:Bool
     let velocity:CGPoint
     let stage:Bool
+    var pointing:CGPoint? = nil
     @AppStorage("cinema.profile") private var performance = FrameProfile.automatic.rawValue
     @AppStorage("cinema.rate") private var rate = 60
     @AppStorage("cinema.accent") private var secondary = 0x183446
-    @AppStorage("cinema.surface") private var surface = 0
+    @AppStorage("cinema.surface") private var surface = 2
     @AppStorage("cinema.eyes") private var eyes = 0.5
     @AppStorage("cinema.hair") private var hair = 0.25
     @AppStorage("cinema.face") private var face = 0.5
@@ -64,11 +65,10 @@ struct FridayPortrait:View {
         let frequency = profile.rate(maximum:UIScreen.main.maximumFramesPerSecond,low:quiet,custom:rate)
         ZStack(alignment:.bottomTrailing) {
             if appearance == .minimal || !Self.metal {
-                Image(systemName:"person.wave.2.fill").resizable().scaledToFit().padding(diameter*0.18)
-                    .background(.regularMaterial,in:Circle())
+                FridayCore(rgb:accentOverride ?? energy.rgb,pulse:audio.pulse,animate:active && !quiet)
             } else {
                 TintedRig(energy:energy,override:accentOverride,input:PresenceInput(
-                    mood:state,form:appearance,signal:audio,active:active,quiet:quiet,dissolving:dispersing && active,
+                    direction:pointing,detailed:stage && !quiet && detail>0,mood:state,form:appearance,signal:audio,active:active,quiet:quiet,dissolving:dispersing && active,
                     travel:active ? speed : 0,turn:active ? velocity.x/100 : 0,expression:expression,gestures:gesture,
                     brightness:brightness,density:density,point:point,swirl:turbulence,ambient:ambient && !quiet ? light : 0,
                     speed:pace,color:energy.rgb,accent:secondary,material:surface,detail:quiet ? min(detail,1) : detail,

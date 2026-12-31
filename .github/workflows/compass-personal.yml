@@ -63,6 +63,7 @@ jobs:
           app=Payload/Compass.app
           test -x "$app/Compass"
           test -s "$app/CompassSources/FridayCodeDesk.swift"
+          for level in Mobile Studio; do cmp "ios-rebuild/Sources/Friday$level.bin" "$app/Friday$level.bin"; done
           test ! -d "$app/Watch"
           test ! -d "$app/PlugIns"
           plutil -extract CFBundleIdentifier raw "$app/Info.plist" | grep -Fx com.compasslifezero.personal
