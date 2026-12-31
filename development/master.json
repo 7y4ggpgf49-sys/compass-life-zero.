@@ -7997,8 +7997,8 @@
         "ios-rebuild/Sources/FridayPresence.swift"
       ],
       "implementation": "Partially implemented",
-      "scope": "Elapsed-time interpolated joint poses and travel.",
-      "remaining": "Implement and verify seated transitions, foot locking and authored movement.",
+      "scope": "Elapsed-time interpolated travel and suspended seated rest.",
+      "remaining": "Verify seated transitions on device. Floor-contact foot locking and authored clips remain open.",
       "automated": "Requires retesting",
       "evidence": [],
       "physical": "Requires retesting",
@@ -8114,7 +8114,7 @@
         "ios-rebuild/Sources/FridayLivingLayer.swift"
       ],
       "implementation": "Partially implemented",
-      "scope": "Localized touch response with existing gestures and accessible alternatives.",
+      "scope": "Localized touch response, stage rotation, menu alternatives and existing gestures.",
       "remaining": "Check haptics, interactive rotation and simultaneous gestures across devices.",
       "automated": "Requires retesting",
       "evidence": [],

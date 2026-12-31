@@ -2027,6 +2027,10 @@
   "controls": [
    "Return and reply",
    "Present",
+   "View angle",
+   "Turn left",
+   "Face forward",
+   "Turn right",
    "Local presentation",
    "Done"
   ],

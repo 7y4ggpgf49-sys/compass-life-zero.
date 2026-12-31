@@ -215,6 +215,7 @@ struct LivingOrb:View {
     var velocity = CGPoint.zero
     var stage = false
     var pointing:CGPoint? = nil
+    var yaw:Double = 0
     @AppStorage("gravity.audio") private var audio = true
     @AppStorage("gravity.voiceGain") private var voiceGain = 1.0
     @EnvironmentObject private var voice:CompassVoice
@@ -224,7 +225,7 @@ struct LivingOrb:View {
         let level = audio && (voice.listening || voice.speaking) ? min(1,Double(voice.levels.last ?? 0)*voiceGain) : 0
         FridayPortrait(diameter:diameter,state:mood,amplitude:level,frequency:voice.brightness,
                        moving:moving,lowPower:lowPower,dispersing:owner.absorbing || owner.sweeping,
-                       velocity:velocity,stage:stage,pointing:pointing)
+                       velocity:velocity,stage:stage,pointing:pointing,yaw:yaw)
             .frame(width:diameter,height:diameter)
             .accessibilityElement(children:.ignore)
             .accessibilityLabel("Friday").accessibilityValue(mood.rawValue)

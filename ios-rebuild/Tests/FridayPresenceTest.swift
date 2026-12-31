@@ -2,6 +2,18 @@ import Foundation
 
 @main enum FridayPresenceTest {
     static func main() {
+        for hz in [30,60,120] {
+            var body = ProjectionPose()
+            for _ in 0..<hz*2 { body.advance(1/Double(hz),speed:0,waiting:true,active:true) }
+            precondition(body.seat == 0 && body.stride == 0)
+            for _ in 0..<hz*3 { body.advance(1/Double(hz),speed:0,waiting:true,active:true) }
+            precondition(body.seat > 0.99 && body.lean > 0.99)
+            for _ in 0..<hz*2 { body.advance(1/Double(hz),speed:0.9,waiting:false,active:true) }
+            precondition(body.seat < 0.01 && abs(body.stride) > 0.1)
+            body.advance(100,speed:1,waiting:false,active:false)
+            precondition(body.seat == 0 && body.stride == 0)
+        }
+        print("PASS • suspended seat, travel and rest at 30/60/120 Hz")
         for form in FridayForm.allCases {
             let locked = FridayForm.resolve(preferred:form.rawValue,automatic:false,compact:false,conserve:false,engaged:true,travel:true)
             precondition(locked == form)

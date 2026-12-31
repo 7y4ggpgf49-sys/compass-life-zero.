@@ -4,6 +4,7 @@ import Metal
 
 struct PresenceInput:Sendable {
     let direction:CGPoint?
+    var yaw:Double = 0
     let detailed:Bool
     let mood:SingularityMood,form:FridayForm,signal:FridaySignal
     let active:Bool,quiet:Bool,dissolving:Bool
@@ -38,9 +39,10 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
     private let morph = SCNMorpher(),spray = SCNParticleSystem()
     private var bones = [String:SCNNode](),surfaces = [String:SCNNode]()
     private var prior = 0.0,time = 0.0,blend = 0.0,crop = 0.0,focus = 0.0,wave = 0.0,look = 0.0
-    private var expression = FridayExpression()
+    private var expression = FridayExpression(),posture = ProjectionPose()
+    private var rotation = 0.0
     private var aimX = 0.0,aimY = 0.0
-    private var smile = 0.0,walk = 0.0,color = SIMD3<Double>.zero
+    private var smile = 0.0,color = SIMD3<Double>.zero
     private var counter = 0,budget = MotionBudget(),glass = 0.0,synthetic = 0.0,hologram = 0.0
     private let lock = NSLock()
     private var value:PresenceInput?
@@ -153,7 +155,9 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
         let desired = p.mood == .celebrating || p.mood == .greeting ? 0.58 : p.mood == .speaking ? 0.19 : 0.12
         smile += (desired*p.expression-smile)*k
         wave += ((pose.lift+p.signal.pulse*0.18)*p.gestures-wave)*k
-        walk += (p.travel-walk)*k;look += (pose.gaze-look)*k
+        posture.advance(delta,speed:p.travel,waiting:full && pose.resting,active:p.active)
+        rotation += (p.yaw-rotation)*k
+        look += (pose.gaze-look)*k
         blend += ((free ? 1 : 0)-blend)*k
         color += (rgb(p.color)-color)*k
         let vector = p.direction ?? .zero
@@ -162,24 +166,25 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
         aimY += ((p.active ? Double(vector.y)/reach : 0)-aimY)*k
         let level = p.signal.pulse
         let breath = sin(t*1.61+0.2*sin(t*0.53))
-        root.position.y = Float(0.035*breath)
-        root.eulerAngles.y = Float(look*0.24+0.068*sin(t*0.75))
-        angle("spine01",0.009*breath,0.041*sin(t*0.67),0.017*sin(t*0.58))
+        root.position.y = Float(0.035*breath-1.45*posture.seat)
+        root.eulerAngles.y = Float(rotation+posture.seat*0.26+look*0.24+0.068*sin(t*0.75))
+        angle("spine01",0.08*posture.lean+0.009*breath,0.041*sin(t*0.67),0.017*sin(t*0.58))
         angle("head",aimY*0.16+expression.nod+sin(t*1.33)*0.022+level*0.026,aimX*0.31+look*0.22+sin(t*0.81)*0.055,-0.027+0.033*sin(t*0.68))
         bones["head"]?.scale.x = Float(0.965+0.07*p.face)
         let closure = min(1,max(0,1-pose.blink+0.12*(0.5-p.eyes)))
         let face = [closure,expression.jaw*0.56,smile,max(0,expression.brow),max(0,-expression.brow),p.signal.shimmer*0.24]
         for i in face.indices { morph.setWeight(CGFloat(face[i]),forTargetAt:i) }
         for (suffix,s) in [(".L",1.0),(".R",-1.0)] {
-            let stride = pose.stride*s
+            let stride = posture.stride*s
             let aim = min(1,max(0,s*aimX)+(s>0 ? abs(aimY)*0.7 : 0))*p.gestures
             let lift = min(1,(s>0 ? wave : wave*0.16)+aim)
             angle("eye"+suffix,aimY*0.15-expression.gaze.y*0.13,aimX*0.16+expression.gaze.x*0.19-s*0.008)
             angle("upperarm01"+suffix,0.12*stride,0,s*(-0.60+lift*0.51+aim*(0.88-aimY*0.74)))
-            angle("lowerarm01"+suffix,-0.53*lift,0.03*stride,s*lift*0.21)
+            angle("lowerarm01"+suffix,-0.53*lift-0.76*posture.seat,0.03*stride,s*lift*0.21)
             angle("wrist"+suffix,0.12*lift,s*0.22*lift,0.11*lift*sin(5*t))
-            angle("upperleg01"+suffix,-0.19*stride,0,-s*0.055)
-            angle("lowerleg01"+suffix,0.19*max(0,-stride))
+            angle("upperleg01"+suffix,-0.28*stride-1.32*posture.seat,0,-s*0.055)
+            angle("lowerleg01"+suffix,0.38*max(0,-stride)+1.46*posture.seat)
+            angle("foot"+suffix,-0.16*max(0,-stride)+0.18*posture.seat)
             for i in 2...5 {
                 angle("finger"+String(i)+"-1"+suffix,-0.125+0.074*lift,0,s*Double(i-3)*0.016*lift)
             }

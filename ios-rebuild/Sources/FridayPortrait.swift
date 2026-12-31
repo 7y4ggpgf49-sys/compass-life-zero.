@@ -15,6 +15,7 @@ struct FridayPortrait:View {
     let velocity:CGPoint
     let stage:Bool
     var pointing:CGPoint? = nil
+    var yaw:Double = 0
     @AppStorage("cinema.profile") private var performance = FrameProfile.automatic.rawValue
     @AppStorage("cinema.rate") private var rate = 60
     @AppStorage("cinema.accent") private var secondary = 0x183446
@@ -68,7 +69,7 @@ struct FridayPortrait:View {
                 FridayCore(rgb:accentOverride ?? energy.rgb,pulse:audio.pulse,animate:active && !quiet)
             } else {
                 TintedRig(energy:energy,override:accentOverride,input:PresenceInput(
-                    direction:pointing,detailed:stage && !quiet && detail>0,mood:state,form:appearance,signal:audio,active:active,quiet:quiet,dissolving:dispersing && active,
+                    direction:pointing,yaw:yaw,detailed:stage && !quiet && detail>0,mood:state,form:appearance,signal:audio,active:active,quiet:quiet,dissolving:dispersing && active,
                     travel:active ? speed : 0,turn:active ? velocity.x/100 : 0,expression:expression,gestures:gesture,
                     brightness:brightness,density:density,point:point,swirl:turbulence,ambient:ambient && !quiet ? light : 0,
                     speed:pace,color:energy.rgb,accent:secondary,material:surface,detail:quiet ? min(detail,1) : detail,

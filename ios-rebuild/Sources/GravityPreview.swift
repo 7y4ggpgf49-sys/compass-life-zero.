@@ -121,6 +121,9 @@ struct PresenceStage:View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("compass.motion") private var motion = true
     @State private var section = "Conversation"
+    @State private var yaw = 0.0
+    @GestureState private var turn = 0.0
+    private func bounded(_ value:Double) -> Double { min(1.2,max(-1.2,value)) }
     @State private var focus = CGRect.zero
     @State private var frame = CGRect.zero
     private var direction:CGPoint? {
@@ -132,7 +135,14 @@ struct PresenceStage:View {
             VStack {
                 GeometryReader { geo in
                     LivingOrb(owner:owner,diameter:min(geo.size.width,geo.size.height),moving:motion,
-                              lowPower:FridayLivingLayer.conserve,stage:true,pointing:direction)
+                              lowPower:FridayLivingLayer.conserve,stage:true,pointing:direction,yaw:bounded(yaw+turn))
+                        .overlay {
+                            Color.clear.contentShape(Rectangle())
+                                .gesture(DragGesture(minimumDistance:12)
+                                    .updating($turn) { drag,state,_ in state = Double(drag.translation.width)/150 }
+                                    .onEnded { yaw = bounded(yaw+Double($0.translation.width)/150) })
+                                .accessibilityHidden(true)
+                        }
                         .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { frame = $0 }
                         .frame(maxWidth:.infinity,maxHeight:.infinity)
                 }
@@ -155,6 +165,11 @@ struct PresenceStage:View {
              .toolbar {
                 ToolbarItem(placement:.topBarLeading) {
                     Menu("Present",systemImage:"chart.xyaxis.line") {
+                        Menu("View angle") {
+                            Button("Turn left") { yaw = bounded(yaw-0.3) }
+                            Button("Face forward") { yaw = 0 }
+                            Button("Turn right") { yaw = bounded(yaw+0.3) }
+                        }
                         Picker("Local presentation",selection:$section) {
                             ForEach(["Conversation","Today","Priorities","Goals","Research","Missions"],id:\.self) { Text($0) }
                             ForEach(LifePulse.Measure.allCases) { Text($0.rawValue).tag($0.rawValue) }

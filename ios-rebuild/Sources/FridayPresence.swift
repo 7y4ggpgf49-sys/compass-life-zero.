@@ -124,3 +124,23 @@ struct FridayExpression {
         } else { jaw = 0 }
     }
 }
+
+/// Integrate gait phase from actual travel speed, holding at rest. Projection
+/// travel is airborne, so there is no implied contact with a physical floor.
+struct ProjectionPose {
+    private(set) var stride = 0.0
+    private(set) var seat = 0.0
+    private(set) var lean = 0.0
+    private var angle = 0.0,stillTime = 0.0
+    mutating func advance(_ seconds:Double,speed:Double,waiting:Bool,active:Bool) {
+        guard active else { self = Self();return }
+        let dt = min(0.08,max(0,seconds.isFinite ? seconds : 0))
+        let movement = min(1,max(0,speed.isFinite ? speed : 0))
+        stillTime = waiting && movement < 0.025 ? min(4,stillTime+dt) : 0
+        let rest = stillTime >= 2.5 ? 1.0 : 0.0
+        seat += (rest-seat)*(1-exp(-dt*3.4))
+        lean += (seat-lean)*(1-exp(-dt*6))
+        angle = (angle+dt*6.2*sqrt(movement)).truncatingRemainder(dividingBy:2*Double.pi)
+        stride += (sin(angle)*movement*(1-seat)-stride)*(1-exp(-dt*14))
+    }
+}

@@ -1,0 +1,10 @@
+Life Setup validation, privacy, routing, planner and recovery checks passed
+Account verification state and failure handling passed
+PASS • Studio presets, modes, boards, validation, history recovery and stale edits
+Routes 64 nested view types 158 components 129 calculations 55
+Routes 64 nested view types 158 components 129 calculations 55
+PASS • suspended seat, travel and rest at 30/60/120 Hz
+PASS • forms, states, playback gating and 662400 particle positions in 0.12094104290008545 s (math only)
+Inventory 7243 checks including 66 Life Setup fields, 22 adapters and 30 agents
+PASS | 21729 isolated results, 3 atomic JSON round trips, upgrade invalidation, deduplication, 4828 failure or blocked entries, no private canary in either report 2.630540370941162
+PASS | 2,048 Unicode turns, changed fingerprint and sharing disabled
