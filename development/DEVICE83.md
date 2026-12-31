@@ -1,6 +1,6 @@
 # Device verification and signing
 
-For Build 83, verify the original download with Python 3.11 or newer. Run python3 verify_personal.py Compass-Personal.ipa 83 DIGEST using the raw IPA SHA-256 from the matching GitHub artifact record. A digest for the Windows ZIP cannot validate the IPA. This checks archive structure and metadata before signing. It cannot establish provenance or successful installation.
+For Build 83, verify the original download with Python 3.11 or newer. Run python3 verify_personal.py Compass-Personal.ipa 83 9dcc9828d128eff0eaf31169809ba1d5c1620dd8e287264ac71efa0f73e45900 using the raw IPA SHA-256 from the matching GitHub artifact record. A digest for the Windows ZIP cannot validate the IPA. This checks archive structure and metadata before signing. It cannot establish provenance or successful installation.
 
 No physical observations have been recorded for this revision. Preserve Build 72, a verified encrypted backup, the old signing configuration and access to the original Keychain. Test migration first with a separate synthetic install. The Personal target uses com.compasslifezero.personal before signing. Use the established personal signing workflow with the same Apple ID, team, effective bundle ID and Keychain groups. Compare the extracted IPA hash before signing, trust the computer and enable Developer Mode if prompted. Personal provisioning typically requires renewal after seven days. Do not uninstall the original app or change its identifier to resolve a signing failure. Binary rollback alone does not restore changed records.
 

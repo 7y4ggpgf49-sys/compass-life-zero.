@@ -472,5 +472,24 @@
       "backend/server.test.mjs"
     ],
     "evidence": "Development build 82. Checkpoint before notification handoff, uncertain dispatch isolation and restart replay tests. Gateway receipt and actual device presentation remain open."
+  },
+  {
+    "tasks": [
+      "FC.1",
+      "FC.2",
+      "FC.3",
+      "FC.5",
+      "FC.8",
+      "FC.12",
+      "FC.13"
+    ],
+    "implementationStatus": "Partially implemented",
+    "files": [
+      "ios-rebuild/Sources/FridayBubble.swift"
+    ],
+    "coverage": [
+      "ios-rebuild/UITests/FridayUITests.swift"
+    ],
+    "evidence": "Build 83 simulator run 53049579617. Compact, Passage and Stage screenshots inspected. Reply opens after paging. Other sizes, voice, physical devices and professional cinematic identity remain unverified."
   }
 ]

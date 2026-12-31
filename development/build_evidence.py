@@ -67,7 +67,17 @@ def attach_runs(report):
         localChecks=dict(backendPassed=131,inventoryTestsPassed=7,syntheticStorageRows=22362),
         physicalEvidence=[],releaseApproved=False)
     attach_current(report['build82'],tests,82)
+    report['build83'] = dict(
+        commit='4fc090a43d82a1ef9f24623848c6a96189c096b8',
+        regression=53049579628, nativeRun=53049579617,
+        package=dict(run=53049572360,artifact=18365740149,bytes=23067986,
+            sha256='9dcc9828d128eff0eaf31169809ba1d5c1620dd8e287264ac71efa0f73e45900',
+            signed=False,checks='CI archive and checksum passed. Independent download returned HTTP 403.'),
+        localChecks=dict(inventoryTestsPassed=7,syntheticStorageRows=22362),
+        physicalEvidence=[],releaseApproved=False)
 
+
+    attach_current(report["build83"],tests,83)
 
 def timing_review(rows):
     modes = ('energy','economy','still')
