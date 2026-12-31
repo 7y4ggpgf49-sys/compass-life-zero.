@@ -137,9 +137,12 @@ import UIKit
     @Published var action = false
     @Published var consultingResearcher = false
     @Published var event:SingularityMood = .greeting { didSet { if oldValue != event { Stability.shared.mark(.friday,mood:event) } } }
-    @Published var text = "" {
-        didSet {
-            if text.isEmpty {
+    private let panel = FridayPanelState()
+    var text:String {
+        get { panel.text }
+        set {
+            panel.text = newValue
+            if newValue.isEmpty {
                 sweeping = false
                 absorbing = false
                 bubblePinned = false
@@ -151,15 +154,15 @@ import UIKit
             }
         }
     }
-    @Published var sweeping = false
-    @Published var absorbing = false
-    @Published var bubblePinned = false
-    @Published var dismissRequested = false
-    @Published var streaming = false
-    @Published var touchingBubble = false
-    @Published private(set) var lastBubble = ""
+    var sweeping:Bool { get { panel.sweeping } set { panel.sweeping = newValue } }
+    var absorbing:Bool { get { panel.absorbing } set { panel.absorbing = newValue } }
+    var bubblePinned:Bool { get { panel.bubblePinned } set { panel.bubblePinned = newValue } }
+    var dismissRequested:Bool { get { panel.dismissRequested } set { panel.dismissRequested = newValue } }
+    var streaming:Bool { get { panel.streaming } set { panel.streaming = newValue } }
+    var touchingBubble:Bool { get { panel.touchingBubble } set { panel.touchingBubble = newValue } }
+    private(set) var lastBubble:String { get { panel.lastBubble } set { panel.lastBubble = newValue } }
     private var queuedBubble:(String,Bool)?
-    @Published var burst = UUID()
+    var burst:UUID { get { panel.burst } set { panel.burst = newValue } }
     @Published var reset = UUID()
     @Published var keyboard = CGFloat.greatestFiniteMagnitude
     @Published var awake = UserDefaults.standard.object(forKey:"friday.startup") as? Bool ?? true

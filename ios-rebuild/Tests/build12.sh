@@ -14,7 +14,12 @@ if [[ "$(uname -s)" == Darwin ]]; then
 fi
 check_suite Sources/SingularityPolicy.swift Tests/SingularityPolicyTest.swift
 check_suite Sources/FridayBubblePolicy.swift Tests/FridayBubbleTest.swift
-check_suite Sources/FridayDialogue.swift Tests/FridayDialogueTest.swift
+if [[ "$(uname -s)" == Linux ]]; then
+  # Swift 6.1 Linux dynamic Observation omits a required runtime symbol.
+  check_suite -static-stdlib Sources/FridayDialogue.swift Tests/FridayDialogueTest.swift
+else
+  check_suite Sources/FridayDialogue.swift Tests/FridayDialogueTest.swift
+fi
 check_suite Sources/FridayPersonalityPolicy.swift Tests/FridayPersonalityTest.swift
 check_suite Sources/FridayRegistry.swift Tests/FridayRegistryTest.swift
 check_suite Sources/FridayWaveform.swift Tests/FridayWaveformTest.swift

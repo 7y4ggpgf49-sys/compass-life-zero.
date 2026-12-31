@@ -104,3 +104,19 @@ extension FridayDialogue {
         return "When you say “\(String(fragment.prefix(70)))”, what stands out most to you?"
     }
 }
+
+import Observation
+
+// Observed through LivingFriday. A bubble touch must not publish a global
+// workspace change. SwiftUI subscribes only to properties actually read.
+@Observable final class FridayPanelState {
+    var text = ""
+    var sweeping = false
+    var absorbing = false
+    var bubblePinned = false
+    var dismissRequested = false
+    var streaming = false
+    var touchingBubble = false
+    var lastBubble = ""
+    var burst = UUID()
+}

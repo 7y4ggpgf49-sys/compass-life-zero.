@@ -1,7 +1,27 @@
+import Observation
 import Foundation
 
 @main enum FridayDialogueTest {
     static func main() async {
+        let panel = FridayPanelState()
+        final class Counter: @unchecked Sendable {
+            let lock = NSLock()
+            private var changes = 0
+            func increment() { lock.withLock { changes += 1 } }
+            var value:Int { lock.withLock { changes } }
+        }
+        let textChanges = Counter(),pinChanges = Counter()
+        _ = withObservationTracking { panel.text } onChange: { textChanges.increment() }
+        _ = withObservationTracking { panel.bubblePinned } onChange: { pinChanges.increment() }
+        panel.absorbing = true
+        panel.touchingBubble = true
+        panel.burst = UUID()
+        precondition(pinChanges.value == 0 && textChanges.value == 0)
+        panel.bubblePinned = true
+        precondition(pinChanges.value == 1 && textChanges.value == 0)
+        panel.text = "Next message"
+        precondition(textChanges.value == 1)
+        print("PASS • bubble observation isolates text, pin, gesture and transition invalidations")
         precondition(FridayDialogue.interruption("Hey Friday, wait!",output:"We have a meeting."))
         precondition(!FridayDialogue.interruption("Friday, stop",output:"You can say Friday stop."))
         precondition(!FridayDialogue.interruption("stop",output:"Nothing scheduled."))

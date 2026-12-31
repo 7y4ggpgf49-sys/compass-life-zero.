@@ -21,6 +21,7 @@ import CryptoKit
     }
     func begin() {
         link?.invalidate()
+        label = "startup"
         started = ProcessInfo.processInfo.systemUptime
         stamps.removeAll(); spans.removeAll(); worst = 0; stalled = "none"
         let source = CADisplayLink(target:self,selector:#selector(frame(_:)))
@@ -231,7 +232,7 @@ struct FridaySimulatorCheck:View {
             try await Task.sleep(for:.milliseconds(1400))
             let cleared = !owner.orbFrame.intersects(originalFrame)
             if owner.attention?.id == testID { owner.attention = nil }
-            print("Guided clearance observation",cleared ? "clear" : "no verified clearance")
+            let clearance = cleared ? "clear" : "not-cleared"
             try verify(!owner.orbFrame.isEmpty,"companion remained available")
             probe.mark("route")
             let actions = FridayActions()
@@ -294,6 +295,7 @@ struct FridaySimulatorCheck:View {
                 try await Task.sleep(for:.milliseconds(100))
             }
             try verify(owner.text == "A second message","dismiss and assemble queued message")
+            probe.mark("dismiss")
             owner.dismissRequested = true
             for _ in 0..<60 {
                 if owner.text.isEmpty { break }
@@ -303,7 +305,7 @@ struct FridaySimulatorCheck:View {
             probe.mark("reopen")
             owner.reopenBubble()
             try verify(owner.bubblePinned && owner.text == "A second message","reopen last bubble")
-            let metrics = probe.end()
+            let metrics = probe.end()+" • guided clearance "+clearance
             try checkBackup(taskID:tasks[0].id)
             let workflow = "run workflow add task Rehearse launch tomorrow at noon then list urgent tasks"
             _ = try await actions.workflow(workflow,db:db)
