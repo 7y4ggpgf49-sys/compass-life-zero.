@@ -14,7 +14,7 @@ class GateTests(unittest.TestCase):
         current=Path(__file__).resolve().parent
         self.root=Path(scratch.name)/'development'
         self.root.mkdir()
-        for name in ['tracker.py','personal_os.py','personal_os.txt','apple_native.py','apple_native.txt','completion73.py','evidence73.json','directives73.txt','apple72.json','projection69.json','extensions.txt','apple67.json','apple68.json','apple66.json','baseline57.json','progress.json','evidence.json','requirements.txt','agent-acceptance.json']:
+        for name in ['tracker.py','build_evidence.py','apple80.json','apple80b.json','personal_os.py','personal_os.txt','apple_native.py','apple_native.txt','completion73.py','evidence73.json','directives73.txt','apple72.json','projection69.json','extensions.txt','apple67.json','apple68.json','apple66.json','baseline57.json','progress.json','evidence.json','requirements.txt','agent-acceptance.json']:
             shutil.copy(current/name,self.root/name)
         (self.root.parent/'ios-rebuild').symlink_to(current.parent/'ios-rebuild',target_is_directory=True)
         (self.root.parent/'backend').symlink_to(current.parent/'backend',target_is_directory=True)

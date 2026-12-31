@@ -105,6 +105,8 @@ def reconcile(report):
             files=row['files'],dependencies=row['dependencies'],coverage=row['coverage'],
             verificationEvidence=[],remainingDefects=[row['acceptance']],externalBlockers=blocked,
             lastUpdatedBuild=BUILD) for i,text in enumerate(row['tasks'],1)]
+    from build_evidence import attach_runs
+    attach_runs(report)
     report['completionDirectives']=list(rows.values())
     ids=[t['id'] for p in phases+report['completionDirectives'] for t in p['tasks']]
     assert len(ids)==len(set(ids))

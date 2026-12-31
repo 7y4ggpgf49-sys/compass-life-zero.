@@ -21,24 +21,27 @@ def export(folder):
     data=(root/'master.json').read_bytes()
     report=json.loads(data)
     build=report['completionDirectives'][0]['lastUpdatedBuild']
-    assert build==75
+    assert build==80
     groups=[t for p in report['phases'] for t in p['tasks']]
     extras=[t for p in report['completionDirectives'] for t in p['tasks']]
     assert len(groups)==report['requirementCounts']['original']
     assert len(groups+extras)==len(set(t['id'] for t in groups+extras))
     folder.mkdir(exist_ok=True,parents=True)
-    files={'Compass75-Master-Tracker.json':data}
+    files={f'Compass{build}-Master-Tracker.json':data}
     for name in ('agents','connections'):
         files[name+'.csv']=table(report[name])
-    for name,items in [('original',groups),('additional',extras)]:
-        fields=['id','phase','requirement','implementationStatus','verification','files','dependencies','coverage',
+    for name,items in [('original',groups),('additional',extras),*[(label,[t for p in report[key] for t in p['tasks']]) for label,key in [('apple-native','appleNative'),('personal-os','personalOS'),('adaptive-presence','adaptivePresence')]]]:
+        fields=['id','phase','requirement','implementationStatus','verification','physicalStatus','automaticStatus','files','dependencies','coverage',
                 'verificationEvidence','remainingDefects','externalBlockers','lastUpdatedBuild']
         files[name+'.csv']=table([{k:t[k] for k in fields} for t in items])
-    for file in ['CHECKPOINT.md','endurance74.txt','directives73.txt','evidence73.json']+[
-            f'{stem}{b}.{ext}' for b in (74,75) for stem,ext in [('DEVICE','md'),('validation','md'),('files','txt'),
+    for file in ['CHECKPOINT.md','endurance74.txt','directives73.txt','evidence73.json','apple_native.txt','architecture77.md','personal_os.txt','files78.txt','files79.txt','portable79.txt','files80.txt','portable80.txt','DEVICE80.md','validation80.md']+[
+            f'{stem}{b}.{ext}' for b in (74,75,76,77) for stem,ext in [('DEVICE','md'),('validation','md'),('files','txt'),
             ('apple','json'),('portable','txt'),('projection-images/Full','jpg'),('projection-images/Portrait','jpg')]]:
         files[file]=(root/file).read_bytes()
-    for file in ['Character/README.md','Character/LICENSE.ASSETS.md','Character/inputs.sha256','WORKSPACE-AUDIT.md']:
+    for file in ['apple80b.json','projection-images/Full80b.jpg','projection-images/Portrait80b.jpg','apple80.json','projection-images/Full80.jpg','projection-images/Portrait80.jpg']:
+        if (root/file).is_file():
+            files[file]=(root/file).read_bytes()
+    for file in ['Character/README.md' ,'Character/LICENSE.ASSETS.md','Character/inputs.sha256','WORKSPACE-AUDIT.md']:
         files[file]=(root.parent/'ios-rebuild'/file).read_bytes()
     files['SHA256SUMS.txt']=''.join(hashlib.sha256(raw).hexdigest()+'  '+n+'\n' for n,raw in files.items()).encode()
     for name,raw in files.items():

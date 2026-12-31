@@ -1,0 +1,133 @@
+{
+  "build": 77,
+  "simulator": [],
+  "measurements": [
+    {
+      "callback": "Simulator display",
+      "count": 154,
+      "meanHz": 18.151448748094342,
+      "maxGapSeconds": 1.5465828750000128,
+      "exercise": "mixed",
+      "configuration": "energy",
+      "fixture": "passed",
+      "clearance": "not-cleared",
+      "callbackStage": "pin",
+      "stageMillis": {
+        "startup": 0,
+        "guidance": 1403,
+        "route": 25,
+        "readback": 0,
+        "priorities": 0,
+        "receipt": 47,
+        "planner": 1097,
+        "assistant": 1431,
+        "minimize": 700,
+        "firstBubble": 783,
+        "pin": 1633,
+        "dismiss": 1556,
+        "reopen": 0
+      },
+      "mainActorLateSeconds": 1.385760708333305,
+      "wakeFrom": "planner",
+      "wakeTo": "assistant"
+    },
+    {
+      "callback": "Simulator display",
+      "count": 195,
+      "meanHz": 25.924491100040598,
+      "maxGapSeconds": 2.1861665833333745,
+      "exercise": "mixed",
+      "configuration": "economy",
+      "fixture": "passed",
+      "clearance": "not-cleared",
+      "callbackStage": "firstBubble",
+      "stageMillis": {
+        "startup": 0,
+        "guidance": 1402,
+        "route": 26,
+        "readback": 0,
+        "priorities": 0,
+        "receipt": 25,
+        "planner": 659,
+        "assistant": 1432,
+        "minimize": 746,
+        "firstBubble": 111,
+        "pin": 1575,
+        "dismiss": 1701,
+        "reopen": 0
+      },
+      "mainActorLateSeconds": 1.3874643333333097,
+      "wakeFrom": "planner",
+      "wakeTo": "assistant"
+    },
+    {
+      "callback": "Simulator display",
+      "count": 71,
+      "meanHz": 16.600792646346587,
+      "maxGapSeconds": 1.284723750000012,
+      "exercise": "mixed",
+      "configuration": "still",
+      "fixture": "passed",
+      "clearance": "clear",
+      "callbackStage": "minimize",
+      "stageMillis": {
+        "startup": 0,
+        "guidance": 1427,
+        "route": 16,
+        "readback": 0,
+        "priorities": 0,
+        "receipt": 20,
+        "planner": 621,
+        "assistant": 1277,
+        "minimize": 666,
+        "firstBubble": 102,
+        "pin": 104,
+        "dismiss": 105,
+        "reopen": 0
+      },
+      "mainActorLateSeconds": 1.2278623750000406,
+      "wakeFrom": "planner",
+      "wakeTo": "assistant"
+    },
+    {
+      "callback": "Simulator display",
+      "count": 437,
+      "meanHz": 54.61598215836158,
+      "maxGapSeconds": 0.5947072499999422,
+      "exercise": "isolated",
+      "configuration": "portrait",
+      "mainActorLateSeconds": 0.546258958333351,
+      "wakeFrom": "startup",
+      "wakeTo": "startup"
+    },
+    {
+      "callback": "Projection draw",
+      "count": 437,
+      "meanHz": 30.84921494246233,
+      "maxGapSeconds": 6.146113666666679,
+      "exercise": "isolated",
+      "configuration": "portrait"
+    },
+    {
+      "callback": "Simulator display",
+      "count": 448,
+      "meanHz": 55.875,
+      "maxGapSeconds": 0.16682616666662398,
+      "exercise": "isolated",
+      "configuration": "full",
+      "mainActorLateSeconds": 0.1144707916666448,
+      "wakeFrom": "startup",
+      "wakeTo": "startup"
+    },
+    {
+      "callback": "Projection draw",
+      "count": 444,
+      "meanHz": 54.77405557823285,
+      "maxGapSeconds": 0.15080745833336096,
+      "exercise": "isolated",
+      "configuration": "full"
+    }
+  ],
+  "physical": [],
+  "interpretation": "Intervals between callbacks, not hardware FPS. Stage at callback arrival does not establish causation. Durations include waits."
+}

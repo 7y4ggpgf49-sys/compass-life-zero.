@@ -1,0 +1,7 @@
+# Compass Personal 1.6 · Build 76 intermediate evidence
+
+Source 33bb280fe9e45f61c135685994f069cb3eca1229. [Apple job](https://github.com/7y4ggpgf49-sys/compass-life-zero./actions/runs/53015214940) · [Personal IPA](https://github.com/7y4ggpgf49-sys/compass-life-zero./actions/runs/53015205375/artifacts/18350886330) · [Simulator recordings](https://github.com/7y4ggpgf49-sys/compass-life-zero./actions/runs/53015214940/artifacts/18351087864). No physical sign-off.
+
+The renderer preserves six core paths, fixes sampling resolution by size, bounds stroke width and fades secondary detail. The captured Portrait76 and Full76 center crops no longer show the thick polygonal change visible in Portrait75. A single pair of still images cannot exclude intermittent glitches. No cinematic human is enabled.
+
+The Personal, full app, widget and Watch checks passed. 20 simulator UI tests passed in 600.203 seconds. The three synthetic guide targets cleared. See apple76.json and portable76.txt. The mixed workloads recorded peak display gaps of 1.904, 1.475 and 0.970 seconds, respectively. A separate simulator-only main actor probe measured the worst excess delay over a requested 50 ms wake as 1.109, 0.926 and 0.914 seconds. All three spans began on Planner and ended on Assistant. This locates the transition for investigation but does not identify a root cause. The isolated portrait and full draw callback means were 56.46 and 59.19 Hz. Neither is physical hardware FPS.
