@@ -1,34 +1,5 @@
 import SwiftUI
 
-struct GuideIsland:View {
-    @ObservedObject private var store = VerificationStore.shared
-    @State private var expanded = false
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    var body:some View {
-        VStack(alignment:.leading,spacing:4) {
-            HStack {
-                Button { expanded.toggle() } label: {
-                    Label(store.step?.title ?? "Guidance",systemImage:expanded ? "chevron.up" : "chevron.down")
-                        .lineLimit(1).frame(minHeight:44)
-                }.buttonStyle(.plain)
-                Spacer()
-                Button("Continue") { store.resumeGuide() }.disabled(store.items.isEmpty)
-                    .accessibilityIdentifier("guide.continue")
-                Button { store.showing = true } label: { Image(systemName:"list.bullet.clipboard").frame(width:44,height:44) }
-                    .accessibilityLabel("Setup and verification")
-            }
-            if expanded {
-                Text(store.liveStatus).bold()
-                Text("\(store.pendingGuide.count) queued • \(store.book.guidance?.deferred.count ?? 0) deferred")
-                if let step = store.step { Text(step.steps).lineLimit(3) }
-                Button("Session options") { store.showing = true }
-            }
-        }.font(.subheadline).padding(.horizontal).background(.regularMaterial)
-        .animation(reduced ? nil : .easeInOut(duration:0.2),value:expanded)
-        .onChange(of:store.guideOpen) { _,open in if open { expanded = false } }
-    }
-}
-
 struct VerificationCenter:View {
     @ObservedObject private var store = VerificationStore.shared
     @State private var mode = GuideMode.all
@@ -42,7 +13,17 @@ struct VerificationCenter:View {
                 Text("\(store.pendingGuide.count) queued • \(store.book.guidance?.deferred.count ?? 0) deferred")
                     .accessibilityIdentifier("verification.coverage")
                 if let step = store.step { Text(step.title).font(.headline) }
-                Button("Continue") { store.resumeGuide() }.disabled(store.items.isEmpty)
+                if store.step != nil || !store.pendingGuide.isEmpty {
+                    Button(store.step == nil ? "Start guidance" : "Resume guidance") { store.resumeGuide(host:.center) }
+                        .disabled(store.items.isEmpty)
+                        .accessibilityIdentifier("guide.continue")
+                } else if !store.items.isEmpty {
+                    Text("No further steps in this queue")
+                }
+                if let session = store.book.guidance {
+                    Text("\(session.reviewed.count) reviewed in this session").font(.caption)
+                    if !session.deferred.isEmpty { Button("Revisit deferred steps") { store.revisitGuide() } }
+                }
                 if !store.notice.isEmpty { Text(store.notice) }
                 if store.items.isEmpty { Button("Reload checklist") { Task { await store.start() } } }
             }
@@ -64,7 +45,7 @@ struct VerificationCenter:View {
                         }.searchable(text:$search)
                     }
                 }
-                Button("Start • "+mode.rawValue) { store.beginGuide(mode,route:route,selection:selection,minutes:minutes) }
+                Button("Start • "+mode.rawValue) { store.beginGuide(mode,route:route,selection:selection,minutes:minutes,host:.center) }
                     .disabled(store.items.isEmpty || (mode == .custom && selection.isEmpty))
                 Text("A new session replaces the queue and previous-step history. Saved answers and verification results stay on this device.").font(.caption)
             }
@@ -75,6 +56,7 @@ struct VerificationCenter:View {
                 NavigationLink("Connections") { ConnectionCommandCenter() }
             }
         }.navigationTitle("Startup & Verification").navigationBarTitleDisplayMode(.inline)
+        .modifier(GuidePresentation(host:.center))
         .task { await store.start();store.refreshSetup() }
     }
 }
@@ -114,14 +96,6 @@ struct GuidedWalkthrough:View {
                 }
                     .environment(\.guidedTarget,item)
                     .id(item.id+"#"+String(store.book.guidance?.attempts[item.id] ?? 0))
-            } else {
-                List {
-                    Text("No further steps in this queue")
-                    Text("\(store.book.guidance?.reviewed.count ?? 0) reviewed • \(store.book.guidance?.deferred.count ?? 0) deferred")
-                    Text("Technical coverage and outstanding failures are tracked separately.")
-                    if store.book.guidance?.deferred.isEmpty == false { Button("Revisit deferred steps") { store.revisitGuide() } }
-                    Button("Exit") { store.moveGuide(.pause) }
-                }
             }
         }.interactiveDismissDisabled()
         .onChange(of:store.running) { old,new in

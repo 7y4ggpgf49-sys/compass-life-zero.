@@ -38,7 +38,8 @@ extension VerificationItem {
     @Published private(set) var book = VerificationLedger()
     @Published var notice = ""
     @Published var showing = false
-    @Published var guideOpen = false
+    @Published private var guideOpen = false
+    @Published private(set) var guideHost:GuidePresenter = .root
     @Published var pendingGuide = [String]()
     private var draftKey:String?
     private var noteWriter:Task<Void,Never>?
@@ -55,13 +56,6 @@ extension VerificationItem {
     private var writer:Task<Void,Never>?
     private var dirty = false
     private var observations = [String:SetupState]()
-    var liveStatus:String {
-        guard !items.isEmpty else { return loading ? "Reading checklist" : "Startup & Verification" }
-        let open = book.history.values.filter { $0.last?.status == .fail }.count
-        if open > 0 { return "\(open) recorded failures" }
-        if active != nil { return "Resume verification" }
-        return book.changes.count == 1 ? "Review first setup" : "Review this build"
-    }
     var active:VerificationItem? { book.active.flatMap { index[$0] } }
     nonisolated private static var url:URL {
         #if DEBUG && targetEnvironment(simulator)
@@ -262,15 +256,31 @@ extension VerificationItem {
     }
 }
 
+// Present from the initiating navigation level. Settings and quick commands
+// already use sheets and cannot present a second cover from the tab root.
+enum GuidePresenter { case root,center,detail }
+
+struct GuidePresentation:ViewModifier {
+    @ObservedObject private var store = VerificationStore.shared
+    let host:GuidePresenter
+    init(host:GuidePresenter) { self.host = host }
+    func body(content:Content) -> some View {
+        content.fullScreenCover(isPresented:Binding(get:{
+            store.guideHost == host && store.activeGuidance
+        },set:{ presented in
+            if !presented && store.guideHost == host && store.activeGuidance { store.moveGuide(.pause) }
+        })) { GuidedWalkthrough().modifier(OrbitSheet()) }
+    }
+}
+
 struct VerificationHost:ViewModifier {
     @ObservedObject private var store = VerificationStore.shared
     @Environment(\.scenePhase) private var phase
     func body(content:Content) -> some View {
         content.task { await store.start() }
-            .safeAreaInset(edge:.top,spacing:0) { GuideIsland() }
-            .fullScreenCover(isPresented:$store.guideOpen) { GuidedWalkthrough().modifier(OrbitSheet()) }
+            .modifier(GuidePresentation(host:.root))
             .onReceive(ConnectionEngine.shared.$ledger) { value in store.importProbes(value.records) }
-            .onChange(of:phase) { _,next in if next == .background { store.showing = false;store.persist() } }
+            .onChange(of:phase) { _,next in if next == .background { store.suspendGuide() } }
             .orbitSheet(isPresented:$store.showing) {
                 NavigationStack {
                     VerificationCenter()
@@ -547,7 +557,7 @@ struct VerificationDetail:View {
         List {
             Section {
                 Text(verbatim:item.title).font(.title3.bold())
-                Button("Guide this item") { store.beginGuide(.custom,selection:[item.id]) }
+                Button("Guide this item") { store.beginGuide(.custom,selection:[item.id],host:.detail) }
                 Text(item.id+" · "+item.source).font(.caption).textSelection(.enabled)
                 Text(item.requirement)
                 if !item.dependencies.isEmpty { Text("Depends on "+item.dependencies.joined(separator:", ")).font(.caption) }
@@ -572,6 +582,7 @@ struct VerificationDetail:View {
         }
         .navigationTitle("Verification").navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
+        .modifier(GuidePresentation(host:.detail))
         .onAppear { store.select(item) }
         .onDisappear { stopMic() }
         .onChange(of:phase) { _,p in if p != .active { stopMic() } }
@@ -599,33 +610,27 @@ struct VerificationDetail:View {
 }
 
 struct VerificationHomeLink:View {
-    @ObservedObject private var store = VerificationStore.shared
     var body:some View {
-        NavigationLink { VerificationCenter() } label: {
-            VStack(alignment:.leading) {
-                Text("Startup & Verification")
-                if !store.items.isEmpty {
-                    Text(store.liveStatus).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        }.accessibilityIdentifier("verification.open")
+        NavigationLink("Startup & Verification") { VerificationCenter() }
+            .accessibilityIdentifier("verification.open")
     }
 }
 
 extension VerificationStore {
+    var activeGuidance:Bool { book.guidance?.presentsGuide(requested:guideOpen,resolvedID:step?.id) == true }
     var step:VerificationItem? { book.guidance?.current.flatMap { index[$0] } }
     func rebuildGuide() {
         let session = book.guidance ?? GuideSession()
         pendingGuide = session.queue(items,ledger:book,setup:observations,draft:draftKey)
     }
-    func beginGuide(_ mode:GuideMode,route:Int = 0,selection:Set<String> = [],minutes:Int = 5) {
+    func beginGuide(_ mode:GuideMode,route:Int = 0,selection:Set<String> = [],minutes:Int = 5,host:GuidePresenter = .root) {
         guard !items.isEmpty else { return }
         var session = GuideSession(mode:mode,selection:selection,route:route,build:book.build,minutes:minutes)
         if mode == .custom,selection.count == 1 { session.current = selection.first }
         book.guidance = session
-        resumeGuide()
+        resumeGuide(host:host)
     }
-    func resumeGuide() {
+    func resumeGuide(host:GuidePresenter = .root) {
         guard !items.isEmpty else { return }
         refreshSetup()
         var session = book.guidance ?? GuideSession()
@@ -633,24 +638,30 @@ extension VerificationStore {
         session.paused = false
         book.guidance = session
         selectStep()
-        if showing {
-            showing = false
-            Task {
-                try? await Task.sleep(for:.milliseconds(400))
-                if book.guidance?.paused == false { guideOpen = true }
-            }
-        } else { guideOpen = true }
+        guard step != nil else { return }
+        if !guideOpen { guideHost = showing && host == .root ? .center : host }
+        guideOpen = true
+    }
+    func suspendGuide() {
+        if guideOpen { moveGuide(.pause) }
+        else { persist() }
+        showing = false
     }
     private func selectStep() {
         rebuildGuide()
         if step == nil { book.guidance?.current = pendingGuide.first }
+        if step == nil { guideOpen = false }
         persist()
     }
     func moveGuide(_ intent:GuideIntent) {
         switch intent {
         case .previous:book.guidance?.previous()
         case .skip:book.guidance?.advance(deferItem:true)
-        case .pause:book.guidance?.paused = true;guideOpen = false;persist();return
+        case .pause:
+            book.guidance?.paused = true
+            guideOpen = false
+            persist()
+            return
         case .resume:resumeGuide();return
         case .begin(let mode):beginGuide(mode);return
         case .retry:
@@ -662,11 +673,11 @@ extension VerificationStore {
     func guideCommand(_ intent:GuideIntent) -> String {
         guard !items.isEmpty else { showing = true;return "The checklist needs to load. Try again when ready." }
         if case .begin(let mode) = intent { beginGuide(mode);return mode.rawValue }
-        if intent == .resume { resumeGuide();return step?.title ?? "Review your session summary." }
+        if intent == .resume { resumeGuide();return step?.title ?? "No further steps in this queue." }
         guard book.guidance != nil else { return "Start a guided session first." }
         moveGuide(intent)
         if intent != .pause && !guideOpen { resumeGuide() }
-        return intent == .pause ? "Paused guidance." : step?.title ?? "Review your session summary."
+        return intent == .pause ? "Paused guidance." : step?.title ?? "No further steps in this queue."
     }
     func noteGuide(_ text:String) {
         book.guidance?.comment = String(text.prefix(500))
@@ -677,7 +688,7 @@ extension VerificationStore {
         }
     }
     func nextGuide(_ item:VerificationItem,answer:Bool = false,result:TestVerdict? = nil) {
-        guard step?.id == item.id else { return }
+        guard activeGuidance,step?.id == item.id else { return }
         if let result {
             #if targetEnvironment(simulator)
             let method = "User • simulator"
@@ -698,7 +709,8 @@ extension VerificationStore {
         selectStep()
     }
     func revisitGuide() {
+        guard book.guidance != nil else { return }
         book.guidance?.deferred.removeAll()
-        selectStep()
+        resumeGuide(host:.center)
     }
 }

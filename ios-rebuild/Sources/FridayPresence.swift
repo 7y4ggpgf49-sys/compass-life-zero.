@@ -174,3 +174,14 @@ struct FridayRibbonBudget {
         index < 6 ? 1 : min(1,max(0,detail*3-Double(index%3)))
     }
 }
+
+enum FridayPresenceController:String {
+    case standby, message, listening = "Listening", speaking = "Speaking", reasoning = "Thinking"
+    static func select(active:Bool,occupied:Bool,message:Bool,listening:Bool,speaking:Bool,thinking:Bool) -> Self {
+        guard active && !occupied else { return .standby }
+        if listening { return .listening }
+        if message { return .message }
+        if speaking { return .speaking }
+        return thinking ? .reasoning : .standby
+    }
+}

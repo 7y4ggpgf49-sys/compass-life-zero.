@@ -68,6 +68,7 @@ struct FridayHome:View {
 }
 
 struct FridayQuickPanel:View {
+    @State private var presentation = false
     @ObservedObject var owner:LivingFriday
     @AppStorage("singularity.sleep") private var sleeping = false
     @AppStorage("singularity.focus") private var focus = false
@@ -81,6 +82,7 @@ struct FridayQuickPanel:View {
                         .padding().compassCard().privacySensitive()
                 }
                 Section(owner.context ?? "Quick commands") {
+                    Button("Presentation") { presentation = true }
                     if !owner.lastBubble.isEmpty {
                         Button("Reopen last dialogue") {
                             muted = false
@@ -125,6 +127,7 @@ struct FridayQuickPanel:View {
             }.pageIdentity("FridayQuickPanel").navigationTitle("Friday").navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("Close") { owner.menu = false } }
         }
+        .fullScreenCover(isPresented:$presentation,onDismiss:{ owner.menu = false }) { PresenceStage(owner:owner) }
     }
     private func submit(_ command:String) {
         owner.menu = false
@@ -175,32 +178,7 @@ struct FridayPreferences:View {
             Section("Living Intelligence") {
                 Toggle("Show Friday",isOn:$visible)
                 Toggle("App animations",isOn:$motion)
-                Button("Enable contextual movement") {
-                    visible = true
-                    owner.hiddenUntil = nil
-                    sleeping = false
-                    focus = false
-                    motion = true
-                    distort = true
-                    roam = true
-                    intensity = max(0.82,intensity)
-                    strength = 1
-                    density = max(0.7,density)
-                    owner.manualUntil = .distantPast
-                    owner.reset = UUID()
-                }.disabled(reduce || voiceOver)
-                if reduce { Text("iOS Reduce Motion is on. Turn it off in Accessibility → Motion to see movement.") }
-                else if voiceOver { Text("Roaming and gestures are paused for VoiceOver.") }
-                else if !motion { Text("App animations are off. Turn them on to see Friday move.") }
-                else if sleeping || focus { Text("Sleep or Focus is pausing movement. Review Interruptions below.") }
-                else if !roam { Text("Position is locked. Drag Friday to reposition her.") }
-                LabeledContent("Diameter",value:"\(Int(size)) pt")
-                Slider(value:$size,in:30...80,step:1).accessibilityIdentifier("friday.diameter").accessibilityLabel("Friday diameter").accessibilityValue("\(Int(size)) points")
-                Toggle("Move for guidance and clearance",isOn:$roam)
-                Button("Return to the upper right") {
-                    visible = true; owner.hiddenUntil = nil; x = 0.97; y = 0.10; owner.reset = UUID()
-                }
-                Text("Tap to type in place, double tap for voice, hold for commands or drag to move. Turn exploration off to stay near your chosen position.").font(.footnote)
+                Text("Friday stays offscreen until needed. Open Presentation from Quick commands for immersive energy and conversation.").font(.footnote)
                 NavigationLink("Friday appearance and presets") { CinemaStudio() }
                 PresenceControls()
             }.id("Living Intelligence")

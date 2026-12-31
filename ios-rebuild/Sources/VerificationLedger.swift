@@ -142,7 +142,7 @@ extension VerificationLedger {
 enum GuidedChecks {
     static let rows:[(String,String,String,String,String)] = [
         ("transfer","Purposeful energy travel","FridayFlight.FridayFlight","After startup leave Friday untouched for a minute. Start guidance, open a field and switch workspaces. Repeat with movement locked.","No wandering. Transfers compress before moving, avoid controls and restore at rest. Locked position remains stable except for safety."),
-        ("placement","Manual position and scale","FridayLivingLayer.SingularityField","Drag to all four corners, change diameter, open and dismiss the keyboard, then rotate the phone. Repeat with Reduce Motion.","No clipped edges, unwanted scaling or lost edits. Touch and keyboard controls remain available."),
+        ("placement","Workspace clearance","FridayOrbit.FridaySurface","Switch tabs, open and dismiss the keyboard, then rotate the phone. Repeat with Reduce Motion.","No idle overlay or clipped edges. Touch and keyboard controls remain available."),
         ("standby","Standby and voice response","FridayDisplay.PresenceScene","Compare active speech with silence, interruption, sleep and Low Power Mode. Check both light and dark mode.","The energy display follows measured speech, stops reacting on interruption and leaves navigation responsive."),
         ("gait","Character movement acceptance","FridayDisplay.PresenceRig","Blocked until an approved rig is enabled. Record walking, turns, seated rest, standing, weight shifts, pointing, landing and takeoff.","Inspect planted feet, hands, eyes and clothing. Energy motion does not verify skeletal animation."),
         ("briefing","Present a saved record","GravityPreview.ProjectionBriefing","Open fullscreen presence. In Present choose a logged metric, inspect a bar, then compare Missions with Mission Control. Use a test profile.","The selected date matches the local record. Missing days stay unknown. Friday follows the visible panel and does not cover its controls."),
@@ -227,6 +227,10 @@ struct GuideSession:Codable {
     var attempts = [String:Int]()
     var preferred = Set<Int>()
     var minutes = 5
+    // Presentation intent belongs to this process, never to a restored ledger.
+    func presentsGuide(requested:Bool,resolvedID:String?) -> Bool {
+        requested && !paused && current != nil && current == resolvedID
+    }
     mutating func migrate(_ version:String) {
         if build != version { reviewed.removeAll();attempts.removeAll();build = version }
     }

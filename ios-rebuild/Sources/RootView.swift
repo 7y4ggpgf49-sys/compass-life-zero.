@@ -177,29 +177,18 @@ private struct NativeCompassTabView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduce
     @StateObject private var companion = LivingFriday()
-    @AppStorage("home.activeTab") private var tab = 0
+    @AppStorage("home.nativeTab") private var tab = CompassDestination.restored(current:-1,legacy:UserDefaults.standard.integer(forKey:"home.activeTab"))
     @State private var routineError = ""
     @State private var alertRevision = UUID()
     @AppStorage("recovery.pause.automation") private var paused = false
     @AppStorage("compass.motion") private var motion = true
-    @AppStorage("compass.shortcut") private var shortcut = -1
+
 
     var body: some View {
         AssistantScreen { conversation in
             AnyView(
-                TabView(selection:$tab) {
-                    ForEach(safeAppearance ? [0,1,2,3,4] : layouts.current.tabs,id:\.self) { index in
-                        switch index {
-                        case 0: HomeScreen(tab:$tab).studioScope("Home").tabItem { Label("Home", systemImage: "square.grid.2x2") }.tag(0)
-                        case 1: PlannerScreen().studioScope("Planner").tabItem { Label("Planner", systemImage: "calendar") }.tag(1)
-                        case 2: FridayHome(conversation:conversation).studioScope("Assistant").tabItem { Label("Assistant", systemImage: "sparkles") }.tag(2)
-                        case 3: MoreScreen().studioScope("More").tabItem { Label("More", systemImage: "square.grid.3x3") }.tag(3)
-                        case 4: SettingsScreen(onLock: onLock).studioScope("Settings").tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
-                        default:EmptyView()
-                        }
-                    }
-                }
-                .modifier(FridayAccess(tab:$tab))
+                CompassDestinations(tab:$tab,order:safeAppearance ? [0,1,2,3,4] : layouts.current.tabs,
+                    today:HomeScreen(tab:$tab),conversation:conversation,onLock:onLock)
             )
         }
         .modifier(VerificationHost())
@@ -228,9 +217,6 @@ private struct NativeCompassTabView: View {
         .environment(\.orbitSession,companion)
         .transaction { if !Stability.Service.effects.enabled { $0.disablesAnimations = true } }
         .animation(reduce || !motion ? nil : .easeOut(duration:0.22),value:tab)
-        .onChange(of:shortcut,initial:true) { _, value in
-            if (0...4).contains(value) { tab = value; shortcut = -1; if value == 2 { companion.open() } }
-        }
         .task(id:phase == .active && !paused) {
             guard phase == .active, Stability.Service.automation.enabled else { return }
             while !Task.isCancelled && Stability.Service.automation.enabled {
@@ -308,13 +294,13 @@ struct HomeScreen: View {
     @ViewBuilder private func dashboard(_ card:StudioCard) -> some View {
         switch card {
         case .day:
-            Button { tab = 1 } label: {
+            Button { UserDefaults.standard.set(CompassDestination.planner.id,forKey:"compass.shortcut") } label: {
                 DayCompass(done:today.filter(\.isComplete).count,total:today.count)
             }.buttonStyle(.plain).fridayLens(.control)
         case .friday:
             Button { tab = 2 } label: {
                 HStack {
-                    FridayWave(live:true).frame(width:52,height:28).background(Color.black,in:Capsule()).accessibilityHidden(true)
+                    Image(systemName:"waveform").foregroundStyle(.secondary).accessibilityHidden(true)
                     Text("Talk to Friday").font(.headline)
                     Spacer()
                     if !typeSize.isAccessibilitySize { Image(systemName:"arrow.up.right").accessibilityHidden(true) }
@@ -418,6 +404,7 @@ struct HomeScreen: View {
                             .font(.caption.weight(.medium)).tracking(2).foregroundStyle(Atlas.accent)
                         Text(greeting).font(.largeTitle.weight(.semibold)).fontDesign(.rounded)
                             .accessibilityAddTraits(.isHeader)
+                        TodayActions()
                         HomeActivityLink()
                         DisclosureGroup("Setup and preferences") {
                             VStack(alignment:.leading,spacing:0) {

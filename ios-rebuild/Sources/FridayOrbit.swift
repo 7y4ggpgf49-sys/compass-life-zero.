@@ -85,12 +85,6 @@ struct OrbitComposer:View {
             }
             .task(id:sending) {
                 guard sending else { return }
-                if !reduce && motion && !frame.isEmpty {
-                    owner.absorbing = true
-                    defer { owner.absorbing = false }
-                    withAnimation(.easeIn(duration:0.18)) { progress = 1 }
-                    do { try await Task.sleep(for:.milliseconds(190)) } catch { return }
-                }
                 guard owner.phase == .active,owner.keyboardReply,!Task.isCancelled else { sending = false; return }
                 writing = false
                 owner.submitOrbit(owner.orbitDraft)
@@ -102,30 +96,23 @@ struct OrbitHost:ViewModifier {
     @ObservedObject var owner:LivingFriday
     var settings = false
     var modal:UUID?
-    @AppStorage("recovery.pause.effects") private var paused = false
-    @State private var frame = CGRect.zero
-    @AppStorage("friday.bar") private var enabled = true
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @AppStorage("compass.motion") private var motion = true
     func body(content:Content) -> some View {
         content.environment(\.orbitSession,owner).environment(\.fridayGravity,owner.gravity)
-            .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { frame = $0 }
-            .overlay(alignment:.topLeading) {
-                if !frame.isEmpty && !paused {
-                    if modal == nil {
-                        FridayLivingLayer(owner:owner,settings:settings,screen:frame)
-                    } else if owner.modalHosts.last == modal && owner.awake && enabled && owner.hiddenUntil == nil {
-                        SingularityField(owner:owner,moving:motion && !reduced && owner.phase == .active,
-                            lowPower:ProcessInfo.processInfo.isLowPowerModeEnabled,settings:false,screen:frame,vortex:false)
-                            .sheet(isPresented:$owner.menu) { FridayQuickPanel(owner:owner) }
-                    }
-                }
+            .background {
+                if modal == nil { FridayLivingLayer(owner:owner,settings:settings) }
             }
-            .overlay(alignment:.bottom) {
-                if owner.modalHosts.last == modal && enabled && owner.awake && owner.phase == .active &&
+            .safeAreaInset(edge:.top,spacing:0) {
+                if owner.modalHosts.last == modal { FridaySurface(owner:owner) }
+            }
+            .safeAreaInset(edge:.bottom,spacing:0) {
+                if owner.modalHosts.last == modal && owner.phase == .active &&
                     (owner.keyboardReply || owner.reviewMessage != nil) {
                     OrbitComposer(owner:owner).id(owner.reviewMessage != nil)
                 }
+            }
+            .sheet(isPresented:Binding(get:{ modal != nil && owner.modalHosts.last == modal && owner.menu },
+                                       set:{ if modal != nil { owner.menu = $0 } })) {
+                FridayQuickPanel(owner:owner)
             }
     }
 }

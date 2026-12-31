@@ -1517,12 +1517,6 @@
   ],
   "fields": []
  },
- "SingularityField": {
-  "title": "Singularity Field",
-  "route": null,
-  "controls": [],
-  "fields": []
- },
  "FridayMemoryAudit": {
   "title": "Memory audit",
   "route": 59,
@@ -1670,6 +1664,7 @@
   "title": "Friday",
   "route": null,
   "controls": [
+   "Presentation",
    "Reopen last dialogue",
    "Appearance Studio",
    "Life review",
@@ -1680,8 +1675,7 @@
    "Open code editor",
    "Start a conversation here",
    "Sleep",
-   "Focus",
-   "Mute Friday"
+   "Focus"
   ],
   "fields": []
  },
@@ -1692,15 +1686,15 @@
    "Living Intelligence",
    "Show Friday",
    "App animations",
-   "Enable contextual movement",
-   "Friday diameter",
-   "Move for guidance and clearance",
-   "Return to the upper right",
    "Friday appearance and presets",
    "Dialogue transitions",
    "Keep final passage visible",
    "Dialogue animation speed",
-   "Energy and motion"
+   "Energy and motion",
+   "Subtle",
+   "Original",
+   "Vivid",
+   "Brightness"
   ],
   "fields": [
    "Keep final passage visible"
@@ -1812,12 +1806,7 @@
    "Travel checklist",
    "Time zones",
    "Check-in",
-   "Connection checks",
-   "Home",
-   "Planner",
-   "Assistant",
-   "More",
-   "Settings"
+   "Connection checks"
   ],
   "fields": []
  },
@@ -1841,8 +1830,16 @@
   "controls": [],
   "fields": []
  },
- "FridayTouch": {
-  "title": "Friday Touch",
+ "FridaySurface": {
+  "title": "Friday Surface",
+  "route": null,
+  "controls": [
+   "Stop"
+  ],
+  "fields": []
+ },
+ "FridaySignal": {
+  "title": "Friday Signal",
   "route": null,
   "controls": [],
   "fields": []
@@ -2165,22 +2162,12 @@
    "Paste one tab-separated pair per line"
   ]
  },
- "GuideIsland": {
-  "title": "Guide Island",
-  "route": null,
-  "controls": [
-   "Continue",
-   "Setup and verification",
-   "Session options"
-  ],
-  "fields": []
- },
  "VerificationCenter": {
   "title": "Startup & Verification",
   "route": null,
   "controls": [
    "Friday’s guide",
-   "Continue",
+   "Revisit deferred steps",
    "Reload checklist",
    "Start a new session",
    "Scope",
@@ -2204,15 +2191,14 @@
    "Previous step",
    "Skip",
    "Pause",
-   "Revisit deferred steps",
-   "Exit",
    "Retry",
    "Ask Friday",
    "I configured this",
    "Record result",
    "I observed the expected result",
    "Failed",
-   "Blocked"
+   "Blocked",
+   "Actual result • omit personal details"
   ],
   "fields": [
    "Actual result • omit personal details"
@@ -3400,6 +3386,83 @@
    "Until"
   ]
  },
+ "LifeLaunchRow": {
+  "title": "Life Launch Row",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "LifeDirectory": {
+  "title": "All workspaces",
+  "route": null,
+  "controls": [
+   "Planner",
+   "All workspaces",
+   "Favorites",
+   "Recent"
+  ],
+  "fields": []
+ },
+ "MissionsDestination": {
+  "title": "Missions Destination",
+  "route": null,
+  "controls": [
+   "Activity",
+   "Permissions and limits"
+  ],
+  "fields": []
+ },
+ "DestinationCloseBar": {
+  "title": "Destination Close Bar",
+  "route": null,
+  "controls": [
+   "Done"
+  ],
+  "fields": []
+ },
+ "ProfileDestination": {
+  "title": "Profile",
+  "route": null,
+  "controls": [
+   "Personal information",
+   "Friday Life Setup",
+   "Inbox",
+   "Activity and approvals",
+   "Administration",
+   "Settings",
+   "Connections",
+   "Friday permissions",
+   "Setup and verification",
+   "Crash and stability reports",
+   "Backup and recovery",
+   "Lock Compass"
+  ],
+  "fields": []
+ },
+ "CompassDestinations": {
+  "title": "Compass Destinations",
+  "route": null,
+  "controls": [
+   "Today",
+   "Life",
+   "Friday",
+   "Missions",
+   "Search",
+   "Done"
+  ],
+  "fields": []
+ },
+ "TodayActions": {
+  "title": "Today Actions",
+  "route": null,
+  "controls": [
+   "Profile",
+   "Settings",
+   "Ask Friday",
+   "Friday commands"
+  ],
+  "fields": []
+ },
  "AssistantScreen": {
   "title": "Assistant",
   "route": null,
@@ -3426,7 +3489,7 @@
   ]
  },
  "MoreScreen": {
-  "title": "More",
+  "title": "Search",
   "route": null,
   "controls": [],
   "fields": []
@@ -4216,11 +4279,6 @@
   "title": "Native Compass Tab View",
   "route": null,
   "controls": [
-   "Home",
-   "Planner",
-   "Assistant",
-   "More",
-   "Settings",
    "Done"
   ],
   "fields": []
@@ -4746,6 +4804,12 @@
    "While unlocked"
   ]
  },
+ "GuidePresentation": {
+  "title": "Guide Presentation",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
  "VerificationHost": {
   "title": "Verification Host",
   "route": null,
@@ -4803,7 +4867,9 @@
  "VerificationHomeLink": {
   "title": "Verification Home Link",
   "route": null,
-  "controls": [],
+  "controls": [
+   "Startup & Verification"
+  ],
   "fields": []
  },
  "VerificationExport": {

@@ -1,6 +1,13 @@
 import Foundation
 @main enum FridayNavigationTest {
     static func main() {
+        for (index,name) in ["today","life","friday","missions","search"].enumerated() {
+            let shortcut = FridayNavigation.tab("open "+name)!
+            precondition(CompassDestination(rawValue:shortcut)?.primary == index)
+            precondition(CompassDestination.restored(current:index,legacy:4) == index)
+        }
+        precondition(CompassDestination.restored(current:-1,legacy:3) == 4)
+        precondition(CompassDestination(rawValue:FridayNavigation.tab("open inbox")!) == .inbox)
         precondition(FridayNavigation.tab("Hey Friday, open settings.") == 4)
         precondition(FridayNavigation.tab("switch to my planner") == 1)
         precondition(FridayNavigation.tab("open settings then delete") == nil)

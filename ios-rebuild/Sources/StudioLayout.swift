@@ -217,7 +217,7 @@ struct StudioLayout:Codable,Equatable {
         name.rangeOfCharacter(from:.controlCharacters) == nil
     }
     func validate(_ routes:Set<Int>) throws {
-        let keys = Set(routes.map(String.init)+["Home","Planner","Assistant","More","Settings"])
+        let keys = Set(routes.map(String.init)+["Home","Planner","Assistant","More","Settings","Life","Missions"])
         guard [0,10,20,30].contains(batteryLimit ?? 0),Set(local.keys).isSubset(of:keys),library.count <= 24,
               library.keys.allSatisfy(Self.validName),tabs.sorted() == [0,1,2,3,4],
               boards.indices.contains(selected),boards.count <= 16,Set(boards.map(\.id)).count == boards.count,

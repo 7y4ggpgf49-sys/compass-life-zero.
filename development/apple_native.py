@@ -31,13 +31,18 @@ def _paths(values, tests=False):
 
 def attach(report,build):
     """Append the N series in place. Never infer passes from neighboring tasks."""
+    expected = [f'N{i:02}' for i in range(1,24)]
+    report['appleNative'] = parse_sections(report, build, 'apple_native.txt', expected)
+
+
+def parse_sections(report, build, filename, expected, parents=()):
     if type(build) is not int or build < 1:
         raise ValueError('An audit build number is required')
     existing = {str(p['phase']) for p in report.get('phases',[])}
-    for key in ('extensions','holographicRebuild','completionDirectives'):
+    for key in ('extensions','holographicRebuild','completionDirectives',*parents):
         existing.update(item['id'] for item in report.get(key,[]))
     sections = {}
-    for raw in (ROOT/'apple_native.txt').read_text(encoding='utf-8').splitlines():
+    for raw in (ROOT/filename).read_text(encoding='utf-8').splitlines():
         line = raw.strip()
         if not line or line.startswith('#'):
             continue
@@ -72,6 +77,6 @@ def attach(report,build):
                 dependencies=section['dependencies'], verificationEvidence=[],
                 remainingDefects=section['knownFailures']+[section['acceptance']],
                 externalBlockers=section['externalBlockers'], lastUpdatedBuild=build))
-    if list(sections) != [f'N{i:02}' for i in range(1,24)] or any(not s['tasks'] for s in sections.values()):
-        raise ValueError('Expected exactly 23 populated native phases')
-    report['appleNative']=list(sections.values())
+    if list(sections) != expected or any(not s['tasks'] for s in sections.values()):
+        raise ValueError(f'Expected {len(expected)} populated phases in {filename}')
+    return list(sections.values())

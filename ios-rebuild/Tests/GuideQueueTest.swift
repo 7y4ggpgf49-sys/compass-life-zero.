@@ -26,6 +26,15 @@ import Foundation
         book.guidance = s
         let recovered = try JSONDecoder().decode(VerificationLedger.self,from:JSONEncoder().encode(book))
         precondition(recovered.guidance?.current == "life.name" && recovered.guidance?.comment == "isolated" && recovered.guidance?.paused == true)
+        precondition(recovered.guidance?.presentsGuide(requested:true,resolvedID:"life.name") == false)
+        var resumed = s
+        resumed.paused = false
+        let restored = try JSONDecoder().decode(GuideSession.self,from:JSONEncoder().encode(resumed))
+        precondition(!restored.presentsGuide(requested:false,resolvedID:"life.name"))
+        precondition(!restored.presentsGuide(requested:true,resolvedID:nil))
+        precondition(restored.presentsGuide(requested:true,resolvedID:"life.name"))
+        resumed.advance(deferItem:false)
+        precondition(!resumed.presentsGuide(requested:true,resolvedID:nil))
         s.mode = .interview
         precondition(s.queue(rows,ledger:book,setup:["life.job":.ready,"life.name":.exempt]).isEmpty)
         book.record("button",.fail,method:"fixture")

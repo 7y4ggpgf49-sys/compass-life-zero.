@@ -71,15 +71,15 @@ struct FridayAccess:ViewModifier {
     @EnvironmentObject private var owner:LivingFriday
     private var page:String {
         switch tab {
-        case 1: return "Planner"
+        case 1: return area.area ?? "Life"
         case 2: return "Assistant"
-        case 3: return area.area ?? "More"
-        case 4: return "Settings"
+        case 3: return "Missions"
+        case 4: return area.area ?? "Search"
         default: return "Home"
         }
     }
     func body(content:Content) -> some View {
-        content.modifier(OrbitHost(owner:owner,settings:tab == 4))
+        content.modifier(OrbitHost(owner:owner))
             .onChange(of:tab,initial:true) { old,new in
                 if new == 2 {
                     if old != 2 { previous = old }

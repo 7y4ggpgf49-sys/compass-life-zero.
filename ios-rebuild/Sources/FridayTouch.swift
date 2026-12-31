@@ -1,104 +1,61 @@
 import SwiftUI
-import UIKit
 
-/// A stable touch surface the size of Friday, independent of the render clock.
-/// Its parent and the areas outside the circle stay available to app controls.
-struct FridayTouch:UIViewRepresentable {
-    let owner:LivingFriday
-    let diameter:CGFloat
-    let status:String
-    let pan:(CGPoint,Bool) -> Void
-
-    final class Surface:UIView {
-        weak var owner:LivingFriday?
-        var move:((CGPoint,Bool) -> Void)?
-        override init(frame:CGRect) {
-            super.init(frame:frame)
-            backgroundColor = .clear
-            isAccessibilityElement = false
-            accessibilityIdentifier = "friday.orb"
-            accessibilityTraits = .button
-            accessibilityLabel = "Friday"
-            accessibilityHint = "Opens the conversation. Use custom actions for voice and commands."
-            accessibilityCustomActions = [
-                UIAccessibilityCustomAction(name:"Start or stop listening",target:self,selector:#selector(listen)),
-                UIAccessibilityCustomAction(name:"Quick commands",target:self,selector:#selector(commands))
-            ]
-            let single = UITapGestureRecognizer(target:self,action:#selector(tap))
-            let double = UITapGestureRecognizer(target:self,action:#selector(doubleTap))
-            double.numberOfTapsRequired = 2
-            single.require(toFail:double)
-            let hold = UILongPressGestureRecognizer(target:self,action:#selector(held(_:)))
-            hold.minimumPressDuration = 0.48
-            let drag = UIPanGestureRecognizer(target:self,action:#selector(dragged(_:)))
-            drag.maximumNumberOfTouches = 1
-            // Once the finger moves, the long press cannot also open the sheet.
-            hold.allowableMovement = 6
-            single.require(toFail:drag)
-            double.require(toFail:drag)
-            addGestureRecognizer(single)
-            addGestureRecognizer(double)
-            addGestureRecognizer(hold)
-            addGestureRecognizer(drag)
-        }
-        required init?(coder:NSCoder) { nil }
-        override var center:CGPoint {
-            didSet { if oldValue != center { updateAvailability() } }
-        }
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            updateAvailability()
-        }
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            updateAvailability()
-        }
-        private func updateAvailability() {
-            guard let window, !bounds.isEmpty else { isAccessibilityElement = false; return }
-            let frame = convert(bounds,to:window)
-            isAccessibilityElement = window.bounds.contains(CGPoint(x:frame.midX,y:frame.midY))
-        }
-        override var accessibilityActivationPoint:CGPoint {
-            get {
-                let rect = accessibilityFrame
-                return CGPoint(x:rect.midX,y:rect.midY)
-            }
-            set { super.accessibilityActivationPoint = newValue }
-        }
-        override var accessibilityFrame:CGRect {
-            get { UIAccessibility.convertToScreenCoordinates(bounds,in:self) }
-            set { super.accessibilityFrame = newValue }
-        }
-        override func point(inside point:CGPoint,with event:UIEvent?) -> Bool {
-            hypot(point.x-bounds.midX,point.y-bounds.midY) <= min(bounds.width,bounds.height)/2
-        }
-        override func accessibilityActivate() -> Bool { tap(); return true }
-        @objc private func tap() {
-            owner?.touchPulse = UUID()
-            owner?.compose()
-        }
-        @objc private func doubleTap() { owner?.listen() }
-        @objc private func listen() -> Bool { doubleTap(); return true }
-        @objc private func commands() -> Bool { owner?.menu = true; return true }
-        @objc private func held(_ recognizer:UILongPressGestureRecognizer) {
-            if recognizer.state == .began { owner?.menu = true }
-        }
-        @objc private func dragged(_ recognizer:UIPanGestureRecognizer) {
-            let offset = recognizer.translation(in:window)
-            switch recognizer.state {
-            case .began,.changed: move?(offset,false)
-            case .ended,.cancelled,.failed: move?(offset,true)
-            default: break
-            }
+struct FridaySurface:View {
+    @ObservedObject var owner:LivingFriday
+    @ObservedObject private var verification = VerificationStore.shared
+    @EnvironmentObject private var voice:CompassVoice
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @AppStorage("friday.bar") private var visible = true
+    @AppStorage("singularity.mute") private var muted = false
+    @AppStorage("compass.motion") private var motion = true
+    @AppStorage("recovery.pause.effects") private var paused = false
+    @AppStorage("presence.still") private var still = false
+    private var mode:FridayPresenceController {
+        .select(active:owner.phase == .active && owner.awake && (visible || owner.direct) && owner.hiddenUntil == nil,
+                occupied:owner.preview || owner.menu || owner.keyboardReply || owner.reviewMessage != nil ||
+                    owner.keyboard < 2000 || verification.activeGuidance || (owner.expanded && !owner.direct),
+                message:!owner.text.isEmpty && (!muted || owner.direct),
+                listening:voice.listening,speaking:voice.speaking,thinking:owner.busy && owner.direct)
+    }
+    var body:some View {
+        let state = mode
+        let animate = motion && !reduce && !voiceOver && !paused && !still && !FridayLivingLayer.conserve
+        if state != .standby {
+            VStack(spacing:0) {
+                if state == .message {
+                    FridayBubble(owner:owner,identity:owner.burst,offset:.zero,size:CGSize(width:320,height:100),
+                                 diameter:0,moving:animate,lowPower:!animate)
+                        .id(owner.burst).frame(maxWidth:360)
+                        .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { owner.bubbleFrame = $0 }
+                        .onDisappear { owner.bubbleFrame = .zero }
+                        .privacySensitive()
+                } else {
+                    HStack {
+                        Button { owner.open() } label: {
+                            Label(state.rawValue,systemImage:state == .reasoning ? "brain" : "waveform")
+                                .frame(minHeight:44)
+                        }
+                        Spacer()
+                        if state != .reasoning {
+                            if animate { FridaySignal().environmentObject(voice) }
+                            Button("Stop") { owner.voiceStop = UUID(); voice.stop() }.frame(minHeight:44)
+                        }
+                    }.padding(.horizontal).background(.bar)
+                    .tint(state == .listening ? Color.blue : state == .reasoning ? Color.purple : Color.primary)
+                }
+            }.accessibilityElement(children:.contain).accessibilityIdentifier("friday.surface")
         }
     }
-    func sizeThatFits(_ proposal:ProposedViewSize,uiView:Surface,context:Context) -> CGSize? {
-        CGSize(width:diameter,height:diameter)
-    }
-    func makeUIView(context:Context) -> Surface { Surface(frame:.zero) }
-    func updateUIView(_ view:Surface,context:Context) {
-        view.accessibilityValue = status
-        view.owner = owner
-        view.move = pan
+}
+
+private struct FridaySignal:View {
+    @EnvironmentObject private var voice:CompassVoice
+    var body:some View {
+        HStack(spacing:2) {
+            ForEach(Array(voice.levels.indices.suffix(12)),id:\.self) { index in
+                Capsule().fill(.orange).frame(width:3,height:2+22*CGFloat(min(1,max(0,voice.levels[index]))))
+            }
+        }.frame(height:28).accessibilityHidden(true).allowsHitTesting(false)
     }
 }

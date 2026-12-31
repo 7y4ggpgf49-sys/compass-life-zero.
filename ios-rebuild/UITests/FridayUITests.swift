@@ -2,35 +2,53 @@ import XCTest
 import UIKit
 
 final class FridayUITests:XCTestCase {
+    @MainActor private func tapWhenReady(_ element:XCUIElement,timeout:TimeInterval = 25) {
+        XCTAssertTrue(element.waitForExistence(timeout:timeout))
+        XCTAssertTrue(element.wait(for:\.isHittable,toEqual:true,timeout:timeout))
+        element.tap()
+    }
+    @MainActor private func tapToday(_ id:String,app:XCUIApplication) {
+        let button = app.buttons["today."+id].firstMatch
+        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout:30))
+        if !button.waitForExistence(timeout:2) || !button.isHittable { app.swipeUp() }
+        tapWhenReady(button)
+    }
+    @MainActor private func assertQuiet(_ app:XCUIApplication) {
+        for id in ["friday.orb","friday.surface","guide.continue","guide.pause","verification.coverage"] {
+            XCTAssertFalse(app.descendants(matching:.any).matching(identifier:id).firstMatch.exists,id)
+        }
+    }
+
     #if targetEnvironment(simulator)
     @MainActor func testGuidedSessionPauseResume() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayTouch","-GuidedCheck","-singularity.roam","NO"]
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-GuidedCheck","-friday.greeting","NO","-friday.initiative.enabled","NO"]
         app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
         app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout:30))
+        assertQuiet(app)
+        tapToday("settings",app:app)
+        tapWhenReady(app.buttons["verification.open"].firstMatch)
         let start = app.buttons["guide.continue"].firstMatch
         let pause = app.buttons["guide.pause"].firstMatch
         for _ in 0..<2 {
             XCTAssertTrue(start.wait(for:\.isEnabled,toEqual:true,timeout:30))
-            start.tap()
+            tapWhenReady(start)
             XCTAssertTrue(pause.wait(for:\.isHittable,toEqual:true,timeout:30))
+            XCTAssertFalse(app.descendants(matching:.any).matching(identifier:"friday.surface").firstMatch.exists)
             pause.tap()
+            XCTAssertTrue(pause.waitForNonExistence(timeout:10))
             XCTAssertTrue(start.wait(for:\.isHittable,toEqual:true,timeout:20))
         }
     }
     @MainActor func testMissionControlReviewGate() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO","-mission.view","Tactical"]
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-mission.view","Tactical"]
         app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
         app.launch()
-        let settings = app.tabBars.buttons["Settings"]
-        XCTAssertTrue(settings.wait(for:\.isHittable,toEqual:true,timeout:30))
-        settings.tap()
-        let open = app.buttons["crew.open"].firstMatch
-        XCTAssertTrue(open.wait(for:\.isHittable,toEqual:true,timeout:25))
-        open.tap()
+        tapWhenReady(app.tabBars.buttons["Missions"])
         let create = app.buttons["Create mission"].firstMatch
         XCTAssertTrue(create.wait(for:\.isHittable,toEqual:true,timeout:25))
         create.tap()
@@ -43,12 +61,10 @@ final class FridayUITests:XCTestCase {
     @MainActor func testVerificationCenterOpensFromSettings() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO"]
+        app.launchArguments = ["-FridayCheck","-FridayTouch"]
         app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
         app.launch()
-        let settings = app.tabBars.buttons["Settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout:30))
-        settings.tap()
+        tapToday("settings",app:app)
         let open = app.buttons["verification.open"].firstMatch
         XCTAssertTrue(open.wait(for:\.isHittable,toEqual:true,timeout:20))
         open.tap()
@@ -59,11 +75,9 @@ final class FridayUITests:XCTestCase {
     @MainActor func testAppearanceStudioEntry() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO"]
+        app.launchArguments = ["-FridayCheck","-FridayTouch"]
         app.launch()
-        let settings = app.tabBars.buttons["Settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout:30))
-        settings.tap()
+        tapToday("settings",app:app)
         let link = app.buttons["Appearance Studio and Live Editor"].firstMatch
         for _ in 0..<5 {
             if link.waitForExistence(timeout:2) && link.isHittable { break }
@@ -92,12 +106,14 @@ final class FridayUITests:XCTestCase {
     @MainActor func testHomeActivityAndReturn() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO"]
+        app.launchArguments = ["-FridayCheck","-FridayTouch"]
         app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
         app.launch()
         let link = app.buttons["home.activity"].firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout:30))
-        captureLayout("Home",app:app,controls:[link,app.tabBars.buttons["Home"],app.tabBars.buttons["Assistant"]])
+        XCTAssertTrue(app.tabBars.buttons["Today"].waitForExistence(timeout:30))
+        if !link.waitForExistence(timeout:2) || !link.isHittable { app.swipeUp() }
+        XCTAssertTrue(link.wait(for:\.isHittable,toEqual:true,timeout:10))
+        captureLayout("Home",app:app,controls:[link,app.tabBars.buttons["Today"],app.tabBars.buttons["Friday"]])
         link.tap()
         let nav = app.navigationBars["Activity"]
         XCTAssertTrue(nav.waitForExistence(timeout:15))
@@ -117,13 +133,11 @@ final class FridayUITests:XCTestCase {
     @MainActor func testLifeSetupResume() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO"]
+        app.launchArguments = ["-FridayCheck","-FridayTouch"]
         app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
         for first in [true,false] {
             app.launch()
-            let settings = app.tabBars.buttons["Settings"]
-            XCTAssertTrue(settings.waitForExistence(timeout:30))
-            settings.tap()
+            tapToday("settings",app:app)
             let open = app.buttons["Friday Life Setup"].firstMatch
             XCTAssertTrue(open.waitForExistence(timeout:12))
             open.tap()
@@ -158,27 +172,16 @@ final class FridayUITests:XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Probe restored"].waitForExistence(timeout:25),app.debugDescription)
     }
-    @MainActor func testAssistantAndRoamingControls() {
+    @MainActor func testAssistantAndReplyControls() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO"]
+        app.launchArguments = ["-FridayCheck","-FridayTouch"]
         app.launch()
-        let orb = app.descendants(matching:.any).matching(identifier:"friday.orb").firstMatch
-        XCTAssertTrue(orb.waitForExistence(timeout:20))
-        let laidOut = XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
-            let frame = orb.frame
-            return frame.width >= 30 && frame.height >= 30 && app.frame.contains(frame)
-        },object:orb)
-        XCTAssertEqual(XCTWaiter.wait(for:[laidOut],timeout:25),.completed)
-        XCTAssertTrue(orb.wait(for:\.isHittable,toEqual:true,timeout:15))
-        XCTAssertGreaterThanOrEqual(orb.frame.width,30)
-        XCTAssertLessThanOrEqual(orb.frame.width,80)
-        XCTAssertLessThanOrEqual(orb.frame.height,80)
-        orb.tap()
+        tapToday("reply",app:app)
         XCTAssertTrue(app.buttons["orbit.cancel"].waitForExistence(timeout:10))
-        XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
         app.buttons["orbit.cancel"].tap()
-        app.tabBars.buttons["Assistant"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Today"].wait(for:\.isSelected,toEqual:true,timeout:12))
+        tapWhenReady(app.tabBars.buttons["Friday"])
         let commands = app.buttons["friday.commands"]
         XCTAssertTrue(commands.waitForExistence(timeout:15), app.debugDescription)
         XCTAssertTrue(app.buttons["friday.voice"].wait(for:\.isHittable,toEqual:true,timeout:8),app.debugDescription)
@@ -189,8 +192,8 @@ final class FridayUITests:XCTestCase {
         let minimize = app.buttons["friday.minimize"]
         XCTAssertTrue(minimize.waitForExistence(timeout:5))
         minimize.tap()
-        XCTAssertTrue(orb.waitForExistence(timeout:5))
-        app.tabBars.buttons["Assistant"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Today"].wait(for:\.isSelected,toEqual:true,timeout:10))
+        app.tabBars.buttons["Friday"].tap()
         XCTAssertTrue(commands.waitForExistence(timeout:5))
         XCTAssertTrue(app.buttons["Start voice request"].isHittable)
         let sample = app.buttons["Tomorrow’s schedule"]
@@ -218,31 +221,24 @@ final class FridayUITests:XCTestCase {
         app.launchArguments = ["-FridayCheck","-FridayTouch"]
         app.launch()
         let tabs = app.tabBars
-        let settings = tabs.buttons["Settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout:25))
-        settings.tap()
+        tapToday("settings",app:app)
         let toggle = app.switches["friday.enabled"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout:12),app.debugDescription)
         XCTAssertTrue(toggle.isHittable,app.debugDescription)
-        let control = app.buttons["friday.visibility"]
-        XCTAssertTrue(control.isHittable)
-        control.tap()
-        XCTAssertTrue(control.wait(for: \.label, toEqual: "Show Friday", timeout: 6))
+        let initial = toggle.value as? String
+        XCTAssertNotNil(initial)
         toggle.tap()
-        XCTAssertTrue(control.wait(for: \.label, toEqual: "Hide Friday", timeout: 6),app.debugDescription)
-        app.buttons["friday.preferences"].tap()
-        let slider = app.sliders["friday.diameter"]
-        XCTAssertTrue(slider.wait(for:\.isHittable,toEqual:true,timeout:10),app.debugDescription)
-        slider.adjust(toNormalizedSliderPosition:0.6)
-        app.swipeUp()
-        XCTAssertFalse(slider.isHittable)
-        app.navigationBars.buttons.element(boundBy:0).tap()
-        XCTAssertTrue(control.waitForExistence(timeout:8))
-        app.swipeUp()
-        XCTAssertTrue(control.isHittable)
-        for name in ["Home","Planner","More","Assistant"] {
+        XCTAssertNotEqual(toggle.value as? String,initial)
+        toggle.tap()
+        XCTAssertEqual(toggle.value as? String,initial)
+        tapWhenReady(app.buttons["friday.preferences"])
+        XCTAssertTrue(toggle.waitForNonExistence(timeout:8))
+        tapWhenReady(app.navigationBars.firstMatch.buttons.element(boundBy:0))
+        XCTAssertTrue(toggle.wait(for:\.isHittable,toEqual:true,timeout:10))
+        tapWhenReady(app.buttons["Done"].firstMatch)
+        for name in ["Life","Missions","Search","Today","Friday"] {
             let tab = tabs.buttons[name]
-            tab.tap()
+            tapWhenReady(tab)
             XCTAssertTrue(tab.wait(for:\.isSelected,toEqual:true,timeout:8),app.debugDescription)
         }
         let composer = app.descendants(matching:.any).matching(identifier:"friday.composer").firstMatch
@@ -255,7 +251,7 @@ final class FridayUITests:XCTestCase {
     @MainActor func testAwakeningGreetsOnceWithoutMicrophone() {
         let app = XCUIApplication()
         app.launchArguments = ["-FridayCheck","-FridayTouch","-FridayWakeCheck","-friday.startup","YES",
-            "-compass.motion","NO","-singularity.roam","NO",
+            "-compass.motion","NO",
             "-friday.greeting","YES","-friday.initiative.enabled","YES","-friday.initiative.quiet","NO",
             "-friday.initiative.receipts","empty","-friday.automic","NO","-singularity.speech","NO"]
         // Exercise controls independently of the default 14-second reading timer.
@@ -265,21 +261,23 @@ final class FridayUITests:XCTestCase {
         continueAfterFailure = false
         XCTAssertTrue(pin.waitForExistence(timeout:30),app.debugDescription)
         XCTAssertTrue(pin.wait(for:\.isHittable,toEqual:true,timeout:8))
+        XCTAssertTrue(app.descendants(matching:.any).matching(identifier:"friday.surface").firstMatch.exists)
         let initial = pin.frame
         XCTAssertTrue(app.frame.contains(initial))
         pin.tap()
-        XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
+        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
         XCTAssertTrue(pin.wait(for:\.label,toEqual:"Unpin",timeout:6))
         XCTAssertFalse(app.buttons["friday.commands"].exists)
         app.buttons["friday.bubble.dismiss"].tap()
         XCTAssertTrue(pin.waitForNonExistence(timeout:10))
         XCTAssertFalse(pin.waitForExistence(timeout:3))
+        assertQuiet(app)
     }
 
     @MainActor func testPinDismissReopenAndExpand() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayBubbleCheck","-singularity.roam","NO"]
+        app.launchArguments = ["-FridayCheck","-FridayBubbleCheck"]
         // Exercise controls independently of the default 14-second reading timer.
         app.launchArguments += ["-gravity.readingSeconds","120"]
         app.launch()
@@ -289,8 +287,7 @@ final class FridayUITests:XCTestCase {
         XCTAssertTrue(pin.wait(for:\.label,toEqual:"Unpin",timeout:6))
         app.buttons["friday.bubble.dismiss"].tap()
         XCTAssertTrue(pin.waitForNonExistence(timeout:10))
-        let orb = app.descendants(matching:.any).matching(identifier:"friday.orb").firstMatch
-        orb.press(forDuration:0.8)
+        tapToday("commands",app:app)
         let reopen = app.buttons["Reopen last dialogue"]
         XCTAssertTrue(reopen.waitForExistence(timeout:8),app.debugDescription)
         reopen.tap()
@@ -300,10 +297,10 @@ final class FridayUITests:XCTestCase {
         XCTAssertTrue(app.buttons["friday.commands"].waitForExistence(timeout:10))
     }
 
-    @MainActor func testOrbitalReplyFocusesKeyboard() {
+    @MainActor func testSurfaceReplyFocusesKeyboard() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayBubbleCheck","-singularity.roam","NO"]
+        app.launchArguments = ["-FridayCheck","-FridayBubbleCheck"]
         // Exercise controls independently of the default 14-second reading timer.
         app.launchArguments += ["-gravity.readingSeconds","120"]
         app.launch()
@@ -318,33 +315,30 @@ final class FridayUITests:XCTestCase {
         send.tap()
         XCTAssertTrue(composer.waitForNonExistence(timeout:12))
         XCTAssertTrue(app.buttons["friday.bubble.reply"].waitForExistence(timeout:12))
-        XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
+        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
     }
 
     @MainActor func testRepeatedReplyAndCancel() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO"]
+        app.launchArguments = ["-FridayCheck","-FridayTouch"]
         app.launch()
-        let orb = app.descendants(matching:.any).matching(identifier:"friday.orb").firstMatch
         let field = app.descendants(matching:.any).matching(identifier:"orbit.input").firstMatch
         for _ in 0..<3 {
-            XCTAssertTrue(orb.waitForExistence(timeout:25))
-            XCTAssertTrue(orb.wait(for:\.isHittable,toEqual:true,timeout:12))
-            orb.tap()
+            tapToday("reply",app:app)
             XCTAssertTrue(field.waitForExistence(timeout:12))
             field.typeText("Test")
             let cancel = app.buttons["orbit.cancel"]
             XCTAssertTrue(cancel.wait(for:\.isHittable,toEqual:true,timeout:10))
             cancel.tap()
             XCTAssertTrue(field.waitForNonExistence(timeout:12))
-            XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
+            XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
         }
     }
 
     @MainActor func testLongConversationKeepsFullTextAsPassagesAdvance() {
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayBubbleCheck","-FridayLongReply","-singularity.roam","NO","-gravity.bubbleSpeed","2"]
+        app.launchArguments = ["-FridayCheck","-FridayBubbleCheck","-FridayLongReply","-gravity.bubbleSpeed","2"]
         // Exercise controls independently of the default 14-second reading timer.
         app.launchArguments += ["-gravity.readingSeconds","120"]
         app.launch()
@@ -363,7 +357,7 @@ final class FridayUITests:XCTestCase {
     @MainActor func testNestedEditorsWithFriday() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayTouch","-FridayEditors","-singularity.roam","NO","-singularity.y","0.8"]
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-FridayEditors"]
         app.launch()
         for (route,screen) in [("Travel checklist","Packing list"),("Time zones","Arrival calculator"),("Check-in","Daily check-in"),("Connection checks","Live checks")] {
             let link = app.buttons[route]
@@ -391,9 +385,7 @@ final class FridayUITests:XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-FridayCheck","-FridayTouch"]
         app.launch()
-        let settings = app.tabBars.buttons["Settings"]
-        XCTAssertTrue(settings.waitForExistence(timeout:25))
-        settings.tap()
+        tapToday("settings",app:app)
         let slider = app.sliders["glass.transparency"]
         XCTAssertTrue(slider.waitForExistence(timeout:12))
         if !slider.isHittable { app.swipeUp() }
@@ -413,52 +405,58 @@ final class FridayUITests:XCTestCase {
         XCTAssertNotEqual(saved,second)
         XCTAssertNotEqual(saved,first)
         XCTAssertEqual(slider.value as? String,saved)
-        app.tabBars.buttons["Home"].tap()
-        settings.tap()
+        tapWhenReady(app.buttons["Done"].firstMatch)
+        tapToday("settings",app:app)
+        if !percent.waitForExistence(timeout:3) || !percent.isHittable { app.swipeUp() }
         XCTAssertTrue(percent.wait(for:\.label,toEqual:saved,timeout:12))
-        app.tabBars.buttons["Home"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
+        tapWhenReady(app.buttons["Done"].firstMatch)
+        XCTAssertTrue(app.tabBars.buttons["Today"].wait(for:\.isSelected,toEqual:true,timeout:10))
     }
 
-    @MainActor func testManualDragAndReopen() {
+    @MainActor func testQuietLaunchAndTabs() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO","-singularity.y","0.1"]
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-GuidedCheck","-friday.greeting","NO","-friday.initiative.enabled","NO"]
+        app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
         app.launch()
-        let orb = app.descendants(matching:.any).matching(identifier:"friday.orb").firstMatch
-        XCTAssertTrue(orb.waitForExistence(timeout:25))
-        let initial = orb.frame
-        let end = app.coordinate(withNormalizedOffset:CGVector(dx:0.15,dy:0.68))
-        orb.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).press(forDuration:0.12,thenDragTo:end)
-        let moved = orb.frame
-        XCTAssertGreaterThan(hypot(initial.midX-moved.midX,initial.midY-moved.midY),45)
-        XCTAssertLessThanOrEqual(moved.width,80)
-        orb.tap()
-        XCTAssertTrue(app.buttons["orbit.cancel"].waitForExistence(timeout:10))
-        XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
+        for name in ["Today","Life","Friday","Missions","Search","Today"] {
+            let tab = app.tabBars.buttons[name]
+            tapWhenReady(tab)
+            XCTAssertTrue(tab.wait(for:\.isSelected,toEqual:true,timeout:10))
+            assertQuiet(app)
+        }
     }
 
-    @MainActor func testPresenceChangesPixelsWithoutRoaming() {
+    #if targetEnvironment(simulator)
+    @MainActor func testTodayAccessibilityLayouts() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO","-gravity.density","0"]
-        app.launch()
-        let orb = app.descendants(matching:.any).matching(identifier:"friday.orb").firstMatch
-        XCTAssertTrue(orb.waitForExistence(timeout:25))
-        let position = orb.frame
-        XCTAssertLessThanOrEqual(position.width,80)
-        let first = orb.screenshot()
-        Thread.sleep(forTimeInterval:0.85)
-        let second = orb.screenshot()
-        XCTAssertEqual(position,orb.frame)
-        XCTAssertNotEqual(first.pngRepresentation,second.pngRepresentation)
+        for style in ["Light","Dark"] {
+            app.launchArguments = ["-FridayCheck","-FridayTouch","-GuidedCheck","-AppleInterfaceStyle",style,
+                "-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryAccessibilityXL",
+                "-friday.greeting","NO","-friday.initiative.enabled","NO","-compass.motion","NO"]
+            app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
+            app.launch()
+            let settings = app.buttons["today.settings"].firstMatch
+            XCTAssertTrue(settings.wait(for:\.isHittable,toEqual:true,timeout:30))
+            assertQuiet(app)
+            captureLayout("Today-"+style+"-AX",app:app,controls:[settings,app.tabBars.buttons["Today"],app.tabBars.buttons["Friday"]])
+            settings.tap()
+            tapWhenReady(app.buttons["Done"].firstMatch)
+            tapToday("reply",app:app)
+            tapWhenReady(app.buttons["orbit.cancel"])
+            app.terminate()
+        }
     }
+    #endif
 
     @MainActor func testLocalPresentationReadsOnlySelectedMetric() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-FridayCheck","-FridayTouch","-FridayPresentation","-singularity.roam","NO","-compass.motion","NO"]
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-FridayPresentation","-compass.motion","NO"]
         app.launch()
+        tapToday("commands",app:app)
+        tapWhenReady(app.buttons["Presentation"].firstMatch)
         let menu = app.buttons["friday.presentation"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout:30))
         menu.tap()
@@ -470,6 +468,17 @@ final class FridayUITests:XCTestCase {
         app.buttons["Expense"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["No records in either comparison period."].waitForExistence(timeout:12))
         XCTAssertFalse(value.exists)
+    }
+
+    @MainActor func testProfileAndReturnWithoutOverlay() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-GuidedCheck","-friday.greeting","NO","-friday.initiative.enabled","NO"]
+        app.launch()
+        tapToday("profile",app:app)
+        tapWhenReady(app.buttons["profile.close"].firstMatch)
+        XCTAssertTrue(app.buttons["today.profile"].firstMatch.wait(for:\.isHittable,toEqual:true,timeout:15))
+        assertQuiet(app)
     }
 
     @MainActor func testPresenceChangesWithActivityAndRestores() throws {

@@ -109,10 +109,10 @@ struct FridaySimulatorCheck:View {
         for item in WorkspaceEntry.all {
             catalogID = item.id
             for _ in 0..<100 {
-                if mounted == item.id && owner.phase == .active && !owner.orbFrame.isEmpty { break }
+                if mounted == item.id && owner.phase == .active && owner.orbFrame.isEmpty { break }
                 try? await Task.sleep(for:.milliseconds(100))
             }
-            guard mounted == item.id,!owner.orbFrame.isEmpty else { catalogResult = "Mount failed " + item.title; return }
+            guard mounted == item.id,owner.orbFrame.isEmpty else { catalogResult = "Mount failed " + item.title; return }
             owner.submitOrbit("Help here")
             for _ in 0..<100 {
                 if owner.orbitQuestion == nil && !owner.busy && owner.text.hasPrefix(item.title + ".") { break }
@@ -129,19 +129,8 @@ struct FridaySimulatorCheck:View {
     var body:some View {
         AssistantScreen { conversation in
             AnyView(
-                TabView(selection:$tab) {
-                    ForEach(safeAppearance ? [0,1,2,3,4] : layouts.current.tabs,id:\.self) { index in
-                        switch index {
-                        case 0: home.studioScope("Home").tabItem { Label("Home", systemImage: "square.grid.2x2") }.tag(0)
-                        case 1: PlannerScreen().studioScope("Planner").tabItem { Label("Planner", systemImage: "calendar") }.tag(1)
-                        case 2: FridayHome(conversation:conversation).studioScope("Assistant").tabItem { Label("Assistant", systemImage: "sparkles") }.tag(2)
-                        case 3: MoreScreen().studioScope("More").tabItem { Label("More", systemImage: "square.grid.3x3") }.tag(3)
-                        case 4: SettingsScreen(onLock:{}).studioScope("Settings").tabItem { Label("Settings", systemImage: "gearshape") }.tag(4)
-                        default:EmptyView()
-                        }
-                    }
-                }
-                .modifier(FridayAccess(tab:$tab))
+                CompassDestinations(tab:$tab,order:safeAppearance ? [0,1,2,3,4] : layouts.current.tabs,
+                    today:home,conversation:conversation,onLock:{})
             )
         }
         .modifier(SimulatorGuideHost())
@@ -159,7 +148,7 @@ struct FridaySimulatorCheck:View {
             } else if flags.contains("-FridayCatalog") { await walkRoutes() }
             else if flags.contains("-FridayBubbleCheck") {
                 for _ in 0..<120 {
-                    if owner.phase == .active && !owner.orbFrame.isEmpty { break }
+                    if owner.phase == .active && owner.orbFrame.isEmpty { break }
                     try? await Task.sleep(for:.milliseconds(100))
                 }
                 if flags.contains("-FridayLongReply") {
@@ -225,7 +214,7 @@ struct FridaySimulatorCheck:View {
         }
         do {
             for _ in 0..<120 {
-                if owner.orbFrame.width >= 40 && owner.phase == .active && owner.gravity.lastPosition != nil { break }
+                if owner.window != nil && owner.phase == .active { break }
                 try await Task.sleep(for:.milliseconds(100))
             }
             #if PERSONAL_BUILD
@@ -241,22 +230,12 @@ struct FridaySimulatorCheck:View {
                 try verify(WorkspaceKnowledge.guide(entry.title)?.route == entry.id, "Missing context: " + entry.title)
                 try verify(WorkspaceKnowledge.answer("help here",page:entry.title)?.contains(entry.title) == true,"Missing help: " + entry.title)
             }
-            let frame = owner.orbFrame
-            try verify(frame.width >= 40 && frame.height >= 40 && owner.phase == .active,
-                       "orb bounds " + String(describing:frame) + ", phase " + String(describing:owner.phase))
+            try verify(owner.orbFrame.isEmpty && owner.phase == .active,"unobstructed workspace")
             let identity = ObjectIdentifier(owner)
             probe.begin()
-            // Exercise deliberate relocation. An arbitrary coordinate change
-            // while idle is a regression, not evidence of active intelligence.
             probe.mark("guidance")
-            let originalFrame = owner.orbFrame
-            let testID = UUID()
-            owner.attention = .init(id:testID,frame:originalFrame)
-            try await Task.sleep(for:.milliseconds(1400))
-            let cleared = !owner.orbFrame.intersects(originalFrame)
-            if owner.attention?.id == testID { owner.attention = nil }
-            let clearance = cleared ? "clear" : "not-cleared"
-            try verify(!owner.orbFrame.isEmpty,"companion remained available")
+            try await Task.sleep(for:.milliseconds(350))
+            try verify(owner.orbFrame.isEmpty && owner.bubbleFrame.isEmpty,"standby")
             probe.mark("route")
             let actions = FridayActions()
             let calendar = CompassCalendar()
@@ -292,16 +271,16 @@ struct FridaySimulatorCheck:View {
             try verify(planResult.hasPrefix("Saved 2"),"plan link readback")
             probe.mark("planner")
             tab = 1
-            try await settle { identity == ObjectIdentifier(owner) && !owner.orbFrame.isEmpty && owner.area == "Planner" }
-            try verify(identity == ObjectIdentifier(owner) && !owner.orbFrame.isEmpty && owner.area == "Planner","navigation preserved the overlay")
+            try await settle { identity == ObjectIdentifier(owner) && owner.orbFrame.isEmpty && owner.area == "Life" }
+            try verify(identity == ObjectIdentifier(owner) && owner.orbFrame.isEmpty && owner.area == "Life","navigation preserved session")
             probe.mark("assistant")
             owner.open()
-            try await settle { owner.expanded && tab == 2 && !owner.orbFrame.isEmpty }
-            try verify(owner.expanded && tab == 2 && !owner.orbFrame.isEmpty,"full conversation")
+            try await settle { owner.expanded && tab == 2 && owner.orbFrame.isEmpty }
+            try verify(owner.expanded && tab == 2 && owner.orbFrame.isEmpty,"full conversation")
             probe.mark("minimize")
             owner.minimize()
-            try await settle { !owner.expanded && tab == 1 && !owner.orbFrame.isEmpty }
-            try verify(!owner.expanded && tab == 1 && !owner.orbFrame.isEmpty,"return to orbit")
+            try await settle { !owner.expanded && tab == 1 && owner.orbFrame.isEmpty }
+            try verify(!owner.expanded && tab == 1 && owner.orbFrame.isEmpty,"return to Life")
             probe.mark("firstBubble")
             owner.say("The task is saved for tomorrow.")
             try await settle { !owner.bubbleFrame.isEmpty }
@@ -328,7 +307,7 @@ struct FridaySimulatorCheck:View {
             probe.mark("reopen")
             owner.reopenBubble()
             try verify(owner.bubblePinned && owner.text == "A second message","reopen last bubble")
-            let metrics = probe.end()+" • guided clearance "+clearance
+            let metrics = probe.end()+" • idle overlay absent"
             try checkBackup(taskID:tasks[0].id)
             let workflow = "run workflow add task Rehearse launch tomorrow at noon then list urgent tasks"
             _ = try await actions.workflow(workflow,db:db)

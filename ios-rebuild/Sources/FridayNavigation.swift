@@ -35,7 +35,7 @@ enum FridayNavigation {
         let input = SpokenAction.normalized(text).lowercased()
         guard let prefix = ["open ","go to ","take me to ","switch to ","navigate to ","show my ","bring up "].first(where:input.hasPrefix) else { return nil }
         let name = String(input.dropFirst(prefix.count)).replacingOccurrences(of:"^(the |my )",with:"",options:.regularExpression)
-        return ["home":0,"home screen":0,"planner":1,"assistant":2,"friday":2,"more":3,"workspaces":3,"settings":4,"app settings":4][name]
+        return ["today":0,"life":5,"missions":6,"profile":7,"inbox":8,"intelligence inbox":8,"search":3,"home":0,"home screen":0,"planner":1,"assistant":2,"friday":2,"more":3,"workspaces":3,"settings":4,"app settings":4][name]
     }
     static func matches(_ question:String, entries:[String]) -> [String] {
         func tokens(_ text:String) -> Set<String> {
@@ -96,5 +96,29 @@ extension FridayNavigation {
         var seen = Set<Int>()
         let unique = ids.filter { seen.insert($0).inserted && counts[$0,default:0] >= 2 }
         return Array(unique.sorted { counts[$0,default:0] > counts[$1,default:0] }.prefix(8))
+    }
+}
+
+/// Command codes 0...4 are persisted by earlier App Intents. Keep those
+/// meanings separate from the presentation order of the five native tabs.
+enum CompassDestination:Int,Identifiable {
+    case today, planner, friday, search, settings, life, missions, profile, inbox
+    var id:Int { rawValue }
+    var primary:Int? {
+        switch self {
+        case .today:return 0
+        case .life:return 1
+        case .friday:return 2
+        case .missions:return 3
+        case .search:return 4
+        default:return nil
+        }
+    }
+    var title:String {
+        ["Today","Planner","Friday","Search","Settings","Life","Missions","Profile","Inbox"][rawValue]
+    }
+    static func restored(current:Int,legacy:Int) -> Int {
+        if (0...4).contains(current) { return current }
+        return Self(rawValue:legacy)?.primary ?? (legacy == 1 ? 1 : 0)
     }
 }

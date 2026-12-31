@@ -209,10 +209,10 @@ struct AssistantScreen: View {
             let today = open.filter { Calendar.current.isDateInToday($0.dueDate) }.count
             return "\(open.count) tasks open. \(today) due today. \(overdue) past their deadline."
         }
-        if let tab = FridayNavigation.tab(input) {
+        if let tab = FridayNavigation.tab(input),let page = CompassDestination(rawValue:tab) {
             destination = nil
             routeTab = tab
-            return "Opening " + ["Home","Planner","Assistant","More","Settings"][tab] + "."
+            return "Opening " + page.title + "."
         }
         if ["go back","close page","back to friday"].contains(key) {
             if destination != nil { destination = nil }
@@ -1441,7 +1441,7 @@ struct MoreScreen: View {
     var body: some View {
         NavigationStack {
             WorkspaceGrid()
-            .pageIdentity("MoreScreen").navigationTitle("More")
+            .pageIdentity("MoreScreen").navigationTitle("Search")
         }
     }
 }

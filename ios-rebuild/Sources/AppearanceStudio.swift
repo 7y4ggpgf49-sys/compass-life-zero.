@@ -168,7 +168,7 @@ struct AppearanceStudio:View {
         DisclosureGroup("Tab order") {
             ForEach(draft.tabs,id:\.self) { value in
                 HStack {
-                    Text(["Home","Planner","Assistant","More","Settings"][value])
+                    Text(["Today","Life","Friday","Missions","Search"][value])
                     Spacer()
                     StudioMove(items:$draft.tabs,item:value)
                 }

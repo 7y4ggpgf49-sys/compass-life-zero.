@@ -2,6 +2,15 @@ import Foundation
 
 @main enum FridayPresenceTest {
     static func main() {
+        for bits in 0..<64 {
+            func bit(_ i:Int) -> Bool { bits & (1 << i) != 0 }
+            let selected = FridayPresenceController.select(active:bit(0),occupied:bit(1),message:bit(2),listening:bit(3),speaking:bit(4),thinking:bit(5))
+            if !bit(0) || bit(1) { precondition(selected == .standby) }
+            else if bit(3) { precondition(selected == .listening) }
+            else if bit(2) { precondition(selected == .message) }
+            else if bit(4) { precondition(selected == .speaking) }
+            else { precondition(selected == (bit(5) ? .reasoning : .standby)) }
+        }
         var ribbons = FridayRibbonBudget()
         for reduced in [true,false] {
             for _ in 0..<90 {

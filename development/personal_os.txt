@@ -1,0 +1,985 @@
+P01|Unified personal operating system|N01 N20|RootView NativeModels NativeServices CompassIntelligence FridayRegistry ConnectionEngine WorkspaceGrid|LifeWorkflows FridayRegistry ReleaseRecovery|Trace shared services through workspaces and verify failure isolation.
+1 Share authorized personal information
+2 Coordinate intelligence
+3 Share persistent memory
+4 Unify navigation
+5 Share capability registry
+6 Enforce permissions
+7 Coordinate synchronization
+8 Share automation
+9 Coordinate agents
+10 Inherit design
+11 Use common storage
+12 Unify diagnostics
+13 Unify search
+14 Coordinate notifications
+15 Share configuration
+16 Isolate failed operations
+P02|Primary navigation|P01 N04|RootView WorkspacePaths FridayNavigation WorkspaceGrid|FridayNavigation UITests/FridayUITests.swift|Verify exact routes, persistent tab state and permanent access after customization.
+1 Default to Today
+2 Include Life
+3 Keep Friday permanently accessible
+4 Include Missions
+5 Include Search
+6 Customize primary tabs
+7 Use native floating tabs
+8 Keep independent navigation histories
+9 Offer contextual shortcuts
+10 Pin destinations
+11 List recent destinations
+12 Surface frequent destinations
+13 Resolve deep links
+14 Enable Friday navigation control
+15 Preserve native back
+16 Persist navigation
+17 Keep profile accessible
+18 Keep inbox accessible
+P03|Today|P02 N05|DailyDashboard LifePulseDesk StudioLayout MissionBriefing|LifePulse StudioLayout MissionBriefing|Check all summaries against real authorized records, confirmed goals and retained placement.
+1 Present daily briefing
+2 Prioritize by real circumstances
+3 Build daily timeline
+4 Surface commitments
+5 Show tasks
+6 Summarize finances
+7 Show health
+8 Show fitness
+9 Show active missions
+10 Provide contextual recommendations
+11 Surface bills
+12 Track goals
+13 Offer quick actions
+14 Customize widgets
+15 Support pins
+16 Resume unfinished work
+17 Use confirmed goals in prioritization
+18 Respect locked components
+P04|Life directory|P02 N06|WorkspaceGrid WorkspaceJourney ToolLibrary NativeFeatureViews Sources/WorkspaceIndex.json|Tests/workspace_audit.py UITests/FridayUITests.swift|Open every named domain and its nested tools through purpose-built live views.
+1 Manage categories
+2 Manage calendar
+3 Plan schedules
+4 Manage tasks
+5 Manage reminders
+6 Organize routines
+7 Track habits
+8 Track goals
+9 Manage relationships
+10 Track commitments
+11 Organize records
+12 Manage financial accounts
+13 Review transactions
+14 Track income
+15 Track expenses
+16 Plan budgets
+17 Track bills
+18 Track subscriptions
+19 Manage savings
+20 Track debts
+21 Manage assets
+22 Calculate net worth
+23 Forecast finances
+24 Track investments
+25 Track physical health
+26 Manage fitness
+27 Track nutrition
+28 Track hydration
+29 Track sleep
+30 Track recovery
+31 Manage measurements
+32 Review progression
+33 Plan career
+34 Track employment
+35 Plan income progression
+36 Track skills
+37 Manage education
+38 Coordinate learning
+39 Plan business
+40 Manage projects
+41 Plan lifestyle
+42 Plan travel
+43 Manage shopping
+44 Conduct research
+45 Track interests
+46 Support personal planning
+47 Access production Studio
+48 Open calculators
+49 Open utilities
+50 Manage files
+51 Provide data visualization
+52 Provide category grids
+53 Provide navigable directories
+54 Present summaries
+55 Pin favorites
+56 Show recent tools
+57 Show live progress
+P05|Friday workspace|P02 N07 N08|FridayDisplay FridayDialogue FridayPresence FridayAutonomyDesk CompassVoice|FridayPresence FridayDialogue VoiceEndpoint|Switch manually or adaptively while preserving the same assistant session. Never force cinematic mode.
+1 Provide native chat
+2 Retain cinematic access
+3 Provide executive controls
+4 Support voice
+5 Show interactive presentations
+6 Deliver briefings
+7 Review memory
+8 Manage autonomy
+9 Assist decisions
+10 Show recommendations
+11 Customize appearance
+12 Access history
+13 Adapt presentation
+14 Allow manual modes
+15 Retain full cinematic mode by choice
+P06|Missions workspace|P02 N13|MissionControl MissionEngine MissionRooms MissionPolicy MissionBriefing|MissionHistory MissionPolicy MissionBriefing|Verify persisted, authorized activity through every destination under Friday supervision.
+1 Provide executive view
+2 List all 30 specialists
+3 Organize divisions
+4 Show active missions
+5 Schedule missions
+6 Manage queue
+7 Inspect history
+8 Hold meetings
+9 Use Agent Studio
+10 Offer optional orbital mode
+11 Offer optional headquarters
+12 Create missions
+13 Delegate tasks
+14 Track execution
+15 Gate approvals
+16 Manage resources
+17 Measure performance
+18 Recover failures
+19 Stop operations
+20 Preserve identities
+21 Enforce authority
+22 Retain agent memory
+23 Show only actual states
+P07|Universal search and commands|P02 N04|ToolLibrary FridayNavigation CommandCenterDesk FridayRegistryService DocumentIndex|FridayNavigation FridayRegistry FridayAuthority|Resolve authorized results to exact destinations and verify executed actions independently.
+1 Search workspaces
+2 Search tools
+3 Search calculators
+4 Search settings
+5 Search records
+6 Search conversations
+7 Search memory
+8 Search documents
+9 Search agents
+10 Search missions
+11 Accept natural-language queries
+12 Accept voice queries
+13 Offer authorized web research
+14 Execute commands
+15 Use current context
+16 Show recent searches
+17 Suggest relevant results
+18 Apply access rules before retrieval
+19 Route to exact targets
+20 Separate facts from AI estimates
+21 Label external sources
+P08|Personal identity|P02 A04|ProfileActions ProfileInterview NativeMemoryViews MemoryLearning|LifeInterview LifeWorkflows|Read back user corrections without promoting interpretations to confirmed facts.
+1 Manage identity
+2 Edit personal information
+3 Maintain preferences
+4 Review life history
+5 Manage goals
+6 Track development
+7 Inspect digital twin
+8 Review behavioral insights
+9 Review Friday's knowledge
+10 Inspect achievements
+11 Maintain relationships
+12 Edit records
+13 Correct memories
+14 Delete authorized records
+15 Separate observations from confirmed facts
+16 Label interpretations
+P09|Profile settings|P08 N15|AppearanceStudio StudioRuntime ConnectionCommandCenter AccountSecurity VerificationCenter PermissionDesk|AccessProbe ConnectionAdapter VerificationReport|Exercise settings and recovery without exposing credentials.
+1 Configure appearance
+2 Open Live Editor
+3 Manage connections
+4 Configure providers
+5 Configure private server
+6 Manage permissions
+7 Manage security
+8 Control privacy
+9 Manage notifications
+10 Inspect storage
+11 Manage backups
+12 Access recovery
+13 Open diagnostics
+14 Open verification
+15 Configure performance
+16 Inspect build
+17 Inspect updates
+18 Configure Friday
+19 Access help
+20 Protect secrets throughout
+P10|Actionable inbox|P02 N12|NativeActivityCenter AlertHub NativeAlerts MissionEngine|NativeActivityCenter AlertPolicy FridayAlert|Prioritize unresolved activity and verify action outcomes across authorized devices.
+1 Collect notifications
+2 Review recommendations
+3 Review missions
+4 Handle approvals
+5 Track responsibilities
+6 Surface connection issues
+7 Surface security alerts
+8 Surface financial alerts
+9 Surface health alerts
+10 Manage reminders
+11 Show completed work
+12 Surface failures
+13 Search history
+14 Execute supported actions
+15 Undo reversible changes
+16 Group related items
+17 Respect quiet hours
+18 Respect Focus
+19 Control frequency
+20 Coordinate across devices
+21 Prioritize unresolved items
+22 Suppress repetitive success noise
+P11|Production Studio|P04 N06|OfficeDesk OfficeSheet PDFMarkupDesk CreativeTools StudioDocument|Office Studio|Round-trip supported formats and visibly disclose Office compatibility limits.
+1 Edit documents
+2 Edit spreadsheets
+3 Manage PDFs
+4 Edit images
+5 Create presentations
+6 Format content
+7 Evaluate formulas
+8 Build charts
+9 Create PDFs
+10 Annotate PDFs
+11 Adjust images
+12 Crop images
+13 Edit slides
+14 Organize files
+15 Use templates
+16 Preview files
+17 Print
+18 Share
+19 Import
+20 Export
+21 Disclose Office limitations
+22 Keep utilities distinct
+P12|Files and project production|P11|DocumentIndex OfficeCheckpoint OfficeDesk LifeProjectsDesk FridayActions|Office Archive FridayAuthority|Verify recovery, version restoration and authorized creation with isolated documents.
+1 Browse files
+2 Organize folders
+3 Group by project
+4 Show recent files
+5 Mark favorites
+6 Search files
+7 Preview content
+8 Autosave work
+9 Maintain versions
+10 Restore versions
+11 Recover from trash
+12 Use authorized iCloud storage
+13 Import
+14 Export
+15 Share
+16 Link project documents
+17 Reuse templates
+18 Let Friday create content
+19 Let Friday edit content
+20 Let Friday organize files
+21 Produce reports
+22 Use specialist agents
+23 Integrate research into production
+24 Review outputs
+25 Preserve manual controls
+P13|Time and commitments|P04 45 46|CalendarEditor AdaptivePlanner TaskDependencies CombinedPlanner AppleReminderEditor|PlanningOptions ReminderLinkPolicy FridayPlanning|Verify authorized changes, conflicts and recurrence across calendar and task boundaries.
+1 Provide day view
+2 Provide week view
+3 Provide month view
+4 Provide year view
+5 Block time
+6 Schedule work
+7 Schedule tasks
+8 Schedule reminders
+9 Schedule routines
+10 Allocate travel
+11 Detect conflicts
+12 Enforce dependencies
+13 Respect priorities
+14 Protect time
+15 Schedule workouts
+16 Allow recovery
+17 Schedule goals
+18 Propose rescheduling
+19 Analyze time
+20 Synchronize Apple Calendar
+21 Synchronize Reminders
+22 Respect confirmed overrides
+23 Request consequential approvals
+P14|Money|P04 51|BankDesk FinanceReview CashProjection LedgerImport BudgetMonth BillDesk|Bank Budget Ledger Projection|Verify balances and forecasts against authorized inputs. Preserve manual operation when providers are unavailable.
+1 Connect authorized banks
+2 Manage manual accounts
+3 Import transactions
+4 Categorize records
+5 Track income
+6 Track expenses
+7 Set budgets
+8 Manage limits
+9 Manage bills
+10 Manage subscriptions
+11 Plan debt
+12 Plan savings
+13 Track assets
+14 Calculate net worth
+15 Plan paychecks
+16 Forecast cash flow
+17 Compare scenarios
+18 Track investments
+19 Explore income opportunities
+20 Issue relevant alerts
+21 Produce reports
+22 Use financial agents
+23 Label estimates
+24 Retain manual alternatives
+25 Require consequential approvals
+P15|Health and training|P04 47 48|HealthCoach VitalTraining VitalMeals VitalAnalysis WatchWorkoutSync|VitalAnalysis WristDelivery|Verify actual history and available equipment drive plans within health and permission boundaries.
+1 Synchronize Apple Health
+2 Synchronize Watch
+3 Manage programs
+4 Browse exercise library
+5 Demonstrate exercises
+6 Log sets
+7 Log reps
+8 Time rest
+9 Plan progressive overload
+10 Track strength
+11 Track muscle groups
+12 Track calories
+13 Track protein
+14 Track macros
+15 Track water
+16 Track meals
+17 Track sleep
+18 Review recovery
+19 Log measurements
+20 Inspect trends
+21 Review heart rate
+22 Manage habits
+23 Adapt training schedules
+24 Analyze development
+25 Coordinate Health agent
+26 Coordinate Fitness agent
+27 Coordinate Nutrition agent
+28 Coordinate Recovery agent
+29 Use available equipment
+30 Use verified history
+31 Respect health boundaries
+P16|Development and accountability|P08 P13 P14 P15|GoalDesk GrowthDesk Project365Desk ReviewJournal|Project365 LifePulse LifeWorkflows|Trace reviews and plans to real outcomes. Account for intentional rest and uncertainty.
+1 Plan short-term goals
+2 Plan long-term goals
+3 Track milestones
+4 Plan career
+5 Develop income
+6 Plan independence
+7 Track physical development
+8 Develop skills
+9 Track learning
+10 Build habits
+11 Track commitments
+12 Compare time allocation
+13 Analyze opportunity cost
+14 Review performance
+15 Simulate outcomes
+16 Use digital twin
+17 Build roadmaps
+18 Conduct daily reviews
+19 Conduct weekly reviews
+20 Conduct monthly reviews
+21 Detect contradictions
+22 Coordinate specialists
+23 Confirm outcomes
+24 Respect rest
+25 Disclose uncertainty
+26 Avoid invented scores
+P17|Knowledge and memory|P08 17 77|ConversationArchive NativeMemoryViews MemoryAccess MemoryLearning FridayContinuity|FridayContinuity FridayDialogue FridayAuthority|Check retrieval, correction and access after restart without duplicate questions or silent overwrites.
+1 Persist memory
+2 Search history
+3 Organize knowledge library
+4 Explore constellation
+5 Connect digital twin
+6 Retain decisions
+7 Learn preferences
+8 Separate confirmed facts from observations
+9 Preserve individual memory
+10 Share authorized collective knowledge
+11 Retain mission memory
+12 Retrieve across domains
+13 Apply corrections
+14 Flag contradictions
+15 Track sources
+16 Track confidence
+17 Version changes
+18 Edit memory
+19 Delete authorized information
+20 Enforce privacy
+21 Avoid repeated questions
+22 Prevent silent overwrite
+P18|Workflow orchestration|P06 73 80 86|AutomationControls MissionEngine WorkflowRecovery RemoteMission|MissionPolicy MissionHistory FridayAuthority|Interrupt, restore and replay workflows under resource and authority limits without duplicate effects.
+1 Build workflows visually
+2 Create workflows conversationally
+3 Schedule work
+4 Repeat workflows
+5 Evaluate conditions
+6 Handle events
+7 Resolve dependencies
+8 Execute parallel work
+9 Execute sequential work
+10 Manage queue
+11 Review Friday proposals
+12 Delegate work
+13 Execute locally
+14 Operate offline
+15 Support eligible iOS execution
+16 Coordinate server execution
+17 Recover interrupted workflows
+18 Record history
+19 Track resources
+20 Track costs
+21 Pause
+22 Resume
+23 Cancel
+24 Emergency stop
+25 Verify completion
+26 Checkpoint progress
+27 Prevent duplicate effects
+28 Enforce authorization
+29 Honor quotas
+P19|Welcome and setup|P08 P09 G20|LifeSetup GuidedWalkthrough VerificationCenter LifeInterview|GuideQueue LifeInterview VerificationLedger|Resume concise setup independently of technical coverage or guided verification.
+1 Welcome users
+2 Complete profile
+3 Set preferences
+4 Choose appearance
+5 Configure Friday
+6 Request permissions
+7 Guide connections
+8 Configure security
+9 Customize dashboard
+10 Show setup completion
+11 Keep progress concise
+12 Separate technical registry
+13 Separate setup from guided testing
+P20|Startup continuity|P19 N11|RootView LocalRecovery FridayContinuity VaultDrafts NativeActivityCenter|ReleaseRecovery FridayContinuity NativeActivityCenter|Restore interrupted use without waiting for network or greetings.
+1 Start locally
+2 Restore session
+3 Restore workspace
+4 Recover drafts
+5 Restore conversations
+6 Resume eligible operations
+7 Greet appropriately
+8 Present briefings
+9 Surface alerts
+10 Synchronize quietly
+11 Honor launch preferences
+12 Differentiate daily arrival from brief returns
+13 Avoid launch delays
+P21|Personalization|P03 N03|AppearanceStudio StudioRuntime StudioLayout CompassGlass|Studio StudioLayout|Preview, validate and restore configurations without running generated native code.
+1 Customize global theme
+2 Override local theme
+3 Choose accents
+4 Adjust materials
+5 Adjust typography
+6 Set density
+7 Customize tabs
+8 Customize dashboard
+9 Customize widgets
+10 Drag components
+11 Create custom widgets
+12 Construct supported workspaces
+13 Review Friday layout suggestions
+14 Respect locks
+15 Preview changes
+16 Undo
+17 Redo
+18 Browse history
+19 Restore defaults
+20 Import
+21 Export
+22 Preserve accessibility
+23 Validate declarative configurations
+P22|Universal conversation|P05 P17|CompassVoice VoiceControls FridayContinuity FridayInterruption FridayPresence|VoiceEndpoint FridayWaveform FridayContinuity|Exercise authorized transitions without losing audio, context or execution state.
+1 Provide global voice access
+2 Provide text access
+3 Retain workspace context
+4 Offer compact presentation
+5 Expand conversation
+6 Preserve continuity
+7 Time proactive communication
+8 Handle interruptions
+9 Present information
+10 Offer advice
+11 Route Bluetooth
+12 Support Watch
+13 Respect quiet hours
+14 Respect Focus
+15 Limit frequency
+16 Execute routine work silently
+17 Transition to cinematic mode
+18 Indicate microphone use
+19 Require consent
+P23|Propagation of employment changes|P13 P14 P15 P17|LifeApplication LifeWorkflows AdaptivePlanner CashProjection DailyDashboard|LifeWorkflows LifeInterview FridayPlanning|Verify one authorized employment change and its reversal across all affected records.
+1 Update employment profile
+2 Recalculate schedule
+3 Update pay projections
+4 Recalculate budgets
+5 Update savings plans
+6 Update forecasts
+7 Update authorized calendar
+8 Reconcile routines
+9 Adjust workout availability
+10 Inform career planning
+11 Update confirmed memory
+12 Refresh Today
+13 Validate inputs
+14 Enforce permissions
+15 Deduplicate records
+16 Prevent propagation cycles
+17 Retain history
+18 Support rollback
+P24|Friday operations|P07 P12 P18 P23|FridayActions FridayRegistryService FridayAuthority FridayWorkflow|FridayRegistry FridayAuthority LifeWorkflows|Verify actual service effects and recovery under constrained authority.
+1 Read
+2 Create
+3 Edit
+4 Organize
+5 Calculate
+6 Analyze
+7 Schedule
+8 Navigate
+9 Autofill
+10 Produce documents
+11 Manage automation
+12 Coordinate agents
+13 Configure
+14 Verify
+15 Recover
+16 Undo reversible operations
+17 Use real services
+18 Enforce permissions
+19 Validate inputs
+20 Verify outcomes
+P25|Device consistency|P22 N14|WristDelivery WatchWorkoutSync CompassVoice WatchSources/WatchOutbox.swift|WristDelivery VoiceEndpoint VaultSyncPolicy|Reconcile authorized changes across real devices with interrupted transport.
+! Validate paired devices with appropriate signing and permissions.
+1 Coordinate iPhone
+2 Coordinate Apple Watch
+3 Route Bluetooth
+4 Continue conversations
+5 Synchronize tasks
+6 Synchronize reminders
+7 Coordinate notifications
+8 Continue workouts
+9 Synchronize health
+10 Coordinate missions
+11 Retain preferences
+12 Preserve operations
+13 Support offline work
+14 Resolve conflicts
+15 Prevent duplicates
+16 Reconnect
+17 Document signing limits
+P26|Authority and security|P01 57 83|FridayAuthority AccountSecurity PermissionDesk MissionPolicy|FridayAuthority AccessProbe MissionPolicy|Reject unauthorized operations at execution and verify revocation and recovery.
+1 Manage roles
+2 Limit workspace permissions
+3 Scope agent access
+4 Expire temporary access
+5 Protect sensitive information
+6 Secure credentials
+7 Protect storage
+8 Authenticate
+9 Gate approvals
+10 Record access history
+11 Revoke access
+12 Emergency stop
+13 Secure backups
+14 Secure synchronization
+15 Prevent privilege escalation
+16 Treat external content as untrusted
+P27|Inventory and migration|N19 P01|WorkspaceGrid VerificationCatalog RecoveryRotation NativeModels|Tests/workspace_audit.py ReleaseRecovery Archive|Verify replacements and recovery before removing any legacy path.
+1 Inventory workspaces
+2 Inventory calculators
+3 Inventory tools
+4 Inventory services
+5 Inventory navigation
+6 Inventory agents
+7 Inventory models
+8 Inventory integrations
+9 Inventory automations
+10 Inventory components
+11 Consolidate overlaps
+12 Migrate safely
+13 Preserve data and functionality
+14 Verify replacements before removal
+P28|Continuous reconciliation|P27 N22|VerificationLedger VerificationReport|VerificationLedger VerificationReport|Keep implementation, configuration and evidence separate with precise recovery checkpoints.
+1 Reconcile tracker
+2 Audit gaps
+3 Implement
+4 Integrate
+5 Compile
+6 Test
+7 Repair
+8 Retest
+9 Record evidence
+10 Continue unblocked work
+11 Track configuration
+12 Track implementation
+13 Separate automated checks
+14 Separate physical results
+15 Track failures
+16 Track blockers
+17 Record unsupported capabilities
+18 Track retesting
+19 Save continuation checkpoints
+20 Avoid unapproved paid dependencies
+P29|Validation and release|P24 P25 P26 P28 N23|VerificationCenter VerificationReport Stability personal.yml project.yml|VerificationReport ReleaseRecovery Tests/ProjectionEndurance.swift UITests/FridayUITests.swift|Verify release integrity and disclose measured and outstanding outcomes separately.
+1 Validate architecture
+2 Verify UI
+3 Run regressions
+4 Exercise cross-workspace workflows
+5 Verify persistence
+6 Validate migration
+7 Test Friday
+8 Test agents
+9 Test autonomous operation
+10 Test connections
+11 Test security
+12 Test offline behavior
+13 Test recovery
+14 Measure performance
+15 Measure battery
+16 Measure thermal behavior
+17 Validate iPhone
+18 Validate Watch
+19 Run endurance tests
+20 Provide source
+21 Deliver tracker
+22 Produce evidence reports
+23 Verify IPA
+24 Report blockers
+F01|Retire intrusive overlays|P02 P19 N07|RootView FridayLivingLayer FridayDisplay GuidedWalkthrough|FridayPresence UITests/FridayUITests.swift|Supersede prior floating and permanent banner requirements while retaining their functions. Validate before retirement.
+1 Remove floating purple orb
+2 Remove random movement
+3 Remove permanent characters
+4 Detach mute controls
+5 Remove persistent catalog banner
+6 Remove persistent Continue banner
+7 Move diagnostics out of ordinary use
+8 Remove duplicate indicators
+9 Remove invisible touch layers
+10 Reclaim reserved space
+11 Retire obsolete components after validation
+F02|Unified presence|F01 P22|FridayPresence FridayDisplay RootView|FridayPresence FridayContinuity|Verify a single adaptive presentation selected by activity and preferences.
+1 Use one controller
+2 Offer invisible idle
+3 Provide compact mode
+4 Represent listening
+5 Represent reasoning
+6 Represent speech
+7 Provide contextual help
+8 Guide interactions
+9 Present operations
+10 Support presentations
+11 Support cinematic experiences
+12 Adapt to preferences
+13 Prevent roaming
+F03|Signal-driven appearance|F02|FridayDisplay FridayWaveform FridayPresence CompassGlass|FridayWaveform FridayPresence|Check visual signals against actual inputs and disappearance during inactivity.
+1 Use gold illumination
+2 Provide energy patterns
+3 React with waveforms
+4 Use glass
+5 Highlight context
+6 Show temporary indicators
+7 Provide readable labels
+8 Respond only to real signals
+9 Remain invisible when idle
+F04|Temporary guided setup|F02 G20|GuidedWalkthrough LifeSetup FridayNavigation VerificationCenter|GuideQueue FridayNavigation|Confirm setup guidance is visible only while active and resumable manually.
+1 Limit guidance to active setup
+2 Collapse temporarily
+3 Navigate exactly
+4 Highlight control
+5 Present instructions
+6 Guide by voice
+7 Complete eligible steps automatically
+8 Dismiss on completion
+9 Persist progress
+10 Pause
+11 Resume
+12 Start manually through Settings
+13 Start manually through Friday
+F05|Conversation surfaces|F02 P22|FridayDialogue FridayBubble CompassVoice VoiceControls|FridayDialogue FridayBubble VoiceEndpoint|Preserve active audio and conversation across all presentations.
+1 Provide compact conversation
+2 Expand conversation
+3 Use native bottom sheet
+4 Offer immersive cinematic view
+5 Provide voice presentation
+6 Adapt automatically
+7 Support manual expansion
+8 Minimize
+9 Maintain continuous voice
+10 Handle interruptions
+11 Scroll responses
+12 Select text
+13 Access history
+14 Protect keyboard interaction
+15 Provide accessible controls
+16 Prevent audio loss
+F06|Invocation|F05 P25|CompassShortcuts CompassVoice RootView WristQuestions|WristDelivery VoiceEndpoint FridayAuthority|Verify supported invocation paths under real system permissions without claiming unrestricted wake access.
+1 Open through Friday tab
+2 Activate through voice
+3 Invoke contextually
+4 Respect proactive preferences
+5 Use supported Siri
+6 Use Shortcuts
+7 Support Action Button
+8 Support Watch
+9 Support AirPods
+10 Continue sessions
+11 Respect permissions
+12 Do not assume unrestricted wake
+F07|Single temporary surface|F03 F04 F05|RootView FridayDisplay GuidedWalkthrough|FridayPresence GuideQueue UITests/FridayUITests.swift|Retain the ordinary native header and reclaim temporary space without stacking surfaces.
+1 Use one surface
+2 Show native header ordinarily
+3 Present temporary communications
+4 Show operation status
+5 Show instructions
+6 Surface approvals
+7 Show important information
+8 Prioritize competing activity
+9 Expand
+10 Collapse
+11 Dismiss
+12 Respect safe areas
+13 Use Dynamic Island only where supported
+14 Respect status bar
+15 Transition smoothly
+16 Prevent stacks
+17 Reclaim space
+F08|Operational signals|F03|FridayPresence FridayWaveform FridayDisplay|FridayPresence FridayWaveform|Verify accessible status signals against real activity. Require verified execution before success.
+1 Use gold for executive presence
+2 Use blue for listening
+3 Use violet for reasoning
+4 Use white for speech
+5 Use green only for verified outcomes
+6 Use amber for approval
+7 Use red for critical conditions
+8 React to actual speech
+9 Adapt lighting
+10 Provide accessible labels
+11 Derive status only from actual events
+F09|Contextual walkthrough|F04 P24|GuidedWalkthrough FridayNavigation VerificationLedger|GuideQueue FridayNavigation VerificationLedger|Confirm actual results before advancing and remove inactive guidance.
+1 Navigate to workspace
+2 Open nested destinations
+3 Scroll to target
+4 Highlight target
+5 Instruct
+6 Guide by voice
+7 Apply authorized automatic configuration
+8 Verify real changes
+9 Advance
+10 Detect failures
+11 Repair where authorized
+12 Pause
+13 Resume
+14 Allow manual override
+15 Disappear after use
+F10|Transition continuity|F07 F08|FridayDisplay FridayContinuity FridayInterruption|FridayPresence FridayContinuity VoiceEndpoint|Interrupt each transition and check memory, audio and work continuity.
+1 Transition from invisible
+2 Support compact gold
+3 Support voice
+4 Expand
+5 Enter immersive
+6 Enter cinematic
+7 Blend with liquid gold
+8 Prioritize urgent states
+9 Retain audio
+10 Retain memory
+11 Retain operation state
+12 Allow interruption
+F11|Environmental guidance|F08 F09|FridayDisplay FridayTouch GuidedWalkthrough|FridayPresence FridayNavigation UITests/FridayUITests.swift|Restore the interface without distortion when guidance ends.
+1 Coordinate illumination
+2 React to voice
+3 Highlight controls
+4 Focus attention
+5 Highlight charts
+6 Provide navigation feedback
+7 Present real information
+8 Restore interface
+9 Adjust effect intensity
+10 Prevent distortion
+F12|Optional activity detail|F07 P18|NativeActivityCenter MissionEngine RemoteMission|NativeActivityCenter MissionHistory MissionPolicy|Keep routine execution silent and retain inspectable outcomes after dismissal.
+1 Execute routine work silently
+2 Show objective on request
+3 Show stages
+4 Identify agents
+5 Show measurable progress
+6 Show findings
+7 Report dependencies
+8 Present approvals
+9 Surface failures
+10 Support recovery
+11 Show completion evidence
+12 Pause
+13 Resume
+14 Cancel
+15 Track server execution
+16 Preserve history
+17 Route outcomes to inbox
+18 Remove finished indicators
+F13|Attention management|F12 P10|NativeAlerts NativeActivityCenter AlertPolicy MissionBriefing|AlertPolicy NativeActivityCenter MissionBriefing|Respect user timing and preserve the previous workspace.
+1 Keep routine notifications silent
+2 Use decision panels
+3 Provide briefings
+4 Choose relevant timing
+5 Group related messages
+6 Respect Focus
+7 Respect quiet hours
+8 Control frequency
+9 Defer
+10 Dismiss
+11 Prevent forced navigation
+12 Return to prior activity
+F14|Invisible idle|F02 N11|RootView FridayLivingLayer FridayPresence|FridayPresence ReliabilityPolicy|Measure idle workload and check immediate access with no reserved layout.
+1 Remove idle visuals
+2 Reclaim idle space
+3 Stop decorative rendering
+4 Reduce GPU work
+5 Reduce CPU work
+6 Retain context
+7 Preserve memory
+8 Continue authorized operations
+9 Allow immediate navigation
+10 Offer optional ambient presence
+F15|Dedicated cinematic Friday|F10 H24|CinemaStudio FridayPortrait FridayDisplay FridayMotion|PresenceMesh FridayPresence Projection|Inspect actual licensed or original rendering and animation. Energy fallback does not satisfy cinematic acceptance.
+! Requires detailed legally usable character assets, compatible rig and motion, plus device review.
+1 Provide dedicated hyperrealistic feminine identity
+2 Retain golden energy
+3 Animate expressions
+4 Animate gestures
+5 Synchronize speech
+6 Support minimal conversation
+7 Offer immersive presentations
+8 Control lighting
+9 Adapt camera
+10 Transform seamlessly
+11 Integrate Studio
+12 Require manual cinematic access
+13 Document asset licensing
+14 Provide abstract energy fallback
+15 Exclude miniature characters from ordinary use
+F16|Layout and touch protection|F07 N16|RootView FridayBubble FridayTouch WorkspaceJourney|FridayBubble FridayNavigation UITests/FridayUITests.swift|Exercise typing, navigation and scrolling across device dimensions without obstruction or resets.
+1 Respect safe areas
+2 Account for Dynamic Island
+3 Protect status bar
+4 Protect navigation
+5 Protect tabs
+6 Respect scrolling
+7 Avoid keyboard
+8 Preserve focus
+9 Coordinate sheets
+10 Track target positions
+11 Adapt to dimensions
+12 Adapt to orientation
+13 Honor accessibility
+14 Collapse while scrolling
+15 Collapse during typing
+16 Collapse on navigation
+17 Prevent overlaps
+18 Prevent clipping
+19 Avoid touch interception
+20 Prevent blocked scrolling
+21 Protect keyboard input
+22 Remove invisible layers
+23 Avoid floating coordinates
+24 Remove empty space
+25 Prevent state resets
+F17|Presentation authority|F02 F16|RootView FridayPresence FridayContinuity|FridayPresence FridayContinuity|Verify mutually exclusive presentation with intact shared session state.
+1 Use one authoritative controller
+2 Manage presentation
+3 Coordinate conversation
+4 Coordinate guidance
+5 Track operations
+6 Prioritize attention
+7 Coordinate spatial layout
+8 Control cinema
+9 Coordinate effects
+10 Honor accessibility
+11 Adapt performance
+12 Prevent competing presentations
+13 Preserve state
+F18|Accessible performance|F14 F17|Stability FridaySimulatorCheck FridayDisplay|ReliabilityPolicy Tests/ProjectionEndurance.swift UITests/FridayUITests.swift|Measure real responsiveness and resource use on supported hardware.
+1 Adapt quality
+2 Protect battery
+3 Respond to thermal pressure
+4 Monitor memory
+5 Control GPU work
+6 Allow interruption
+7 Respect Reduce Motion
+8 Respect Dynamic Type
+9 Support VoiceOver
+10 Label states
+11 Maintain contrast
+12 Protect touch targets
+13 Target sustained 60 FPS
+14 Suspend idle rendering
+F19|Forty presence checks|F15 F18 N21|FridaySimulatorCheck VerificationCenter VerificationCatalog|UITests/FridayUITests.swift Tests/ProjectionEndurance.swift FridayPresence|Capture real screenshots and recordings. Keep automated, simulator and physical device evidence separate for each check.
+! Physical captures require a supported iPhone.
+1 Launch inactive
+2 Confirm no banner
+3 Confirm no orb
+4 Confirm no top gap
+5 Scroll primary pages
+6 Verify unobstructed scrolling
+7 Present and dismiss keyboard
+8 Verify unobstructed input
+9 Navigate primary tabs
+10 Open Friday manually
+11 Test listening
+12 Test reasoning
+13 Verify actual speech reactivity
+14 Expand
+15 Minimize
+16 Verify continuity
+17 Start guidance
+18 Verify exact navigation
+19 Verify highlighting
+20 Pause guidance
+21 Verify guidance disappears
+22 Resume guidance
+23 Complete guided work
+24 Verify automatic dismissal
+25 Start real authorized autonomous operation
+26 Inspect progress
+27 Verify completion
+28 Verify indicator removal
+29 Enter cinema
+30 Exit cinema
+31 Confirm no residual object
+32 Check light appearance
+33 Check dark appearance
+34 Check Reduce Motion
+35 Check accessibility sizes
+36 Check different iPhone dimensions
+37 Interrupt activity
+38 Reopen Compass
+39 Verify memory and conversation restoration
+40 Measure endurance, battery and thermal behavior
+F20|Reconciliation and release|F19 P29|VerificationReport VerificationExport personal.yml project.yml|VerificationReport ReleaseRecovery UITests/FridayUITests.swift|Verify release integrity and maintain prior functionality under the newer presentation directive.
+1 Reconcile original requirements
+2 Retain cinematic requirements
+3 Integrate native reconstruction
+4 Integrate personal OS
+5 Retain guided functionality
+6 Retain autonomy
+7 Supersede persistent floating visuals
+8 Supersede permanent banners
+9 Preserve functional systems
+10 Compile
+11 Test
+12 Repair
+13 Avoid unapproved paid dependencies
+14 Document blockers
+15 Provide source
+16 Deliver tracker
+17 Report test results
+18 Report physical evidence
+19 Report visual evidence
+20 Identify revision
+21 Verify IPA

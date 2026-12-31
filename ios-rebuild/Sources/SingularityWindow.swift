@@ -276,7 +276,7 @@ import UIKit
         var result = gravity.controls
         var count = 0
         func inspect(_ view:UIView) {
-            guard !(view is FridayTouch.Surface), !view.isHidden,view.alpha > 0.05,count < 450 else { return }
+            guard !view.isHidden,view.alpha > 0.05,count < 450 else { return }
             count += 1
             let r = view.convert(view.bounds,to:window)
             guard r.intersects(window.bounds) else { return }
