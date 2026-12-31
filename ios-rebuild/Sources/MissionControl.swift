@@ -226,7 +226,7 @@ private struct CrewOrbit:View {
         }.frame(width:edge,height:edge)
     }
 }
-private struct CrewRow:View {
+struct CrewRow:View {
     let job:CrewJob
     var body:some View {
         VStack(alignment:.leading,spacing:6) {
