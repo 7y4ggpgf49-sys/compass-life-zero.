@@ -1,15 +1,16 @@
+import {recoverDeliveries,pendingCount,dispatchReminders} from "./reminder-delivery.mjs";
 import {assertUnchanged,syncItem,validBankMode} from "./bank-sync.mjs";
 import {connectionHints} from "./connection-check.mjs";
 import {fridayVoice} from "./friday-voice.mjs";
 import {securityReview} from "./security-review.mjs";
 import http from "node:http";
-import {createWorkers,jobReady,editMonitor,acknowledgeRun,adjustSchedule,scheduleFailure,createResearchJob,claimJob,finishJob,createMetrics} from "./scheduler.mjs";
+import {createWorkers,jobReady,editMonitor,acknowledgeRun,adjustSchedule,scheduleFailure,scheduleResearch,assertUniqueSchedule,claimJob,finishJob,createMetrics} from "./scheduler.mjs";
 import {browserDomains,browserEnabled,publicTopic,readPublicPage,explorePublicPages,scheduleAgent,retryAgentJob,publicJobView} from "./agent-platform.mjs";
 import {createLimiter,validOrigin,takeDailyQuota,readJsonObject} from "./guard.mjs";
 import {groqChat,groqModels} from "./groq.mjs";
 import {freeChat} from "./free-router.mjs";
 import {freeAgentReason,newsJobReport} from "./free-agent-router.mjs";
-import {privateModelFlags,privateModel} from "./private-model.mjs";
+import {privateModelFlags,privateModel,localRequest} from "./private-model.mjs";
 import {publicNews} from "./news.mjs";
 import {nwsForecast} from "./live.mjs";
 import {providerFlags,publicSearch,scholarlySearch,createGmail,mailFingerprint} from "./world.mjs";
@@ -31,7 +32,8 @@ const hash=s=>createHash("sha256").update(s).digest(),owner=hash(secret).toStrin
 function seal(o){const iv=randomBytes(12),c=createCipheriv("aes-256-gcm",key,iv),data=Buffer.concat([c.update(JSON.stringify(o)),c.final()]);return JSON.stringify({iv:iv.toString("hex"),tag:c.getAuthTag().toString("hex"),data:data.toString("base64")})}
 function open(s){const v=JSON.parse(s),d=createDecipheriv("aes-256-gcm",key,Buffer.from(v.iv,"hex"));d.setAuthTag(Buffer.from(v.tag,"hex"));return JSON.parse(Buffer.concat([d.update(Buffer.from(v.data,"base64")),d.final()]).toString())}
 let state;try{state=open(readFileSync(file,"utf8"))}catch(e){if(e.code!=="ENOENT")throw Error("Cannot open encrypted state");state={items:[],subs:[],jobs:[],credit:[],usage:{},bankLast:null,creditLast:null}}
-function commit(s){mkdirSync(dirname(file),{recursive:true,mode:0o700});writeFileSync(file+".tmp",seal(s),{mode:0o600});renameSync(file+".tmp",file);state=s}
+function commit(s){mkdirSync(dirname(file),{recursive:true,mode:0o700});writeFileSync(file+".tmp",seal(s),{mode:0o600,flush:true});renameSync(file+".tmp",file);state=s}
+if(recoverDeliveries(state))commit(state);
 let queue=Promise.resolve();function mutate(fn){const p=queue.then(async()=>{const s=structuredClone(state),out=await fn(s);commit(s);return out});queue=p.catch(()=>{});return p}
 const err=(message,status=400)=>Object.assign(Error(message),{status}),today=()=>new Date().toISOString().slice(0,10);
 function validDay(d){if(typeof d!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;const n=new Date(d+"T00:00:00Z");return Number.isFinite(+n)&&n.toISOString().slice(0,10)===d}
@@ -84,15 +86,8 @@ async function localChat(messages,signal){
  signal?.throwIfAborted();
  await use("local",100);
  signal?.throwIfAborted();
- const deadline=AbortSignal.timeout(45000);
- const response=await fetch("http://127.0.0.1:11434/api/chat",{
-  method:"POST",redirect:"error",headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({model:E.OLLAMA_MODEL,stream:false,messages,options:{num_predict:700}}),
-  signal:signal?AbortSignal.any([signal,deadline]):deadline
- });
- // Preserve provider denials so the free router cannot treat them as outages.
- if(!response.ok)throw Object.assign(err("Local model rejected the request",502),{providerStatus:response.status});
- const data=await response.json(),answer=data?.message?.content;
+ const data=await localRequest("/api/chat",{model:E.OLLAMA_MODEL,stream:false,messages,options:{num_predict:700}},fetch,signal);
+ const answer=data.message?.content;
  if(typeof answer!=="string"||!answer.trim()||data.error||data.done===false)throw err("No complete model response",502);
  return {answer:answer.slice(0,12000),sources:[]};
 }
@@ -171,16 +166,14 @@ async function syncCredit(){if(!credit)throw err("Authorized credit feed not con
  const a=creditRecord(await (await remote(u.href,{headers:{Authorization:"Bearer "+E.CREDIT_FEED_TOKEN,Accept:"application/json"}})).json());if(!a)throw err("Invalid credit feed record",502);
  return mutate(s=>{if(!s.credit.some(x=>JSON.stringify(x)===JSON.stringify(a)))s.credit.push(a);s.credit=s.credit.slice(-100);s.creditLast=new Date().toISOString();return {last:s.creditLast,records:s.credit}})}
 function pushHost(h){return h==="fcm.googleapis.com"||h==="web.push.apple.com"||h.endsWith(".push.apple.com")||h==="updates.push.services.mozilla.com"||h.endsWith(".notify.windows.com")}
-function validSub(s){try{const u=new URL(s.endpoint);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&pushHost(u.hostname)&&typeof s.keys?.p256dh==="string"&&s.keys.p256dh.length<200&&typeof s.keys?.auth==="string"&&s.keys.auth.length<100}catch{return false}}
-function dueOK(d,now=Date.now()){const t=Date.parse(d);return Number.isFinite(t)&&t>now&&t<=now+31*86400000}
-function readyToDeliver(s,j){
- if(j.status!=="queued"||Date.parse(j.due)>Date.now())return false;
- const device=s.subs.find(a=>a.id===j.sub);
- return !device||(device.apple?apnsReady(E):push);
+function validSub(s){try{const u=new URL(s.endpoint);return u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&pushHost(u.hostname)&&typeof s.keys?.p256dh==="string"&&s.keys.p256dh.length<200&&typeof s.keys?.auth==="string"&&s.keys.auth.length<100&&Buffer.from(s.keys.p256dh,"base64url").length===65&&Buffer.from(s.keys.auth,"base64url").length===16}catch{return false}}
+function dueOK(d,now=Date.now()){if(typeof d!=="string")return false;const t=Date.parse(d);return Number.isFinite(t)&&t>now&&t<=now+31*86400000}
+function pushEnabled(device){return device.apple?apnsReady(E):push}
+async function sendReminder(device){
+ if(device.apple){await sendApple(E,device.apple);return 200}
+ const response=await webpush.sendNotification(device.value,JSON.stringify({title:"Compass",body:"A scheduled Compass reminder is ready."}),{TTL:3600,timeout:10000});
+ return response.statusCode;
 }
-async function dispatch(){return mutate(async s=>{for(const j of s.jobs.filter(j=>readyToDeliver(s,j)).slice(0,10)){const a=s.subs.find(a=>a.id===j.sub);if(!a){j.status="cancelled";continue}
-
- try{if(a.apple)await sendApple(E,a.apple);else await webpush.sendNotification(a.value,JSON.stringify({title:"Compass",body:"A scheduled Compass reminder is ready."}),{TTL:3600,timeout:10000});j.status="sent"}catch(e){j.attempts++;if([404,410].includes(e.statusCode)){s.subs=s.subs.filter(x=>x.id!==a.id);j.status="expired"}else if(j.attempts>=3)j.status="failed";else j.due=new Date(Date.now()+60000*j.attempts).toISOString()}}s.jobs=s.jobs.filter(j=>j.status==="queued"||Date.parse(j.due)>Date.now()-7*86400000).slice(-200)})}
 const tickets=new Map(),metrics=createMetrics();
 const schedulerEnabled=flag("ENABLE_BACKGROUND_RESEARCH")&&world.publicResearch;
 const reasoningCooldowns=new Map();
@@ -236,7 +229,7 @@ async function runAgentJob(){
  if(committed&&result.ok&&claim.notifySub&&state.agentJobs?.find(j=>j.id===claim.id)?.runs?.at(-1)?.matched){
   let notification="not available";
   const sub=state.subs.find(x=>x.id===claim.notifySub),job=state.agentJobs.find(x=>x.id===claim.id);
-  if(push&&sub&&job&&job.status!=="cancelled")try{await webpush.sendNotification(sub.value,JSON.stringify({kind:"agent",title:"Compass",body:"An agent report is ready."}),{TTL:3600,timeout:10000});notification="sent"}catch{notification="failed"}
+  if(push&&sub&&!sub.apple&&job&&job.status!=="cancelled")try{await webpush.sendNotification(sub.value,JSON.stringify({kind:"agent",title:"Compass",body:"An agent report is ready."}),{TTL:3600,timeout:10000});notification="sent"}catch{notification="failed"}
   await mutate(s=>{const j=(s.agentJobs||[]).find(x=>x.id===claim.id),last=j?.runs?.at(-1);if(last?.ok)last.notification=notification});
  }
 }
@@ -247,7 +240,7 @@ async function route(path,b,signal){switch(path){
  case "/chat/models":
   if(local||!groq)throw err("Groq is not the active provider",503);
   await use("groq-discovery",30);
-  return groqModels({apiKey:E.GROQ_API_KEY,onRetry:()=>use("groq-discovery",30)});
+  return groqModels({apiKey:E.GROQ_API_KEY,signal,onRetry:()=>use("groq-discovery",30)});
  case "/google/start":case "/google/cancel":case "/google/connection":
  case "/google/review":case "/google/approve":case "/google/disconnect":return google.route(path,b);
  case "/status":return {connectionHints:connectionHints({...google.credentials("gmail"),...Object.fromEntries(Object.entries(google.credentials("calendar")).filter(([key])=>key.startsWith("GOOGLE_")))}),release:"5.0",...privateModelFlags(E),agentJobs:agentJobsEnabled,agentSearch:agentJobsEnabled&&world.publicResearch,agentBrowser,agentNews,agentFallback,agentReasoning:local||groq||backup,browserDomains:agentBrowser?browserDomains:[],backgroundResearch:schedulerEnabled,publicNews:flag("ENABLE_PUBLIC_NEWS"),cloud:!!cloud,chat:local||groq||paid,freeBackup:backup,chatProvider:local?"local Ollama":groq?"Groq":paid?"OpenAI":"off",voice,research:research||world.publicResearch||world.webSearch,...world,weather:flag("ENABLE_PUBLIC_WEATHER"),bank,bankMode:mode,credit,push,pushKey:push?E.VAPID_PUBLIC_KEY:null,postgresCloud:cloudEnabled,calendar:calendarEnabled,calendarWrite:calendarWritable};
@@ -269,19 +262,20 @@ async function route(path,b,signal){switch(path){
    if(job&&["resume","retry"].includes(action)&&!(agent?agentProvider(job.kind):schedulerEnabled))
     throw err("Provider disabled",503);
    adjustSchedule(job,action,b,agent?"AGENT":"SCHEDULE");
+   if(action!=="pause")assertUniqueSchedule(agent?s.agentJobs:s.researchJobs,job);
    return {id:job.id,status:job.status,due:job.due};
   });
  }
  case "/agents/schedule":{
   if(!agentProvider(b.kind))throw err("This public agent provider is disabled",503);
-  return mutate(s=>scheduleAgent(s.agentJobs??=[],b,id=>push&&s.subs.some(x=>x.id===id)));
+  return mutate(s=>scheduleAgent(s.agentJobs??=[],b,id=>push&&s.subs.some(x=>x.id===id&&!x.apple)));
  }
  case "/agents/cancel":case "/agents/retry":case "/agents/remove":{
   const action=path.split("/").at(-1),words={cancel:"CANCEL PUBLIC AGENT",retry:"RETRY PUBLIC AGENT",remove:"REMOVE PUBLIC AGENT"};
   if(b.confirm!==words[action])throw err("Explicit approval required",403);
   const change=await mutate(s=>{const j=(s.agentJobs||[]).find(x=>x.id===b.id);if(!j)throw err("Agent job not found",404);
   if(b.expectedStatus!==undefined&&(b.expectedStatus!==j.status||b.expectedDue!==j.due))throw err("Job changed. Refresh first.",409);
-  if(action==="cancel"){if(!["queued","running","paused"].includes(j.status))throw err("Job no longer active",409);j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}}if(action==="retry"){if(!agentProvider(j.kind))throw err("Provider disabled",503);return publicJobView(retryAgentJob(j))}if(["queued","running","paused"].includes(j.status))throw err("Cancel the agent before removal",409);s.agentJobs=s.agentJobs.filter(x=>x.id!==j.id);return {removed:true}});
+  if(action==="cancel"){if(!["queued","running","paused"].includes(j.status))throw err("Job no longer active",409);j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}}if(action==="retry"){if(!agentProvider(j.kind))throw err("Provider disabled",503);retryAgentJob(j);assertUniqueSchedule(s.agentJobs,j);return publicJobView(j)}if(["queued","running","paused"].includes(j.status))throw err("Cancel the agent before removal",409);s.agentJobs=s.agentJobs.filter(x=>x.id!==j.id);return {removed:true}});
   if(change.cancelled)workers.cancel(b.id);
   return change;
  }
@@ -289,7 +283,7 @@ async function route(path,b,signal){switch(path){
   const mode=path.split("/").at(-1),f=privateModelFlags(E),available={chat:f.privateModel,semantic:f.privateEmbeddings,vision:f.privateVision}[mode];
   if(!available)throw err("Private local model not configured",503);
   await use("private-local-model",30);
-  return privateModel(mode,b,{e:E});
+  return privateModel(mode,b,{e:E,signal});
  }
  case "/agents/think":{
   if(!local&&!groq&&!backup)throw err("Configure a free-first reasoning provider",503);
@@ -302,8 +296,8 @@ async function route(path,b,signal){switch(path){
   if(backup)adapters.push({name:"OpenRouter free",run:async(signal)=>{signal?.throwIfAborted();await use("free-backup",45);return freeChat({signal,apiKey:E.OPENROUTER_API_KEY,question})}});
   return freeAgentReason({signal,adapters,cooldowns:reasoningCooldowns,allowFallback:agentFallback&&b.allowFallback===true});
  }
- case "/research/jobs":return {enabled:schedulerEnabled,jobs:(state.researchJobs||[]).map(({lease,leaseUntil,...j})=>j)};
- case "/research/schedule":{if(!schedulerEnabled)throw err("Background public research disabled",503);const job=createResearchJob(b);return mutate(s=>{const a=s.researchJobs??=[];if(a.length>=20)throw err("Research queue limit reached",409);if(a.some(j=>["queued","running","paused"].includes(j.status)&&j.question.toLowerCase()===job.question.toLowerCase()&&j.repeat===job.repeat))throw err("Duplicate public schedule",409);a.push(job);return {id:job.id,due:job.due}})}
+ case "/research/jobs":return {enabled:schedulerEnabled,jobs:(state.researchJobs||[]).map(({lease,leaseUntil,requestId,...j})=>j)};
+ case "/research/schedule":{if(!schedulerEnabled)throw err("Background public research disabled",503);return mutate(s=>scheduleResearch(s.researchJobs??=[],b))}
  case "/research/cancel":{if(b.confirm!=="CANCEL PUBLIC SCHEDULE")throw err("Explicit cancellation required",403);const change=await mutate(s=>{const j=(s.researchJobs||[]).find(j=>j.id===b.id);if(!j)throw err("Job not found",404);
   if(!["queued","running","paused"].includes(j.status)||b.expectedStatus!==undefined&&(b.expectedStatus!==j.status||b.expectedDue!==j.due))throw err("Job changed. Refresh first.",409);
   j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}});
@@ -364,9 +358,9 @@ async function route(path,b,signal){switch(path){
        s.subs.push(device);
      }
      const due=new Date(b.due).toISOString();
-     const prior=s.jobs.find(j=>j.sub===device.id&&j.originalDue===due&&j.status==="queued");
-     if(prior)return {id:prior.id,due};
-     if(s.jobs.filter(j=>j.status==="queued").length>=50)throw err("Reminder queue full");
+     const prior=s.jobs.find(j=>j.sub===device.id&&j.originalDue===due&&["queued","sending","unconfirmed"].includes(j.status));
+     if(prior)return prior.status==="queued"?{id:prior.id,due}:{id:prior.id,due,status:prior.status};
+     if(pendingCount(s)>=50)throw err("Reminder queue full");
      const job={id:randomUUID(),sub:device.id,due,originalDue:due,status:"queued",attempts:0};
      s.jobs.push(job);
      return {id:job.id,due};
@@ -383,20 +377,22 @@ async function route(path,b,signal){switch(path){
      return {removed:true};
    });
  }
- case "/push/subscribe":if(!push||!validSub(b.subscription))throw err("Push disabled or invalid subscription");return mutate(s=>{let a=s.subs.find(a=>a.value.endpoint===b.subscription.endpoint);if(!a){if(s.subs.length>=5)throw err("Device limit reached");a={id:randomUUID(),value:b.subscription};s.subs.push(a)}else a.value=b.subscription;return {id:a.id}});
- case "/push/schedule":if(!push||!dueOK(b.due))throw err("Choose a future time within 31 days");return mutate(s=>{const due=new Date(b.due).toISOString(),requestId=typeof b.requestId==="string"&&/^[a-zA-Z0-9-]{1,100}$/.test(b.requestId)?b.requestId:null;if(requestId){const prior=s.jobs.find(j=>j.sub===b.sub&&j.requestId===requestId);if(prior){if(prior.originalDue!==due)throw err("Reminder already scheduled with a different time",409);return {id:prior.id,due:prior.originalDue,status:prior.status}}}if(!s.subs.some(a=>a.id===b.sub)||s.jobs.filter(j=>j.status==="queued").length>=50)throw err("Subscribe first or cancel an existing reminder");const j={id:randomUUID(),sub:b.sub,due,originalDue:due,requestId,status:"queued",attempts:0};s.jobs.push(j);return {id:j.id,due:j.due}});
+ case "/push/subscribe":if(!push||!validSub(b.subscription))throw err("Push disabled or invalid subscription");return mutate(s=>{let a=s.subs.find(a=>!a.apple&&a.value?.endpoint===b.subscription.endpoint);if(!a){if(s.subs.length>=5)throw err("Device limit reached");a={id:randomUUID(),value:b.subscription};s.subs.push(a)}else a.value=b.subscription;return {id:a.id}});
+ case "/push/schedule":if(!push||!dueOK(b.due))throw err("Choose a future time within 31 days");if(b.requestId!=null&&(typeof b.requestId!=="string"||!/^[a-zA-Z0-9-]{1,100}$/.test(b.requestId)))throw err("Invalid reminder request identifier");return mutate(s=>{const due=new Date(b.due).toISOString(),requestId=typeof b.requestId==="string"&&/^[a-zA-Z0-9-]{1,100}$/.test(b.requestId)?b.requestId:null;if(requestId){const prior=s.jobs.find(j=>j.sub===b.sub&&j.requestId===requestId);if(prior){if(prior.originalDue!==due)throw err("Reminder already scheduled with a different time",409);return {id:prior.id,due:prior.originalDue,status:prior.status}}}if(!s.subs.some(a=>a.id===b.sub&&!a.apple)||pendingCount(s)>=50)throw err("Subscribe first or cancel an existing reminder");const j={id:randomUUID(),sub:b.sub,due,originalDue:due,requestId,status:"queued",attempts:0};s.jobs.push(j);return {id:j.id,due:j.due}});
  case "/push/batch":if(!push)throw err("Background push disabled",503);if(b.confirm!=="SCHEDULE EXACT DATES"||!Array.isArray(b.dates)||b.dates.length<1||b.dates.length>14||typeof b.series!=="string"||!/^[a-zA-Z0-9-]{1,100}$/.test(b.series))throw err("Explicit reminder dates required");return mutate(s=>{
  const dates=b.dates.map(v=>{if(typeof v!=="string"||!dueOK(v))throw err("All dates must be within the next 31 days");return new Date(v).toISOString()});
- if(new Set(dates).size!==dates.length)throw err("Duplicate dates");if(!s.subs.some(v=>v.id===b.sub))throw err("Subscribe device first");
+ if(new Set(dates).size!==dates.length)throw err("Duplicate dates");if(!s.subs.some(v=>v.id===b.sub&&!v.apple))throw err("Subscribe device first");
  const ids=dates.map(d=>({due:d,requestId:b.series+"-"+d.replace(/\D/g,"")})),fresh=ids.filter(v=>!s.jobs.some(j=>j.sub===b.sub&&j.requestId===v.requestId));
- if(s.jobs.filter(j=>j.status==="queued").length+fresh.length>50)throw err("Reminder queue limit reached",409);
+ if(ids.some(item=>s.jobs.some(job=>job.sub===b.sub&&job.requestId===item.requestId&&
+     (job.series!==b.series||job.originalDue!==item.due))))throw err("Series identifier conflicts with an existing reminder",409);
+ if(pendingCount(s)+fresh.length>50)throw err("Reminder queue limit reached",409);
  for(const a of fresh)s.jobs.push({id:randomUUID(),sub:b.sub,due:a.due,originalDue:a.due,requestId:a.requestId,series:b.series,status:"queued",attempts:0});
  return {jobs:ids.map(a=>{const j=s.jobs.find(v=>v.sub===b.sub&&v.requestId===a.requestId);return {id:j.id,due:j.originalDue,status:j.status}})}
  });
- case "/push/series/cancel":if(!push||b.confirm!=="CANCEL SERIES")throw err("Explicit cancellation required");return mutate(s=>{let count=0;for(const j of s.jobs)if(j.sub===b.sub&&j.series===b.series&&j.status==="queued"){j.status="cancelled";count++}return {cancelled:count}});
+ case "/push/series/cancel":if(!push||b.confirm!=="CANCEL SERIES"||typeof b.series!=="string"||!/^[a-zA-Z0-9-]{1,100}$/.test(b.series))throw err("Explicit cancellation required");return mutate(s=>{let count=0;for(const j of s.jobs)if(j.sub===b.sub&&j.series===b.series&&j.status==="queued"){j.status="cancelled";count++}return {cancelled:count}});
  case "/push/jobs":return state.jobs.map(({id,due,status})=>({id,due,status}));
  case "/push/cancel":return mutate(s=>{const j=s.jobs.find(j=>j.id===b.id&&j.status==="queued");if(!j)throw err("Pending reminder not found",404);j.status="cancelled";return {cancelled:true}});
- case "/push/unsubscribe":return mutate(s=>{s.subs=s.subs.filter(a=>a.id!==b.sub);s.jobs.forEach(j=>{if(j.sub===b.sub&&j.status==="queued")j.status="cancelled"});return {removed:true}});
+ case "/push/unsubscribe":return mutate(s=>{if(s.subs.some(a=>a.id===b.sub&&a.apple))throw err("Remove this registration from the Apple device.",403);s.subs=s.subs.filter(a=>a.id!==b.sub);s.jobs.forEach(j=>{if(j.sub===b.sub&&j.status==="queued")j.status="cancelled"});return {removed:true}});
  default:if(path.startsWith("/calendar/")){if(path!=="/calendar/records")await use("extra-write",100);return extraRoute(path,b)}throw err("Not found",404);
 }}
 async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>(["/vault/write","/native-vault/write"].includes(req.url)?2100000:req.url==="/model/vision"?180000:100000))throw err("Request too large",413);c.push(a)}return readJsonObject(Buffer.concat(c).toString())}
@@ -464,8 +460,8 @@ function schedule(work){
 }
 if(schedulerEnabled)schedule(runResearchJob);
 if(agentJobsEnabled)schedule(runAgentJob);
+schedule(()=>dispatchReminders({state:()=>state,mutate,enabled:pushEnabled,send:sendReminder}));
 schedule(async()=>{
- if(state.jobs.some(j=>readyToDeliver(state,j)))await dispatch();
  if(bank&&flag("ENABLE_BANK_AUTO_SYNC")&&state.items.length&&Date.now()>=bankRetryAt&&Date.now()-Date.parse(state.bankLast||"1970-01-01")>3600000)await syncBank();
  if(credit&&flag("ENABLE_CREDIT_AUTO_SYNC")&&Date.now()-Date.parse(state.creditLast||"1970-01-01")>86400000)await syncCredit();
 });

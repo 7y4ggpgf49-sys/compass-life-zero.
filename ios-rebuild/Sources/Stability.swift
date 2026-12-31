@@ -22,6 +22,7 @@ struct StabilityPoint:Codable {
     var trail:[String] = []
     var remaining = 0
     var completed = 0
+    var exercise:StorageExercise?
 }
 
 @MainActor final class Stability:NSObject, ObservableObject, MXMetricManagerSubscriber {
@@ -40,17 +41,20 @@ struct StabilityPoint:Codable {
     private(set) var point = StabilityPoint()
     @Published var notice = false
     @Published private(set) var reports:[String] = []
+    @Published private(set) var measurements:[String] = []
     @Published private(set) var runs:[String] = []
     private var started = false
     private var stableTimer:Task<Void,Never>?
     func begin() {
         guard !started else { return }
         started = true
+        measurements = defaults.stringArray(forKey:"stability.metrics") ?? []
         reports = defaults.stringArray(forKey:"stability.history") ?? []
         runs = defaults.stringArray(forKey:"stability.tests") ?? []
         if let data = defaults.data(forKey:key), let last = try? JSONDecoder().decode(StabilityPoint.self,from:data) {
             point.remaining = last.remaining
             point.completed = last.completed
+            point.exercise = last.exercise
             if last.active {
                 let count = defaults.integer(forKey:"stability.streak") + 1
                 defaults.set(count,forKey:"stability.streak")
@@ -91,9 +95,10 @@ struct StabilityPoint:Codable {
         }
         if let data = try? JSONEncoder().encode(point) { defaults.set(data,forKey:key) }
     }
-    func checkpoint(_ seconds:Int,_ completed:Int) {
-        point.remaining = seconds
-        point.completed = completed
+    func checkpoint(_ exercise:StorageExercise?) {
+        point.exercise = exercise
+        point.remaining = exercise?.remaining ?? 0
+        point.completed = exercise?.cycles ?? 0
         mark(.diagnostic)
     }
     func finish(_ summary:String) {
@@ -105,7 +110,39 @@ struct StabilityPoint:Codable {
         reports = Array(([report] + reports).prefix(40))
         defaults.set(reports,forKey:"stability.history")
     }
-    nonisolated func didReceive(_ payloads:[MXMetricPayload]) {}
+    // Persist allowlisted aggregate values only, never a raw payload. The
+    // reporting interval may span app versions and unrelated interactions.
+    nonisolated private static func summarize(_ series:MXHistogram<UnitDuration>?,limit:Double) -> String {
+        guard let series else { return "unavailable" }
+        var review = LatencyDistribution()
+        for case let bucket as MXHistogramBucket<UnitDuration> in series.bucketEnumerator {
+            review.add(lower:bucket.bucketStart.converted(to:.milliseconds).value,
+                       upper:bucket.bucketEnd.converted(to:.milliseconds).value,
+                       count:Int(bucket.bucketCount),limit:limit)
+        }
+        return review.summary
+    }
+
+    nonisolated func didReceive(_ payloads:[MXMetricPayload]) {
+        for payload in payloads {
+            let launch = payload.applicationLaunchMetrics
+            let response = payload.applicationResponsivenessMetrics
+            let report = [
+                "MetricKit • \\(payload.timeStampBegin) – \\(payload.timeStampEnd)",
+                "First draw (2 s) • "+Self.summarize(launch?.histogrammedTimeToFirstDraw,limit:2000),
+                "Resume (500 ms) • "+Self.summarize(launch?.histogrammedApplicationResumeTime,limit:500),
+                "Reported hangs (100 ms) • "+Self.summarize(response?.histogrammedApplicationHangTime,limit:100),
+                "Peak memory • "+(payload.memoryMetrics?.peakMemoryUsage.description ?? "unavailable"),
+                "Total CPU • "+(payload.cpuMetrics?.cumulativeCPUTime.description ?? "unavailable"),
+                "Total GPU • "+(payload.gpuMetrics?.cumulativeGPUTime.description ?? "unavailable")
+            ].joined(separator:"\\n")
+            Task { @MainActor in
+                guard !self.measurements.contains(report) else { return }
+                self.measurements = Array(([report]+self.measurements).prefix(31))
+                self.defaults.set(self.measurements,forKey:"stability.metrics")
+            }
+        }
+    }
     nonisolated func didReceive(_ payloads:[MXDiagnosticPayload]) {
         for payload in payloads {
             // Delivery may be days later. Never assign the current workspace or build to it.

@@ -36,10 +36,10 @@ export function securityReview(clock=Date.now){
   }
   if(path==="/security/vault")return state.nativeVault??{revision:0,envelope:null};
   if(path!=="/security/review")reject("Unknown review action.",404);
-  const pending=jobs=>(jobs||[]).filter(job=>["queued","running"].includes(job.status)).length;
+  const pending=jobs=>(jobs||[]).filter(job=>["queued","running","sending"].includes(job.status)).length;
   return {active:sessions.size,events,revision:state.nativeVault?.revision??0,
    updated:state.nativeVault?.updated??null,bankLinks:state.items.length,creditRows:state.credit.length,
-   subscriptions:state.subs.length,pushJobs:pending(state.jobs),researchJobs:pending(state.researchJobs),
+   subscriptions:state.subs.length,pushJobs:pending(state.jobs),unconfirmedPushJobs:(state.jobs||[]).filter(j=>j.status==="unconfirmed").length,researchJobs:pending(state.researchJobs),
    agentJobs:pending(state.agentJobs)};
  }
  return {record,route};

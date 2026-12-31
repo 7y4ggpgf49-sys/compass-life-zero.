@@ -35,11 +35,13 @@ import UIKit
     private static let orbitURL = DeviceEnvelope.file("FridayOrbitDraft")
     private var draftWrite:Task<Void,Never>?
     private var draftReadable = false
+    private var persistedDraft:String?
     init() {
         guard UserDefaults.standard.bool(forKey:"friday.archive") else { return }
         do {
             let previous = try DeviceEnvelope.load(String.self,from:Self.orbitURL)
             _orbitDraft = Published(initialValue:previous ?? "")
+            persistedDraft = previous ?? ""
             draftReadable = true
         } catch { draftSaveFailed = true }
     }
@@ -58,27 +60,31 @@ import UIKit
             guard UserDefaults.standard.bool(forKey:"friday.archive") else { return }
             if !draftReadable {
                 let previous = try DeviceEnvelope.load(String.self,from:Self.orbitURL)
-                if let previous, !previous.isEmpty,previous != orbitDraft {
-                    guard orbitDraft.isEmpty else { draftSaveFailed = true; return }
-                    draftReadable = true
-                    orbitDraft = previous
-                    draftSaveFailed = false
+                persistedDraft = previous ?? ""
+                guard let result = FridayContinuity.reconcileDraft(saved:previous,current:orbitDraft) else {
+                    draftSaveFailed = true
                     return
                 }
                 draftReadable = true
+                if orbitDraft.isEmpty && !result.isEmpty { orbitDraft = result }
+            }
+            if persistedDraft?.utf8.elementsEqual(orbitDraft.utf8) == true {
+                if draftSaveFailed { draftSaveFailed = false }
+                return
             }
             if orbitDraft.isEmpty {
                 try DeviceEnvelope.remove(Self.orbitURL)
             } else { try DeviceEnvelope.save(orbitDraft,to:Self.orbitURL) }
-            draftSaveFailed = false
-        } catch { draftSaveFailed = true }
+            persistedDraft = orbitDraft
+            if draftSaveFailed { draftSaveFailed = false }
+        } catch { persistedDraft = nil; draftSaveFailed = true }
     }
     func archiveChanged(_ enabled:Bool) {
         draftWrite?.cancel()
         if enabled { flushOrbitDraft(); return }
+        defer { draftReadable = false; persistedDraft = nil }
         do {
             if draftReadable { try DeviceEnvelope.remove(Self.orbitURL) }
-            draftReadable = false
         } catch { draftSaveFailed = true }
     }
     @Published var draftSaveFailed = false

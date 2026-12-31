@@ -25,8 +25,17 @@ enum FridayDialogue {
     }
     static func relevant(_ question:String,rows:[String],limit:Int = 3) -> [String] {
         let stop:Set<String> = ["your","this","that","they","what","about","with","have","from","would","when","there","assistant","user"]
-        let terms = Set(words(question).split(separator:" ").map(String.init).filter { $0.count >= 3 }).subtracting(stop)
+        let normalized = words(question)
+        let tokens = normalized.split(separator:" ")
+        var terms = Set(tokens.map(String.init).filter { $0.count >= 3 }).subtracting(stop)
+        // Short names and codes are useful as deliberate standalone searches.
+        // Do not treat a common two-letter word as meaningful personal context.
+        if tokens.count == 1,normalized.count == 2,
+           !["am","an","as","at","be","by","do","he","if","in","is","it","me","my","of","on","or","so","to","us","we"].contains(normalized) {
+            terms.insert(normalized)
+        }
         guard !terms.isEmpty,limit > 0 else { return [] }
+        let phrase = tokens.count > 1 && normalized.count <= 400 ? " " + normalized + " " : nil
         var ranked:[(score:Int,excerpt:String)] = []
         // Keep at most limit excerpts. Scan the entire record with bounded
         // overlapping windows so a match deep inside a long turn is visible.
@@ -37,7 +46,13 @@ enum FridayDialogue {
                 let window = part.prefix(400)
                 let separator = window.range(of:"\n\n")
                 let excerpt = String(part[..<(separator?.lowerBound ?? window.endIndex)])
-                let score = terms.intersection(words(excerpt).split(separator:" ").map(String.init)).count
+                let candidate = words(excerpt)
+                var score = terms.intersection(candidate.split(separator:" ").map(String.init)).count
+                // Exact ordered phrases outrank scattered matches, while ties
+                // keep the original source ordering supplied by the caller.
+                if let phrase,score == terms.count,(" "+candidate+" ").contains(phrase) {
+                    score += 1
+                }
                 if score > 0 && !ranked.contains(where:{ $0.excerpt == excerpt }) {
                     let index = ranked.firstIndex(where:{ $0.score < score }) ?? ranked.count
                     if index < limit {

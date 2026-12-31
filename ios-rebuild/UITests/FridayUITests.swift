@@ -101,7 +101,7 @@ final class FridayUITests:XCTestCase {
         #if targetEnvironment(simulator)
         // CI runs only on a freshly erased simulator with an isolated test store.
         if ["Compact","Stage"].contains(name), app.launchArguments.contains("-FridayCheck"),
-           app.launchEnvironment["LIFE_TEST"] != nil, ProcessInfo.processInfo.environment["SIMULATOR_UDID"] != nil {
+           app.launchEnvironment["LIFE_TEST"] != nil {
             let source = screenshot.image
             let size = CGSize(width:390,height:390*source.size.height/source.size.width)
             let format = UIGraphicsImageRendererFormat()

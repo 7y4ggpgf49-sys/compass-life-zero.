@@ -34,3 +34,17 @@ test("Gmail reply tracking limits metadata lookups and preserves order",async()=
  await assert.rejects(g.inbox(99));
  assert.deepEqual((await g.inbox(10)).map(x=>x.id),Array.from({length:10},(_,i)=>String(i)));
 });
+
+test("explicit external refusals never pass the topic on to another search provider",async()=>{
+ const e={ENABLE_BRAVE_SEARCH:"true",ENABLE_PUBLIC_RESEARCH:"true",BRAVE_SEARCH_API_KEY:"fixture"};
+ for(const response of [{ok:false,status:403},json({error:{code:"402"}}),json({error:"refusal"})]){
+  let calls=0;
+  await assert.rejects(publicSearch("public topic",{e,fetcher:async()=>{calls++;return response}}));
+  assert.equal(calls,1);
+ }
+});
+test("corrupt source lists cannot become false knowledge monitor changes",async()=>{
+ const e={ENABLE_PUBLIC_RESEARCH:"true"};
+ for(const malformed of [{},{pages:[null]},{pages:[{title:"Title"}]},{pages:[{key:"Key",title:" "}]}])
+  await assert.rejects(publicSearch("public topic",{e,fetcher:async()=>json(malformed)}),{status:502});
+});

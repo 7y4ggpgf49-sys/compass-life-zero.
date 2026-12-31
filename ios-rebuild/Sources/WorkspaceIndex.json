@@ -2199,7 +2199,8 @@
    "I observed the expected result",
    "Failed",
    "Blocked",
-   "Actual result • omit personal details"
+   "Actual result • omit personal details",
+   "Observe the ordinary workspace"
   ],
   "fields": [
    "Actual result • omit personal details"

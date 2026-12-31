@@ -29,8 +29,8 @@ enum VerificationCatalog {
                 list.append(row(adapter.id+"."+op,adapter.title+" • "+op,"Integration scenario","ConnectionAdapter.swift"))
             }
         }
-        for seconds in [30,120,300,900,1800] {
-            list.append(row("duration."+String(seconds),"Isolated storage • "+String(seconds)+" seconds","Endurance","StabilityDesk.swift"))
+        for seconds in StorageExercise.durations {
+            list.append(row("duration."+String(seconds),"Continuous isolated storage • "+String(seconds)+" seconds","Endurance","StabilityDesk.swift"))
         }
         for aspect in ["Scheduled","Delivered","Visible on lock screen","Sound","Haptics","Deep link","Mirrored on Watch"] {
             list.append(row("notification."+aspect,aspect,"Alert observation","StabilityDesk.swift"))

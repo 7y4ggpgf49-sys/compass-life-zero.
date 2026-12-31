@@ -6,7 +6,8 @@ const fail = (message,status=503) => Object.assign(Error(message),{status});
 const outages = new WeakMap();
 
 function denial(error,code) {
-  if (error?.stopFallback) return fail("Free provider billing response requires review.",502);
+  if (error?.declined) return Object.assign(fail("Provider declined this request.",502),{declined:true});
+  if (error?.stopFallback) return Object.assign(fail("Free provider billing response requires review.",502),{stopFallback:true});
   const status = [400,401,402,403,422,451].includes(code) ? code : error?.status;
   if (![400,401,402,403,422,451].includes(status)) return null;
   const reason = status===402 ? "Free provider billing requires review." :
@@ -72,13 +73,13 @@ export async function freeAgentReason({adapters,allowFallback=false,cooldowns=ne
     try {
       const a=await attempt(adapter,signal,budget);
       if (signal?.aborted) throw fail("Public reasoning cancelled.",499);
-      if (typeof a?.answer!=="string" || !a.answer.trim()) throw fail("Empty answer",502);
+      if (typeof a?.answer!=="string" || !a.answer.trim() || a.answer.length>12000) throw fail("Invalid answer",502);
       // A late result must not clear a newer rate limit.
       if (cooldowns.get(name)===prior) {
         cooldowns.delete(name);
         failures.delete(name);
       }
-      return {answer:a.answer.slice(0,12000),sources:Array.isArray(a.sources)?a.sources.slice(0,10):[],
+      return {answer:a.answer,sources:Array.isArray(a.sources)?a.sources.slice(0,10):[],
               provider:name,attempted:tried.slice(),skipped};
     } catch (e) {
       if (signal?.aborted || e?.status===499 || e?.name==="AbortError") throw fail("Public reasoning cancelled.",499);

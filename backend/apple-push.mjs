@@ -28,20 +28,20 @@ export async function sendApple(env,device) {
     const client=connect(host);
     const timer=setTimeout(()=>finish(504),10000);
     let finished=false;
-    function finish(code) {
+    function finish(code,indeterminate=true) {
       if(finished)return;
       finished=true;
       clearTimeout(timer);
       client.destroy();
       if(code===200)resolve();
-      else reject(Object.assign(Error("Apple delivery failed"),{statusCode:code}));
+      else reject(Object.assign(Error("Apple delivery failed"),{statusCode:code,indeterminate}));
     }
     client.on("error",()=>finish(502));
     const req=client.request({":method":"POST",":path":"/3/device/"+device,authorization,
       "apns-topic":env.APNS_BUNDLE_ID,"apns-push-type":"alert","apns-priority":"10",
       "apns-expiration":String(Math.floor(Date.now()/1000)+3600)});
     req.on("error",()=>finish(502));
-    req.on("response",headers=>finish(headers[":status"]));
+    req.on("response",headers=>finish(headers[":status"],false));
     req.end(JSON.stringify({aps:{alert:{title:"Compass",body:"Your scheduled check-in is ready."},sound:"default"}}));
   });
 }

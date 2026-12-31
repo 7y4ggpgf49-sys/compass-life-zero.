@@ -4,6 +4,33 @@ import Foundation
         func item(_ id:String,_ revision:String = "1",_ deps:[String] = []) -> VerificationItem {
             .init(id:id,title:id,kind:"Button",source:"Fixture",revision:revision,route:nil,dependencies:deps)
         }
+        var stats = LatencyDistribution()
+        precondition(stats.summary == "no samples")
+        stats.add(lower:0,upper:99,count:2,limit:100)
+        stats.add(lower:99,upper:101,count:3,limit:100)
+        stats.add(lower:100,upper:200,count:4,limit:100)
+        stats.add(lower:20,upper:1,count:500,limit:100)
+        precondition(stats.below == 2 && stats.uncertain == 3 && stats.over == 4)
+        precondition(StorageExercise(seconds:31,build:"81",batch:32,rendering:false) == nil)
+        for duration in StorageExercise.durations {
+            var exercise = StorageExercise(seconds:duration,build:"81",batch:32,rendering:false)!
+            exercise.record(remaining:duration-1,storeMS:14,gapMS:201,memoryMB:73,thermal:1)
+            var resumed = try JSONDecoder().decode(StorageExercise.self,from:JSONEncoder().encode(exercise))
+            precondition(!resumed.resume(on:"82"))
+            precondition(resumed.resume(on:"81") && resumed.key == "duration."+String(duration))
+            precondition(resumed.result(completed:false,failed:false) == .blocked)
+            for _ in 0..<(duration / exercise.interval) {
+                exercise.record(remaining:0,storeMS:10,gapMS:15,memoryMB:61,thermal:0)
+                resumed.record(remaining:0,storeMS:10,gapMS:15,memoryMB:nil,thermal:0)
+            }
+            precondition(resumed.maxGapMS == 201 && resumed.maxMemoryMB == 73)
+            precondition(resumed.result(completed:true,failed:false) == .retest)
+            precondition(exercise.result(completed:true,failed:false) == .pass)
+            precondition(exercise.result(completed:true,failed:true) == .fail)
+        }
+        precondition(item("guided.face").humanPassRestriction != nil)
+        precondition(item("guided.F19.29").humanPassRestriction == nil)
+        precondition(GuidedChecks.items.filter { $0.kind == "Presence review" && GuideSession.userFacing($0) }.count == 40)
         var guided = VerificationLedger()
         try guided.install(GuidedChecks.items,build:"test")
         precondition(GuidedChecks.items.filter { $0.id.hasPrefix("guided.F19.") }.count == 40)

@@ -33,16 +33,22 @@ test("encrypted agent queue survives an actual process restart, respects approva
  const dir=mkdtempSync(join(tmpdir(),"compass-jobs-"));
  const key=randomBytes(32).toString("hex"),token=randomBytes(32).toString("hex"),origin="https://test.example.com";
  const job={kind:"search",requestId:"restore-1",input:"Lunar eclipse",repeat:"once",confirm:"SCHEDULE PUBLIC AGENT",due:new Date(Date.now()+3600000).toISOString()};
- let id;
+ let id,researchID;
  try{
   for(let run=0;run<2;run++){
    const port=await freePort(),url="http://127.0.0.1:"+port;
-   const env={PATH:process.env.PATH,HOME:dir,OWNER_TOKEN:token,STATE_KEY_HEX:key,STATE_FILE:join(dir,"state.enc"),APP_ORIGIN:origin,HOST:"127.0.0.1",PORT:String(port),ENABLE_PUBLIC_RESEARCH:"true",ENABLE_AGENT_JOBS:"true"};
+   const env={PATH:process.env.PATH,HOME:dir,OWNER_TOKEN:token,STATE_KEY_HEX:key,STATE_FILE:join(dir,"state.enc"),APP_ORIGIN:origin,HOST:"127.0.0.1",PORT:String(port),ENABLE_PUBLIC_RESEARCH:"true",ENABLE_BACKGROUND_RESEARCH:"true",ENABLE_AGENT_JOBS:"true"};
    const child=spawn(process.execPath,["server.mjs"],{cwd:new URL(".",import.meta.url),env,stdio:["ignore","pipe","pipe"]});
-   const post=(path,body={})=>fetch(url+"/agents/"+path,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Origin:origin},body:JSON.stringify(body)});
+   const post=(path,body={},service="agents")=>fetch(url+"/"+service+"/"+path,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Origin:origin},body:JSON.stringify(body)});
    try{
     await once(child.stdout,"data",{signal:AbortSignal.timeout(5000)});
+    const research=(path,body)=>post(path,body,"research");
+    const request={question:"Lunar phases",requestId:"restore-1",repeat:"once",due:job.due,confirm:"SCHEDULE PUBLIC TOPIC"};
+    const receipt=await (await research("schedule",request)).json();
+    assert.ok(receipt.id);
     if(!run){
+     researchID=receipt.id;
+     assert.equal((await research("cancel",{id:researchID,confirm:"CANCEL PUBLIC SCHEDULE"})).status,200);
      const jobs=await Promise.all([post("schedule",job),post("schedule",job)]);
      const [a,b]=await Promise.all(jobs.map(response=>response.json()));
      assert.ok(a.id);
@@ -52,6 +58,11 @@ test("encrypted agent queue survives an actual process restart, respects approva
      assert.equal((await post("cancel",{id,confirm:"CANCEL PUBLIC AGENT",expectedStatus:"running",expectedDue:a.due})).status,409);
      assert.equal((await post("cancel",{id,confirm:"CANCEL PUBLIC AGENT"})).status,200);
     }else{
+     assert.equal(receipt.id,researchID);
+     assert.equal(receipt.status,"cancelled");
+     const listed=await (await research("jobs")).json();
+     assert.equal(listed.jobs.length,1);
+     assert.equal(listed.jobs[0].requestId,undefined);
      const restored=await (await post("schedule",job)).json();
      assert.equal(restored.id,id);
      assert.equal(restored.status,"cancelled");

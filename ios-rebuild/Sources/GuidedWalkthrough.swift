@@ -134,7 +134,7 @@ struct GuidedWalkthrough:View {
                     Button("I configured this") { store.saveSetup(item,.ready);store.nextGuide(item) }
                 } else if !item.setupOnly {
                     Menu("Record result") {
-                        if item.kind != "Diagnostic" && item.kind != "Connection check" {
+                        if item.humanPassRestriction == nil {
                             Button("I observed the expected result") { store.nextGuide(item,result:.pass) }
                         }
                         Button("Failed") { store.nextGuide(item,result:.fail) }
@@ -173,7 +173,28 @@ struct GuidedWalkthrough:View {
         } else if let nested = item.nestedDestination() { nested }
         else if let entry = WorkspaceEntry.all.first(where:{$0.id == item.route}) { entry.screen }
         else if item.kind == "Diagnostic" { StabilityDesk(automatic:true) }
-        else if item.kind == "Endurance" || item.kind == "Alert observation" || item.id == "setup.15" { StabilityDesk() }
+        else if item.kind == "Endurance" {
+            StabilityDesk(requestedDuration:Int(item.id.dropFirst(9)))
+                .onChange(of:store.book.verdict(item.id)) { _,result in
+                    if result == .pass { store.nextGuide(item) }
+                }
+        }
+        else if item.id == "guided.F19.40" { StabilityDesk() }
+        else if item.kind == "Presence review" {
+            List {
+                Section("Observe the ordinary workspace") {
+                    Text("Pause the guide to test outside this walkthrough. Return to Verification and resume to record your observation.")
+                    Button("Pause for observation") { store.moveGuide(.pause) }
+                }
+                if ["guided.F19.25","guided.F19.26","guided.F19.27","guided.F19.28"].contains(item.id) {
+                    NavigationLink("Mission activity") { NativeActivityCenter() }
+                }
+                if ["guided.F19.32","guided.F19.33","guided.F19.34"].contains(item.id) {
+                    NavigationLink("Appearance Studio") { AppearanceStudio() }
+                }
+            }
+        }
+        else if item.kind == "Alert observation" || item.id == "setup.15" { StabilityDesk() }
         else if item.id == "setup.5" { PersonalAppleDesk() }
         else if ["setup.6","setup.7"].contains(item.id) { ConnectionCommandCenter() }
         else if item.id == "setup.8" || item.kind == "Character observation" || item.kind == "Voice" { FridayPreferences() }

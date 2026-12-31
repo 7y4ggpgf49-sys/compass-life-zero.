@@ -1,3 +1,4 @@
+import {readProviderJSON,retryAfter} from "./provider-response.mjs";
 import {googleAccess} from "./google-access.mjs";
 import {createHash} from "node:crypto";
 const error=(message,status=400)=>Object.assign(Error(message),{status});
@@ -7,10 +8,23 @@ export function providerFlags(e=process.env){
  const mail=flag(e,"ENABLE_GMAIL")&&!!e.GMAIL_CLIENT_ID&&!!e.GMAIL_CLIENT_SECRET&&!!e.GMAIL_REFRESH_TOKEN;
  return {publicResearch:flag(e,"ENABLE_PUBLIC_RESEARCH"),webSearch:flag(e,"ENABLE_BRAVE_SEARCH")&&!!e.BRAVE_SEARCH_API_KEY,gmail:mail,gmailSend:mail&&flag(e,"ENABLE_GMAIL_SEND")};
 }
-async function request(url,opts={},fetcher=fetch){
+async function request(url,opts={},fetcher=fetch,limit=0){
  const r=await fetcher(url,{...opts,redirect:"error",signal:AbortSignal.timeout(15000)});
- if(!r.ok)throw Object.assign(error("External provider rejected request ("+r.status+").",r.status===429?429:502),{providerStatus:r.status});
- return r.json();
+ if(!r.ok){
+  await r.body?.cancel?.().catch(()=>{});
+  throw Object.assign(error("External provider rejected request ("+r.status+").",r.status===429?429:502),
+    {providerStatus:r.status,retryAfterMs:retryAfter(r)});
+ }
+ if(!limit)return r.json();
+ let data;
+ try{data=await readProviderJSON(r,limit)}catch{throw error("Invalid public research response",502)}
+ if(data?.error){
+  const code=Number(data.error.code);
+  const providerStatus=Number.isInteger(code)&&code>=400&&code<=599?code:undefined;
+  throw Object.assign(error("Public search rejected the request",code===429?429:502),
+    {providerStatus,retryAfterMs:retryAfter(r),declined:!providerStatus});
+ }
+ return data;
 }
 export async function publicSearch(query,{e=process.env,fetcher=fetch}={}){
  if(typeof query!=="string"||!query.trim()||query.length>500)throw error("Use a public search query of 1–500 characters.");
@@ -19,15 +33,23 @@ export async function publicSearch(query,{e=process.env,fetcher=fetch}={}){
  if(f.webSearch){
   try{
    const p=new URLSearchParams({q:query,count:"5",safesearch:"moderate"});
-   const a=await request("https://api.search.brave.com/res/v1/web/search?"+p,{headers:{"X-Subscription-Token":e.BRAVE_SEARCH_API_KEY,Accept:"application/json"}},fetcher);
-   rows=safe((Array.isArray(a.web?.results)?a.web.results:[]).map(x=>({title:clean(x.title,200),url:x.url,snippet:clean(x.description,500)})));provider="Brave web search";
+   const a=await request("https://api.search.brave.com/res/v1/web/search?"+p,{headers:{"X-Subscription-Token":e.BRAVE_SEARCH_API_KEY,Accept:"application/json"}},fetcher,1_000_000);
+   if(!Array.isArray(a?.web?.results))throw error("Invalid web search results",502);
+   rows=safe(a.web.results.map(x=>({title:clean(x.title,200),url:x.url,snippet:clean(x.description,500)})));provider="Brave web search";
    if(!rows.length&&f.publicResearch)fallback=true;
-  }catch(err){if(!f.publicResearch)throw err;fallback=true}
+  }catch(err){
+   if(!f.publicResearch||err?.declined||[400,401,402,403,422,451].includes(err?.providerStatus))throw err;
+   fallback=true;
+  }
  }
  if(f.publicResearch&&(!f.webSearch||fallback)){
   const p=new URLSearchParams({q:query,limit:"5"});
-  const a=await request("https://en.wikipedia.org/w/rest.php/v1/search/page?"+p,{headers:{"User-Agent":"CompassLifeOS/1.0 (https://github.com/7y4ggpgf49-sys/compass-life-zero.)",Accept:"application/json"}},fetcher);
-  rows=safe((Array.isArray(a.pages)?a.pages:[]).filter(x=>typeof x.key==="string").map(x=>({title:clean(x.title,200),url:"https://en.wikipedia.org/wiki/"+encodeURIComponent(x.key),snippet:clean(x.excerpt||x.description,500)})));provider="Wikipedia knowledge search";
+  const a=await request("https://en.wikipedia.org/w/rest.php/v1/search/page?"+p,{headers:{"User-Agent":"CompassLifeOS/1.0 (https://github.com/7y4ggpgf49-sys/compass-life-zero.)",Accept:"application/json"}},fetcher,1_000_000);
+  // An absent or corrupted page array would turn a failed poll into a
+  // false "all sources disappeared" event. Only a real empty list means none.
+  if(!Array.isArray(a?.pages)||a.pages.some(x=>typeof x?.key!=="string"||!x.key.trim()||typeof x.title!=="string"||!clean(x.title,200)))
+   throw error("Invalid knowledge search results",502);
+  rows=safe(a.pages.map(x=>({title:clean(x.title,200),url:"https://en.wikipedia.org/wiki/"+encodeURIComponent(x.key),snippet:clean(x.excerpt||x.description,500)})));provider="Wikipedia knowledge search";
  }else if(!f.webSearch)throw error("Public research provider disabled",503);
  return {provider,fallback,answer:provider+" • Retrieved "+new Date().toISOString()+(fallback?"\nPrimary web search returned no usable results or was unavailable. Using the explicitly enabled free knowledge provider.":"")+"\n\n"+(rows.length?rows.map((x,i)=>(i+1)+". "+x.title+"\n"+x.snippet).join("\n\n"):"No matching results.")+"\n\nSearch excerpts, not independently verified findings.",sources:rows.map(({title,url})=>({title,url}))};
 }

@@ -32,12 +32,17 @@ struct AssistantScreen: View {
     @State private var destination:WorkspaceEntry?
     @State private var restoredChat = ""
     @State private var draftReadable = false
+    @State private var persistedDraft:String?
     private var draftURL: URL { DeviceEnvelope.file("FridayDraft") }
     private func saveDraft() {
-        guard archiveEnabled,draftReadable else { return }
+        guard archiveEnabled,draftReadable,persistedDraft?.utf8.elementsEqual(draft.utf8) != true else { return }
         do {
             if draft.isEmpty { try DeviceEnvelope.remove(draftURL) } else { try DeviceEnvelope.save(draft,to:draftURL) }
-        } catch { errorMessage = "Draft not saved. " + error.localizedDescription }
+            persistedDraft = draft
+        } catch {
+            persistedDraft = nil
+            errorMessage = "Draft not saved. " + error.localizedDescription
+        }
     }
     @AppStorage("friday.resumeContext") private var resumeContext = false
     @AppStorage("friday.historyEpoch") private var historyEpoch = ""
@@ -46,23 +51,35 @@ struct AssistantScreen: View {
     private func excludePastTurns() {
         historyEpoch = UUID().uuidString
         deviceHistory.removeAll()
-        for i in lines.indices { lines[i].local = true }
+        // A long restored chat must only invalidate the view once.
+        lines = lines.map { item in
+            var excluded = item
+            excluded.local = true
+            return excluded
+        }
     }
     @State private var draftSave:Task<Void,Never>?
     private var indexURL:URL { DeviceEnvelope.file("FridayConversationIndex") }
     private func fingerprint(_ text:String) -> Data {
-        Data(SHA256.hash(data:Data((backend.baseURL+"\u{0}"+(CompassKeychain.read() ?? "")+"\u{0}"+text).utf8)))
+        var hash = SHA256()
+        hash.update(data:Data((backend.baseURL+"\u{0}"+(CompassKeychain.read() ?? "")+"\u{0}").utf8))
+        hash.update(data:Data(text.utf8))
+        return Data(hash.finalize())
+    }
+    private func transcriptDigest(_ text:String) -> Data {
+        Data(SHA256.hash(data:Data(text.utf8)))
     }
     private func restoreSession(connected:Bool? = nil) {
         guard archiveEnabled else { return }
         if !draftReadable {
             do {
                 let previous = try DeviceEnvelope.load(String.self,from:draftURL)
-                if let previous,!previous.isEmpty,!draft.isEmpty,draft != previous {
-                    errorMessage = "An earlier draft is saved. Your current text will not overwrite it."
-                } else {
-                    if draft.isEmpty { draft = previous ?? "" }
+                if let result = FridayContinuity.reconcileDraft(saved:previous,current:draft) {
+                    if draft.isEmpty { draft = result }
+                    persistedDraft = previous ?? ""
                     draftReadable = true
+                } else {
+                    errorMessage = "An earlier draft is saved. Your current text will not overwrite it."
                 }
             } catch { errorMessage = "Saved draft unavailable. It will be preserved. Unlock and reopen Compass." }
         }
@@ -80,7 +97,7 @@ struct AssistantScreen: View {
             let note = entity.takeConversation(id:key,verified:record.note)
             if let id = UUID(uuidString:String(key.dropFirst(5))),key == "chat:"+id.uuidString,
                let index = try? DeviceEnvelope.load(FridayContinuity.self,from:indexURL),
-               let turns = index.restore(key:key,fingerprint:fingerprint(note),text:note,allowContext:resumeContext && shareHistory && (connected ?? backend.isConfigured),historyEpoch:historyEpoch.isEmpty ? nil : historyEpoch) {
+               let turns = index.restore(key:key,fingerprint:fingerprint(note),text:note,allowContext:resumeContext && shareHistory && (connected ?? backend.isConfigured),historyEpoch:historyEpoch.isEmpty ? nil : historyEpoch,transcriptDigest:transcriptDigest(note)) {
                 lines = turns.map { ChatLine(local:$0.local,role:$0.role,text:$0.text) }
                 archiveStart = 0
                 archiveID = id
@@ -373,6 +390,7 @@ struct AssistantScreen: View {
                         catch { errorMessage = "Could not remove saved draft." }
                     }
                     draftReadable = false
+                    persistedDraft = nil
                     lastChat = ""
                 }
                 archiveStart = lines.count
@@ -415,8 +433,14 @@ struct AssistantScreen: View {
                 configured = backend.isConfigured
                 includeMemory = false
                 messageJob?.cancel()
-                resetConversation(keepingDraft:true)
+                // The account may have changed even when its URL is identical.
+                // Preserve the local transcript and both drafts. Suppress all
+                // inherited context, attachments, pending actions and streaming.
                 stopVoice()
+                excludePastTurns()
+                recall = ""
+                failedPrompt = nil
+                responseStatus = lines.isEmpty ? "" : "Connection changed. Previous messages stay on this device."
             }
             .onChange(of:voicePhase) { _,phase in
                 if phase == .active { processShortcut(); receiveCompanion() }
@@ -659,7 +683,7 @@ struct AssistantScreen: View {
                 Button {
                     composerFocused = false
                     let value = draft
-                    messageJob = Task { await send(value) }
+                    messageJob = Task { await send(value,source:.mainDraft) }
                 } label: {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.system(size: 30)).foregroundStyle(Atlas.accent)
@@ -695,6 +719,7 @@ struct AssistantScreen: View {
                     .background(.thinMaterial, in: Capsule())
                     .overlay(Capsule().stroke(Atlas.accent.opacity(0.55)))
             }.tint(Atlas.accent)
+                .disabled(!draft.isEmpty || working || voiceSession != nil)
             Text("Try “Queue tasks outline then draft then review” or “Remind me to call Alex in 30 minutes.”").multilineTextAlignment(.center).font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 26)
@@ -879,7 +904,7 @@ struct AssistantScreen: View {
         return excerpt
     }
 
-    private func resetConversation(keepingDraft:Bool = false) {
+    private func resetConversation() {
         failedPrompt = nil
         responseStatus = ""
         cancelProposals()
@@ -888,10 +913,14 @@ struct AssistantScreen: View {
         conversationTopic = nil
         conversationTurns = 0
         lastChat = ""
-        if !keepingDraft { draft = ""; saveDraft() }
+        errorMessage = nil
+        draft = ""
+        saveDraft()
+        savedTranscript = nil
+        savedTail = nil
+        restoredChat = ""
         deviceHistory = []
         includeMemory = false
-        errorMessage = nil
         archiveID = UUID()
         archiveStart = 0
         hasCheckpoint = false
@@ -902,43 +931,69 @@ struct AssistantScreen: View {
         // Only finalized turns get checkpointed. A completed voice reply is
         // already durable before playback, so skip the redundant second save.
         if hasCheckpoint, savedTail == lines.last?.id { return }
-        let key = "chat:" + archiveID.uuidString
+        let originalKey = "chat:" + archiveID.uuidString
         let store = ModelContext(db.container)
-        do {
+        store.autosaveEnabled = false
+        func lookup(_ key:String,in context:ModelContext) throws -> [DailyRecord] {
             var query = FetchDescriptor<DailyRecord>(predicate:#Predicate { $0.sourceID == key })
             query.fetchLimit = 2
-            let records = try store.fetch(query)
+            return try context.fetch(query)
+        }
+        do {
+            let records = try lookup(originalKey,in:store)
             guard records.count <= 1 else {
                 errorMessage = "Duplicate chat identifiers found. Saved copies were preserved."
                 return
             }
-            let value = lines.dropFirst(archiveStart).map { $0.role + " · " + $0.text }.joined(separator:"\n\n")
+            if records.isEmpty && hasCheckpoint {
+                // Turning off archiving here would erase both unrelated drafts.
+                // Never reinsert deleted turns or attach their orphan replies.
+                archiveStart = FridayContinuity.afterRemoval(ids:lines.map(\.id),savedTail:savedTail) { lines[$0].role == "user" }
+                savedTranscript = nil
+                savedTail = nil
+                hasCheckpoint = false
+                archiveID = UUID()
+                if lastChat == originalKey { lastChat = "" }
+                restoredChat = ""
+                excludePastTurns()
+                errorMessage = "The previous saved chat was removed. Only new turns will be archived."
+                guard archiveStart < lines.count else { return }
+            }
+            let key = "chat:" + archiveID.uuidString
+            let turns = lines.dropFirst(archiveStart).map { FridayContinuity.Turn(role:$0.role,text:$0.text,local:$0.local) }
+            let value = FridayContinuity.transcript(turns)
             if let record = records.first {
-                guard record.category == "Chat archive",hasCheckpoint,record.note == savedTranscript else {
+                guard record.category == "Chat archive",hasCheckpoint,
+                      let savedTranscript,record.note.utf8.elementsEqual(savedTranscript.utf8) else {
                     errorMessage = "Saved chat changed elsewhere. Start a new chat to avoid overwriting it."
                     return
                 }
-                if value == savedTranscript { return }
+                if value.utf8.elementsEqual(savedTranscript.utf8) { return }
                 record.note = value
-            }
-            else if hasCheckpoint {
-                // An explicit deletion must not resurrect the old transcript.
-                archiveEnabled = false
-                errorMessage = "Auto-save paused because this saved chat was removed."
-                return
             } else {
+                if key != originalKey {
+                    guard try lookup(key,in:store).isEmpty else {
+                        errorMessage = "The new chat identifier is already in use. Saved copies were preserved."
+                        return
+                    }
+                }
                 let record = DailyRecord("Chat archive",value,0)
                 record.sourceID = key
                 store.insert(record)
             }
             try store.save()
+            let checked = try lookup(key,in:ModelContext(db.container))
+            guard checked.count == 1,let row = checked.first,row.category == "Chat archive",
+                  row.note.utf8.elementsEqual(value.utf8) else {
+                errorMessage = "Could not verify the saved chat. The current draft was retained."
+                return
+            }
             savedTranscript = value
             savedTail = lines.last?.id
             hasCheckpoint = true
             lastChat = key
             restoredChat = key
-            let turns = lines.dropFirst(archiveStart).map { FridayContinuity.Turn(role:$0.role,text:$0.text,local:$0.local) }
-            let index = FridayContinuity(key:key,fingerprint:fingerprint(value),turns:turns,historyEpoch:historyEpoch.isEmpty ? nil : historyEpoch)
+            let index = FridayContinuity(key:key,fingerprint:fingerprint(value),turns:turns,historyEpoch:historyEpoch.isEmpty ? nil : historyEpoch,transcriptDigest:transcriptDigest(value))
             do { try DeviceEnvelope.save(index,to:indexURL) }
             catch { errorMessage = "Chat saved locally. Context recovery unavailable." }
         } catch { errorMessage = "Chat backup failed. " + error.localizedDescription }
@@ -952,8 +1007,8 @@ struct AssistantScreen: View {
             entity.say("Finish the current request first. Your reply is still here.")
             return
         }
-        if !awaitingConfirmation && request == entity.orbitDraft { entity.orbitDraft = "" }
-        messageJob = Task { await send(request,orbital:true) }
+        let source:FridayContinuity.InputSource = awaitingConfirmation ? .independent : .compactDraft
+        messageJob = Task { await send(request,orbital:true,source:source) }
     }
 
     @MainActor private func dictateOrbit() {
@@ -1019,7 +1074,8 @@ struct AssistantScreen: View {
         try await voice.speak(answer,interruptible:true)
     }
 
-    private func send(_ text: String, speakResponse: Bool = false, orbital:Bool = false) async {
+    private func send(_ text: String, speakResponse: Bool = false, orbital:Bool = false,
+                      source:FridayContinuity.InputSource = .independent) async {
         Stability.shared.mark(.request)
         let question = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty, !working, !Task.isCancelled else { return }
@@ -1030,7 +1086,9 @@ struct AssistantScreen: View {
         entity.action = awaitingConfirmation || FridayRegistry.resolve(question) != nil || SpokenAction.parse(question) != nil
         entity.lastInteraction = Date()
         let requestEpoch = historyEpoch
+        let requestConnection = backend.connectionID
         let prior = lines.last?.id
+        let turnStart = lines.count
         let workspaceNote:String? = {
             guard pageConsent, let info = WorkspaceKnowledge.guide(entity.visibleGuide) else { return nil }
             let words = question.lowercased()
@@ -1043,7 +1101,7 @@ struct AssistantScreen: View {
             entity.busy = false
             entity.action = false
             entity.activity = nil
-            if Task.isCancelled {
+            if Task.isCancelled || requestConnection != backend.connectionID {
                 // Preserve submitted turns when iOS suspends a provider response.
                 if lines.last?.role == "user" { checkpoint() }
             } else {
@@ -1056,10 +1114,20 @@ struct AssistantScreen: View {
 
                 }
             }
+            // A submitted turn is retained in the transcript before its
+            // draft is removed. Keep edited or unaccepted text for recovery.
+            let accepted = (!archiveEnabled || (hasCheckpoint && savedTail == lines.last?.id))
+                && lines.dropFirst(turnStart).contains { $0.role == "user" && $0.text == question }
+            if FridayContinuity.consumesDraft(source:source,field:.mainDraft,current:draft,submitted:text,accepted:accepted) {
+                draft = ""
+                saveDraft()
+            }
+            if FridayContinuity.consumesDraft(source:source,field:.compactDraft,current:entity.orbitDraft,submitted:text,accepted:accepted) {
+                entity.orbitDraft = ""
+            }
         }
         if !orbital && !speakResponse && entity.expanded {
             entity.direct = false
-            draft = ""
         }
         errorMessage = nil
         do {
@@ -1154,9 +1222,9 @@ struct AssistantScreen: View {
         }
         guard question.utf16.count <= 2000 else {
             errorMessage = "Shorten this question to 2,000 characters or fewer."
-            if !speakResponse && !orbital { draft = question }
             return
         }
+        guard !Task.isCancelled,requestConnection == backend.connectionID else { return }
         let origin = backend.baseURL
         let request = ChatLine(local: true, role: "user", text: question)
         lines.append(request)
@@ -1213,7 +1281,7 @@ struct AssistantScreen: View {
             defer { entity.consultingResearcher = false }
             let answer = try await backend.ask(outbound, history: history, allowBackup: !privateContext,
                                                specialist: specialist, recover: recoverChat && !privateContext, automaticModel: automaticModel) { partial in
-                guard backend.baseURL == origin, lines.contains(where: { $0.id == request.id }) else { return }
+                guard !Task.isCancelled,backend.connectionID == requestConnection,backend.baseURL == origin, lines.contains(where: { $0.id == request.id }) else { return }
                 entity.say(partial,stream:true)
                 if let i = lines.firstIndex(where: { $0.id == preview.id }) {
                     lines[i].text = partial
@@ -1224,7 +1292,7 @@ struct AssistantScreen: View {
                 }
             }
             try Task.checkCancellation()
-            guard backend.baseURL == origin, let index = lines.firstIndex(where: { $0.id == request.id }) else { return }
+            guard backend.connectionID == requestConnection,backend.baseURL == origin, let index = lines.firstIndex(where: { $0.id == request.id }) else { return }
             lines.removeAll { $0.id == preview.id }
             let excludeFromHistory = privateContext || !shareHistory || historyEpoch != requestEpoch || answer.hasPrefix("OpenRouter free backup (")
             completed = true
@@ -1233,7 +1301,7 @@ struct AssistantScreen: View {
             lines.append(ChatLine(local: excludeFromHistory, role: "assistant", text: answer))
             if speakResponse { try await speakTurn(answer) }
         } catch {
-            guard !Task.isCancelled, backend.baseURL == origin else { return }
+            guard !Task.isCancelled,backend.connectionID == requestConnection,backend.baseURL == origin else { return }
             if !completed {
                 failedPrompt = question
                 responseStatus = "Last AI request failed. No failed turn included in history."

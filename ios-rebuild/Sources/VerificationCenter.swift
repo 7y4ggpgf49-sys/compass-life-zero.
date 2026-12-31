@@ -184,8 +184,14 @@ extension VerificationItem {
     }
     func select(_ item:VerificationItem) { book.active = item.id; checkpoint() }
     func mark(_ item:VerificationItem,_ verdict:TestVerdict,_ note:String,method:String = "User") {
+        if verdict == .pass,let restriction = item.humanPassRestriction { notice = restriction; return }
         let device = UIDevice.current
-        let evidence = device.model+" • "+device.systemVersion+" • thermal "+String(ProcessInfo.processInfo.thermalState.rawValue)
+        #if targetEnvironment(simulator)
+        let environment = "Simulator"
+        #else
+        let environment = "Device observation"
+        #endif
+        let evidence = environment+" • "+device.model+" • "+device.systemVersion+" • thermal "+String(ProcessInfo.processInfo.thermalState.rawValue)
         book.record(item.id,verdict,method:method,evidence:evidence,comment:note)
         persist()
     }
@@ -464,12 +470,14 @@ struct VerificationDetail:View {
         else if item.id == "setup.11" || item.kind == "Appearance" { AppearanceStudio() }
         else if item.id == "setup.12" { PermissionDesk() }
         else if item.id == "setup.13" { MoreScreen() }
-        else if item.id == "setup.15" || item.kind == "Endurance" || item.kind == "Alert observation" { StabilityDesk() }
+        else if item.kind == "Endurance" { StabilityDesk(requestedDuration:Int(item.id.dropFirst(9))) }
+        else if item.id == "setup.15" || item.kind == "Alert observation" { StabilityDesk() }
         else if item.kind == "Diagnostic" { StabilityDesk(automatic:true) }
         else if item.id.hasPrefix("life.") { LifeSetup(requestedField:String(item.id.dropFirst(5))) }
         else if item.setupOnly { LifeSetup() }
     }
     private func result(_ value:TestVerdict,_ method:String = "User") {
+        if value == .pass,let restriction = item.humanPassRestriction { status = restriction; return }
         store.mark(item,value,note,method:method)
         note = ""
         status = value.rawValue+" • "+method
@@ -500,7 +508,7 @@ struct VerificationDetail:View {
     private var controls:some View {
         VStack(alignment:.leading) {
             HStack {
-                Button("Pass") { result(.pass) }
+                Button("Pass") { result(.pass) }.disabled(item.humanPassRestriction != nil)
                 Button("Fail") { result(.fail) }
                 Button("Blocked") { result(.blocked) }
                 Button { if listening { stopMic() } else { listen() } } label: {
@@ -508,6 +516,7 @@ struct VerificationDetail:View {
                 }.accessibilityLabel(listening ? "Stop listening" : "Mark result by voice")
                     .disabled(!listening && (voice.speaking || voice.listening))
             }.buttonStyle(.bordered)
+            if let reason = item.humanPassRestriction { Text(reason).font(.footnote) }
             if !status.isEmpty {
                 Text(status).font(.caption)
                 if !presenting {
@@ -689,6 +698,7 @@ extension VerificationStore {
     }
     func nextGuide(_ item:VerificationItem,answer:Bool = false,result:TestVerdict? = nil) {
         guard activeGuidance,step?.id == item.id else { return }
+        if result == .pass,let restriction = item.humanPassRestriction { notice = restriction; return }
         if let result {
             #if targetEnvironment(simulator)
             let method = "User • simulator"

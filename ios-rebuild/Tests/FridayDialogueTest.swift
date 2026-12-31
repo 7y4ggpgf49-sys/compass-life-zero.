@@ -37,6 +37,13 @@ import Foundation
         let matches = FridayDialogue.relevant("river hiking",rows:rows)
         precondition(matches.count == 3 && matches[0].contains("June"))
         precondition(FridayDialogue.relevant("a",rows:rows).isEmpty)
+        let choices = ["cedar field trip north", "field cedar", "Meet in Cedar Field on Tuesday"]
+        precondition(FridayDialogue.relevant("cedar FIELD",rows:choices,limit:1) == [choices[0]])
+        precondition(FridayDialogue.relevant("cedar FIELD",rows:Array(choices.dropFirst()),limit:1) == [choices[2]])
+        precondition(FridayDialogue.relevant("Li",rows:["Light","Li is the contact"]) == ["Li is the contact"])
+        precondition(FridayDialogue.relevant("is",rows:["Li is the contact"]).isEmpty)
+        precondition(FridayDialogue.relevant("42",rows:["142","Route 42"]) == ["Route 42"])
+        print("PASS • exact phrase ranking and short whole-token recall")
         let deep = "user · compass cedar" + String(repeating:" 🌿 ",count:5000) + "coral borneo"
         precondition(FridayDialogue.relevant("cedar",rows:[deep]).first?.contains("cedar") == true)
         precondition(FridayDialogue.relevant("borneo",rows:[deep]).first?.contains("borneo") == true)

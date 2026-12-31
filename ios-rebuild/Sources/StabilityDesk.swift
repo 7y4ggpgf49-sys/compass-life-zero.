@@ -48,7 +48,14 @@ enum StabilityProbe {
 @MainActor private final class FrameMeter:NSObject {
     private var link:CADisplayLink?
     var frames = 0
-    @objc private func tick() { frames += 1 }
+    private var last:TimeInterval?
+    private(set) var maxGapMS = 0
+    @objc private func tick() {
+        let now = ProcessInfo.processInfo.systemUptime
+        if let last { maxGapMS = max(maxGapMS,Int((now-last)*1000)) }
+        last = now
+        frames += 1
+    }
     func start() {
         stop()
         let display = CADisplayLink(target:self,selector:#selector(tick))
@@ -60,6 +67,7 @@ enum StabilityProbe {
 
 struct StabilityDesk:View {
     var automatic = false
+    var requestedDuration:Int? = nil
     @State private var started = false
     @State private var spacing = 3
     @ObservedObject private var log = Stability.shared
@@ -82,7 +90,7 @@ struct StabilityDesk:View {
     @State private var report = ""
     @State private var checking = false
     private let prefix = "compass.stability."
-    private var export:String { (log.reports + log.runs).joined(separator:"\n\n") }
+    private var export:String { (log.reports + log.measurements + log.runs).joined(separator:"\n\n") }
     var body:some View {
         List {
             Section("Recovery • pause optional services") {
@@ -113,7 +121,11 @@ struct StabilityDesk:View {
                     Text("Extended • 5 min").tag(300)
                     Text("Intensive • 15 min").tag(900)
                     Text("Endurance • 30 min").tag(1800)
+                    Text("Lab • 24 hours").tag(86400)
                 }.disabled(job != nil)
+                if duration == 86400 {
+                    Text("Foreground lab session. One isolated batch per minute. Screen lock, backgrounding, heat or memory pressure interrupts testing. Compass does not disable auto-lock.").font(.footnote)
+                }
                 Toggle("Larger dataset • 1,000 tasks",isOn:$large).disabled(job != nil)
                 if let companion, Stability.Service.effects.enabled {
                     Toggle("Exercise Friday rendering",isOn:$rendering).disabled(job != nil)
@@ -121,9 +133,30 @@ struct StabilityDesk:View {
                 }
                 if job == nil && !checking {
                     if log.point.remaining > 0 {
-                        Button("Resume remaining \(log.point.remaining) s") { start(log.point.remaining,previous:log.point.completed) }
+                        if let run = log.point.exercise,run.resumable(on:log.point.build) {
+                            Button("Resume remaining \(run.remaining) s of \(run.seconds) s") {
+                                var continuing = run
+                                if continuing.resume(on:log.point.build) {
+                                    duration = run.seconds
+                                    large = run.batch == 1000
+                                    rendering = run.rendering
+                                    start(continuing)
+                                }
+                            }
+                            Text("Resumed storage checks are recorded separately from uninterrupted acceptance.").font(.caption)
+                        } else {
+                            Text("An earlier test cannot be attributed to this build. Start a new test to verify it.")
+                        }
+                        Button("End interrupted session",role:.destructive) {
+                            log.finish("\(Date()) • Ended interrupted session • \(log.point.completed) cycles • \(log.point.remaining) s left")
+                            log.checkpoint(nil)
+                            status = "Session closed without a pass."
+                        }
+                    } else {
+                        Button("Run storage test") {
+                            if let run = StorageExercise(seconds:duration,build:log.point.build,batch:large ? 1000 : 32,rendering:rendering) { start(run) }
+                        }
                     }
-                    Button("Run storage test") { start(duration,previous:0) }
                 }
                 Text(status)
                 Text(metrics).font(.caption.monospacedDigit())
@@ -159,6 +192,11 @@ struct StabilityDesk:View {
                 Button("Remove test alerts") { cleanup(); notificationStatus = "Removal requested." }.disabled(sending)
                 Text(notificationStatus)
             }
+            Section("Device performance") {
+                Text("Apple aggregates measurements over time, sometimes across versions. Hangs omit some shorter stalls. Buckets spanning a target are inconclusive.").font(.caption)
+                if log.measurements.isEmpty { Text("No MetricKit performance intervals received.") }
+                ForEach(log.measurements,id:\.self) { Text($0).font(.caption).textSelection(.enabled) }
+            }
             Section("Crash and hang history") {
                 Text("Apple may deliver MetricKit evidence later. Thermal codes 0 to 3 indicate nominal through critical.").font(.caption)
                 if let latest = log.reports.first {
@@ -178,6 +216,7 @@ struct StabilityDesk:View {
         }
         .navigationTitle("Crash and stability")
         .task {
+            if let requestedDuration,StorageExercise.durations.contains(requestedDuration) { duration = requestedDuration }
             await VerificationStore.shared.start()
             guard automatic,!started else { return }
             started = true
@@ -313,46 +352,56 @@ struct StabilityDesk:View {
             notificationStatus = "\(queued) queued • system sound \(settings.soundSetting == .enabled ? "enabled" : "unavailable"). Verify delivery manually."
         } catch { cleanup(); notificationStatus = "Scheduling failed. Test requests removed." }
     }
-    private func start(_ seconds:Int,previous:Int) {
-        guard job == nil else { return }
-        let countPerCycle = large ? 1000 : 32
+    private func start(_ initial:StorageExercise) {
+        guard job == nil,phase == .active,initial.resumable(on:log.point.build) else { return }
+        let countPerCycle = initial.batch
+        metrics = ""
         job = Task { @MainActor in
+            var run = initial
             let meter = FrameMeter()
             meter.start()
             defer { meter.stop(); job = nil }
             let process = ProcessInfo.processInfo
-            let end = process.systemUptime+Double(seconds)
-            var count = previous, errors = 0, stalls = 0
+            let end = process.systemUptime+Double(run.remaining)
+            var failed = false
             var result = "Finished"
             var sample = process.systemUptime, cpu = clock()
-            log.checkpoint(seconds,count)
-            while process.systemUptime < end {
-                if Task.isCancelled { result = "Stopped"; break }
-                guard process.thermalState.rawValue < 2, os_proc_available_memory() > 128*1048576 else { result = "Stopped for thermal or memory pressure"; break }
+            log.checkpoint(run)
+            while true {
+                guard !Task.isCancelled,phase == .active else { result = "Interrupted"; break }
+                if run.seconds >= 86400 && process.isLowPowerModeEnabled { result = "Stopped for Low Power Mode"; break }
+                guard process.thermalState.rawValue < 2,os_proc_available_memory() > 128*1048576 else {
+                    result = "Stopped for thermal or memory pressure"
+                    break
+                }
                 do {
                     let latency = try await Task.detached(priority:.utility) { try StabilityProbe.roundTrip(count:countPerCycle) }.value
-                    count += 1
-                    if latency > 1000 { stalls += 1 }
+                    try Task.checkCancellation()
+                    guard phase == .active else { result = "Interrupted"; break }
                     let remaining = max(0,Int(ceil(end-process.systemUptime)))
-                    log.checkpoint(remaining,count)
+                    run.record(remaining:remaining,storeMS:Int(latency),gapMS:meter.maxGapMS,
+                        memoryMB:StabilityProbe.footprint(),thermal:process.thermalState.rawValue)
+                    log.checkpoint(run)
                     let elapsed = max(0.001,process.systemUptime-sample)
                     let usage = Double(clock()-cpu)/Double(CLOCKS_PER_SEC)/elapsed*100
-                    let footprint = StabilityProbe.footprint().map(String.init) ?? "?"
-                    metrics = "\(footprint) MB • CPU \(Int(usage))% • thermal \(process.thermalState.rawValue) • DB \(Int(latency)) ms • \(stalls) over 1 s"
+                    let footprint = run.maxMemoryMB.map(String.init) ?? "unavailable"
+                    metrics = "Peak memory \(footprint) MB • thermal \(run.peakThermal) • DB max \(run.maxStoreMS) ms • callback gap max \(run.maxGapMS) ms"
                     if elapsed >= 0.8 {
-                        metrics += " • display \(Int(Double(meter.frames)/elapsed)) Hz"
+                        metrics += " • CPU \(Int(usage))% • display \(Int(Double(meter.frames)/elapsed)) Hz"
                         meter.frames = 0; sample = process.systemUptime; cpu = clock()
                     }
-                    status = "\(remaining) s left • \(count) verified cycles • one worker"
-                    try await Task.sleep(for:.seconds(1))
-                } catch is CancellationError { result = "Cancelled"; break }
-                catch { errors += 1; result = "Storage probe failed"; break }
+                    if run.maxGapMS >= 100 { metrics += " • review responsiveness" }
+                    status = "\(remaining) s left • \(run.cycles) verified cycles • one worker"
+                    if remaining == 0 { break }
+                    try await Task.sleep(for:.seconds(min(run.interval,remaining)))
+                } catch is CancellationError { result = "Interrupted"; break }
+                catch { failed = true; result = "Storage probe failed"; break }
             }
-            status = "\(result) • \(count) cycles • \(errors) errors"
-            log.finish("\(Date()) • \(status) • \(metrics)")
-            let outcome:TestVerdict = errors > 0 ? .fail : (result == "Finished" && count > previous ? .pass : .blocked)
-            VerificationStore.shared.observe("duration."+String(seconds),outcome,status+" • "+metrics)
-            if result == "Finished" || result == "Cancelled" || result == "Stopped" { log.checkpoint(0,0) }
+            let outcome = run.result(completed:result == "Finished",failed:failed)
+            status = "\(result) • \(run.seconds) s • \(run.cycles) cycles • \(run.resumes) resumes • \(outcome.rawValue)"
+            log.finish("\(Date()) • build \(run.build) • \(status) • \(metrics)")
+            VerificationStore.shared.observe(run.key,outcome,status+" • "+metrics)
+            if run.remaining == 0 { log.checkpoint(nil) }
         }
     }
 }

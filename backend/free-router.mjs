@@ -1,14 +1,7 @@
+import {readProviderJSON,retryAfter,checkGeneration} from "./provider-response.mjs";
 // Fixed free route. Only the public question is sent, with zero-price ceilings.
 const fail = (message,status=502,details={}) => Object.assign(Error(message),{status,...details});
 const maxBytes = 512 * 1024;
-
-function retryAfter(response) {
-  const header = response.headers?.get?.("retry-after")?.trim();
-  if (!header) return undefined;
-  const delay = /^\d+$/.test(header) ? Number(header)*1000 :
-    /^[A-Za-z]{3},/.test(header) ? Date.parse(header)-Date.now() : NaN;
-  return delay > 0 ? Math.min(delay,86_400_000) : undefined;
-}
 
 // Some providers report errors inside a successful HTTP envelope. Never
 // propagate an upstream message or body to the caller or a diagnostics log.
@@ -19,28 +12,6 @@ function rejected(response,code) {
     providerStatus === 402 ? "Free backup billing restrictions require review." :
     providerStatus ? "Free backup unavailable (HTTP "+providerStatus+")." : "Free backup returned an error.";
   return fail(message,providerStatus === 429 ? 429 : 502,{providerStatus,retryAfterMs:retryAfter(response)});
-}
-
-async function decode(response) {
-  // Also cap the decoded stream for chunked or compressed responses.
-  if (!response.body?.getReader) return response.json();
-  const reader = response.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    if (Number(response.headers?.get?.("content-length")) > maxBytes) throw Error();
-    while (true) {
-      const {value,done} = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) throw Error();
-      chunks.push(value);
-    }
-  } finally {
-    await reader.cancel().catch(()=>{});
-    reader.releaseLock();
-  }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
 export async function freeChat({apiKey,question,fetcher=fetch,signal}) {
@@ -63,7 +34,7 @@ export async function freeChat({apiKey,question,fetcher=fetch,signal}) {
         provider:{data_collection:"deny",max_price:{prompt:0,completion:0,request:0}}
       })
     });
-    if (response.ok) payload = await decode(response);
+    if (response.ok) payload = await readProviderJSON(response,maxBytes);
     else await response.body?.cancel?.().catch(()=>{});
     request.throwIfAborted();
   } catch {
@@ -73,14 +44,8 @@ export async function freeChat({apiKey,question,fetcher=fetch,signal}) {
   }
   if (!response.ok) throw rejected(response,response.status);
   if (!payload || typeof payload !== "object") throw fail("Invalid backup response");
-  const cost = payload.usage?.cost;
-  if (cost != null && cost !== 0 && !(typeof cost === "string" && /^0(?:\.0+)?$/.test(cost))) {
-    throw fail("Backup returned invalid or nonzero reported cost. Stop and review.",502,{stopFallback:true});
-  }
-  if (payload.error) throw rejected(response,Number(payload.error.code));
+  checkGeneration(payload,response);
   const choice = payload.choices?.[0];
-  if (choice?.finish_reason === "content_filter") throw fail("Free backup declined this question.",403);
-  if (choice?.finish_reason === "error") throw rejected(response,Number(choice.error?.code));
   const answer = choice?.message?.content;
   if (typeof answer !== "string" || !answer.trim()) throw fail("Free backup returned no answer");
   const model = typeof payload.model === "string" && /^[\w.:-]+\/[\w.:-]+$/.test(payload.model) ? payload.model : "openrouter/free";

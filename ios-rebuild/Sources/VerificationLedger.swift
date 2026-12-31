@@ -26,9 +26,19 @@ struct VerificationItem:Codable,Identifiable,Hashable {
         }
         return test+" Stop before external writes, disclosure, payments or destructive actions."
     }
+    var humanPassRestriction:String? {
+        if ["Diagnostic","Endurance","Connection check"].contains(kind) {
+            return "Run the registered diagnostic. Only a measured result can pass this check."
+        }
+        if ["asset","gait","hair","face","body","light","speech"].contains(where:{ id == "guided."+$0 }) {
+            return "Human character acceptance requires the approved rig. The current energy fallback cannot pass."
+        }
+        return nil
+    }
     var expected:String {
         if let detail = GuidedChecks.details(id) { return detail.1 }
         switch kind {
+        case "Endurance": return "Continuous foreground storage cycles reopen matching isolated records without errors. Interrupted sessions require a new continuous run. This does not verify physical display performance."
         case "Input","Form": return "Input is readable, invalid values are rejected and Cancel leaves stored records unchanged."
         case "Workspace","Screen","Navigation": return "Correct page, usable navigation, no lost edits or blocked gestures."
         case "Storage","Memory": return "Exactly one copy with matching fields remains after relaunch."
@@ -169,7 +179,7 @@ enum GuidedChecks {
         ("F19.26","Inspect progress","NativeDestinations.MissionsDestination","Compare activity with the mission timeline.","Only recorded stages or indeterminate work appear."),
         ("F19.27","Verify completion","NativeDestinations.MissionsDestination","Open the result and compare against the source.","A verified result has matching evidence."),
         ("F19.28","Verify indicator removal","NativeDestinations.MissionsDestination","Return to Today after completion.","No stale progress remains and history is available."),
-        ("F19.29","Enter cinema","GravityPreview.PresenceStage","Open Quick commands and Presentation.","The dedicated environment opens. Energy alone does not pass cinematic character acceptance."),
+        ("F19.29","Enter cinema","GravityPreview.PresenceStage","In Friday, tap Open cinematic Friday. Compare the session before and after opening it.","The dedicated environment opens with the same session. Energy alone does not pass cinematic character acceptance."),
         ("F19.30","Exit cinema","GravityPreview.PresenceStage","Dismiss Presentation.","The previous workspace remains interactive."),
         ("F19.31","Confirm no residual object","GravityPreview.PresenceStage","Switch to Search and scroll.","No residual projection or invisible gesture layer remains."),
         ("F19.32","Check light appearance","NativeDestinations.CompassDestinations","Select light appearance and display a reply.","Text and controls remain legible."),
@@ -296,7 +306,7 @@ struct GuideSession:Codable {
         return item.kind == "Diagnostic" || item.kind == "Interview" ? 1 : 2
     }
     static func userFacing(_ item:VerificationItem) -> Bool {
-        ["Workspace","Diagnostic","Interview","Setup path","Connection","Connection check","Integration scenario","Agent","Character observation","Mission scenario","Alert observation","Endurance"].contains(item.kind)
+        ["Workspace","Diagnostic","Interview","Setup path","Connection","Connection check","Integration scenario","Agent","Character observation","Presence review","Mission scenario","Alert observation","Endurance"].contains(item.kind)
     }
     func queue(_ items:[VerificationItem],ledger:VerificationLedger,setup:[String:SetupState],draft:String? = nil) -> [String] {
         let delta = ledger.changes.last
@@ -368,5 +378,72 @@ struct GuideSession:Codable {
             }
         }
         return result
+    }
+}
+
+/// Persist the original exercise identity separately from time remaining.
+/// A resumed run is useful for recovery evidence but cannot certify continuity.
+struct StorageExercise:Codable,Equatable {
+    static let durations = [30,120,300,900,1800,86400]
+    let seconds:Int
+    let build:String
+    let batch:Int
+    let rendering:Bool
+    private(set) var remaining:Int
+    private(set) var cycles = 0
+    private(set) var resumes = 0
+    private(set) var maxGapMS = 0
+    private(set) var maxStoreMS = 0
+    private(set) var maxMemoryMB:UInt64?
+    private(set) var peakThermal = 0
+    var key:String { "duration."+String(seconds) }
+    var interval:Int { seconds == 86400 ? 60 : 1 }
+    init?(seconds:Int,build:String,batch:Int,rendering:Bool) {
+        guard Self.durations.contains(seconds),[32,1000].contains(batch),!build.isEmpty else { return nil }
+        self.seconds = seconds
+        self.build = build
+        self.batch = batch
+        self.rendering = rendering
+        remaining = seconds
+    }
+    func resumable(on version:String) -> Bool {
+        build == version && Self.durations.contains(seconds) && [32,1000].contains(batch) &&
+        remaining > 0 && remaining <= seconds && (0...seconds).contains(cycles) && (0..<10000).contains(resumes)
+    }
+    mutating func resume(on version:String) -> Bool {
+        guard resumable(on:version) else { return false }
+        resumes += 1
+        return true
+    }
+    mutating func record(remaining:Int,storeMS:Int,gapMS:Int,memoryMB:UInt64?,thermal:Int) {
+        self.remaining = min(self.remaining,max(0,remaining))
+        cycles += 1
+        maxStoreMS = max(maxStoreMS,storeMS)
+        maxGapMS = max(maxGapMS,gapMS)
+        peakThermal = max(peakThermal,thermal)
+        if let memoryMB { maxMemoryMB = max(maxMemoryMB ?? 0,memoryMB) }
+    }
+    func result(completed:Bool,failed:Bool) -> TestVerdict {
+        if failed { return .fail }
+        guard completed,remaining == 0,cycles > 0 else { return .blocked }
+        guard resumes == 0, cycles >= seconds / interval / 2 else { return .retest }
+        return .pass
+    }
+}
+
+/// Bounds are conservative. Do not synthesize percentiles from bucket midpoints.
+struct LatencyDistribution {
+    private(set) var below = 0
+    private(set) var over = 0
+    private(set) var uncertain = 0
+    mutating func add(lower:Double,upper:Double,count:Int,limit:Double) {
+        guard count > 0,lower.isFinite,upper.isFinite,lower >= 0,upper >= lower,limit > 0 else { return }
+        if lower >= limit { over += count }
+        else if upper < limit { below += count }
+        else { uncertain += count }
+    }
+    var summary:String {
+        guard below+over+uncertain > 0 else { return "no samples" }
+        return "\(below) below target • \(over) at or above • \(uncertain) inconclusive"
     }
 }

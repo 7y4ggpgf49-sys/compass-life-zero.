@@ -1,3 +1,5 @@
+import {retryAfter} from "./provider-response.mjs";
+import {assertUniqueSchedule} from "./scheduler.mjs";
 import {randomUUID} from "node:crypto";
 import {existsSync} from "node:fs";
 const fail=(message,status=400)=>Object.assign(Error(message),{status});
@@ -20,7 +22,12 @@ export function publicPageURL(v){
 export function browserEnabled(e=process.env){return e.ENABLE_AGENT_BROWSER==="true"&&typeof e.AGENT_CHROMIUM_PATH==="string"&&e.AGENT_CHROMIUM_PATH.startsWith("/")&&existsSync(e.AGENT_CHROMIUM_PATH)}
 async function boundedHTML(url,fetcher=fetch,signal){
  const r=await fetcher(url,{redirect:"error",credentials:"omit",headers:{Accept:"text/html","User-Agent":"Compass public document reader/2.1"},signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)});
- if(!r.ok||!/^text\/html(?:\s*;|$)/i.test(r.headers.get("content-type")||""))throw fail("Public page did not return HTML.",502);
+ if(!r.ok){
+  await r.body?.cancel?.().catch(()=>{});
+  throw Object.assign(fail("Public page request declined.",r.status===429?429:502),
+   {providerStatus:r.status,retryAfterMs:retryAfter(r)});
+ }
+ if(!/^text\/html(?:\s*;|$)/i.test(r.headers.get("content-type")||""))throw fail("Public page did not return HTML.",502);
  if(Number(r.headers.get("content-length")||0)>1024*1024||!r.body)throw fail("Public page exceeds the 1 MB limit.",413);
  const reader=r.body.getReader(),chunks=[];let n=0;
  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>1024*1024)throw fail("Public page exceeds the 1 MB limit.",413);chunks.push(Buffer.from(value))}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
@@ -82,8 +89,7 @@ export function scheduleAgent(jobs,request,canNotify,now=Date.now()){
   if(!sameAgentJob(prior,job))throw fail("Request ID reused with different content",409);
   return publicJobView(prior);
  }
- if(jobs.some(j=>["queued","running","paused"].includes(j.status)&&j.kind===job.kind&&j.input===job.input&&j.repeat===job.repeat&&
-    (j.due===job.due||j.originalDue===job.originalDue)))throw fail("Matching agent already scheduled",409);
+ assertUniqueSchedule(jobs,job);
  if(jobs.length>=30)throw fail("Agent queue limit reached",409);
  if(job.notifySub&&!canNotify(job.notifySub))throw fail("Subscribe this device before requesting agent notifications",409);
  jobs.push(job);
@@ -129,7 +135,7 @@ export async function explorePublicPages(seed,{charge,e,fetcher,launch,signal}){
    pages.push(await readPublicPage(next,{...opts,links:"leaf"}));
   }catch(error){
    signal?.throwIfAborted();
-   if([401,403,429].includes(error?.status)){
+   if([401,402,403,429,451].includes(error?.providerStatus??error?.status)){
     skipped=first.related.length-(pages.length-1);
     break;
    }
