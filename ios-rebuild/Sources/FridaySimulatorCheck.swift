@@ -97,6 +97,7 @@ struct FridaySimulatorCheck:View {
                 .modifier(FridayAccess(tab:$tab))
             )
         }
+        .modifier(SimulatorGuideHost())
         .studioRoot()
         .overlay { if !catalogResult.isEmpty { Text(catalogResult).accessibilityIdentifier("catalog.result") } }
         .environmentObject(owner).environmentObject(voice).environmentObject(api).environmentObject(wrist)
@@ -375,6 +376,15 @@ struct RelaunchProbe:View {
         guard try fresh.fetchCount(FetchDescriptor<CompassTask>()) == 2 else { throw CocoaError(.fileWriteUnknown) }
         prefs.removeObject(forKey:key)
         return "Probe restored"
+    }
+}
+#endif
+
+#if DEBUG && targetEnvironment(simulator)
+private struct SimulatorGuideHost:ViewModifier {
+    @ViewBuilder func body(content:Content) -> some View {
+        if ProcessInfo.processInfo.arguments.contains("-GuidedCheck") { content.modifier(VerificationHost()) }
+        else { content }
     }
 }
 #endif

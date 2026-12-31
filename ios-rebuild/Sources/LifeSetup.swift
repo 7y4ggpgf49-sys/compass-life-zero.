@@ -23,6 +23,7 @@ import SwiftData
 
 struct LifeSetup:View {
     var requestedField:String? = nil
+    var onGuidedAnswer:(() -> Void)? = nil
     @State private var offered = false
     @EnvironmentObject private var friday:LivingFriday
     @EnvironmentObject private var voice:CompassVoice
@@ -87,6 +88,7 @@ struct LifeSetup:View {
             var edit = session
             edit.editing = id
             begin(edit,voiceMode:false)
+            if onGuidedAnswer != nil { focused = true }
         }
         .onDisappear { pause(); friday.interviewActive = false; friday.inSetup = false }
         .onChange(of:friday.interviewKeyboard) { _,_ in
@@ -258,6 +260,7 @@ struct LifeSetup:View {
         }
         TextField("Your answer",text:Binding(get:{answer},set:{answer = String($0.prefix(501));source = "Typed"}),axis:.vertical)
             .textFieldStyle(.roundedBorder).focused($focused).accessibilityIdentifier("life.answer")
+            .overlay { if onGuidedAnswer != nil { RoundedRectangle(cornerRadius:8).stroke(Color.accentColor,lineWidth:2).allowsHitTesting(false) } }
         Button("Review answer") { preview(f) }.compassAction().disabled(answer.isEmpty)
         Button("Answer by voice",systemImage:"mic") { listen(f,false) }.disabled(audio != nil)
         if api.isConfigured && !local {
@@ -336,6 +339,7 @@ struct LifeSetup:View {
                 guard save(s) else { return }
                 endInterview()
                 notice = "Saved on this device."
+                onGuidedAnswer?()
             } else { begin(s) }
             if conversation { friday.lifeOffer = [:] }
         } catch { notice = error.localizedDescription }

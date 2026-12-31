@@ -143,6 +143,7 @@ struct AssistantScreen: View {
         return ranked.isEmpty ? FridayNavigation.matches(query,entries:entries) : ranked
     }
     @MainActor private func navigate(_ input:String) throws -> String? {
+        if let intent = GuideIntent.parse(input) { return VerificationStore.shared.guideCommand(intent) }
         if let result = MissionEngine.shared.route(input) { return result }
         let key = SpokenAction.normalized(input).lowercased()
         if ["open verification","open startup","open verification center","continue testing","test compass"].contains(key) {

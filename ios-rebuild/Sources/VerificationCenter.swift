@@ -38,6 +38,9 @@ extension VerificationItem {
     @Published private(set) var book = VerificationLedger()
     @Published var notice = ""
     @Published var showing = false
+    @Published var guideOpen = false
+    @Published var pendingGuide = [String]()
+    private var draftKey:String?
     @Published var selectedVerdict:TestVerdict?
     @Published var alphabetical = false
     @Published var loading = false
@@ -95,13 +98,14 @@ extension VerificationItem {
             alphabetical = saved.alphabetical ?? false
             selectedVerdict = saved.selectedVerdict
             importProbes(ConnectionEngine.shared.ledger.records)
-            if changed { persist() }
+            if changed { rebuildGuide();persist() }
             refreshSetup()
         } catch { notice = "Checklist unavailable. Existing data was preserved. Unlock and retry." }
     }
     func refreshSetup() {
         do {
             let session = try LifeStorage.read() ?? LifeInterview()
+            draftKey = session.draft.isEmpty ? nil : "life."+session.draftID
             var map = [String:SetupState]()
             for field in LifeSchema.fields {
                 let id = "life."+field.id
@@ -116,6 +120,7 @@ extension VerificationItem {
                 } else { map[id] = .required }
             }
             observations = map
+            rebuildGuide()
             objectWillChange.send()
         } catch { notice = "Life Setup could not be read. Check protected storage." }
     }
@@ -216,7 +221,7 @@ extension VerificationItem {
             var ids = book.lastProbe ?? [:]
             ids[key] = event.id; book.lastProbe = ids; changed = true
         }
-        if changed { persist() }
+        if changed { rebuildGuide();persist() }
     }
     func next(after item:VerificationItem) -> VerificationItem? {
         let list = results(filters).filter { selectedVerdict == nil || book.verdict($0.id) == selectedVerdict }
@@ -260,6 +265,8 @@ struct VerificationHost:ViewModifier {
     @Environment(\.scenePhase) private var phase
     func body(content:Content) -> some View {
         content.task { await store.start() }
+            .safeAreaInset(edge:.top,spacing:0) { GuideIsland() }
+            .fullScreenCover(isPresented:$store.guideOpen) { GuidedWalkthrough() }
             .onReceive(ConnectionEngine.shared.$ledger) { value in store.importProbes(value.records) }
             .onChange(of:phase) { _,next in if next == .background { store.showing = false } }
             .orbitSheet(isPresented:$store.showing) {
@@ -271,7 +278,7 @@ struct VerificationHost:ViewModifier {
     }
 }
 
-struct VerificationCenter:View {
+struct TechnicalVerification:View {
     @ObservedObject private var store = VerificationStore.shared
     @ObservedObject private var crash = Stability.shared
     @ObservedObject private var connections = ConnectionEngine.shared
@@ -538,6 +545,7 @@ struct VerificationDetail:View {
         List {
             Section {
                 Text(verbatim:item.title).font(.title3.bold())
+                Button("Guide this item") { store.beginGuide(.custom,selection:[item.id]) }
                 Text(item.id+" · "+item.source).font(.caption).textSelection(.enabled)
                 Text(item.requirement)
                 if !item.dependencies.isEmpty { Text("Depends on "+item.dependencies.joined(separator:", ")).font(.caption) }
@@ -599,5 +607,87 @@ struct VerificationHomeLink:View {
                 }
             }
         }.accessibilityIdentifier("verification.open")
+    }
+}
+
+extension VerificationStore {
+    var step:VerificationItem? { book.guidance?.current.flatMap { index[$0] } }
+    func rebuildGuide() {
+        let session = book.guidance ?? GuideSession()
+        pendingGuide = session.queue(items,ledger:book,setup:observations,draft:draftKey)
+    }
+    func beginGuide(_ mode:GuideMode,route:Int = 0,selection:Set<String> = [],minutes:Int = 5) {
+        guard !items.isEmpty else { return }
+        var session = GuideSession(mode:mode,selection:selection,route:route,build:book.build,minutes:minutes)
+        if mode == .custom,selection.count == 1 { session.current = selection.first }
+        book.guidance = session
+        resumeGuide()
+    }
+    func resumeGuide() {
+        guard !items.isEmpty else { return }
+        refreshSetup()
+        var session = book.guidance ?? GuideSession()
+        session.migrate(book.build)
+        session.paused = false
+        book.guidance = session
+        selectStep()
+        if showing {
+            showing = false
+            Task {
+                try? await Task.sleep(for:.milliseconds(400))
+                if book.guidance?.paused == false { guideOpen = true }
+            }
+        } else { guideOpen = true }
+    }
+    private func selectStep() {
+        rebuildGuide()
+        if step == nil { book.guidance?.current = pendingGuide.first }
+        persist()
+    }
+    func moveGuide(_ intent:GuideIntent) {
+        switch intent {
+        case .previous:book.guidance?.previous()
+        case .skip:book.guidance?.advance(deferItem:true)
+        case .pause:book.guidance?.paused = true;guideOpen = false;persist();return
+        case .resume:resumeGuide();return
+        case .begin(let mode):beginGuide(mode);return
+        case .retry:
+            guard let id = step?.id else { return }
+            book.guidance?.attempts[id,default:0] += 1
+        }
+        selectStep()
+    }
+    func guideCommand(_ intent:GuideIntent) -> String {
+        guard !items.isEmpty else { showing = true;return "The checklist needs to load. Try again when ready." }
+        if case .begin(let mode) = intent { beginGuide(mode);return mode.rawValue }
+        if intent == .resume { resumeGuide();return step?.title ?? "Review your session summary." }
+        guard book.guidance != nil else { return "Start a guided session first." }
+        moveGuide(intent)
+        if intent != .pause && !guideOpen { resumeGuide() }
+        return intent == .pause ? "Paused guidance." : step?.title ?? "Review your session summary."
+    }
+    func noteGuide(_ text:String) {
+        book.guidance?.comment = String(text.prefix(500))
+    }
+    func nextGuide(_ item:VerificationItem,answer:Bool = false,result:TestVerdict? = nil) {
+        guard step?.id == item.id else { return }
+        if let result {
+            #if targetEnvironment(simulator)
+            let method = "User • simulator"
+            #else
+            let method = "User • device observation"
+            #endif
+            mark(item,result,book.guidance?.comment ?? "",method:method)
+        }
+        if answer { refreshSetup() }
+        let configured = setup(item) == .ready || setup(item) == .exempt
+        let resolved = item.setupOnly ? configured : book.verdict(item.id) == .pass
+        guard resolved || answer || result != nil else { return }
+        book.guidance?.advance(deferItem:!resolved)
+        selectStep()
+    }
+    func revisitGuide() {
+        book.guidance?.deferred.removeAll()
+        selectStep()
     }
 }

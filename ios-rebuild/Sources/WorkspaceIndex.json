@@ -497,6 +497,11 @@
    "Model a change",
    "Days",
    "Reserve from new income (USD)",
+   "Monthly take-home change (USD)",
+   "Monthly cost change (USD)",
+   "One-time cost (USD)",
+   "Estimated impact over ",
+   "Reset assumptions",
    "Projected change in cash",
    "Compare one goal at a time",
    "Assumptions",
@@ -504,7 +509,10 @@
   ],
   "fields": [
    "Days",
-   "Reserve from new income (USD)"
+   "Reserve from new income (USD)",
+   "Monthly take-home change (USD)",
+   "Monthly cost change (USD)",
+   "One-time cost (USD)"
   ]
  },
  "CashPlanner": {
@@ -1794,6 +1802,12 @@
   "controls": [],
   "fields": []
  },
+ "SimulatorGuideHost": {
+  "title": "Simulator Guide Host",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
  "FridayTouch": {
   "title": "Friday Touch",
   "route": null,
@@ -2085,6 +2099,59 @@
   ],
   "fields": [
    "Paste one tab-separated pair per line"
+  ]
+ },
+ "GuideIsland": {
+  "title": "Guide Island",
+  "route": null,
+  "controls": [
+   "Continue",
+   "Setup and verification",
+   "Session options"
+  ],
+  "fields": []
+ },
+ "VerificationCenter": {
+  "title": "Startup & Verification",
+  "route": null,
+  "controls": [
+   "Friday’s guide",
+   "Continue",
+   "Reload checklist",
+   "Start a new session",
+   "Scope",
+   "Workspace",
+   "Start • ",
+   "Advanced",
+   "Technical checklist, history and reports",
+   "Generate Codex repair directive",
+   "Crash and stability",
+   "Connections"
+  ],
+  "fields": [
+   "Scope",
+   "Workspace"
+  ]
+ },
+ "GuidedWalkthrough": {
+  "title": "Guided Walkthrough",
+  "route": null,
+  "controls": [
+   "Previous step",
+   "Skip",
+   "Pause",
+   "Revisit deferred steps",
+   "Exit",
+   "Retry",
+   "I configured this",
+   "Record result",
+   "I observed the expected result",
+   "Failed",
+   "Blocked",
+   "Actual result • omit personal details"
+  ],
+  "fields": [
+   "Actual result • omit personal details"
   ]
  },
  "HealthCoach": {
@@ -2460,11 +2527,11 @@
    "Compare complete days",
    "Period",
    "Include spending and income",
+   "Compare a job, course or housing change",
    "Include health and training",
    "Try again",
    "Next steps",
-   "Log time",
-   "Reflect on today"
+   "Log time"
   ],
   "fields": [
    "Period"
@@ -4507,7 +4574,7 @@
   ],
   "fields": []
  },
- "VerificationCenter": {
+ "TechnicalVerification": {
   "title": "Startup & Verification",
   "route": null,
   "controls": [
@@ -4546,7 +4613,7 @@
    "Actual behavior or comment",
    "Not applicable",
    "Request retest",
-   "Configuration"
+   "Guide this item"
   ],
   "fields": [
    "Actual behavior or comment",

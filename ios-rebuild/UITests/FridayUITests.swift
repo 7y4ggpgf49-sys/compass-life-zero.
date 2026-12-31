@@ -3,6 +3,22 @@ import UIKit
 
 final class FridayUITests:XCTestCase {
     #if targetEnvironment(simulator)
+    @MainActor func testGuidedSessionPauseResume() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-GuidedCheck","-singularity.roam","NO"]
+        app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
+        app.launch()
+        let start = app.buttons["guide.continue"].firstMatch
+        let pause = app.buttons["guide.pause"].firstMatch
+        for _ in 0..<2 {
+            XCTAssertTrue(start.wait(for:\.isEnabled,toEqual:true,timeout:30))
+            start.tap()
+            XCTAssertTrue(pause.wait(for:\.isHittable,toEqual:true,timeout:30))
+            pause.tap()
+            XCTAssertTrue(start.wait(for:\.isHittable,toEqual:true,timeout:20))
+        }
+    }
     @MainActor func testMissionControlReviewGate() {
         continueAfterFailure = false
         let app = XCUIApplication()

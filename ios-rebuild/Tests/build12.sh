@@ -30,6 +30,7 @@ check_suite Sources/LifeInterview.swift Sources/PlanningOptions.swift Tests/Plan
 check_suite Sources/FridayContinuity.swift Tests/FridayContinuityTest.swift
 check_suite Sources/SingularityPolicy.swift Sources/FridayPresence.swift Tests/FridayPresenceTest.swift
 check_suite Sources/VerificationLedger.swift Tests/VerificationLedgerTest.swift
+check_suite Sources/VerificationLedger.swift Tests/GuideQueueTest.swift
 check_suite Sources/ReminderLinkPolicy.swift Tests/ReminderLinkPolicyTest.swift
 check_suite Sources/AccessProbe.swift Sources/ConnectionAdapter.swift Tests/ConnectionAdapterTest.swift
 check_suite Sources/WristDelivery.swift Tests/WristDeliveryTest.swift

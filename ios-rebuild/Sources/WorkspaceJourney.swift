@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct WorkspaceJourney:ViewModifier {
+    @Environment(\.guidedTarget) private var target
     let key:String
     let stops:[String]
     @AppStorage("compass.journey.first") private var bookmarks = Data()
@@ -23,7 +24,7 @@ struct WorkspaceJourney:ViewModifier {
         if let data = try? JSONEncoder().encode(items) { bookmarks = data }
     }
     func body(content:Content) -> some View {
-        if stops.count < 2 { content }
+        if stops.count < 2 && target?.fieldLabel == nil { content }
         else {
             ScrollViewReader { proxy in
                 content.safeAreaInset(edge:.top,spacing:0) {
@@ -55,6 +56,12 @@ struct WorkspaceJourney:ViewModifier {
                 .onAppear { owner?.jumpTargets[key] = stops }
                 .onDisappear { owner?.jumpTargets.removeValue(forKey:key) }
                 .task {
+                    if let item = target,item.ownerName == key,let label = item.fieldLabel {
+                        await Task.yield()
+                        guard !Task.isCancelled else { return }
+                        proxy.scrollTo("guide."+label,anchor:.center)
+                        return
+                    }
                     guard !restored,let stop = saved[key],stops.contains(stop) else { return }
                     await Task.yield()
                     guard !Task.isCancelled else { return }
@@ -80,6 +87,7 @@ extension Notification.Name {
 // Only the label and blank/nonblank status of an explicitly tagged field
 // can enter local guidance. No entry value is retained or sent to a model.
 private struct FieldPresence:ViewModifier {
+    @Environment(\.guidedTarget) private var target
     let label:String
     let empty:Bool
     @State private var id = UUID()
@@ -87,7 +95,14 @@ private struct FieldPresence:ViewModifier {
     @Environment(\.guideScope) private var scope
     @AppStorage("singularity.page") private var consent = false
     func body(content:Content) -> some View {
-        content.onChange(of:empty && consent,initial:true) { _,blank in
+        let selected = target?.ownerName == scope && target?.fieldLabel == label
+        content.overlay {
+            if selected {
+                RoundedRectangle(cornerRadius:8).stroke(Color.accentColor,lineWidth:2)
+                    .padding(-4).allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }.id(selected ? "guide."+label : id.uuidString)
+        .onChange(of:empty && consent,initial:true) { _,blank in
             owner?.emptyFields[id] = blank ? (scope,label) : nil
         }.onAppear { if consent && empty { owner?.emptyFields[id] = (scope,label) } }
             .onDisappear { owner?.emptyFields.removeValue(forKey:id) }

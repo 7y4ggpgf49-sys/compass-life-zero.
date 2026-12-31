@@ -54,6 +54,7 @@ struct VerificationChange:Codable {
     var previous:String
 }
 struct VerificationLedger:Codable {
+    var guidance:GuideSession?
     var schema = 1
     var build = ""
     var versions = [String:String]()
@@ -158,5 +159,143 @@ enum GuidedChecks {
     static func details(_ id:String) -> (String,String)? {
         guard id.hasPrefix("guided."),let row = rows.first(where:{"guided."+$0.0 == id}) else { return nil }
         return (row.3,row.4)
+    }
+}
+
+enum GuideMode:String,Codable,CaseIterable {
+    case all = "Complete everything", interview = "Personal interview", setup = "Missing setup"
+    case tests = "Test everything", failures = "Repair failures", services = "Connect services"
+    case changes = "New and changed", workspace = "One workspace", quick = "Quick session"
+    case critical = "Critical only", custom = "Custom session", sequential = "Sequential", automatic = "Automatic checks"
+}
+enum GuideIntent:Equatable {
+    case begin(GuideMode), resume, previous, skip, pause, retry
+    static func parse(_ input:String) -> Self? {
+        let key = input.lowercased().split(whereSeparator:{!$0.isLetter}).joined(separator:" ")
+        switch key {
+        case "finish setting up my entire app","complete missing setup":return .begin(.setup)
+        case "take me through every feature","complete everything":return .begin(.all)
+        case "ask me everything you need to know","start my personal interview":return .begin(.interview)
+        case "test everything i have not tested","test everything":return .begin(.tests)
+        case "fix everything broken","repair failures":return .begin(.failures)
+        case "connect all available services":return .begin(.services)
+        case "show me what requires my involvement","continue where we stopped","continue testing","resume guidance":return .resume
+        case "complete everything possible independently","run automatic diagnostics":return .begin(.automatic)
+        case "skip this requirement","skip this question":return .skip
+        case "return to the previous question","change my previous answer":return .previous
+        case "pause guidance":return .pause
+        case "retry this requirement":return .retry
+        default:return nil
+        }
+    }
+}
+
+struct GuideSession:Codable {
+    var mode = GuideMode.all
+    var current:String?
+    var trail = [String]()
+    var deferred = Set<String>()
+    var reviewed = Set<String>()
+    var selection = Set<String>()
+    var route = 0
+    var build = ""
+    var comment = ""
+    var paused = false
+    var attempts = [String:Int]()
+    var preferred = Set<Int>()
+    var minutes = 5
+    mutating func migrate(_ version:String) {
+        if build != version { reviewed.removeAll();attempts.removeAll();build = version }
+    }
+    mutating func advance(deferItem:Bool) {
+        if let key = current {
+            if deferItem { deferred.insert(key) } else { reviewed.insert(key) }
+            if trail.last != key { trail.append(key) }
+        }
+        current = nil;comment = ""
+    }
+    mutating func previous() {
+        guard let last = trail.popLast() else { return }
+        deferred.remove(last);reviewed.remove(last);current = last;comment = ""
+    }
+    static func critical(_ item:VerificationItem) -> Bool {
+        ["auto.Storage","auto.Access","auto.Missions","setup.12","connection.server","connection.vault"].contains(item.id) ||
+        ["Security","Storage"].contains(item.kind)
+    }
+    static func duration(_ item:VerificationItem) -> Int {
+        if item.kind == "Endurance" { return max(1,((Int(item.id.dropFirst(9)) ?? 60)+59)/60) }
+        if item.kind == "Connection" { return 5 }
+        if item.kind == "Workspace" || item.kind == "Mission scenario" { return 4 }
+        return item.kind == "Diagnostic" || item.kind == "Interview" ? 1 : 2
+    }
+    static func userFacing(_ item:VerificationItem) -> Bool {
+        ["Workspace","Diagnostic","Interview","Setup path","Connection","Connection check","Integration scenario","Agent","Character observation","Mission scenario","Alert observation","Endurance"].contains(item.kind)
+    }
+    func queue(_ items:[VerificationItem],ledger:VerificationLedger,setup:[String:SetupState],draft:String? = nil) -> [String] {
+        let delta = ledger.changes.last
+        let changed = Set((delta?.added ?? [])+(delta?.modified ?? []))
+        var scores = [String:Int](), order = [String:Int](), dependencies = [String:[String]]()
+        for (n,item) in items.enumerated() {
+            let key = item.id
+            let verdict = ledger.verdict(key)
+            let failed = verdict == .fail || verdict == .blocked
+            let config = setup[key] ?? ledger.setup[key] ?? .required
+            let personal = key.hasPrefix("life.")
+            let needsSetup = personal || key.hasPrefix("setup.")
+            let service = item.kind == "Connection" || item.kind == "Connection check"
+            guard !deferred.contains(key), !reviewed.contains(key), verdict != .exempt else { continue }
+            if needsSetup && (config == .ready || config == .exempt) && !failed { continue }
+            if !needsSetup && verdict == .pass { continue }
+            if config == .exempt && service { continue }
+            if !Self.userFacing(item) && !failed && !selection.contains(key) { continue }
+            let important = Self.critical(item)
+            let cost = Self.duration(item)
+            switch mode {
+            case .all,.sequential:break
+            case .interview:guard personal else { continue }
+            case .setup:guard needsSetup || (service && config != .ready) else { continue }
+            case .tests:guard !needsSetup else { continue }
+            case .failures:guard failed || verdict == .retest else { continue }
+            case .services:guard service else { continue }
+            case .changes:guard changed.contains(key) || verdict == .retest else { continue }
+            case .workspace:guard item.route == route else { continue }
+            case .quick:guard cost <= minutes else { continue }
+            case .critical:guard important || verdict == .fail else { continue }
+            case .custom:guard selection.contains(key) else { continue }
+            case .automatic:guard item.kind == "Diagnostic" && !failed else { continue }
+            }
+            var score = important ? 200 : 0
+            if verdict == .fail { score += 160 }
+            if verdict == .retest { score += 40 }
+            if verdict == .blocked { score -= 70 }
+            if let route = item.route,preferred.contains(route) { score += 60 }
+            if personal { score += 35 }
+            if item.kind == "Diagnostic" && !failed { score += 400 }
+            if key == draft { score += 1000 }
+            scores[key] = mode == .sequential ? 0 : score-cost
+            order[key] = n
+            var deps = item.dependencies
+            if item.kind == "Connection check" { deps.append(String(key.dropLast(6))) }
+            if key.hasPrefix("crew.") && item.kind == "Agent capability" { deps.append(key.split(separator:".").prefix(2).joined(separator:".")) }
+            dependencies[key] = deps
+        }
+        for list in dependencies.values {
+            for d in list where scores[d] != nil && mode != .sequential { scores[d,default:0] += 1 }
+        }
+        let ranked = scores.keys.sorted {
+            let a = scores[$0,default:0], b = scores[$1,default:0]
+            return a == b ? order[$0,default:0] < order[$1,default:0] : a > b
+        }
+        var result = [String](),seen = Set<String>()
+        for root in ranked {
+            var stack = [(root,false)]
+            while let (id,finish) = stack.popLast() {
+                if finish { result.append(id);continue }
+                guard scores[id] != nil,seen.insert(id).inserted else { continue }
+                stack.append((id,true))
+                for dep in (dependencies[id] ?? []).reversed() { stack.append((dep,false)) }
+            }
+        }
+        return result
     }
 }

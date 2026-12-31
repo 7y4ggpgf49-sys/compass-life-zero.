@@ -88,6 +88,7 @@ struct LifePulseDesk:View {
                     Text("30 days").tag(30)
                 }.pickerStyle(.segmented)
                 Toggle("Include spending and income",isOn:$money)
+                if money { NavigationLink("Compare a job, course or housing change") { CashOutlook() } }
                 Toggle("Include health and training",isOn:$health)
                 Text("These choices apply to this local review only. Totals compare equal periods ending yesterday. Health uses averages of recorded days. Missing days stay unknown.").font(.footnote)
             }
