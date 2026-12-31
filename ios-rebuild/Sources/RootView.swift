@@ -261,6 +261,26 @@ private struct NativeCompassTabView: View {
     }
 }
 
+private struct HomeActivityLink:View {
+    @ObservedObject private var missions = MissionEngine.shared
+    var body:some View {
+        NavigationLink {
+            if let entry = WorkspaceEntry.all.first(where:{$0.id == 68}) { entry.screen }
+        } label: {
+            HStack {
+                Label("Activity",systemImage:"waveform.path.ecg").font(.headline)
+                Spacer()
+                if missions.loaded {
+                    let review = missions.book.jobs.lazy.filter { $0.state == .approval || $0.state == .failed || $0.state == .blocked }.count
+                    if review>0 { Text("Review \(review)").font(.subheadline) }
+                    else if missions.reading != nil { Text("Reading").font(.subheadline) }
+                }
+                Image(systemName:"chevron.forward").font(.caption).accessibilityHidden(true)
+            }.frame(minHeight:44).contentShape(Rectangle())
+        }.accessibilityIdentifier("home.activity").fridayLens(.control)
+    }
+}
+
 struct HomeScreen: View {
     @Binding var tab: Int
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -271,6 +291,8 @@ struct HomeScreen: View {
     @AppStorage("home.wellness") private var wellness = false
     @AppStorage("home.first") private var wellnessFirst = false
     @AppStorage("home.shortcuts") private var shortcuts = true
+    @State private var editToday:CompassTask?
+    @AppStorage("home.focus.expanded") private var focusExpanded = true
     private var today: [CompassTask] { tasks.filter { Calendar.current.isDateInToday($0.dueDate) } }
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var profile: [CompassMemory]
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
@@ -336,23 +358,30 @@ struct HomeScreen: View {
                 DailySuggestion()
                 LifePulseLink()
             VStack(alignment: .leading, spacing: 12) {
-                SectionHeading(title: "Today's focus", subtitle: "Your next steps")
+                DisclosureGroup(isExpanded:$focusExpanded) {
                 if openTasks.isEmpty {
                     EmptyPanel(symbol: "sun.max", title: "Clear runway", detail: "Add a task in Planner or Tasks to give today some direction.")
                 } else {
                     ForEach(Array(openTasks.prefix(4))) { task in
+                        Button { editToday = task } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: "circle").foregroundStyle(Atlas.accent)
+                            Image(systemName: task.dueDate < Date.now ? "clock.badge.exclamationmark" : "circle")
+                                .foregroundStyle(.secondary).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(task.title)
-                                Text(task.dueDate.formatted(date: .abbreviated, time: .shortened))
-                                    .font(.caption).foregroundStyle(Atlas.muted)
+                                Text((task.dueDate < Date.now ? "Overdue · " : "") + task.dueDate.formatted(date:.abbreviated,time:.shortened))
+                                    .font(.subheadline).foregroundStyle(.secondary)
                             }
                             Spacer()
                         }
-                        .padding(14).compassCard(14).fridayLens(.deadline)
+                        .padding(.vertical,9).frame(minHeight:44).contentShape(Rectangle()).fridayLens(.deadline)
+                        }.buttonStyle(.plain).accessibilityHint("Edit this task")
                     }
+                    NavigationLink("All tasks") { TasksScreen() }.frame(minHeight:44)
                 }
+                } label: {
+                    Label("Today's focus",systemImage:"checklist").font(.headline).frame(minHeight:44)
+                }.padding(.horizontal,14).compassCard()
             }
             }
         case .goals:
@@ -389,13 +418,17 @@ struct HomeScreen: View {
                             .font(.caption.weight(.medium)).tracking(2).foregroundStyle(Atlas.accent)
                         Text(greeting).font(.largeTitle.weight(.semibold)).fontDesign(.rounded)
                             .accessibilityAddTraits(.isHeader)
-                        NavigationLink("Appearance Studio") { AppearanceStudio() }
-                        NavigationLink("Friday Life Setup") { LifeSetup() }
-                        VerificationHomeLink()
-                        NavigationLink { ProfileInterview() } label: {
-                            Text(name == nil ? "Personalize your day" : "Edit profile")
-                                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                        }
+                        HomeActivityLink()
+                        DisclosureGroup("Setup and preferences") {
+                            VStack(alignment:.leading,spacing:0) {
+                                NavigationLink("Appearance Studio") { AppearanceStudio() }.frame(minHeight:44)
+                                NavigationLink("Friday Life Setup") { LifeSetup() }.frame(minHeight:44)
+                                VerificationHomeLink().frame(minHeight:44)
+                                NavigationLink { ProfileInterview() } label: {
+                                    Text(name == nil ? "Personalize your day" : "Edit profile").frame(minHeight:44)
+                                }
+                            }.frame(maxWidth:.infinity,alignment:.leading)
+                        }.frame(minHeight:44)
                     }.fridayLens()
                     if !board.steps.isEmpty { StudioBriefing(steps:board.steps) }
                     ForEach(board.cards,id:\.self) { card in
@@ -417,6 +450,8 @@ struct HomeScreen: View {
             }
             .background { CompassSky() }
             .toolbar(.hidden, for: .navigationBar)
+            .scrollDismissesKeyboard(.interactively)
+            .orbitSheet(item:$editToday) { AddTaskSheet(original:$0) }
             .onAppear {
                 let activeGoals = goals.filter { !$0.isComplete }.count
                 #if !PERSONAL_BUILD

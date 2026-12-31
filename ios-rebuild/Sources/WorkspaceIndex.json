@@ -117,6 +117,15 @@
    "Friday layout request"
   ]
  },
+ "StudioSample": {
+  "title": "Studio Sample",
+  "route": null,
+  "controls": [
+   "Live preview",
+   "Opaque surfaces"
+  ],
+  "fields": []
+ },
  "SliderRow": {
   "title": "Slider Row",
   "route": null,
@@ -138,7 +147,7 @@
    "Native refraction on supported cards",
    "Edge highlight",
    "High contrast surfaces",
-   "Compact rows"
+   "Row density"
   ],
   "fields": [
    "Mode",
@@ -146,8 +155,8 @@
    "Secondary",
    "Background",
    "Material",
-   "Minimum type size",
-   "Icons"
+   "Row density",
+   "Minimum type size"
   ]
  },
  "AppleLinkMonitor": {
@@ -731,6 +740,12 @@
  },
  "CompassPane": {
   "title": "Compass Pane",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CompassPrimaryAction": {
+  "title": "Compass Primary Action",
   "route": null,
   "controls": [],
   "fields": []
@@ -3184,6 +3199,108 @@
    "Trend"
   ]
  },
+ "NativeActivityCenter": {
+  "title": "Activity",
+  "route": 68,
+  "controls": [
+   "Activity"
+  ],
+  "fields": [
+   "Activity"
+  ]
+ },
+ "ActivityFriday": {
+  "title": "Activity Friday",
+  "route": null,
+  "controls": [
+   "Friday",
+   "Approval requested",
+   "Respond to Friday"
+  ],
+  "fields": []
+ },
+ "ActivityMissions": {
+  "title": "Activity Missions",
+  "route": null,
+  "controls": [
+   "Mission storage",
+   "Reload saved missions",
+   "Finished missions",
+   "Mission decisions",
+   "Review before running",
+   "Paused, blocked or failed",
+   "Mission review",
+   "Cancel mission",
+   "Enable mission processing",
+   "Cancel consultation",
+   "Review resuming local missions",
+   "Stop all local missions"
+  ],
+  "fields": []
+ },
+ "ActivityCheckpoints": {
+  "title": "Activity Checkpoints",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "ActivityWatch": {
+  "title": "Activity Watch",
+  "route": null,
+  "controls": [
+   "Apple Watch",
+   "Review Watch requests"
+  ],
+  "fields": []
+ },
+ "ActivityConnections": {
+  "title": "Activity Connections",
+  "route": null,
+  "controls": [
+   "Connection checks",
+   "Connections",
+   "Cancel automatic check",
+   "Test or retry connections",
+   "All connections and permissions",
+   "Encrypted sync",
+   "Resolve conflicting records",
+   "Retry pending",
+   "Scheduled sync paused",
+   "Resume scheduled synchronization",
+   "Resume",
+   "Pause scheduled sync and checks"
+  ],
+  "fields": []
+ },
+ "ActivityBackground": {
+  "title": "Activity Background",
+  "route": null,
+  "controls": [
+   "Automatic runs paused",
+   "Scheduled server operations",
+   "Mission limits and permissions",
+   "Friday and automation permissions",
+   "Upcoming routines",
+   "Routines paused",
+   "Manage routines",
+   "Workflow recovery",
+   "Review and resume eligible retries"
+  ],
+  "fields": []
+ },
+ "ActivityChanges": {
+  "title": "Activity Changes",
+  "route": null,
+  "controls": [
+   "Saved specialist reports",
+   "Reports and specialist tools",
+   "Friday changes",
+   "Decision history",
+   "Memory revisions",
+   "Recorded routine runs"
+  ],
+  "fields": []
+ },
  "ApplePushPanel": {
   "title": "Remote check-ins",
   "route": null,
@@ -4108,6 +4225,14 @@
   ],
   "fields": []
  },
+ "HomeActivityLink": {
+  "title": "Home Activity Link",
+  "route": null,
+  "controls": [
+   "Activity"
+  ],
+  "fields": []
+ },
  "HomeScreen": {
   "title": "Home",
   "route": null,
@@ -4117,13 +4242,13 @@
    "Focus and alerts",
    "Workload by date",
    "Explore daily trends",
+   "All tasks",
+   "Today's focus",
    "Choose dock destinations",
    "Appearance Studio",
    "Friday Life Setup",
    "Financial summary",
-   "Health summary",
-   "Health before finances",
-   "Quick links"
+   "Health summary"
   ],
   "fields": []
  },
@@ -4463,6 +4588,12 @@
  },
  "StudioRootSignals": {
   "title": "Studio Root Signals",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "StudioTreatment": {
+  "title": "Studio Treatment",
   "route": null,
   "controls": [],
   "fields": []

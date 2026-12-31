@@ -10,7 +10,8 @@ struct FridayRegistryGuide: View {
     private func record(_ phrase:String) {
         recent = (try? JSONEncoder().encode(Array(([phrase] + list(recent).filter { $0 != phrase }).prefix(12)))) ?? recent
     }
-    @State private var query = ""
+    @State private var query:String
+    init(search:String = "") { _query = State(initialValue:search) }
     @State private var copied = ""
     var body: some View {
         CompassList {

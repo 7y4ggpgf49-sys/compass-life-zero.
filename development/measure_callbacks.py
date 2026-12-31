@@ -36,6 +36,9 @@ def observations(lines,build):
             i=samples.get(kind,0)
             samples[kind]=i+1
             row['configuration']=['portrait','full'][i] if i<2 else 'unknown'
+        if wake:=re.search(r'wake delay ([0-9.e+-]+)s from (\w+) to (\w+)',line):
+            if wake[2] in PHASES and wake[3] in PHASES:
+                row.update(mainActorLateSeconds=float(wake[1]),wakeFrom=wake[2],wakeTo=wake[3])
         measures.append(row)
     # Never infer the identity of missing mixed samples from their position.
     for row in measures:

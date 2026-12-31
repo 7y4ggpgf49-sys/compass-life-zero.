@@ -36,7 +36,7 @@ def output(path,contents):
 
 plans={int(i):v for i,v in re.findall(r'^ +(\d+):"([^"]+)"',src['WorkspacePaths.swift'],re.M)}
 personal = sorted(set(routes)-{22,23})
-assert len(personal)==64 and set(routeNames)==set(plans)==set(routes)
+assert set(personal)==set(range(1,69))-{22,23,24} and set(routeNames)==set(plans)==set(routes)
 assert all(name in views for name in routeNames.values())
 assert len({title for title,icon in routes.values()})==len(routes)
 output(root/'WorkspaceIndex.json',json.dumps(table,ensure_ascii=False,indent=1)+'\n')
@@ -57,7 +57,7 @@ def heading(title,headers):
     lines.extend(['','## '+title,'',headers,'|'.join(['---']*len(headers.split('|')))])
 
 lines=['# Compass native page inventory and acceptance plan','',
-       'The Personal build has 64 routed workspaces. HealthKit and Watch are conditional. ID 24 is unused. The source scan includes reusable components, native bridges, view modifiers and test fixtures separately, so these rows must not be counted as distinct user pages.','',
+       f'The Personal build has {len(personal)} routed workspaces. HealthKit and Watch are conditional. ID 24 is unused. The source scan includes reusable components, native bridges, view modifiers and test fixtures separately, so these rows must not be counted as distinct user pages.','',
        'Each row lists source evidence and a page-specific workflow to exercise. An entry describes implemented code, not a successful device test. A shared form or list remains a shared layout unless additional mechanics are listed. Field guidance sees participating blank labels only with page context enabled. Apple-owned authorization, camera and message screens keep control of their own UI.','',
        'For every workflow check VoiceOver order, larger text, Reduce Motion, input recovery, cancellation, re-entry and retention of unsaved changes. For integrations test denied permission, missing data and service failure before using a signed account. Verify results before committing any write.','',
        'The simulator catalog test mounts each Personal destination and checks a local conversation through the shared session. It does not exercise every field, data mutation, private service or conditional sheet. Use the build run for pass/fail evidence.']

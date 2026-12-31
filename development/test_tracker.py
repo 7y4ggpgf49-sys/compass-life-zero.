@@ -14,9 +14,10 @@ class GateTests(unittest.TestCase):
         current=Path(__file__).resolve().parent
         self.root=Path(scratch.name)/'development'
         self.root.mkdir()
-        for name in ['tracker.py','completion73.py','evidence73.json','directives73.txt','apple72.json','projection69.json','extensions.txt','apple67.json','apple68.json','apple66.json','baseline57.json','progress.json','evidence.json','requirements.txt','agent-acceptance.json']:
+        for name in ['tracker.py','apple_native.py','apple_native.txt','completion73.py','evidence73.json','directives73.txt','apple72.json','projection69.json','extensions.txt','apple67.json','apple68.json','apple66.json','baseline57.json','progress.json','evidence.json','requirements.txt','agent-acceptance.json']:
             shutil.copy(current/name,self.root/name)
         (self.root.parent/'ios-rebuild').symlink_to(current.parent/'ios-rebuild',target_is_directory=True)
+        (self.root.parent/'backend').symlink_to(current.parent/'backend',target_is_directory=True)
         self.progress=self.root/'progress.json'
         self.updates=json.loads(self.progress.read_text())
 
@@ -63,6 +64,20 @@ class GateTests(unittest.TestCase):
         path=self.root/'evidence73.json'
         data=json.loads(path.read_text())
         data[0]['implementationStatus']='Physically verified'
+        path.write_text(json.dumps(data))
+        self.generate(False)
+
+    def test_missing_implementation_source(self):
+        path=self.root/'evidence73.json'
+        data=json.loads(path.read_text())
+        data[0]['files']=['backend/missing-regression-file.mjs']
+        path.write_text(json.dumps(data))
+        self.generate(False)
+
+    def test_supplement_cannot_mark_implementation_complete(self):
+        path=self.root/'evidence73.json'
+        data=json.loads(path.read_text())
+        data[0]['implementationStatus']='Implemented'
         path.write_text(json.dumps(data))
         self.generate(False)
 

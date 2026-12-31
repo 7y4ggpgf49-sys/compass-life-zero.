@@ -184,13 +184,48 @@ private struct StudioRootSignals:ViewModifier {
     }
 }
 
+/// Used both by the actual workspace and by a draft preview. No cap is
+/// applied to the accessibility sizes selected in iOS Settings.
+private struct StudioTreatment:ViewModifier {
+    let theme:StudioTheme
+    let scheme:ColorScheme
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.legibilityWeight) private var weight
+
+    func body(content:Content) -> some View {
+        let metrics = StudioPresentation(theme,dark:scheme == .dark,largeType:type.isAccessibilitySize,
+            highContrast:contrast == .increased,reduceTransparency:reduceTransparency,reduceMotion:reduceMotion)
+        let minimum:DynamicTypeSize = theme.textScale == 2 ? .xxLarge : theme.textScale == 1 ? .xLarge : .xSmall
+        let icon:Image.Scale = theme.symbol == 0 && !type.isAccessibilitySize ? .small : theme.symbol == 2 ? .large : .medium
+        content.environment(\.studio,resolved(metrics))
+            .environment(\.colorScheme,scheme)
+            .tint(Color(studio:metrics.accent))
+            .imageScale(icon)
+            .symbolVariant(theme.filled ? .fill : .none)
+            .fontWeight(weight == .bold ? .bold : theme.strong ? .semibold : nil)
+            .dynamicTypeSize(minimum...)
+            .environment(\.defaultMinListRowHeight,CGFloat(metrics.minimumRow))
+            .listRowSpacing(CGFloat(metrics.rowGap))
+    }
+
+    private func resolved(_ metrics:StudioPresentation) -> StudioTheme {
+        var result = theme
+        result.accent = metrics.accent
+        result.spacing = metrics.spacing
+        result.compact = metrics.dense
+        return result
+    }
+}
+
 private struct StudioScope:ViewModifier {
     let key:String
     @ObservedObject private var store = StudioStore.shared
     @AppStorage("recovery.pause.effects") private var paused = false
     @AppStorage("singularity.focus") private var focus = false
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.studioConditions) private var signals
     @State private var saving = ProcessInfo.processInfo.isLowPowerModeEnabled
     private var theme:StudioTheme {
@@ -201,22 +236,17 @@ private struct StudioScope:ViewModifier {
     func body(content:Content) -> some View {
         let t = theme
         let choice = t.scheme(signals.hour)
-        let icon:Image.Scale = t.symbol == 0 ? .small : t.symbol == 2 ? .large : .medium
-        content.environment(\.studio,t)
-            .environment(\.colorScheme,choice ?? scheme)
+        content.studioTreatment(t,scheme:choice ?? scheme)
             .preferredColorScheme(key == "Global" ? choice : nil)
-            .tint(Color(studio:t.accent))
-            .imageScale(icon)
-            .symbolVariant(t.filled ? .fill : .none)
-            .fontWeight(t.strong ? .semibold : nil)
-            .dynamicTypeSize((t.textScale == 2 ? DynamicTypeSize.xxLarge : t.textScale == 1 ? .xLarge : .xSmall)...)
-            .listRowSpacing(t.compact ? 0 : max(0,t.spacing-16))
             .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange)) { _ in
                 saving = ProcessInfo.processInfo.isLowPowerModeEnabled
             }
     }
 }
 extension View {
+    func studioTreatment(_ theme:StudioTheme,scheme:ColorScheme) -> some View {
+        modifier(StudioTreatment(theme:theme,scheme:scheme))
+    }
     func studioRoot() -> some View { studioScope("Global").modifier(StudioRootSignals()) }
     func studioScope(_ key:String) -> some View { modifier(StudioScope(key:key)) }
 }
@@ -231,15 +261,21 @@ struct StudioBackdrop:View {
     @AppStorage("compass.motion") private var motion = true
     @State private var economical = FridayLivingLayer.conserve
     @State private var image:UIImage?
+    @State private var loadedID:UUID?
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var type
     var body:some View {
         let t = theme
-        let allow = !opaque && contrast != .increased && !t.contrast
-        let active = allow && !economical && scene == .active && !reduce && motion && (t.animated || t.particles)
+        let metrics = StudioPresentation(t,dark:scheme == .dark,largeType:type.isAccessibilitySize,
+            highContrast:contrast == .increased,reduceTransparency:opaque,reduceMotion:reduce)
+        let allow = !metrics.opaque
+        let photoID = allow && preview == nil && t.look != .black ? t.photo : nil
+        let active = metrics.decorativeMotion && !economical && scene == .active && motion && (t.animated || t.particles)
         ZStack {
             Color(uiColor:.systemGroupedBackground)
             if allow {
                 Color(studio:t.backdrop).opacity(t.colorWash)
-                if let photo = preview ?? image {
+                if t.look != .black,let photo = preview ?? (loadedID == photoID ? image : nil) {
                     GeometryReader { proxy in
                         Image(uiImage:photo).resizable().scaledToFill()
                             .frame(width:proxy.size.width,height:proxy.size.height)
@@ -269,7 +305,11 @@ struct StudioBackdrop:View {
                 }
             }
         }
-        .task(id:t.photo) { image = t.photo.flatMap { StudioStore.shared.photo($0) } }
+        .task(id:photoID) {
+            guard !Task.isCancelled else { return }
+            image = photoID.flatMap { StudioStore.shared.photo($0) }
+            loadedID = photoID
+        }
         .onReceive(NotificationCenter.default.publisher(for:ProcessInfo.thermalStateDidChangeNotification)) { _ in economical = FridayLivingLayer.conserve }
         .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange)) { _ in economical = FridayLivingLayer.conserve }
         .allowsHitTesting(false).accessibilityHidden(true)

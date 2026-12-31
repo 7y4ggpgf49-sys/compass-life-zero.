@@ -32,9 +32,12 @@ struct AppearanceStudio:View {
     @State private var exporting = false
     @State private var selection:PhotosPickerItem?
     @State private var photos:[UUID:Data] = [:]
+    @State private var previewImage:UIImage?
+    @State private var previewID:UUID?
+    @State private var photoLoad:UUID?
     @State private var confirming = false
     @State private var idea = ""
-    @State private var loading = false
+    private var loading:Bool { photoLoad != nil }
     private var theme:Binding<StudioTheme> {
         Binding(get:{ draft.local[scope] ?? draft.global },set:{ value in
             if scope == "Global" { draft.global = value } else { draft.local[scope] = value }
@@ -42,7 +45,7 @@ struct AppearanceStudio:View {
     }
     private var dirty:Bool { draft != store.current }
     var body:some View {
-        List {
+        CompassList {
             NavigationLink("Friday appearance") { CinemaStudio() }
             NavigationLink("Agent identities") { CrewDirectory() }
             if store.blocked {
@@ -82,7 +85,7 @@ struct AppearanceStudio:View {
                 history
             }
         }
-        .navigationTitle("Appearance Studio").scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Appearance Studio")
         .toolbar { Button("Apply") { confirming = true }.disabled(!dirty || loading || store.blocked) }
         .onAppear {
             if expected == nil {
@@ -101,6 +104,11 @@ struct AppearanceStudio:View {
             if case .failure(let error) = result { message = error.localizedDescription }
         }
         .fileImporter(isPresented:$importing,allowedContentTypes:[.json]) { result in read(result) }
+        .onChange(of:scope) { _,_ in
+            selection = nil
+            source = ""
+            photoLoad = nil
+        }
         .task(id:selection) { await loadPhoto() }
     }
     private var scopePicker:some View {
@@ -111,15 +119,17 @@ struct AppearanceStudio:View {
     }
     private var preview:some View {
         let t = theme.wrappedValue
-        let picture = t.photo.flatMap{ photos[$0] }.flatMap{ UIImage(data:$0) }
-        return VStack(alignment:.leading,spacing:t.spacing) {
-            Label("Live preview",systemImage:"square.3.layers.3d").font(.headline)
-            Text("Friday · "+draft.face.displayName).foregroundStyle(Color(studio:t.accent))
-            Text(draft.board.title+" · "+draft.board.cards.map(\.rawValue).joined(separator:" → ")).font(.caption)
-        }.frame(maxWidth:.infinity,alignment:.leading).padding().compassCard(20,refract:true)
-            .padding().background { StudioBackdrop(theme:t,preview:picture) }
-            .environment(\.studio,t).environment(\.colorScheme,t.scheme(Calendar.current.component(.hour,from:Date())) ?? scheme)
-            .clipShape(RoundedRectangle(cornerRadius:18))
+        let photo = t.photo.flatMap { photos[$0] == nil ? nil : $0 }
+        let mode = t.scheme(Calendar.current.component(.hour,from:Date())) ?? scheme
+        return StudioSample(assistant:draft.face.displayName,board:draft.board)
+            .padding()
+            .background { StudioBackdrop(theme:t,preview:photo == previewID ? previewImage : nil) }
+            .studioTreatment(t,scheme:mode)
+            .clipShape(RoundedRectangle(cornerRadius:18,style:.continuous))
+            .task(id:photo) {
+                previewImage = photo.flatMap { photos[$0] }.flatMap { UIImage(data:$0) }
+                previewID = photo
+            }
     }
     @ViewBuilder private var presets:some View {
         Menu("Choose preset") {
@@ -146,7 +156,7 @@ struct AppearanceStudio:View {
     }
     @ViewBuilder private var photoTools:some View {
         PhotosPicker(selection:$selection,matching:.images) { Label("Background photo",systemImage:"photo") }
-        if loading { ProgressView() }
+        if loading { ProgressView("Preparing background") }
         if theme.wrappedValue.photo != nil {
             Button("Remove photo") { theme.wrappedValue.photo = nil; selection = nil }
             SliderRow(title:"Blur",value:theme.blur,range:0...24)
@@ -193,6 +203,7 @@ struct AppearanceStudio:View {
     }
     private func reset() {
         draft = store.current; expected = store.history.current?.id; source = ""; photos = [:]; selection = nil
+        photoLoad = nil; previewImage = nil; previewID = nil
     }
     private func apply() {
         do {
@@ -226,18 +237,49 @@ struct AppearanceStudio:View {
     private func loadPhoto() async {
         guard let selection else { return }
         let key = scope
-        loading = true
-        defer { loading = false }
+        let ticket = UUID()
+        let initial = theme.wrappedValue.photo
+        photoLoad = ticket
+        defer { if photoLoad == ticket { photoLoad = nil } }
         do {
             guard let data = try await selection.loadTransferable(type:Data.self) else { throw StudioIssue.invalid }
             let jpeg = try await Task.detached(priority:.utility) { try StudioStore.thumbnail(data) }.value
-            guard !Task.isCancelled,key == scope else { return }
+            guard !Task.isCancelled,photoLoad == ticket,key == scope,initial == theme.wrappedValue.photo else { return }
             let id = UUID()
             photos[id] = jpeg; theme.wrappedValue.photo = id
             let refs = [draft.global]+Array(draft.library.values)+Array(draft.local.values)
             let keep = Set(refs.compactMap(\.photo))
             photos = photos.filter{keep.contains($0.key)}
-        } catch { if !Task.isCancelled { message = error.localizedDescription } }
+        } catch { if !Task.isCancelled,photoLoad == ticket { message = error.localizedDescription } }
+    }
+}
+
+private struct StudioSample:View {
+    let assistant:String
+    let board:StudioBoard
+    @Environment(\.studio) private var theme
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var type
+
+    var body:some View {
+        VStack(alignment:.leading,spacing:theme.compact ? 8 : theme.spacing) {
+            Label("Live preview",systemImage:"square.3.layers.3d")
+                .font(theme.largeHeader ? .title2.weight(.semibold) : .headline)
+                .accessibilityAddTraits(.isHeader)
+            Text("Friday · "+assistant).foregroundStyle(Color(studio:theme.accent))
+            Text(board.title+" · "+board.cards.map(\.rawValue).joined(separator:" → "))
+                .font(.callout).fixedSize(horizontal:false,vertical:true)
+            if solid || contrast == .increased || theme.contrast {
+                Label("Opaque surfaces",systemImage:"circle.lefthalf.filled").font(.footnote)
+            }
+            if type.isAccessibilitySize {
+                Text("Larger text keeps rows expanded.").font(.footnote)
+            }
+        }
+        .frame(maxWidth:.infinity,alignment:.leading)
+        .padding(theme.compact ? 12 : theme.spacing)
+        .compassCard(20,refract:true)
     }
 }
 
@@ -246,9 +288,14 @@ private struct SliderRow:View {
     @Binding var value:Double
     var range:ClosedRange<Double> = 0...1
     var body:some View {
-        VStack(alignment:.leading) {
-            LabeledContent(title,value:value.formatted(.number.precision(.fractionLength(2))))
-            Slider(value:$value,in:range).accessibilityLabel(title)
+        let percent = range == 0...1
+        let display = percent ? value.formatted(.percent.precision(.fractionLength(0))) : value.formatted(.number.precision(.fractionLength(0...2)))
+        VStack(alignment:.leading,spacing:4) {
+            LabeledContent(title,value:display).accessibilityHidden(true)
+            Slider(value:$value,in:range,step:percent ? 0.01 : 0.05)
+                .frame(minHeight:44)
+                .accessibilityLabel(title)
+                .accessibilityValue(display)
         }
     }
 }
@@ -288,7 +335,10 @@ private struct ThemeControls:View {
         }
         DisclosureGroup("Reading and controls") {
             Toggle("High contrast surfaces",isOn:$theme.contrast)
-            Toggle("Compact rows",isOn:$theme.compact)
+            Picker("Row density",selection:$theme.density) {
+                ForEach(StudioDensity.allCases,id:\.self) { value in Text(value.rawValue).tag(value) }
+            }
+            Text("Compact rows retain a 44-point minimum. Accessibility text sizes always expand rows.").font(.footnote)
             Toggle("Prominent headers",isOn:$theme.largeHeader)
             Toggle("Stronger type",isOn:$theme.strong)
             Toggle("Filled symbols",isOn:$theme.filled)

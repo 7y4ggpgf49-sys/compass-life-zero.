@@ -24,6 +24,69 @@ enum StudioCard:String,Codable,CaseIterable {
     case day = "Day ring", friday = "Friday", summaries = "Money and wellness", links = "Quick links"
     case totals = "Workload", focus = "Today’s tasks", goals = "Goal", trends = "Task chart", shortcuts = "Workspace dock"
 }
+enum StudioDensity:String,Codable,CaseIterable {
+    case compact = "Compact", standard = "Standard", spacious = "Spacious"
+}
+
+/// Derived presentation values are never persisted over the user's choices.
+/// The two reference surfaces model grouped and elevated system backgrounds.
+struct StudioPresentation:Equatable {
+    let accent:Int
+    let spacing:Double
+    let minimumRow:Double
+    let rowGap:Double
+    let dense:Bool
+    let opaque:Bool
+    let emphasized:Bool
+    let decorativeMotion:Bool
+
+    init(_ theme:StudioTheme,dark:Bool,largeType:Bool,highContrast:Bool,
+         reduceTransparency:Bool,reduceMotion:Bool) {
+        emphasized = highContrast || theme.contrast
+        opaque = emphasized || reduceTransparency
+        decorativeMotion = !opaque && !reduceMotion
+        dense = theme.density == .compact && !largeType
+        let expanded = theme.density == .spacious
+        minimumRow = largeType ? 60 : (expanded ? 56 : 44)
+        let base = min(30,max(6,theme.spacing))
+        let lower:Double = largeType ? 18 : (expanded ? 20 : 6)
+        spacing = min(30,max(lower,base+(expanded ? 6 : 0)))
+        rowGap = dense ? 0 : max(largeType ? 6 : 0,spacing-16)
+        accent = Self.readable(theme.accent,dark:dark,enhanced:emphasized)
+    }
+
+    private static func luminance(_ rgb:Int) -> Double {
+        func linear(_ n:Int) -> Double {
+            let c = Double(n & 255)/255
+            return c <= 0.04045 ? c/12.92 : pow((c+0.055)/1.055,2.4)
+        }
+        return 0.2126*linear(rgb>>16)+0.7152*linear(rgb>>8)+0.0722*linear(rgb)
+    }
+    static func ratio(_ a:Int,_ b:Int) -> Double {
+        let x = luminance(a),y = luminance(b)
+        return (max(x,y)+0.05)/(min(x,y)+0.05)
+    }
+    static func readable(_ rgb:Int,dark:Bool,enhanced:Bool) -> Int {
+        let back = dark ? 0x2C2C2E : 0xF2F2F7
+        let target = enhanced ? 7.0 : 4.5
+        guard ratio(rgb,back)<target else { return rgb }
+        // Preserve hue by finding the smallest mix toward white or black
+        // that meets the text contrast target on the reference surface.
+        func mix(_ amount:Int) -> Int {
+            func channel(_ n:Int) -> Int {
+                ((n & 255)*(255-amount)+(dark ? amount*255 : 0)+127)/255
+            }
+            return channel(rgb>>16)*65536+channel(rgb>>8)*256+channel(rgb)
+        }
+        var low = 0,high = 255
+        while low<high {
+            let mid = (low+high)/2
+            if ratio(mix(mid),back)>=target { high = mid } else { low = mid+1 }
+        }
+        return mix(high)
+    }
+}
+
 struct StudioTheme:Codable,Equatable {
     var look = StudioLook.system
     var accent = 0x007AFF
@@ -45,7 +108,16 @@ struct StudioTheme:Codable,Equatable {
     var contrast = false
     var symbol = 1
     var filled = false
+    // Keep the original compact key readable by earlier personal builds.
     var compact = false
+    var spacious:Bool?
+    var density:StudioDensity {
+        get { compact ? .compact : spacious == true ? .spacious : .standard }
+        set {
+            compact = newValue == .compact
+            spacious = newValue == .spacious ? true : nil
+        }
+    }
     var largeHeader = false
     var animated = false
     var particles = false
@@ -58,7 +130,7 @@ struct StudioTheme:Codable,Equatable {
     var chart = StudioChart.bars
     var quick:[Int] = []
     func validate(_ routes:Set<Int>) throws {
-        guard [accent,secondary,backdrop].allSatisfy({(0...0xFFFFFF).contains($0)}),
+        guard !(compact && spacious == true),[accent,secondary,backdrop].allSatisfy({(0...0xFFFFFF).contains($0)}),
               [colorWash,gradient,glassTint,clarity ?? 0,shadow,dim].allSatisfy({(0.0...1).contains($0)}),
               (0...2).contains(material),(0...2).contains(feedback),(0...2).contains(textScale),
               (0...2).contains(symbol),(4...36).contains(radius),(6...30).contains(spacing),
@@ -208,7 +280,7 @@ struct StudioHistory:Codable {
     }
     static func diagnostic() -> Bool {
         var h = Self()
-        let routes = Set(1...67)
+        let routes = Set(1...68)
         do {
             guard let r = h.current else { return false }
             var l = r.layout

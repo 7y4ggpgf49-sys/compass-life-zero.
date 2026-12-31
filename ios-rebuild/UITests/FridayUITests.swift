@@ -75,6 +75,45 @@ final class FridayUITests:XCTestCase {
         XCTAssertFalse(app.buttons["Apply"].firstMatch.isEnabled)
     }
 
+    @MainActor private func captureLayout(_ name:String,app:XCUIApplication,controls:[XCUIElement]) {
+        for (index,control) in controls.enumerated() {
+            XCTAssertTrue(control.isHittable,name)
+            XCTAssertTrue(app.frame.insetBy(dx:-1,dy:-1).contains(control.frame),name)
+            for other in controls.dropFirst(index+1) {
+                XCTAssertFalse(control.frame.insetBy(dx:1,dy:1).intersects(other.frame),name)
+            }
+        }
+        let capture = XCTAttachment(screenshot:app.screenshot())
+        capture.name = "Layout-"+name
+        capture.lifetime = .keepAlways
+        add(capture)
+    }
+
+    @MainActor func testHomeActivityAndReturn() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-singularity.roam","NO"]
+        app.launchEnvironment["LIFE_TEST"] = UUID().uuidString
+        app.launch()
+        let link = app.buttons["home.activity"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout:30))
+        captureLayout("Home",app:app,controls:[link,app.tabBars.buttons["Home"],app.tabBars.buttons["Assistant"]])
+        link.tap()
+        let nav = app.navigationBars["Activity"]
+        XCTAssertTrue(nav.waitForExistence(timeout:15))
+        let picker = app.segmentedControls.firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout:10))
+        let sections = ["Review","History","Now"]
+        for section in sections {
+            let button = picker.buttons[section]
+            button.tap()
+            XCTAssertTrue(button.isSelected)
+            captureLayout("Activity-"+section,app:app,controls:sections.map { picker.buttons[$0] })
+        }
+        nav.buttons.element(boundBy:0).tap()
+        XCTAssertTrue(link.waitForExistence(timeout:10))
+    }
+
     @MainActor func testLifeSetupResume() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -170,7 +209,7 @@ final class FridayUITests:XCTestCase {
         app.launch()
         let result = app.staticTexts["catalog.result"]
         XCTAssertTrue(result.waitForExistence(timeout:360),app.debugDescription)
-        XCTAssertEqual(result.label,"Checked 64")
+        XCTAssertEqual(result.label,"Checked 65")
     }
 
     @MainActor func testSettingsAndEveryRootTabWithFriday() {

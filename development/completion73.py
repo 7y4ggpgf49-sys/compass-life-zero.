@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-BUILD = 75
+BUILD = 77
 STATUS = ['Not implemented', 'Partially implemented', 'Implemented',
           'Automatically verified', 'Physically verified', 'Failed', 'Blocked', 'Requires retesting']
 ORIGIN = '69c55e6918ae0d7a167a16f33e5499bc0df59921c9f5614f07496cac049c7ce6'
@@ -108,21 +108,47 @@ def reconcile(report):
     report['completionDirectives']=list(rows.values())
     ids=[t['id'] for p in phases+report['completionDirectives'] for t in p['tasks']]
     assert len(ids)==len(set(ids))
-    tasks={t['id']:t for t in all_tasks+[x for row in rows.values() for x in row['tasks']]}
+    from apple_native import attach
+    attach(report,BUILD)
+    native=report['appleNative']
+    report['scope']+=' N01–23 add the Apple-native reconstruction acceptance tasks. Original groups are retained independently.'
+    tasks={t['id']:t for t in all_tasks+[x for row in list(rows.values())+native for x in row['tasks']]}
     for update in json.loads((ROOT/'evidence73.json').read_text()):
-        assert update['evidence'].strip() and update['implementationStatus'] in STATUS[:3]
+        # Supplemental checks can establish partial implementation only.
+        # A completed original requires the evidence gates in tracker.py.
+        assert update['evidence'].strip() and update['implementationStatus']=='Partially implemented'
+        assert update['tasks'] and len(set(update['tasks']))==len(update['tasks'])
         for key in update['tasks']:
             current=tasks[key]
             for field in ('files','coverage'):
                 extras=update.get(field,[])
                 for f in extras:
                     assert not Path(f).is_absolute() and ".." not in Path(f).parts and f.startswith(("backend/","ios-rebuild/")),f
+                    assert (ROOT.parent/f).is_file(),f
                 current[field]=list(dict.fromkeys([*current[field],*extras]))
-            current['implementationStatus']=update['implementationStatus']
+            if current['implementationStatus']!='Implemented':
+                current['implementationStatus']=update['implementationStatus']
             current['verificationEvidence'].append(update['evidence'])
-    for row in rows.values():
+    for row in list(rows.values())+native:
         if row['id']=='D04':
             for task,agent in zip(row['tasks'][-30:], report['agents']):
                 task['agentID']=agent['id']
                 task['requiredDuties']=agent['requiredDuties']
         row['implementationStatus']='Partially implemented' if any(t['verificationEvidence'] for t in row['tasks']) else 'Requires retesting'
+
+    for item in tasks.values():
+        item['physicalStatus']='Physically verified' if item.get('physical') and item['verification']=='Fully verified' else 'Requires retesting'
+        item['automaticStatus']='Automatically verified' if item.get('automated') and item['verification'] in ('Fully verified','Automated verification passed') else 'Requires retesting'
+    for code in ['D01','M10','V05']:
+        section=rows[code]
+        if code=='V05':
+            section['knownFailures'].append('Build 75 portrait capture had visibly coarsened filaments. See projection-images/Portrait75.jpg. Requires hardware retest.')
+        else:
+            section['knownFailures'].append('Build 75 economy exercise recorded a 3.675 s callback gap, even after isolation of panel state.')
+    for agent in report['agents']:
+        agent['lastUpdatedBuild']=BUILD
+        agent['verificationEvidence']=['MissionPolicyTest checks local policy and readback guards across all 30 registered default roles. No role-wide verification.']
+        agent['physicalStatus']='Requires retesting'
+    for connection in report['connections']:
+        connection['lastUpdatedBuild']=BUILD
+        connection['physicalStatus']='Requires retesting'

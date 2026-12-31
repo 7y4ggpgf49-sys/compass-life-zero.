@@ -23,7 +23,7 @@ struct WorkspaceEntry: Identifiable {
         return matches.count == 1 ? matches.first : nil
     }
     static let availableIDs = Set(all.map(\.id))
-    static var all: [Self] {
+    static let all: [Self] = {
         var result: [Self] = []
         result.append(WorkspaceEntry(id:1,title:"Life systems",icon:"square.grid.2x2",group:"Wellness",terms:""))
         result.append(WorkspaceEntry(id:2,title:"Insights and alerts",icon:"chart.bar",group:"Planning",terms:"analytics weekly notifications"))
@@ -93,8 +93,9 @@ struct WorkspaceEntry: Identifiable {
         result.append(Self(id:65,title:"Offline coach",icon:"list.bullet",group:"Research & AI",terms:"coaching"))
         result.append(Self(id:66,title:"Command guide",icon:"text.bubble",group:"Research & AI",terms:"friday commands registry help"))
         result.append(Self(id:67,title:"Focus sessions",icon:"timer",group:"Planning",terms:"productivity stopwatch"))
+        result.append(Self(id:68,title:"Activity",icon:"waveform.path.ecg",group:"Utilities",terms:"status missions operations approval review connection sync history pending failed background"))
         return result
-    }
+    }()
     @MainActor var screen: some View {
         destination.background { CompassSky() }.pageIdentity(title).modifier(StudioRoute(id:id)).studioScope(String(id)).onAppear {
             FridayNavigation.visit(id,allowed:Self.availableIDs,in:.standard)
@@ -170,7 +171,8 @@ struct WorkspaceEntry: Identifiable {
         case 65: FridayCoaching()
         case 66: FridayRegistryGuide()
         case 67: ScrollView { FocusTimerPanel().padding() }.navigationTitle("Focus sessions")
-        default: EmptyView()
+        case 68: NativeActivityCenter()
+        default: ContentUnavailableView("Workspace unavailable",systemImage:"questionmark.folder")
         }
     }
 }
@@ -193,9 +195,9 @@ struct WorkspaceGrid: View {
         raw.split(separator:",").compactMap { Int($0) }
     }
     private func encode(_ values: [Int]) -> String {
-        values.map { String($0) }.joined(separator:",")
+        FridayNavigation.mergingPins(values,into:pins,allowed:WorkspaceEntry.availableIDs)
     }
-    private var favorites: [Int] { ids(pins) }
+    private var favorites: [Int] { FridayNavigation.uniquePins(pins,allowed:WorkspaceEntry.availableIDs) }
     private var groups: [String] {
         ["All","Pinned"] + (track ? ["Recent"] : []) + (frequency ? ["Frequent"] : []) + Set(catalog.map(\.group)).sorted()
     }
@@ -209,7 +211,7 @@ struct WorkspaceGrid: View {
             return FridayNavigation.frequent(visits,allowed:WorkspaceEntry.availableIDs).compactMap { id in entries.first { $0.id == id } }
         }
         if group == "Recent" || group == "Pinned" {
-            let ordered = group == "Recent" ? ids(recent) : favorites
+            let ordered = group == "Recent" ? FridayNavigation.uniquePins(recent,allowed:WorkspaceEntry.availableIDs) : favorites
             return ordered.compactMap { id in entries.first { $0.id == id } }
         }
         if group != "All" { entries.removeAll { $0.group != group } }
@@ -318,6 +320,19 @@ struct WorkspaceGrid: View {
         let width = max(145, minimumWidth)
         ScrollView {
             filters
+            if !query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+                VStack(alignment:.leading,spacing:4) {
+                    NavigationLink { RecordFinder(search:query) } label: {
+                        Label("Search personal records",systemImage:"doc.text.magnifyingglass").frame(minHeight:44)
+                    }
+                    NavigationLink { FridayRegistryGuide(search:query) } label: {
+                        Label("Search Friday commands",systemImage:"text.bubble").frame(minHeight:44)
+                    }
+                    if group != "All" {
+                        Button("Search all workspaces") { group = "All" }.frame(minHeight:44)
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal)
+            }
             Text("\(entries.count) workspaces").font(.footnote).foregroundStyle(Atlas.muted).fridayLens()
                 .frame(maxWidth:.infinity, alignment:.leading).padding(.horizontal)
             if entries.isEmpty {
@@ -351,7 +366,8 @@ private struct RecordFinder: View {
     @Query(sort:\CompassTask.dueDate) private var tasks:[CompassTask]
     @Query(sort:\CompassGoal.updatedAt,order:.reverse) private var goals:[CompassGoal]
     @Query(sort:\CompassMemory.updatedAt,order:.reverse) private var memories:[CompassMemory]
-    @State private var term = ""
+    @State private var term:String
+    init(search:String = "") { _term = State(initialValue:search) }
     @State private var closed = false
     @State private var showNotes = false
     @State private var task: CompassTask?

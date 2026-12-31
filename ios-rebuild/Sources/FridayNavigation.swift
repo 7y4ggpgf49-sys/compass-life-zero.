@@ -1,6 +1,27 @@
 import Foundation
 
 enum FridayNavigation {
+    // Keep unavailable pins (for example, Watch on the Personal build)
+    // when the user reorders visible destinations.
+    static func mergingPins(_ visible:[Int],into raw:String,allowed:Set<Int>) -> String {
+        var next = visible.filter(allowed.contains).makeIterator()
+        var seen = Set<Int>()
+        var saved = [Int]()
+        for item in raw.split(separator:",") {
+            guard let id = Int(item),seen.insert(id).inserted else { continue }
+            if !allowed.contains(id) { saved.append(id) }
+            else if let replacement = next.next() { saved.append(replacement) }
+        }
+        while let remaining = next.next() { saved.append(remaining) }
+        return saved.map(String.init).joined(separator:",")
+    }
+    static func uniquePins(_ raw:String,allowed:Set<Int>) -> [Int] {
+        var seen = Set<Int>()
+        return raw.split(separator:",").compactMap { token -> Int? in
+            guard let id = Int(token),allowed.contains(id),seen.insert(id).inserted else { return nil }
+            return id
+        }
+    }
     static func routeAndCommand(_ text:String) -> (String,String)? {
         let input = SpokenAction.normalized(text)
         guard ["open ","go to ","switch to ","navigate to "].contains(where:{ input.lowercased().hasPrefix($0) }),

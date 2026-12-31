@@ -11,6 +11,9 @@ import Foundation
         precondition(matches.count == 2 && matches.first?.contains("saved") == true)
         precondition(FridayNavigation.matches("the",entries:["the gold"]).isEmpty)
         precondition(FridayNavigation.diagnostics("let a = 1\n<<<<<<< branch").contains("line 2"))
+        precondition(FridayNavigation.uniquePins("68,15,15,22,68,invalid,1",allowed:[1,15,68]) == [68,15,1])
+        precondition(FridayNavigation.mergingPins([68,15],into:"15,23,15,22,68",allowed:[68,15]) == "68,23,22,15")
+        precondition(FridayNavigation.mergingPins([],into:"15,23,68",allowed:[68,15]) == "23")
         let suite = UUID().uuidString
         let prefs = UserDefaults(suiteName:suite)!
         defer { prefs.removePersistentDomain(forName:suite) }

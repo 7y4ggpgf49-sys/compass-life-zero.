@@ -69,6 +69,7 @@ enum WorkspacePaths {
         64:"Run the read-only scan. Investigate missing records and verify encrypted files before restoring anything.",
         65:"Describe the desired outcome and outline the steps. Review the local coaching suggestion.",
         66:"Look up a supported command by area. Review the example and its approval requirements.",
-        67:"Choose a timer routine and duration, start a session and inspect the statistics afterward."
+        67:"Choose a timer routine and duration, start a session and inspect the statistics afterward.",
+        68:"Review current activity, inspect interrupted operations and open the history. Confirm the source status before retrying."
     ]
 }

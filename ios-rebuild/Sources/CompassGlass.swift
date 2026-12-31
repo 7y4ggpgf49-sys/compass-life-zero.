@@ -14,17 +14,20 @@ struct CompassPane: View {
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.colorSchemeContrast) private var contrast
     @AppStorage("compass.glass.transparency") private var clarity = 0.65
+    @Environment(\.dynamicTypeSize) private var type
     var body:some View {
         let r = radius > 0 ? min(42,max(4,radius+style.radius-20)) : 0
         let shape = RoundedRectangle(cornerRadius:r,style:.continuous)
         let surface = Color(uiColor:.secondarySystemGroupedBackground)
-        let alpha = 1-min(1,max(0,style.clarity ?? clarity))
+        let solid = opaque || contrast == .increased || style.contrast
+        let backing = 1-min(1,max(0,style.clarity ?? clarity))
+        let alpha = max(backing,type.isAccessibilitySize ? 0.65 : style.photo == nil ? 0.16 : 0.48)
         ZStack {
-            if opaque || contrast == .increased || style.contrast {
+            if solid {
                 shape.fill(surface)
             } else {
                 if #available(iOS 26.0,*),refract,style.refraction {
-                    shape.fill(.clear).glassEffect(.clear,in:shape)
+                    shape.fill(.clear).glassEffect(.regular,in:shape)
                 } else {
                     shape.fill(style.material == 0 ? Material.ultraThin : style.material == 1 ? Material.thin : Material.regular)
                 }
@@ -32,9 +35,13 @@ struct CompassPane: View {
                 if style.glassTint > 0 { shape.fill(Color(studio:style.secondary).opacity(style.glassTint*0.38)) }
             }
             if radius > 0 && style.border {
-                shape.strokeBorder(LinearGradient(colors:[.white.opacity(0.46),.primary.opacity(0.08),.white.opacity(0.2)],startPoint:.topLeading,endPoint:.bottomTrailing))
+                if solid {
+                    shape.strokeBorder(Color(uiColor:.opaqueSeparator),lineWidth:1)
+                } else {
+                    shape.strokeBorder(LinearGradient(colors:[.white.opacity(0.46),.primary.opacity(0.08),.white.opacity(0.2)],startPoint:.topLeading,endPoint:.bottomTrailing))
+                }
             }
-        }.shadow(color:.black.opacity(radius > 0 ? style.shadow*0.55 : 0),radius:style.depth,y:style.depth/2)
+        }.shadow(color:.black.opacity(radius > 0 && !solid ? style.shadow*0.55 : 0),radius:style.depth,y:style.depth/2)
             .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
@@ -44,12 +51,29 @@ extension View {
         background { CompassPane(radius:radius,refract:refract) }
     }
 
-    @ViewBuilder func compassAction() -> some View {
-        if #available(iOS 26.0, *) {
-            self.buttonStyle(.glassProminent)
-        } else {
-            self.buttonStyle(.borderedProminent)
+    func compassAction() -> some View {
+        modifier(CompassPrimaryAction())
+    }
+}
+
+private struct CompassPrimaryAction:ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.studio) private var theme
+    @Environment(\.dynamicTypeSize) private var type
+
+    func body(content:Content) -> some View {
+        Group {
+            if #available(iOS 26.0,*),!opaque,contrast != .increased,!theme.contrast {
+                content.buttonStyle(.glassProminent)
+            } else {
+                content.buttonStyle(.borderedProminent)
+            }
         }
+        .controlSize(.large)
+        .font(.body.weight(.semibold))
+        .multilineTextAlignment(.center)
+        .frame(minWidth:44,minHeight:type.isAccessibilitySize ? 56 : 44)
     }
 }
 
@@ -108,8 +132,13 @@ private final class GlassTrack:UISlider {
         value = Float((fraction*20).rounded()/20)
         sendActions(for:.valueChanged)
     }
-    override func accessibilityIncrement() { value += 0.05; sendActions(for:.valueChanged) }
-    override func accessibilityDecrement() { value -= 0.05; sendActions(for:.valueChanged) }
+    private func adjust(_ step:Float) {
+        guard isEnabled else { return }
+        value = min(maximumValue,max(minimumValue,value+step))
+        sendActions(for:.valueChanged)
+    }
+    override func accessibilityIncrement() { adjust(0.05) }
+    override func accessibilityDecrement() { adjust(-0.05) }
 }
 
 private struct TransparencySlider: UIViewRepresentable {
@@ -123,6 +152,7 @@ private struct TransparencySlider: UIViewRepresentable {
         slider.addAction(UIAction { [weak slider, binding = $clarity] _ in
             guard let slider else { return }
             let step = (Double(slider.value) * 20).rounded() / 20
+            slider.accessibilityValue = step.formatted(.percent)
             if binding.wrappedValue != step { binding.wrappedValue = step }
         },for:.valueChanged)
         return slider
@@ -130,6 +160,7 @@ private struct TransparencySlider: UIViewRepresentable {
 
     func updateUIView(_ slider:UISlider,context:Context) {
         slider.isEnabled = context.environment.isEnabled
+        slider.accessibilityValue = clarity.formatted(.percent)
         if !slider.isTracking && (slider as? GlassTrack)?.isScrubbing != true { slider.value = Float(clarity) }
     }
 }
@@ -138,17 +169,23 @@ struct GlassPreferences: View {
     @AppStorage("compass.glass.transparency") private var clarity = 0.65
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.studio) private var style
     var body: some View {
         Section("Appearance") {
-            HStack {
+            let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading)) : AnyLayout(HStackLayout())
+            layout {
                 Label("Glass transparency",systemImage:"square.on.square")
-                Spacer()
+                    .frame(maxWidth:.infinity,alignment:.leading)
                 Text(clarity.formatted(.percent)).monospacedDigit().accessibilityIdentifier("glass.percent")
             }
                 .padding(14).frame(maxWidth:.infinity).compassCard(16,refract:true).fridayLens()
             TransparencySlider(clarity:$clarity)
                 .frame(minHeight:44)
-            if opaque || contrast == .increased {
+            if style.clarity != nil {
+                Text("This workspace overrides the shared transparency setting in Appearance Studio.").font(.footnote)
+            }
+            if opaque || contrast == .increased || style.contrast {
                 Text("Your preference is saved. Accessibility settings keep surfaces opaque while enabled.").font(.footnote)
             }
         }

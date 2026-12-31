@@ -229,7 +229,7 @@ struct FridaySimulatorCheck:View {
                 try await Task.sleep(for:.milliseconds(100))
             }
             #if PERSONAL_BUILD
-            try verify(WorkspaceEntry.all.count == 64,"Personal route count")
+            try verify(WorkspaceEntry.all.count == 65,"Personal route count")
             #endif
             try MissionDiagnostic.check()
             try StudioStore.checkRecovery()
