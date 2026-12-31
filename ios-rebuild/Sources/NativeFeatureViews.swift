@@ -372,7 +372,7 @@ struct AssistantScreen: View {
         restoreSession(connected:connected)
     }
 
-    var body: some View {
+    private var sessionContent: some View {
         pages(AnyView(NavigationStack { conversationControls }))
             .environment(\.orbitSession,entity)
             .onAppear { refreshSession() }
@@ -397,6 +397,10 @@ struct AssistantScreen: View {
                 archiveID = UUID()
                 hasCheckpoint = false
             }
+    }
+
+    private var communicationContent: some View {
+        sessionContent
             .onReceive(NotificationCenter.default.publisher(for:.fridayVerifiedBatch)) { _ in entity.react(.celebrating) }
             .onChange(of:entity.listeningRequest) { _,_ in receiveCompanion() }
             .onChange(of:entity.command) { _,_ in receiveCompanion() }
@@ -413,6 +417,10 @@ struct AssistantScreen: View {
             .onChange(of:entity.keyboardReply) { _,open in
                 if open { composerFocused = false; voiceSession?.cancel(); voice.stop() }
             }
+    }
+
+    private var presentationContent: some View {
+        communicationContent
             .orbitSheet(isPresented:$studioOpen) {
                 NavigationStack {
                     AppearanceStudio(request:studioRequest)
@@ -424,6 +432,10 @@ struct AssistantScreen: View {
                 page(entry).environmentObject(entity).environmentObject(voice)
                     .environment(\.orbitSession,entity)
             }
+    }
+
+    var body: some View {
+        presentationContent
             .onChange(of:errorMessage) { _,error in if let error { entity.react(failedPrompt == nil ? .warning : .recovering); entity.say(error) } }
             .onChange(of:voice.partial) { _,text in
                 if !text.isEmpty && voice.listening { entity.say(text,stream:true) }
