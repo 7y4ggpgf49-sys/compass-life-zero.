@@ -77,7 +77,8 @@ struct FridayBubble:View {
             Text(verbatim:passage.value).hidden().accessibilityHidden(true)
             Text(verbatim:message)
         }
-        .lineLimit(heightClass == .compact || type.isAccessibilitySize ? 1 : 3)
+        .lineLimit(heightClass == .compact || type.isAccessibilitySize ? 1 : 3,
+                    reservesSpace:cursor != 0 || passage.next != nil)
         .multilineTextAlignment(.leading)
         .font(.system(size:fontSize*magnification,weight:.medium))
         .foregroundStyle(.primary)
@@ -87,7 +88,12 @@ struct FridayBubble:View {
 
     var body:some View {
         VStack(spacing:0) {
-            Button { owner.open() } label: { dialogue.contentShape(Rectangle()) }
+            // Only the text changes during a page turn. Keep both the button and
+            // the action row opaque, stationary and interactive throughout.
+            Button { owner.open() } label: {
+                dialogue.opacity(animate ? 1 - max(progress,sweep) : 1)
+                    .contentShape(Rectangle())
+            }
                 .buttonStyle(.plain).accessibilityLabel(Text(verbatim:owner.text))
                 .contextMenu {
                     Button("Copy reply") { UIPasteboard.general.string = owner.text }
@@ -106,7 +112,6 @@ struct FridayBubble:View {
             Capsule().fill(LinearGradient(colors:[.orange,.yellow],startPoint:.top,endPoint:.bottom))
                 .frame(width:3).padding(.vertical,18).allowsHitTesting(false).accessibilityHidden(true)
         }
-        .opacity(animate ? 1-max(progress,sweep) : 1)
         .allowsHitTesting(!owner.absorbing)
         .simultaneousGesture(DragGesture(minimumDistance:0).updating($touching) { _,held,_ in held = true })
         .onChange(of:touching) { _,held in owner.touchingBubble = held }
@@ -143,8 +148,8 @@ struct FridayBubble:View {
             .accessibilityLabel(owner.bubblePinned ? "Unpin" : "Pin")
             .accessibilityIdentifier("friday.bubble.pin")
             Button { owner.compose() } label: {
-                Label("Reply",systemImage:"arrowshape.turn.up.left")
-                    .labelStyle(.iconOnly).frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle())
+                Image(systemName:"arrowshape.turn.up.left")
+                    .frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle())
             }.accessibilityLabel("Reply").accessibilityIdentifier("friday.bubble.reply")
             Button {
                 if owner.inConversation { owner.voiceStop = UUID() }

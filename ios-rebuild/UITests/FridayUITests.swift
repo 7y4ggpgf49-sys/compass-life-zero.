@@ -100,7 +100,7 @@ final class FridayUITests:XCTestCase {
         let screenshot = app.screenshot()
         #if targetEnvironment(simulator)
         // CI runs only on a freshly erased simulator with an isolated test store.
-        if ["Compact","Stage"].contains(name), app.launchArguments.contains("-FridayCheck"),
+        if ["Compact","Stage","Passage"].contains(name), app.launchArguments.contains("-FridayCheck"),
            app.launchEnvironment["LIFE_TEST"] != nil {
             let source = screenshot.image
             let size = CGSize(width:390,height:390*source.size.height/source.size.width)
@@ -384,7 +384,14 @@ final class FridayUITests:XCTestCase {
         // The reading policy deliberately pauses its clock when rendering stalls.
         XCTAssertEqual(XCTWaiter.wait(for:[result],timeout:45),.completed)
         XCTAssertEqual(reply.label.trimmingCharacters(in:.whitespaces),expected.trimmingCharacters(in:.whitespaces))
-        XCTAssertTrue(app.buttons["friday.bubble.reply"].wait(for:\.isHittable,toEqual:true,timeout:10))
+        let action = app.buttons["friday.bubble.reply"].firstMatch
+        let ready = action.wait(for:\.isHittable,toEqual:true,timeout:10)
+        captureLayout("Passage",app:app,controls:[action])
+        XCTAssertTrue(ready)
+        guard ready else { return }
+        action.tap()
+        let composer = app.descendants(matching:.any).matching(identifier:"orbit.input").firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout:12))
     }
 
     @MainActor func testNestedEditorsWithFriday() {
