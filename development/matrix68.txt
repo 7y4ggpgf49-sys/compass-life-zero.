@@ -1,0 +1,14 @@
+Complete everything 538
+Personal interview 66
+Missing setup 112
+Test everything 456
+Repair failures 0
+Connect services 30
+New and changed 538
+One workspace 1
+Quick session 536
+Critical only 6
+Custom session 5
+Sequential 538
+Automatic checks 6
+PASS • 66 declared routes, 13 modes, default agents, adapter precedence, session migration without false passes

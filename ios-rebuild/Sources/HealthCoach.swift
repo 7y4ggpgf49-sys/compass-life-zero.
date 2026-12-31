@@ -121,7 +121,7 @@ struct HealthCoach: View {
     }
 }
 
-private struct MealPlanner: View {
+struct MealPlanner: View {
     @Environment(\.modelContext) private var db
     @AppStorage("daily.protein") private var protein = 0
     @AppStorage("daily.energy") private var calories = 0

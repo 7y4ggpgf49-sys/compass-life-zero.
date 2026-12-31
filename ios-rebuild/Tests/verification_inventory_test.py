@@ -37,6 +37,21 @@ def fixtures(text=FIXTURE,grid=GRID):
 
 
 class InventoryTests(unittest.TestCase):
+    def test_exact_guide_targets(self):
+        sources = files()
+        rows = generate(sources)
+        tagged = [x for x in rows if 'fieldLine' in x]
+        actual = set()
+        for row in tagged:
+            path = row['source'].split(':')[0]
+            key = path,row['fieldLine']
+            self.assertNotIn(key,actual)
+            actual.add(key)
+            self.assertTrue(row['scene'])
+            self.assertEqual(row['kind'],'Input')
+        expected = {(p,n) for p,body in sources.items() for n,text in enumerate(body.splitlines(),1)
+                    if p.startswith('Sources/') and '.guideField("' in text}
+        self.assertEqual(expected,actual)
     def test_no_literals_outside_the_presentation_contract(self):
         content = json.dumps(fixtures())
         for word in ['retained value','storage','Ignore','hidden','555-123','example.invalid','sk-fake','Send to','@example']:
@@ -89,7 +104,7 @@ class InventoryTests(unittest.TestCase):
             self.assertNotIn(row['id'],row['dependencies'])
             if row['route'] is not None:
                 self.assertIn('workspace:'+str(row['route']),by_id)
-            self.assertEqual(set(row),{'title','id','revision','kind','source','dependencies','route'})
+            self.assertEqual(set(row)-{'scene','fieldLine'},{'title','id','revision','kind','source','dependencies','route'})
             path,line = row['source'].rsplit(':',1)
             self.assertTrue(0 < int(line) <= lines[path])
             self.assertNotIn('SimulatorCheck',path)

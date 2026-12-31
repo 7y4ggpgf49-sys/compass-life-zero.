@@ -281,7 +281,7 @@ private struct TextMetrics: View {
     }
 }
 
-private struct TravelTool: View {
+struct TravelTool: View {
     @State private var destination = ""
     @AppStorage("tools.travel.mode") private var mode = "d"
     var body: some View {

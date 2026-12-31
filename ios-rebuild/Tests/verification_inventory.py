@@ -193,6 +193,20 @@ def generate(sources):
                               source=f'{path}:{line + body.count(chr(10),0,pos)}',
                               revision=digest(signature+label+category+str(link)),route=link,
                               dependencies=sorted(set(references))))
+            # Resolve the call site, not a potentially duplicated label. Keep any
+            # user-entered values and preference keys outside the inventory.
+            if personal and name in views and category in ('Input','Screen','Form','Button','Navigation','Control','Gesture'):
+                sites[-1]['scene'] = name
+                if category == 'Input':
+                    # Resolve the modifier even when chained on the following
+                    # line. Dynamic labels inside a loop require a row key.
+                    lines = body[pos:pos+600].splitlines()
+                    for offset,part in enumerate(lines[:5]):
+                        if offset and not part.lstrip().startswith('.'):
+                            break
+                        if re.search(r'\.guideField\("',part):
+                            sites[-1]['fieldLine'] = line + body.count(chr(10),0,pos) + offset
+                            break
             return uid
 
         deps = []

@@ -129,7 +129,7 @@ struct FinanceReview: View {
     }
 }
 
-private struct DebtComparison: View {
+struct DebtComparison: View {
     struct Debt: Identifiable {
         let id = UUID()
         let name: String
@@ -230,7 +230,7 @@ private struct DebtComparison: View {
     }
 }
 
-private struct BillReview: View {
+struct BillReview: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @State private var title = ""

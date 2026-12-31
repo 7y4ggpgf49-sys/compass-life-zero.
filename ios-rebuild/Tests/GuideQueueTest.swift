@@ -6,11 +6,16 @@ import Foundation
             .init(id:id,title:id,kind:kind,source:"isolated",revision:"1",route:1,dependencies:deps)
         }
         let rows = [item("workspace.one","Workspace",["workspace.two"]),item("workspace.two","Workspace",["workspace.one"]),item("life.name","Interview"),item("life.job","Interview"),item("auto.Storage","Diagnostic"),item("button","Button"),item("connection.mail.probe","Connection check"),item("connection.mail","Connection")]
+        let tagged = VerificationItem(id:"exact",title:"USD",kind:"Input",source:"Sources/Budget.swift:23",revision:"2",route:1,dependencies:[],scene:"Budget",fieldLine:23)
+        precondition(tagged.matchesField(file:"Compass/Budget.swift",line:23))
+        precondition(!tagged.matchesField(file:"Compass/Budget.swift",line:24))
+        precondition(!tagged.matchesField(file:"Compass/Account.swift",line:23))
         var book = VerificationLedger()
         try book.install(rows,build:"66")
         var s = GuideSession()
         s.migrate("66")
         let map:[String:SetupState] = ["life.job":.exempt]
+        precondition(s.queue([tagged],ledger:book,setup:[:]) == ["exact"])
         let initial = s.queue(rows,ledger:book,setup:map)
         precondition(initial.first == "auto.Storage" && initial.count == 6 && Set(initial).count == initial.count)
         precondition(initial.firstIndex(of:"connection.mail")! < initial.firstIndex(of:"connection.mail.probe")!)

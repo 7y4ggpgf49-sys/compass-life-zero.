@@ -147,7 +147,7 @@ private struct MemoryPolicyEditor: View {
     }
 }
 
-private struct ReviewedLearning: View {
+struct ReviewedLearning: View {
     @Environment(\.modelContext) private var db
     @Query(filter: #Predicate<DailyRecord> { $0.category == "Chat archive" },
            sort: \DailyRecord.created, order: .reverse) private var chats: [DailyRecord]

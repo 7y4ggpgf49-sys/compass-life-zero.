@@ -834,7 +834,7 @@ struct GoalsScreen: View {
     }
 }
 
-private struct AddGoalSheet: View {
+struct AddGoalSheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""

@@ -171,7 +171,7 @@ struct CommandCenterDesk: View {
     }
 }
 
-private struct FridayFollowUps: View {
+struct FridayFollowUps: View {
     @Environment(\.modelContext) private var db
     @Query(sort:\CompassTask.dueDate) private var tasks:[CompassTask]
     @State private var kind = "Awaiting reply"

@@ -4,6 +4,12 @@ struct VerificationItem:Codable,Identifiable,Hashable {
     let id,title,kind,source,revision:String
     let route:Int?
     let dependencies:[String]
+    var scene:String? = nil
+    var fieldLine:Int? = nil
+    func matchesField(file:String,line:Int) -> Bool {
+        guard kind == "Input",fieldLine == line,let filename = file.split(separator:"/").last else { return false }
+        return source.hasPrefix("Sources/"+String(filename)+":")
+    }
     var instruction:String {
         if let detail = GuidedChecks.details(id) { return detail.0+" Use test data only. Stop before external writes or disclosure." }
         let test:String
@@ -247,7 +253,7 @@ struct GuideSession:Codable {
             if needsSetup && (config == .ready || config == .exempt) && !failed { continue }
             if !needsSetup && verdict == .pass { continue }
             if config == .exempt && service { continue }
-            if !Self.userFacing(item) && !failed && !selection.contains(key) { continue }
+            if !Self.userFacing(item) && item.fieldLine == nil && !failed && !selection.contains(key) { continue }
             let important = Self.critical(item)
             let cost = Self.duration(item)
             switch mode {

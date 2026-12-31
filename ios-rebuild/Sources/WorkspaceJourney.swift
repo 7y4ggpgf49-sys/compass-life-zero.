@@ -24,7 +24,7 @@ struct WorkspaceJourney:ViewModifier {
         if let data = try? JSONEncoder().encode(items) { bookmarks = data }
     }
     func body(content:Content) -> some View {
-        if stops.count < 2 && target?.fieldLabel == nil { content }
+        if stops.count < 2 && target?.fieldLine == nil { content }
         else {
             ScrollViewReader { proxy in
                 content.safeAreaInset(edge:.top,spacing:0) {
@@ -56,10 +56,10 @@ struct WorkspaceJourney:ViewModifier {
                 .onAppear { owner?.jumpTargets[key] = stops }
                 .onDisappear { owner?.jumpTargets.removeValue(forKey:key) }
                 .task {
-                    if let item = target,item.ownerName == key,let label = item.fieldLabel {
+                    if let item = target,item.fieldLine != nil {
                         await Task.yield()
                         guard !Task.isCancelled else { return }
-                        proxy.scrollTo("guide."+label,anchor:.center)
+                        proxy.scrollTo("guide."+item.id,anchor:.center)
                         return
                     }
                     guard !restored,let stop = saved[key],stops.contains(stop) else { return }
@@ -90,18 +90,26 @@ private struct FieldPresence:ViewModifier {
     @Environment(\.guidedTarget) private var target
     let label:String
     let empty:Bool
+    let file:String
+    let line:Int
+    @FocusState private var focused:Bool
     @State private var id = UUID()
     @Environment(\.orbitSession) private var owner
     @Environment(\.guideScope) private var scope
     @AppStorage("singularity.page") private var consent = false
     func body(content:Content) -> some View {
-        let selected = target?.ownerName == scope && target?.fieldLabel == label
-        content.overlay {
-            if selected {
-                RoundedRectangle(cornerRadius:8).stroke(Color.accentColor,lineWidth:2)
-                    .padding(-4).allowsHitTesting(false).accessibilityHidden(true)
-            }
-        }.id(selected ? "guide."+label : id.uuidString)
+        Group {
+            if let target,target.matchesField(file:file,line:line) {
+                content.focused($focused)
+                    .overlay {
+                        RoundedRectangle(cornerRadius:8).stroke(Color.accentColor,lineWidth:2)
+                            .padding(-4).allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                    .accessibilityHint("Current guided field")
+                    .id("guide."+target.id)
+                    .task { await Task.yield();if !Task.isCancelled { focused = true } }
+            } else { content }
+        }
         .onChange(of:empty && consent,initial:true) { _,blank in
             owner?.emptyFields[id] = blank ? (scope,label) : nil
         }.onAppear { if consent && empty { owner?.emptyFields[id] = (scope,label) } }
@@ -109,8 +117,8 @@ private struct FieldPresence:ViewModifier {
     }
 }
 extension View {
-    func guideField(_ label:String,empty:Bool) -> some View {
-        modifier(FieldPresence(label:label,empty:empty))
+    func guideField(_ label:String,empty:Bool,file:String = #fileID,line:Int = #line) -> some View {
+        modifier(FieldPresence(label:label,empty:empty,file:file,line:line))
     }
 }
 

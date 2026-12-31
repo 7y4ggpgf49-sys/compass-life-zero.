@@ -179,7 +179,7 @@ struct CashPlanner: View {
     }
 }
 
-private struct SavingScenarios: View {
+struct SavingScenarios: View {
     @Query private var bills: [CompassBill]
     @State private var goal = ""
     @State private var saved = "0"

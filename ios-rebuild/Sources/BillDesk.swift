@@ -115,7 +115,7 @@ struct BillDesk: View {
     }
 }
 
-private struct BillForm: View {
+struct BillForm: View {
     var bill: CompassBill? = nil
     var paying = false
     @Environment(\.modelContext) private var db

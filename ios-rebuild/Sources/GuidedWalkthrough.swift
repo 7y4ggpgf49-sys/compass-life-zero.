@@ -32,7 +32,7 @@ struct GuideIsland:View {
 struct VerificationCenter:View {
     @ObservedObject private var store = VerificationStore.shared
     @State private var mode = GuideMode.all
-    @State private var route = 0
+    @State private var route = WorkspaceEntry.all.first?.id ?? 1
     @State private var minutes = 3
     @State private var selection = Set<String>()
     @State private var search = ""
@@ -103,7 +103,15 @@ struct GuidedWalkthrough:View {
             if !store.notice.isEmpty { Text(store.notice).font(.caption) }
             if let item = store.step {
                 if expanded { instructions(item) }
-                NavigationStack { destination(item) }
+                NavigationStack {
+                    ScrollViewReader { proxy in
+                        destination(item).task(id:item.id) {
+                            guard item.fieldLine != nil else { return }
+                            await Task.yield()
+                            if !Task.isCancelled { proxy.scrollTo("guide."+item.id,anchor:.center) }
+                        }
+                    }
+                }
                     .environment(\.guidedTarget,item)
                     .id(item.id+"#"+String(store.book.guidance?.attempts[item.id] ?? 0))
             } else {
@@ -172,7 +180,9 @@ struct GuidedWalkthrough:View {
         }.font(.footnote).padding(.horizontal).padding(.bottom,6).background(.thinMaterial)
     }
     @ViewBuilder private func destination(_ item:VerificationItem) -> some View {
-        if item.id.hasPrefix("life.") {
+        if let route = item.route,!WorkspaceEntry.availableIDs.contains(route) {
+            ContentUnavailableView("Requires a different build",systemImage:"lock",description:Text("This route is unavailable under the current signing configuration. Record it as blocked or skip."))
+        } else if item.id.hasPrefix("life.") {
             LifeSetup(requestedField:String(item.id.dropFirst(5)),onGuidedAnswer:{ store.nextGuide(item,answer:true) })
         } else if let adapter = ConnectionAdapter.allCases.first(where:{item.id == $0.id || item.id.hasPrefix($0.id+".")}) {
             ConnectionDetail(adapter:adapter)
@@ -211,14 +221,45 @@ extension EnvironmentValues {
 }
 extension VerificationItem {
     var ownerName:String? {
-        dependencies.first(where:{$0.hasPrefix("type:Sources/")})?.split(separator:".").last.map(String.init)
-    }
-    var fieldLabel:String? {
-        guard kind == "Input",title.contains(" · ") else { return nil }
-        return title.components(separatedBy:" · ").last
+        scene
     }
     @MainActor func nestedDestination() -> AnyView? {
         switch ownerName {
+        case "BillReview":return AnyView(BillReview())
+        case "FridayFollowUps":return AnyView(FridayFollowUps())
+        case "ReviewedLearning":return AnyView(ReviewedLearning())
+        case "AppleRemindersSection":return AnyView(List { AppleRemindersSection() })
+        case "AddTaskSheet":return AnyView(AddTaskSheet())
+        case "AddNativeMemorySheet":return AnyView(AddNativeMemorySheet())
+        case "CombinedPlanner":return AnyView(CombinedPlanner())
+        case "CreativeTools":return AnyView(CreativeTools())
+        case "CreditLog":return AnyView(CreditLog())
+        case "GoalDesk":return AnyView(GoalDesk())
+        case "GuidedPractice":return AnyView(GuidedPractice())
+        case "LocationReminders":return AnyView(LocationReminders())
+        case "MessageDesk":return AnyView(MessageDesk())
+        case "OfficeDesk":return AnyView(OfficeDesk())
+        case "PDFMarkupDesk":return AnyView(PDFMarkupDesk())
+        case "PackingTool":return AnyView(PackingTool())
+        case "ProgressDesk":return AnyView(ProgressDesk())
+        case "ProjectDesk":return AnyView(ProjectDesk())
+        case "ResearchDesk":return AnyView(ResearchDesk())
+        case "ResearchMonitor":return AnyView(ResearchMonitor())
+        case "RoutineDesk":return AnyView(RoutineDesk())
+        case "SavedShortcuts":return AnyView(SavedShortcuts())
+        case "ServerResearchDesk":return AnyView(ServerResearchDesk())
+        case "SpecialistDesk":return AnyView(SpecialistDesk())
+        case "VitalBudget":return AnyView(VitalBudget())
+        case "VitalHabits":return AnyView(VitalHabits())
+        case "VitalMeals":return AnyView(VitalMeals())
+        case "VitalTraining":return AnyView(VitalTraining())
+        case "BillForm":return AnyView(BillForm())
+        case "AddGoalSheet":return AnyView(AddGoalSheet())
+        case "SavingScenarios":return AnyView(SavingScenarios())
+        case "DebtComparison":return AnyView(DebtComparison())
+        case "MealPlanner":return AnyView(MealPlanner())
+        case "DecisionReview":return AnyView(DecisionReview())
+        case "TravelTool":return AnyView(TravelTool())
         case "AlertSchedule":return AnyView(AlertSchedule())
         case "AlertSeries":return AnyView(AlertSeries())
         case "AlertSourcesPanel":return AnyView(AlertSourcesPanel())

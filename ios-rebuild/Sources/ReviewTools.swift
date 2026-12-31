@@ -244,7 +244,7 @@ private struct EvidenceForm: View {
     }
 }
 
-private struct DecisionReview: View {
+struct DecisionReview: View {
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Query(sort: \CompassBill.due) private var bills: [CompassBill]
     @Query private var habits: [DailyHabit]
