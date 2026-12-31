@@ -11,14 +11,19 @@
     "implementation": "Partially implemented",
     "scope": "Replaced primitive body and controller. Preserved speech and storage paths.",
     "remaining": "Verify lifecycle across sheets and shared previews.",
-    "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "automated": "Subset only",
+    "evidence": [
+      "development/validation72.md",
+      "development/apple72.json"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify renderer audit in the native app under the phase 1 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify renderer audit in the native app under the phase 1 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H02",
@@ -34,16 +39,19 @@
     "remaining": "Inspect deformation, textures and seam quality on hardware.",
     "automated": "Subset only",
     "evidence": [
-      "development/portable69.txt"
+      "development/validation72.md",
+      "development/portable72.txt"
     ],
-    "physical": "Requires retesting",
+    "physical": "Physical verification required",
     "dependencies": [
       "H01"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify licensed production pipeline in the native app under the phase 2 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify licensed production pipeline in the native app under the phase 2 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H03",
@@ -57,16 +65,24 @@
     "implementation": "Partially implemented",
     "scope": "Same face, dark suit and filament treatment.",
     "remaining": "Refine scalp, skin, eyelashes, teeth and fabric. Realism remains below target.",
-    "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "automated": "Subset only",
+    "evidence": [
+      "development/validation72.md",
+      "development/apple72.json",
+      "development/projection-images/Portrait72.jpg"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify signature identity in the native app under the phase 3 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify signature identity in the native app under the phase 3 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": [
+      "Hyperrealistic acceptance unmet. Sharp hairline, synthetic skin and simplified eye detail."
+    ]
   },
   {
     "id": "H04",
@@ -81,16 +97,19 @@
     "remaining": "Verify continuous state across changes in level of detail.",
     "automated": "Subset only",
     "evidence": [
-      "development/portable69.txt"
+      "development/validation72.md",
+      "development/portable72.txt"
     ],
-    "physical": "Requires retesting",
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify hybrid forms in the native app under the phase 4 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify hybrid forms in the native app under the phase 4 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H05",
@@ -104,15 +123,19 @@
     "scope": "PBR roughness, emission, transparency and metal interpolation.",
     "remaining": "Glass uses transparency. Optical refraction and full environment reflections remain open.",
     "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "evidence": [
+      "development/validation72.md"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify material response in the native app under the phase 5 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify material response in the native app under the phase 5 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H06",
@@ -124,18 +147,26 @@
       "ios-rebuild/Character/README.md"
     ],
     "implementation": "Partially implemented",
-    "scope": "Weighted ribbons, secondary filaments, motion and color response.",
+    "scope": "Weighted scalp, layered ribbons, secondary filaments and a feathered particle sprite.",
     "remaining": "Improve roots, contact and shoulder collisions.",
-    "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "automated": "Subset only",
+    "evidence": [
+      "development/validation72.md",
+      "development/apple72.json",
+      "development/projection-images/Portrait72.jpg"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify hair in the native app under the phase 6 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify hair in the native app under the phase 6 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": [
+      "Hyperrealistic acceptance unmet. Sharp hairline, synthetic skin and simplified eye detail."
+    ]
   },
   {
     "id": "H07",
@@ -152,16 +183,23 @@
     "remaining": "Resolve close-up realism, eye reflections and eyelid contact.",
     "automated": "Subset only",
     "evidence": [
-      "development/portable69.txt"
+      "development/validation72.md",
+      "development/portable72.txt",
+      "development/apple72.json",
+      "development/projection-images/Portrait72.jpg"
     ],
-    "physical": "Requires retesting",
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify facial identity in the native app under the phase 7 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify facial identity in the native app under the phase 7 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": [
+      "Hyperrealistic acceptance unmet. Sharp hairline, synthetic skin and simplified eye detail."
+    ]
   },
   {
     "id": "H08",
@@ -176,16 +214,20 @@
     "remaining": "Calibrate against device footage and more detailed muscle shapes.",
     "automated": "Subset only",
     "evidence": [
-      "development/portable69.txt"
+      "development/validation72.md",
+      "development/portable72.txt",
+      "development/apple72.json"
     ],
-    "physical": "Requires retesting",
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify expression in the native app under the phase 8 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify expression in the native app under the phase 8 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H09",
@@ -201,16 +243,19 @@
     "remaining": "Measure latency with real audio and Bluetooth. Phoneme timing is unavailable in this path.",
     "automated": "Subset only",
     "evidence": [
-      "development/portable69.txt"
+      "development/validation72.md",
+      "development/portable72.txt"
     ],
-    "physical": "Requires retesting",
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify speech in the native app under the phase 9 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify speech in the native app under the phase 9 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H10",
@@ -224,15 +269,20 @@
     "scope": "Elapsed-time interpolated travel and suspended seated rest.",
     "remaining": "Verify seated transitions on device. Floor-contact foot locking and authored clips remain open.",
     "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "evidence": [
+      "development/validation72.md",
+      "development/portable72.txt"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify movement in the native app under the phase 10 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify movement in the native app under the phase 10 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H11",
@@ -248,16 +298,20 @@
     "remaining": "Verify over sheets, keyboards, rotation and enlarged text.",
     "automated": "Subset only",
     "evidence": [
-      "development/portable69.txt"
+      "development/validation72.md",
+      "development/portable72.txt",
+      "development/apple72.json"
     ],
-    "physical": "Requires retesting",
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify physical presence in the native app under the phase 11 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify physical presence in the native app under the phase 11 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H12",
@@ -273,16 +327,20 @@
     "remaining": "Test spatial readability during long speech, dictation and navigation.",
     "automated": "Subset only",
     "evidence": [
-      "development/portable69.txt"
+      "development/validation72.md",
+      "development/portable72.txt",
+      "development/apple72.json"
     ],
-    "physical": "Requires retesting",
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify conversation in the native app under the phase 12 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify conversation in the native app under the phase 12 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H13",
@@ -296,16 +354,21 @@
     "implementation": "Partially implemented",
     "scope": "Selected local trends, calendar day, tasks, goals, research excerpts and mission readbacks.",
     "remaining": "Validate field permissions and chart interaction on phone. Aim is approximate.",
-    "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "automated": "Subset only",
+    "evidence": [
+      "development/validation72.md",
+      "development/apple72.json"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify presentations in the native app under the phase 13 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify presentations in the native app under the phase 13 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H14",
@@ -318,16 +381,21 @@
     "implementation": "Partially implemented",
     "scope": "Interpolated surface, energy overlay, opacity and scale.",
     "remaining": "Verify travel ordering, identity continuity and fallback changes. No individual mesh-particle reconstruction yet.",
-    "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "automated": "Subset only",
+    "evidence": [
+      "development/validation72.md",
+      "development/apple72.json"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify transformations in the native app under the phase 14 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify transformations in the native app under the phase 14 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H15",
@@ -340,16 +408,21 @@
     "implementation": "Partially implemented",
     "scope": "Localized touch response, stage rotation, menu alternatives and existing gestures.",
     "remaining": "Check haptics, interactive rotation and simultaneous gestures across devices.",
-    "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "automated": "Subset only",
+    "evidence": [
+      "development/validation72.md",
+      "development/apple72.json"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify touch in the native app under the phase 15 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify touch in the native app under the phase 15 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H16",
@@ -361,16 +434,21 @@
     "implementation": "Partially implemented",
     "scope": "Interpolated orthographic framing per form.",
     "remaining": "Validate edge crops and add depth-specific framing if needed.",
-    "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "automated": "Subset only",
+    "evidence": [
+      "development/validation72.md",
+      "development/apple72.json"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify camera in the native app under the phase 16 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify camera in the native app under the phase 16 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H17",
@@ -385,16 +463,19 @@
     "remaining": "Verify every event source and transitions over light and dark workspaces.",
     "automated": "Subset only",
     "evidence": [
-      "development/portable69.txt"
+      "development/validation72.md",
+      "development/portable72.txt"
     ],
-    "physical": "Requires retesting",
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify environment in the native app under the phase 17 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify environment in the native app under the phase 17 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H18",
@@ -407,16 +488,21 @@
     "implementation": "Partially implemented",
     "scope": "Saved preferences, profiles and glass surface option.",
     "remaining": "Test imports, manual overrides and upgrade restoration.",
-    "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "automated": "Subset only",
+    "evidence": [
+      "development/validation72.md",
+      "development/apple72.json"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify appearance in the native app under the phase 18 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify appearance in the native app under the phase 18 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H19",
@@ -429,16 +515,21 @@
     "implementation": "Partially implemented",
     "scope": "Existing local suggestions, conversation recovery and interruption policy retained.",
     "remaining": "Test launch after upgrade, cooldown, quiet settings and calendar relevance.",
-    "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "automated": "Subset only",
+    "evidence": [
+      "development/validation72.md",
+      "development/apple72.json"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify arrival in the native app under the phase 19 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify arrival in the native app under the phase 19 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H20",
@@ -452,15 +543,21 @@
     "scope": "Motion follows actual mood, travel and foreground state.",
     "remaining": "Check prolonged idle use and agent handoffs.",
     "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "evidence": [
+      "development/validation72.md"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify standby in the native app under the phase 20 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify standby in the native app under the phase 20 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": [
+      "Combined simulator test display callback gap up to 4.578 s. Cause unresolved."
+    ]
   },
   {
     "id": "H21",
@@ -475,16 +572,20 @@
     "remaining": "Measure GPU cost and compare alternatives before engine migration.",
     "automated": "Subset only",
     "evidence": [
-      "development/portable69.txt"
+      "development/validation72.md",
+      "development/portable72.txt",
+      "development/apple72.json"
     ],
-    "physical": "Requires retesting",
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify native rendering in the native app under the phase 21 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify native rendering in the native app under the phase 21 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H22",
@@ -500,16 +601,22 @@
     "remaining": "Collect actual GPU frames, CPU, memory and power by profile. No sustained performance claim.",
     "automated": "Subset only",
     "evidence": [
-      "development/portable69.txt"
+      "development/validation72.md",
+      "development/portable72.txt",
+      "development/apple72.json"
     ],
-    "physical": "Requires retesting",
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify resource control in the native app under the phase 22 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify resource control in the native app under the phase 22 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": [
+      "Combined simulator test display callback gap up to 4.578 s. Cause unresolved."
+    ]
   },
   {
     "id": "H23",
@@ -523,16 +630,21 @@
     "implementation": "Partially implemented",
     "scope": "Reuses Friday session, guide geometry, records and missions.",
     "remaining": "Verify uninterrupted integration across all screens and extended services.",
-    "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "automated": "Subset only",
+    "evidence": [
+      "development/validation72.md",
+      "development/apple72.json"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [
       "H02"
     ],
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify shared integration in the native app under the phase 23 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify shared integration in the native app under the phase 23 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": []
   },
   {
     "id": "H24",
@@ -546,9 +658,13 @@
     "implementation": "Partially implemented",
     "scope": "Independent Blender previews and simulator calibration path.",
     "remaining": "Review native frames and motion. Hyperrealism not accepted.",
-    "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "automated": "Subset only",
+    "evidence": [
+      "development/validation72.md",
+      "development/apple72.json",
+      "development/projection-images/Portrait72.jpg"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [
       "H01",
       "H02",
@@ -577,7 +693,12 @@
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify visual acceptance in the native app under the phase 24 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify visual acceptance in the native app under the phase 24 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": [
+      "Hyperrealistic acceptance unmet. Sharp hairline, synthetic skin and simplified eye detail.",
+      "Combined simulator test display callback gap up to 4.578 s. Cause unresolved."
+    ]
   },
   {
     "id": "H25",
@@ -592,9 +713,11 @@
     "remaining": "Run all physical sessions and record actual evidence.",
     "automated": "Subset only",
     "evidence": [
-      "development/portable69.txt"
+      "development/validation72.md",
+      "development/portable72.txt",
+      "development/apple72.json"
     ],
-    "physical": "Requires retesting",
+    "physical": "Physical verification required",
     "dependencies": [
       "H01",
       "H02",
@@ -624,7 +747,11 @@
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify device verification in the native app under the phase 25 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify device verification in the native app under the phase 25 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": [
+      "Combined simulator test display callback gap up to 4.578 s. Cause unresolved."
+    ]
   },
   {
     "id": "H26",
@@ -635,11 +762,14 @@
       "ios-rebuild/Sources/VerificationLedger.swift"
     ],
     "implementation": "Partially implemented",
-    "scope": "Development branch and Personal package checks.",
+    "scope": "Personal IPA packaged, companion and widget compiled separately, 20 UI tests passed. Signed install and physical verification pending.",
     "remaining": "Verify native, signing, upgrade, regression and hardware gates before release.",
-    "automated": "Requires retesting",
-    "evidence": [],
-    "physical": "Requires retesting",
+    "automated": "Subset only",
+    "evidence": [
+      "development/validation72.md",
+      "development/apple72.json"
+    ],
+    "physical": "Physical verification required",
     "dependencies": [
       "H01",
       "H02",
@@ -670,6 +800,10 @@
     "external": [
       "Physical iPhone and compatible signing for device acceptance"
     ],
-    "acceptance": "Complete the remaining work and verify release in the native app under the phase 26 acceptance requirements."
+    "acceptance": "Complete the remaining work and verify release in the native app under the phase 26 acceptance requirements.",
+    "configuration": "Personal \u00b7 no new entitlements",
+    "knownFailures": [
+      "Combined simulator test display callback gap up to 4.578 s. Cause unresolved."
+    ]
   }
 ]

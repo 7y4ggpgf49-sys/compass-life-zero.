@@ -177,9 +177,14 @@ report['scope']+=' G01–20 and A01–26 extend the baseline. Source references 
 projection=json.loads((root/'projection69.json').read_text())
 assert [entry['id'] for entry in projection]==[f'H{i:02}' for i in range(1,27)]
 for entry in projection:
-    assert entry['remaining'] and entry['physical']!='Physically verified'
+    assert entry['remaining'] and entry['physical']
+    if entry['physical']=='Physically verified': assert entry.get('deviceEvidence')
     assert all((root.parent/file).is_file() for file in entry['files'])
 report['holographicRebuild']=projection
+verified72=json.loads((root/'apple72.json').read_text())
+assert len({test['test'] for test in verified72['simulator'] if test['result']=='passed'})==20
+assert len(verified72['measurements'])==6
+report['projectionBuild72']=verified72
 report['scope']+=' H01–26 supersede the primitive rendering design. No visual acceptance is inferred from source checks.'
 body=json.dumps(report,indent=2,ensure_ascii=False)+'\n'
 path=root/'master.json'

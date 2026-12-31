@@ -35,3 +35,9 @@ First check Apple run 52879208023 and package run 52879200109 for 9d21ad6. Addre
 Tested native commit 37ab77ef67d9788221c7c9f218cce4dd8540781c. See validation68.md, files68.txt, apple68.json, portable68.txt and matrix68.txt. Both Apple runs completed successfully with 19 simulator UI cases each. Exact field-line metadata replaces the first-dependency inference. Confirmed code mapping is 93 of 120 tagged fields with direct owner cases. No hardware test or live account check was performed.
 
 Next instrument separate idle, recovery and rendering intervals in FridaySimulatorCheck.swift and FridayDisplay.swift to isolate the 3.60s and 2.04s simulator gaps. Then start with GoalEditor in GoalDesk.swift, add a user-selected record route from GuidedWalkthrough.swift and test cancellation and unsaved drafts. Continue the other context-dependent targets in validation68.md. Keep all remaining obligations in master.json open until supported by evidence. Re-run the inventory, guide matrix, portable and Apple suites after code changes.
+
+## Build 72 continuation
+
+Tested code 8e74db41d1e898e321d93c460c2fb0fd19d913ac on compass-1-6-native. See validation72.md, apple72.json, DEVICE72.md, files72.txt and portable72.txt. The 26 H entries live in projection69.json and master.json. Preserve 71592be as the earlier working baseline.
+
+Next add monotonic spans around task routing, SwiftData confirmation, keyboard and bubble transitions in FridaySimulatorCheck.run and measure main-thread work in FridayLivingLayer. Compare identical workloads with projection, energy and hidden controls. Recheck the 4.58 s mixed simulator gap. Review the actual motion artifact for deformation. Refine the sharp hairline and mouth materials in Character/bake.py, then run both level checks, regenerate the inventories, build and compare native captures. Continue the open H entries and other requirement groups. No physical results have been collected.
