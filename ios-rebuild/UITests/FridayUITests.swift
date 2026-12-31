@@ -433,20 +433,44 @@ final class FridayUITests:XCTestCase {
         XCTAssertFalse(value.exists)
     }
 
-    @MainActor func testPresenceChangesWithActivityAndRestores() {
+    @MainActor func testPresenceChangesWithActivityAndRestores() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-PresenceCalibration","-presence.automatic","NO","-presence.form","Portrait"]
         app.launch()
         let figure = app.descendants(matching:.any).matching(identifier:"presence.preview").firstMatch
         XCTAssertTrue(figure.waitForExistence(timeout:25))
         Thread.sleep(forTimeInterval:0.6)
-        let initial = figure.screenshot().pngRepresentation
+        // Compare visible pixels inside the projection, excluding the
+        // corner state badge, PNG encoding and subpixel edge variation.
+        func sample(_ image:UIImage) throws -> [UInt8] {
+            let source = try XCTUnwrap(image.cgImage)
+            var values = [UInt8](repeating:0,count:96*96*4)
+            try values.withUnsafeMutableBytes { (buffer:UnsafeMutableRawBufferPointer) in
+                let gc = try XCTUnwrap(CGContext(data:buffer.baseAddress,width:96,height:96,bitsPerComponent:8,
+                    bytesPerRow:384,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue))
+                gc.interpolationQuality = .high
+                gc.draw(source,in:CGRect(x:-12,y:-12,width:120,height:120))
+            }
+            return values
+        }
+        func difference(_ a:[UInt8],_ b:[UInt8]) -> Double {
+            var total = 0
+            for i in a.indices where i%4 != 3 { total += abs(Int(a[i])-Int(b[i])) }
+            return Double(total)/(96*96*3)
+        }
+        let initial = try sample(figure.screenshot().image)
+        XCTAssertGreaterThan(initial.enumerated().filter { $0.offset%4 != 3 && $0.element>32 }.count,1500)
         app.buttons["Change activity"].tap()
         XCTAssertTrue(app.buttons["Reset"].waitForExistence(timeout:10))
-        XCTAssertNotEqual(initial,figure.screenshot().pngRepresentation)
+        Thread.sleep(forTimeInterval:0.6)
+        let changed = difference(initial,try sample(figure.screenshot().image))
+        XCTAssertGreaterThan(changed,1)
         app.buttons["Reset"].tap()
         XCTAssertTrue(app.buttons["Change activity"].waitForExistence(timeout:10))
         Thread.sleep(forTimeInterval:0.6)
-        XCTAssertEqual(initial,figure.screenshot().pngRepresentation)
+        let restored = difference(initial,try sample(figure.screenshot().image))
+        print("Projection mean RGB difference • activity",changed,"restored",restored)
+        XCTAssertLessThan(restored,0.75)
+        XCTAssertLessThan(restored,changed/4)
     }
 }

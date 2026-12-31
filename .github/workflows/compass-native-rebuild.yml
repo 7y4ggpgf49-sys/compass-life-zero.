@@ -158,7 +158,8 @@ jobs:
             mv "$report" "Friday-$label.txt"
             xcrun simctl io "$DEVICE_ID" screenshot "Friday-$label.png"
             # Only the center of the synthetic, model-free calibration screen.
-            sips -c 1120 1120 -Z 540 -s format jpeg "Friday-$label.png" --out "$RUNNER_TEMP/frame.jpg" >/dev/null
+            sips -c 1120 1120 "Friday-$label.png" --out "$RUNNER_TEMP/cropped.png" >/dev/null
+            sips -Z 540 -s format jpeg "$RUNNER_TEMP/cropped.png" --out "$RUNNER_TEMP/frame.jpg" >/dev/null
             base64 -i "$RUNNER_TEMP/frame.jpg" | fold -w 160 | sed "s/^/FRAME-$label-/"
             echo
           done

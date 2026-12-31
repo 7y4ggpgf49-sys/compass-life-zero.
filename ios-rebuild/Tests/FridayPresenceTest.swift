@@ -2,6 +2,15 @@ import Foundation
 
 @main enum FridayPresenceTest {
     static func main() {
+        for blink in [0.0,0.25,0.5,0.98,1.0] {
+            for brow in [-1.0,0.0,0.5,1,.nan] {
+                let weights = ProjectionPose.weights(blink:blink,jaw:1,smile:0.5,brow:brow,shimmer:0.3)
+                precondition(weights[0] == blink && weights.allSatisfy { (0...1).contains($0) })
+                let neutral = 1-weights.reduce(0,+)
+                precondition(neutral >= -1e-9 && abs(neutral*5.33+weights.reduce(0){$0+$1*5.33}-5.33)<1e-9)
+            }
+        }
+        print("PASS • normalized absolute morphs preserve the collar through blink and speech")
         for hz in [30,60,120] {
             var body = ProjectionPose()
             for _ in 0..<hz*2 { body.advance(1/Double(hz),speed:0,waiting:true,active:true) }

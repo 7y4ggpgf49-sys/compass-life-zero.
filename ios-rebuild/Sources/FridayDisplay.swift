@@ -90,7 +90,10 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
             let node = SCNNode(geometry:geometry)
             node.name = part.name
             if !part.targets.isEmpty {
-                morph.calculationMode = .additive
+                // The baker writes absolute vertex positions (base + delta).
+                // Additive mode treats these as offsets, scaling the entire
+                // face away from the garment, eye and hair bindings.
+                morph.calculationMode = .normalized
                 morph.targets = part.targets.map {
                     SCNGeometry(sources:[source($0,.vertex),normal,uv],elements:[element])
                 }
@@ -149,7 +152,7 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
         let scale = wide ? 17.6 : p.form == .floating ? 9.7 : portrait ? 3.26 : 4.68
         let target = wide ? -0.14 : p.form == .floating ? 3.61 : portrait ? 6.54 : 5.99
         crop += (scale-crop)*k;focus += (target-focus)*k
-        camera.camera?.orthographicScale = crop;camera.position.y = Float(focus)
+        camera.camera?.orthographicScale = crop*0.53;camera.position.y = Float(focus)
         let pose = FridayPose(time:t,travel:p.travel,turn:p.turn,expression:p.expression,gesture:p.gestures,mood:p.mood)
         expression.update(pose:pose,signal:p.signal,elapsed:delta,snap:instant)
         let desired = p.mood == .celebrating || p.mood == .greeting ? 0.58 : p.mood == .speaking ? 0.19 : 0.12
@@ -172,7 +175,7 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
         angle("head",aimY*0.16+expression.nod+sin(t*1.33)*0.022+level*0.026,aimX*0.31+look*0.22+sin(t*0.81)*0.055,-0.027+0.033*sin(t*0.68))
         bones["head"]?.scale.x = Float(0.965+0.07*p.face)
         let closure = min(1,max(0,1-pose.blink+0.12*(0.5-p.eyes)))
-        let face = [closure,expression.jaw*0.56,smile,max(0,expression.brow),max(0,-expression.brow),p.signal.shimmer*0.24]
+        let face = ProjectionPose.weights(blink:closure,jaw:expression.jaw,smile:smile,brow:expression.brow,shimmer:p.signal.shimmer)
         for i in face.indices { morph.setWeight(CGFloat(face[i]),forTargetAt:i) }
         for (suffix,s) in [(".L",1.0),(".R",-1.0)] {
             let stride = posture.stride*s

@@ -128,6 +128,16 @@ struct FridayExpression {
 /// Integrate gait phase from actual travel speed, holding at rest. Projection
 /// travel is airborne, so there is no implied contact with a physical floor.
 struct ProjectionPose {
+    /// Absolute morphs share a unit budget with the neutral face. Preserve
+    /// eyelid closure before distributing the remaining articulation.
+    static func weights(blink:Double,jaw:Double,smile:Double,brow:Double,shimmer:Double) -> [Double] {
+        func clamp(_ v:Double) -> Double { v.isFinite ? min(1,max(0,v)) : 0 }
+        let lid = clamp(blink)
+        let others = [clamp(jaw)*0.56,clamp(smile),clamp(brow),clamp(-brow),clamp(shimmer)*0.24]
+        let scale = min(1,(1-lid)/max(1e-9,others.reduce(0,+)))
+        return [lid]+others.map { $0*scale }
+    }
+
     private(set) var stride = 0.0
     private(set) var seat = 0.0
     private(set) var lean = 0.0
