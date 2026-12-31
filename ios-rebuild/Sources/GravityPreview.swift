@@ -274,7 +274,7 @@ private struct ProjectionBriefing:View {
                     message = try FridayRegistry.report(section == "Research" ? .research : .goals,extra:section == "Research",db:context)
                 }
             } catch is CancellationError { return }
-            catch { error = true;message = "Could not load this source. Check access and retry." }
+            catch { self.error = true;message = "Could not load this source. Check access and retry." }
             ready = true
         }
     }
