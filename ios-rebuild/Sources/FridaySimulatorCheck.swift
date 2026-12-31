@@ -43,7 +43,9 @@ struct FridaySimulatorCheck:View {
     @State private var mounted = 0
     @State private var catalogResult = ""
     @ViewBuilder private var home: some View {
-        if ProcessInfo.processInfo.arguments.contains("-FridayEditors") {
+        if ProcessInfo.processInfo.arguments.contains("-FridayPresentation") {
+            PresenceStage(owner:owner)
+        } else if ProcessInfo.processInfo.arguments.contains("-FridayEditors") {
             NavigationStack {
                 List {
                     NavigationLink("Travel checklist") { PackingTool() }
@@ -103,7 +105,13 @@ struct FridaySimulatorCheck:View {
         .environmentObject(owner).environmentObject(voice).environmentObject(api).environmentObject(wrist)
         .task {
             let flags = ProcessInfo.processInfo.arguments
-            if flags.contains("-FridayCatalog") { await walkRoutes() }
+            if flags.contains("-FridayPresentation") {
+                let row = DailyRecord("Water (oz)","Synthetic local presentation",31)
+                guard let day = Calendar.current.date(byAdding:.day,value:-2,to:Date()) else { return }
+                row.created = day
+                db.insert(row)
+                do { try db.save() } catch { catalogResult = "Could not save the isolated presentation record." }
+            } else if flags.contains("-FridayCatalog") { await walkRoutes() }
             else if flags.contains("-FridayBubbleCheck") {
                 for _ in 0..<120 {
                     if owner.phase == .active && !owner.orbFrame.isEmpty { break }

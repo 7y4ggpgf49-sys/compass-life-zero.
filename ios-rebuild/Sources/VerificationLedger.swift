@@ -141,6 +141,7 @@ extension VerificationLedger {
 /// Human observations. Registration alone never records an outcome.
 enum GuidedChecks {
     static let rows:[(String,String,String,String,String)] = [
+        ("briefing","Present a saved record","GravityPreview.ProjectionBriefing","Open fullscreen presence. In Present choose a logged metric, inspect a bar, then compare Missions with Mission Control. Use a test profile.","The selected date matches the local record. Missing days stay unknown. Friday follows the visible panel and does not cover its controls."),
         ("asset","Character load and energy recovery","FridayDisplay.PresenceRig","Open the full stage after a cold launch. Hide and restore Friday, then try the minimal mode.","A clothed continuous figure loads without blocking navigation. Minimal mode keeps Reply accessible."),
         ("hair","Hair and fitted clothing","FridayDisplay.PresenceRig","Inspect the hairline and cuffs in portrait and body views. Turn and reposition Friday.","Hair follows the head, hands stay attached, and clothing does not intersect skin."),
         ("light","Light and shadow","CinemaStudio.CinemaStudio","Compare studio, synthetic, hologram and glass in both appearances.","Eyes and facial features remain readable with no flashing or overexposure."),

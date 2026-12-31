@@ -174,6 +174,13 @@ for row in extensions:
         row['automated']='Subset only'
 report['extensions']=extensions
 report['scope']+=' G01–20 and A01–26 extend the baseline. Source references indicate relevant code only. No separate numbered set of 41 decisions was supplied.'
+projection=json.loads((root/'projection69.json').read_text())
+assert [entry['id'] for entry in projection]==[f'H{i:02}' for i in range(1,27)]
+for entry in projection:
+    assert entry['remaining'] and entry['physical']!='Physically verified'
+    assert all((root.parent/file).is_file() for file in entry['files'])
+report['holographicRebuild']=projection
+report['scope']+=' H01–26 supersede the primitive rendering design. No visual acceptance is inferred from source checks.'
 body=json.dumps(report,indent=2,ensure_ascii=False)+'\n'
 path=root/'master.json'
 if '--check' in sys.argv:

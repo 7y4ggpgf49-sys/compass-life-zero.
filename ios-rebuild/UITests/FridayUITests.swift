@@ -415,6 +415,24 @@ final class FridayUITests:XCTestCase {
         XCTAssertNotEqual(first.pngRepresentation,second.pngRepresentation)
     }
 
+    @MainActor func testLocalPresentationReadsOnlySelectedMetric() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-FridayCheck","-FridayTouch","-FridayPresentation","-singularity.roam","NO","-compass.motion","NO"]
+        app.launch()
+        let menu = app.buttons["friday.presentation"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout:30))
+        menu.tap()
+        app.buttons["Water (oz)"].firstMatch.tap()
+        let value = app.descendants(matching:.any).matching(identifier:"presentation.value").firstMatch
+        XCTAssertTrue(value.waitForExistence(timeout:15))
+        XCTAssertTrue(value.label.contains("31"))
+        menu.tap()
+        app.buttons["Expense"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["No records in either comparison period."].waitForExistence(timeout:12))
+        XCTAssertFalse(value.exists)
+    }
+
     @MainActor func testPresenceChangesWithActivityAndRestores() {
         let app = XCUIApplication()
         app.launchArguments = ["-PresenceCalibration","-presence.automatic","NO","-presence.form","Portrait"]

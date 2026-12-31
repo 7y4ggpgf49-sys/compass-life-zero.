@@ -2026,7 +2026,34 @@
   "route": null,
   "controls": [
    "Return and reply",
+   "Present",
+   "Local presentation",
    "Done"
+  ],
+  "fields": [
+   "Local presentation"
+  ]
+ },
+ "ProjectionBriefing": {
+  "title": "Projection Briefing",
+  "route": null,
+  "controls": [
+   "Refresh",
+   "Retry",
+   "Complete days",
+   "Inspect entries",
+   "Inspect milestones",
+   "Explore dependencies"
+  ],
+  "fields": [
+   "Complete days"
+  ]
+ },
+ "ProjectionMissions": {
+  "title": "Projection Missions",
+  "route": null,
+  "controls": [
+   "Open Mission Control"
   ],
   "fields": []
  },

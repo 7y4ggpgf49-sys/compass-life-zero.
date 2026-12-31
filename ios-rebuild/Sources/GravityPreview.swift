@@ -1,4 +1,7 @@
 import SwiftUI
+import SwiftData
+import Charts
+import EventKit
 
 struct GravityPreview:View {
     @ObservedObject var owner:LivingFriday
@@ -117,22 +120,160 @@ struct PresenceStage:View {
     @ObservedObject var owner:LivingFriday
     @Environment(\.dismiss) private var dismiss
     @AppStorage("compass.motion") private var motion = true
+    @State private var section = "Conversation"
+    @State private var focus = CGRect.zero
+    @State private var frame = CGRect.zero
+    private var direction:CGPoint? {
+        guard section != "Conversation",!focus.isEmpty,!frame.isEmpty else { return nil }
+        return CGPoint(x:focus.midX-frame.midX,y:focus.midY-frame.midY)
+    }
     var body:some View {
         NavigationStack {
             VStack {
                 GeometryReader { geo in
                     LivingOrb(owner:owner,diameter:min(geo.size.width,geo.size.height),moving:motion,
-                              lowPower:FridayLivingLayer.conserve,stage:true)
+                              lowPower:FridayLivingLayer.conserve,stage:true,pointing:direction)
+                        .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { frame = $0 }
                         .frame(maxWidth:.infinity,maxHeight:.infinity)
                 }
-                if !owner.lastBubble.isEmpty {
+                .frame(minHeight:54)
+                if section != "Conversation" {
+                    ProjectionBriefing(section:section)
+                        .id(section)
+                        .padding(10)
+                        .background(.thinMaterial,in:RoundedRectangle(cornerRadius:20))
+                        .overlay { RoundedRectangle(cornerRadius:20).stroke(Color.accentColor,lineWidth:1).allowsHitTesting(false) }
+                        .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { focus = $0 }
+                        .privacySensitive()
+                } else if !owner.lastBubble.isEmpty {
                     ScrollView { Text(verbatim:owner.lastBubble).textSelection(.enabled).privacySensitive() }
                         .frame(maxHeight:150)
                     ShareLink(item:owner.lastBubble)
                 }
                 Button("Return and reply") { dismiss(); owner.compose() }.buttonStyle(.borderedProminent)
             }.padding().navigationTitle("Friday")
-            .toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() } } }
+             .toolbar {
+                ToolbarItem(placement:.topBarLeading) {
+                    Menu("Present",systemImage:"chart.xyaxis.line") {
+                        Picker("Local presentation",selection:$section) {
+                            ForEach(["Conversation","Today","Priorities","Goals","Research","Missions"],id:\.self) { Text($0) }
+                            ForEach(LifePulse.Measure.allCases) { Text($0.rawValue).tag($0.rawValue) }
+                        }
+                    }.accessibilityIdentifier("friday.presentation")
+                }
+                ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() } }
+            }
         }
+    }
+}
+
+/// The user chooses one local source per presentation. No generated claims,
+/// off-device requests or inferred authorization from a transcript.
+private struct ProjectionBriefing:View {
+    let section:String
+    @Environment(\.modelContext) private var db
+    @Environment(\.scenePhase) private var phase
+    @State private var trend:LifePulse.Trend?
+    @State private var chosen:Date?
+    @State private var message = ""
+    @State private var error = false
+    @State private var refresh = 0
+    @State private var days = 7
+    @State private var ready = false
+    @StateObject private var calendar = CompassCalendar()
+    var body:some View {
+        ScrollView {
+            VStack(alignment:.leading,spacing:10) {
+                HStack {
+                    Text(section).font(.headline)
+                    Spacer()
+                    Button("Refresh",systemImage:"arrow.clockwise") { refresh += 1 }
+                        .labelStyle(.iconOnly)
+                }
+                if phase != .active {
+                    Text("Paused")
+                } else if section == "Missions" {
+                    ProjectionMissions()
+                } else if !ready {
+                    ProgressView("Reading local records")
+                } else if error {
+                    Text(message)
+                    Button("Retry") { refresh += 1 }
+                } else if let metric = LifePulse.Measure(rawValue:section) {
+                    Picker("Complete days",selection:$days) {
+                        Text("7 days").tag(7)
+                        Text("30 days").tag(30)
+                    }.pickerStyle(.segmented)
+                    if let trend {
+                        Text(trend.description).textSelection(.enabled).accessibilityIdentifier("presentation.value")
+                        if !trend.daily.isEmpty {
+                            Chart(trend.daily.keys.sorted(),id:\.self) { date in
+                                if let amount = trend.daily[date] {
+                                    BarMark(x:.value("Day",date,unit:.day),y:.value(metric.rawValue,amount/(metric.money ? 100 : 1)))
+                                        .foregroundStyle(chosen.map { Calendar.current.isDate($0,inSameDayAs:date) } == true ? Color.orange : Color.accentColor)
+                                }
+                            }.frame(height:108).chartXSelection(value:$chosen)
+                            if let chosen {
+                                let value = trend.daily[Calendar.current.startOfDay(for:chosen)]
+                                Text(chosen.formatted(date:.abbreviated,time:.omitted)+" · "+(value.map(metric.format) ?? "No record"))
+                            }
+                        }
+                        Text("\(trend.recordedDays) of \(days) complete days recorded through yesterday. Missing days are unknown.").font(.caption)
+                    } else { Text("No records in either comparison period.") }
+                    NavigationLink("Inspect entries") { DailyBook(category:metric.rawValue) }
+                } else {
+                    Text(verbatim:message).textSelection(.enabled)
+                    if section == "Goals" { NavigationLink("Inspect milestones") { GoalDesk() } }
+                    if section == "Priorities" { NavigationLink("Explore dependencies") { LifePulseDesk() } }
+                }
+            }.frame(maxWidth:.infinity,alignment:.leading)
+        }
+        .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { note in
+            if let source = note.object as? ModelContext,source.container === db.container { refresh += 1 }
+        }
+        .onReceive(NotificationCenter.default.publisher(for:.NSCalendarDayChanged)) { _ in refresh += 1 }
+        .task(id:"\(days)-\(refresh)-\(phase == .active)") {
+            guard phase == .active,section != "Missions" else { return }
+            ready = false;error = false;chosen = nil;trend = nil
+            do {
+                try await Task.sleep(for:.milliseconds(120))
+                let context = ModelContext(db.container)
+                if let kind = LifePulse.Measure(rawValue:section) {
+                    trend = try LifePulse.review(context,days:days,only:[kind]).first
+                } else if section == "Today" {
+                    guard EKEventStore.authorizationStatus(for:.event) == .fullAccess,
+                          let interval = Calendar.current.dateInterval(of:.day,for:Date()) else {
+                        message = "Full Apple Calendar access is needed. Connect in Calendar and refresh."
+                        ready = true;return
+                    }
+                    let events = try await calendar.events(in:interval)
+                    try Task.checkCancellation()
+                    let rows = events.compactMap { item -> String? in
+                        guard let date = item.startDate else { return nil }
+                        return (item.isAllDay ? "All day" : date.formatted(date:.omitted,time:.shortened))+" · "+(item.title ?? "Untitled")
+                    }
+                    message = rows.isEmpty ? "No calendar events today." : rows.joined(separator:"\n")
+                } else if section == "Priorities" {
+                    message = try LifePulse.priorities(context).summary
+                } else {
+                    message = try FridayRegistry.report(section == "Research" ? .research : .goals,extra:section == "Research",db:context)
+                }
+            } catch is CancellationError { return }
+            catch { error = true;message = "Could not load this source. Check access and retry." }
+            ready = true
+        }
+    }
+}
+
+private struct ProjectionMissions:View {
+    @ObservedObject private var engine = MissionEngine.shared
+    var body:some View {
+        if engine.book.jobs.isEmpty { Text("No stored missions.") }
+        ForEach(engine.book.jobs.prefix(8)) { job in
+            DisclosureGroup {
+                Text(verbatim:job.report).textSelection(.enabled)
+            } label: { CrewRow(job:job) }
+        }
+        NavigationLink("Open Mission Control") { AgentDesk() }
     }
 }

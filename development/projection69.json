@@ -1,0 +1,675 @@
+[
+  {
+    "id": "H01",
+    "title": "Renderer audit",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayDisplay.swift",
+      "ios-rebuild/Sources/PresenceMesh.swift",
+      "ios-rebuild/Sources/FridayPortrait.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Replaced primitive body and controller. Preserved speech and storage paths.",
+    "remaining": "Verify lifecycle across sheets and shared previews.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify renderer audit in the native app under the phase 1 acceptance requirements."
+  },
+  {
+    "id": "H02",
+    "title": "Licensed production pipeline",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/PresenceMesh.swift",
+      "ios-rebuild/Character/bake.py",
+      "ios-rebuild/Character/README.md"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Pinned CC0 geometry, weights, eyes and facial targets, two bundled levels.",
+    "remaining": "Inspect deformation, textures and seam quality on hardware.",
+    "automated": "Subset only",
+    "evidence": [
+      "development/portable69.txt"
+    ],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H01"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify licensed production pipeline in the native app under the phase 2 acceptance requirements."
+  },
+  {
+    "id": "H03",
+    "title": "Signature identity",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayDisplay.swift",
+      "ios-rebuild/Character/bake.py",
+      "ios-rebuild/Character/README.md"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Same face, dark suit and filament treatment.",
+    "remaining": "Refine scalp, skin, eyelashes, teeth and fabric. Realism remains below target.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify signature identity in the native app under the phase 3 acceptance requirements."
+  },
+  {
+    "id": "H04",
+    "title": "Hybrid forms",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayPortrait.swift",
+      "ios-rebuild/Sources/FridayDisplay.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Shared rig and compact energy fallback, automatic and locked framing.",
+    "remaining": "Verify continuous state across changes in level of detail.",
+    "automated": "Subset only",
+    "evidence": [
+      "development/portable69.txt"
+    ],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify hybrid forms in the native app under the phase 4 acceptance requirements."
+  },
+  {
+    "id": "H05",
+    "title": "Material response",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayDisplay.swift",
+      "ios-rebuild/Sources/CinemaStudio.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "PBR roughness, emission, transparency and metal interpolation.",
+    "remaining": "Glass uses transparency. Optical refraction and full environment reflections remain open.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify material response in the native app under the phase 5 acceptance requirements."
+  },
+  {
+    "id": "H06",
+    "title": "Hair",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayDisplay.swift",
+      "ios-rebuild/Character/bake.py",
+      "ios-rebuild/Character/README.md"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Weighted ribbons, secondary filaments, motion and color response.",
+    "remaining": "Improve roots, contact and shoulder collisions.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify hair in the native app under the phase 6 acceptance requirements."
+  },
+  {
+    "id": "H07",
+    "title": "Facial identity",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayDisplay.swift",
+      "ios-rebuild/Sources/PresenceMesh.swift",
+      "ios-rebuild/Character/bake.py",
+      "ios-rebuild/Character/README.md"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Loaded eye geometry, procedural facial texture and shared expression deltas.",
+    "remaining": "Resolve close-up realism, eye reflections and eyelid contact.",
+    "automated": "Subset only",
+    "evidence": [
+      "development/portable69.txt"
+    ],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify facial identity in the native app under the phase 7 acceptance requirements."
+  },
+  {
+    "id": "H08",
+    "title": "Expression",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayDisplay.swift",
+      "ios-rebuild/Sources/FridayPresence.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Blink, gaze, brow, smile, mouth, head and listening poses.",
+    "remaining": "Calibrate against device footage and more detailed muscle shapes.",
+    "automated": "Subset only",
+    "evidence": [
+      "development/portable69.txt"
+    ],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify expression in the native app under the phase 8 acceptance requirements."
+  },
+  {
+    "id": "H09",
+    "title": "Speech",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayPresence.swift",
+      "ios-rebuild/Sources/FridayDisplay.swift",
+      "ios-rebuild/Sources/FridayLivingLayer.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Measured levels drive jaw, energy and gesture. Interruptions clear the mouth driver.",
+    "remaining": "Measure latency with real audio and Bluetooth. Phoneme timing is unavailable in this path.",
+    "automated": "Subset only",
+    "evidence": [
+      "development/portable69.txt"
+    ],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify speech in the native app under the phase 9 acceptance requirements."
+  },
+  {
+    "id": "H10",
+    "title": "Movement",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayDisplay.swift",
+      "ios-rebuild/Sources/FridayPresence.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Elapsed-time interpolated joint poses and travel.",
+    "remaining": "Implement and verify seated transitions, foot locking and authored movement.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify movement in the native app under the phase 10 acceptance requirements."
+  },
+  {
+    "id": "H11",
+    "title": "Physical presence",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayLivingLayer.swift",
+      "ios-rebuild/Sources/FridayPortrait.swift",
+      "ios-rebuild/Sources/SingularityWindow.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Compact, body, portrait and stage presentations. Existing position and size controls.",
+    "remaining": "Verify over sheets, keyboards, rotation and enlarged text.",
+    "automated": "Subset only",
+    "evidence": [
+      "development/portable69.txt"
+    ],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify physical presence in the native app under the phase 11 acceptance requirements."
+  },
+  {
+    "id": "H12",
+    "title": "Conversation",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayBubble.swift",
+      "ios-rebuild/Sources/SingularityPolicy.swift",
+      "ios-rebuild/Sources/SingularityWindow.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Adaptive four-way placement around the guided field with existing selectable history and replies.",
+    "remaining": "Test spatial readability during long speech, dictation and navigation.",
+    "automated": "Subset only",
+    "evidence": [
+      "development/portable69.txt"
+    ],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify conversation in the native app under the phase 12 acceptance requirements."
+  },
+  {
+    "id": "H13",
+    "title": "Presentations",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/GravityPreview.swift",
+      "ios-rebuild/Sources/LifePulseDesk.swift",
+      "ios-rebuild/Sources/MissionControl.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Selected local trends, calendar day, tasks, goals, research excerpts and mission readbacks.",
+    "remaining": "Validate field permissions and chart interaction on phone. Aim is approximate.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify presentations in the native app under the phase 13 acceptance requirements."
+  },
+  {
+    "id": "H14",
+    "title": "Transformations",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayDisplay.swift",
+      "ios-rebuild/Sources/FridayPortrait.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Interpolated surface, energy overlay, opacity and scale.",
+    "remaining": "Verify travel ordering, identity continuity and fallback changes. No individual mesh-particle reconstruction yet.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify transformations in the native app under the phase 14 acceptance requirements."
+  },
+  {
+    "id": "H15",
+    "title": "Touch",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayTouch.swift",
+      "ios-rebuild/Sources/FridayLivingLayer.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Localized touch response with existing gestures and accessible alternatives.",
+    "remaining": "Check haptics, interactive rotation and simultaneous gestures across devices.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify touch in the native app under the phase 15 acceptance requirements."
+  },
+  {
+    "id": "H16",
+    "title": "Camera",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayDisplay.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Interpolated orthographic framing per form.",
+    "remaining": "Validate edge crops and add depth-specific framing if needed.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify camera in the native app under the phase 16 acceptance requirements."
+  },
+  {
+    "id": "H17",
+    "title": "Environment",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayPresence.swift",
+      "ios-rebuild/Sources/FridayDisplay.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Activity palette, local illumination and surface emission.",
+    "remaining": "Verify every event source and transitions over light and dark workspaces.",
+    "automated": "Subset only",
+    "evidence": [
+      "development/portable69.txt"
+    ],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify environment in the native app under the phase 17 acceptance requirements."
+  },
+  {
+    "id": "H18",
+    "title": "Appearance",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/CinemaStudio.swift",
+      "ios-rebuild/Sources/GravityPreview.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Saved preferences, profiles and glass surface option.",
+    "remaining": "Test imports, manual overrides and upgrade restoration.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify appearance in the native app under the phase 18 acceptance requirements."
+  },
+  {
+    "id": "H19",
+    "title": "Arrival",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayLivingLayer.swift",
+      "ios-rebuild/Sources/FridayPersonality.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Existing local suggestions, conversation recovery and interruption policy retained.",
+    "remaining": "Test launch after upgrade, cooldown, quiet settings and calendar relevance.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify arrival in the native app under the phase 19 acceptance requirements."
+  },
+  {
+    "id": "H20",
+    "title": "Standby",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayDisplay.swift",
+      "ios-rebuild/Sources/FridayPortrait.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Motion follows actual mood, travel and foreground state.",
+    "remaining": "Check prolonged idle use and agent handoffs.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify standby in the native app under the phase 20 acceptance requirements."
+  },
+  {
+    "id": "H21",
+    "title": "Native rendering",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayDisplay.swift",
+      "ios-rebuild/Sources/PresenceMesh.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "SceneKit skinner, morpher, native particle emitter and SwiftUI interaction.",
+    "remaining": "Measure GPU cost and compare alternatives before engine migration.",
+    "automated": "Subset only",
+    "evidence": [
+      "development/portable69.txt"
+    ],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify native rendering in the native app under the phase 21 acceptance requirements."
+  },
+  {
+    "id": "H22",
+    "title": "Resource control",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayPortrait.swift",
+      "ios-rebuild/Sources/PresenceMesh.swift",
+      "ios-rebuild/Sources/FridayDisplay.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Power caps, memory purge, adaptive secondary effects and small fallback.",
+    "remaining": "Collect actual GPU frames, CPU, memory and power by profile. No sustained performance claim.",
+    "automated": "Subset only",
+    "evidence": [
+      "development/portable69.txt"
+    ],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify resource control in the native app under the phase 22 acceptance requirements."
+  },
+  {
+    "id": "H23",
+    "title": "Shared integration",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridayLivingLayer.swift",
+      "ios-rebuild/Sources/WorkspaceJourney.swift",
+      "ios-rebuild/Sources/GravityPreview.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Reuses Friday session, guide geometry, records and missions.",
+    "remaining": "Verify uninterrupted integration across all screens and extended services.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H02"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify shared integration in the native app under the phase 23 acceptance requirements."
+  },
+  {
+    "id": "H24",
+    "title": "Visual acceptance",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/FridaySimulatorCheck.swift",
+      "ios-rebuild/Character/bake.py",
+      "ios-rebuild/Character/README.md"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Independent Blender previews and simulator calibration path.",
+    "remaining": "Review native frames and motion. Hyperrealism not accepted.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H01",
+      "H02",
+      "H03",
+      "H04",
+      "H05",
+      "H06",
+      "H07",
+      "H08",
+      "H09",
+      "H10",
+      "H11",
+      "H12",
+      "H13",
+      "H14",
+      "H15",
+      "H16",
+      "H17",
+      "H18",
+      "H19",
+      "H20",
+      "H21",
+      "H22",
+      "H23"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify visual acceptance in the native app under the phase 24 acceptance requirements."
+  },
+  {
+    "id": "H25",
+    "title": "Device verification",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/VerificationLedger.swift",
+      "ios-rebuild/Sources/GuidedWalkthrough.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Added guided observations and retained endurance presets.",
+    "remaining": "Run all physical sessions and record actual evidence.",
+    "automated": "Subset only",
+    "evidence": [
+      "development/portable69.txt"
+    ],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H01",
+      "H02",
+      "H03",
+      "H04",
+      "H05",
+      "H06",
+      "H07",
+      "H08",
+      "H09",
+      "H10",
+      "H11",
+      "H12",
+      "H13",
+      "H14",
+      "H15",
+      "H16",
+      "H17",
+      "H18",
+      "H19",
+      "H20",
+      "H21",
+      "H22",
+      "H23",
+      "H24"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify device verification in the native app under the phase 25 acceptance requirements."
+  },
+  {
+    "id": "H26",
+    "title": "Release",
+    "directive": "Friday Hyperrealistic Holographic Rebuild",
+    "files": [
+      "ios-rebuild/Sources/PresenceMesh.swift",
+      "ios-rebuild/Sources/VerificationLedger.swift"
+    ],
+    "implementation": "Partially implemented",
+    "scope": "Development branch and Personal package checks.",
+    "remaining": "Verify native, signing, upgrade, regression and hardware gates before release.",
+    "automated": "Requires retesting",
+    "evidence": [],
+    "physical": "Requires retesting",
+    "dependencies": [
+      "H01",
+      "H02",
+      "H03",
+      "H04",
+      "H05",
+      "H06",
+      "H07",
+      "H08",
+      "H09",
+      "H10",
+      "H11",
+      "H12",
+      "H13",
+      "H14",
+      "H15",
+      "H16",
+      "H17",
+      "H18",
+      "H19",
+      "H20",
+      "H21",
+      "H22",
+      "H23",
+      "H24",
+      "H25"
+    ],
+    "external": [
+      "Physical iPhone and compatible signing for device acceptance"
+    ],
+    "acceptance": "Complete the remaining work and verify release in the native app under the phase 26 acceptance requirements."
+  }
+]

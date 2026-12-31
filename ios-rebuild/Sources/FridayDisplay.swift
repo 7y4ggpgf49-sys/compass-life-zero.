@@ -172,9 +172,9 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
         for i in face.indices { morph.setWeight(CGFloat(face[i]),forTargetAt:i) }
         for (suffix,s) in [(".L",1.0),(".R",-1.0)] {
             let stride = pose.stride*s
-            let aim = max(0,s*aimX)
+            let aim = min(1,max(0,s*aimX)+(s>0 ? abs(aimY)*0.7 : 0))*p.gestures
             let lift = min(1,(s>0 ? wave : wave*0.16)+aim)
-            angle("eye"+suffix,-expression.gaze.y*0.13,expression.gaze.x*0.19-s*0.008)
+            angle("eye"+suffix,aimY*0.15-expression.gaze.y*0.13,aimX*0.16+expression.gaze.x*0.19-s*0.008)
             angle("upperarm01"+suffix,0.12*stride,0,s*(-0.60+lift*0.51+aim*(0.88-aimY*0.74)))
             angle("lowerarm01"+suffix,-0.53*lift,0.03*stride,s*lift*0.21)
             angle("wrist"+suffix,0.12*lift,s*0.22*lift,0.11*lift*sin(5*t))
