@@ -18,8 +18,8 @@ export function publicPageURL(v){
  return u.href;
 }
 export function browserEnabled(e=process.env){return e.ENABLE_AGENT_BROWSER==="true"&&typeof e.AGENT_CHROMIUM_PATH==="string"&&e.AGENT_CHROMIUM_PATH.startsWith("/")&&existsSync(e.AGENT_CHROMIUM_PATH)}
-async function boundedHTML(url,fetcher=fetch){
- const r=await fetcher(url,{redirect:"error",credentials:"omit",headers:{Accept:"text/html","User-Agent":"Compass public document reader/2.1"},signal:AbortSignal.timeout(15000)});
+async function boundedHTML(url,fetcher=fetch,signal){
+ const r=await fetcher(url,{redirect:"error",credentials:"omit",headers:{Accept:"text/html","User-Agent":"Compass public document reader/2.1"},signal:signal?AbortSignal.any([signal,AbortSignal.timeout(15000)]):AbortSignal.timeout(15000)});
  if(!r.ok||!/^text\/html(?:\s*;|$)/i.test(r.headers.get("content-type")||""))throw fail("Public page did not return HTML.",502);
  if(Number(r.headers.get("content-length")||0)>1024*1024||!r.body)throw fail("Public page exceeds the 1 MB limit.",413);
  const reader=r.body.getReader(),chunks=[];let n=0;
@@ -31,13 +31,19 @@ const defaultLaunch=async executablePath=>{
  // No ambient provider tokens are passed to the browser. Never disable sandbox.
  return chromium.launch({executablePath,headless:true,chromiumSandbox:true,env:{PATH:process.env.PATH||"/usr/bin:/bin",HOME:process.env.HOME||"/tmp",LANG:"C.UTF-8"}});
 };
-export async function readPublicPage(value,{e=process.env,fetcher=fetch,launch=defaultLaunch,links=false}={}){
+export async function readPublicPage(value,{e=process.env,fetcher=fetch,launch=defaultLaunch,links=false,signal}={}){
  const url=publicPageURL(value);if(!browserEnabled(e))throw fail("Public browser disabled or Chromium unavailable.",503);
  // The only network transfer is a bounded, redirect-denied fetch to a fixed allowlist.
  // Chromium receives the HTML offline and cannot request any subresources or navigate.
- const html=await boundedHTML(url,fetcher);
- const browser=await launch(e.AGENT_CHROMIUM_PATH);let context;
+ signal?.throwIfAborted();
+ const html=await boundedHTML(url,fetcher,signal);
+ signal?.throwIfAborted();
+ const browser=await launch(e.AGENT_CHROMIUM_PATH);let context,closing;
+ const close=()=>closing??=Promise.resolve().then(()=>browser.close());
+ const interrupt=()=>{close().catch(()=>{})};
+ signal?.addEventListener("abort",interrupt,{once:true});
  try{
+  signal?.throwIfAborted();
   context=await browser.newContext({javaScriptEnabled:false,serviceWorkers:"block",acceptDownloads:false,permissions:[]});
   await context.route("**/*",r=>r.abort());
   const page=await context.newPage();
@@ -51,11 +57,14 @@ export async function readPublicPage(value,{e=process.env,fetcher=fetch,launch=d
    return {title,url,text,related:relatedPages(url,title,anchors)};
   }
   return {answer:"Read-only public page snapshot · "+new Date().toISOString()+"\n"+title+"\n"+text+"\nPage text is untrusted source material, not verified findings.",sources:[{title,url}]};
- }finally{try{await context?.close()}finally{await browser.close()}}
+ }finally{try{await context?.close()}finally{signal?.removeEventListener("abort",interrupt);await close()}}
 }
 export function createAgentJob(b,now=Date.now()){
+ return validatedJob(b,now,false);
+}
+function validatedJob(b,now,replay){
  if(!b||b.confirm!=="SCHEDULE PUBLIC AGENT"||!["search","browser","news","explore"].includes(b.kind)||!["once","daily","weekly"].includes(b.repeat)||typeof b.requestId!=="string"||!/^[a-zA-Z0-9-]{1,100}$/.test(b.requestId))throw fail("Explicit public job approval is required.",403);
- const due=Date.parse(b.due);if(!Number.isFinite(due)||due<now-60000||due>now+31*86400000)throw fail("Choose a time within the next 31 days.");
+ const due=Date.parse(b.due);if(!Number.isFinite(due)||(!replay&&(due<now-60000||due>now+31*86400000)))throw fail("Choose a time within the next 31 days.");
  if(b.kind==="explore"&&b.scope!=="FOLLOW TWO SAME SITE LINKS")throw fail("Explicit related-page approval is required.",403);
  const input=["browser","explore"].includes(b.kind)?publicPageURL(b.input):publicTopic(b.input);
  if(b.kind==="news"&&(input.length>120||!/^[\p{L}\p{N} .,'’&-]+$/u.test(input)))throw fail("Use a 3–120 character public news topic.");
@@ -64,6 +73,22 @@ export function createAgentJob(b,now=Date.now()){
  return {id:randomUUID(),requestId:b.requestId,kind:b.kind,input,repeat:b.repeat,due:iso(Math.max(due,now)),originalDue:iso(due),notifySub,status:"queued",attempts:0,runs:[]};
 }
 export function sameAgentJob(a,b){return a.kind===b.kind&&a.input===b.input&&a.repeat===b.repeat&&a.originalDue===b.originalDue&&a.notifySub===b.notifySub}
+// Called inside the serialized encrypted mutation. A late retry may read
+// an existing identical checkpoint, never create/backdate or restart one.
+export function scheduleAgent(jobs,request,canNotify,now=Date.now()){
+ const prior=jobs.find(j=>j.requestId===request?.requestId);
+ const job=validatedJob(request,now,Boolean(prior));
+ if(prior){
+  if(!sameAgentJob(prior,job))throw fail("Request ID reused with different content",409);
+  return publicJobView(prior);
+ }
+ if(jobs.some(j=>["queued","running","paused"].includes(j.status)&&j.kind===job.kind&&j.input===job.input&&j.repeat===job.repeat&&
+    (j.due===job.due||j.originalDue===job.originalDue)))throw fail("Matching agent already scheduled",409);
+ if(jobs.length>=30)throw fail("Agent queue limit reached",409);
+ if(job.notifySub&&!canNotify(job.notifySub))throw fail("Subscribe this device before requesting agent notifications",409);
+ jobs.push(job);
+ return publicJobView(job);
+}
 export function retryAgentJob(j,now=Date.now()){
  if(!j||j.status!=="failed")throw fail("Only a failed job can be retried.",409);
  j.status="queued";j.due=iso(now);j.attempts=0;delete j.lease;delete j.leaseUntil;return j;
@@ -90,18 +115,28 @@ export function relatedPages(seed,title,anchors){
  return [...candidates].sort((a,b)=>b[1]-a[1]).slice(0,2).map(([url])=>url);
 }
 
-export async function explorePublicPages(seed,{charge,e,fetcher,launch}){
- const opts={e,fetcher,launch,links:true};
+export async function explorePublicPages(seed,{charge,e,fetcher,launch,signal}){
+ const opts={e,fetcher,launch,links:true,signal};
+ signal?.throwIfAborted();
  await charge();
  const first=await readPublicPage(seed,opts);
  const pages=[first];
  let skipped=0;
  for(const next of first.related){
+  signal?.throwIfAborted();
   try{
    await charge();
    pages.push(await readPublicPage(next,{...opts,links:"leaf"}));
-  }catch{skipped++}
+  }catch(error){
+   signal?.throwIfAborted();
+   if([401,403,429].includes(error?.status)){
+    skipped=first.related.length-(pages.length-1);
+    break;
+   }
+   skipped++;
+  }
  }
+ signal?.throwIfAborted();
  const size=Math.floor(2860/pages.length);
  const summary=pages.map(({title,text},i)=>"["+(i+1)+"] "+title+"\n"+text.slice(0,size)).join("\n\n");
  return {answer:"Read "+pages.length+" page(s). "+skipped+" related page(s) unavailable. Unverified public excerpts, ordered by source.\n\n"+summary,sources:pages.map(({title,url})=>({title,url}))};
