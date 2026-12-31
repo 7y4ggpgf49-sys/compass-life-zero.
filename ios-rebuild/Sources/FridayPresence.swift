@@ -154,3 +154,23 @@ struct ProjectionPose {
         stride += (sin(angle)*movement*(1-seat)-stride)*(1-exp(-dt*14))
     }
 }
+
+/// Preserve the same six core paths at every quality level. Only the outer
+/// strands and secondary effects fade out under load.
+struct FridayRibbonBudget {
+    private(set) var detail = 1.0
+    mutating func update(interval:Double,reduced:Bool) {
+        guard interval.isFinite,interval>0 else { return }
+        let amount = min(interval,0.05)
+        detail = reduced ? max(0,detail-amount*3) : min(1,detail+amount*1.5)
+    }
+    static func sampleStep(diameter:Double) -> Int {
+        diameter > 110 ? 1 : diameter > 64 ? 2 : 3
+    }
+    static func stroke(radius:Double) -> Double {
+        min(1.25,max(0.48,radius*0.004))
+    }
+    static func weight(index:Int,detail:Double) -> Double {
+        index < 6 ? 1 : min(1,max(0,detail*3-Double(index%3)))
+    }
+}

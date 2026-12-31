@@ -367,22 +367,24 @@ private final class EnergyClock:ObservableObject,@unchecked Sendable {
     private var phase = 0.0
     private var last:Double?
     private var budget = MotionBudget()
-    func sample(now:Double,rate:Int,speed:Double,active:Bool) -> (time:Double,reduced:Bool) {
+    private var ribbons = FridayRibbonBudget()
+    func sample(now:Double,rate:Int,speed:Double,active:Bool) -> (time:Double,detail:Double) {
         lock.withLock {
             guard active else {
                 last = nil
-                return (phase,budget.reduced)
+                return (phase,ribbons.detail)
             }
             if let previous = last {
                 let gap = now-previous
-                guard gap>0 else { return (phase,budget.reduced) }
+                guard gap>0 else { return (phase,ribbons.detail) }
                 if gap<0.5 {
                     budget.sample(gap,rate:rate)
+                    ribbons.update(interval:gap,reduced:budget.reduced)
                     phase += min(0.08,gap)*min(1.5,max(0.5,speed))
                 }
             }
             last = now
-            return (phase,budget.reduced)
+            return (phase,ribbons.detail)
         }
     }
 }
@@ -413,16 +415,16 @@ private struct FridayCore:View,Animatable {
                 context.translateBy(x:size.width/2,y:size.height/2)
                 let frame = clockState.sample(now:clock.date.timeIntervalSinceReferenceDate,
                     rate:rate,speed:input.speed,active:input.active)
-                paint(&context,diameter:diameter,time:frame.time,reduced:frame.reduced)
+                paint(&context,diameter:diameter,time:frame.time,detail:frame.detail)
                 #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
                 EnergyProbe.shared.drewFrame()
                 #endif
             }
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
-    private func paint(_ g:inout GraphicsContext,diameter:Double,time:Double,reduced:Bool) {
-        let compact = reduced || input.quiet || input.form == .minimal || input.detail == 0
-        let rich = input.detailed && !compact && diameter>110
+    private func paint(_ g:inout GraphicsContext,diameter:Double,time:Double,detail:Double) {
+        let richness = input.quiet || input.form == .minimal || input.detail == 0 ? 0.0 : detail
+        let rich = input.detailed && diameter>110
         let compression = min(1,max(0,input.transport))
         let light = min(1,max(0.2,input.brightness))
         let beat = input.signal.pulse*min(1,max(0,input.expression))
@@ -446,9 +448,9 @@ private struct FridayCore:View,Animatable {
         let yaw = input.yaw+twist+min(1,max(-1,input.turn))*0.17
         let flow = EnergyFlow(phase:t*0.76,roll:yaw,width:width,voice:beat,
                               shimmer:input.signal.shimmer,compression:compression)
-        let strands = compact ? 6 : (rich ? 27 : 12)
-        let step = compact ? 6 : (rich ? 1 : 3)
-        let line = max(0.48,r*(rich ? 0.004 : 0.022))
+        let strands = rich ? 27 : 12
+        let step = FridayRibbonBudget.sampleStep(diameter:diameter)
+        let line = FridayRibbonBudget.stroke(radius:r)
         let highlight = min(1,max(0,input.hair))
         let fade = 0.45+light*0.55
         let ribbon = Gradient(colors:[amber.opacity(0.3),tint.opacity(0.9),glow,tint,amber.opacity(0.35)])
@@ -457,18 +459,20 @@ private struct FridayCore:View,Animatable {
         let shading = GraphicsContext.Shading.linearGradient(ribbon,startPoint:CGPoint(x:-x,y:-y),endPoint:CGPoint(x:x,y:y))
         g.blendMode = .screen
         for i in 0..<strands {
+            let weight = FridayRibbonBudget.weight(index:i,detail:richness)
+            guard weight > 0 else { continue }
             let path = flow.ribbon(i,strands:strands,radius:r,step:step)
-            if i<3 && !compact {
-                g.opacity = 0.14*fade
+            if i<3 && richness>0 {
+                g.opacity = 0.14*fade*richness
                 g.stroke(path,with:.color(tint),lineWidth:line*5)
             }
-            g.opacity = (i<3 ? 0.91 : (0.29+highlight*0.48))*fade
+            g.opacity = (i<3 ? 0.91 : (0.29+highlight*0.48))*fade*weight
             g.stroke(path,with:shading,lineWidth:i<3 ? line*1.75 : line)
         }
         g.opacity = fade
         halo(&g,radius:r*(aperture+beat*0.14+compression*0.18),gradient:center)
-        if !compact {
-            let count = Int(min(1,max(0,input.density)) * (rich ? 156 : 20))
+        if richness>0 {
+            let count = Int(min(1,max(0,input.density)) * richness * (rich ? 156 : 20))
             let dot = max(0.55,diameter*0.0025)*min(2,max(0.5,input.point))
             var seeds = Path()
             for seed in FridaySpark.pool.prefix(count) {

@@ -2,6 +2,25 @@ import Foundation
 
 @main enum FridayPresenceTest {
     static func main() {
+        var ribbons = FridayRibbonBudget()
+        for reduced in [true,false] {
+            for _ in 0..<90 {
+                let prior = ribbons.detail
+                ribbons.update(interval:1.0/60,reduced:reduced)
+                precondition(abs(ribbons.detail-prior)<0.051)
+                for index in 0..<6 {
+                    precondition(FridayRibbonBudget.weight(index:index,detail:ribbons.detail)==1)
+                }
+            }
+            precondition(ribbons.detail == (reduced ? 0 : 1))
+        }
+        for diameter in [48.0,88,110,250,520,1024] {
+            let count = 144/FridayRibbonBudget.sampleStep(diameter:diameter)
+            precondition(count >= (diameter>110 ? 144 : 48))
+            precondition(FridayRibbonBudget.stroke(radius:diameter/2)<=1.25)
+        }
+        precondition((0..<27).filter { FridayRibbonBudget.weight(index:$0,detail:0)>0 }.count == 6)
+        print("PASS • stable core paths, bounded stroke, gradual detail loss and recovery")
         for blink in [0.0,0.25,0.5,0.98,1.0] {
             for brow in [-1.0,0.0,0.5,1,.nan] {
                 let weights = ProjectionPose.weights(blink:blink,jaw:1,smile:0.5,brow:brow,shimmer:0.3)

@@ -13,6 +13,9 @@ import CryptoKit
     private var spans = [String]()
     private var worst = 0.0
     private var stalled = "none"
+    private var pulse:Task<Void,Never>?
+    private var slowestWake = 0.0
+    private var fromStage = "startup", toStage = "startup"
     func mark(_ next:String) {
         let now = ProcessInfo.processInfo.systemUptime
         spans.append(label+"="+String(Int((now-started)*1000)))
@@ -24,6 +27,24 @@ import CryptoKit
         label = "startup"
         started = ProcessInfo.processInfo.systemUptime
         stamps.removeAll(); spans.removeAll(); worst = 0; stalled = "none"
+        // A late display callback can span several operations. Measure
+        // executor wake delay independently for this simulator fixture.
+        pulse?.cancel()
+        slowestWake = 0
+        pulse = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                let before = ProcessInfo.processInfo.systemUptime
+                guard let stage = self?.label else { return }
+                do { try await Task.sleep(for:.milliseconds(50)) } catch { return }
+                let late = max(0,ProcessInfo.processInfo.systemUptime-before-0.05)
+                guard let self,!Task.isCancelled else { return }
+                if late > self.slowestWake {
+                    self.slowestWake = late
+                    self.fromStage = stage
+                    self.toStage = self.label
+                }
+            }
+        }
         let source = CADisplayLink(target:self,selector:#selector(frame(_:)))
         source.add(to:.main,forMode:.common)
         link = source
@@ -38,10 +59,12 @@ import CryptoKit
     func end() -> String {
         link?.invalidate()
         link = nil
+        pulse?.cancel(); pulse = nil
         guard stamps.count > 1,let first = stamps.first,let last = stamps.last,last > first else { return "No display ticks" }
         mark("end")
         let gaps = zip(stamps.dropFirst(),stamps).map { next,prior in next-prior }
-        return "Simulator display callbacks \(stamps.count) • mean Hz \(Double(gaps.count)/(last-first)) • longest gap \(gaps.max() ?? 0)s • observed during \(stalled) • wall ms "+spans.joined(separator:",")
+        let wake = " • wake delay "+String(slowestWake)+"s from "+fromStage+" to "+toStage
+        return "Simulator display callbacks \(stamps.count) • mean Hz \(Double(gaps.count)/(last-first)) • longest gap \(gaps.max() ?? 0)s • observed during \(stalled) • wall ms "+spans.joined(separator:",")+wake
     }
 }
 
