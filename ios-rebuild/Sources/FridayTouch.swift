@@ -38,7 +38,7 @@ struct FridaySurface:View {
                         }
                         Spacer()
                         if state != .reasoning {
-                            if animate { FridaySignal().environmentObject(voice) }
+                            if animate { FridayAudioMeterStrip().environmentObject(voice) }
                             Button("Stop") { owner.voiceStop = UUID(); voice.stop() }.frame(minHeight:44)
                         }
                     }.padding(.horizontal).background(.bar)
@@ -49,7 +49,7 @@ struct FridaySurface:View {
     }
 }
 
-private struct FridaySignal:View {
+private struct FridayAudioMeterStrip:View {
     @AppStorage("gravity.audio") private var enabled = true
     @AppStorage("gravity.voiceGain") private var gain = 1.0
     private func amplitude(_ level:Float) -> CGFloat { CGFloat(min(1,max(0,Double(level)*gain))) }

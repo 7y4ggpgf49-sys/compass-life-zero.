@@ -37,6 +37,21 @@ def fixtures(text=FIXTURE,grid=GRID):
 
 
 class InventoryTests(unittest.TestCase):
+    def test_presentation_type_names(self):
+        # File-local views may shadow a shared type and fail the app build.
+        sources = files()
+        decl = re.compile(r'^(?:@\w+ |(?:public|private|internal|final|indirect|fileprivate) )*(?:actor|struct|class|enum|protocol|typealias) (\w+)', re.M)
+        owners = {}
+        for path, text in sources.items():
+            if path.startswith('Sources/'):
+                for name in decl.findall(text):
+                    owners.setdefault(name, []).append(path)
+        for path in ['Sources/FridayTouch.swift','Sources/NativeDestinations.swift','Sources/FridayGravity.swift']:
+            names = decl.findall(sources[path])
+            self.assertTrue(names)
+            for name in names:
+                self.assertEqual(owners[name], [path], name)
+
     def test_exact_guide_targets(self):
         sources = files()
         rows = generate(sources)

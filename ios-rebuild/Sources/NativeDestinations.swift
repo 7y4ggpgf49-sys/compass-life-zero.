@@ -3,7 +3,7 @@ import SwiftData
 
 /// Group existing destinations without duplicating their implementations or
 /// changing the IDs used by Friday, shortcuts, and saved workspace preferences.
-private enum LifeArea: String, CaseIterable {
+private enum LifeDirectoryCategory: String, CaseIterable {
     case personal = "Personal"
     case financial = "Finance"
     case physical = "Physical health"
@@ -129,8 +129,8 @@ struct LifeDirectory: View {
             Section("Favorites") { ForEach(favorites) { LifeLaunchRow(entry: $0) } }
         }
         Section {
-            ForEach(LifeArea.allCases, id: \.self) { area in
-                let entries = WorkspaceEntry.all.filter { LifeArea.area(for: $0.id) == area }
+            ForEach(LifeDirectoryCategory.allCases, id: \.self) { area in
+                let entries = WorkspaceEntry.all.filter { LifeDirectoryCategory.area(for: $0.id) == area }
                 if !entries.isEmpty {
                     NavigationLink {
                         List(entries) { LifeLaunchRow(entry: $0) }
@@ -154,7 +154,7 @@ struct LifeDirectory: View {
 
     @ViewBuilder private var results: some View {
         let found = WorkspaceEntry.all.filter { item in
-            let area = LifeArea.area(for: item.id)
+            let area = LifeDirectoryCategory.area(for: item.id)
             return matches([item.title, item.group, item.terms, area.rawValue].joined(separator: " "))
         }
         let plannerMatches = matches("Planner day week schedule deadlines tasks")

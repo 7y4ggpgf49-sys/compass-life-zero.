@@ -1838,8 +1838,8 @@
   ],
   "fields": []
  },
- "FridaySignal": {
-  "title": "Friday Signal",
+ "FridayAudioMeterStrip": {
+  "title": "Friday Audio Meter Strip",
   "route": null,
   "controls": [],
   "fields": []
