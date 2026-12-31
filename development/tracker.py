@@ -155,6 +155,23 @@ for line in (root/'extensions.txt').read_text().splitlines():
 keys={x['id'] for x in extensions}
 assert keys=={f'G{i:02d}' for i in range(1,21)}|{f'A{i:02d}' for i in range(1,27)} and len(extensions)==46
 assert all(set(row['dependencies'])<=keys|set(map(str,range(1,94))) for row in extensions)
+for run in ('apple67','apple68'):
+    evidence=json.loads((root/(run+'.json')).read_text())
+    assert len(evidence['simulator'])==len({row['test'] for row in evidence['simulator']})==19
+    assert any(row['test']=='testGuidedSessionPauseResume' for row in evidence['simulator'])
+    report[run]=evidence
+for row in extensions:
+    if row['id'] in ('G01','G16','A19'):
+        row['evidence'].append('Build 68 Personal simulator • testGuidedSessionPauseResume passed. No device result.')
+        row['automated']='Subset only'
+    if row['id'] in ('G02','G03','G13'):
+        row['evidence'].append('Build 68 inventory test matches 120 tagged literal fields to unique source locations. Exact navigation not established.')
+        row['automated']='Subset only'
+    if row['id']=='A16':
+        row['knownFailures'].append('Startup simulator callback gaps of 3.60s and 2.04s in Build 68. Hardware impact unknown.')
+    if row['id'] in ('G20','A24','A26'):
+        row['evidence'].append('Build 68 unsigned packaging, full app, widget, Watch compilation and 19 simulator UI tests passed.')
+        row['automated']='Subset only'
 report['extensions']=extensions
 report['scope']+=' G01–20 and A01–26 extend the baseline. Source references indicate relevant code only. No separate numbered set of 41 decisions was supplied.'
 body=json.dumps(report,indent=2,ensure_ascii=False)+'\n'

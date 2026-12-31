@@ -6512,6 +6512,248 @@
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
     }
   ],
+  "apple67": {
+    "build": 67,
+    "source": "9d21ad6",
+    "nativeRun": 52879208023,
+    "regressionRun": 52879207809,
+    "packageRun": 52879200109,
+    "artifactID": 18295101183,
+    "artifactSHA256": "a32b73f8441eadf3a2afdd172bb1f6c7f99e9198d3b802ba63da3b08a0d0dd5b",
+    "signing": "Unsigned Personal. CI checksum and archive passed. No independent device installation.",
+    "simulator": [
+      {
+        "test": "testAppearanceStudioEntry",
+        "seconds": 113.881,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testAssistantAndRoamingControls",
+        "seconds": 123.328,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testAwakeningGreetsOnceWithoutMicrophone",
+        "seconds": 36.842,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testGlassControlsRemainInteractive",
+        "seconds": 73.781,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testGuidedSessionPauseResume",
+        "seconds": 35.302,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testIsolatedRelaunch",
+        "seconds": 14.196,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testLifeSetupResume",
+        "seconds": 92.556,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testLongConversationKeepsFullTextAsPassagesAdvance",
+        "seconds": 19.152,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testManualDragAndReopen",
+        "seconds": 16.307,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testMissionControlReviewGate",
+        "seconds": 31.712,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testNestedEditorsWithFriday",
+        "seconds": 36.569,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testOrbitalReplyFocusesKeyboard",
+        "seconds": 37.613,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testPersonalWorkspaceConversations",
+        "seconds": 77.231,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testPinDismissReopenAndExpand",
+        "seconds": 39.2,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testPresenceChangesPixelsWithoutRoaming",
+        "seconds": 12.324,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testPresenceChangesWithActivityAndRestores",
+        "seconds": 11.205,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testRepeatedReplyAndCancel",
+        "seconds": 76.464,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testSettingsAndEveryRootTabWithFriday",
+        "seconds": 126.038,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testVerificationCenterOpensFromSettings",
+        "seconds": 27.539,
+        "status": "Passed in simulator"
+      }
+    ],
+    "performance": [
+      {
+        "mode": "hologram",
+        "callbacks": 87,
+        "meanHz": 7.863600155712952,
+        "longestGapSeconds": 4.819105375000049
+      },
+      {
+        "mode": "economy",
+        "callbacks": 84,
+        "meanHz": 11.705755250921637,
+        "longestGapSeconds": 1.407260625000049
+      }
+    ]
+  },
+  "apple68": {
+    "build": 68,
+    "source": "37ab77ef67d9788221c7c9f218cce4dd8540781c",
+    "nativeRun": 52880196158,
+    "regressionRun": 52880196093,
+    "packageRun": 52880187075,
+    "artifactID": 18294827811,
+    "artifactSHA256": "235caee01ed8d126ea80f78ac7481f0912a6035b1fb394e38ede897442d9093a",
+    "signing": "Unsigned Personal. CI checksum and archive passed. No independent device installation.",
+    "simulator": [
+      {
+        "test": "testAppearanceStudioEntry",
+        "seconds": 36.11,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testAssistantAndRoamingControls",
+        "seconds": 60.251,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testAwakeningGreetsOnceWithoutMicrophone",
+        "seconds": 24.752,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testGlassControlsRemainInteractive",
+        "seconds": 67.693,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testGuidedSessionPauseResume",
+        "seconds": 34.569,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testIsolatedRelaunch",
+        "seconds": 13.738,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testLifeSetupResume",
+        "seconds": 72.563,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testLongConversationKeepsFullTextAsPassagesAdvance",
+        "seconds": 19.778,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testManualDragAndReopen",
+        "seconds": 14.852,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testMissionControlReviewGate",
+        "seconds": 26.605,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testNestedEditorsWithFriday",
+        "seconds": 31.665,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testOrbitalReplyFocusesKeyboard",
+        "seconds": 22.467,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testPersonalWorkspaceConversations",
+        "seconds": 61.649,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testPinDismissReopenAndExpand",
+        "seconds": 26.435,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testPresenceChangesPixelsWithoutRoaming",
+        "seconds": 12.86,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testPresenceChangesWithActivityAndRestores",
+        "seconds": 12.05,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testRepeatedReplyAndCancel",
+        "seconds": 49.434,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testSettingsAndEveryRootTabWithFriday",
+        "seconds": 82.57,
+        "status": "Passed in simulator"
+      },
+      {
+        "test": "testVerificationCenterOpensFromSettings",
+        "seconds": 45.955,
+        "status": "Passed in simulator"
+      }
+    ],
+    "performance": [
+      {
+        "mode": "hologram",
+        "callbacks": 69,
+        "meanHz": 7.2867068392816465,
+        "longestGapSeconds": 3.600925916666597
+      },
+      {
+        "mode": "economy",
+        "callbacks": 93,
+        "meanHz": 12.185863424882648,
+        "longestGapSeconds": 2.04402708333339
+      }
+    ]
+  },
   "extensions": [
     {
       "id": "G01",
@@ -6528,10 +6770,12 @@
       "remaining": "Verify modals, keyboard and automatic sizing with large type",
       "implementation": "Partially implemented",
       "configuration": "Not assessed",
-      "automated": "No complete verification",
+      "automated": "Subset only",
       "physical": "Physical verification required",
       "knownFailures": [],
-      "evidence": [],
+      "evidence": [
+        "Build 68 Personal simulator • testGuidedSessionPauseResume passed. No device result."
+      ],
       "externalBlockers": []
     },
     {
@@ -6550,10 +6794,12 @@
       "remaining": "Map remaining conditional, parameterized and modal targets with cancellation and draft restoration",
       "implementation": "Partially implemented",
       "configuration": "Not assessed",
-      "automated": "No complete verification",
+      "automated": "Subset only",
       "physical": "Physical verification required",
       "knownFailures": [],
-      "evidence": [],
+      "evidence": [
+        "Build 68 inventory test matches 120 tagged literal fields to unique source locations. Exact navigation not established."
+      ],
       "externalBlockers": []
     },
     {
@@ -6575,7 +6821,8 @@
       "physical": "Physical verification required",
       "knownFailures": [],
       "evidence": [
-        "verification_inventory_test.py • 5 checks passed. Registry discovery only."
+        "verification_inventory_test.py • 5 checks passed. Registry discovery only.",
+        "Build 68 inventory test matches 120 tagged literal fields to unique source locations. Exact navigation not established."
       ],
       "externalBlockers": []
     },
@@ -6789,10 +7036,12 @@
       "remaining": "Implement pointing, adaptive indicators and motion-aware target transitions",
       "implementation": "Partially implemented",
       "configuration": "Not assessed",
-      "automated": "No complete verification",
+      "automated": "Subset only",
       "physical": "Physical verification required",
       "knownFailures": [],
-      "evidence": [],
+      "evidence": [
+        "Build 68 inventory test matches 120 tagged literal fields to unique source locations. Exact navigation not established."
+      ],
       "externalBlockers": []
     },
     {
@@ -6856,7 +7105,8 @@
       "physical": "Physical verification required",
       "knownFailures": [],
       "evidence": [
-        "GuideQueueTest.swift • Linux Swift, Build 67 queue subset passed"
+        "GuideQueueTest.swift • Linux Swift, Build 67 queue subset passed",
+        "Build 68 Personal simulator • testGuidedSessionPauseResume passed. No device result."
       ],
       "externalBlockers": []
     },
@@ -6941,10 +7191,12 @@
       "remaining": "Complete integrated device paths and validate signed upgrade",
       "implementation": "Partially implemented",
       "configuration": "Not assessed",
-      "automated": "No complete verification",
+      "automated": "Subset only",
       "physical": "Physical verification required",
       "knownFailures": [],
-      "evidence": [],
+      "evidence": [
+        "Build 68 unsigned packaging, full app, widget, Watch compilation and 19 simulator UI tests passed."
+      ],
       "externalBlockers": []
     },
     {
@@ -7294,7 +7546,8 @@
       "automated": "No complete verification",
       "physical": "Physical verification required",
       "knownFailures": [
-        "Simulator frame gaps on Build 66"
+        "Simulator frame gaps on Build 66",
+        "Startup simulator callback gaps of 3.60s and 2.04s in Build 68. Hardware impact unknown."
       ],
       "evidence": [],
       "externalBlockers": [
@@ -7360,10 +7613,12 @@
       "remaining": "Pass end-to-end Continue acceptance on real device",
       "implementation": "Partially implemented",
       "configuration": "Not assessed",
-      "automated": "No complete verification",
+      "automated": "Subset only",
       "physical": "Physical verification required",
       "knownFailures": [],
-      "evidence": [],
+      "evidence": [
+        "Build 68 Personal simulator • testGuidedSessionPauseResume passed. No device result."
+      ],
       "externalBlockers": []
     },
     {
@@ -7461,10 +7716,12 @@
       "remaining": "Complete untested paths and capture actual device data",
       "implementation": "Partially implemented",
       "configuration": "Not assessed",
-      "automated": "No complete verification",
+      "automated": "Subset only",
       "physical": "Physical verification required",
       "knownFailures": [],
-      "evidence": [],
+      "evidence": [
+        "Build 68 unsigned packaging, full app, widget, Watch compilation and 19 simulator UI tests passed."
+      ],
       "externalBlockers": [
         "Physical iPhone and paired Watch for hardware evidence. Provisioning for restricted capabilities."
       ]
@@ -7506,10 +7763,12 @@
       "remaining": "Final release withheld pending acceptance",
       "implementation": "In progress",
       "configuration": "Not assessed",
-      "automated": "No complete verification",
+      "automated": "Subset only",
       "physical": "Physical verification required",
       "knownFailures": [],
-      "evidence": [],
+      "evidence": [
+        "Build 68 unsigned packaging, full app, widget, Watch compilation and 19 simulator UI tests passed."
+      ],
       "externalBlockers": [
         "Physical iPhone and paired Watch for hardware evidence. Provisioning for restricted capabilities."
       ]
