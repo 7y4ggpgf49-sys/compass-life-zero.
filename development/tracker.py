@@ -129,6 +129,34 @@ for phase in phases:
     if n in (14,15,17,28,91):
         phase['knownFailures']+=' Simulator callback gaps of 1.19s and 3.22s. Profile hardware before judging cause or smoothness.'
 report=dict(apple66=apple,connections=connections,statuses=statuses,baseline=base['commit'],scope='Requirements normalized from the three directives and agent extension. C1–18 are additional acceptance gates, not extra phases. All tasks remain open for individual evidence. Related tests are not end-to-end coverage.',agents=agents,phases=phases)
+# Supplemental acceptance requirements
+extensions=[]
+for line in (root/'extensions.txt').read_text().splitlines():
+    key,title,files,deps,requirements,remaining=line.split('|')
+    refs=['ios-rebuild/Sources/'+name+'.swift' for name in files.split()]
+    assert all((root.parent/path).is_file() for path in refs)
+    evidence=[]
+    if key in {'G04','G05','G16','G18'}:
+        evidence.append('GuideQueueTest.swift • Linux Swift, Build 67 queue subset passed')
+    if key in {'A02','A05'}:
+        evidence.append('ProjectionTest.swift • Linux Swift, Build 67 cash scenarios passed')
+    if key=='G03':
+        evidence.append('verification_inventory_test.py • 5 checks passed. Registry discovery only.')
+    blocks=[]
+    if key in {'A09','A24','G11','A16','A26'}:
+        blocks.append('Physical iPhone and paired Watch for hardware evidence. Provisioning for restricted capabilities.')
+    if key in {'A11','A13','A25'}:
+        blocks.append('Live authorized test accounts and provider configuration for external verification.')
+    extensions.append(dict(id=key,directive='Guided Intelligence' if key.startswith('G') else 'Master completion and advanced intelligence',
+        title=title,requiredScope=requirements,relatedFiles=refs,dependencies=deps.split(),remaining=remaining,
+        implementation=partial if key in {'G01','G02','G03','G04','G05','G06','G08','G10','G11','G13','G15','G16','G17','G18','G19','G20','A02','A03','A05','A07','A09','A10','A11','A12','A16','A17','A18','A19','A23','A24'} else 'In progress',
+        configuration='Not assessed',automated='Subset only' if evidence else 'No complete verification',physical='Physical verification required',
+        knownFailures=['Simulator frame gaps on Build 66'] if key=='A16' else [],evidence=evidence,externalBlockers=blocks))
+keys={x['id'] for x in extensions}
+assert keys=={f'G{i:02d}' for i in range(1,21)}|{f'A{i:02d}' for i in range(1,27)} and len(extensions)==46
+assert all(set(row['dependencies'])<=keys|set(map(str,range(1,94))) for row in extensions)
+report['extensions']=extensions
+report['scope']+=' G01–20 and A01–26 extend the baseline. Source references indicate relevant code only. No separate numbered set of 41 decisions was supplied.'
 body=json.dumps(report,indent=2,ensure_ascii=False)+'\n'
 path=root/'master.json'
 if '--check' in sys.argv:

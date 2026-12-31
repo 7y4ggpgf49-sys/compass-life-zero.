@@ -24,6 +24,10 @@ import Foundation
         s.mode = .interview
         precondition(s.queue(rows,ledger:book,setup:["life.job":.ready,"life.name":.exempt]).isEmpty)
         book.record("button",.fail,method:"fixture")
+        s.reviewed.insert("button")
+        book.setup["connection.mail"] = .exempt
+        let service = GuideSession(mode:.services)
+        precondition(service.queue(rows,ledger:book,setup:map).isEmpty)
         s.mode = .failures
         precondition(s.queue(rows,ledger:book,setup:map) == ["button"])
         s.mode = .automatic

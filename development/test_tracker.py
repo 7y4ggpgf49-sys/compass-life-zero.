@@ -14,7 +14,7 @@ class GateTests(unittest.TestCase):
         current=Path(__file__).resolve().parent
         self.root=Path(scratch.name)/'development'
         self.root.mkdir()
-        for name in ['tracker.py','apple66.json','baseline57.json','progress.json','evidence.json','requirements.txt','agent-acceptance.json']:
+        for name in ['tracker.py','extensions.txt','apple66.json','baseline57.json','progress.json','evidence.json','requirements.txt','agent-acceptance.json']:
             shutil.copy(current/name,self.root/name)
         (self.root.parent/'ios-rebuild').symlink_to(current.parent/'ios-rebuild',target_is_directory=True)
         self.progress=self.root/'progress.json'
@@ -31,6 +31,8 @@ class GateTests(unittest.TestCase):
         report=self.generate()
         self.assertEqual(list(range(1,94)),[p['phase'] for p in report['phases']])
         self.assertEqual(30,len(report['agents']))
+        self.assertEqual(46,len(report["extensions"]))
+        self.assertTrue(all(x["physical"]=="Physical verification required" for x in report["extensions"]))
         for p in report['phases'][:18]:
             self.assertIn('C'+str(p['phase']),p['originalRequirements'])
 

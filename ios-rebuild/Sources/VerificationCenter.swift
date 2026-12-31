@@ -41,6 +41,7 @@ extension VerificationItem {
     @Published var guideOpen = false
     @Published var pendingGuide = [String]()
     private var draftKey:String?
+    private var noteWriter:Task<Void,Never>?
     @Published var selectedVerdict:TestVerdict?
     @Published var alphabetical = false
     @Published var loading = false
@@ -130,6 +131,7 @@ extension VerificationItem {
     func saveSetup(_ item:VerificationItem,_ state:SetupState) {
         guard !item.id.hasPrefix("life.") else { return }
         book.setup[item.id] = state
+        rebuildGuide()
         if book.verdict(item.id) == .pass { book.record(item.id,.retest,method:"Setup changed") }
         persist()
     }
@@ -266,9 +268,9 @@ struct VerificationHost:ViewModifier {
     func body(content:Content) -> some View {
         content.task { await store.start() }
             .safeAreaInset(edge:.top,spacing:0) { GuideIsland() }
-            .fullScreenCover(isPresented:$store.guideOpen) { GuidedWalkthrough() }
+            .fullScreenCover(isPresented:$store.guideOpen) { GuidedWalkthrough().modifier(OrbitSheet()) }
             .onReceive(ConnectionEngine.shared.$ledger) { value in store.importProbes(value.records) }
-            .onChange(of:phase) { _,next in if next == .background { store.showing = false } }
+            .onChange(of:phase) { _,next in if next == .background { store.showing = false;store.persist() } }
             .orbitSheet(isPresented:$store.showing) {
                 NavigationStack {
                     VerificationCenter()
@@ -668,6 +670,11 @@ extension VerificationStore {
     }
     func noteGuide(_ text:String) {
         book.guidance?.comment = String(text.prefix(500))
+        noteWriter?.cancel()
+        noteWriter = Task { [weak self] in
+            do { try await Task.sleep(for:.milliseconds(550)) } catch { return }
+            self?.persist()
+        }
     }
     func nextGuide(_ item:VerificationItem,answer:Bool = false,result:TestVerdict? = nil) {
         guard step?.id == item.id else { return }
@@ -683,6 +690,10 @@ extension VerificationStore {
         let configured = setup(item) == .ready || setup(item) == .exempt
         let resolved = item.setupOnly ? configured : book.verdict(item.id) == .pass
         guard resolved || answer || result != nil else { return }
+        if !resolved && result != nil && (book.guidance?.attempts[item.id] ?? 0) < 1 {
+            rebuildGuide()
+            return
+        }
         book.guidance?.advance(deferItem:!resolved)
         selectStep()
     }

@@ -2143,12 +2143,12 @@
    "Revisit deferred steps",
    "Exit",
    "Retry",
+   "Ask Friday",
    "I configured this",
    "Record result",
    "I observed the expected result",
    "Failed",
-   "Blocked",
-   "Actual result • omit personal details"
+   "Blocked"
   ],
   "fields": [
    "Actual result • omit personal details"

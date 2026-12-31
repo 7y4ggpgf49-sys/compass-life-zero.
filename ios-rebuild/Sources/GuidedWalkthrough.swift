@@ -83,6 +83,7 @@ struct GuidedWalkthrough:View {
     @ObservedObject private var store = VerificationStore.shared
     @EnvironmentObject private var voice:CompassVoice
     @State private var expanded = true
+    @EnvironmentObject private var friday:LivingFriday
     @State private var speech:Task<Void,Never>?
     @State private var error = ""
     @AppStorage("singularity.mute") private var muted = false
@@ -142,6 +143,10 @@ struct GuidedWalkthrough:View {
                         catch { if !Task.isCancelled { self.error = "Voice unavailable. Follow the text above." } }
                     }
                 }.disabled(speech == nil && (muted || sleeping || FridayPersonality.isQuiet || voice.listening || voice.speaking))
+                if !item.id.hasPrefix("life.") && !sleeping {
+                    Button { friday.compose() } label: { Image(systemName:"sparkles") }
+                        .accessibilityLabel("Ask Friday").disabled(friday.busy)
+                }
                 Spacer()
                 if item.setupOnly && !item.id.hasPrefix("life.") {
                     Button("I configured this") { store.saveSetup(item,.ready);store.nextGuide(item) }
@@ -158,6 +163,9 @@ struct GuidedWalkthrough:View {
             if !item.setupOnly {
                 TextField("Actual result • omit personal details",text:Binding(get:{store.book.guidance?.comment ?? ""},set:{store.noteGuide($0)}))
                     .textFieldStyle(.roundedBorder)
+                if [.fail,.blocked].contains(store.book.verdict(item.id)) {
+                    Text("Review access and prerequisites. Retry reopens this step. Skip keeps the result for later.").foregroundStyle(.secondary)
+                }
                 Text(store.book.verdict(item.id).rawValue+" • "+String(store.pendingGuide.count)+" queued")
             }
             if !error.isEmpty { Text(error) }
@@ -171,8 +179,9 @@ struct GuidedWalkthrough:View {
                 .onChange(of:store.book.verdict(item.id)) { _,result in
                     if result == .pass { store.nextGuide(item) }
                 }
-        } else if item.kind == "Agent" {
-            CrewProfile(id:String(item.id.dropFirst(5))).onAppear { MissionEngine.shared.load() }
+        } else if item.kind == "Agent" || item.kind == "Agent capability" {
+
+            CrewProfile(id:String(item.id.dropFirst(5).prefix(while:{$0 != "."}))).onAppear { MissionEngine.shared.load() }
         } else if ["guided.face","guided.look","guided.material","guided.power","guided.body"].contains(item.id) {
             CinemaStudio()
         } else if let nested = item.nestedDestination() { nested }

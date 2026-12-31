@@ -124,10 +124,23 @@ enum LifeSchema {
         .init("irish","Friday","Use subtle Irish phrasing?",.binary,false,"friday.style.irish"),
         .init("reviewGoals","Friday","Should Friday consider goals for local suggestions?",.binary,false,"friday.initiative.goals"),
         .init("week","Productivity","What would you change about this week?"),
+        .init("expenses","Finances","What monthly spending do you expect, including bills, in USD?",.amount),
+        .init("hasDebt","Finances","Do you want to include outstanding debt in planning?",.binary),
+        .init("debtTotal","Finances","How much do you currently owe in total, in USD?",.amount),
+        .init("debtMinimum","Finances","What combined minimum payment is due each month in USD?",.amount),
+        .init("savingsGoal","Finances","What are you saving for?"),
+        .init("savingsTarget","Finances","How much would you like saved for this goal in USD?",.amount),
+        .init("savingsDate","Finances","When would you like to reach that savings goal?",.date),
+        .init("commitment","Relationships","Which commitment do you want to protect time for?"),
+        .init("educationGoal","Education","What would you like to learn next?"),
+        .init("careerGoal","Career","What would you like your next career step to be?"),
+        .init("business","Business","Are you working on a business?",.binary),
+        .init("businessGoal","Business","Which business milestone matters most right now?"),
+        .init("values","Preferences","When priorities conflict, what should come first?"),
         .init("month","Goals","What changed for you this month?")
     ]
     static func field(_ id:String) -> LifeField? { fields.first{$0.id == id} }
-    static let parents = ["habitDays":"habit","job":"work","days":"work","shift":"work","wage":"work","car":"vehicle","cost":"bill","due":"bill","frequency":"bill","date":"occasion"]
+    static let parents = ["businessGoal":"business","debtTotal":"hasDebt","debtMinimum":"hasDebt","savingsTarget":"savingsGoal","savingsDate":"savingsGoal","habitDays":"habit","job":"work","days":"work","shift":"work","wage":"work","car":"vehicle","cost":"bill","due":"bill","frequency":"bill","date":"occasion"]
     static func cents(_ value:String) -> Int? {
         guard field("cost")?.parse(value) == value,let n = Decimal(string:value,locale:Locale(identifier:"en_US_POSIX")),n <= 10_000_000 else { return nil }
         return NSDecimalNumber(decimal:n*100).intValue
@@ -199,7 +212,7 @@ struct LifeInterview:Codable {
     func applicable(_ id:String) -> Bool {
         guard let parent = LifeSchema.parents[id] else { return true }
         guard let answer = answers[parent],answer.answered else { return false }
-        return parent == "habit" || parent == "bill" || parent == "occasion" || answer.value == "Yes"
+        return parent == "savingsGoal" || parent == "habit" || parent == "bill" || parent == "occasion" || answer.value == "Yes"
     }
     func included(_ field:LifeField) -> Bool {
         applicable(field.id) && (field.required || ![LifeDisposition.declined,.inapplicable].contains(answers[field.id]?.status ?? .confirmed))
@@ -249,7 +262,7 @@ struct LifeInterview:Codable {
         }
         guard values.keys.allSatisfy({candidate.applicable($0)}) else { throw LifeIssue.invalid }
         // A new parent must not silently inherit the old bill amount or occasion date.
-        for id in ["bill","occasion","habit"] where values[id] != nil && answers[id]?.value != candidate.answers[id]?.value {
+        for id in ["bill","occasion","habit","savingsGoal"] where values[id] != nil && answers[id]?.value != candidate.answers[id]?.value {
             for (child,parent) in LifeSchema.parents where parent == id && values[child] == nil {
                 candidate.answers[child] = nil
                 candidate.visited.remove(child)
@@ -414,9 +427,7 @@ struct LifeCreation:Codable,Identifiable,Equatable {
     }
     static func proposed(_ session:LifeInterview) -> [Self] {
         func value(_ key:String) -> String? {
-            guard let answer = session.answers[key],answer.status == .confirmed,session.applicable(key),
-                  LifeSchema.field(key)?.parse(answer.value) == answer.value else { return nil }
-            return answer.value
+            return LifeDraftFacts.confirmed(key,in:session)
         }
         var result = [Self]()
         if let title = value("bill"),title.count <= 160,let raw = value("cost"),
@@ -450,7 +461,7 @@ struct LifeDraftFacts {
         return a.value
     }
     static func choices(_ key:String,in s:LifeInterview) -> [String] {
-        let keys = key == "goal" ? ["goal","fitness"] : [key]
+        let keys = key == "goal" ? ["goal","fitness","careerGoal","educationGoal","businessGoal","savingsGoal"] : [key]
         var choices:[String] = []
         for id in keys {
             if let value = confirmed(id,in:s),!choices.contains(value) { choices.append(value) }

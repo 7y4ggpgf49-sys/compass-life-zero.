@@ -329,7 +329,7 @@
     "Fully verified"
   ],
   "baseline": "5442cd8",
-  "scope": "Requirements normalized from the three directives and agent extension. C1–18 are additional acceptance gates, not extra phases. All tasks remain open for individual evidence. Related tests are not end-to-end coverage.",
+  "scope": "Requirements normalized from the three directives and agent extension. C1–18 are additional acceptance gates, not extra phases. All tasks remain open for individual evidence. Related tests are not end-to-end coverage. G01–20 and A01–26 extend the baseline. Source references indicate relevant code only. No separate numbered set of 41 decisions was supplied.",
   "agents": [
     {
       "id": "executive",
@@ -6510,6 +6510,1009 @@
       "knownFailures": "Build 57 Intel timing failures in Assistant and Life Setup. Build 66 passed both on Apple silicon. Intel not rerun.",
       "physical": "Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch.",
       "acceptance": "Demonstrate each listed behavior using authorized records, preserve prior data and verify failure and recovery paths. Review role scope, interrupt an isolated mission, deny access and verify evidence and recovery on relaunch."
+    }
+  ],
+  "extensions": [
+    {
+      "id": "G01",
+      "directive": "Guided Intelligence",
+      "title": "Persistent guided environment",
+      "requiredScope": "Compact island, expand/collapse and immersive fullscreen across workspaces with keyboard and safe areas",
+      "relatedFiles": [
+        "ios-rebuild/Sources/GuidedWalkthrough.swift",
+        "ios-rebuild/Sources/VerificationCenter.swift"
+      ],
+      "dependencies": [
+        "G03"
+      ],
+      "remaining": "Verify modals, keyboard and automatic sizing with large type",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "G02",
+      "directive": "Guided Intelligence",
+      "title": "Universal navigation engine",
+      "requiredScope": "Open exact pages, nested sections, tabs, menus, forms, modals, scroll, focus, highlight and return",
+      "relatedFiles": [
+        "ios-rebuild/Sources/GuidedWalkthrough.swift",
+        "ios-rebuild/Sources/WorkspaceJourney.swift",
+        "ios-rebuild/Sources/WorkspaceGrid.swift"
+      ],
+      "dependencies": [
+        "G03"
+      ],
+      "remaining": "Map remaining conditional, parameterized and modal targets with cancellation and draft restoration",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "G03",
+      "directive": "Guided Intelligence",
+      "title": "Universal requirement registry",
+      "requiredScope": "Stable IDs, destination, exact target, prerequisites, permissions, outcomes, methods, repair and history with automatic registration",
+      "relatedFiles": [
+        "ios-rebuild/Sources/VerificationCatalog.swift",
+        "ios-rebuild/Sources/VerificationLedger.swift"
+      ],
+      "dependencies": [
+        "20"
+      ],
+      "remaining": "Resolve ambiguous owners and dynamic controls and verify each mapping",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "Subset only",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [
+        "verification_inventory_test.py • 5 checks passed. Registry discovery only."
+      ],
+      "externalBlockers": []
+    },
+    {
+      "id": "G04",
+      "directive": "Guided Intelligence",
+      "title": "Intelligent execution queue",
+      "requiredScope": "One advancing queue for absent facts, missing setup, failed connections, permissions, tests, retests, changes, errors, workflows, agents and decisions",
+      "relatedFiles": [
+        "ios-rebuild/Sources/VerificationLedger.swift",
+        "ios-rebuild/Sources/VerificationCenter.swift"
+      ],
+      "dependencies": [
+        "G03"
+      ],
+      "remaining": "Include outstanding workflow decisions and dependencies outside the current filter",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "Subset only",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [
+        "GuideQueueTest.swift • Linux Swift, Build 67 queue subset passed"
+      ],
+      "externalBlockers": []
+    },
+    {
+      "id": "G05",
+      "directive": "Guided Intelligence",
+      "title": "Adaptive priority intelligence",
+      "requiredScope": "Prioritize criticality, dependencies, urgency, goals, duration, user effort, security, impact and fanout in intelligent, sequential, critical, quick and scoped modes",
+      "relatedFiles": [
+        "ios-rebuild/Sources/VerificationLedger.swift"
+      ],
+      "dependencies": [
+        "G04"
+      ],
+      "remaining": "Integrate user-selected goal priorities and cumulative time budgets",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "Subset only",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [
+        "GuideQueueTest.swift • Linux Swift, Build 67 queue subset passed"
+      ],
+      "externalBlockers": []
+    },
+    {
+      "id": "G06",
+      "directive": "Guided Intelligence",
+      "title": "Complete personal interview",
+      "requiredScope": "Ask one question at a time across profile, employment, income, expenses, bills, debt, savings, goals, health, training, nutrition, hydration, sleep, habits, routines, commitments, relationships, education, career, projects, business and preferences with clarification or decline",
+      "relatedFiles": [
+        "ios-rebuild/Sources/LifeInterview.swift",
+        "ios-rebuild/Sources/LifeSetup.swift"
+      ],
+      "dependencies": [
+        "G04"
+      ],
+      "remaining": "Validate remaining domains and ambiguous multi-answer follow-ups",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "G07",
+      "directive": "Guided Intelligence",
+      "title": "Intelligent information collection",
+      "requiredScope": "Check authorized records, memory, conversation, services, imported documents, receipts, screenshots, calendar, reminders, health, finance and preferences before asking. Classify confidence, conflicts and age",
+      "relatedFiles": [
+        "ios-rebuild/Sources/LifeInterview.swift",
+        "ios-rebuild/Sources/FridayContinuity.swift"
+      ],
+      "dependencies": [
+        "G06"
+      ],
+      "remaining": "Implement remaining source-specific consent, provenance and freshness checks",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "G08",
+      "directive": "Guided Intelligence",
+      "title": "Universal autofill",
+      "requiredScope": "Validate and map approved fields, deduplicate, propagate and recalculate, resolve conflicts, keep change history, undo, recover and verify persistence",
+      "relatedFiles": [
+        "ios-rebuild/Sources/LifeSetup.swift",
+        "ios-rebuild/Sources/LifeApplication.swift"
+      ],
+      "dependencies": [
+        "G07"
+      ],
+      "remaining": "Verify cross-store recovery for each mapping",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "G09",
+      "directive": "Guided Intelligence",
+      "title": "Autonomous setup execution",
+      "requiredScope": "Execute approved safe changes, stop for unknowns, decisions, permissions, authentication, physical actions, external limits and consequential approval",
+      "relatedFiles": [
+        "ios-rebuild/Sources/FridayAuthority.swift",
+        "ios-rebuild/Sources/LifeSetup.swift"
+      ],
+      "dependencies": [
+        "G08"
+      ],
+      "remaining": "Verify authority at each remaining service and read back writes",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "G10",
+      "directive": "Guided Intelligence",
+      "title": "Automatic verification intelligence",
+      "requiredScope": "Isolated cleanup-safe checks for CRUD, persistence, calculations, navigation, controls, sync, integrations, permissions, alerts, automation, memory, agents, recovery, security and performance",
+      "relatedFiles": [
+        "ios-rebuild/Sources/StabilityDesk.swift",
+        "ios-rebuild/Sources/VerificationCenter.swift"
+      ],
+      "dependencies": [
+        "G03"
+      ],
+      "remaining": "Expand beyond the existing local diagnostic suite",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "G11",
+      "directive": "Guided Intelligence",
+      "title": "Guided physical verification",
+      "requiredScope": "Navigate, highlight, explain, observe, request confirmation, record outcome, diagnose, repair and retest before advancing",
+      "relatedFiles": [
+        "ios-rebuild/Sources/GuidedWalkthrough.swift",
+        "ios-rebuild/Sources/VerificationCenter.swift"
+      ],
+      "dependencies": [
+        "G02",
+        "G10"
+      ],
+      "remaining": "Add event observers and physical proof to remaining tests",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": [
+        "Physical iPhone and paired Watch for hardware evidence. Provisioning for restricted capabilities."
+      ]
+    },
+    {
+      "id": "G12",
+      "directive": "Guided Intelligence",
+      "title": "Real-world workflow verification",
+      "requiredScope": "Test schedule, finance, health, goals, habits, task, memory and service workflows including relaunch, synchronization, recovery and dependent calculations",
+      "relatedFiles": [
+        "ios-rebuild/Sources/MissionDiagnostic.swift",
+        "ios-rebuild/Sources/StabilityDesk.swift"
+      ],
+      "dependencies": [
+        "G10"
+      ],
+      "remaining": "Verify multi-store workflows including forced interruption with isolated fixtures",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "G13",
+      "directive": "Guided Intelligence",
+      "title": "Adaptive visual guidance",
+      "requiredScope": "Track target coordinates with non-obstructing animated outlines, direction, optional dimming, pointing, voice, scrolling, keyboard and accessibility alternatives",
+      "relatedFiles": [
+        "ios-rebuild/Sources/WorkspaceJourney.swift",
+        "ios-rebuild/Sources/GuidedWalkthrough.swift"
+      ],
+      "dependencies": [
+        "G02"
+      ],
+      "remaining": "Implement pointing, adaptive indicators and motion-aware target transitions",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "G14",
+      "directive": "Guided Intelligence",
+      "title": "Adaptive repair intelligence",
+      "requiredScope": "Capture evidence, dependencies, setup, permissions, follow-ups, suspected versus confirmed cause, bounded authorized recovery, retest, history and escalation",
+      "relatedFiles": [
+        "ios-rebuild/Sources/VerificationCenter.swift",
+        "ios-rebuild/Sources/ConnectionEngine.swift"
+      ],
+      "dependencies": [
+        "G11"
+      ],
+      "remaining": "Connect remaining services to repair and independent verification",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "G15",
+      "directive": "Guided Intelligence",
+      "title": "Codex repair reporting",
+      "requiredScope": "Copy and export build, feature, ID, path, reproduction, expected and actual, redacted evidence, cause confidence, attempts, dependencies and retests without native patching",
+      "relatedFiles": [
+        "ios-rebuild/Sources/VerificationReport.swift",
+        "ios-rebuild/Sources/VerificationExport.swift"
+      ],
+      "dependencies": [
+        "G14"
+      ],
+      "remaining": "Add guided retry details and validate export redaction",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "G16",
+      "directive": "Guided Intelligence",
+      "title": "Adaptive sessions",
+      "requiredScope": "Complete, interview, missing, tests, repair, services, new, workspace, quick, critical and custom sessions with previous, next, defer, pause, resume, retry, edit, ask Friday, exit and durable progress",
+      "relatedFiles": [
+        "ios-rebuild/Sources/GuidedWalkthrough.swift",
+        "ios-rebuild/Sources/VerificationLedger.swift"
+      ],
+      "dependencies": [
+        "G04"
+      ],
+      "remaining": "Validate pending actions, answer editing and resume after interrupted device saves",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "Subset only",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [
+        "GuideQueueTest.swift • Linux Swift, Build 67 queue subset passed"
+      ],
+      "externalBlockers": []
+    },
+    {
+      "id": "G17",
+      "directive": "Guided Intelligence",
+      "title": "Continuous verification",
+      "requiredScope": "Compare manifests and dependencies, preserve evidence, generate retests, observe failures, stale data and connections, run safe update checks within iOS limits",
+      "relatedFiles": [
+        "ios-rebuild/Sources/VerificationLedger.swift",
+        "ios-rebuild/Sources/VerificationCenter.swift"
+      ],
+      "dependencies": [
+        "G10"
+      ],
+      "remaining": "Event-driven safe automatic checks after migrations and operation failures",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "G18",
+      "directive": "Guided Intelligence",
+      "title": "Adaptive command system",
+      "requiredScope": "Translate setup, walkthrough, interview, tests, repairs, connections, involvement, resume, skip, previous, edit and independent commands to execution",
+      "relatedFiles": [
+        "ios-rebuild/Sources/NativeFeatureViews.swift",
+        "ios-rebuild/Sources/VerificationLedger.swift"
+      ],
+      "dependencies": [
+        "G16"
+      ],
+      "remaining": "Expand beyond explicit phrases and validate voice from modal contexts",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "Subset only",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [
+        "GuideQueueTest.swift • Linux Swift, Build 67 queue subset passed"
+      ],
+      "externalBlockers": []
+    },
+    {
+      "id": "G19",
+      "directive": "Guided Intelligence",
+      "title": "Progress evidence and reporting",
+      "requiredScope": "Separate implementation, setup, automated, physical, failed, blocked, deferred and retest evidence. Show applicable progress, outstanding work and technical coverage. Collapse and reactivate",
+      "relatedFiles": [
+        "ios-rebuild/Sources/VerificationCenter.swift",
+        "ios-rebuild/Sources/VerificationLedger.swift"
+      ],
+      "dependencies": [
+        "G16"
+      ],
+      "remaining": "Verify scope denominators and distinguish observed from attested evidence",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "G20",
+      "directive": "Guided Intelligence",
+      "title": "Integration and release",
+      "requiredScope": "Connect Friday control, verification, Life Setup, life engine, connections, diagnostics, crash recovery, agents, memory, appearance, cinematic dialogue and automation. Preserve records and signing. Test and package",
+      "relatedFiles": [
+        "ios-rebuild/Sources/GuidedWalkthrough.swift",
+        "ios-rebuild/Sources/VerificationCenter.swift"
+      ],
+      "dependencies": [
+        "G01",
+        "G19"
+      ],
+      "remaining": "Complete integrated device paths and validate signed upgrade",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A01",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Existing development",
+      "requiredScope": "Audit and complete all prior native, server, Friday, agent, workspace, Watch, privacy, storage, sync and recovery requirements",
+      "relatedFiles": [
+        "ios-rebuild/Sources/FridayRegistry.swift",
+        "ios-rebuild/Sources/VerificationCatalog.swift"
+      ],
+      "dependencies": [
+        "93"
+      ],
+      "remaining": "Close every outstanding master tracker duty",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A02",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Predictive intelligence",
+      "requiredScope": "Forecast immediate through long-term risks, shortages, schedule conflicts and opportunities with evidence, alternatives, assumptions, uncertainty, authorized prevention, agents, outcome scoring and correction",
+      "relatedFiles": [
+        "ios-rebuild/Sources/CashProjection.swift",
+        "ios-rebuild/Sources/CashOutlook.swift",
+        "ios-rebuild/Sources/LifePulse.swift"
+      ],
+      "dependencies": [
+        "A03"
+      ],
+      "remaining": "Calibrate against observed outcomes and extend horizons and domains",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "Subset only",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [
+        "ProjectionTest.swift • Linux Swift, Build 67 cash scenarios passed"
+      ],
+      "externalBlockers": []
+    },
+    {
+      "id": "A03",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Personal operating system",
+      "requiredScope": "Coordinate finances, career, health, fitness, nutrition, sleep, relationships, responsibilities, projects, education, time, productivity and goals against priorities, values and recovery",
+      "relatedFiles": [
+        "ios-rebuild/Sources/LifePulse.swift",
+        "ios-rebuild/Sources/LifePulseDesk.swift"
+      ],
+      "dependencies": [
+        "G07"
+      ],
+      "remaining": "Validate shared dependencies and multi-objective ranking",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A04",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Adaptive digital twin",
+      "requiredScope": "Version history, preferences, behavior, goals, values, strengths, challenges, decisions, routines, responsibilities, changes and progress with provenance, confidence, correction, deletion, export and privacy",
+      "relatedFiles": [
+        "ios-rebuild/Sources/LifeInterview.swift",
+        "ios-rebuild/Sources/FridayMemoryAudit.swift"
+      ],
+      "dependencies": [
+        "G07"
+      ],
+      "remaining": "Implement remaining inference review and contradiction history",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A05",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Life simulation",
+      "requiredScope": "Compare branching timelines for employment, housing, income, costs, education, business, schedules, fitness and goals. Edit assumptions, risk ranges and roadmaps. Track approved missions without implicit writes",
+      "relatedFiles": [
+        "ios-rebuild/Sources/CashProjection.swift",
+        "ios-rebuild/Sources/CashOutlook.swift"
+      ],
+      "dependencies": [
+        "A02"
+      ],
+      "remaining": "Add saved branches and reverse plans beyond local cash comparisons",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "Subset only",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [
+        "ProjectionTest.swift • Linux Swift, Build 67 cash scenarios passed"
+      ],
+      "externalBlockers": []
+    },
+    {
+      "id": "A06",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Environmental awareness",
+      "requiredScope": "Combine authorized location, time, calendar, activity, device, power, temperature, network, Focus and routines with editable rules, history, pause and emergency stop",
+      "relatedFiles": [
+        "ios-rebuild/Sources/FridayLivingLayer.swift",
+        "ios-rebuild/Sources/FridayWorkflow.swift"
+      ],
+      "dependencies": [
+        "A10"
+      ],
+      "remaining": "Validate consent and compound triggers on device",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A07",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Intelligent notifications",
+      "requiredScope": "Prioritize, time, group and deduplicate actionable alerts, quiet hours, Watch, voice, haptics, in-app escalation, unresolved follow-up and history. Provide morning, evening, weekly, monthly, urgent, specialized and requested briefings at three depths",
+      "relatedFiles": [
+        "ios-rebuild/Sources/AlertHub.swift",
+        "ios-rebuild/Sources/AlertPolicy.swift",
+        "ios-rebuild/Sources/MissionBriefing.swift"
+      ],
+      "dependencies": [
+        "A06"
+      ],
+      "remaining": "Complete follow-up evidence and validate device delivery",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A08",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Personal knowledge",
+      "requiredScope": "Search and relate memory, dialogue, documents, facts, connected records, research, history and decisions with semantic retrieval, attribution, versions, deduplication, conflict and retention controls",
+      "relatedFiles": [
+        "ios-rebuild/Sources/FridayContinuity.swift",
+        "ios-rebuild/Sources/FridayMemoryAudit.swift"
+      ],
+      "dependencies": [
+        "A10"
+      ],
+      "remaining": "Complete source-aware cross-domain integrity review",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A09",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Apple ecosystem",
+      "requiredScope": "iPhone, Watch, Siri, Intents, Shortcuts, widgets, Live Activities, calendar, reminders, HealthKit, Focus, contacts, Files, iCloud, Bluetooth, Action Button, notifications, offline sessions and workout continuity",
+      "relatedFiles": [
+        "ios-rebuild/Sources/WristDelivery.swift",
+        "ios-rebuild/Sources/WristInbox.swift"
+      ],
+      "dependencies": [
+        "A10"
+      ],
+      "remaining": "Validate provisioning and remaining device flows",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": [
+        "Physical iPhone and paired Watch for hardware evidence. Provisioning for restricted capabilities."
+      ]
+    },
+    {
+      "id": "A10",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Personal security center",
+      "requiredScope": "Protect credentials, encryption, biometrics, scoped expiring access, agent and workspace permissions, redaction, audit, revocation, backup, verified recovery, incident isolation, emergency stop and safe mode",
+      "relatedFiles": [
+        "ios-rebuild/Sources/AccountSecurity.swift",
+        "ios-rebuild/Sources/FridayAuthority.swift",
+        "ios-rebuild/Sources/LocalRecovery.swift"
+      ],
+      "dependencies": [
+        "2"
+      ],
+      "remaining": "Test execution-level enforcement across every tool",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A11",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Independent operation",
+      "requiredScope": "Local-first operation through outages and restarts, offline queues, provider failover, checkpoints, bounded retries, reconciliation, idempotency and authorized private server execution with no unapproved costs",
+      "relatedFiles": [
+        "ios-rebuild/Sources/RemoteMission.swift",
+        "ios-rebuild/Sources/MissionEngine.swift",
+        "ios-rebuild/Sources/CloudSession.swift"
+      ],
+      "dependencies": [
+        "A10"
+      ],
+      "remaining": "Verify remote closed-phone completion, quota handling and reconnect",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": [
+        "Live authorized test accounts and provider configuration for external verification."
+      ]
+    },
+    {
+      "id": "A12",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Workspace evolution",
+      "requiredScope": "Evaluate usage, simplify and compare layouts, protect pinned navigation, construct declarative dashboards, calculators, trackers, forms, charts, tools, workspaces, templates and workflows. Preview, validate, edit and restore without arbitrary code",
+      "relatedFiles": [
+        "ios-rebuild/Sources/StudioLayout.swift",
+        "ios-rebuild/Sources/StudioRuntime.swift"
+      ],
+      "dependencies": [
+        "A10"
+      ],
+      "remaining": "Implement remaining component mappings, accessibility and effectiveness review",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A13",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Opportunity intelligence",
+      "requiredScope": "Discover and source-check employment, remote work, career, business, savings, education, certification, housing, shopping, technology and development. Rank costs, benefits, eligibility and risks. Prepare documents and plans, coordinate agents, deadlines, approval and outcomes",
+      "relatedFiles": [
+        "ios-rebuild/Sources/MissionEngine.swift",
+        "ios-rebuild/Sources/MissionPolicy.swift"
+      ],
+      "dependencies": [
+        "A18"
+      ],
+      "remaining": "Verify real provider results and tracking for each domain",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": [
+        "Live authorized test accounts and provider configuration for external verification."
+      ]
+    },
+    {
+      "id": "A14",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Decision intelligence",
+      "requiredScope": "Compare evidence, alternatives, opportunity cost, priorities, long-term risks, uncertainty, reversibility, unknowns, specialist disagreement and outcomes. Scope authority from observe through coordinated workflows with explicit consequential approval",
+      "relatedFiles": [
+        "ios-rebuild/Sources/FridayAuthority.swift",
+        "ios-rebuild/Sources/FridayReasoning.swift"
+      ],
+      "dependencies": [
+        "A10"
+      ],
+      "remaining": "Test each level, expiry, escalation and rejection across workflows",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A15",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Proactive accountability",
+      "requiredScope": "Detect missed obligations, instability, stagnation, projects, conflicts, habits and goal drift. Respect rest and changed priorities. Coordinate corrective actions, daily through annual reviews, time and opportunity cost, adjustable intensity and verified improvement",
+      "relatedFiles": [
+        "ios-rebuild/Sources/LifePulse.swift",
+        "ios-rebuild/Sources/MissionBriefing.swift"
+      ],
+      "dependencies": [
+        "A02"
+      ],
+      "remaining": "Measure long-term outcomes and verify intentional rest handling",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A16",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Reliability intelligence",
+      "requiredScope": "Monitor stability, memory, persistence, responsiveness, navigation, providers, latency, battery, CPU, GPU, rendering, thermal state, storage, connections, agents, automation, security and background activity. Adapt performance through essential modes and verify repairs",
+      "relatedFiles": [
+        "ios-rebuild/Sources/StabilityDesk.swift",
+        "ios-rebuild/Sources/FridayDisplay.swift"
+      ],
+      "dependencies": [
+        "A10"
+      ],
+      "remaining": "Profile actual hardware, isolate stalls and validate performance policies",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [
+        "Simulator frame gaps on Build 66"
+      ],
+      "evidence": [],
+      "externalBlockers": [
+        "Physical iPhone and paired Watch for hardware evidence. Provisioning for restricted capabilities."
+      ]
+    },
+    {
+      "id": "A17",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Friday integration",
+      "requiredScope": "Execute every registered workspace, tool, control, calculator, form, setting, record, workflow, automation, connection, agent and notification action through authorized services. Navigate, autofill and verify with cinematic UI",
+      "relatedFiles": [
+        "ios-rebuild/Sources/FridayRegistry.swift",
+        "ios-rebuild/Sources/FridayActions.swift"
+      ],
+      "dependencies": [
+        "A10"
+      ],
+      "remaining": "Map remaining service operations with actual readback",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A18",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Specialist integration",
+      "requiredScope": "All 30 specialists with supervision, profiles, Studio, individual and collective memory, authorized tools, missions, metrics, collaboration, recovery, limits and evidence",
+      "relatedFiles": [
+        "ios-rebuild/Sources/MissionEngine.swift",
+        "ios-rebuild/Sources/MissionRooms.swift",
+        "ios-rebuild/Sources/MissionPolicy.swift"
+      ],
+      "dependencies": [
+        "64",
+        "93"
+      ],
+      "remaining": "Close outstanding agent duties and integration tests",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A19",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Guided intelligence",
+      "requiredScope": "Identify requirements, open exact location, execute within authority, ask one question and resume exact unresolved work with independent evidence",
+      "relatedFiles": [
+        "ios-rebuild/Sources/GuidedWalkthrough.swift",
+        "ios-rebuild/Sources/VerificationLedger.swift"
+      ],
+      "dependencies": [
+        "G20"
+      ],
+      "remaining": "Pass end-to-end Continue acceptance on real device",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A20",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Completeness gates",
+      "requiredScope": "For each requirement verify interface, controls, models, logic, services, storage, backend, APIs, permissions, Friday, agents, shared context, offline, sync, errors, recovery, accessibility, performance, tests, physical support, documentation and release",
+      "relatedFiles": [
+        "ios-rebuild/Sources/VerificationCatalog.swift"
+      ],
+      "dependencies": [
+        "A01"
+      ],
+      "remaining": "Collect per-workflow evidence for applicable layers",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A21",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Incomplete functionality audit",
+      "requiredScope": "Find and repair placeholders, disconnected controls, empty workspaces, mock results, fabricated operations, missing integrations, unfinished code, navigation, persistence, duplication and error handling",
+      "relatedFiles": [
+        "ios-rebuild/Sources/VerificationCatalog.swift"
+      ],
+      "dependencies": [
+        "A01"
+      ],
+      "remaining": "Review all dynamic controls and separate fixture coverage",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A22",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Continuous execution",
+      "requiredScope": "Audit, resolve, implement, integrate, compile, test, fix, rerun and maintain exact continuation checkpoints",
+      "relatedFiles": [
+        "ios-rebuild/Sources/VerificationLedger.swift"
+      ],
+      "dependencies": [
+        "A20"
+      ],
+      "remaining": "Repeat for each open item",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A23",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Master registry",
+      "requiredScope": "Preserve IDs, original directives, files, dependencies, implementation, configuration, test, physical evidence, failures, external blockers and remaining work",
+      "relatedFiles": [
+        "ios-rebuild/Sources/VerificationLedger.swift"
+      ],
+      "dependencies": [
+        "A01"
+      ],
+      "remaining": "Maintain task-level links and current evidence",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": []
+    },
+    {
+      "id": "A24",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Comprehensive testing",
+      "requiredScope": "Unit, integration, native, simulator, UI, navigation, storage, memory, failover, recovery, sync, agent, permissions, automation, security, backup, workflow, performance, endurance, IPA and physical verification",
+      "relatedFiles": [
+        "ios-rebuild/Sources/StabilityDesk.swift",
+        "ios-rebuild/Sources/VerificationCatalog.swift"
+      ],
+      "dependencies": [
+        "A20"
+      ],
+      "remaining": "Complete untested paths and capture actual device data",
+      "implementation": "Partially implemented",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": [
+        "Physical iPhone and paired Watch for hardware evidence. Provisioning for restricted capabilities."
+      ]
+    },
+    {
+      "id": "A25",
+      "directive": "Master completion and advanced intelligence",
+      "title": "External dependencies",
+      "requiredScope": "Record dependency, reason, impact, existing and remaining work, user action and verification without bypassing security",
+      "relatedFiles": [
+        "ios-rebuild/Sources/ConnectionAdapter.swift"
+      ],
+      "dependencies": [
+        "A24"
+      ],
+      "remaining": "Validate authorized providers, accounts and signing on target devices",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": [
+        "Live authorized test accounts and provider configuration for external verification."
+      ]
+    },
+    {
+      "id": "A26",
+      "directive": "Master completion and advanced intelligence",
+      "title": "Release preparation",
+      "requiredScope": "Audit, fix, validate migration, security, upgrades, document, commit, build, verify IPA, share download, installation and Watch instructions and evidence",
+      "relatedFiles": [
+        "ios-rebuild/Sources/VerificationExport.swift"
+      ],
+      "dependencies": [
+        "A24",
+        "A25"
+      ],
+      "remaining": "Final release withheld pending acceptance",
+      "implementation": "In progress",
+      "configuration": "Not assessed",
+      "automated": "No complete verification",
+      "physical": "Physical verification required",
+      "knownFailures": [],
+      "evidence": [],
+      "externalBlockers": [
+        "Physical iPhone and paired Watch for hardware evidence. Provisioning for restricted capabilities."
+      ]
     }
   ]
 }

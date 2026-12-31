@@ -12,9 +12,11 @@ import Foundation
         book.record("b",.fail,method:"private-value",evidence:"private-value")
         book.record("c",.pass,method:"Local diagnostic")
         book.search = "private-value"
+        book.guidance = GuideSession(deferred:["b"],comment:"private-value",attempts:["b":2])
         let report = try VerificationReport(items:items,book:book,setup:["a":.ready],directive:false)
         let text = try report.text()
         precondition(text.contains("coverage") && text.contains("2 / 4") && text.contains("1 / 2"))
+        precondition(text.contains("Guided reopen requests • 2") && text.contains("Deferred in current session"))
         precondition(text.contains("thermal 1") && !text.contains("private-value"))
         let data = try report.json()
         precondition(!String(decoding:data,as:UTF8.self).contains("private-value"))

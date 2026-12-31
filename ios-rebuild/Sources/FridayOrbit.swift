@@ -130,7 +130,7 @@ struct OrbitHost:ViewModifier {
     }
 }
 
-private struct OrbitSheet:ViewModifier {
+struct OrbitSheet:ViewModifier {
     @Environment(\.orbitSession) private var owner
     @State private var id = UUID()
     func body(content:Content) -> some View {

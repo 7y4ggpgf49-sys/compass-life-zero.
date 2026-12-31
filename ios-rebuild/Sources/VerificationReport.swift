@@ -11,7 +11,7 @@ struct VerificationReport: Encodable {
             at = item.time
             build = VerificationReport.version(item.build)
             result = item.status.rawValue
-            let methods = ["User","User voice","Local diagnostic","Setup changed","Changed dependency","Connection scope changed","Connection probe"]
+            let methods = ["User","User • simulator","User • device observation","User voice","Local diagnostic","Setup changed","Changed dependency","Connection scope changed","Connection probe"]
             method = methods.contains(item.method) ? item.method : "Other"
             if item.evidence == "Thermal or memory pressure" ||
                 item.evidence.range(of:#"^Response code -?[0-9]{3,4}$"#,options:.regularExpression) != nil {
@@ -30,6 +30,8 @@ struct VerificationReport: Encodable {
         let group: String
         let change: String?
         let steps, expected: String?
+        let retries:Int
+        let deferred:Bool
     }
     struct Comparison: Encodable {
         let previous, current: String
@@ -115,7 +117,8 @@ struct VerificationReport: Encodable {
             let group = directive ? Self.group(item) : item.kind
             let change:String? = modified.contains(item.id) ? "Affected" : (added.contains(item.id) && !baseline ? "New" : nil)
             result.append(Entry(feature:item,setup:config.rawValue,result:verdict.rawValue,history:history,
-                                group:group,change:change,steps:issue ? item.instruction : nil,expected:issue ? item.expected : nil))
+                                group:group,change:change,steps:issue ? item.instruction : nil,expected:issue ? item.expected : nil,
+                                retries:book.guidance?.attempts[item.id] ?? 0,deferred:book.guidance?.deferred.contains(item.id) == true))
         }
         entries = result.sorted { lhs,rhs in
             if lhs.group != rhs.group { return lhs.group < rhs.group }
@@ -189,6 +192,9 @@ struct VerificationReport: Encodable {
             }
             lines += ["",item.title+" • "+entry.result+" • "+entry.setup,
                       item.id+" • "+item.source]
+            if let route = item.route { lines.append("Destination • workspace "+String(route)) }
+            if entry.deferred { lines.append("Deferred in current session") }
+            if entry.retries > 0 { lines.append("Guided reopen requests • "+String(entry.retries)) }
             if let change = entry.change { lines.append("Build impact • "+change) }
             if !item.dependencies.isEmpty { lines.append("Depends on "+item.dependencies.joined(separator:", ")) }
             if let steps = entry.steps, let expected = entry.expected {

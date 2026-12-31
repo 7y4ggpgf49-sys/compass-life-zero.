@@ -380,7 +380,7 @@ struct RelaunchProbe:View {
 }
 #endif
 
-#if DEBUG && targetEnvironment(simulator)
+#if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
 private struct SimulatorGuideHost:ViewModifier {
     @ViewBuilder func body(content:Content) -> some View {
         if ProcessInfo.processInfo.arguments.contains("-GuidedCheck") { content.modifier(VerificationHost()) }

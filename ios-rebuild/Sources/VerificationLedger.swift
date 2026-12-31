@@ -209,7 +209,7 @@ struct GuideSession:Codable {
     }
     mutating func advance(deferItem:Bool) {
         if let key = current {
-            if deferItem { deferred.insert(key) } else { reviewed.insert(key) }
+            if deferItem { deferred.insert(key);reviewed.remove(key) } else { reviewed.insert(key);deferred.remove(key) }
             if trail.last != key { trail.append(key) }
         }
         current = nil;comment = ""
@@ -243,7 +243,7 @@ struct GuideSession:Codable {
             let personal = key.hasPrefix("life.")
             let needsSetup = personal || key.hasPrefix("setup.")
             let service = item.kind == "Connection" || item.kind == "Connection check"
-            guard !deferred.contains(key), !reviewed.contains(key), verdict != .exempt else { continue }
+            guard !deferred.contains(key), verdict != .exempt else { continue }
             if needsSetup && (config == .ready || config == .exempt) && !failed { continue }
             if !needsSetup && verdict == .pass { continue }
             if config == .exempt && service { continue }
@@ -275,7 +275,11 @@ struct GuideSession:Codable {
             scores[key] = mode == .sequential ? 0 : score-cost
             order[key] = n
             var deps = item.dependencies
-            if item.kind == "Connection check" { deps.append(String(key.dropLast(6))) }
+            if item.kind == "Connection check" || item.kind == "Integration scenario" {
+                let parent = key.split(separator:".").prefix(2).joined(separator:".")
+                if ledger.setup[parent] == .exempt { scores[key] = nil;continue }
+                deps.append(parent)
+            }
             if key.hasPrefix("crew.") && item.kind == "Agent capability" { deps.append(key.split(separator:".").prefix(2).joined(separator:".")) }
             dependencies[key] = deps
         }

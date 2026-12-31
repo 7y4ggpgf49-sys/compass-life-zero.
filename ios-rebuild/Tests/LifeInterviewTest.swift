@@ -2,6 +2,16 @@ import Foundation
 @main enum LifeInterviewTest {
     static func main() throws {
         precondition(LifeInterview.diagnostic())
+        var scoped = LifeInterview()
+        precondition(!scoped.applicable("businessGoal") && !scoped.applicable("debtTotal"))
+        try scoped.record(["business":"Yes","businessGoal":"Open shop","savingsGoal":"Training","savingsTarget":"500"],status:.confirmed,source:"Typed",approved:true)
+        precondition(Set(LifeDraftFacts.choices("goal",in:scoped)) == ["Training","Open shop"])
+        try scoped.record(["savingsGoal":"Car"],status:.confirmed,source:"Typed",approved:true)
+        precondition(scoped.answers["savingsTarget"] == nil)
+        scoped.undo()
+        precondition(scoped.answers["savingsTarget"] != nil)
+        try scoped.record(["business":"No"],status:.confirmed,source:"Typed",approved:true)
+        precondition(!LifeDraftFacts.choices("goal",in:scoped).contains("Open shop"))
         precondition(Set(LifeSchema.fields.map(\.id)).count == LifeSchema.fields.count)
         var s = LifeInterview()
         s.start(.full)
