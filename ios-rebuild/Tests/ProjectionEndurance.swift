@@ -9,6 +9,11 @@ import Foundation
         precondition(marks.contains(stop))
         let data = try ["Mobile","Studio"].map { try Data(contentsOf:URL(fileURLWithPath:"Sources/Friday"+$0+".bin")) }
         var body = ProjectionPose(),face = FridayExpression(),budget = MotionBudget()
+        let bounds = CGRect(x:40,y:160,width:350,height:294)
+        let left = CGPoint(x:46,y:176),right = CGPoint(x:375,y:426)
+        let wall = CGRect(x:135,y:240,width:145,height:115)
+        var travel = FridayFlight(left)
+        var transfers = 0
         let moods = SingularityMood.allCases
         let start = ProcessInfo.processInfo.systemUptime
         var tick = 0,reads = 0,index = 0,slowest = 0.0,prior = start
@@ -31,13 +36,23 @@ import Foundation
             body.advance(delta,speed:speed,waiting:speed == 0,active:tick%1200 != 1199)
             budget.sample(delta,rate:60)
             let space = CGRect(x:0,y:55,width:430,height:tick%180 < 90 ? 734 : 463)
-            let point = CGPoint(x:215+140*sin(elapsed),y:space.midY+125*cos(elapsed))
+            if tick%480 == 0 {
+                precondition(!travel.moving)
+                travel.request(transfers%2 == 0 ? right : left,reason:.guidance,bounds:bounds,diameter:54,avoiding:[wall])
+                precondition(travel.moving)
+                transfers += 1
+            }
+            let old = travel.position
+            travel.step(delta,rate:1)
+            let point = travel.position
+            precondition(point == old || travel.compression == 1)
+            precondition(!wall.insetBy(dx:-31,dy:-31).contains(point))
             let panel = SingularityPolicy.bubble(center:point,size:CGSize(width:222,height:115),screen:space,diameter:54)
             precondition(space.contains(panel) && (0...1).contains(face.jaw) && (0...1).contains(body.seat))
             precondition((mood == .speaking || face.jaw == 0) && body.stride.isFinite && budget.interval.isFinite)
             tick += 1
             if elapsed >= Double(marks[index]) {
-                print("PASS",marks[index],"s •",tick,"iterations,",reads,"decodes, max loop gap",slowest,"seconds")
+                print("PASS",marks[index],"s •",tick,"iterations,",transfers,"routes,",reads,"decodes, max loop gap",slowest,"seconds")
                 fflush(stdout)
                 if marks[index] == stop { break }
                 index += 1

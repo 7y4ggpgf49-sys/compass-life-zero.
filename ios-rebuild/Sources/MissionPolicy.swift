@@ -123,12 +123,32 @@ struct CrewBook:Codable,Equatable {
     var runsPerWake = 3, requestsPerDay = 4, requests = [Date]()
     var audit = [CrewNote]()
     func role(_ id:String) -> CrewRole? { roles.first{$0.id == id} }
+    // Keep the immediate source of each copy. A copy must never bypass a
+    // later revocation, a suspended ancestor or a shared per-wake limit.
+    func lineage(_ r:CrewRole) -> [CrewRole] {
+        var chain = [r], seen:Set<String> = [r.id], cursor = r
+        while let parent = cursor.parent {
+            guard seen.insert(parent).inserted,let source = role(parent),source.division == r.division else { return [] }
+            chain.append(source)
+            cursor = source
+        }
+        guard CrewRole.catalog.contains(where:{$0.id == cursor.id && $0.division == r.division}) else { return [] }
+        return chain
+    }
     func enabled(_ r:CrewRole,now:Date = .now) -> Bool {
-        (r.expires ?? .distantFuture) > now && !stop && !r.suspended && !r.retired && r.level != .disabled && !divisions.contains(r.division)
+        let chain = lineage(r)
+        return !stop && !chain.isEmpty && role(r.id) == r && !divisions.contains(r.division) &&
+            chain.allSatisfy { ($0.expires ?? .distantFuture) > now && !$0.suspended && !$0.retired && $0.level != .disabled }
     }
     func allowed(_ r:CrewRole,_ tool:CrewTool,now:Date = .now) -> Bool {
-        guard let base = CrewRole.catalog.first(where:{$0.id == (r.parent ?? r.id)}) else { return false }
-        return enabled(r,now:now) && r.level != .advisory && r.tools.contains(tool) && base.tools.contains(tool) && !blocked.contains(tool)
+        let chain = lineage(r)
+        guard let base = CrewRole.catalog.first(where:{$0.id == chain.last?.id}) else { return false }
+        return enabled(r,now:now) && chain.allSatisfy { $0.level != .advisory && $0.tools.contains(tool) }
+            && base.tools.contains(tool) && !blocked.contains(tool)
+    }
+    func hasBudget(_ r:CrewRole,_ allocation:[String:Int]) -> Bool {
+        let chain = lineage(r)
+        return !chain.isEmpty && chain.allSatisfy { allocation[$0.id,default:0] < $0.limit }
     }
     func validate(_ j:CrewJob) throws {
         guard !j.objective.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,j.objective.count <= 500,
@@ -156,12 +176,29 @@ struct CrewBook:Codable,Equatable {
         try validate(j)
         guard !j.terminal,j.state != .running,j.deadline.map({now <= $0}) ?? true else { throw CrewFault.invalid }
         for (n,id) in j.team.enumerated() where n >= j.findings.count {
-            guard let r = role(id),allowed(r,j.tools[n],now:now), !automatic || (!manual && r.level.automatic && !r.temporary) else { throw CrewFault.forbidden }
+            guard let r = role(id),allowed(r,j.tools[n],now:now), !automatic || (!manual && lineage(r).allSatisfy { $0.level.automatic && !$0.temporary }) else { throw CrewFault.forbidden }
             j.versions[id] = r.revision
         }
         j.attempts = 0
         j.mark(.queued,automatic ? "Preauthorized local routine" : "User approved listed local reads",at:now)
         jobs[index] = j
+    }
+    mutating func reconcileQueue(now:Date) {
+        let cancelled = Set(jobs.lazy.filter { $0.state == .cancelled }.map(\.id))
+        for i in jobs.indices where jobs[i].state == .queued {
+            let expired = jobs[i].deadline.map { $0 < now } ?? false
+            guard expired || jobs[i].dependency.map(cancelled.contains) == true else { continue }
+            jobs[i].versions = [:]
+            jobs[i].mark(.blocked,expired ? "Deadline passed. Review the schedule." : "Dependency cancelled. Choose a new prerequisite.",at:now)
+        }
+    }
+    func nextWake() -> Date? {
+        let done = Set(jobs.lazy.filter { $0.state == .completed }.map(\.id))
+        return jobs.compactMap { job -> Date? in
+            guard !stop,job.state == .queued else { return nil }
+            if let id = job.dependency,!done.contains(id) { return job.deadline }
+            return job.due
+        }.min()
     }
     func ready(_ j:CrewJob,now:Date) -> Bool {
         guard j.state == .queued,j.due <= now,!stop else { return false }
@@ -195,7 +232,7 @@ struct CrewBook:Codable,Equatable {
             guard ready(job,now:now) else { return false }
             let n = job.findings.count
             guard job.team.indices.contains(n),let r = role(job.team[n]) else { return true }
-            return allocation[r.id,default:0] < r.limit
+            return hasBudget(r,allocation)
         }.sorted { a,b in
             if a.priority != b.priority { return a.priority > b.priority }
             return a.due < b.due
@@ -219,6 +256,7 @@ struct CrewBook:Codable,Equatable {
             try validate(jobs[i])
             if jobs[i].state == .running { jobs[i].mark(.paused,"Interrupted before readback. Review and resume.",at:now) }
         }
+        reconcileQueue(now:now)
     }
     mutating func restrict(tool:CrewTool? = nil,division:String? = nil,deny:Bool,now:Date) {
         if let tool {
@@ -244,13 +282,14 @@ struct CrewBook:Codable,Equatable {
         guard let i = roles.firstIndex(where:{$0.id == role.id}),roles[i].parent == role.parent,roles[i].revision == role.revision,
               !roles.contains(where:{$0.id != role.id && $0.name.caseInsensitiveCompare(role.name) == .orderedSame}),
               !role.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,(1...8).contains(role.limit),
-              !role.tools.isEmpty,let base = CrewRole.catalog.first(where:{$0.id == (role.parent ?? role.id)}),
+              !role.tools.isEmpty,let base = CrewRole.catalog.first(where:{$0.id == lineage(role).last?.id}),
               Set(role.tools).isSubset(of:base.tools) else { throw CrewFault.invalid }
         revisions.append(roles[i])
         var value = role
         value.revision = roles[i].revision+1
         roles[i] = value
-        for n in jobs.indices where !jobs[n].terminal && jobs[n].team.contains(role.id) {
+        let affected = Set(roles.filter { lineage($0).contains(where:{$0.id == role.id}) }.map(\.id))
+        for n in jobs.indices where !jobs[n].terminal && !affected.isDisjoint(with:jobs[n].team) {
             jobs[n].versions = [:]
             jobs[n].mark(.approval,"Agent configuration changed",at:Date())
         }
@@ -351,11 +390,11 @@ extension CrewBook {
         guard !stop,!name.isEmpty,name.count <= 80,!draft.tools.isEmpty,
               !roles.contains(where:{$0.name.caseInsensitiveCompare(name) == .orderedSame}),
               let source = role(draft.id),source.revision == draft.revision,source.parent == draft.parent,
-              let base = CrewRole.catalog.first(where:{$0.id == (source.parent ?? source.id)}),
+              let base = CrewRole.catalog.first(where:{$0.id == lineage(source).last?.id}),
               Set(draft.tools).isSubset(of:source.tools),Set(draft.tools).isSubset(of:base.tools),
               (1...8).contains(draft.limit) else { throw CrewFault.invalid }
         var new = CrewRole(id:UUID().uuidString,name:name,division:base.division,remit:base.remit,symbol:base.symbol,tools:draft.tools,color:draft.color)
-        new.parent = base.id
+        new.parent = source.id
         new.level = .disabled
         new.style = draft.style
         new.instruction = draft.instruction

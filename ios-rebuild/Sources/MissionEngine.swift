@@ -108,6 +108,7 @@ import UIKit
         guard loaded else { notice = "Reload mission storage before making changes."; return false }
         var next = book
         do { try mutate(&next) } catch { notice = error.localizedDescription; return false }
+        next.reconcileQueue(now:.now)
         guard next != book else { return true }
         do {
             next.marker = UUID()
@@ -193,6 +194,7 @@ import UIKit
             reading = nil
             if !background { schedule(container) }
         }
+        guard change({ $0.reconcileQueue(now:.now) }) else { return }
         if only == nil { opportunities(container) }
         var allocation = [String:Int]()
         for _ in 0..<min(8,max(1,book.runsPerWake)) {
@@ -201,8 +203,8 @@ import UIKit
             let job = book.jobs[i]
             do {
                 let (r,tool) = try book.authorize(job,now:.now)
-                guard allocation[r.id,default:0] < r.limit else { break }
-                allocation[r.id,default:0] += 1
+                guard book.hasBudget(r,allocation) else { break }
+                for source in book.lineage(r) { allocation[source.id,default:0] += 1 }
                 reading = id
                 let generation = book.marker
                 let destination = file
@@ -253,7 +255,7 @@ import UIKit
         guard !executing else { return }
         timer?.cancel()
         guard safe, UIApplication.shared.applicationState == .active,!ProcessInfo.processInfo.isLowPowerModeEnabled,
-              let next = book.jobs.filter({book.ready($0,now:.distantFuture)}).map(\.due).min() else { return }
+              let next = book.nextWake() else { return }
         let delay = max(2,min(86400,next.timeIntervalSinceNow))
         timer = Task { [weak self] in
             do { try await Task.sleep(for:.seconds(delay)) } catch { return }

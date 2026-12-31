@@ -56,7 +56,7 @@ struct CrewStudio:View {
     @Environment(\.dismiss) private var dismiss
     @State private var source = "executive"
     @State private var confirm = false
-    private var base:CrewRole { CrewRole.catalog.first{$0.id == (role.parent ?? role.id)} ?? role }
+    private var base:CrewRole { CrewRole.catalog.first{$0.id == e.book.lineage(role).last?.id} ?? role }
     private func save() {
         e.haltAI()
         if e.change({ b in
@@ -110,6 +110,7 @@ struct CrewStudio:View {
                     }))
                 }
                 Stepper("Steps per wake • \(role.limit)",value:$role.limit,in:1...8)
+                if role.custom { Text("Copies share their source agents’ permission restrictions and per-wake budgets. Editing a source requires renewed mission approval.").font(.footnote) }
                 Text("Advisory allows reviewed questions only. Read only and Approval require explicit mission approval. Routine permits recurring local reads. Managed also permits enabled event suggestions. No level authorizes external writes.").font(.footnote)
             }
             Button("Review and save") { confirm = true }.disabled(role.tools.isEmpty || role.name.isEmpty)

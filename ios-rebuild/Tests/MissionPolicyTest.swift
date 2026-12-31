@@ -110,6 +110,23 @@ import Foundation
         try access.approve(0,now:now)
         access.restrict(division:limited.division,deny:true,now:now)
         reject { try access.approve(0,now:now) }
+        var dependentQueue = CrewBook()
+        let initial = CrewJob(objective:"First",team:["executive"],tools:[.commitments],due:now)
+        try dependentQueue.enqueue(initial,now:now)
+        let cutoff = now.addingTimeInterval(60)
+        try dependentQueue.enqueue(.init(objective:"Next",team:["executive"],tools:[.commitments],due:now,deadline:cutoff,dependency:initial.id),now:now)
+        try dependentQueue.approve(0,now:now)
+        precondition(dependentQueue.nextWake() == cutoff)
+        var late = dependentQueue
+        try late.recover(now:cutoff.addingTimeInterval(1))
+        precondition(late.jobs[0].state == .blocked && late.nextWake() == nil)
+        dependentQueue.jobs[1].mark(.cancelled,"Stopped",at:now)
+        dependentQueue.reconcileQueue(now:now)
+        precondition(dependentQueue.jobs[0].state == .blocked && dependentQueue.jobs[0].versions.isEmpty)
+        let once = dependentQueue
+        dependentQueue.reconcileQueue(now:now)
+        precondition(dependentQueue == once)
+        print("PASS • deadline wake, cancelled prerequisite, restart and idempotent reconciliation")
         var studio = CrewBook()
         let draft = try studio.draftSpecialist("Scout for research")
         let newID = try studio.createSpecialist(draft)
@@ -121,6 +138,34 @@ import Foundation
         studio = try JSONDecoder().decode(CrewBook.self,from:JSONEncoder().encode(studio))
         try studio.recover(now:now)
         precondition(studio.role(newID)?.level == .disabled && studio.role(newID)?.name == "Scout")
+        var copy = studio.role(newID)!
+        copy.level = .managed
+        try studio.revise(copy)
+        var descendant = studio.role(newID)!
+        descendant.name = "Analyst II"
+        let child = try studio.createSpecialist(descendant)
+        var profile = studio.role(child)!
+        profile.level = .managed
+        try studio.revise(profile)
+        studio.manual = false
+        let tool = profile.tools[0]
+        try studio.enqueue(.init(objective:"Review evidence",team:[child],tools:[tool],due:now),now:now)
+        reject { try studio.approve(0,now:now,automatic:true) }
+        try studio.approve(0,now:now)
+        let approved = studio.jobs[0]
+        _ = try studio.authorize(approved,now:now)
+        precondition(studio.next(now:now,allocation:[draft.id:draft.limit]) == nil)
+        var ancestor = studio.role(draft.id)!
+        ancestor.suspended = true
+        try studio.revise(ancestor)
+        precondition(studio.jobs[0].state == .approval)
+        reject { _ = try studio.authorize(approved,now:now) }
+        reject { try studio.approve(0,now:now) }
+        studio = try JSONDecoder().decode(CrewBook.self,from:JSONEncoder().encode(studio))
+        precondition(!studio.enabled(studio.role(child)!))
+        studio.roles[studio.roles.firstIndex(where:{$0.id == newID})!].parent = child
+        precondition(!studio.allowed(studio.role(child)!,tool))
+        print("PASS • multi-generation revocation, approval ceilings, cycle denial and shared wake budgets")
         print("PASS • named specialist draft, duplicate and scope enforcement, persistence and disabled-by-default creation")
         print("PASS • expiring access, stale configuration, tool and division revocation")
         print("PASS • evidence boundaries, AI permission revocation and unverified advice isolation")
