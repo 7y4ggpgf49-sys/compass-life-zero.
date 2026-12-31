@@ -155,6 +155,7 @@ jobs:
               sleep 1
             done
             grep '^Simulator display callbacks' "$report"
+            grep '^SceneKit draw callbacks' "$report"
             mv "$report" "Friday-$label.txt"
             xcrun simctl io "$DEVICE_ID" screenshot "Friday-$label.png"
             # Only the center of the synthetic, model-free calibration screen.

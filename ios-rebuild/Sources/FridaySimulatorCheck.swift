@@ -295,6 +295,27 @@ struct FridaySimulatorCheck:View {
 }
 
 /// No production records, microphone, model requests or private text in this view.
+final class ProjectionCadence:@unchecked Sendable {
+    static let shared = ProjectionCadence()
+    private let lock = NSLock()
+    private var frames = 0,first = 0.0,last = 0.0,worst = 0.0
+    func rendered() {
+        lock.withLock {
+            let t = ProcessInfo.processInfo.systemUptime
+            if frames == 0 { first = t }
+            else { worst = max(worst,t-last) }
+            frames += 1
+            last = t
+        }
+    }
+    func report() -> String {
+        lock.withLock {
+            guard frames >= 2,last > first else { return "SceneKit cadence unavailable" }
+            return "SceneKit draw callbacks \(frames) • mean Hz \(Double(frames-1)/(last-first)) • longest gap \(worst)s"
+        }
+    }
+}
+
 struct PresenceCalibration:View {
     @State private var speaking = false
     @State private var ready = false
@@ -317,7 +338,7 @@ struct PresenceCalibration:View {
             probe.begin()
             do {
                 try await Task.sleep(for:.seconds(8))
-                let report = probe.end()
+                let report = probe.end()+"\n"+ProjectionCadence.shared.report()+"\n"
                 try report.write(to:path,atomically:true,encoding:.utf8)
             } catch { _ = probe.end() }
         }

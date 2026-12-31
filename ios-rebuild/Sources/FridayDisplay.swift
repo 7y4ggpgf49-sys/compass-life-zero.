@@ -118,13 +118,31 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
         }
         let fill = SCNLight();fill.type = .ambient;fill.intensity = 360
         let bounce = SCNNode();bounce.light = fill;scene.rootNode.addChildNode(bounce)
+        // A plain SCNParticleSystem draws square billboards. Use a
+        // premultiplied, feathered sprite and emit from the hair instead.
+        spray.particleImage = Self.sprite
         spray.birthLocation = .surface
-        spray.emitterShape = surfaces["skin"]?.geometry
+        spray.emitterShape = surfaces["hair"]?.geometry
         spray.particleLifeSpan = 0.48;spray.particleVelocity = 0.58;spray.spreadingAngle = 75
         spray.blendMode = .additive;spray.particleColorVariation = SCNVector4(0,0,0.12,0.34)
         spray.birthRate = 0
         root.addParticleSystem(spray)
     }
+    private static let sprite:CGImage? = {
+        var pixels = [UInt8]()
+        for y in 0..<32 {
+            for x in 0..<32 {
+                let dx = (Double(x)-15.5)/16,dy = (Double(y)-15.5)/16
+                let v = UInt8(220*pow(max(0,1-dx*dx-dy*dy),4))
+                pixels.append(contentsOf:[v,v,v,v])
+            }
+        }
+        guard let source = CGDataProvider(data:Data(pixels) as CFData) else { return nil }
+        return CGImage(width:32,height:32,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:128,
+                       space:CGColorSpaceCreateDeviceRGB(),
+                       bitmapInfo:CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedLast.rawValue),
+                       provider:source,decode:nil,shouldInterpolate:true,intent:.defaultIntent)
+    }()
     private func rgb(_ code:Int) -> SIMD3<Double> {
         SIMD3(Double(code>>16 & 255),Double(code>>8 & 255),Double(code & 255))/255
     }
@@ -210,8 +228,11 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
     }
     #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
     private var captured = false
+    private let calibrating = ProcessInfo.processInfo.arguments.contains("-PresenceCalibration")
     func renderer(_ renderer:SCNSceneRenderer,didRenderScene scene:SCNScene,atTime time:TimeInterval) {
-        guard !captured,ProcessInfo.processInfo.arguments.contains("-PresenceCalibration") else { return }
+        guard calibrating else { return }
+        ProjectionCadence.shared.rendered()
+        guard !captured else { return }
         captured = true
         DispatchQueue.main.async {
             NotificationCenter.default.post(name:Notification.Name("ProjectionFirstFrame"),object:nil)
@@ -230,20 +251,20 @@ final class PresenceRig:NSObject,SCNSceneRendererDelegate,@unchecked Sendable {
             if fine { node.isHidden = small }
             mat.metalness.contents = metal
             if id=="hair" || fine {
-                mat.diffuse.contents = tint(color,0.12+p.hair*0.12)
-                mat.emission.contents = tint(color,(fine ? 0.48 : 0.052)*(0.55+p.hair+level*0.25))
+                mat.diffuse.contents = tint(color,0.085+p.hair*0.115)
+                mat.emission.contents = tint(color,(fine ? 0.64 : 0.032)*(0.55+p.hair+level*0.25))
             } else if id=="suit" {
                 mat.multiply.contents = tint(rgb(p.accent)*0.43+SIMD3(repeating:0.65))
                 mat.emission.contents = tint(color,0.025+0.055*hologram)
             } else {
                 mat.emission.contents = tint(color,id=="eyes" ? 0.11 : 0.016+0.055*hologram)
-                mat.roughness.contents = id=="eyes" ? 0.2 : 0.49-glass*0.32
+                mat.roughness.contents = id=="eyes" ? 0.2 : 0.61-glass*0.24
             }
             mat.transparency = CGFloat(1-(id=="skin" ? 0.075 : 0.21)*glass-0.045*hologram)
         }
         spray.particleColor = tint(color)
         spray.particleSize = CGFloat(0.018*p.point)
-        spray.birthRate = p.active && !small ? CGFloat((14+76*level+240*blend)*p.density) : 0
+        spray.birthRate = p.active && !small && Self.sprite != nil ? CGFloat((6+40*level+160*blend)*p.density) : 0
     }
 }
 

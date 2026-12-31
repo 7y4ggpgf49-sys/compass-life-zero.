@@ -129,7 +129,13 @@ def texture(kind):
   c=mix(c,[55,17,26],.9*blur(0,.205,6.074,.013))
   c=mix(c,[227,128,116],.33*blur(.045,.092,6.027,.012))
   c=mix(c,[130,63,40],.22*blur(.133,.056,6.43,.176))
-  c+=rng.normal(0,.012,(N,N,1))
+  # Layered pigment, lashes and subtle pores in face coordinates.
+  c=mix(c,[125,66,54],.21*blur(.31,.21,6.57,.042))
+  c=mix(c,[90,36,26],.26*blur(.26,.15,6.8,.035))
+  c=mix(c,[34,19,13],np.exp(-((y-lid-.014)/.013)**2)*np.exp(-((x-.338)/.181)**6))
+  c=mix(c,[215,109,102],.29*blur(.435,.17,6.43,.13))
+  c=mix(c,[91,47,27],np.clip(rng.normal(-2.25,1,(N,N)),0,.6)*blur(.32,.28,6.45,.083))
+  c+=rng.normal(0,.017,(N,N,1))
  elif kind=='eyes':
   rad=np.hypot(x,y);theta=np.arctan2(y,x)
   c=mix(rgb([221,211,196]),[98,68,57],np.clip((rad-.46)*1.6,0,.9))
@@ -184,6 +190,27 @@ def parts(detailed):
   mid=np.array([sign*4.11,1.63,1.5])
   p[ix]-=((p[ix]-mid)@axis)[:,None]*axis
  n=norms(p,f)
+ # Conform the base layer to the head itself. Reserve a clean curved
+ # hairline above the brows and round the boundary at the temples.
+ x,y,z=centers.T
+ near_face=np.clip((z-.42)/.50,0,1)
+ line=6.28+near_face*(1.117-.45*x*x+.021*np.sin(7*x))
+ scalp=(y>line)&(np.abs(x)<.86)
+ cap,cap_faces=np.unique(f[scalp],return_inverse=True)
+ cap_faces=cap_faces.reshape(-1,4)
+ cp=p[cap]+n[cap]*.028
+ # Relax the polygonal cutoff in the surface tangent plane. Include
+ # the next ring for an even transition while preserving skull curvature.
+ boundary=np.isin(cap,np.intersect1d(f[scalp],f[~scalp]))
+ faces=cap_faces
+ edges=np.stack([faces.ravel(),np.roll(faces,1,axis=1).ravel()])
+ links=coo_matrix((np.ones(edges.shape[1]),edges),shape=(len(cp),len(cp))).tocsr()
+ links=links+links.T
+ ring=links[boundary,:][:,boundary]
+ for _ in range(8):
+  diff=(ring@cp[boundary])/np.maximum(1,ring.sum(1).A)-cp[boundary]
+  normal=n[cap][boundary]
+  cp[boundary]+=.51*(diff-normal*(diff*normal).sum(1)[:,None])
  for name,mask in [('suit',cloth),('skin',~cloth)]:
   idx,local=np.unique(f[mask],return_inverse=True)
   q=p[idx];x,y,z=q.T
@@ -212,13 +239,18 @@ def parts(detailed):
    b=.05+rand.uniform(0,.1);length=rand.uniform(1.85,3.32)
    rx=.73+b;rz=1+b
    def xyz(r,t,h):return [side*rx*r*np.cos(t),h,.46-rz*r*np.sin(t)]
-   key=[[-.088+side*.008,7.405+.42*np.sin(np.pi*u)-.38*u,1.304-1.79*u],
-        [side*.236-.072,7.676+.047*side-.044*np.cos(6*u)+b,1.14-1.36*u],
-        xyz(.77,a-.51,7.49+b+.052*side),xyz(1.01,a-.37,7.07+b),xyz(1.08,a-.29,6.48),
+   key=[[-.088+side*.008,7.374+.46*np.sin(np.pi*u)-.32*u,1.275-1.67*u],
+        [side*.236-.072,7.692+.026*side-.024*np.cos(6*u)+b,1.24-1.46*u],
+        xyz(.75,a-.69,7.42+b+.028*side),xyz(.93,a-.59,6.96+b),xyz(1.01,a-.52,6.48),
         xyz(1.09,a-.13,5.82),xyz(1.25,a-.04,5.43),xyz(1.41,a,6.5-length)]
    # Front layers frame the cheeks. Back layers fall behind the shoulders.
    key[-1][2]+=1.24 if u<.13 else -.44
    key[-2][2]+=.46 if u<.13 else -.14
+   if u<.16:
+    key[5][2]+=.46*(1-u/.16)
+    key[5][0]-=side*.115
+    key[6][0]-=side*.17
+    key[7][0]-=side*.18
    count=26 if detailed else 17
    t=np.linspace(0,1,count)
    center=CubicSpline(np.linspace(0,1,len(key)),key)(t)
@@ -237,6 +269,9 @@ def parts(detailed):
      weights.append((1-st)*bind(1,'head')[0]+st*bind(1,'stream'+str((i%2)*3+int(u*3)))[0])
     if h:
      m=offset+2*h;F.append([m-2,m-1,m+1,m])
+  if not fine:
+   F.extend(cap_faces+len(P))
+   P.extend(cp);U.extend(np.zeros((len(cp),2)));weights.extend(bind(len(cp),'head'))
   q=np.array(P);f=np.array(F)
   yield 'filaments' if fine else 'hair',q,f,np.array(U),np.array(weights),norms(q,f),[]
 def bake(detailed):
