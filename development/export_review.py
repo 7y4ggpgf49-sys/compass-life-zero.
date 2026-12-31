@@ -21,7 +21,7 @@ def export(folder):
     data=(root/'master.json').read_bytes()
     report=json.loads(data)
     build=report['completionDirectives'][0]['lastUpdatedBuild']
-    assert build==80
+    assert build==83
     groups=[t for p in report['phases'] for t in p['tasks']]
     extras=[t for p in report['completionDirectives'] for t in p['tasks']]
     assert len(groups)==report['requirementCounts']['original']
@@ -30,14 +30,18 @@ def export(folder):
     files={f'Compass{build}-Master-Tracker.json':data}
     for name in ('agents','connections'):
         files[name+'.csv']=table(report[name])
-    for name,items in [('original',groups),('additional',extras),*[(label,[t for p in report[key] for t in p['tasks']]) for label,key in [('apple-native','appleNative'),('personal-os','personalOS'),('adaptive-presence','adaptivePresence')]]]:
+    for name,items in [('original',groups),('additional',extras),*[(label,[t for p in report[key] for t in p['tasks']]) for label,key in [('apple-native','appleNative'),('personal-os','personalOS'),('adaptive-presence','adaptivePresence'),('final-master','finalMaster'),('friday-corrections','fridayCorrection')]]]:
         fields=['id','phase','requirement','implementationStatus','verification','physicalStatus','automaticStatus','files','dependencies','coverage',
                 'verificationEvidence','remainingDefects','externalBlockers','lastUpdatedBuild']
         files[name+'.csv']=table([{k:t[k] for k in fields} for t in items])
-    for file in ['CHECKPOINT.md','endurance74.txt','directives73.txt','evidence73.json','apple_native.txt','architecture77.md','personal_os.txt','files78.txt','files79.txt','portable79.txt','files80.txt','portable80.txt','DEVICE80.md','validation80.md']+[
+    for file in ['review_presence.py','DEVICE83.md','validation83.md','files83.txt','life83.txt','portable83.txt','DEVICE82.md','validation82.md','verify_personal.py','files82.txt','life82.txt','backend82.txt','portable81.txt','portable82.txt','final_master.txt','CHECKPOINT.md','endurance74.txt','directives73.txt','evidence73.json','apple_native.txt','architecture77.md','personal_os.txt','files78.txt','files79.txt','portable79.txt','files80.txt','portable80.txt','DEVICE80.md','validation80.md']+[
             f'{stem}{b}.{ext}' for b in (74,75,76,77) for stem,ext in [('DEVICE','md'),('validation','md'),('files','txt'),
             ('apple','json'),('portable','txt'),('projection-images/Full','jpg'),('projection-images/Portrait','jpg')]]:
         files[file]=(root/file).read_bytes()
+    for version in (81,82,83):
+        for file in [root/f'apple{version}.json',*sorted((root/'projection-images').glob(f'*{version}.jpg'))]:
+            if file.is_file():
+                files[str(file.relative_to(root))]=file.read_bytes()
     for file in ['apple80b.json','projection-images/Full80b.jpg','projection-images/Portrait80b.jpg','apple80.json','projection-images/Full80.jpg','projection-images/Portrait80.jpg']:
         if (root/file).is_file():
             files[file]=(root/file).read_bytes()

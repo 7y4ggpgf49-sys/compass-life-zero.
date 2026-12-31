@@ -1,0 +1,6 @@
+ios-rebuild/ArchitectureChecklist.json
+ios-rebuild/Sources/FridayBubble.swift
+ios-rebuild/Sources/VerificationInventory.json
+ios-rebuild/UITests/FridayUITests.swift
+ios-rebuild/personal.yml
+ios-rebuild/project.yml

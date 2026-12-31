@@ -331,5 +331,146 @@
       "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
     ],
     "evidence": "Registered individual observation and expected behavior in GuidedChecks. The portable recovery suite validated registry dependencies. No physical result recorded."
+  },
+  {
+    "tasks": [
+      "FC.1",
+      "FC.2",
+      "FC.3",
+      "FC.4",
+      "FC.5",
+      "FC.7",
+      "FC.8",
+      "FC.9",
+      "FC.10",
+      "FC.11",
+      "FC.13",
+      "FC.14",
+      "R13.2",
+      "R13.11",
+      "R14.4"
+    ],
+    "implementationStatus": "Partially implemented",
+    "files": [
+      "ios-rebuild/Sources/FridayOrbit.swift",
+      "ios-rebuild/Sources/FridayTouch.swift",
+      "ios-rebuild/Sources/FridayBubble.swift",
+      "ios-rebuild/Sources/FridayPreferences.swift",
+      "ios-rebuild/Sources/SingularityWindow.swift",
+      "ios-rebuild/Sources/NativeFeatureViews.swift"
+    ],
+    "coverage": [
+      "ios-rebuild/UITests/FridayUITests.swift"
+    ],
+    "evidence": "Development build 82. In-flow communication with one group of actions and a direct cinematic route into the same conversation. Golden energy only. Compact layout, playback continuity, interaction and visual acceptance remain subject to evidence for each configuration."
+  },
+  {
+    "tasks": [
+      "R05.3",
+      "R05.5",
+      "R05.6",
+      "R05.9",
+      "R05.16",
+      "R05.17",
+      "R05.19",
+      "R44.13"
+    ],
+    "implementationStatus": "Partially implemented",
+    "files": [
+      "ios-rebuild/Sources/Stability.swift",
+      "ios-rebuild/Sources/StabilityDesk.swift",
+      "ios-rebuild/Sources/VerificationLedger.swift"
+    ],
+    "coverage": [
+      "ios-rebuild/Tests/VerificationLedgerTest.swift"
+    ],
+    "evidence": "Development build 82. Storage probe tracks original duration, interruption history and resource stops. MetricKit receives aggregate windows. Neither synthetic checkpoints nor first-tick samples qualify as hardware endurance or frame measurements."
+  },
+  {
+    "tasks": [
+      "R38.15",
+      "R38.16",
+      "R38.18",
+      "R49.1"
+    ],
+    "implementationStatus": "Partially implemented",
+    "files": [
+      "ios-rebuild/Sources/GuidedWalkthrough.swift",
+      "ios-rebuild/Sources/VerificationCenter.swift",
+      "ios-rebuild/Sources/VerificationCatalog.swift",
+      "ios-rebuild/Sources/VerificationLedger.swift"
+    ],
+    "coverage": [
+      "ios-rebuild/Tests/VerificationLedgerTest.swift"
+    ],
+    "evidence": "Development build 82. Guidance includes presence observations and links to timed checks. An interrupted probe cannot pass on resume. No physical observations submitted."
+  },
+  {
+    "tasks": [
+      "R11.1",
+      "R11.9",
+      "R11.10",
+      "R11.20",
+      "R11.23",
+      "R11.24",
+      "R11.25",
+      "R11.28",
+      "R11.29"
+    ],
+    "implementationStatus": "Partially implemented",
+    "files": [
+      "ios-rebuild/Sources/FridayContinuity.swift",
+      "ios-rebuild/Sources/FridayDialogue.swift",
+      "ios-rebuild/Sources/NativeFeatureViews.swift",
+      "ios-rebuild/Sources/SingularityWindow.swift"
+    ],
+    "coverage": [
+      "ios-rebuild/Tests/FridayContinuityTest.swift",
+      "ios-rebuild/Tests/FridayDialogueTest.swift",
+      "ios-rebuild/Tests/ReleaseRecoveryTest.swift"
+    ],
+    "evidence": "Development build 82. Exact phrase and short-name ranking, permitted rotation context, draft retention through storage readback and orphan protection. Native termination, update and keychain behavior need real devices."
+  },
+  {
+    "tasks": [
+      "R28.6",
+      "R28.7",
+      "R28.12",
+      "R29.9",
+      "R29.15",
+      "R44.4"
+    ],
+    "implementationStatus": "Partially implemented",
+    "files": [
+      "backend/free-router.mjs",
+      "backend/groq.mjs",
+      "backend/private-model.mjs",
+      "backend/provider-response.mjs"
+    ],
+    "coverage": [
+      "backend/provider-response.test.mjs",
+      "backend/server.test.mjs"
+    ],
+    "evidence": "Development build 82. Local tests cover provider refusals, incomplete output, limits and retry hints. No live provider or billing verification."
+  },
+  {
+    "tasks": [
+      "R25.3",
+      "R26.4",
+      "R26.8",
+      "R37.1"
+    ],
+    "implementationStatus": "Partially implemented",
+    "files": [
+      "backend/reminder-delivery.mjs",
+      "backend/scheduler.mjs",
+      "backend/server.mjs"
+    ],
+    "coverage": [
+      "backend/reminder-delivery.test.mjs",
+      "backend/scheduler.test.mjs",
+      "backend/server.test.mjs"
+    ],
+    "evidence": "Development build 82. Checkpoint before notification handoff, uncertain dispatch isolation and restart replay tests. Gateway receipt and actual device presentation remain open."
   }
 ]

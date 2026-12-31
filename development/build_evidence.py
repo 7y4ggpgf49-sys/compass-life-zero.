@@ -6,8 +6,8 @@ import json
 
 ROOT = Path(__file__).resolve().parent
 
-def review(record, expected):
-    if record['build'] != 80:
+def review(record, expected, build=80):
+    if record["build"] != build:
         raise ValueError('Build mismatch')
     results = {}
     for test in record['simulator']:
@@ -54,3 +54,46 @@ def attach_runs(report):
                      signed=False,checks='CI archive and checksum passed. Independent download forbidden.'),
         physicalEvidence=[],releaseApproved=False,
         interpretation='Simulator intervals include scheduling delays. Legacy planner span marks Life in Build 80. No hardware FPS inferred.')
+    report['build82'] = dict(
+        commit='73899513e37ce841b882fc639e42c0f5bf3191c9',
+        regression=53044862181, nativeRun=53044862103,
+        package=dict(run=53044854724,artifact=18361529313,bytes=23068693,
+            sha256='9157b0c97e2e8a7c885899668ac53af71499cf78f318d9c164742dab011d701d',
+            signed=False,checks='CI archive and checksum passed. Independent download returned HTTP 403.'),
+        priorCompileFailures=[
+            dict(build=81,run=53043432673,commit='1de24a97bfdf5f97b457255f3c7664086df025d2'),
+            dict(build=82,run=53044619185,commit='33be5777b347cee147c3ba64f0ef96d26f333d8f')],
+        failure='AssistantScreen type checking exceeded the compiler budget before the view split.',
+        localChecks=dict(backendPassed=131,inventoryTestsPassed=7,syntheticStorageRows=22362),
+        physicalEvidence=[],releaseApproved=False)
+    attach_current(report['build82'],tests,82)
+
+
+def timing_review(rows):
+    modes = ('energy','economy','still')
+    stages = ('lifeFirst','fridayFirst','lifeReturn','fridayReturn')
+    missing, slow, wakes = [], [], []
+    for mode in modes:
+        matches = [r for r in rows if r.get('exercise')=='mixed' and r.get('configuration')==mode]
+        m = matches[0] if len(matches)==1 else {}
+        times = m.get('tabMillis',{})
+        for stage in stages:
+            start, tick = times.get(stage+'Appear'), times.get(stage+'Tick')
+            key = mode+'/'+stage
+            if type(start) is not int or type(tick) is not int or not 0<=start<=tick:
+                missing.append(key)
+            elif tick>=300:
+                slow.append(dict(sample=key,ms=tick))
+        delay = m.get('mainActorLateSeconds')
+        if type(delay) not in (int,float) or not math.isfinite(delay) or delay<0:
+            missing.append(mode+'/wake')
+        elif delay>=0.1:
+            wakes.append(dict(mode=mode,seconds=delay))
+    return dict(missingOrAmbiguous=missing,lateFirstTicks=slow,lateWakes=wakes,
+                withinSampleThresholds=not (missing or slow or wakes),
+                interpretation='Synthetic mixed simulator run only. No hardware performance acceptance.')
+
+
+def attach_current(entry,tests,build):
+    record=json.loads((ROOT/f'apple{build}.json').read_text())
+    entry.update(review=review(record,tests,build),results=record,timing=timing_review(record['measurements']))

@@ -2,6 +2,18 @@ import unittest
 from measure_callbacks import observations
 
 class Measurements(unittest.TestCase):
+    def test_navigation_boundaries(self):
+        sample = ('PASS • 11-record encrypted recovery Simulator display callbacks 30 • mean Hz 14.5 • longest gap 1.1s'
+                  ' • wake delay 0.1s from lifeFirst to fridayFirst • tab ms lifeFirstAppear=42,lifeFirstTick=299,'
+                  'fridayFirstAppear=280,fridayFirstTick=300,fridayFirstSetup=11,lifeReturnAppear=3,lifeReturnTick=2,'
+                  'fridayReturnAppear=4,fridayReturnTick=5,fridayReturnTick=6,secret=98765')
+        row = observations([sample],81)['measurements'][0]
+        self.assertEqual(row['navigation'],dict(lifeFirst='within simulator target',fridayFirst='over target',
+                                                lifeReturn='missing or invalid',fridayReturn='missing or invalid'))
+        self.assertEqual(row['wakeReview'],'investigate')
+        self.assertNotIn('98765',str(row))
+        self.assertNotIn('navigation',observations([sample],80)['measurements'][0])
+
     def test_missing_samples(self):
         sample='FAIL • private Simulator display callbacks 30 • mean Hz 14.5 • longest gap 1.1s • observed during route • wall ms startup=12,route=1100,personal=12345'
         data=observations([sample],74)

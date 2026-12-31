@@ -14,7 +14,7 @@ class GateTests(unittest.TestCase):
         current=Path(__file__).resolve().parent
         self.root=Path(scratch.name)/'development'
         self.root.mkdir()
-        for name in ['tracker.py','build_evidence.py','apple80.json','apple80b.json','personal_os.py','personal_os.txt','apple_native.py','apple_native.txt','completion73.py','evidence73.json','directives73.txt','apple72.json','projection69.json','extensions.txt','apple67.json','apple68.json','apple66.json','baseline57.json','progress.json','evidence.json','requirements.txt','agent-acceptance.json']:
+        for name in ['tracker.py','test_tracker.py','measure_callbacks.py','final_master.txt','final_master.py','build_evidence.py','apple80.json','apple80b.json','apple82.json','personal_os.py','personal_os.txt','apple_native.py','apple_native.txt','completion73.py','evidence73.json','directives73.txt','apple72.json','projection69.json','extensions.txt','apple67.json','apple68.json','apple66.json','baseline57.json','progress.json','evidence.json','requirements.txt','agent-acceptance.json']:
             shutil.copy(current/name,self.root/name)
         (self.root.parent/'ios-rebuild').symlink_to(current.parent/'ios-rebuild',target_is_directory=True)
         (self.root.parent/'backend').symlink_to(current.parent/'backend',target_is_directory=True)
@@ -54,6 +54,47 @@ class GateTests(unittest.TestCase):
                 self.assertIn(task['implementationStatus'],report['assessmentStatuses'])
                 self.assertNotIn(task['id'],ids)
                 ids.add(task['id'])
+
+    def test_final_master_scope(self):
+        report=self.generate()
+        final=report['finalMaster']
+        self.assertEqual([f'R{n:02}' for n in range(1,54)],[r['id'] for r in final])
+        self.assertEqual(1102,sum(len(p['tasks']) for p in final))
+        self.assertEqual(12,len(report['verificationDimensions']))
+        self.assertEqual([x['id'] for x in report['agents']],
+                         [x['agentID'] for x in final[20]['tasks'][:30]])
+        self.assertEqual(14,len(report['fridayCorrection'][0]['tasks']))
+        sections=['phases','appleNative','personalOS','adaptivePresence','completionDirectives',
+                  'finalMaster','fridayCorrection']
+        ids=[t['id'] for k in sections for p in report[k] for t in p['tasks']]
+        self.assertEqual(len(ids),len(set(ids)))
+        for p in final+report['fridayCorrection']:
+            for t in p['tasks']:
+                self.assertTrue(t['acceptance'] and t['relatedScope'] and t['files'] and t['coverage'])
+                self.assertTrue(all((self.root.parent/f).is_file() for f in t['files']+t['coverage']))
+        self.assertEqual(330,report['completionRates']['denominator'])
+
+    def test_edited_directive_cannot_pass_silently(self):
+        path=self.root/'final_master.txt'
+        path.write_text(path.read_text().replace('under 100 ms','under 500 ms'))
+        self.generate(False)
+
+    def test_no_duplicate_credit_from_overlapping_scope(self):
+        self.updates['1.1']=dict(status='Implementation complete',verification='Automated verification passed',
+                                  automated='policy fixture',evidence='test only')
+        self.updates['1.2']=dict(status='Implementation complete',verification='Fully verified',
+                                  automated='policy fixture',physical='device fixture',evidence='test only')
+        self.updates['1.3']=dict(status='Implementation complete',evidence='test only')
+        file=self.root/'evidence73.json'
+        data=json.loads(file.read_text())
+        data.append(dict(tasks=['FC.6','R14.1'],implementationStatus='Partially implemented',
+                         evidence='test-only related observation'))
+        file.write_text(json.dumps(data))
+        rates=self.generate()['completionRates']
+        self.assertEqual(330,rates['denominator'])
+        for name,count in dict(implementation=3,automatedVerification=2,physicalVerification=1,
+                               finalAcceptance=1).items():
+            self.assertEqual(dict(groups=count,percent=round(100*count/330,2)),rates['metrics'][name])
 
     def test_reject_modified_acceptance(self):
         path=self.root/'requirements.txt'

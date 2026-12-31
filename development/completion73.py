@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-BUILD = 80
+BUILD = 83
 STATUS = ['Not implemented', 'Partially implemented', 'Implemented',
           'Automatically verified', 'Physically verified', 'Failed', 'Blocked', 'Requires retesting']
 ORIGIN = '69c55e6918ae0d7a167a16f33e5499bc0df59921c9f5614f07496cac049c7ce6'
@@ -114,7 +114,10 @@ def reconcile(report):
     attach(report,BUILD)
     from personal_os import attach as attach_personal
     attach_personal(report,BUILD)
-    native=report['appleNative']+report['personalOS']+report['adaptivePresence']
+    from final_master import attach as attach_final
+    attach_final(report,BUILD)
+    native=(report['appleNative']+report['personalOS']+report['adaptivePresence']
+            +report['finalMaster']+report['fridayCorrection'])
     report['scope']+=' N01–23 add the Apple-native reconstruction acceptance tasks. P01–29 and F01–20 extend it. F overrides permanent banners and floating objects. Original groups are retained independently.'
     tasks={t['id']:t for t in all_tasks+[x for row in list(rows.values())+native for x in row['tasks']]}
     for update in json.loads((ROOT/'evidence73.json').read_text()):

@@ -6,7 +6,38 @@ from pathlib import Path
 
 CADENCE = re.compile(r'(Simulator display|SceneKit draw|Projection draw) callbacks (\d+) • mean Hz ([\d.]+) • longest gap ([\d.]+)s')
 TEST = re.compile(r"Test Case '-\[FridayUITests.FridayUITests (\w+)\]' (passed|failed|skipped) \(([\d.]+) seconds\)")
-PHASES = 'startup guidance route readback priorities receipt planner assistant minimize firstBubble pin dismiss reopen'.split()
+PHASES = 'startup guidance route readback priorities receipt planner assistant lifeFirst fridayFirst lifeReturn fridayReturn minimize firstBubble pin dismiss reopen'.split()
+
+TABS = ('lifeFirst', 'fridayFirst', 'lifeReturn', 'fridayReturn')
+
+
+def tab_measurements(line):
+    """Return only named simulator spans. Missing and inconsistent readings cannot pass."""
+    fields = line.partition(" • tab ms ")[2].split(" • ")[0]
+    allowed = {tab + suffix for tab in TABS for suffix in ('Appear', 'Tick', 'Setup')}
+    timings = {}
+    duplicate = set()
+    for field in fields.strip().split(','):
+        name, _, value = field.partition('=')
+        if name not in allowed or not re.fullmatch(r'[0-9]{1,8}',value):
+            continue
+        if name in timings:
+            duplicate.add(name)
+        timings[name] = int(value)
+    for name in duplicate:
+        del timings[name]
+    status = {}
+    for tab in TABS:
+        appeared = timings.get(tab+'Appear')
+        tick = timings.get(tab+'Tick')
+        if appeared is None or tick is None or appeared > tick:
+            status[tab] = 'missing or invalid'
+        elif tick >= 300:
+            status[tab] = 'over target'
+        else:
+            status[tab] = 'within simulator target'
+    return dict(tabMillis=timings, navigation=status)
+
 
 def observations(lines,build):
     measures,tests=[],[]
@@ -23,6 +54,8 @@ def observations(lines,build):
         row=dict(callback=kind,count=int(count),meanHz=float(hz),maxGapSeconds=float(gap))
         if '11-record encrypted recovery' in line or 'FAIL •' in line:
             row['exercise']='mixed'
+            if build >= 81:
+                row.update(tab_measurements(line))
             row['configuration']=modes[mixed] if mixed<len(modes) else 'unknown'
             mixed+=1
             row['fixture']='passed' if 'PASS • 11-record' in line else 'failed'
@@ -39,6 +72,9 @@ def observations(lines,build):
         if wake:=re.search(r'wake delay ([0-9.e+-]+)s from (\w+) to (\w+)',line):
             if wake[2] in PHASES and wake[3] in PHASES:
                 row.update(mainActorLateSeconds=float(wake[1]),wakeFrom=wake[2],wakeTo=wake[3])
+        if build >= 81 and row['exercise']=='mixed':
+            late = row.get('mainActorLateSeconds')
+            row['wakeReview'] = ('unavailable' if late is None else 'investigate' if late >= .1 else 'within simulator target')
         measures.append(row)
     # Never infer the identity of missing mixed samples from their position.
     for row in measures:
