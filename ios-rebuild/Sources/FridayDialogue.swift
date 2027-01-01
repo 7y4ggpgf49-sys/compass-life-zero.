@@ -136,8 +136,18 @@ import Observation
     var burst = UUID()
 }
 
-// A tab request is consumed by FridayAccess. Broadcasting it through the
-// entire session also invalidates the source tab before the selection changes.
+// The short-lived activity accent changes during navigation and expires a
+// second later. Only views displaying it should depend on those changes.
+@Observable final class FridayActivityState<Value:Equatable> {
+    private(set) var current:Value
+    init(_ initial:Value) { current = initial }
+    @discardableResult func transition(to value:Value) -> Bool {
+        guard value != current else { return false }
+        current = value
+        return true
+    }
+}
+
 @Observable final class FridayNavigationState {
     var openRequest = UUID()
     var backRequest = UUID()

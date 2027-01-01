@@ -22,7 +22,7 @@ import Foundation
     private var draftPlan: (plan:ActionPlan,expires:Date)?
     @Published private(set) var waiting = false
 
-    func cancel() { registryAction = nil; preference = nil; batch = nil; pending = nil; draftPlan = nil; waiting = false }
+    func cancel() { registryAction = nil; preference = nil; batch = nil; pending = nil; draftPlan = nil; if waiting { waiting = false } }
 
     func proposeLocal(_ commands: [SpokenAction], in container: ModelContainer, listen: Bool) throws -> String {
         cancel()

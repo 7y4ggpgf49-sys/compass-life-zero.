@@ -103,7 +103,6 @@ struct FridayLivingLayer:View {
     }
     private func stopInitiative() {
         initiativeID = UUID()
-        owner.approach = false
         if proactive != nil { proactive?.cancel(); proactive = nil; voice.stop() }
         if !owner.direct { owner.text = "" }
     }
@@ -144,11 +143,10 @@ struct FridayLivingLayer:View {
             let topic = FridayPersonality.topic
             let token = UUID()
             initiativeID = token
-            owner.approach = true
             owner.react(startup ? .greeting : .observing)
             proactive = Task { @MainActor in
                 defer {
-                    if initiativeID == token { owner.approach = false; proactive = nil }
+                    if initiativeID == token { proactive = nil }
                 }
                 var message = seed
                 // Startup uses the local contextual seed without waiting for model warm-up.
@@ -160,7 +158,6 @@ struct FridayLivingLayer:View {
                 }
                 do { try await Task.sleep(for:.milliseconds(650)) } catch { return }
                 guard initiativeID == token,available,owner.text.isEmpty,FridayPersonality.allowsInitiative else { return }
-                owner.approach = false
                 owner.suggestionTopic = topic
                 owner.say(message,proactive:true)
                 guard owner.text == message else { return }

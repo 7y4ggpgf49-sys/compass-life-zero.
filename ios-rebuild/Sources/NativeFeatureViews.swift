@@ -189,8 +189,8 @@ struct AssistantScreen: View {
     private var awaitingConfirmation: Bool { actions.waiting || alertProposal != nil }
 
     private func cancelProposals() {
-        entity.reviewMessage = nil
-        alertProposal = nil
+        if entity.reviewMessage != nil { entity.reviewMessage = nil }
+        if alertProposal != nil { alertProposal = nil }
         actions.cancel()
     }
 

@@ -483,7 +483,7 @@ Screen | Visual structure | Mechanics | Operational plan | Usability evidence | 
  Life Row (LifeRow) | Host layout | Inspect in host | Check LifeRow in its host and return without losing state. | Verify in host | Host context | [LifeProjectsDesk.swift](Sources/LifeProjectsDesk.swift#L47)
  Life Schedule Review (LifeScheduleReview) | Host layout | review, live updates | Add to Adaptive Planner → Cancel → Undo import | error path | Host context | [LifeApplication.swift](Sources/LifeApplication.swift#L156)
  Life Watch Panel (LifeWatchPanel) | progress | async | Saved public searches → Remove saved search → Refresh searches now | progress, error path, stored setting | Host context | [LifeDiscovery.swift](Sources/LifeDiscovery.swift#L224)
- Living Orb (LivingOrb) | Host layout | Inspect in host | Friday | explicit accessibility, stored setting | Host context | [FridayLivingLayer.swift](Sources/FridayLivingLayer.swift#L188)
+ Living Orb (LivingOrb) | Host layout | Inspect in host | Friday | explicit accessibility, stored setting | Host context | [FridayLivingLayer.swift](Sources/FridayLivingLayer.swift#L185)
  Mail Sheet (MailSheet) | system controller | Inspect in host | Check MailSheet in its host and return without losing state. | error path | System UI | [Connected.swift](Sources/Connected.swift#L332)
  Memory Map (MemoryMap) | canvas, picker | Inspect in host | Explore a memory | explicit accessibility, stored setting, motion setting | Host context | [GoldAtlas.swift](Sources/GoldAtlas.swift#L80)
  Metric Card (MetricCard) | Host layout | Inspect in host | Check MetricCard in its host and return without losing state. | explicit accessibility | Host context | [RootView.swift](Sources/RootView.swift#L979)

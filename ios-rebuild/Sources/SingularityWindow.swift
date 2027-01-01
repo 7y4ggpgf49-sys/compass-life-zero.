@@ -172,7 +172,13 @@ import UIKit
     @Published var busy = false
     @Published var action = false
     @Published var consultingResearcher = false
-    @Published var event:SingularityMood = .greeting { didSet { if oldValue != event { Stability.shared.mark(.friday,mood:event) } } }
+    private let activityState = FridayActivityState<SingularityMood>(.greeting)
+    var event:SingularityMood {
+        get { activityState.current }
+        set {
+            if activityState.transition(to:newValue) { Stability.shared.mark(.friday,mood:newValue) }
+        }
+    }
     private let panel = FridayPanelState()
     var text:String {
         get { panel.text }
@@ -205,7 +211,6 @@ import UIKit
         get { navigationState.awake }
         set { if navigationState.awake != newValue { navigationState.awake = newValue } }
     }
-    @Published var approach = false
     var didWake = false
     var greetingRequested = false
     var suggestionTopic = ""

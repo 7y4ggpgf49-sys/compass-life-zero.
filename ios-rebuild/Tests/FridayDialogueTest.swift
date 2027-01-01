@@ -14,6 +14,14 @@ import Foundation
         let openChanges = Counter(),locationChanges = Counter()
         _ = withObservationTracking { navigation.area } onChange: { locationChanges.increment() }
         _ = withObservationTracking { navigation.openRequest } onChange: { openChanges.increment() }
+        let activity = FridayActivityState("idle")
+        let accents = Counter()
+        _ = withObservationTracking { activity.current } onChange: { accents.increment() }
+        precondition(!activity.transition(to:"idle") && accents.value == 0)
+        precondition(activity.transition(to:"navigating") && accents.value == 1)
+        precondition(activity.transition(to:"idle") && activity.current == "idle")
+        precondition(locationChanges.value == 0 && openChanges.value == 0)
+        print("PASS • navigation accents notify only their readers and skip repeat values")
         navigation.origin = "Life"
         navigation.menu = true
         navigation.expanded = true
