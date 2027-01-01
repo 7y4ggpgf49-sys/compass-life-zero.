@@ -25,3 +25,7 @@ The native receiver stages exact HTTPS destinations in memory for confirmation b
 ## Scope
 
 The master indexes all 330 original groups under the original 93 phases. It links the 53-phase consolidated directive, 14 Friday corrections and prior supplemental scope separately. A related source path is a review lead only. Direct automated closure is recorded for 20.3 inventory drift, 20.4 dynamic count, 32.2 revision and dependency comparison, and 78.3 prevention of AI advice being accepted as tool evidence. None of these results closes an entire phase. The remaining 326 groups lack full implementation sign-off. All 330 await final acceptance. No physical records were submitted.
+
+## Completed Apple runs
+
+GitHub native run 53069759172 succeeded with 22 UI passes, no skips and no failures. Regression run 53069759188 passed. The independent mixed display timing gate failed all 12 selections. The longest callback interval was 1.467 s and the largest recorded main actor wake delay was 1.180 s. The isolated optimized build in run 53070182328 missed 11 of 12. Its one sub-300 ms display timestamp was 293 ms with a callback observed at 305 ms wall time. This diagnostic did not repeat the 22 UI cases. See navigation84.csv and optimized84.csv.

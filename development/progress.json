@@ -54,5 +54,11 @@
     "verification": "Automated verification passed",
     "evidence": "VerificationLedger.install compares IDs, revisions and dependency sets and traverses reverse dependencies transitively, preserving existing failure history.",
     "automated": "Build 84 VerificationLedgerTest passed for added, removed, changed and cyclic dependencies, a stable control and 4,096 nodes in reverse order."
+  },
+  "32.4": {
+    "status": "Implementation complete",
+    "verification": "Automated verification passed",
+    "evidence": "VerificationLedger.verdict, install and mergeSnapshot invalidate old passes without reviving interrupted or recovered results. VerificationCenter includes fail and retest in Regression.",
+    "automated": "Build 86 production ledger with RetestPolicyTest.swift and VerificationLedgerTest.swift. See development/retest86.txt for age boundary, interrupted, restored, failed, blocked, revision, dependency, relaunch and build-change cases."
   }
 }

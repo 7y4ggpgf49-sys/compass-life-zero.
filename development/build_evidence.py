@@ -79,6 +79,21 @@ def attach_runs(report):
 
     attach_current(report["build83"],tests,83)
 
+    for number, commit, native, regression in [
+        (84,'4d4b9c96d529fd118906fbf546f096c7d9ed609c',53069759172,53069759188),
+        (85,'85307f17604f041d49959d9cc208b11ab86c2de9',53073055848,53073055847),
+        (86,'88021c062b66d3dee3da01a2395bf5d4d59a2f20',53178885022,53178884857),
+    ]:
+        entry=dict(commit=commit, nativeRun=native, regression=regression,
+                   package=None, physicalEvidence=[], releaseApproved=False)
+        report[f'build{number}']=entry
+        if (ROOT/f'apple{number}.json').exists():
+            attach_current(entry,tests,number)
+        else:
+            entry['reviewPending']=True
+    report['build84']['optimizedProfile']=dict(nativeRun=53070182328,
+        diagnosticOnly=True,results=json.loads((ROOT/'optimized84.json').read_text()))
+
 def timing_review(rows):
     modes = ('energy','economy','still')
     stages = ('lifeFirst','fridayFirst','lifeReturn','fridayReturn')

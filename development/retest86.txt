@@ -1,0 +1,3 @@
+PASS • interruption, 30-day boundary, revision and dependent retests after reload
+PASS • recovered passes require retesting, repeated merge is idempotent and cannot replace failures or blockers
+PASS • successful retest accepted only for its own build, previous evidence preserved

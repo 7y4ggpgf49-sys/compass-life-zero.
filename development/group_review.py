@@ -77,6 +77,8 @@ def reconcile_groups(report):
     for phase in report['phases']:
         n=phase['phase']
         files,tests=mapping[n]
+        if n==32:
+            tests.append('development/RetestPolicyTest.swift')
         if n==20:
             files.append('ios-rebuild/Tests/verification_inventory.py')
             tests.append('ios-rebuild/Tests/verification_inventory_test.py')

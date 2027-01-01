@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-BUILD = 84
+BUILD = 86
 STATUS = ['Not implemented', 'Partially implemented', 'Implemented',
           'Automatically verified', 'Physically verified', 'Failed', 'Blocked', 'Requires retesting']
 ORIGIN = '69c55e6918ae0d7a167a16f33e5499bc0df59921c9f5614f07496cac049c7ce6'
@@ -161,20 +161,23 @@ def reconcile(report):
         connection['physicalStatus']='Requires retesting'
 
     # Keep functional evidence distinct from the independent timing gate.
-    current = report['build83']
-    by_name = {t['name']:t['status'] for t in current['results']['simulator']}
-    for case, subjects, image in [
-        ('testAwakeningGreetsOnceWithoutMicrophone',['FC.1','FC.2','FC.3','FC.9','FC.12'],'Compact'),
-        ('testLongConversationKeepsFullTextAsPassagesAdvance',['FC.2','FC.3','FC.12'],'Passage'),
-        ('testLocalPresentationReadsOnlySelectedMetric',['FC.5','FC.7','FC.8','FC.12','FC.13'],'Stage')]:
-        for name in subjects:
-            item=tasks[name]
-            item['automatedEvidence'].append(dict(build=83,run=current['nativeRun'],test=case,
-                status=by_name.get(case,'missing'),capture=f'development/projection-images/{image}83.jpg'))
-    if not current['timing']['withinSampleThresholds']:
-        for name in ['R05.3','R05.5']:
-            item=tasks[name]
-            item['automaticStatus']='Failed'
-            item['remainingDefects'].append('Build 83 mixed simulator latency exceeded the acceptance thresholds. Hardware review outstanding.')
-            item['automatedEvidence'].append(dict(build=83,run=current['nativeRun'],evidence='development/apple83.json',
-                type='Simulator latency',samples=current['timing']))
+    for number in range(83,BUILD+1):
+        current = report[f'build{number}']
+        if current.get('reviewPending'):
+            continue
+        by_name = {t['name']:t['status'] for t in current['results']['simulator']}
+        for case, subjects, image in [
+            ('testAwakeningGreetsOnceWithoutMicrophone',['FC.1','FC.2','FC.3','FC.9','FC.12'],'Compact'),
+            ('testLongConversationKeepsFullTextAsPassagesAdvance',['FC.2','FC.3','FC.12'],'Passage'),
+            ('testLocalPresentationReadsOnlySelectedMetric',['FC.5','FC.7','FC.8','FC.12','FC.13'],'Stage')]:
+            for name in subjects:
+                item=tasks[name]
+                item['automatedEvidence'].append(dict(build=number,run=current['nativeRun'],test=case,
+                    status=by_name.get(case,'missing'),capture=f'development/projection-images/{image}{number}.jpg'))
+        if not current['timing']['withinSampleThresholds']:
+            for name in ['R05.3','R05.5']:
+                item=tasks[name]
+                item['automaticStatus']='Failed'
+                item['remainingDefects'].append(f'Build {number} mixed simulator latency exceeded the acceptance thresholds. Hardware review outstanding.')
+                item['automatedEvidence'].append(dict(build=number,run=current['nativeRun'],evidence=f'development/apple{number}.json',
+                    type='Simulator latency',samples=current['timing']))
