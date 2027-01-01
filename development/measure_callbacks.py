@@ -11,6 +11,32 @@ PHASES = 'startup guidance route readback priorities receipt planner assistant l
 TABS = ('lifeFirst', 'fridayFirst', 'lifeReturn', 'fridayReturn')
 
 
+def tab_diagnostics(line):
+    """CPU covers the whole process. Wall time is measured when the callback runs."""
+    result = {}
+    fields = line.partition(" • tab diagnostics ")[2].split(" • ")[0].strip()
+    allowed = {'processCPU','callbackWall','tabs','life','assistant','access','friday'}
+    seen=set()
+    for part in fields.split(';'):
+        key, _, value = part.partition('[')
+        if key not in TABS or not value.endswith(']'):
+            continue
+        if key in seen:
+            result.pop(key,None)
+            continue
+        seen.add(key)
+        data={}
+        for pair in value[:-1].split(','):
+            label, _, number=pair.partition('=')
+            if label in data or label not in allowed or not re.fullmatch('[0-9]{1,8}',number):
+                break
+            data[label]=int(number)
+        else:
+            if {'processCPU','callbackWall'} <= data.keys():
+                result[key]=data
+    return result
+
+
 def tab_measurements(line):
     """Return only named simulator spans. Missing and inconsistent readings cannot pass."""
     fields = line.partition(" • tab ms ")[2].split(" • ")[0]
@@ -56,6 +82,8 @@ def observations(lines,build):
             row['exercise']='mixed'
             if build >= 81:
                 row.update(tab_measurements(line))
+            if build>=84:
+                row['diagnostics']=tab_diagnostics(line)
             row['configuration']=modes[mixed] if mixed<len(modes) else 'unknown'
             mixed+=1
             row['fixture']='passed' if 'PASS • 11-record' in line else 'failed'

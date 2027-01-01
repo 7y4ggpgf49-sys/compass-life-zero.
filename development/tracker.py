@@ -128,7 +128,7 @@ for phase in phases:
         phase['knownFailures']='Build 57 Intel timing failures in Assistant and Life Setup. Build 66 passed both on Apple silicon. Intel not rerun.'
     if n in (14,15,17,28,91):
         phase['knownFailures']+=' Simulator callback gaps of 1.19s and 3.22s. Profile hardware before judging cause or smoothness.'
-report=dict(apple66=apple,connections=connections,statuses=statuses,baseline=base['commit'],scope='Requirements normalized from the three directives and agent extension. C1–18 are additional acceptance gates, not extra phases. All tasks remain open for individual evidence. Related tests are not end-to-end coverage.',agents=agents,phases=phases)
+report=dict(apple66=apple,connections=connections,statuses=statuses,baseline=base['commit'],scope='Requirements normalized from the three directives and agent extension. C1–18 are additional acceptance gates, not extra phases. Individual evidence is tracked by requirement. Related tests are not end-to-end coverage.',agents=agents,phases=phases)
 # Supplemental acceptance requirements
 extensions=[]
 for line in (root/'extensions.txt').read_text().splitlines():
@@ -188,10 +188,12 @@ report['projectionBuild72']=verified72
 report['scope']+=' H01–26 supersede the primitive rendering design. No visual acceptance is inferred from source checks.'
 from completion73 import reconcile
 reconcile(report)
+from group_review import reconcile_groups
+reconcile_groups(report)
 body=json.dumps(report,indent=2,ensure_ascii=False)+'\n'
 path=root/'master.json'
 if '--check' in sys.argv:
     assert path.read_text()==body
 else:
     path.write_text(body)
-print(len(phases),'phases,',len(agents),'agents,',sum(t['status']!='Implementation complete' for p in phases for t in p['tasks']),'open requirement groups')
+print(len(phases),'phases,',len(agents),'agents,',sum(t['status']!='Implementation complete' for p in phases for t in p['tasks']),'groups pending implementation sign-off')

@@ -1,11 +1,58 @@
 {
-  "71.2":{"status":"Partially implemented","evidence":"MissionRooms and CrewBook.record keep user decisions and reviewed replies. Live Groq responses still need a configured account."},
-  "73.2":{"status":"Partially implemented","evidence":"MissionPolicyTest covers approved local checkpoints, interrupted steps, cycles and bounded retries. No server replay proof."},
-  "75.1":{"status":"Partially implemented","evidence":"MissionPolicyTest exercises named creation, duplicate rejection and disabled default. Real voice setup not exercised."},
-  "78.3":{"status":"Partially implemented","evidence":"CrewBook.record appends advisory notes only. A synthetic answer did not change verified findings in MissionPolicyTest."},
-  "83.1":{"status":"Partially implemented","evidence":"MissionPolicyTest covers expiring authority and tool, role and division suspension. Remote enforcement remains open."},
-  "85.1":{"status":"Partially implemented","evidence":"Bounded retry, deadline guard, reassignment and divergent reads tested. Provider reallocation remains open."},
-  "89.1":{"status":"Partially implemented","evidence":"MissionBriefingTest validates ten templates, tool availability and missing cash flow. Temporal delivery and availability on iPhone remain open."},
-  "91.3":{"status":"Not started","evidence":"No current physical device measurements. Linux tests are not a substitute."},
-  "92.1":{"status":"Partially implemented","evidence":"ReleaseRecoveryTest validates catalog ID uniqueness and dependencies. Controls and workflow semantics need further coverage."}
+  "71.2": {
+    "status": "Partially implemented",
+    "evidence": "MissionRooms and CrewBook.record keep user decisions and reviewed replies. Live Groq responses still need a configured account."
+  },
+  "73.2": {
+    "status": "Partially implemented",
+    "evidence": "MissionPolicyTest covers approved local checkpoints, interrupted steps, cycles and bounded retries. No server replay proof."
+  },
+  "75.1": {
+    "status": "Partially implemented",
+    "evidence": "MissionPolicyTest exercises named creation, duplicate rejection and disabled default. Real voice setup not exercised."
+  },
+  "78.3": {
+    "status": "Implementation complete",
+    "verification": "Automated verification passed",
+    "evidence": "MissionEngine runs two authorized CrewSources reads. CrewBook.completeStep requires matching nonempty observations. CrewBook.record appends AI responses as unverified notes only.",
+    "automated": "Build 84 MissionPolicyTest passed with unchanged verified findings after untrusted AI text, revoked access, changed observations and conflicts. This covers the native specialist tool boundary."
+  },
+  "83.1": {
+    "status": "Partially implemented",
+    "evidence": "MissionPolicyTest covers expiring authority and tool, role and division suspension. Remote enforcement remains open."
+  },
+  "85.1": {
+    "status": "Partially implemented",
+    "evidence": "Bounded retry, deadline guard, reassignment and divergent reads tested. Provider reallocation remains open."
+  },
+  "89.1": {
+    "status": "Partially implemented",
+    "evidence": "MissionBriefingTest validates ten templates, tool availability and missing cash flow. Temporal delivery and availability on iPhone remain open."
+  },
+  "91.3": {
+    "status": "Not started",
+    "evidence": "No current physical device measurements. Linux tests are not a substitute."
+  },
+  "92.1": {
+    "status": "Partially implemented",
+    "evidence": "ReleaseRecoveryTest validates catalog ID uniqueness and dependencies. Controls and workflow semantics need further coverage."
+  },
+  "20.3": {
+    "status": "Implementation complete",
+    "verification": "Automated verification passed",
+    "evidence": "The native verification inventory compares generated output against the checked-in manifest. The native workflow runs --check. Scope is drift of registered sites, not completeness of dynamic feature coverage.",
+    "automated": "Build 84 inventory tests and test_group_review.test_drift_on_disposable_copy passed. A new SwiftUI button in a disposable source copy changes the check from success to failure."
+  },
+  "20.4": {
+    "status": "Implementation complete",
+    "verification": "Automated verification passed",
+    "evidence": "VerificationCenter loads generated sites plus supplemental definitions, derives its denominator from store.items and subtracts exemptions. VerificationReport uses the selected items.",
+    "automated": "Build 84 VerificationLedgerTest and ReleaseRecoveryTest passed for changing membership and 7,493 definitions including 22,479 synthetic results."
+  },
+  "32.2": {
+    "status": "Implementation complete",
+    "verification": "Automated verification passed",
+    "evidence": "VerificationLedger.install compares IDs, revisions and dependency sets and traverses reverse dependencies transitively, preserving existing failure history.",
+    "automated": "Build 84 VerificationLedgerTest passed for added, removed, changed and cyclic dependencies, a stable control and 4,096 nodes in reverse order."
+  }
 }

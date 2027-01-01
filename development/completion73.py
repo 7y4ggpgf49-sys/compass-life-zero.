@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-BUILD = 83
+BUILD = 84
 STATUS = ['Not implemented', 'Partially implemented', 'Implemented',
           'Automatically verified', 'Physically verified', 'Failed', 'Blocked', 'Requires retesting']
 ORIGIN = '69c55e6918ae0d7a167a16f33e5499bc0df59921c9f5614f07496cac049c7ce6'

@@ -2,6 +2,15 @@ import unittest
 from measure_callbacks import observations
 
 class Measurements(unittest.TestCase):
+    def test_allowlisted_diagnostics(self):
+        from measure_callbacks import tab_diagnostics
+        part = 'lifeFirst[processCPU=482,callbackWall=510,tabs=3,life=1]'
+        start = ' • tab diagnostics '
+        self.assertEqual(3,tab_diagnostics(start+part)['lifeFirst']['tabs'])
+        self.assertEqual({},tab_diagnostics(start+part+';'+part))
+        self.assertEqual({},tab_diagnostics(start+part.replace('tabs','secret')))
+        self.assertEqual({},tab_diagnostics(start+part.replace('510','-1')))
+        self.assertEqual({},tab_diagnostics(start+part[:-1]))
     def test_navigation_boundaries(self):
         sample = ('PASS • 11-record encrypted recovery Simulator display callbacks 30 • mean Hz 14.5 • longest gap 1.1s'
                   ' • wake delay 0.1s from lifeFirst to fridayFirst • tab ms lifeFirstAppear=42,lifeFirstTick=299,'
