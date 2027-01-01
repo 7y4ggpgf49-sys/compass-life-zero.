@@ -103,9 +103,9 @@ test("real worker dispatch with an isolated provider stub aborts a cancelled rea
  const token=randomBytes(32).toString("hex"),origin="https://test.example.com";
  const env={PATH:process.env.PATH,HOME:dir,OWNER_TOKEN:token,STATE_KEY_HEX:randomBytes(32).toString("hex"),STATE_FILE:join(dir,"state.enc"),APP_ORIGIN:origin,HOST:"127.0.0.1",PORT:String(port),ENABLE_PUBLIC_RESEARCH:"true",ENABLE_AGENT_JOBS:"true"};
  const child=spawn(process.execPath,["--import","data:text/javascript;base64,"+Buffer.from(shim).toString("base64"),"server.mjs"],{cwd:new URL(".",import.meta.url),env,stdio:["ignore","pipe","pipe","ipc"]});
- const post=async(path,body={})=>{
+ const post=async(path,body={},expected=200)=>{
   const response=await fetch("http://127.0.0.1:"+port+"/agents/"+path,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Origin:origin},body:JSON.stringify(body)});
-  assert.equal(response.status,200);
+  assert.equal(response.status,expected);
   return response.json();
  };
  const event=()=>once(child,"message",{signal:AbortSignal.timeout(4000)}).then(([value])=>value);
@@ -131,6 +131,9 @@ test("real worker dispatch with an isolated provider stub aborts a cancelled rea
   assert.equal(complete.status,"complete");
   assert.equal(complete.runs.length,1);
   assert.equal(complete.runs[0].sources[0].title,"Second result");
+  await post("remove",{id:first.id,confirm:"REMOVE PUBLIC AGENT"});
+  await post("schedule",job,409);
+  assert.deepEqual((await post("jobs")).jobs.map(j=>j.id),[next.id]);
  }finally{
   if(child.exitCode===null){const exit=once(child,"exit");child.kill();await exit}
   rmSync(dir,{recursive:true,force:true});
@@ -176,6 +179,58 @@ test("stub local denial never reaches the backup, incomplete replies fail and di
   assert.deepEqual(events,["running","cancelled"]);
  }finally{
   if(child.exitCode===null){const exit=once(child,"exit");child.kill();await exit}
+  rmSync(dir,{recursive:true,force:true});
+ }
+});
+
+test("removed research and agent requests remain retired through encrypted server restart",async()=>{
+ const dir=mkdtempSync(join(tmpdir(),"compass-restart-")),port=await freePort();
+ const token=randomBytes(32).toString("hex"),origin="https://test.example.com";
+ const env={PATH:process.env.PATH,HOME:dir,OWNER_TOKEN:token,STATE_KEY_HEX:randomBytes(32).toString("hex"),
+  STATE_FILE:join(dir,"state.enc"),APP_ORIGIN:origin,HOST:"127.0.0.1",PORT:String(port),
+  ENABLE_PUBLIC_RESEARCH:"true",ENABLE_BACKGROUND_RESEARCH:"true",ENABLE_AGENT_JOBS:"true"};
+ let child;
+ async function start(){
+  child=spawn(process.execPath,["server.mjs"],{cwd:new URL(".",import.meta.url),env,stdio:["ignore","pipe","pipe"]});
+  await once(child.stdout,"data",{signal:AbortSignal.timeout(7000)});
+ }
+ async function stop(){
+  if(child && child.exitCode===null && child.signalCode===null){
+   const done=once(child,"exit");
+   child.kill();
+   await done;
+  }
+ }
+ const send=async(route,body,status=200)=>{
+  const response=await fetch("http://127.0.0.1:"+port+route,{method:"POST",signal:AbortSignal.timeout(5000),
+   headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Origin:origin},body:JSON.stringify(body)});
+  assert.equal(response.status,status,route);
+  return response.json();
+ };
+ // Future due time means no research or provider requests run during the test.
+ const common={requestId:"same-id-in-each-scope",due:new Date(Date.now()+86400000).toISOString(),repeat:"once"};
+ const cases=[
+  ["/agents","PUBLIC AGENT",{...common,confirm:"SCHEDULE PUBLIC AGENT",kind:"search",input:"Test fixture"}],
+  ["/research","PUBLIC SCHEDULE",{...common,confirm:"SCHEDULE PUBLIC TOPIC",question:"Test fixture"}]
+ ];
+ try{
+  await start();
+  for(const [base,scope,body] of cases){
+   const job=await send(base+"/schedule",body);
+   assert.equal((await send(base+"/schedule",body)).id,job.id);
+   await send(base+"/cancel",{id:job.id,confirm:"CANCEL "+scope});
+   await send(base+"/remove",{id:job.id,confirm:"REMOVE "+scope});
+  }
+  await stop();
+  await start();
+  for(const [base,,body] of cases){
+   await send(base+"/schedule",body,409);
+   assert.deepEqual((await send(base+"/jobs",{})).jobs,[]);
+   const replacement=await send(base+"/schedule",{...body,requestId:"approved-replacement"});
+   assert.ok(replacement.id);
+  }
+ }finally{
+  await stop();
   rmSync(dir,{recursive:true,force:true});
  }
 });

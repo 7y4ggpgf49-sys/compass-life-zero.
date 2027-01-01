@@ -1,5 +1,5 @@
 import {retryAfter} from "./provider-response.mjs";
-import {assertUniqueSchedule} from "./scheduler.mjs";
+import {assertUniqueSchedule,checkScheduleReplay,removeSchedule} from "./scheduler.mjs";
 import {randomUUID} from "node:crypto";
 import {existsSync} from "node:fs";
 const fail=(message,status=400)=>Object.assign(Error(message),{status});
@@ -80,6 +80,15 @@ function validatedJob(b,now,replay){
  return {id:randomUUID(),requestId:b.requestId,kind:b.kind,input,repeat:b.repeat,due:iso(Math.max(due,now)),originalDue:iso(due),notifySub,status:"queued",attempts:0,runs:[]};
 }
 export function sameAgentJob(a,b){return a.kind===b.kind&&a.input===b.input&&a.repeat===b.repeat&&a.originalDue===b.originalDue&&a.notifySub===b.notifySub}
+export function removeAgent(state,id,now=Date.now()){
+ return removeSchedule(state,"agent",id,now);
+}
+
+export function scheduleInState(state,request,canNotify,now=Date.now()){
+ checkScheduleReplay(state,"agent",request?.requestId,now);
+ return scheduleAgent(state.agentJobs??=[],request,canNotify,now);
+}
+
 // Called inside the serialized encrypted mutation. A late retry may read
 // an existing identical checkpoint, never create/backdate or restart one.
 export function scheduleAgent(jobs,request,canNotify,now=Date.now()){

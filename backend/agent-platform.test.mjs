@@ -112,3 +112,25 @@ test("independent submissions within clock skew cannot double-schedule, subscrib
  assert.throws(()=>scheduleAgent(queue,{...request,requestId:"another-id"},()=>true,now+5000),/already scheduled/);
  assert.equal(queue.length,1);
 });
+
+import {scheduleInState,removeAgent} from "./agent-platform.mjs";
+test("deleted schedules reject offline replay across restart without retaining their contents",()=>{
+ const state={};
+ const job=scheduleInState(state,base,()=>false,now);
+ assert.throws(()=>removeAgent(state,job.id,now),{status:409});
+ assert.equal(state.agentJobs.length,1);
+ state.agentJobs[0].status="cancelled";
+ removeAgent(state,job.id,now);
+ const stored=JSON.stringify(state);
+ assert.ok(!stored.includes(base.requestId)&&!stored.includes(base.input));
+ const restored=JSON.parse(stored);
+ for(const input of [base.input,"Another topic"]){
+  assert.throws(()=>scheduleInState(restored,{...base,input},()=>false,now+1),{status:409});
+ }
+ assert.equal(restored.agentJobs.length,0);
+ const fresh=scheduleInState(restored,{...base,requestId:"fresh"},()=>false,now+2);
+ assert.notEqual(fresh.id,job.id);
+ const later=now+33*86400000;
+ assert.throws(()=>scheduleInState(restored,base,()=>false,later));
+ assert.equal(restored.removedScheduleRequests.length,0);
+});

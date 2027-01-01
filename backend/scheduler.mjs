@@ -1,7 +1,43 @@
-import {randomUUID} from "node:crypto";
+import {randomUUID,createHash} from "node:crypto";
 const fail=(message,status=400)=>Object.assign(Error(message),{status});
 const iso=n=>new Date(n).toISOString();
 const period={once:0,daily:86400000,weekly:604800000};
+// A disconnected client can replay an approved request after it was
+// removed elsewhere. Do not retain the job, result, or notification ID.
+// Requests allow at most 31 days of lead time plus a minute of grace.
+function receipt(scope,id){
+ return createHash("sha256").update(scope+":"+id).digest("hex");
+}
+function pruneReceipts(state,now){
+ const entries=state.removedScheduleRequests??[];
+ if(!Array.isArray(entries)||entries.some(r=>!r||!Number.isFinite(r.until)||!/^[a-f0-9]{64}$/.test(r.key)))
+  throw fail("Schedule history requires recovery",503);
+ state.removedScheduleRequests=entries.filter(r=>r.until>now);
+ return state.removedScheduleRequests;
+}
+export function checkScheduleReplay(state,scope,id,now=Date.now()){
+ const entries=pruneReceipts(state,now);
+ if(typeof id!=="string"||id.length>100)return;
+ const key=receipt(scope,id);
+ if(entries.some(row=>row.key===key))throw fail("Request removed. Review and create a new request.",409);
+}
+export function removeSchedule(state,scope,id,now=Date.now()){
+ if(!["agent","research"].includes(scope))throw fail("Unknown schedule type");
+ const collection=scope+"Jobs";
+ const job=state[collection]?.find(item=>item.id===id);
+ if(!job)throw fail("Schedule not found",404);
+ if(!["complete","cancelled","failed"].includes(job.status))throw fail("Cancel the schedule before removal",409);
+ if(typeof job.requestId==="string"){
+  pruneReceipts(state,now).push({key:receipt(scope,job.requestId),until:now+32*86400000});
+ }
+ state[collection]=state[collection].filter(item=>item.id!==id);
+ return {removed:true};
+}
+export function scheduleResearchInState(state,body,now=Date.now()){
+ checkScheduleReplay(state,"research",body?.requestId,now);
+ return scheduleResearch(state.researchJobs??=[],body,now);
+}
+
 export function createResearchJob(b,now=Date.now()){
  return validatedResearchJob(b,now,false);
 }

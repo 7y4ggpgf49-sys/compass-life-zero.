@@ -5,8 +5,8 @@ import {localVoice} from "./local-voice.mjs";
 import {fridayVoice} from "./friday-voice.mjs";
 import {securityReview} from "./security-review.mjs";
 import http from "node:http";
-import {createWorkers,jobReady,editMonitor,acknowledgeRun,adjustSchedule,scheduleFailure,scheduleResearch,assertUniqueSchedule,claimJob,finishJob,createMetrics} from "./scheduler.mjs";
-import {browserDomains,browserEnabled,publicTopic,readPublicPage,explorePublicPages,scheduleAgent,retryAgentJob,publicJobView} from "./agent-platform.mjs";
+import {createWorkers,jobReady,editMonitor,acknowledgeRun,adjustSchedule,scheduleFailure,scheduleResearchInState,removeSchedule,assertUniqueSchedule,claimJob,finishJob,createMetrics} from "./scheduler.mjs";
+import {browserDomains,browserEnabled,publicTopic,readPublicPage,explorePublicPages,scheduleInState,removeAgent,retryAgentJob,publicJobView} from "./agent-platform.mjs";
 import {createLimiter,validOrigin,takeDailyQuota,readJsonObject} from "./guard.mjs";
 import {groqChat,groqModels} from "./groq.mjs";
 import {freeChat} from "./free-router.mjs";
@@ -269,14 +269,14 @@ async function route(path,b,signal){switch(path){
  }
  case "/agents/schedule":{
   if(!agentProvider(b.kind))throw err("This public agent provider is disabled",503);
-  return mutate(s=>scheduleAgent(s.agentJobs??=[],b,id=>push&&s.subs.some(x=>x.id===id&&!x.apple)));
+  return mutate(s=>scheduleInState(s,b,id=>push&&s.subs.some(x=>x.id===id&&!x.apple)));
  }
  case "/agents/cancel":case "/agents/retry":case "/agents/remove":{
   const action=path.split("/").at(-1),words={cancel:"CANCEL PUBLIC AGENT",retry:"RETRY PUBLIC AGENT",remove:"REMOVE PUBLIC AGENT"};
   if(b.confirm!==words[action])throw err("Explicit approval required",403);
   const change=await mutate(s=>{const j=(s.agentJobs||[]).find(x=>x.id===b.id);if(!j)throw err("Agent job not found",404);
   if(b.expectedStatus!==undefined&&(b.expectedStatus!==j.status||b.expectedDue!==j.due))throw err("Job changed. Refresh first.",409);
-  if(action==="cancel"){if(!["queued","running","paused"].includes(j.status))throw err("Job no longer active",409);j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}}if(action==="retry"){if(!agentProvider(j.kind))throw err("Provider disabled",503);retryAgentJob(j);assertUniqueSchedule(s.agentJobs,j);return publicJobView(j)}if(["queued","running","paused"].includes(j.status))throw err("Cancel the agent before removal",409);s.agentJobs=s.agentJobs.filter(x=>x.id!==j.id);return {removed:true}});
+  if(action==="cancel"){if(!["queued","running","paused"].includes(j.status))throw err("Job no longer active",409);j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}}if(action==="retry"){if(!agentProvider(j.kind))throw err("Provider disabled",503);retryAgentJob(j);assertUniqueSchedule(s.agentJobs,j);return publicJobView(j)}return removeAgent(s,j.id)});
   if(change.cancelled)workers.cancel(b.id);
   return change;
  }
@@ -298,13 +298,13 @@ async function route(path,b,signal){switch(path){
   return freeAgentReason({signal,adapters,cooldowns:reasoningCooldowns,allowFallback:agentFallback&&b.allowFallback===true});
  }
  case "/research/jobs":return {enabled:schedulerEnabled,jobs:(state.researchJobs||[]).map(({lease,leaseUntil,requestId,...j})=>j)};
- case "/research/schedule":{if(!schedulerEnabled)throw err("Background public research disabled",503);return mutate(s=>scheduleResearch(s.researchJobs??=[],b))}
+ case "/research/schedule":{if(!schedulerEnabled)throw err("Background public research disabled",503);return mutate(s=>scheduleResearchInState(s,b))}
  case "/research/cancel":{if(b.confirm!=="CANCEL PUBLIC SCHEDULE")throw err("Explicit cancellation required",403);const change=await mutate(s=>{const j=(s.researchJobs||[]).find(j=>j.id===b.id);if(!j)throw err("Job not found",404);
   if(!["queued","running","paused"].includes(j.status)||b.expectedStatus!==undefined&&(b.expectedStatus!==j.status||b.expectedDue!==j.due))throw err("Job changed. Refresh first.",409);
   j.status="cancelled";delete j.lease;delete j.leaseUntil;return {cancelled:true}});
   workers.cancel(b.id);return change}
  case "/research/remove":{if(b.confirm!=="REMOVE PUBLIC SCHEDULE")throw err("Explicit removal required",403);return mutate(s=>{const j=(s.researchJobs||[]).find(j=>j.id===b.id);if(!j||["running","queued","paused"].includes(j.status))throw err("Cancel the schedule before removing it",409);
-  if(b.expectedStatus!==undefined&&(b.expectedStatus!==j.status||b.expectedDue!==j.due))throw err("Job changed. Refresh first.",409);s.researchJobs=s.researchJobs.filter(j=>j.id!==b.id);return {removed:true}})}
+  if(b.expectedStatus!==undefined&&(b.expectedStatus!==j.status||b.expectedDue!==j.due))throw err("Job changed. Refresh first.",409);return removeSchedule(s,"research",b.id)})}
  case "/native-vault/read":{const v=state.nativeVault||{revision:0,envelope:null,updated:null};return {revision:v.revision,envelope:v.envelope,updated:v.updated||null}}
  case "/native-vault/write":{
   const envelope=b.envelope;

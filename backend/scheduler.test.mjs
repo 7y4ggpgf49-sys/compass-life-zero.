@@ -166,3 +166,21 @@ test("scheduled reads stop at authorization and billing refusals and respect bou
   if(providerStatus===429)assert.ok(claimJob(jobs,now+86400000));
  }
 });
+
+import {scheduleResearchInState,removeSchedule,checkScheduleReplay} from "./scheduler.mjs";
+test("research removal is durable, isolated from agents and compatible with legacy records",()=>{
+ const state={}, body={...b,requestId:"client-id",due:new Date(now+90000).toISOString()};
+ const job=scheduleResearchInState(state,body,now);
+ state.researchJobs[0].status="complete";
+ removeSchedule(state,"research",job.id,now);
+ const restored=structuredClone(state);
+ assert.throws(()=>scheduleResearchInState(restored,body,now+1000),{status:409});
+ checkScheduleReplay(restored,"agent",body.requestId,now+1000);
+ const legacy=scheduleResearchInState(restored,b,now);
+ restored.researchJobs[0].status="failed";
+ removeSchedule(restored,"research",legacy.id,now);
+ assert.equal(restored.removedScheduleRequests.length,1);
+ assert.equal(restored.researchJobs.length,0);
+ restored.removedScheduleRequests=[null];
+ assert.throws(()=>scheduleResearchInState(restored,body,now+2000),{status:503});
+});

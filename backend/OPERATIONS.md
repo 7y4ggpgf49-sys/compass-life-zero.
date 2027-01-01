@@ -50,3 +50,21 @@ installed. The restart test uses a temporary encrypted state file and child
 processes. Delivery and provider failures are isolated fixtures. These tests
 do not certify live provider availability, costs, external delivery, production
 disk durability under power loss or physical device behavior.
+
+## Retired schedule identifiers
+
+Removing a canceled, failed or completed public agent or research schedule
+now commits the removal and a scoped digest of its request ID in one encrypted
+transaction. During the following 32 days, HTTP 409 on replay requires a queue
+refresh. Only send a new ID for a newly approved request. Do not regenerate an
+ID automatically. Both APIs restrict new deadlines to 31 days ahead. The
+extra day covers the agent endpoint's one-minute late allowance. Expired
+receipts are pruned on the next schedule change. No topic, finding, client
+identifier or notification token is copied into a receipt. A digest still
+counts as sensitive application state. Keep ordinary state protections in place.
+
+This cannot recover IDs removed before the upgrade, protect old research
+clients that omitted an ID, or recover newer receipts after restoring an
+older backup. Check offline outboxes before rolling back. The receipt does
+not cancel an existing operation. Use the approved cancellation flow first.
+Test with `node --test server.test.mjs agent-platform.test.mjs scheduler.test.mjs`.
