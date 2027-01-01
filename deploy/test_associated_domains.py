@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import plistlib
 import tempfile
@@ -74,6 +75,20 @@ class AssociationTests(unittest.TestCase):
         response.status = 301
         with self.assertRaises(ValueError):
             links.check_remote(url,self.expected)
+
+    def test_profile_constraints(self):
+        now = datetime(2026,1,1,tzinfo=timezone.utc)
+        team = 'com.apple.developer.team-identifier'
+        grants = {team:'TEAM',links.KEY:'*','application-identifier':PREFIX+'.'+links.BUNDLE}
+        profile = dict(TeamIdentifier=['TEAM'],Entitlements=grants,Platform=['iOS'],
+                       ExpirationDate=now+timedelta(days=1))
+        signed = {team:'TEAM',links.KEY:['applinks:'+HOST]}
+        links.check_profile(profile,signed,HOST,PREFIX,now)
+        for change in [dict(ExpirationDate=now),dict(Platform=['watchOS']),dict(TeamIdentifier=['other']),
+                       dict(Entitlements={**grants,links.KEY:[]}),
+                       dict(Entitlements={**grants,'application-identifier':PREFIX+'.*'})]:
+            with self.assertRaises(ValueError):
+                links.check_profile({**profile,**change},signed,HOST,PREFIX,now)
 
     def test_personal_and_default_do_not_claim_association(self):
         self.assertNotIn('COMPASS_LINK_HOST',(links.ROOT / 'PersonalPermissions.plist').read_text())

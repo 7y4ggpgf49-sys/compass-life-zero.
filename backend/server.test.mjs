@@ -20,6 +20,11 @@ test("real HTTP server: owner auth, CORS, disabled providers, SQLite revisions",
  assert.equal((await req("/status",{}, {Origin:"https://untrusted.example"})).status,403);
  assert.equal((await req("/status",{}, {"Content-Type":"text/plain"})).status,415);
  const status=await (await req("/status")).json();assert.equal(status.cloud,true);for(const k of ["chat","voice","research","bank","credit","push","calendar"])assert.equal(status[k],false,k);
+ assert.equal((await req("/voice/local",{}, {Authorization:"Bearer wrong"})).status,401);
+ const unavailable=await req("/voice/local",{text:"private test phrase"});
+ assert.equal(unavailable.status,503);
+ assert.equal(unavailable.headers.get("cache-control"),"no-store");
+ assert.ok(!(await unavailable.text()).includes("private test phrase"));
  assert.equal((await req("/chat",{question:"test"})).status,503);
  const first=await (await req("/vault/read")).json();assert.equal(first.revision,0);
  const envelope={v:1,iv:randomBytes(12).toString("base64"),data:randomBytes(32).toString("base64")};

@@ -5,7 +5,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends gosu && rm -rf 
 # Optional public-page browser; off by default to keep the image lightweight.
 ARG INSTALL_AGENT_BROWSER=false
 RUN if [ "$INSTALL_AGENT_BROWSER" = "true" ]; then apt-get update && apt-get install -y --no-install-recommends chromium && rm -rf /var/lib/apt/lists/*; fi
-COPY *.mjs bank-connect.html ./
+# CPU speech is opt-in. Never copy model assets or a developer virtual environment.
+ARG INSTALL_KOKORO=false
+RUN if [ "$INSTALL_KOKORO" = "true" ]; then \
+    apt-get update && apt-get install -y --no-install-recommends python3-venv libgomp1 espeak-ng && \
+    python3 -m venv /opt/kokoro && \
+    /opt/kokoro/bin/pip install --no-cache-dir --only-binary=:all: kokoro-onnx==0.5.0 && \
+    /opt/kokoro/bin/python -IBc 'from kokoro_onnx import Kokoro' && \
+    rm -rf /var/lib/apt/lists/*; fi
+COPY *.mjs bank-connect.html kokoro_worker.py ./
 RUN mkdir -p /app/private && chown -R node:node /app
 ENV HOST=0.0.0.0 PORT=8787 STATE_FILE=/app/private/compass.enc CLOUD_DB_FILE=/app/private/vault.sqlite
 EXPOSE 8787

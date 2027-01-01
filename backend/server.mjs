@@ -1,6 +1,7 @@
 import {recoverDeliveries,pendingCount,dispatchReminders} from "./reminder-delivery.mjs";
 import {assertUnchanged,syncItem,validBankMode} from "./bank-sync.mjs";
 import {connectionHints} from "./connection-check.mjs";
+import {localVoice} from "./local-voice.mjs";
 import {fridayVoice} from "./friday-voice.mjs";
 import {securityReview} from "./security-review.mjs";
 import http from "node:http";
@@ -396,6 +397,7 @@ async function route(path,b,signal){switch(path){
  default:if(path.startsWith("/calendar/")){if(path!=="/calendar/records")await use("extra-write",100);return extraRoute(path,b)}throw err("Not found",404);
 }}
 async function read(req){let n=0,c=[];for await(const a of req){n+=a.length;if(n>(["/vault/write","/native-vault/write"].includes(req.url)?2100000:req.url==="/model/vision"?180000:100000))throw err("Request too large",413);c.push(a)}return readJsonObject(Buffer.concat(c).toString())}
+const neuralSpeech=localVoice(E);
 const server=http.createServer(async(req,res)=>{
  const started=performance.now();res.once("finish",()=>metrics.record(performance.now()-started,res.statusCode));
  res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("X-Frame-Options","DENY");res.setHeader("X-Robots-Tag","noindex, nofollow");res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");
@@ -444,6 +446,15 @@ const server=http.createServer(async(req,res)=>{
   const request=new AbortController();
   if(res.destroyed)return;
   res.once("close",()=>{if(!res.writableEnded)request.abort()});
+  if(req.url==="/voice/local"){
+   const pcm=await neuralSpeech.render(b,request.signal);
+   if(!res.destroyed){
+    res.setHeader("Content-Type","audio/x-compass-s16le-24000");
+    res.setHeader("Content-Length",pcm.length);
+    res.end(pcm);
+   }
+   return;
+  }
   const value=await route(req.url,b,request.signal);
   if(!res.destroyed)res.end(JSON.stringify(value))
  }catch(e){if(res.destroyed)return;res.writeHead(e.status||500).end(JSON.stringify({error:e.status?e.message:"Internal request failed",...(Number.isInteger(e.providerStatus)?{providerStatus:e.providerStatus}:{})}))}

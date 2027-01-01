@@ -1,5 +1,6 @@
 """Prepare Compass navigation links or review the association before release."""
 import argparse
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import plistlib
@@ -82,12 +83,35 @@ def check_signed_fields(info, signed, host, prefix):
     require(signed.get(KEY) == ['applinks:' + host], 'Missing or unexpected signed association')
 
 
+def check_profile(profile, signed, host, prefix, now):
+    expiry = profile.get('ExpirationDate')
+    require(isinstance(expiry, datetime), 'Profile expiry missing')
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    require(expiry > now, 'Expired provisioning profile')
+    require('iOS' in profile.get('Platform', []), 'Not an iOS profile')
+    grants = profile.get('Entitlements', {})
+    require(grants.get('application-identifier') == prefix+'.'+BUNDLE,
+            'An explicit App ID profile for the full app is required')
+    team = signed.get('com.apple.developer.team-identifier')
+    require(team and team in profile.get('TeamIdentifier', []) and
+            grants.get('com.apple.developer.team-identifier') == team, 'Signing team mismatch')
+    domains = grants.get(KEY)
+    require(domains == '*' or isinstance(domains, list) and
+            ('*' in domains or 'applinks:'+host in domains), 'Profile lacks Associated Domains')
+
+
 def check_signed(app, host, prefix):
     require(app.is_dir() and app.suffix == '.app', 'Expected an extracted signed .app')
     target = str(app.resolve())
     subprocess.run(['/usr/bin/codesign','--verify','--strict','--deep',target], check=True)
     raw = subprocess.check_output(['/usr/bin/codesign','-d','--entitlements','-',target])
-    check_signed_fields(plistlib.loads((app / 'Info.plist').read_bytes()), plistlib.loads(raw), host, prefix)
+    signed = plistlib.loads(raw)
+    check_signed_fields(plistlib.loads((app / 'Info.plist').read_bytes()), signed, host, prefix)
+    embedded = app / 'embedded.mobileprovision'
+    require(embedded.is_file(), 'Verify an archive with its embedded iOS provisioning profile')
+    data = subprocess.check_output(['/usr/bin/security','cms','-D','-i',str(embedded)])
+    check_profile(plistlib.loads(data), signed, host, prefix, datetime.now(timezone.utc))
 
 
 def main():
