@@ -82,6 +82,19 @@ import ImageIO
         cache.setObject(image,forKey:id as NSUUID)
         return image
     }
+    func backdrop(_ id:UUID) async -> UIImage? {
+        if let cached = cache.object(forKey:id as NSUUID) { return cached }
+        let url = photoURL(id)
+        let load = Task<UIImage?,Never>.detached(priority:.utility) {
+            guard !Task.isCancelled, let raw = try? DeviceEnvelope.load(Data.self,from:url),
+                  !Task.isCancelled, let image = UIImage(data:raw) else { return nil }
+            return image.preparingForDisplay() ?? image
+        }
+        let image = await withTaskCancellationHandler(operation:{ await load.value },onCancel:{ load.cancel() })
+        guard !Task.isCancelled, let image else { return nil }
+        cache.setObject(image,forKey:id as NSUUID)
+        return image
+    }
     func savePhoto(_ bytes:Data,id:UUID) throws {
         guard bytes.count <= 4_000_000,UIImage(data:bytes) != nil else { throw StudioIssue.invalid }
         try DeviceEnvelope.save(bytes,to:photoURL(id))
@@ -307,7 +320,14 @@ struct StudioBackdrop:View {
         }
         .task(id:photoID) {
             guard !Task.isCancelled else { return }
-            image = photoID.flatMap { StudioStore.shared.photo($0) }
+            guard let photoID else {
+                if loadedID != nil { image = nil; loadedID = nil }
+                return
+            }
+            guard loadedID != photoID || image == nil else { return }
+            let decoded = await StudioStore.shared.backdrop(photoID)
+            guard !Task.isCancelled else { return }
+            image = decoded
             loadedID = photoID
         }
         .onReceive(NotificationCenter.default.publisher(for:ProcessInfo.thermalStateDidChangeNotification)) { _ in economical = FridayLivingLayer.conserve }

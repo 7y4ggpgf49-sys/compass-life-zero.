@@ -175,13 +175,11 @@ private struct NativeCompassTabView: View {
 
     @Environment(\.modelContext) private var db
     @Environment(\.scenePhase) private var phase
-    @Environment(\.accessibilityReduceMotion) private var reduce
     @StateObject private var companion = LivingFriday()
     @AppStorage("home.nativeTab") private var tab = CompassDestination.restored(current:-1,legacy:UserDefaults.standard.integer(forKey:"home.activeTab"))
     @State private var routineError = ""
     @State private var alertRevision = UUID()
     @AppStorage("recovery.pause.automation") private var paused = false
-    @AppStorage("compass.motion") private var motion = true
 
 
     var body: some View {
@@ -216,7 +214,6 @@ private struct NativeCompassTabView: View {
         }
         .environment(\.orbitSession,companion)
         .transaction { if !Stability.Service.effects.enabled { $0.disablesAnimations = true } }
-        .animation(reduce || !motion ? nil : .easeOut(duration:0.22),value:tab)
         .task(id:phase == .active && !paused) {
             guard phase == .active, Stability.Service.automation.enabled else { return }
             while !Task.isCancelled && Stability.Service.automation.enabled {

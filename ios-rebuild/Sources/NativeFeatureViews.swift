@@ -13,6 +13,36 @@ private struct ChatLine: Identifiable {
     var text: String
 }
 
+// Subscribe for the lifetime of the session, even when its tab is off screen.
+// Navigation state changes should invalidate these handlers, not rebuild every page.
+private struct FridaySessionEvents:ViewModifier {
+    @ObservedObject var entity:LivingFriday
+    let companion:()->Void
+    let stop:()->Void
+    let orbit:()->Void
+    let microphone:()->Void
+    let expanded:(Bool)->Void
+    let keyboard:(Bool)->Void
+
+    func body(content:Content)->some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for:.fridayVerifiedBatch)) { _ in entity.react(.celebrating) }
+            .onChange(of:entity.listeningRequest) { _,_ in companion() }
+            .onChange(of:entity.command) { _,_ in companion() }
+            .onChange(of:entity.announcement) { _,_ in companion() }
+            .onChange(of:entity.voiceStop) { _,_ in stop() }
+            .onChange(of:entity.expanded) { _,open in expanded(open) }
+            .onChange(of:entity.orbitTurn) { _,_ in orbit() }
+            .onChange(of:entity.orbitMic) { _,_ in microphone() }
+            .onChange(of:entity.keyboardReply) { _,open in keyboard(open) }
+    }
+}
+
+private struct FridayConversationDestination<Controls:View>:View {
+    let controls:()->Controls
+    var body:some View { NavigationStack { controls() } }
+}
+
 struct AssistantScreen: View {
     @EnvironmentObject private var entity:LivingFriday
     @AppStorage("singularity.page") private var pageConsent = false
@@ -373,7 +403,7 @@ struct AssistantScreen: View {
     }
 
     private var sessionContent: some View {
-        pages(AnyView(NavigationStack { conversationControls }))
+        pages(AnyView(FridayConversationDestination { conversationControls }))
             .environment(\.orbitSession,entity)
             .onAppear { refreshSession() }
             .onChange(of:cinematicReply,initial:true) { _,reply in
@@ -401,22 +431,15 @@ struct AssistantScreen: View {
 
     private var communicationContent: some View {
         sessionContent
-            .onReceive(NotificationCenter.default.publisher(for:.fridayVerifiedBatch)) { _ in entity.react(.celebrating) }
-            .onChange(of:entity.listeningRequest) { _,_ in receiveCompanion() }
-            .onChange(of:entity.command) { _,_ in receiveCompanion() }
-            .onChange(of:entity.announcement) { _,_ in receiveCompanion() }
-            .onChange(of:entity.voiceStop) { _,_ in stopVoice() }
-            .onChange(of:entity.expanded) { _,open in
+            .modifier(FridaySessionEvents(entity:entity, companion:receiveCompanion,
+                stop:stopVoice, orbit:receiveOrbit, microphone:dictateOrbit, expanded:{ open in
                 if !open { composerFocused = false }
                 else if !entity.keyboardReply && !composerFocused && automaticVoiceAllowed && !working && entity.pending == nil && voiceSession == nil && !awaitingConfirmation && draft.isEmpty && !preferencesOpen && destination == nil && voicePhase == .active {
                     voiceSession = Task { await dictate() }
                 }
-            }
-            .onChange(of:entity.orbitTurn) { _,_ in receiveOrbit() }
-            .onChange(of:entity.orbitMic) { _,_ in dictateOrbit() }
-            .onChange(of:entity.keyboardReply) { _,open in
+            }, keyboard:{ open in
                 if open { composerFocused = false; voiceSession?.cancel(); voice.stop() }
-            }
+            }))
     }
 
     private var presentationContent: some View {

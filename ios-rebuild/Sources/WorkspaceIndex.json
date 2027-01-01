@@ -3468,6 +3468,18 @@
   ],
   "fields": []
  },
+ "FridaySessionEvents": {
+  "title": "Friday Session Events",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FridayConversationDestination": {
+  "title": "Friday Conversation Destination",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
  "AssistantScreen": {
   "title": "Assistant",
   "route": null,
