@@ -140,46 +140,133 @@ struct PresenceStage:View {
         guard section != "Conversation",!focus.isEmpty,!frame.isEmpty else { return nil }
         return CGPoint(x:focus.midX-frame.midX,y:focus.midY-frame.midY)
     }
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.accessibilityVoiceOverEnabled) private var reader
+    @AppStorage("presence.still") private var still = false
+    @AppStorage("gravity.distort") private var ambient = true
+    @AppStorage("gravity.strength") private var intensity = 0.8
+    @AppStorage("singularity.sleep") private var sleeping = false
+    private let gold = Color(red:1,green:0.82,blue:0.48)
+    private var canAnimate:Bool { motion && !reduce && !reader && !still && !FridayLivingLayer.conserve }
+    private var transcribing:Bool { voice.listening && !voice.partial.isEmpty }
+    private var hasPanel:Bool { section != "Conversation" || transcribing || !reply.isEmpty }
+
+    private func projection(_ side:CGFloat) -> some View {
+        LivingOrb(owner:owner,diameter:side,moving:motion && !reduce,
+                  lowPower:FridayLivingLayer.conserve,stage:true,pointing:direction,yaw:bounded(yaw+turn))
+            .overlay {
+                if rotate && !reader {
+                    Color.clear.contentShape(Circle())
+                        .gesture(DragGesture(minimumDistance:12)
+                            .updating($turn) { drag,state,_ in state = rotation(drag.translation.width) }
+                            .onEnded { yaw = bounded(yaw+rotation($0.translation.width)) })
+                        .accessibilityHidden(true)
+                }
+            }
+            .accessibilityIdentifier("friday.projection")
+            .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { frame = $0 }
+    }
+
+    @ViewBuilder private var readingPane:some View {
+        if section != "Conversation" {
+            ProjectionBriefing(section:section).id(section)
+        } else {
+            ScrollView {
+                VStack(alignment:.leading,spacing:10) {
+                    if transcribing {
+                        Label("Listening",systemImage:"mic").font(.headline)
+                        Text(verbatim:voice.partial)
+                    } else {
+                        HStack {
+                            Text("Friday").font(.headline)
+                            Spacer()
+                            ShareLink(item:reply).labelStyle(.iconOnly)
+                                .frame(minWidth:44,minHeight:44).accessibilityLabel("Share Friday’s reply")
+                        }
+                        Text(verbatim:reply).textSelection(.enabled)
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading)
+            }
+        }
+    }
+
+    private func stage(_ size:CGSize) -> some View {
+        let dimensions = FridayStageFraming(size:size,panel:hasPanel,presentation:section != "Conversation",
+                                              largeText:type.isAccessibilitySize)
+        let layout = dimensions.sideways ? AnyLayout(HStackLayout(spacing:dimensions.gap))
+                                         : AnyLayout(VStackLayout(spacing:dimensions.gap))
+        return layout {
+            projection(dimensions.diameter)
+                .frame(maxWidth:.infinity,maxHeight:.infinity)
+            if hasPanel {
+                readingPane
+                    .padding(12)
+                    .frame(width:dimensions.panelWidth,height:dimensions.panelHeight)
+                    .background(opaque ? AnyShapeStyle(Color(white:0.12)) : AnyShapeStyle(.regularMaterial),
+                                in:RoundedRectangle(cornerRadius:22,style:.continuous))
+                    .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { focus = $0 }
+                    .privacySensitive()
+            }
+        }.frame(width:size.width,height:size.height)
+    }
+
+    private var controls:some View {
+        HStack(spacing:14) {
+            if voice.speaking || voice.listening || owner.inConversation {
+                Button {
+                    owner.voiceStop = UUID()
+                    voice.stop()
+                } label: {
+                    Image(systemName:"stop.fill").frame(width:48,height:48)
+                        .background(.regularMaterial,in:Circle())
+                }
+                .accessibilityLabel(voice.speaking ? "Stop speaking" : (voice.listening ? "Stop listening" : "Stop voice session"))
+                .accessibilityIdentifier("friday.stage.stop")
+            } else if owner.cinematic && !sleeping {
+                Button { owner.listen() } label: {
+                    Image(systemName:"mic.fill").frame(width:48,height:48)
+                        .background(.regularMaterial,in:Circle())
+                }
+                .disabled(owner.busy || owner.reviewMessage != nil || owner.interviewActive)
+                .accessibilityLabel("Speak to Friday").accessibilityIdentifier("friday.stage.listen")
+            }
+            Button { dismiss();owner.compose() } label: {
+                ViewThatFits(in:.horizontal) {
+                    Label("Return and reply",systemImage:"arrowshape.turn.up.left").fixedSize()
+                    Text("Reply").fixedSize()
+                    Image(systemName:"arrowshape.turn.up.left")
+                }
+                .font(.headline).foregroundStyle(.black)
+                .padding(.horizontal,20).frame(minWidth:48,minHeight:48)
+                .background(gold,in:Capsule())
+            }
+            .accessibilityLabel("Return and reply").accessibilityIdentifier("friday.stage.reply")
+            .disabled(owner.busy && !owner.inConversation)
+        }.buttonStyle(.plain)
+    }
+
     var body:some View {
         NavigationStack {
-            VStack {
-                GeometryReader { geo in
-                    LivingOrb(owner:owner,diameter:min(geo.size.width,geo.size.height),moving:motion && !reduce,
-                              lowPower:FridayLivingLayer.conserve,stage:true,pointing:direction,yaw:bounded(yaw+turn))
-                        .overlay {
-                            if rotate { Color.clear.contentShape(Rectangle())
-                                .gesture(DragGesture(minimumDistance:12)
-                                    .updating($turn) { drag,state,_ in state = rotation(drag.translation.width) }
-                                    .onEnded { yaw = bounded(yaw+rotation($0.translation.width)) })
-                                .accessibilityHidden(true) }
-                        }
-                        .accessibilityIdentifier("friday.projection")
-                        .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { frame = $0 }
-                        .frame(maxWidth:.infinity,maxHeight:.infinity)
+            VStack(spacing:12) {
+                GeometryReader { geo in stage(geo.size) }
+                controls
+            }
+            .padding(.horizontal,16).padding(.bottom,10)
+            .background {
+                Color.black.ignoresSafeArea()
+                if ambient && !opaque && !FridayLivingLayer.conserve {
+                    let energy = FridayEnergy.forMood(owner.presentation(voice))
+                    RadialGradient(colors:[energy.color(energy.rgb).opacity(0.14*min(1,max(0,intensity))),.clear],
+                                   center:.center,startRadius:0,endRadius:340)
+                        .animation(canAnimate ? .easeInOut(duration:0.35) : nil,value:energy)
+                        .ignoresSafeArea().allowsHitTesting(false)
                 }
-                .frame(minHeight:54)
-                if section != "Conversation" {
-                    ProjectionBriefing(section:section)
-                        .id(section)
-                        .padding(10)
-                        .background(.thinMaterial,in:RoundedRectangle(cornerRadius:20))
-                        .overlay { RoundedRectangle(cornerRadius:20).stroke(Color.accentColor,lineWidth:1).allowsHitTesting(false) }
-                        .onGeometryChange(for:CGRect.self) { $0.frame(in:.global) } action: { focus = $0 }
-                        .privacySensitive()
-                } else if !reply.isEmpty {
-                    ScrollView { Text(verbatim:reply).textSelection(.enabled).privacySensitive() }
-                        .frame(maxHeight:150)
-                    ShareLink(item:reply)
-                }
-                if voice.speaking || voice.listening {
-                    Button(voice.speaking ? "Stop speaking" : "Stop listening") {
-                        owner.voiceStop = UUID()
-                        voice.stop()
-                    }.frame(minHeight:44)
-                }
-                Button("Return and reply") { dismiss(); owner.compose() }.buttonStyle(.borderedProminent)
-            }.padding().navigationTitle("Friday")
-             .toolbar {
+            }
+            .navigationTitle("Friday")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden,for:.navigationBar)
+            .toolbar {
                 ToolbarItem(placement:.topBarLeading) {
                     Menu("Present",systemImage:"chart.xyaxis.line") {
                         Menu("View angle") {
@@ -195,7 +282,7 @@ struct PresenceStage:View {
                 }
                 ToolbarItem(placement:.confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("friday.stage.done") }
             }
-        }
+        }.preferredColorScheme(.dark).tint(gold)
     }
 }
 

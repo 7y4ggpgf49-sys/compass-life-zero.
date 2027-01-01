@@ -1,0 +1,14 @@
+# Use the approved exact hostname on a dedicated HTTPS virtual host.
+# Only the generated public/ directory belongs under the web root.
+{$COMPASS_LINK_HOST} {
+    root * /srv/compass-links/public
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+    }
+    header /.well-known/apple-app-site-association Content-Type application/json
+    header /open/* Content-Type "text/html; charset=utf-8"
+    file_server
+}

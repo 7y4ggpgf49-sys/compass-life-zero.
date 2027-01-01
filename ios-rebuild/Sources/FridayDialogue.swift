@@ -135,3 +135,18 @@ import Observation
     var lastBubble = ""
     var burst = UUID()
 }
+
+// A tab request is consumed by FridayAccess. Broadcasting it through the
+// entire session also invalidates the source tab before the selection changes.
+@Observable final class FridayNavigationState {
+    var openRequest = UUID()
+    var backRequest = UUID()
+    var origin:String?
+    var area = "Home"
+    var expanded = false
+    var menu = false
+    var direct = false
+    var keyboardReply = false
+    var hiddenUntil:Date?
+    var awake = UserDefaults.standard.object(forKey:"friday.startup") as? Bool ?? true
+}

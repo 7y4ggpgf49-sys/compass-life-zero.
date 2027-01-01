@@ -12,6 +12,10 @@ final class CompassVoice: NSObject, ObservableObject {
     }
     @Published private(set) var listening = false
     @Published private(set) var speaking = false
+    @Published private(set) var preparingSpeech = false
+    @Published private(set) var lastEngine = ""
+    private var neuralRender:Task<FridayWaveform,Error>?
+    private var backoffUntil:TimeInterval = 0
     @Published private(set) var partial = ""
     private(set) var brightness = 0.0
     @Published private(set) var levels = Array(repeating: Float.zero, count: 24)
@@ -51,7 +55,7 @@ final class CompassVoice: NSObject, ObservableObject {
     @Published private(set) var needsReview = false
     @Published private(set) var diagnostics = ""
     @Published private(set) var route = ""
-    private(set) var languages = SFSpeechRecognizer.supportedLocales().map(\.identifier).sorted()
+    private(set) lazy var languages = SFSpeechRecognizer.supportedLocales().map(\.identifier).sorted()
     private var lastCapture = "No capture yet"
 
     private func makeRecognizer() -> SFSpeechRecognizer? {
@@ -134,6 +138,9 @@ final class CompassVoice: NSObject, ObservableObject {
     private var interruptionTap:FridayInterruption?
     private(set) var wasInterruptedByUser = false
     func stop(_ reason: String? = nil) {
+        neuralRender?.cancel()
+        neuralRender = nil
+        if preparingSpeech { preparingSpeech = false }
         interruptionTap?.stop()
         interruptionTap = nil
         generation = UUID()
@@ -213,6 +220,10 @@ final class CompassVoice: NSObject, ObservableObject {
             try await Task.sleep(for:.milliseconds(25))
             guard generation == id else { throw CancellationError() }
         }
+        return try await play(stream,id:id)
+    }
+
+    private func play(_ stream:FridayWaveform,id:UUID,engine:String = "Apple") async throws -> Bool {
         guard let bytes = stream.data(), let player = try? AVAudioPlayer(data:bytes) else { return false }
         try Task.checkCancellation()
         guard generation == id, UIApplication.shared.applicationState == .active else { throw CancellationError() }
@@ -220,6 +231,8 @@ final class CompassVoice: NSObject, ObservableObject {
         playback = player
         if wasInterruptedByUser { return true }
         guard player.play() else { return false }
+        if lastEngine != engine { lastEngine = engine }
+        if !speaking { speaking = true }
         defer {
             if generation == id { brightness = 0; levels = Array(repeating:0,count:24) }
         }
@@ -233,11 +246,53 @@ final class CompassVoice: NSObject, ObservableObject {
         return true
     }
 
-    func speak(_ text: String,interruptible:Bool = false,voiceID:String = "") async throws {
+    private func neural(_ text:String,id:UUID,backend:CompassBackend,rate:Float) async throws -> FridayWaveform? {
+        let prefs = UserDefaults.standard
+        let choice = prefs.string(forKey:FridaySpeechPolicy.voiceKey) ?? "bf_emma"
+        let connection = backend.connectionID
+        guard ProcessInfo.processInfo.systemUptime >= backoffUntil,
+              let request = try? backend.privateSpeechRequest(text:text,speed:rate,voice:choice) else { return nil }
+        let render = Task { try await FridaySpeechTransport.fetch(request) }
+        neuralRender = render
+        preparingSpeech = true
+        defer {
+            if generation == id { neuralRender = nil; preparingSpeech = false }
+        }
+        let output = await withTaskCancellationHandler {
+            await render.result
+        } onCancel: { render.cancel() }
+        try Task.checkCancellation()
+        guard generation == id, connection == backend.connectionID,
+              prefs.string(forKey:FridaySpeechPolicy.originKey) == backend.baseURL,
+              UIApplication.shared.applicationState == .active else { throw CancellationError() }
+        if case .success(let stream) = output { return stream }
+        backoffUntil = ProcessInfo.processInfo.systemUptime + 45
+        return nil
+    }
+
+    func resetSpeechPreference() {
+        stop()
+        backoffUntil = 0
+        lastEngine = ""
+    }
+
+    func speak(_ text: String,interruptible:Bool = false,voiceID:String = "",source:CompassBackend? = nil) async throws {
         try Task.checkCancellation()
         guard UIApplication.shared.applicationState == .active else { throw CancellationError() }
         stop()
         let id = generation
+        let prefs = UserDefaults.standard
+        let pitch = (prefs.object(forKey: "compass.friday.pitch") as? NSNumber)?.floatValue ?? 0.94
+        let speed = (prefs.object(forKey: "compass.friday.speed") as? NSNumber)?.floatValue ?? 1
+        let cleaned = text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
+        let expression = min(1,max(0,(prefs.object(forKey:"friday.expression") as? NSNumber)?.floatValue ?? 0.5))
+        var neuralWave:FridayWaveform?
+        if let source, voiceID.isEmpty {
+            let rate = FridaySpeechPolicy.rate(text:cleaned,speed:speed,expression:expression)
+            neuralWave = try await neural(cleaned,id:id,backend:source,rate:rate)
+        }
+        try Task.checkCancellation()
+        guard generation == id, UIApplication.shared.applicationState == .active else { throw CancellationError() }
         wasInterruptedByUser = false
         if interruptible,Self.inputGranted,UserDefaults.standard.bool(forKey:"friday.interrupt"),
            let recognizer = makeRecognizer(),recognizer.supportsOnDeviceRecognition,recognizer.isAvailable {
@@ -262,16 +317,12 @@ final class CompassVoice: NSObject, ObservableObject {
         }
         active = true
         defer { if generation == id { stop() } }
-        let prefs = UserDefaults.standard
         if prefs.bool(forKey: "compass.audio.private") {
             let allowed: [AVAudioSession.Port] = [.headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE]
             guard !audio.currentRoute.outputs.isEmpty, audio.currentRoute.outputs.allSatisfy({ allowed.contains($0.portType) })
             else { throw failure("Reply is on screen. Connect headphones or disable private playback.") }
         }
-        let pitch = (prefs.object(forKey: "compass.friday.pitch") as? NSNumber)?.floatValue ?? 0.94
-        let speed = (prefs.object(forKey: "compass.friday.speed") as? NSNumber)?.floatValue ?? 1
-        let cleaned = text.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
-        let expression = min(1,max(0,(prefs.object(forKey:"friday.expression") as? NSNumber)?.floatValue ?? 0.5))
+        if let neuralWave, try await play(neuralWave,id:id,engine:"Kokoro on private server") { return }
         let tokenizer = NLTokenizer(unit:.sentence)
         tokenizer.string = cleaned
         var sentences: [String] = []
@@ -304,6 +355,7 @@ final class CompassVoice: NSObject, ObservableObject {
             if wasInterruptedByUser { break }
             useMeter = false
             levels = Array(repeating:0,count:24)
+            if lastEngine != "Apple" { lastEngine = "Apple" }
             synthesizer.speak(utterance)
         }
         repeat {

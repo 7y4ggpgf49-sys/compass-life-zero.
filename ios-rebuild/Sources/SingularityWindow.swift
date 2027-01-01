@@ -19,19 +19,44 @@ import UIKit
     @Published var interviewActive = false
     @Published var interviewKeyboard = UUID()
     @Published var interviewVoice = UUID()
-    @Published var openRequest = UUID()
-    @Published var backRequest = UUID()
-    @Published var origin:String?
+    private let navigationState = FridayNavigationState()
+    var openRequest:UUID {
+        get { navigationState.openRequest }
+        set { if navigationState.openRequest != newValue { navigationState.openRequest = newValue } }
+    }
+    var backRequest:UUID {
+        get { navigationState.backRequest }
+        set { if navigationState.backRequest != newValue { navigationState.backRequest = newValue } }
+    }
+    var origin:String? {
+        get { navigationState.origin }
+        set { if navigationState.origin != newValue { navigationState.origin = newValue } }
+    }
     @Published var phase:ScenePhase = .inactive { didSet { if phase != .active { flushOrbitDraft() } } }
-    @Published var area = "Home"
-    @Published var expanded = false
-    @Published var menu = false
+    var area:String {
+        get { navigationState.area }
+        set { if navigationState.area != newValue { navigationState.area = newValue } }
+    }
+    var expanded:Bool {
+        get { navigationState.expanded }
+        set { if navigationState.expanded != newValue { navigationState.expanded = newValue } }
+    }
+    var menu:Bool {
+        get { navigationState.menu }
+        set { if navigationState.menu != newValue { navigationState.menu = newValue } }
+    }
     @Published var preview = false
     @Published var cinematic = false
     @Published var stageReply = ""
-    @Published var hiddenUntil:Date?
+    var hiddenUntil:Date? {
+        get { navigationState.hiddenUntil }
+        set { if navigationState.hiddenUntil != newValue { navigationState.hiddenUntil = newValue } }
+    }
     @Published var inConversation = false
-    @Published var keyboardReply = false
+    var keyboardReply:Bool {
+        get { navigationState.keyboardReply }
+        set { if navigationState.keyboardReply != newValue { navigationState.keyboardReply = newValue } }
+    }
     private static let orbitURL = DeviceEnvelope.file("FridayOrbitDraft")
     private var draftWrite:Task<Void,Never>?
     private var draftReadable = false
@@ -96,7 +121,10 @@ import UIKit
     var visibleScreens:[(UUID,String)] = []
     @Published var modalHosts:[UUID] = []
     var orbitQuestion:String?
-    var direct = false
+    var direct:Bool {
+        get { navigationState.direct }
+        set { if navigationState.direct != newValue { navigationState.direct = newValue } }
+    }
     func compose() {
         if interviewActive { interviewKeyboard = UUID(); return }
         guard !busy || inConversation else { return }
@@ -173,7 +201,10 @@ import UIKit
     var burst:UUID { get { panel.burst } set { panel.burst = newValue } }
     @Published var reset = UUID()
     @Published var keyboard = CGFloat.greatestFiniteMagnitude
-    @Published var awake = UserDefaults.standard.object(forKey:"friday.startup") as? Bool ?? true
+    var awake:Bool {
+        get { navigationState.awake }
+        set { if navigationState.awake != newValue { navigationState.awake = newValue } }
+    }
     @Published var approach = false
     var didWake = false
     var greetingRequested = false

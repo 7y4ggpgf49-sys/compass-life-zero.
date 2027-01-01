@@ -23,8 +23,17 @@ import CryptoKit
     private var appearedAt:Double?
     private var tabSpans:[String] = []
     private var tickStage:String?
+    private var counters:[String:Int] = [:]
+    private var timings:[String] = []
+    private var cpuStart:clock_t = 0
+    func evaluated(_ key:String) {
+        guard pendingTab != nil else { return }
+        counters[key,default:0] += 1
+    }
     func select(_ tab:Int,stage:String) {
         mark(stage)
+        counters.removeAll(keepingCapacity:true)
+        cpuStart = clock()
         pendingTab = tab
         appearedAt = nil
         tickStage = nil
@@ -50,7 +59,7 @@ import CryptoKit
     func begin() {
         link?.invalidate()
         label = "startup"
-        tabSpans.removeAll(); pendingTab = nil; appearedAt = nil; tickStage = nil
+        timings.removeAll(); tabSpans.removeAll(); pendingTab = nil; appearedAt = nil; tickStage = nil
         started = ProcessInfo.processInfo.systemUptime
         stamps.removeAll(); spans.removeAll(); worst = 0; stalled = "none"
         // A late display callback can span several operations. Measure
@@ -80,6 +89,10 @@ import CryptoKit
         // preceded onAppear. Ignore those for the transition measurement.
         if pendingTab != nil,let appearedAt,sender.timestamp >= appearedAt {
             tabSpans.append(label+"Tick="+String(Int((sender.timestamp-started)*1000)))
+            let wall = ProcessInfo.processInfo.systemUptime-started
+            let cpu = Double(clock()-cpuStart)/Double(CLOCKS_PER_SEC)
+            let counts = counters.keys.sorted().map { $0 + "=" + String(counters[$0] ?? 0) }.joined(separator:",")
+            timings.append(label+"[processCPU="+String(Int(cpu*1000))+",callbackWall="+String(Int(wall*1000))+","+counts+"]")
             tickStage = label
             pendingTab = nil
         }
@@ -99,7 +112,7 @@ import CryptoKit
         let gaps = zip(stamps.dropFirst(),stamps).map { next,prior in next-prior }
         let wake = " • wake delay "+String(slowestWake)+"s from "+fromStage+" to "+toStage
         let navigationDetails = tabSpans.isEmpty ? "" : " • tab ms " + tabSpans.joined(separator:",")
-        return "Simulator display callbacks \(stamps.count) • mean Hz \(Double(gaps.count)/(last-first)) • longest gap \(gaps.max() ?? 0)s • observed during \(stalled) • wall ms "+spans.joined(separator:",")+wake+navigationDetails
+        return "Simulator display callbacks \(stamps.count) • mean Hz \(Double(gaps.count)/(last-first)) • longest gap \(gaps.max() ?? 0)s • observed during \(stalled) • wall ms "+spans.joined(separator:",")+wake+navigationDetails+" • tab diagnostics "+timings.joined(separator:";")
     }
 }
 

@@ -10,6 +10,19 @@ import Foundation
             func increment() { lock.withLock { changes += 1 } }
             var value:Int { lock.withLock { changes } }
         }
+        let navigation = FridayNavigationState()
+        let openChanges = Counter(),locationChanges = Counter()
+        _ = withObservationTracking { navigation.area } onChange: { locationChanges.increment() }
+        _ = withObservationTracking { navigation.openRequest } onChange: { openChanges.increment() }
+        navigation.origin = "Life"
+        navigation.menu = true
+        navigation.expanded = true
+        precondition(openChanges.value == 0 && locationChanges.value == 0)
+        navigation.openRequest = UUID()
+        precondition(openChanges.value == 1 && locationChanges.value == 0)
+        navigation.area = "Assistant"
+        precondition(locationChanges.value == 1)
+        print("PASS • location and navigation subscriptions invalidate independently")
         let textChanges = Counter(),pinChanges = Counter()
         _ = withObservationTracking { panel.text } onChange: { textChanges.increment() }
         _ = withObservationTracking { panel.bubblePinned } onChange: { pinChanges.increment() }

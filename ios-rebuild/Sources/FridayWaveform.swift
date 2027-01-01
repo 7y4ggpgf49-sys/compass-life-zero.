@@ -61,3 +61,37 @@ final class FridayWaveform: @unchecked Sendable {
         return min(1,max(0,pow(10,decibels/20) * 5))
     }
 }
+
+/// A server may only synthesize a short answer it just generated itself.
+/// No automatic upload of stored chat, local tool output or agent messages.
+enum FridaySpeechPolicy {
+    static let originKey = "friday.speech.kokoroOrigin"
+    static let voiceKey = "friday.speech.kokoroVoice"
+    static let voices = ["bf_emma","bf_isabella"]
+    static let media = "audio/x-compass-s16le-24000"
+    static func eligible(text:String, origin:String, consent:String?, voice:String,
+                         localOnly:Bool, constrained:Bool) -> Bool {
+        guard !localOnly, !constrained, origin == consent, voices.contains(voice),
+              let url = URLComponents(string:origin), url.scheme == "https",
+              url.host?.isEmpty == false, url.user == nil, url.password == nil,
+              url.path.isEmpty, url.query == nil, url.fragment == nil,
+              text.utf16.count <= 210, text.contains(where: { $0.isLetter }),
+              text.unicodeScalars.allSatisfy({ $0.value < 0x0250 || (0x2000...0x206f).contains($0.value) }) else { return false }
+        return true
+    }
+    static func rate(text:String, speed:Float, expression:Float) -> Float {
+        let cadence:Float = text.count > 90 ? -0.045 : text.hasSuffix("?") ? 0.035 : 0.02
+        return min(1.25,max(0.75,speed+expression*cadence))
+    }
+    static func waveform(_ pcm:Data) -> FridayWaveform? {
+        guard (4800...960000).contains(pcm.count), pcm.count.isMultiple(of:2),
+              pcm.contains(where:{$0 != 0}) else { return nil }
+        let waveform = FridayWaveform()
+        pcm.withUnsafeBytes { raw in
+            let samples = raw.bindMemory(to:Int16.self)
+            waveform.append(samples,rate:24000)
+        }
+        waveform.finish()
+        return waveform
+    }
+}

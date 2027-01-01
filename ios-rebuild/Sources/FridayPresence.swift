@@ -185,3 +185,30 @@ enum FridayPresenceController:String {
         return thinking ? .reasoning : .standby
     }
 }
+
+/// The stage receives only the space left after navigation, safe areas and
+/// the native reply row. Reserve a real panel region instead of obscuring
+/// the projection or placing gesture recognizers over scrollable content.
+struct FridayStageFraming {
+    let sideways:Bool
+    let diameter, panelWidth, panelHeight, gap:CGFloat
+
+    init(size:CGSize, panel:Bool, presentation:Bool, largeText:Bool) {
+        let w = size.width.isFinite ? max(0,size.width) : 0
+        let h = size.height.isFinite ? max(0,size.height) : 0
+        sideways = panel && w >= 490 && w > h*1.18
+        gap = panel ? min(12,(sideways ? w : h)*0.04) : 0
+        if sideways {
+            let room = w-gap
+            panelWidth = max(room*(largeText ? 0.66 : 0.55),room-h)
+            panelHeight = h
+            diameter = max(0,min(h,room-panelWidth))
+        } else {
+            let room = h-gap
+            let fraction:CGFloat = largeText ? 0.69 : (presentation ? 0.58 : 0.37)
+            panelWidth = panel ? w : 0
+            panelHeight = panel ? room*fraction : 0
+            diameter = max(0,min(w,room-panelHeight))
+        }
+    }
+}

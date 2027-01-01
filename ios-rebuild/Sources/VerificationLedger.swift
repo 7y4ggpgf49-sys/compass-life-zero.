@@ -93,10 +93,19 @@ struct VerificationLedger:Codable {
         let added = Set(next.keys).subtracting(versions.keys)
         let removed = Set(versions.keys).subtracting(next.keys)
         var affected = Set(next.keys.filter { versions[$0] != next[$0] }).union(removed)
-        var count = -1
-        while count != affected.count {
-            count = affected.count
-            for item in items where !affected.isDisjoint(with:item.dependencies) { affected.insert(item.id) }
+        // A reverse-ordered chain previously scanned the entire registry
+        // once per hop. Traverse each affected dependency edge just once.
+        if !affected.isEmpty && !versions.isEmpty {
+            var dependents = [String:[String]]()
+            for item in items {
+                for key in item.dependencies { dependents[key,default:[]].append(item.id) }
+            }
+            var frontier = Array(affected)
+            while let key = frontier.popLast() {
+                for child in dependents[key] ?? [] where affected.insert(child).inserted {
+                    frontier.append(child)
+                }
+            }
         }
         let change = VerificationChange(build:current,added:added.sorted(),modified:affected.subtracting(added).subtracting(removed).sorted(),removed:removed.sorted(),previous:build)
         changes.append(change)

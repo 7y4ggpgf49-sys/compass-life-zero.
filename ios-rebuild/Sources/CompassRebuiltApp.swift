@@ -40,7 +40,12 @@ struct CompassRebuiltApp: App {
     }
     @ViewBuilder private var normalRoot:some View {
             switch Self.store {
-            case .success(let container): RootView().modelContainer(container)
+            case .success(let container):
+                #if PERSONAL_BUILD
+                RootView().modelContainer(container)
+                #else
+                RootView().modelContainer(container).modifier(UniversalLinkReceiver())
+                #endif
             case .failure: VStack { ContentUnavailableView("Storage unavailable", systemImage:"lock", description:Text("Unlock your device and reopen Compass. Existing storage has been preserved.")).onAppear { Stability.shared.mark(.storeUnavailable) }
                 Button("Retry after unlocking") { retry += 1 }
             }.id(retry)

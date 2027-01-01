@@ -4,6 +4,34 @@ import Foundation
         func item(_ id:String,_ revision:String = "1",_ deps:[String] = []) -> VerificationItem {
             .init(id:id,title:id,kind:"Button",source:"Fixture",revision:revision,route:nil,dependencies:deps)
         }
+        // Simulate worst-case ordering, a cycle, deletion and a new build
+        // without touching the installed device database.
+        var scope = VerificationLedger()
+        var chain:[VerificationItem] = []
+        for i in (0..<4096).reversed() {
+            let dependencies:[String] = i == 0 ? [] : ["q"+String(i-1)]
+            chain.append(item("q"+String(i),"1",dependencies))
+        }
+        chain += [item("a","1",["b"]),item("b","1",["a"]),item("stable")]
+        try scope.install(chain,build:"83")
+        for row in chain { scope.record(row.id,.pass,method:"Local") }
+        let before = scope.counts(chain.map(\.id))
+        precondition(before[.pass] == chain.count)
+        chain[4095] = item("q0","2")
+        chain[4096] = item("a","1",["b","q1"])
+        try scope.install(chain,build:"83")
+        precondition(scope.changes.last?.modified.count == chain.count-1)
+        precondition(scope.counts(chain.map(\.id))[.retest] == chain.count-1)
+        precondition(scope.verdict("stable") == .pass)
+        chain.removeLast()
+        chain.append(item("added"))
+        try scope.install(chain,build:"84")
+        scope = try JSONDecoder().decode(VerificationLedger.self,from:JSONEncoder().encode(scope))
+        precondition(scope.history["stable"]?.last?.build == "83")
+        precondition(scope.changes.last?.removed == ["stable"] && scope.changes.last?.added == ["added"])
+        precondition(scope.verdict("added") == .untested && scope.changes.count == 3)
+        precondition(scope.counts(chain.map(\.id)).values.reduce(0,+) == chain.count)
+        print("PASS • reverse 4096-node chain, cycle, scoped retest, dynamic counts and preserved upgrade evidence")
         var stats = LatencyDistribution()
         precondition(stats.summary == "no samples")
         stats.add(lower:0,upper:99,count:2,limit:100)

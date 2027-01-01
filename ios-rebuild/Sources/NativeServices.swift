@@ -196,6 +196,7 @@ final class CompassBackend: ObservableObject {
     }()
 
     private func resetConnection() {
+        UserDefaults.standard.removeObject(forKey:FridaySpeechPolicy.originKey)
         UserDefaults.standard.removeObject(forKey:"probe.success")
         UserDefaults.standard.removeObject(forKey:"bank.cache.refresh.origin")
         UserDefaults.standard.removeObject(forKey:"finance.monitor.origin")
@@ -258,6 +259,20 @@ final class CompassBackend: ObservableObject {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
+    func privateSpeechRequest(text:String,speed:Float,voice:String) throws -> URLRequest {
+        let defaults = UserDefaults.standard
+        let local = defaults.bool(forKey:"compass.assistant.forceLocal") || defaults.bool(forKey:"friday.device.ai")
+        guard FridaySpeechPolicy.eligible(text:text,origin:baseURL,consent:defaults.string(forKey:FridaySpeechPolicy.originKey),
+            voice:voice,localOnly:local,constrained:ProcessInfo.processInfo.isLowPowerModeEnabled ||
+            ProcessInfo.processInfo.thermalState.rawValue >= 2) else { throw URLError(.resourceUnavailable) }
+        var request = try makeRequest("/voice/local",body:["text":text,"voice":voice,"speed":speed,
+            "confirm":"SYNTHESIZE ON PRIVATE SERVER"])
+        request.timeoutInterval = 9
+        request.setValue(FridaySpeechPolicy.media,forHTTPHeaderField:"Accept")
+        request.setValue("identity",forHTTPHeaderField:"Accept-Encoding")
         return request
     }
 

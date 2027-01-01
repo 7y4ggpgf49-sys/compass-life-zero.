@@ -170,6 +170,9 @@ struct LifeDirectory: View {
     }
 
     var body: some View {
+        #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
+        let _ = FrameProbe.navigation?.evaluated("life")
+        #endif
         NavigationStack {
             List {
                 if words.isEmpty { browse } else { results }
@@ -277,8 +280,30 @@ struct CompassDestinations<Daily:View>: View {
     @EnvironmentObject private var friday:LivingFriday
     @AppStorage("compass.shortcut") private var command = -1
     @State private var presented:CompassDestination?
+    @Environment(\.pendingUniversalLink) private var requestedLink
+    @Environment(\.scenePhase) private var scene
+
+    private func navigate(_ destination: CompassDestination) {
+        if let next = destination.primary {
+            presented = nil
+            if destination == .friday { friday.open() } else { tab = next }
+        } else { presented = destination }
+    }
+
+    // Never displace an editor or infer approval from a website. Confirmation
+    // matters for Friday in particular because auto-listen can be enabled.
+    private var linkPrompt: Binding<UniversalLink?> {
+        Binding(get: {
+            guard scene == .active, presented == nil, friday.modalHosts.isEmpty,
+                  !friday.menu, !friday.cinematic, !friday.keyboardReply else { return nil }
+            return requestedLink.wrappedValue
+        }, set: { requestedLink.wrappedValue = $0 })
+    }
 
     var body:some View {
+        #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
+        let _ = FrameProbe.navigation?.evaluated("tabs")
+        #endif
         TabView(selection:$tab) {
             ForEach(order,id:\.self) { index in
                 switch index {
@@ -294,10 +319,17 @@ struct CompassDestinations<Daily:View>: View {
         .onChange(of:command,initial:true) { _,value in
             guard let destination = CompassDestination(rawValue:value) else { return }
             command = -1
-            if let next = destination.primary {
-                presented = nil
-                if destination == .friday { friday.open() } else { tab = next }
-            } else { presented = destination }
+            navigate(destination)
+        }
+        .alert(item:linkPrompt) { link in
+            let detail = link.destination == .friday
+                ? "Friday may start listening if automatic voice input is enabled."
+                : "This link only opens the selected destination."
+            return Alert(title:Text("Open \(link.destination.title)?"), message:Text(detail),
+                         primaryButton:.default(Text("Open")) {
+                             guard scene == .active else { return }
+                             navigate(link.destination)
+                         }, secondaryButton:.cancel())
         }
         .orbitSheet(item:$presented) { destination in
             switch destination {

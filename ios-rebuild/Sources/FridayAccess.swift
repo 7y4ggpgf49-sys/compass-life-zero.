@@ -79,11 +79,14 @@ struct FridayAccess:ViewModifier {
         }
     }
     func body(content:Content) -> some View {
+        #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
+        let _ = FrameProbe.navigation?.evaluated("access")
+        #endif
         content.modifier(OrbitHost(owner:owner))
             .onChange(of:tab,initial:true) { old,new in
                 if new == 2 {
                     if old != 2 { previous = old }
-                    if !owner.keyboardReply { owner.text = "" }
+                    if !owner.keyboardReply && !owner.text.isEmpty { owner.text = "" }
                 } else { owner.origin = nil }
                 owner.expanded = new == 2
             }

@@ -42,6 +42,9 @@ struct FridayHome:View {
     @State private var setup = false
     @EnvironmentObject private var owner:LivingFriday
     var body:some View {
+        #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
+        let _ = FrameProbe.navigation?.evaluated("friday")
+        #endif
         VStack(spacing:0) {
             HStack {
                 FridayHeaderControl(symbol:"arrow.down.right.and.arrow.up.left",label:"Minimize Friday",identifier:"friday.minimize") {

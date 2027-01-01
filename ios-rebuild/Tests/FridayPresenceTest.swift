@@ -11,6 +11,29 @@ import Foundation
             else if bit(4) { precondition(selected == .speaking) }
             else { precondition(selected == (bit(5) ? .reasoning : .standby)) }
         }
+        var layouts = 0
+        for width in [0,90,280,320,390,490,540,640,852,1024] {
+            for height in [0,112,160,320,390,640,812,1024] {
+                let size = CGSize(width:width,height:height)
+                for flags in 0..<8 {
+                    let panel = flags & 1 != 0
+                    let frame = FridayStageFraming(size:size,panel:panel,presentation:flags & 2 != 0,largeText:flags & 4 != 0)
+                    precondition(frame.diameter >= 0 && frame.panelHeight >= 0 && frame.panelWidth >= 0)
+                    precondition(frame.diameter <= min(size.width,size.height))
+                    if frame.sideways {
+                        precondition(frame.diameter + frame.gap + frame.panelWidth <= size.width + 0.001)
+                        precondition(frame.panelHeight == size.height)
+                    } else {
+                        precondition(frame.diameter + frame.gap + frame.panelHeight <= size.height + 0.001)
+                        precondition(frame.panelWidth <= size.width)
+                    }
+                    if !panel { precondition(frame.diameter == min(size.width,size.height) && frame.gap == 0) }
+                    if panel && width > 0 && height > 0 { precondition(frame.panelWidth > 0 && frame.panelHeight > 0 && frame.diameter > 0) }
+                    layouts += 1
+                }
+            }
+        }
+        print("PASS •",layouts,"cinematic safe-region layouts (geometry only)")
         var ribbons = FridayRibbonBudget()
         for reduced in [true,false] {
             for _ in 0..<90 {

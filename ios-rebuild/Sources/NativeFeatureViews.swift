@@ -435,6 +435,9 @@ struct AssistantScreen: View {
     }
 
     var body: some View {
+        #if DEBUG && targetEnvironment(simulator) && PERSONAL_BUILD
+        let _ = FrameProbe.navigation?.evaluated("assistant")
+        #endif
         presentationContent
             .onChange(of:errorMessage) { _,error in if let error { entity.react(failedPrompt == nil ? .warning : .recovering); entity.say(error) } }
             .onChange(of:voice.partial) { _,text in
@@ -458,7 +461,7 @@ struct AssistantScreen: View {
                 if phase == .active { processShortcut(); receiveCompanion() }
                 if phase != .active { draftSave?.cancel(); saveDraft() }
                 if phase == .background { entity.keyboardReply = false; entity.direct = false; messageJob?.cancel(); includeMemory = false; recall = ""; recallPicker = false; failedPrompt = nil; contextReview = false }
-                if phase == .background || (phase == .inactive && (voice.listening || voice.speaking)) { stopVoice() }
+                if phase == .background || (phase == .inactive && (voice.listening || voice.speaking || voice.preparingSpeech)) { stopVoice() }
             }
             .onDisappear { if !entity.cinematic { messageJob?.cancel(); stopVoice() } }
     }
@@ -654,6 +657,8 @@ struct AssistantScreen: View {
                 }.frame(height: 26).accessibilityHidden(true)
                 Text(voice.partial.isEmpty ? (wakeWord ? "Listening for “Friday”…" : "Listening…") : voice.partial)
                     .lineLimit(3).font(.callout)
+            } else if voice.preparingSpeech {
+                Button("Stop preparing audio") { stopVoice() }
             } else if voice.speaking {
                 Button("Interrupt and speak") {
                     let previous = voiceSession
@@ -828,17 +833,22 @@ struct AssistantScreen: View {
                     Slider(value: $pitch, in: 0.8...1.2, step: 0.01) { Text("Pitch") }
                     Text("Speed • " + String(format: "%.2f×", speed))
                     Slider(value: $speed, in: 0.7...1.3, step: 0.05) { Text("Speed") }
-                    Button(voice.speaking ? "Stop preview" : "Preview Friday") {
-                        if voice.speaking { stopPreview(); return }
+                    Button((voice.speaking || voice.preparingSpeech) ? "Stop preview" : "Preview Friday") {
+                        if voice.speaking || voice.preparingSpeech { stopPreview(); return }
                         previewError = nil
                         preview = Task {
-                            do { try await voice.speak("Hello, I’m Friday. Shall we look at tomorrow together?") }
+                            do { try await voice.speak("Hello, I’m Friday. Shall we look at tomorrow together?",source:backend) }
                             catch is CancellationError { return }
                             catch { previewError = error.localizedDescription }
                         }
                     }
                     if let previewError { Text(previewError).foregroundStyle(.red) }
-                    Button("Restore Friday defaults") { pitch = 0.94; speed = 1; voiceID = "" }
+                    Button("Restore Friday defaults") {
+                        stopPreview()
+                        UserDefaults.standard.removeObject(forKey:FridaySpeechPolicy.originKey)
+                        UserDefaults.standard.removeObject(forKey:FridaySpeechPolicy.voiceKey)
+                        pitch = 0.94; speed = 1; voiceID = ""
+                    }
                 } footer: {
                     Text("Friday prefers a female Irish English voice. Install voices in iPhone Accessibility settings. Apple manages expression and intonation.")
                 }
@@ -1078,12 +1088,12 @@ struct AssistantScreen: View {
         }
     }
 
-    private func speakTurn(_ answer:String) async throws {
+    private func speakTurn(_ answer:String,source:CompassBackend? = nil) async throws {
         // Audio may be interrupted or the scene may be suspended. Persist
         // the completed response before waiting for asynchronous playback.
         checkpoint()
         if !entity.expanded { entity.say(answer) }
-        try await voice.speak(answer,interruptible:true)
+        try await voice.speak(answer,interruptible:true,source:source)
     }
 
     private func send(_ text: String, speakResponse: Bool = false, orbital:Bool = false,
@@ -1311,7 +1321,10 @@ struct AssistantScreen: View {
             responseStatus = String(format: "Last response • %.1f s • %d history messages", ProcessInfo.processInfo.systemUptime - started, history.count)
             lines[index].local = excludeFromHistory
             lines.append(ChatLine(local: excludeFromHistory, role: "assistant", text: answer))
-            if speakResponse { try await speakTurn(answer) }
+            if speakResponse {
+                let eligible = !privateContext && !localOnly && !answer.hasPrefix("OpenRouter free backup (")
+                try await speakTurn(answer,source:eligible ? backend : nil)
+            }
         } catch {
             guard !Task.isCancelled,backend.connectionID == requestConnection,backend.baseURL == origin else { return }
             if !completed {

@@ -8,6 +8,8 @@ check_suite() {
   "$out/suite"
 }
 check_suite Sources/SpokenAction.swift Sources/FridayNavigation.swift Tests/FridayNavigationTest.swift
+check_suite Sources/SpokenAction.swift Sources/FridayNavigation.swift Sources/UniversalLink.swift Tests/UniversalLinkTest.swift
+python3 -B ../deploy/test_associated_domains.py
 check_suite Sources/ReliabilityPolicy.swift Tests/ReliabilityPolicyTest.swift
 if [[ "$(uname -s)" == Darwin ]]; then
   check_suite Sources/OfficePackage.swift Sources/OfficeSheet.swift Sources/OfficeXML.swift Sources/OfficeCheckpoint.swift Tests/OfficeTest.swift

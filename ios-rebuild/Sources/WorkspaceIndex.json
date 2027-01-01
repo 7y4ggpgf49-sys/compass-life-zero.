@@ -2044,6 +2044,9 @@
   "title": "Friday",
   "route": null,
   "controls": [
+   "Listening",
+   "Share Friday’s reply",
+   "Speak to Friday",
    "Return and reply",
    "Present",
    "View angle",
@@ -4759,6 +4762,12 @@
   "controls": [],
   "fields": []
  },
+ "UniversalLinkReceiver": {
+  "title": "Universal Link Receiver",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
  "VaultForegroundRetry": {
   "title": "Vault Foreground Retry",
   "route": null,
@@ -5124,6 +5133,20 @@
   "route": null,
   "controls": [],
   "fields": []
+ },
+ "FridayVoiceEnginePicker": {
+  "title": "Friday Voice Engine Picker",
+  "route": null,
+  "controls": [
+   "Adaptive Kokoro speech",
+   "Allow this server",
+   "Cancel",
+   "British English voice",
+   "Cancel audio preparation"
+  ],
+  "fields": [
+   "British English voice"
+  ]
  },
  "VoiceControls": {
   "title": "Voice Controls",

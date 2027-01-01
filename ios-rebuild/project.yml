@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.6"
-    CURRENT_PROJECT_VERSION: "83"
+    CURRENT_PROJECT_VERSION: "84"
     SWIFT_STRICT_CONCURRENCY: complete
 targets:
   CompassRebuilt:
@@ -46,7 +46,8 @@ targets:
         IPHONEOS_DEPLOYMENT_TARGET: "17.0"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: ProjectPermissions.plist
-        CODE_SIGN_ENTITLEMENTS: CompassRebuilt.entitlements
+        COMPASS_APP_ENTITLEMENTS: CompassRebuilt.entitlements
+        CODE_SIGN_ENTITLEMENTS: "$(COMPASS_APP_ENTITLEMENTS)"
         INFOPLIST_KEY_CFBundleDisplayName: Compass
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
   CompassWatch:
