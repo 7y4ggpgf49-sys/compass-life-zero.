@@ -166,21 +166,8 @@ jobs:
             base64 -i "$RUNNER_TEMP/frame.jpg" | fold -w 160 | sed "s/^/FRAME-$label-/"
             echo
           done
-          xcrun simctl io "$DEVICE_ID" recordVideo --codec=h264 Friday-Motion.mp4 &
-          recorder=$!
-          sleep 6
-          kill -INT "$recorder"
-          for attempt in {1..20}; do
-            if ! kill -0 "$recorder" 2>/dev/null; then break; fi
-            sleep 1
-          done
-          if kill -0 "$recorder" 2>/dev/null; then
-            kill -TERM "$recorder" || true
-            echo "::error::Simulator video capture failed to finalize"
-            exit 1
-          fi
-          wait "$recorder" || test -s Friday-Motion.mp4
-          test -s Friday-Motion.mp4
+          python3 -B development/record_simulator.py "$DEVICE_ID" Friday-Motion.mp4
+          xcrun swift development/VerifyCapture.swift Friday-Motion.mp4
       - name: Tap contextual Friday, quick commands, minimize and Assistant controls
         if: always() && !cancelled() && steps.install.outcome == 'success'
         run: |
