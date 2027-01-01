@@ -91,7 +91,7 @@ struct CombinedPlanner: View {
     @State private var zone = TimeZone.current.identifier
 
     var body: some View {
-        Form {
+        CompassForm {
             Section {
                 DatePicker("From", selection: $window.day, in: Calendar.current.startOfDay(for: Date())...Date().addingTimeInterval(80 * 86400), displayedComponents: .date)
                 Picker("Days", selection: $window.days) {
@@ -101,7 +101,7 @@ struct CombinedPlanner: View {
                 if busy { ProgressView() }
                 if !status.isEmpty { Text(status).font(.callout) }
             } footer: {
-                Text("Reads authorized Apple calendars and the linked Google calendar. Google returns timed events only. Apple records are compared locally. Times use " + zone + ".")
+                Text("Reads authorized Apple calendars and the linked Google calendar. Includes Google all-day dates and skips free events when finding conflicts. Apple records are compared locally. Times use " + zone + ".")
             }
             if loaded {
                 Picker("View", selection: $view) {
@@ -117,11 +117,11 @@ struct CombinedPlanner: View {
             }
         }
         .disabled(busy)
-        .navigationTitle("Compare calendars")
+        .pageIdentity("CombinedPlanner").navigationTitle("Compare calendars")
         .onChange(of: window.day) { _, _ in invalidate() }
         .onChange(of: window.days) { _, _ in invalidate() }
         .onChange(of: api.baseURL) { _, _ in invalidate() }
-        .sheet(item: $editing, onDismiss: { Task { await refresh() } }) { choice in
+        .orbitSheet(item: $editing, onDismiss: { Task { await refresh() } }) { choice in
             CalendarEditor(selection: choice, store: apple.store) { editing = nil }
         }
     }
@@ -182,11 +182,45 @@ struct CombinedPlanner: View {
                         Text(item.source + " • " + item.title).bold()
                         Text(item.label).font(.caption)
                         actions(item)
+                        if let event = item.apple, !event.isAllDay, !item.mirrored,
+                           !event.hasRecurrenceRules, event.calendar?.allowsContentModifications == true {
+                            moves(item)
+                        }
                     }
                     Button("Find alternatives") { view = 2 }.buttonStyle(.borderless)
                 }
             }
         }
+    }
+
+    private func moves(_ item: CombinedEntry) -> some View {
+        var search = window
+        search.minutes = max(1,Int(ceil(item.span.duration/60)))
+        let slots = search.openings(in:entries,calendar:.current,now:.now)
+        return DisclosureGroup("Reschedule in Apple Calendar") {
+            if slots.isEmpty { Text("Expand the date range or adjust working hours under Free time.") }
+            ForEach(Array(slots.prefix(4)),id:\.start) { slot in
+                Button(describe(slot)) { Task { await move(item,to:slot) } }.buttonStyle(.borderless)
+            }
+            Text("Choose a free time, then review the move in Apple’s editor. Saving may notify attendees.").font(.footnote)
+        }
+    }
+
+    private func move(_ item:CombinedEntry,to slot:DateInterval) async {
+        guard !busy, let key = item.apple?.eventIdentifier, zone == TimeZone.current.identifier else { return }
+        await refresh()
+        guard loaded else { return }
+        let padding = Double(window.gap)*60
+        let buffered = DateInterval(start:slot.start.addingTimeInterval(-padding),end:slot.end.addingTimeInterval(padding))
+        guard let source = entries.first(where:{ $0.apple?.eventIdentifier == key && $0.span == item.span && $0.title == item.title }),
+              let event = source.apple, !source.mirrored, !event.isAllDay, !event.hasRecurrenceRules,
+              event.calendar?.allowsContentModifications == true, slot.start > Date.now,
+              !entries.contains(where:{ $0.busy && $0.overlaps(buffered) }) else {
+            status = "The meeting or availability changed. Compare again."; return
+        }
+        event.startDate = slot.start
+        event.endDate = slot.start.addingTimeInterval(item.span.duration)
+        editing = CalendarEditor.Selection(event:event)
     }
 
     private var availability: some View {
@@ -206,7 +240,8 @@ struct CombinedPlanner: View {
                     ShareLink(item: "Possible times (" + zone + ")\n" + summary) {
                         Label("Share times without event details", systemImage: "square.and.arrow.up")
                     }
-                    TextField("New event title", text: $title)
+                    LifeFill(field:"occasion",target:$title)
+                    TextField("New event title", text: $title).guideField("New event title",empty:title.isEmpty)
                     ForEach(offers, id: \.start) { slot in
                         Button(describe(slot)) { Task { await prepare(slot) } }
                             .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -232,7 +267,10 @@ struct CombinedPlanner: View {
         zone = TimeZone.current.identifier
         do {
             let local = try await apple.events(in: period).filter { $0.endDate > $0.startDate }
-            let remote: GoogleAgenda = try await api.post("/calendar/refresh")
+            let remote = try await GoogleAgenda.fetch(api)
+            guard remote.includesAllDay == true else {
+                status = "Update the Compass backend before checking all-day availability."; return
+            }
             var combined = local.map { event in
                 CombinedEntry(title: event.title ?? "Busy", span: DateInterval(start: event.startDate, end: event.endDate),
                               source: event.calendar?.title ?? "Apple", apple: event, busy: event.availability != .free)
@@ -245,9 +283,9 @@ struct CombinedPlanner: View {
                     $0.title.localizedCaseInsensitiveCompare(event.title) == .orderedSame
                 }) {
                     combined[mirror].mirrored = true
-                    combined[mirror].busy = true
+                    combined[mirror].busy = combined[mirror].busy || event.free != true
                 } else {
-                    combined.append(CombinedEntry(title: event.title, span: span, source: "Google", apple: nil, busy: true))
+                    combined.append(CombinedEntry(title: event.title, span: span, source: event.allDay == true ? "Google • all day" : "Google", apple: nil, busy: event.free != true))
                 }
             }
             entries = combined.sorted { $0.span.start < $1.span.start }
@@ -289,15 +327,20 @@ private struct CalendarFollowUp: View {
         (before ? event.span.start : event.span.end).addingTimeInterval(TimeInterval(offset * (before ? -60 : 60)))
     }
     var body: some View {
-        Form {
-            Text(event.title).bold()
-            Text(event.label)
+        CompassForm {
+            VStack(alignment:.leading,spacing:8) {
+                Label(event.title,systemImage:"calendar").font(.headline)
+                Text(event.label)
+                Divider()
+                Label("\(offset) minutes " + (before ? "before" : "after"),systemImage:before ? "arrow.up.backward" : "arrow.down.forward")
+            }.padding().compassCard()
+            HStack { ForEach([15,30,60,1440],id:\.self) { n in Button(n == 1440 ? "1 d" : "\(n) m") { offset = n } } }.buttonStyle(.bordered)
             Picker("Plan", selection: $before) {
                 Text("Prepare").tag(true)
                 Text("Follow up").tag(false)
             }.pickerStyle(.segmented)
             Stepper("\(offset) minutes " + (before ? "before start" : "after end"), value: $offset, in: 15...1440, step: 15)
-            TextField("Action", text: $title)
+            TextField("Action", text: $title).guideField("Action",empty:title.isEmpty)
             Text(due.formatted())
             if due <= Date() { Text("Choose a future time.") }
             Section {
@@ -327,7 +370,7 @@ private struct CalendarFollowUp: View {
             Text(status)
         }
         .disabled(saving)
-        .navigationTitle("Meeting actions")
+        .pageIdentity("CalendarFollowUp").navigationTitle("Meeting actions")
         .onAppear { if title.isEmpty { title = event.title } }
     }
 }

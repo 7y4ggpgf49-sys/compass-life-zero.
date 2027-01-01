@@ -1,20 +1,43 @@
 import SwiftUI
 import SwiftData
 
-// Applied to the authenticated tab view only. There is no background task.
+// Foreground retry is separate from explicitly enabled iOS background refresh.
 struct VaultForegroundRetry: ViewModifier {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var phase
     @EnvironmentObject private var backend: CompassBackend
 
+    @AppStorage("compass.sync.onSave") private var onSave = false
+    @AppStorage("recovery.pause.synchronization") private var paused = false
+    @State private var debounce:Task<Void,Never>?
+    @State private var previous:Date?
     func body(content: Content) -> some View {
         content
-            .task(id: phase) {
+            .onChange(of:paused) { _,_ in update(phase == .active) }
+            .task(id: phase == .active && !paused) {
                 guard phase == .active else { return }
-                while !Task.isCancelled {
+                while !Task.isCancelled && Stability.Service.synchronization.enabled {
                     do { try await Task.sleep(for: .seconds(30)) } catch { return }
-                    guard phase == .active else { return }
+                    guard phase == .active, Stability.Service.synchronization.enabled else { return }
                     CompassNativeVaultSync.shared.checkWhenDue(context: context, backend: backend)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for:ModelContext.didSave)) { notice in
+                guard let saved = notice.object as? ModelContext, saved.container === context.container else { return }
+                guard Stability.Service.synchronization.enabled, onSave, phase == .active else { return }
+                let sync = CompassNativeVaultSync.shared
+                guard !sync.syncing, sync.autoMinutes > 0, sync.review == nil else { return }
+                debounce?.cancel()
+                let wait = max(12,60 + (previous?.timeIntervalSinceNow ?? -60))
+                debounce = Task { @MainActor in
+                    do { try await Task.sleep(for:.seconds(wait)) } catch { return }
+                    guard ReliabilityPolicy.maySend(enabled:onSave,active:phase == .active,interval:sync.autoMinutes,
+                        syncing:sync.syncing,queued:sync.queued,conflict:sync.review != nil,previous:previous,now:.now),
+                          UIApplication.shared.isProtectedDataAvailable else { return }
+                    previous = Date()
+                    guard Stability.Service.synchronization.enabled else { return }
+                    Stability.shared.mark(.sync)
+                    sync.start(context:context,backend:backend)
                 }
             }
             .onAppear { update(phase == .active) }
@@ -26,7 +49,9 @@ struct VaultForegroundRetry: ViewModifier {
             }
     }
 
-    @MainActor private func update(_ active: Bool) {
+    @MainActor private func update(_ requested: Bool) {
+        let active = requested && Stability.Service.synchronization.enabled
+        if !active { debounce?.cancel(); debounce = nil }
         CompassNativeVaultSync.shared.setForeground(active, context: context, backend: backend)
         if active { CompassNativeVaultSync.shared.checkWhenDue(context: context, backend: backend) }
     }
@@ -99,18 +124,32 @@ struct VaultCheckpoints: View {
     @State private var selected = ""
     @State private var message = ""
     @State private var confirm = false
+    @State private var temporaryKey = ""
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        List {
+        CompassList {
+            if !names.isEmpty {
+                HStack {
+                    Label("\(names.count) saved copies",systemImage:"externaldrive")
+                    Spacer()
+                    if loaded != nil { Label("Opened",systemImage:"lock.open") }
+                }.padding().compassCard().privacySensitive()
+            }
             Section("On this device") {
                 Text("Conflict copies open with the recovery key used at sync time. Restoring creates a separate record with a new ID. Restored daily amounts count toward totals again. Check for an existing copy first. Task dependencies are not duplicated.")
+                SecureField("Previous recovery key (optional)",text:$temporaryKey)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .onChange(of:temporaryKey) { _,_ in names = []; selected = ""; loaded = nil; message = ""; confirm = false }
+                Button("Look up conflict copies") { refresh() }
+                Text("A previous key opens copies for this session only. It does not change your active sync key.").font(.caption)
                 if names.isEmpty { Text("No saved conflicts for this key.") }
                 ForEach(names, id: \.self) { name in
                     Button(dateLabel(name)) {
                         selected = name
                         loaded = nil
                         do {
-                            loaded = try VaultDisk.recovery().read(VaultDisk.Checkpoint.self, name: name)
+                            loaded = try VaultDisk.recovery(temporaryKey:temporaryKey).read(VaultDisk.Checkpoint.self, name: name)
                             message = ""
                         } catch { message = error.localizedDescription }
                     }
@@ -123,16 +162,19 @@ struct VaultCheckpoints: View {
                         if let phone = row.phone { version("iPhone", phone) }
                         if let cloud = row.cloud { version("Cloud", cloud) }
                     }
-                    Button("Delete encrypted checkpoint", role: .destructive) { confirm = true }
+                    if temporaryKey.isEmpty { Button("Delete encrypted checkpoint", role: .destructive) { confirm = true } }
                 }
             }
         }
-        .navigationTitle("Conflict copies")
+        .pageIdentity("VaultCheckpoints").navigationTitle("Conflict copies")
+        .privacySensitive()
         .onAppear { refresh() }
+        .onChange(of:phase) { _,next in if next == .background { clear() } }
+        .onDisappear { clear() }
         .confirmationDialog("Permanently remove this local checkpoint?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Delete checkpoint", role: .destructive) {
                 do {
-                    try VaultDisk.recovery().removeCheckpoint(selected)
+                    try VaultDisk.recovery(temporaryKey:temporaryKey).removeCheckpoint(selected)
                     loaded = nil
                     refresh()
                 } catch { message = error.localizedDescription }
@@ -151,8 +193,12 @@ struct VaultCheckpoints: View {
         }
     }
 
+    private func clear() {
+        temporaryKey = ""; names = []; selected = ""; loaded = nil; message = ""; confirm = false
+    }
+
     private func refresh() {
-        do { names = try VaultDisk.recovery().checkpoints(); message = "" }
+        do { names = try VaultDisk.recovery(temporaryKey:temporaryKey).checkpoints(); message = "" }
         catch { message = error.localizedDescription }
     }
 
@@ -167,7 +213,11 @@ struct VaultSyncOptions: View {
     @ObservedObject var sync: CompassNativeVaultSync
     @EnvironmentObject private var backend: CompassBackend
     @State private var drafts = false
+    @State private var background = false
+    @AppStorage("compass.sync.backgroundStatus") private var backgroundStatus = ""
+    @AppStorage("routine.refresh.error") private var scheduleError = ""
     @State private var groups = Set<VaultLogGroup>()
+    @AppStorage("compass.sync.onSave") private var onSave = false
     @State private var minutes = 0
     @State private var confirm = false
     @State private var status = ""
@@ -182,6 +232,14 @@ struct VaultSyncOptions: View {
                 ForEach(VaultSyncPolicy.intervals, id: \.self) { value in
                     Text(value == 0 ? "Manual" : "Every \(value) minutes").tag(value)
                 }
+            }
+            Group {
+                Toggle("Also sync after local saves",isOn:$onSave).disabled(sync.autoMinutes == 0)
+                Text("Requires a saved foreground interval. Checks your approved selection after 12 seconds without another save, at most once a minute while unlocked. Automatic changes still stop for conflicts.").font(.caption)
+                Toggle("Allow encrypted background sync", isOn:$background)
+                Text("iOS may sync your saved selection while Compass is closed and the device is unlocked. Timing is up to iOS, at most once every 15 minutes. No background approvals or deletions.").font(.footnote)
+                if background && !scheduleError.isEmpty { Text(scheduleError).font(.caption) }
+                if !backgroundStatus.isEmpty { Text(backgroundStatus).font(.caption) }
             }
             Toggle("Include Studio drafts and tags", isOn: $drafts)
             Text("All saved drafts, including private notes.").font(.footnote)
@@ -200,26 +258,27 @@ struct VaultSyncOptions: View {
             }
             Text("Update all devices before adding drafts or daily logs. Older apps cannot open expanded vaults. Disabling a group leaves cloud copies in place. The encrypted vault has a 1.5 MB limit.")
                 .font(.footnote)
-            if minutes != sync.autoMinutes || drafts != sync.includeDrafts || groups != sync.logGroups {
+            if background != sync.backgroundEnabled || minutes != sync.autoMinutes || drafts != sync.includeDrafts || groups != sync.logGroups {
                 Text("Until you apply these changes, manual and scheduled sync use your previous settings.").font(.footnote)
             }
             Button("Apply sync preferences") { confirm = true }
-                .disabled(minutes == sync.autoMinutes && drafts == sync.includeDrafts && groups == sync.logGroups)
+                .disabled(background == sync.backgroundEnabled && minutes == sync.autoMinutes && drafts == sync.includeDrafts && groups == sync.logGroups)
             if !status.isEmpty { Text(status).font(.caption) }
         }
         .disabled(sync.syncing || sync.review != nil || !sync.hasRecoveryKey || !backend.isConfigured)
         .onAppear { load() }
-        .onChange(of: sync.autoMinutes) { _,_ in load() }
+        .onChange(of: sync.backgroundEnabled) { _,_ in load() }
+        .onChange(of: sync.autoMinutes) { _,value in if value == 0 { onSave = false }; load() }
         .onChange(of: sync.logGroups) { _,_ in load() }
         .onChange(of: sync.includeDrafts) { _,_ in load() }
         .onChange(of: backend.baseURL) { _,_ in load() }
         .confirmationDialog("Apply these sync preferences?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Apply") {
-                do { try sync.configure(minutes:minutes,drafts:drafts,groups:groups,backend:backend); status = "" }
+                do { try sync.configure(minutes:minutes,drafts:drafts,groups:groups,background:background,backend:backend); status = "" }
                 catch { status = error.localizedDescription }
             }
         } message: {
-            Text("Selected data includes \(selectionSummary). Sync merges new records with \(backend.baseURL). Changes and deletions require review. Automatic checks only run while Compass is open and unlocked.")
+            Text("Selected data includes \(selectionSummary). Sync merges new records with \(backend.baseURL). Changes and deletions require review. Background sync is \(background ? "enabled while the device is unlocked, even with Compass locked" : "off").")
         }
     }
     private var selectionSummary: String {
@@ -231,6 +290,7 @@ struct VaultSyncOptions: View {
 
     private func load() {
         confirm = false
+        background = sync.backgroundEnabled
         groups = sync.logGroups
         minutes = sync.autoMinutes
         drafts = sync.includeDrafts

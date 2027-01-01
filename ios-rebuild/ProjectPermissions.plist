@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CompassLinkHost</key>
+	<string>$(COMPASS_LINK_HOST)</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array><string>$(PRODUCT_BUNDLE_IDENTIFIER).routine-refresh</string></array>
 	<key>UIBackgroundModes</key>
@@ -14,7 +18,12 @@
 	<string>Authenticate before opening Compass.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Compass reads daily activity summaries you choose to share.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+    <dict>
+        <key>ReminderRegion</key>
+        <string>Compass needs a precise position to configure the arrival or departure reminder you requested.</string>
+    </dict>
+    <key>NSLocationWhenInUseUsageDescription</key>
 	<string>Compass uses your location to set arrival and departure reminders you choose.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Compass uses the microphone when you start voice input.</string>

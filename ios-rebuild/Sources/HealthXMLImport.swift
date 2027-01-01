@@ -132,7 +132,18 @@ struct HealthXMLImport: View {
     @State private var confirm = false
 
     var body: some View {
-        List {
+        CompassList {
+            if !pending.isEmpty {
+                let groups = Dictionary(grouping:pending,by:\.category)
+                VStack(alignment:.leading,spacing:6) {
+                    Text("Days by category in this import").font(.headline)
+                    ForEach(groups.keys.sorted(),id:\.self) { name in
+                        let count = groups[name]?.count ?? 0
+                        ProgressView(value:Double(count),total:Double(pending.count)) { Text(name) }
+                            currentValueLabel: { Text(String(count)) }
+                    }
+                }.padding().compassCard()
+            }
             Section("Apple Health XML") {
                 Text("Extract export.xml from your Health export. Up to 64 MiB and 150,000 records. Reads water, protein, dietary calories and exercise minutes locally.")
                 Text("Compass rounds daily totals in the current time zone. It skips existing log categories on matching dates. Overlapping devices can inflate totals. Review before saving.").font(.caption)
@@ -153,7 +164,7 @@ struct HealthXMLImport: View {
                 }
             }
         }
-        .navigationTitle("Health import")
+        .pageIdentity("HealthXMLImport").navigationTitle("Health import")
         .fileImporter(isPresented: $picking, allowedContentTypes: [.xml]) { result in
             pending = []
             message = ""

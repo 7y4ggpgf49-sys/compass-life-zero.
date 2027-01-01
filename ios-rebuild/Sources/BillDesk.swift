@@ -53,18 +53,36 @@ struct BillDesk: View {
     @State private var adding = false
     @State private var removing: CompassBill?
     @State private var message = ""
+    @AppStorage("bills.window") private var horizon = 0
+    private var visibleBills:[CompassBill] {
+        let start = Calendar.current.startOfDay(for:Date())
+        let end = Calendar.current.date(byAdding:.day,value:max(0,horizon),to:start) ?? start
+        return open.filter { horizon == 0 || $0.due < end }
+    }
     private var open: [CompassBill] { bills.filter { !$0.paid } }
 
     var body: some View {
-        List {
+        CompassList {
+            NavigationLink("Explore bill outlook") { BillOutlook() }
             Section("Outstanding bills") {
                 LabeledContent("Open total", value: billUSD(open.reduce(0) { $0 + $1.cents }))
                 Text("Recording a payment never transfers money. Recurring bills advance one period when marked paid.")
                     .font(.footnote)
                 if !message.isEmpty { Text(message).foregroundStyle(.red) }
+                NavigationLink("Manage bill alerts") { NativeAlerts() }
                 Button("Add a bill") { adding = true }
             }
-            ForEach(open) { bill in
+            Picker("Due before",selection:$horizon) {
+                Text("All").tag(0)
+                Text("Overdue").tag(-1)
+                Text("7 days").tag(7)
+                Text("30 days").tag(30)
+            }.pickerStyle(.segmented)
+            if horizon != 0 {
+                LabeledContent("In this window",value:billUSD(visibleBills.reduce(0){$0+$1.cents}))
+            }
+            if visibleBills.isEmpty { Text("No outstanding bills in this window.").foregroundStyle(.secondary) }
+            ForEach(visibleBills) { bill in
                 Section(bill.title) {
                     LabeledContent(bill.category, value: billUSD(bill.cents))
                     Text(bill.due.formatted(date: .long, time: .omitted) + " · " + bill.frequency)
@@ -84,8 +102,8 @@ struct BillDesk: View {
                 }
             }
         }
-        .navigationTitle("Bills")
-        .sheet(isPresented: $adding) { NavigationStack { BillForm() } }
+        .pageIdentity("BillDesk").navigationTitle("Bills")
+        .orbitSheet(isPresented: $adding) { NavigationStack { BillForm() } }
         .alert("Remove this bill and stop its recurrence?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { bill in
             Button("Remove", role: .destructive) {
                 guard !bill.paid else { return }
@@ -97,7 +115,7 @@ struct BillDesk: View {
     }
 }
 
-private struct BillForm: View {
+struct BillForm: View {
     var bill: CompassBill? = nil
     var paying = false
     @Environment(\.modelContext) private var db
@@ -111,11 +129,17 @@ private struct BillForm: View {
     @State private var error = ""
 
     var body: some View {
-        Form {
+        CompassForm {
+            VStack(alignment:.leading,spacing:8) {
+                Label(paying ? "Payment review" : "Scheduled amount",systemImage:paying ? "checkmark.seal" : "calendar")
+                Text(amount.isEmpty ? "—" : amount).font(.largeTitle.bold()).monospacedDigit()
+                Text(date.formatted(date:.long,time:.omitted) + " · " + frequency.capitalized)
+            }.padding().compassCard()
             if paying { Text(title).font(.headline) }
             else {
-                TextField("Bill name", text: $title)
-                TextField("Category", text: $category)
+                if bill == nil { LifeFill(field:"bill",target:$title,date:$date,amount:$amount,frequency:$frequency) }
+                TextField("Bill name", text: $title).guideField("Bill name",empty:title.isEmpty)
+                TextField("Category", text: $category).guideField("Category",empty:category.isEmpty)
                 Picker("Frequency", selection: $frequency) {
                     ForEach(["once", "weekly", "biweekly", "monthly"], id: \.self) { rule in
                         Text(rule.capitalized).tag(rule)
@@ -133,7 +157,23 @@ private struct BillForm: View {
             if !error.isEmpty { Text(error).foregroundStyle(.red) }
             Button(paying ? "Mark paid" : "Save bill") { save() }
         }
-        .navigationTitle(paying ? "Payment" : "Bill details")
+        .modifier(RememberEntry(key:"new-bill",active:bill == nil && !paying,value:Binding(get:{
+            SavedEntry(name:title,details:amount,date:date,category:category,frequency:frequency)
+        },set:{ draft in
+            title = draft.name
+            amount = draft.details
+            date = draft.date ?? date
+            category = draft.category ?? category
+            frequency = draft.frequency ?? frequency
+        })))
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement:.keyboard) {
+                Spacer()
+                Button("Done") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),to:nil,from:nil,for:nil) }
+            }
+        }
+        .pageIdentity("BillForm").navigationTitle(paying ? "Payment" : "Bill details")
         .onAppear {
             guard let bill else { return }
             title = bill.title
@@ -187,7 +227,7 @@ private struct BillForm: View {
         } else {
             db.insert(CompassBill(title: name, cents: cents, due: day, frequency: frequency, category: category))
         }
-        do { try db.save(); dismiss() }
+        do { try db.save(); title = ""; amount = ""; dismiss() }
         catch { db.rollback(); self.error = error.localizedDescription }
     }
 }

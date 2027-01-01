@@ -1,0 +1,57 @@
+{
+  "build": 83,
+  "simulator": [],
+  "measurements": [
+    {
+      "callback": "Simulator display",
+      "count": 204,
+      "meanHz": 26.25178274498759,
+      "maxGapSeconds": 1.287673416666621,
+      "exercise": "mixed",
+      "tabMillis": {
+        "lifeFirstAppear": 279,
+        "lifeFirstTick": 1145,
+        "fridayFirstAppear": 668,
+        "fridayFirstSetup": 0,
+        "fridayFirstTick": 1145,
+        "lifeReturnAppear": 312,
+        "lifeReturnTick": 333,
+        "fridayReturnAppear": 400,
+        "fridayReturnSetup": 0,
+        "fridayReturnTick": 448
+      },
+      "navigation": {
+        "lifeFirst": "over target",
+        "fridayFirst": "over target",
+        "lifeReturn": "over target",
+        "fridayReturn": "over target"
+      },
+      "configuration": "unknown",
+      "fixture": "passed",
+      "callbackStage": "lifeFirst",
+      "stageMillis": {
+        "startup": 0,
+        "guidance": 373,
+        "route": 46,
+        "readback": 0,
+        "priorities": 1,
+        "receipt": 38,
+        "lifeFirst": 1369,
+        "fridayFirst": 1243,
+        "lifeReturn": 440,
+        "fridayReturn": 552,
+        "minimize": 361,
+        "firstBubble": 171,
+        "pin": 1580,
+        "dismiss": 1572,
+        "reopen": 0
+      },
+      "mainActorLateSeconds": 1.2331022916667507,
+      "wakeFrom": "guidance",
+      "wakeTo": "lifeFirst",
+      "wakeReview": "investigate"
+    }
+  ],
+  "physical": [],
+  "interpretation": "Intervals between callbacks, not hardware FPS. Stage at callback arrival does not establish causation. Durations include waits."
+}

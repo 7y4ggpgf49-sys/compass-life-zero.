@@ -1,0 +1,6 @@
+Portable wall-clock soak • synthetic signals, no rendering or microphone
+PASS 30 s • 1781 iterations, 4 routes, 3 decodes, max loop gap 0.032876589999432326 seconds
+PASS 120 s • 7116 iterations, 15 routes, 9 decodes, max loop gap 0.08982399400156282 seconds
+PASS 300 s • 17743 iterations, 37 routes, 21 decodes, max loop gap 0.10932574899925385 seconds
+PASS 900 s • 53296 iterations, 112 routes, 61 decodes, max loop gap 0.10932574899925385 seconds
+PASS 1800 s • 106647 iterations, 223 routes, 121 decodes, max loop gap 0.10932574899925385 seconds

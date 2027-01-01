@@ -68,7 +68,7 @@ struct MoneyHistory: View {
                     VStack(alignment:.leading) {
                         Text(rule.note)
                         ProgressView(value:min(1,max(0,Double(sum)/Double(rule.amount))))
-                            .tint(sum > rule.amount ? Color.red : dashboardGold)
+                            .tint(sum > rule.amount ? Color.red : dashboardAccent)
                         Text(usd(sum) + " of " + usd(rule.amount)).font(.caption)
                     }
                 }
@@ -83,11 +83,11 @@ struct MoneyHistory: View {
         let points = balances
         return Section("Net worth history") {
             if let last = points.last {
-                Text(usd(last.amount)).font(.largeTitle.bold()).foregroundStyle(dashboardGold)
+                Text(usd(last.amount)).font(.largeTitle.bold()).foregroundStyle(dashboardAccent)
                 Chart(points) { row in
                     LineMark(x:.value("Date",row.created),y:.value("USD",Double(row.amount)/100))
                     PointMark(x:.value("Date",row.created),y:.value("USD",Double(row.amount)/100))
-                }.foregroundStyle(dashboardGold).chartXSelection(value:$selection).frame(height:160)
+                }.foregroundStyle(dashboardAccent).chartXSelection(value:$selection).frame(height:160)
                 if let selection, let nearest = points.min(by:{
                     abs($0.created.timeIntervalSince(selection)) < abs($1.created.timeIntervalSince(selection))
                 }) {
@@ -103,22 +103,22 @@ struct MoneyHistory: View {
         }
     }
     var body: some View {
-        Form {
+        CompassForm("MoneyHistory",["Monthly limits", "Personal balance sheet"]) {
             Section("Monthly limits") {
                 Text("Group Daily log expenses by a word in the description. The longest match wins. Rules apply to every month. Reuse a keyword to change its limit.")
                 TextField("Keyword, e.g. Travel",text:$phrase)
-                TextField("Monthly USD",text:$cap).keyboardType(.decimalPad)
+                TextField("Monthly USD",text:$cap).guideField("Monthly USD",empty:cap.isEmpty).keyboardType(.decimalPad)
                 Button("Save limit",action:addLimit)
-            }
+            }.id("Monthly limits")
             breakdown
             history
             Section("Personal balance sheet") {
                 DatePicker("As of",selection:$date,in:...Date.now)
-                TextField("Total assets in USD",text:$assets).keyboardType(.decimalPad)
-                TextField("Total debt in USD",text:$debts).keyboardType(.decimalPad)
+                TextField("Total assets in USD",text:$assets).guideField("Total assets in USD",empty:assets.isEmpty).keyboardType(.decimalPad)
+                TextField("Total debt in USD",text:$debts).guideField("Total debt in USD",empty:debts.isEmpty).keyboardType(.decimalPad)
                 Button("Record snapshot",action:addBalance)
-            }
-        }.navigationTitle("Money history").scrollDismissesKeyboard(.interactively)
+            }.id("Personal balance sheet")
+        }.pageIdentity("MoneyHistory").navigationTitle("Money history").scrollDismissesKeyboard(.interactively)
             .alert("Check entry",isPresented:Binding(get:{ !error.isEmpty },set:{ if !$0 { error = "" } })) {
                 Button("OK") { error = "" }
             } message: { Text(error) }

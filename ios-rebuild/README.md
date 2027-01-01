@@ -22,9 +22,9 @@ In Signing & Capabilities select your team for all three targets. Register uniqu
 
 CI checks Swift syntax, offline command routing, synthetic encrypted import and repeat imports, simulator compilation, launch, and unsigned device compilation. A device test is still required for authentication, microphone, notification delivery, Apple Health, Calendar, widgets and Watch connectivity. Never commit credentials. Connected tools require your own HTTPS backend, valid owner token in Keychain, and enabled services. Research schedules depend on server uptime.
 
-## Native edition 1.5 (build 7)
+## Native edition 1.6 (build 8)
 
-See [release setup](RELEASE-1.5.md) and the [control checklist](WEB-ACTION-MAP.md). If using Codemagic, select compass-native-1-5 and preserve your existing Apple team, app identifier and distribution profile. Build the existing target using XcodeGen and the same project spec as the installed app. The alternative GitHub workflow below produces an unsigned package.
+See [release setup](RELEASE-1.6.md) and the [control checklist](WEB-ACTION-MAP.md). If using Codemagic, select compass-1-6-native and preserve your existing Apple team, app identifier and distribution profile. Build the existing target using XcodeGen and the same project spec as the installed app. The alternative GitHub workflow below produces an unsigned package.
 
 Use [PR 12](https://github.com/7y4ggpgf49-sys/compass-life-zero./pull/12) for the candidate. In Actions select **Compass iPhone IPA for Windows**, Run workflow, branch **compass-native-recovery**. Verify the run commit before downloading **Compass-iPhone-Windows**. Extract the ZIP containing Compass-Personal.ipa and Compass-Personal.sha256. From that folder in PowerShell run
 

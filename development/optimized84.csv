@@ -1,0 +1,13 @@
+mode,selection,baselineMS,appearMS,afterAppearanceMS,displayTickMS,deltaMS,under300,callbackWallMS,processCPUMS,assistantBodies,accessBodies,tabsBodies,lifeBodies,fridayBodies
+energy,lifeFirst,1075,214,569,783,-292,False,813,1032,2,2,2,2,0
+energy,fridayFirst,1237,406,481,887,-350,False,890,1125,2,4,2,2,3
+energy,lifeReturn,589,241,72,313,-276,False,314,353,1,3,1,1,1
+energy,fridayReturn,1234,536,162,698,-536,False,704,866,3,5,3,3,3
+economy,lifeFirst,1194,157,501,658,-536,False,684,781,2,2,2,2,0
+economy,fridayFirst,1032,332,468,800,-232,False,810,893,2,4,2,2,3
+economy,lifeReturn,629,288,83,371,-258,False,379,377,1,3,1,1,1
+economy,fridayReturn,1375,595,159,754,-621,False,757,753,3,5,3,3,3
+still,lifeFirst,1047,123,560,683,-364,False,698,762,3,3,3,3,0
+still,fridayFirst,934,287,447,734,-200,False,742,763,2,4,2,2,3
+still,lifeReturn,552,235,58,293,-259,True,305,301,1,3,1,1,1
+still,fridayReturn,1003,555,186,741,-262,False,745,742,3,5,3,3,3

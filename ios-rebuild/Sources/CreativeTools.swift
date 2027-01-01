@@ -17,7 +17,7 @@ private struct GraphicFile: FileDocument {
 struct CreativeTools: View {
     @State private var title = "Today’s focus"
     @State private var caption = "Make time for what matters."
-    @State private var theme = 0
+    @AppStorage("saved.CreativeTools.theme") private var theme = 0
     @State private var wide = false
     @State private var export = false
     @State private var file: GraphicFile?
@@ -41,7 +41,7 @@ struct CreativeTools: View {
         ScrollView {
             VStack(spacing:14) {
                 design
-                TextField("Headline",text:$title)
+                TextField("Headline",text:$title).guideField("Headline",empty:title.isEmpty)
                 TextField("Caption",text:$caption,axis:.vertical)
                 Picker("Theme",selection:$theme) {
                     Text("Gold").tag(0); Text("Mint").tag(1); Text("Copper").tag(2); Text("Rose").tag(3)
@@ -57,7 +57,7 @@ struct CreativeTools: View {
                 Text(message)
                 NavigationLink("Review a photo with a private model") { PhotoReview() }
             }.textFieldStyle(.roundedBorder).padding()
-        }.navigationTitle("Graphics")
+        }.pageIdentity("CreativeTools").navigationTitle("Graphics")
         .fileExporter(isPresented:$export,document:file,contentType:.png,defaultFilename:"Compass") { result in
             do { message = "Saved " + (try result.get()).lastPathComponent }
             catch { message = error.localizedDescription }
@@ -76,19 +76,35 @@ struct PhotoReview: View {
     @State private var ticket = UUID()
     private struct Reply: Decodable { let answer: String }
     var body: some View {
-        Form {
-            PhotosPicker("Choose photo",selection:$photo,matching:.images)
+        ScrollView {
+            VStack(alignment:.leading,spacing:16) {
+            Label("Visual question",systemImage:"eye").font(.title2.bold())
+            PhotosPicker(selection:$photo,matching:.images) {
+                Label(jpeg == nil ? "Choose photo" : "Change photo",systemImage:"photo.on.rectangle")
+                    .frame(maxWidth:.infinity,minHeight:44)
+            }.buttonStyle(.bordered)
             if let jpeg, let image = UIImage(data:jpeg) {
-                Image(uiImage:image).resizable().scaledToFit()
+                Image(uiImage:image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius:16))
+                    .accessibilityLabel("Reduced image for review")
+                Text(ByteCountFormatter.string(fromByteCount:Int64(jpeg.count),countStyle:.file)).font(.caption)
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack {
+                        ForEach(["Describe this image","Read visible text","Suggest edits"],id:\.self) { idea in
+                            Button(idea) { prompt = idea }.disabled(job != nil)
+                        }
+                    }.buttonStyle(.bordered)
+                }
                 TextField("Question",text:$prompt,axis:.vertical)
                 Text("This reduced JPEG and question will go to \(api.baseURL) for processing by the server’s vision model. Check for private details.")
-                Button("Review and send") { approve = true }
+                Button("Review and send") { approve = true }.compassAction()
                     .disabled(!api.isConfigured || job != nil || prompt.isEmpty || prompt.utf16.count > 1200)
             }
             if job != nil { Button("Cancel request") { stop(); answer = "Stopped waiting. Processing may continue on the server." } }
-            Text(answer).textSelection(.enabled)
+            if !answer.isEmpty { Text(answer).textSelection(.enabled).padding().compassCard() }
             Button("Clear photo and result") { stop(); photo = nil; jpeg = nil; answer = "" }
-        }.navigationTitle("Photo review")
+        }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+        .pageIdentity("PhotoReview").navigationTitle("Photo review")
         .confirmationDialog("Send the displayed photo and question?",isPresented:$approve,titleVisibility:.visible) {
             Button("Send once") { send() }
         }
@@ -138,9 +154,9 @@ struct SavedShortcuts: View {
         do { data = try JSONEncoder().encode(list) } catch { status = error.localizedDescription }
     }
     var body: some View {
-        Form {
+        CompassForm {
             Text("Enter an existing Apple Shortcut’s exact name. Names are saved on this device. No input or Compass data is passed.")
-            TextField("Shortcut name",text:$name)
+            TextField("Shortcut name",text:$name).guideField("Shortcut name",empty:name.isEmpty)
             Button("Add shortcut") {
                 let title = name.trimmingCharacters(in:.whitespacesAndNewlines)
                 guard !title.isEmpty, title.count <= 120, !names.contains(title) else { status = "Use a unique name up to 120 characters."; return }
@@ -149,7 +165,7 @@ struct SavedShortcuts: View {
             ForEach(names,id:\.self) { item in Button(item) { pending = item } }
                 .onDelete { offsets in var list = names; list.remove(atOffsets:offsets); save(list) }
             Text(status)
-        }.navigationTitle("Saved shortcuts")
+        }.pageIdentity("SavedShortcuts").navigationTitle("Saved shortcuts")
         .confirmationDialog("Run \(pending) in Shortcuts? It can perform actions outside Compass.",isPresented:Binding(get:{!pending.isEmpty},set:{if !$0 {pending = ""}}),titleVisibility:.visible) {
             Button("Open Shortcuts and run") {
                 var url = URLComponents(string:"shortcuts://run-shortcut")

@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 @Model final class CompassRoutine {
     var id: UUID
@@ -31,6 +32,7 @@ import SwiftUI
     }
 
     @MainActor static func process(_ container: ModelContainer, now: Date = .now, approved: UUID? = nil, backgroundIDs: Set<String>? = nil) throws {
+        guard approved != nil || Stability.Service.automation.enabled else { return }
         let db = ModelContext(container)
         db.autosaveEnabled = false
         let due = try db.fetch(FetchDescriptor<CompassRoutine>(predicate: #Predicate { !$0.paused && $0.next <= now }))
@@ -48,13 +50,18 @@ import SwiftUI
         }
         // Leave next and history untouched on a failed prerequisite so the
         // next foreground check can run the same occurrence.
+        let engine = WorkflowRecovery.shared
         for routine in due where routine.canRun(completed: completed, categories: categories) {
             try Task.checkCancellation()
             if let backgroundIDs, !backgroundIDs.contains(routine.id.uuidString) { continue }
             if let approved { guard routine.id == approved else { continue } }
             else if routine.manualOnly == true || UserDefaults.standard.bool(forKey:"compass.pauseRoutines") { continue }
+            let job = routine.id.uuidString
+            guard approved != nil || engine.eligible(job,now) else { continue }
+            do {
             var policy = try RoutinePolicy.read(routine.policyData)
-            guard backgroundIDs == nil || policy.eventName.isEmpty else { continue }
+            guard backgroundIDs == nil || policy.eventName.isEmpty ||
+                RoutineRefresh.calendarAllowed.contains(routine.id.uuidString) else { continue }
             guard policy.sequential != true else { continue }
             guard try RoutineCheck.waiting(routine,policy:policy,db:db,now:now,completed:completed) == nil else { continue }
             policy.previous = []
@@ -72,14 +79,26 @@ import SwiftUI
             routine.history = Array((routine.history + [now]).suffix(30))
             if routine.interval == 0 { routine.paused = true }
             else { routine.next = try TaskProgress.nextDue(from:routine.next,every:routine.interval,now:now) }
+            try Task.checkCancellation()
+            if backgroundIDs != nil {
+                guard UIApplication.shared.isProtectedDataAvailable, UIApplication.shared.applicationState == .background,
+                      !UserDefaults.standard.bool(forKey:"compass.pauseRoutines") else { db.rollback(); return }
+            }
+            if db.hasChanges { try db.save() }
+            if engine.delays[job] != nil { engine.reset(job) }
+            } catch {
+                db.rollback()
+                if error is CancellationError { throw error }
+                engine.failed(job,now)
+                if approved != nil { throw error }
+            }
         }
-        try Task.checkCancellation()
-        if db.hasChanges { try db.save() }
     }
 }
 
 struct RoutineDesk: View {
     @Environment(\.modelContext) private var db
+    @AppStorage("routine.shelf") private var shelf = 0
     @Query(sort: \CompassRoutine.next) private var routines: [CompassRoutine]
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Query(sort: \DailyRecord.created, order: .reverse) private var records: [DailyRecord]
@@ -106,7 +125,8 @@ struct RoutineDesk: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
+            NavigationLink("Failed runs and retries") { WorkflowRecoveryDesk() }
             Section("Create an ordered task list") {
                 Toggle("Pause all automatic runs",isOn:$pauseAll)
                 Menu("Use a template") {
@@ -114,7 +134,8 @@ struct RoutineDesk: View {
                     Button("Weekly review") { title = "Weekly review"; interval = 7; steps = "Review open tasks\nCheck upcoming bills\nPlan next week" }
                     Button("Photo shoot") { title = "Shoot"; interval = 0; steps = "Confirm shot list\nCheck gear\nBack up originals\nReview selects" }
                 }
-                TextField("Routine name",text:$title)
+                LifeFill(field:"routine",target:$title)
+                TextField("Routine name",text:$title).guideField("Routine name",empty:title.isEmpty)
                 TextField("One task per line",text:$steps,axis:.vertical).lineLimit(3...10)
                 DatePicker("Start",selection:$next)
                 Menu("Assign routine period") {
@@ -135,7 +156,13 @@ struct RoutineDesk: View {
                     .disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || !(1...12).contains(items.count))
             }
             if !message.isEmpty { Text(message) }
-            ForEach(routines) { routine in
+            Picker("Automation queue",selection:$shelf) {
+                Text("All").tag(0)
+                Text("Scheduled").tag(1)
+                Text("Paused").tag(2)
+            }.pickerStyle(.segmented)
+            if routines.isEmpty { Text("Add an ordered list to schedule your first routine.").foregroundStyle(.secondary) }
+            ForEach(routines.filter { shelf == 0 || $0.paused == (shelf == 2) }) { routine in
                 Section(routine.title) {
                     Text(routine.steps.joined(separator:" → "))
                     Text(routine.paused ? "Paused" : "Next · " + routine.next.formatted()).font(.caption)
@@ -172,14 +199,15 @@ struct RoutineDesk: View {
                     Button("Remove routine",role:.destructive) { removing = routine }
                 }
             }
-        }.navigationTitle("Routines")
+        }.pageIdentity("RoutineDesk").navigationTitle("Routines")
+        .onChange(of: pauseAll) { _,_ in RoutineRefresh.schedule() }
         .alert("Remove this routine?",isPresented:Binding(get:{ removing != nil },set:{ if !$0 { removing = nil } }),presenting:removing) { item in
             Button("Remove",role:.destructive) { let id = item.id; db.delete(item); if save() { RoutineRefresh.set(id,enabled:false) } }
             Button("Cancel",role:.cancel) {}
         } message: { _ in
             Text("Created tasks stay. Other routines that require this one will wait until their rules change.")
         }
-        .sheet(item: $editing) { routine in
+        .orbitSheet(item: $editing) { routine in
             RoutineRequirementEditor(routine: routine, tasks: tasks, categories: categories) { task, log in
                 routine.requiredTaskID = task
                 routine.requiredLogCategory = log
@@ -268,12 +296,18 @@ private struct RoutineRequirementEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            CompassForm {
+                VStack(alignment:.leading,spacing:8) {
+                    Label(task == nil ? "No required task" : (tasks.first { $0.id == task }?.title ?? "Missing task"),systemImage:"checklist")
+                    Label(log ?? "No required log",systemImage:"book")
+                    Button("Clear both requirements") { task = nil; log = nil }
+                        .disabled(task == nil && log == nil)
+                }.padding().compassCard()
                 RoutineRequirements(tasks: tasks, categories: categories, task: $task, log: $log)
                 Text("Saving may start a due routine immediately.").font(.caption)
                 Button("Save and check requirements") { save(task, log) }
             }
-            .navigationTitle("Requirements")
+            .pageIdentity("RoutineRequirementEditor").navigationTitle("Requirements")
             .toolbar { Button("Cancel") { dismiss() } }
         }
     }

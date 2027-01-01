@@ -1,0 +1,5445 @@
+{
+ "AccountSecurity": {
+  "title": "Account security",
+  "route": null,
+  "controls": [
+   "Check connected accounts",
+   "Local privacy and storage",
+   "Offline backup and recovery",
+   "Owner account",
+   "Connection and sign out",
+   "Authenticate for security review",
+   "Refresh review",
+   "End this review",
+   "End all security reviews",
+   "Private backend inventory",
+   "Verify key against cloud copy",
+   "Recent API activity"
+  ],
+  "fields": []
+ },
+ "LocalPrivacyDesk": {
+  "title": "Local privacy",
+  "route": null,
+  "controls": [
+   "Friday on this device",
+   "Use local commands only",
+   "Archive new messages",
+   "Continue listening after replies",
+   "Revoke all AI memory permissions",
+   "Review local retention",
+   "Record type",
+   "Created before",
+   "Save an encrypted backup first",
+   "Review deletion",
+   "Authenticate and delete"
+  ],
+  "fields": [
+   "Record type",
+   "Created before"
+  ]
+ },
+ "AdaptivePlanner": {
+  "title": "Adaptive schedule",
+  "route": 35,
+  "controls": [
+   "Reload saved settings",
+   "Review overdue dates by daily capacity",
+   "Planning window • local time",
+   "Day",
+   "Weekday",
+   "Reserve every week",
+   "Use default length for all tasks",
+   "Include Google busy times",
+   "Find openings in Calendar",
+   "Add event",
+   "Cancel",
+   "Start"
+  ],
+  "fields": [
+   "Day",
+   "Weekday",
+   "Start"
+  ]
+ },
+ "AlertSeries": {
+  "title": "Alert series",
+  "route": null,
+  "controls": [
+   "Local alerts",
+   "Reminder",
+   "First",
+   "Review dates",
+   "Schedule these dates",
+   "Cancel future alerts"
+  ],
+  "fields": [
+   "Reminder",
+   "First"
+  ]
+ },
+ "AlertSourcesPanel": {
+  "title": "Alert sources",
+  "route": null,
+  "controls": [
+   "Tasks",
+   "Money",
+   "Review spending limits",
+   "Daily briefings",
+   "Save times and refresh",
+   "Apple Calendar",
+   "Request Calendar access"
+  ],
+  "fields": []
+ },
+ "AppearanceStudio": {
+  "title": "Appearance Studio",
+  "route": null,
+  "controls": [
+   "Friday appearance",
+   "Agent identities",
+   "Retry",
+   "Use global style",
+   "Review and apply",
+   "Friday • Living Intelligence",
+   "Looks",
+   "Appearance",
+   "Monochrome during Friday Focus or work timer",
+   "Deep Ocean during alert quiet hours",
+   "Executive during Project 365 sessions",
+   "Midnight below battery threshold"
+  ],
+  "fields": [
+   "Midnight below battery threshold",
+   "Editing",
+   "Preset name",
+   "Assistant",
+   "Friday layout request"
+  ]
+ },
+ "StudioSample": {
+  "title": "Studio Sample",
+  "route": null,
+  "controls": [
+   "Live preview",
+   "Opaque surfaces"
+  ],
+  "fields": []
+ },
+ "SliderRow": {
+  "title": "Slider Row",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "ThemeControls": {
+  "title": "Theme Controls",
+  "route": null,
+  "controls": [
+   "Mode",
+   "Accent",
+   "Secondary",
+   "Background",
+   "Flowing gradient",
+   "Ambient particles",
+   "Override transparency",
+   "Material",
+   "Native refraction on supported cards",
+   "Edge highlight",
+   "High contrast surfaces",
+   "Row density"
+  ],
+  "fields": [
+   "Mode",
+   "Accent",
+   "Secondary",
+   "Background",
+   "Material",
+   "Row density",
+   "Minimum type size"
+  ]
+ },
+ "AppleLinkMonitor": {
+  "title": "Apple Link Monitor",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "AppleCalendarRefresh": {
+  "title": "Apple Calendar Refresh",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "AppleReminderEditor": {
+  "title": "Apple Reminders",
+  "route": null,
+  "controls": [
+   "Details",
+   "Title",
+   "Notes",
+   "List",
+   "Priority",
+   "Include time",
+   "Due",
+   "Repeat",
+   "Alert at due time",
+   "Review save",
+   "Delete from Reminders",
+   "Close"
+  ],
+  "fields": [
+   "Title",
+   "Notes",
+   "List",
+   "Priority",
+   "Due",
+   "Repeat"
+  ]
+ },
+ "AppleRemindersSection": {
+  "title": "Apple Reminders Section",
+  "route": null,
+  "controls": [
+   "Apple Reminders",
+   "Task completion links",
+   "New Apple reminder",
+   "Due",
+   "Save in default list with alert",
+   "Choose list, notes, priority and repeat",
+   "Load next seven days",
+   "Linked to a Compass task",
+   "Link to existing task",
+   "Review or edit",
+   "Mark complete"
+  ],
+  "fields": [
+   "New Apple reminder",
+   "Due"
+  ]
+ },
+ "AppleLinkDesk": {
+  "title": "Task links",
+  "route": null,
+  "controls": [
+   "Reload protected links",
+   "On this iPhone",
+   "Sync linked completions",
+   "Check and sync now",
+   "Unlink, keep both records",
+   "Choose an open task",
+   "Filter tasks",
+   "Authorize this pair"
+  ],
+  "fields": [
+   "Filter tasks"
+  ]
+ },
+ "ArchiveImport": {
+  "title": "Import backup",
+  "route": 14,
+  "controls": [
+   "Encrypted Compass JSON",
+   "Choose backup",
+   "Original passphrase",
+   "Verify on iPhone",
+   "Review before adding",
+   "Add missing records",
+   "Discard preview"
+  ],
+  "fields": [
+   "Original passphrase"
+  ]
+ },
+ "DayCompass": {
+  "title": "Day Compass",
+  "route": null,
+  "controls": [
+   "Today’s planner"
+  ],
+  "fields": []
+ },
+ "WorkspaceCard": {
+  "title": "Workspace Card",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "WeekRail": {
+  "title": "Week Rail",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "AutomationControls": {
+  "title": "Manage schedules",
+  "route": null,
+  "controls": [
+   "Queue",
+   "Status",
+   "Only jobs with unread matches",
+   "Refresh queue",
+   "Edit monitor rule",
+   "Mark reviewed on server",
+   "Proposed new time",
+   "Confirm "
+  ],
+  "fields": [
+   "Queue",
+   "Status",
+   "Proposed new time"
+  ]
+ },
+ "BalanceDesk": {
+  "title": "Balances and savings",
+  "route": null,
+  "controls": [
+   "Tracked net worth",
+   "Cash flow and spending",
+   "New record • USD",
+   "Record",
+   "Account or goal name",
+   "Category",
+   "Save ",
+   "Done",
+   "Record change"
+  ],
+  "fields": [
+   "Record",
+   "Account or goal name",
+   "Category"
+  ]
+ },
+ "CashFlowHistory": {
+  "title": "Cash flow",
+  "route": null,
+  "controls": [
+   "Period",
+   "Period containing",
+   "Clear selection • "
+  ],
+  "fields": [
+   "Period",
+   "Period containing"
+  ]
+ },
+ "BankDesk": {
+  "title": "Bank reconciliation",
+  "route": null,
+  "controls": [
+   "Read-only Plaid access",
+   "Check service and load cached transactions",
+   "Authorize a bank in Plaid",
+   "Sync linked accounts",
+   "Refresh cached records when this app becomes active",
+   "Use a CSV instead",
+   "Review USD transactions",
+   "Filter",
+   "Clear selection",
+   "Revoke access",
+   "Cancel",
+   "Continue to authorization"
+  ],
+  "fields": [
+   "Filter"
+  ]
+ },
+ "BillDesk": {
+  "title": "Bills",
+  "route": 37,
+  "controls": [
+   "Explore bill outlook",
+   "Outstanding bills",
+   "Manage bill alerts",
+   "Add a bill",
+   "Due before",
+   "Record payment",
+   "Edit bill",
+   "Remove bill",
+   "Payment history",
+   "Remove",
+   "Cancel"
+  ],
+  "fields": [
+   "Due before"
+  ]
+ },
+ "BillForm": {
+  "title": "Bill Form",
+  "route": null,
+  "controls": [
+   "Bill name",
+   "Category",
+   "Frequency",
+   "Paid on",
+   "Add expense to daily log",
+   "Due",
+   "Done"
+  ],
+  "fields": [
+   "Bill name",
+   "Category",
+   "Frequency",
+   "Paid on",
+   "Due"
+  ]
+ },
+ "StudioMove": {
+  "title": "Studio Move",
+  "route": null,
+  "controls": [
+   "Move up",
+   "Move down"
+  ],
+  "fields": []
+ },
+ "RouteSelection": {
+  "title": "Route Selection",
+  "route": null,
+  "controls": [
+   "Remove",
+   "Add workspace"
+  ],
+  "fields": []
+ },
+ "BoardEditor": {
+  "title": "Board Editor",
+  "route": null,
+  "controls": [
+   "Home dashboard",
+   "Toggle card size",
+   "Hide",
+   "Add card",
+   "Remove",
+   "Add report",
+   "New dashboard name",
+   "Duplicate dashboard",
+   "Remove custom dashboard"
+  ],
+  "fields": [
+   "Home dashboard",
+   "New dashboard name"
+  ]
+ },
+ "StudioDock": {
+  "title": "Studio Dock",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "StudioRoute": {
+  "title": "Studio Route",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "TaskWeekChart": {
+  "title": "Task Week Chart",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "StudioAssistant": {
+  "title": "Studio Assistant",
+  "route": null,
+  "controls": [
+   "Start or stop listening",
+   "Expand Friday",
+   "Done"
+  ],
+  "fields": []
+ },
+ "StudioBriefing": {
+  "title": "Studio Briefing",
+  "route": null,
+  "controls": [
+   "Friday briefing",
+   "Hide results"
+  ],
+  "fields": []
+ },
+ "CalendarEditor": {
+  "title": "Calendar Editor",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CalendarMove": {
+  "title": "Move event",
+  "route": null,
+  "controls": [
+   "Start",
+   "End",
+   "Check conflicts",
+   "Cancel",
+   "Save to Apple Calendar"
+  ],
+  "fields": [
+   "Start",
+   "End"
+  ]
+ },
+ "CapacityPlanner": {
+  "title": "Plan overdue tasks",
+  "route": null,
+  "controls": [
+   "Review proposed dates",
+   "Apply reviewed dates",
+   "Move reviewed tasks"
+  ],
+  "fields": []
+ },
+ "CashWindow": {
+  "title": "Recorded cash flow",
+  "route": null,
+  "controls": [
+   "Range"
+  ],
+  "fields": [
+   "Range"
+  ]
+ },
+ "CashOutlook": {
+  "title": "Cash outlook",
+  "route": null,
+  "controls": [
+   "Model a change",
+   "Days",
+   "Reserve from new income (USD)",
+   "Monthly take-home change (USD)",
+   "Monthly cost change (USD)",
+   "One-time cost (USD)",
+   "Estimated impact over ",
+   "Reset assumptions",
+   "Projected change in cash",
+   "Compare one goal at a time",
+   "Assumptions",
+   "Review bills"
+  ],
+  "fields": [
+   "Days",
+   "Reserve from new income (USD)",
+   "Monthly take-home change (USD)",
+   "Monthly cost change (USD)",
+   "One-time cost (USD)"
+  ]
+ },
+ "CashPlanner": {
+  "title": "Cash planning",
+  "route": null,
+  "controls": [
+   "Savings and recurring costs",
+   "90-day forecast • USD",
+   "Cash available now",
+   "Take-home pay per deposit",
+   "Next payday",
+   "Frequency",
+   "USD",
+   "One-time purchase • separate scenario",
+   "Purchase date",
+   "Saved estimates",
+   "End-of-day balances",
+   "Save estimate to Daily log"
+  ],
+  "fields": [
+   "Cash available now",
+   "Take-home pay per deposit",
+   "Next payday",
+   "Frequency",
+   "USD",
+   "Purchase date"
+  ]
+ },
+ "SavingScenarios": {
+  "title": "Savings scenarios",
+  "route": null,
+  "controls": [
+   "Sinking fund • USD",
+   "Future cost",
+   "USD",
+   "Weekly deposit",
+   "Emergency runway",
+   "Liquid emergency fund",
+   "Monthly essential costs",
+   "Recurring costs to reconsider"
+  ],
+  "fields": [
+   "Future cost",
+   "USD",
+   "Weekly deposit",
+   "Liquid emergency fund",
+   "Monthly essential costs"
+  ]
+ },
+ "CinemaStudio": {
+  "title": "Friday appearance",
+  "route": null,
+  "controls": [
+   "Looks",
+   "Choose a preset",
+   "New look name",
+   "Save a copy",
+   "Undo last application",
+   "Export look",
+   "Import look for review",
+   "Reset visual settings",
+   "Still presence",
+   "Figure",
+   "Surface",
+   "Dialogue"
+  ],
+  "fields": [
+   "New look name",
+   "Surface",
+   "Presentation",
+   "Profile"
+  ]
+ },
+ "CloudDesk": {
+  "title": "Compass Cloud",
+  "route": 47,
+  "controls": [
+   "Cloud status ",
+   "Remember cloud sign-in on this iPhone",
+   "Signed in • ",
+   "Sign out",
+   "Revoke other cloud sessions",
+   "Lock and forget this session",
+   "Verify cloud identity now",
+   "Run diagnostics",
+   "Confirm",
+   "Compass Cloud account",
+   "Retry saved sign-in",
+   "Email"
+  ],
+  "fields": [
+   "Email",
+   "Password",
+   "Slot",
+   "Report",
+   "Run at",
+   "Repeat",
+   "Priority"
+  ]
+ },
+ "PasswordRecovery": {
+  "title": "Password Recovery",
+  "route": null,
+  "controls": [
+   "Email recovery code",
+   "Recovery code",
+   "New password (8+ characters)",
+   "Confirm new password",
+   "Reset cloud password"
+  ],
+  "fields": [
+   "Recovery code",
+   "New password (8+ characters)",
+   "Confirm new password"
+  ]
+ },
+ "CloudCodeSignIn": {
+  "title": "Cloud Code Sign In",
+  "route": null,
+  "controls": [
+   "Request sign-in code",
+   "Email sign-in code",
+   "Verify and sign in"
+  ],
+  "fields": [
+   "Email sign-in code"
+  ]
+ },
+ "CombinedPlanner": {
+  "title": "Calendar comparison",
+  "route": 42,
+  "controls": [
+   "From",
+   "Days",
+   "Compare Apple and Google",
+   "View",
+   "Prepare or follow up",
+   "Review in Apple Calendar",
+   "Overlapping busy events • first 50",
+   "Find alternatives",
+   "Working hours",
+   "Skip weekends",
+   "Share times without event details",
+   "New event title"
+  ],
+  "fields": [
+   "From",
+   "Days",
+   "View",
+   "New event title"
+  ]
+ },
+ "CalendarFollowUp": {
+  "title": "Meeting actions",
+  "route": null,
+  "controls": [
+   "Plan",
+   "Action",
+   "Add Compass task",
+   "Add to default Apple Reminders list"
+  ],
+  "fields": [
+   "Plan",
+   "Action"
+  ]
+ },
+ "CommandCenterDesk": {
+  "title": "Friday command center",
+  "route": 50,
+  "controls": [
+   "Needs attention",
+   "Save current review",
+   "Work with Friday",
+   "Offline coach and corrections",
+   "Memory audit and history",
+   "Read alerts aloud",
+   "Unanswered messages",
+   "Plan my day and projects",
+   "Replies, dates and follow-ups",
+   "Compare decisions and learn from results",
+   "Time audit and improvement plans",
+   "People and memory history"
+  ],
+  "fields": []
+ },
+ "FridayFollowUps": {
+  "title": "Follow-ups",
+  "route": null,
+  "controls": [
+   "New tracker",
+   "Type",
+   "Person, message, date or task",
+   "Follow up",
+   "Notify on this iPhone",
+   "Add to Planner",
+   "Check back on an existing task",
+   "Task",
+   "Check back",
+   "Schedule or replace check-in",
+   "Cancel check-in",
+   "Mark resolved"
+  ],
+  "fields": [
+   "Type",
+   "Person, message, date or task",
+   "Follow up",
+   "Task",
+   "Check back"
+  ]
+ },
+ "CompassSky": {
+  "title": "Compass Sky",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CompassPane": {
+  "title": "Compass Pane",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CompassPrimaryAction": {
+  "title": "Compass Primary Action",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "TransparencySlider": {
+  "title": "Transparency Slider",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "GlassPreferences": {
+  "title": "Glass Preferences",
+  "route": null,
+  "controls": [
+   "Appearance",
+   "Glass transparency"
+  ],
+  "fields": []
+ },
+ "CompassShowcase": {
+  "title": "Day in focus",
+  "route": 54,
+  "controls": [
+   "Workspaces",
+   "Friday command center",
+   "Life projects",
+   "Money and wellness",
+   "Focus and alerts",
+   "Timeline",
+   "Day",
+   "Manage tasks",
+   "Compare with calendar",
+   "Biometrics",
+   "Request Health access and refresh",
+   "Creative studio"
+  ],
+  "fields": [
+   "Day"
+  ]
+ },
+ "ResearchDesk": {
+  "title": "Research and free AI",
+  "route": 11,
+  "controls": [
+   "Document library and research folders",
+   "Monitor public sources",
+   "External lookup • public information only",
+   "Source",
+   "US latitude",
+   "US longitude",
+   "Topic or question",
+   "Allow another configured free provider on failure"
+  ],
+  "fields": [
+   "Source",
+   "US latitude",
+   "US longitude",
+   "Topic or question"
+  ]
+ },
+ "ServerResearchDesk": {
+  "title": "Research jobs",
+  "route": null,
+  "controls": [
+   "Manage agents and research schedules",
+   "Public research",
+   "Source",
+   "Public HTTPS address",
+   "Public topic",
+   "Frequency",
+   "First run",
+   "Review schedule",
+   "Refresh jobs",
+   "Run history"
+  ],
+  "fields": [
+   "Source",
+   "Public HTTPS address",
+   "Public topic",
+   "Frequency",
+   "First run",
+   "Run history"
+  ]
+ },
+ "MailDesk": {
+  "title": "Mail",
+  "route": 12,
+  "controls": [
+   "Linked Gmail and Google Calendar",
+   "Contacts, calls, SMS and templates",
+   "New message",
+   "Subject",
+   "Message",
+   "Clear local draft",
+   "Review in Apple Mail",
+   "Linked Gmail account",
+   "Load latest five messages",
+   "Filter loaded email",
+   "Only flagged in this session",
+   "Follow up or review dates"
+  ],
+  "fields": [
+   "Subject",
+   "Filter loaded email"
+  ]
+ },
+ "MailSheet": {
+  "title": "Mail Sheet",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "ConnectionCommandCenter": {
+  "title": "Connections",
+  "route": null,
+  "controls": [
+   "Integration library",
+   "Latest check failed",
+   "Private diagnostics",
+   "Resume previously authorized sync",
+   "Connection health",
+   "Automatic private server checks",
+   "Also check Groq model availability",
+   "Run or retry live checks",
+   "Permissions and device access",
+   "Action permissions",
+   "Encrypted sync",
+   "Conflict review required"
+  ],
+  "fields": []
+ },
+ "ConnectionDetail": {
+  "title": "Connection Detail",
+  "route": null,
+  "controls": [
+   "Verification",
+   "Check access or repair with Friday",
+   "Recorded checks",
+   "Google consent and revocation",
+   "Google tools",
+   "Server credentials and provider settings",
+   "Sign-in and session recovery",
+   "Review synchronization",
+   "Calendar",
+   "Reminders",
+   "Focus and alerts",
+   "Link or reconcile accounts"
+  ],
+  "fields": []
+ },
+ "ConnectionLifecycle": {
+  "title": "Connection Lifecycle",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "ConversationArchive": {
+  "title": "Saved chats",
+  "route": 39,
+  "controls": [
+   "Saved within",
+   "Delete",
+   "Delete transcript"
+  ],
+  "fields": [
+   "Saved within"
+  ]
+ },
+ "ConversationRecall": {
+  "title": "Recall a chat",
+  "route": null,
+  "controls": [
+   "Collect passages",
+   "Add passage",
+   "Cancel",
+   "Review",
+   "Attach to next AI chat",
+   "Clear text",
+   "Back"
+  ],
+  "fields": []
+ },
+ "AttachmentPanel": {
+  "title": "Attachment Panel",
+  "route": null,
+  "controls": [
+   "Attach from Files",
+   "Remove"
+  ],
+  "fields": []
+ },
+ "CorrespondenceShelf": {
+  "title": "Correspondence Shelf",
+  "route": null,
+  "controls": [
+   "Folder",
+   "Save local copy",
+   "Search this folder",
+   "Move to folder",
+   "Delete local copy",
+   "Delete"
+  ],
+  "fields": [
+   "Folder",
+   "Search this folder"
+  ]
+ },
+ "CreativeTools": {
+  "title": "Graphics",
+  "route": 45,
+  "controls": [
+   "Headline",
+   "Caption",
+   "Theme",
+   "Widescreen",
+   "Export PNG",
+   "Review a photo with a private model"
+  ],
+  "fields": [
+   "Headline",
+   "Caption",
+   "Theme"
+  ]
+ },
+ "PhotoReview": {
+  "title": "Photo review",
+  "route": null,
+  "controls": [
+   "Visual question",
+   "Reduced image for review",
+   "Question",
+   "Review and send",
+   "Cancel request",
+   "Clear photo and result",
+   "Send once"
+  ],
+  "fields": [
+   "Question"
+  ]
+ },
+ "SavedShortcuts": {
+  "title": "Saved shortcuts",
+  "route": 46,
+  "controls": [
+   "Shortcut name",
+   "Add shortcut",
+   "Open Shortcuts and run"
+  ],
+  "fields": [
+   "Shortcut name"
+  ]
+ },
+ "CreditLog": {
+  "title": "Credit",
+  "route": null,
+  "controls": [
+   "Manual scores • saved in Daily log",
+   "Score 300–850",
+   "Source and scoring model",
+   "Date",
+   "Save score",
+   "Delete",
+   "Authorized provider",
+   "Load history",
+   "Refresh credit feed",
+   "Refresh"
+  ],
+  "fields": [
+   "Score 300–850",
+   "Source and scoring model",
+   "Date"
+  ]
+ },
+ "DailyBook": {
+  "title": "Daily log",
+  "route": 8,
+  "controls": [
+   "Monthly budget and spending",
+   "Reconcile transactions from CSV",
+   "Last seven days • manual entries",
+   "New entry • stored on this device",
+   "Recorded",
+   "Category",
+   "Notes",
+   "Save entry",
+   "History",
+   "Delete"
+  ],
+  "fields": [
+   "Recorded",
+   "Category",
+   "Notes"
+  ]
+ },
+ "NativeStudio": {
+  "title": "Studio",
+  "route": 9,
+  "controls": [
+   "Drafts",
+   "Create graphic or review photo",
+   "New document",
+   "Delete saved draft",
+   "Append PDF, text or image",
+   "Document text",
+   "Export",
+   "Save as new draft",
+   "Plain text file",
+   "JavaScript file",
+   "JSON file",
+   "PDF document"
+  ],
+  "fields": []
+ },
+ "DailyDashboard": {
+  "title": "Daily Dashboard",
+  "route": null,
+  "controls": [
+   "Health today",
+   "Cash flow today"
+  ],
+  "fields": []
+ },
+ "ResearchFiling": {
+  "title": "Research Filing",
+  "route": null,
+  "controls": [
+   "Existing folders",
+   "Folder name",
+   "Save local copy"
+  ],
+  "fields": [
+   "Folder name"
+  ]
+ },
+ "DocumentIndex": {
+  "title": "Documents",
+  "route": 32,
+  "controls": [
+   "Order",
+   "Only matching text copies",
+   "Tag",
+   "Collection",
+   "Index text from Files",
+   "Reset document filters",
+   "Delete copy",
+   "Delete local copy"
+  ],
+  "fields": [
+   "Order",
+   "Tag",
+   "Collection"
+  ]
+ },
+ "IndexedDocumentView": {
+  "title": "Indexed Document View",
+  "route": null,
+  "controls": [
+   "Local tags, comma separated",
+   "Save local tags",
+   "Print",
+   "Export text as PDF"
+  ],
+  "fields": [
+   "Local tags, comma separated"
+  ]
+ },
+ "EvidenceEditor": {
+  "title": "Review source",
+  "route": null,
+  "controls": [
+   "Check the original",
+   "Evidence note",
+   "Claim to investigate",
+   "Relevant passage, location and caveats",
+   "Relationship",
+   "Source type",
+   "Add to revisit queue",
+   "Revisit",
+   "Save in local evidence notebook"
+  ],
+  "fields": [
+   "Claim to investigate",
+   "Relevant passage, location and caveats",
+   "Relationship",
+   "Source type",
+   "Revisit"
+  ]
+ },
+ "EvidenceDesk": {
+  "title": "Evidence notebook",
+  "route": 36,
+  "controls": [
+   "Claims",
+   "Prepare cited report",
+   "Mark reviewed",
+   "Delete note"
+  ],
+  "fields": [
+   "Claims"
+  ]
+ },
+ "EvidenceReport": {
+  "title": "Evidence report",
+  "route": null,
+  "controls": [
+   "Optional connected analysis",
+   "Send to configured AI"
+  ],
+  "fields": []
+ },
+ "FieldCamera": {
+  "title": "Field Camera",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "PackingTool": {
+  "title": "Packing list",
+  "route": null,
+  "controls": [
+   "Trip name",
+   "Departure",
+   "Include photography kit",
+   "Extra items, one per line",
+   "Save checklist in Projects",
+   "Projects"
+  ],
+  "fields": [
+   "Trip name",
+   "Departure",
+   "Extra items, one per line"
+  ]
+ },
+ "FlightClock": {
+  "title": "Arrival calculator",
+  "route": null,
+  "controls": [
+   "Departure",
+   "Origin",
+   "Departure at origin",
+   "Reverse route",
+   "Destination",
+   "Destination local arrival"
+  ],
+  "fields": [
+   "Origin",
+   "Departure at origin",
+   "Destination"
+  ]
+ },
+ "FinanceMonitor": {
+  "title": "Finance Monitor",
+  "route": null,
+  "controls": [
+   "Provider monitoring",
+   "Check cached data while viewing Finances",
+   "Check connection status"
+  ],
+  "fields": []
+ },
+ "FinanceReview": {
+  "title": "Finance review",
+  "route": null,
+  "controls": [
+   "Weekly measure",
+   "7 or 30 day cash flow",
+   "Payday forecast and savings scenarios",
+   "Monthly budget",
+   "Compare debt payoff strategies",
+   "Set bill reminders",
+   "Recorded income • 28 days through yesterday",
+   "Possible recurring expenses"
+  ],
+  "fields": [
+   "Weekly measure"
+  ]
+ },
+ "DebtComparison": {
+  "title": "Debt comparison",
+  "route": null,
+  "controls": [
+   "Share of balance",
+   "Scenario • temporary",
+   "Debt name",
+   "Balance USD",
+   "APR %",
+   "Monthly minimum USD",
+   "Add debt",
+   "Fixed monthly budget",
+   "Extra per month USD",
+   "Compare strategies"
+  ],
+  "fields": [
+   "Debt name",
+   "Balance USD",
+   "APR %",
+   "Monthly minimum USD",
+   "Extra per month USD"
+  ]
+ },
+ "BillReview": {
+  "title": "Bill reminders",
+  "route": null,
+  "controls": [
+   "New bill",
+   "Bill name",
+   "Due",
+   "Save bill task",
+   "Open bill tasks",
+   "Mark task complete"
+  ],
+  "fields": [
+   "Bill name",
+   "Due"
+  ]
+ },
+ "FocusTimerPanel": {
+  "title": "Focus sessions",
+  "route": 67,
+  "controls": [
+   "Focus timer",
+   "Stats",
+   "End timer",
+   "Routine",
+   "Lock Screen countdown",
+   "Start focus"
+  ],
+  "fields": [
+   "Routine"
+  ]
+ },
+ "FocusClockStats": {
+  "title": "Focus history",
+  "route": null,
+  "controls": [
+   "Focus time today",
+   "Today",
+   "Recent rounds",
+   "Clear focus history",
+   "Delete history"
+  ],
+  "fields": []
+ },
+ "RememberDevicePanel": {
+  "title": "Remember Device Panel",
+  "route": null,
+  "controls": [
+   "Forget this device",
+   "Remember for"
+  ],
+  "fields": [
+   "Remember for"
+  ]
+ },
+ "FridayAccess": {
+  "title": "Friday Access",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FridayLaunchSettings": {
+  "title": "Start Friday",
+  "route": null,
+  "controls": [
+   "Start a conversation",
+   "Listen again after each reply",
+   "Without opening the app",
+   "Allow authenticated quick requests",
+   "Use a custom phrase or button"
+  ],
+  "fields": []
+ },
+ "FridayAlertReader": {
+  "title": "Listen to alerts",
+  "route": null,
+  "controls": [
+   "Reading alerts",
+   "Compass alerts",
+   "Category",
+   "Read first ten aloud",
+   "Stop"
+  ],
+  "fields": [
+   "Compass alerts",
+   "Category"
+  ]
+ },
+ "FridayAutonomyDesk": {
+  "title": "Action permissions",
+  "route": 57,
+  "controls": [
+   "Automation safety",
+   "Automatic runs paused",
+   "Resume automatic runs",
+   "Stop automatic runs",
+   "Review retries",
+   "Independent actions",
+   "Create tasks without confirmation",
+   "Rename, prioritize and reschedule",
+   "Create goals and link tasks",
+   "Save Studio drafts",
+   "Try asking Friday",
+   "Task risks"
+  ],
+  "fields": []
+ },
+ "FridayBubble": {
+  "title": "Friday Bubble",
+  "route": null,
+  "controls": [
+   "Copy reply",
+   "Read full reply",
+   "Replay speech",
+   "Reply",
+   "Mute"
+  ],
+  "fields": []
+ },
+ "FridayCoaching": {
+  "title": "Offline coach",
+  "route": 65,
+  "controls": [
+   "Offline coaching",
+   "Respect Apple Calendar busy times",
+   "Calendar access",
+   "Optional focus or goal",
+   "Optional • outline then draft then revise",
+   "Favor quick wins",
+   "Build plan from now",
+   "Correct estimate",
+   "Save displayed linked tasks to Planner",
+   "Teach Friday",
+   "Learn from similar tasks",
+   "Exact title to correct"
+  ],
+  "fields": [
+   "Optional focus or goal",
+   "Optional • outline then draft then revise",
+   "Exact title to correct"
+  ]
+ },
+ "FridayCodeDesk": {
+  "title": "Compass code",
+  "route": 55,
+  "controls": [
+   "Live commands",
+   "Live Editor and Appearance Studio",
+   "Life Setup and layout preview",
+   "Edit Friday phrases",
+   "Native source"
+  ],
+  "fields": []
+ },
+ "SourceEditor": {
+  "title": "Find and replace",
+  "route": null,
+  "controls": [
+   "Test phrase",
+   "Preview",
+   "Options",
+   "Find and replace",
+   "Check file",
+   "Undo replacement",
+   "Export to Files",
+   "Reset draft",
+   "Done",
+   "Find exact text",
+   "Replace with",
+   "Replace all in working copy"
+  ],
+  "fields": [
+   "Test phrase",
+   "Find exact text",
+   "Replace with"
+  ]
+ },
+ "FridayConversationSetup": {
+  "title": "Friday Conversation Setup",
+  "route": null,
+  "controls": [
+   "Enable Friday-led voice conversations"
+  ],
+  "fields": []
+ },
+ "FridayDayDesk": {
+  "title": "Day and projects",
+  "route": null,
+  "controls": [
+   "Day plan",
+   "Start",
+   "Finish",
+   "Include Google busy times",
+   "Save plan in Daily log",
+   "New milestone or subtask",
+   "Parent",
+   "Project goal",
+   "Task title",
+   "Deadline",
+   "Save task",
+   "Project timelines"
+  ],
+  "fields": [
+   "Start",
+   "Finish",
+   "Parent",
+   "Project goal",
+   "Task title",
+   "Deadline"
+  ]
+ },
+ "FridayTimeAudit": {
+  "title": "Time audit",
+  "route": null,
+  "controls": [
+   "Record time",
+   "Type",
+   "Activity or task title",
+   "Log session",
+   "Last seven days",
+   "Add improvement plan to Planner",
+   "Routine performance"
+  ],
+  "fields": [
+   "Type",
+   "Activity or task title"
+  ]
+ },
+ "PresenceScene": {
+  "title": "Presence Scene",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FridayCore": {
+  "title": "Friday Core",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "RigCalibrationScene": {
+  "title": "Rig Calibration Scene",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "ProjectionSurface": {
+  "title": "Projection Surface",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FridaySurfaceBounds": {
+  "title": "Friday Surface Bounds",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FridayLivingLayer": {
+  "title": "Friday Living Layer",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "LivingOrb": {
+  "title": "Living Orb",
+  "route": null,
+  "controls": [
+   "Friday"
+  ],
+  "fields": []
+ },
+ "FridayMemoryAudit": {
+  "title": "Memory audit",
+  "route": 59,
+  "controls": [
+   "Memory timeline",
+   "Keep versions of eligible memories",
+   "Possible conflicts and memories over 90 days old",
+   "Saved versions, corrections and chats",
+   "Remove snapshot",
+   "Current value",
+   "Proposed value • verify before saving",
+   "Review and approve",
+   "Cancel",
+   "Approve update"
+  ],
+  "fields": []
+ },
+ "FridayWave": {
+  "title": "Friday Wave",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CompassSweep": {
+  "title": "Compass Sweep",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "WorkloadDesk": {
+  "title": "Workload",
+  "route": 56,
+  "controls": [
+   "Tasks by due date",
+   "Date window",
+   "Show",
+   "Inspect day",
+   "Manage tasks",
+   "Money and wellness charts"
+  ],
+  "fields": [
+   "Date window",
+   "Show",
+   "Inspect day"
+  ]
+ },
+ "BillOutlook": {
+  "title": "Bill outlook",
+  "route": 63,
+  "controls": [
+   "Through",
+   "Unpaid, including overdue",
+   "Clear filter"
+  ],
+  "fields": [
+   "Through"
+  ]
+ },
+ "OrbitComposer": {
+  "title": "Orbit Composer",
+  "route": null,
+  "controls": [
+   "Cancel",
+   "Confirm",
+   "Ask Friday",
+   "Send"
+  ],
+  "fields": [
+   "Ask Friday"
+  ]
+ },
+ "OrbitHost": {
+  "title": "Orbit Host",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "OrbitSheet": {
+  "title": "Orbit Sheet",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FridayPersonalityPanel": {
+  "title": "Friday Personality Panel",
+  "route": null,
+  "controls": [
+   "Tone",
+   "Humor",
+   "Sarcasm",
+   "Enthusiasm",
+   "Formality",
+   "Subtle Irish phrasing",
+   "Ask useful follow-up questions",
+   "Share reply style with this server",
+   "Suggest next steps in Compass",
+   "Task deadlines",
+   "Upcoming reminders",
+   "Goal progress and deadlines"
+  ],
+  "fields": [
+   "Tone",
+   "Humor",
+   "Sarcasm",
+   "Enthusiasm",
+   "Formality",
+   "Recommendations",
+   "Minimum gap"
+  ]
+ },
+ "FridayPortrait": {
+  "title": "Friday Portrait",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "TintedRig": {
+  "title": "Tinted Rig",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FridayHeaderControl": {
+  "title": "Friday Header Control",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FridayVisibilitySwitch": {
+  "title": "Friday Visibility Switch",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FridayHome": {
+  "title": "Friday Home",
+  "route": null,
+  "controls": [
+   "Friday Life Setup",
+   "Close",
+   "Open cinematic Friday"
+  ],
+  "fields": []
+ },
+ "FridayQuickPanel": {
+  "title": "Friday",
+  "route": null,
+  "controls": [
+   "Presentation",
+   "Reopen last dialogue",
+   "Appearance Studio",
+   "Life review",
+   "Friday Life Setup",
+   "Startup & Verification",
+   "Connection Command Center",
+   "List Friday commands",
+   "Open code editor",
+   "Start a conversation here",
+   "Sleep",
+   "Focus"
+  ],
+  "fields": []
+ },
+ "FridayPreferences": {
+  "title": "Living Intelligence",
+  "route": null,
+  "controls": [
+   "Living Intelligence",
+   "Show Friday",
+   "App animations",
+   "Friday appearance and presets",
+   "Dialogue transitions",
+   "Keep final passage visible",
+   "Dialogue animation speed",
+   "Energy and motion",
+   "Subtle",
+   "Original",
+   "Vivid",
+   "Brightness"
+  ],
+  "fields": [
+   "Keep final passage visible"
+  ]
+ },
+ "ActivityGain": {
+  "title": "Activity Gain",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FridayOptionEditor": {
+  "title": "Friday Option Editor",
+  "route": null,
+  "controls": [
+   "Choice"
+  ],
+  "fields": [
+   "Choice"
+  ]
+ },
+ "FridayDecisionDesk": {
+  "title": "Decisions",
+  "route": null,
+  "controls": [
+   "Decision",
+   "Objective",
+   "Constraints and instructions",
+   "Give risk extra weight",
+   "Recommendation",
+   "Save comparison",
+   "Review tasks from advice",
+   "Feedback",
+   "What should change next time?",
+   "Remember lesson for similar decisions"
+  ],
+  "fields": [
+   "Objective",
+   "Constraints and instructions",
+   "What should change next time?"
+  ]
+ },
+ "FridayMemoryDesk": {
+  "title": "People and history",
+  "route": null,
+  "controls": [
+   "People",
+   "Name",
+   "Relationship",
+   "Details to remember",
+   "Add person to Memory",
+   "Review",
+   "Manage saved memories",
+   "Show older memories only",
+   "Keep revisions of Friday corrections",
+   "Memories",
+   "Review for accuracy",
+   "Corrections, lessons and saved chats"
+  ],
+  "fields": [
+   "Name",
+   "Relationship",
+   "Details to remember"
+  ]
+ },
+ "FridayMemoryLinks": {
+  "title": "Friday Memory Links",
+  "route": null,
+  "controls": [
+   "Related by meaning",
+   "Related by shared words"
+  ],
+  "fields": []
+ },
+ "FridayRegistryGuide": {
+  "title": "Command guide",
+  "route": 66,
+  "controls": [
+   "Show",
+   "Draft with Friday",
+   "Copy command"
+  ],
+  "fields": [
+   "Show"
+  ]
+ },
+ "FridayReplyDesk": {
+  "title": "Replies",
+  "route": 58,
+  "controls": [
+   "Check linked Gmail while unlocked",
+   "Recent Gmail headers",
+   "Check while open",
+   "Due for follow-up",
+   "Compare latest Gmail messages now",
+   "Follow-up status",
+   "Mark answered"
+  ],
+  "fields": [
+   "Recent Gmail headers",
+   "Check while open",
+   "Follow-up status"
+  ]
+ },
+ "FridaySimulatorCheck": {
+  "title": "Editor checks",
+  "route": null,
+  "controls": [
+   "Travel checklist",
+   "Time zones",
+   "Check-in",
+   "Connection checks"
+  ],
+  "fields": []
+ },
+ "PresenceCalibration": {
+  "title": "Presence Calibration",
+  "route": null,
+  "controls": [
+   "Presence"
+  ],
+  "fields": []
+ },
+ "RelaunchProbe": {
+  "title": "Relaunch Probe",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "SimulatorGuideHost": {
+  "title": "Simulator Guide Host",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FridaySurface": {
+  "title": "Friday Surface",
+  "route": null,
+  "controls": [
+   "Stop"
+  ],
+  "fields": []
+ },
+ "FridayAudioMeterStrip": {
+  "title": "Friday Audio Meter Strip",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "GoalDesk": {
+  "title": "Milestones",
+  "route": 30,
+  "controls": [
+   "New goal",
+   "Create goal",
+   "Track a goal"
+  ],
+  "fields": [
+   "New goal"
+  ]
+ },
+ "GoalEditor": {
+  "title": "Goal details",
+  "route": null,
+  "controls": [
+   "Measurement",
+   "Details",
+   "Target units",
+   "Completed units",
+   "Unit, e.g. chapters",
+   "Deadline",
+   "Goal complete",
+   "Save progress only",
+   "Checkpoint preview",
+   "Save and add missing checkpoints to Tasks",
+   "Linked tasks"
+  ],
+  "fields": [
+   "Details",
+   "Target units",
+   "Completed units",
+   "Unit, e.g. chapters",
+   "Deadline"
+  ]
+ },
+ "ToolOrbit": {
+  "title": "Tool Orbit",
+  "route": null,
+  "controls": [
+   "Tool category"
+  ],
+  "fields": [
+   "Tool category"
+  ]
+ },
+ "MemoryMap": {
+  "title": "Memory Map",
+  "route": null,
+  "controls": [
+   "Explore a memory"
+  ],
+  "fields": [
+   "Explore a memory"
+  ]
+ },
+ "MemoryReview": {
+  "title": "Memory review",
+  "route": null,
+  "controls": [
+   "Undo last merge",
+   "Existing notes",
+   "Use only this text",
+   "Merged text",
+   "Keep these details",
+   "Review merge",
+   "Cancel",
+   "Merge notes"
+  ],
+  "fields": [
+   "Keep these details"
+  ]
+ },
+ "GoogleConflictDesk": {
+  "title": "Resolve overlaps",
+  "route": null,
+  "controls": [
+   "Overlapping events",
+   "Include Apple conflicts",
+   "Find conflicts",
+   "Review "
+  ],
+  "fields": []
+ },
+ "GoogleConsentView": {
+  "title": "Google Consent View",
+  "route": null,
+  "controls": [
+   "Connection steps",
+   "1 · Private server",
+   "Check connection",
+   "2 · Google access",
+   "Remove server link",
+   "Continue to Google for ",
+   "Review Google response",
+   "3 · Review ",
+   "Link reviewed account",
+   "Cancel sign-in",
+   "Remove link"
+  ],
+  "fields": []
+ },
+ "GoogleDesk": {
+  "title": "Google",
+  "route": 34,
+  "controls": [
+   "Configure private backend",
+   "Manage Gmail account",
+   "Manage Calendar account",
+   "Verify Gmail authorization",
+   "Gmail read access verified",
+   "Compose with linked Gmail",
+   "Verify Google Calendar access",
+   "Calendar read access verified",
+   "Compare Apple and Google calendars",
+   "Resolve Google conflicts",
+   "Review a new Google event",
+   "Calendar events • past week and next 90 days"
+  ],
+  "fields": [
+   "Filter by title"
+  ]
+ },
+ "GoogleEventEditor": {
+  "title": "Google event",
+  "route": null,
+  "controls": [
+   "Google Calendar",
+   "Event title",
+   "All day",
+   "Starts",
+   "Check Apple calendars too",
+   "Review event",
+   "Publish event",
+   "Cancel"
+  ],
+  "fields": [
+   "Event title",
+   "Starts"
+  ]
+ },
+ "GoogleCompose": {
+  "title": "Linked Gmail",
+  "route": null,
+  "controls": [
+   "New Gmail draft",
+   "One recipient",
+   "Choose email address",
+   "Subject",
+   "Message",
+   "Review Gmail message",
+   "Configured Gmail account via ",
+   "Send this exact email",
+   "Cancel"
+  ],
+  "fields": [
+   "One recipient",
+   "Subject",
+   "Message"
+  ]
+ },
+ "GravityPreview": {
+  "title": "Gravity Preview",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "EnergyPicker": {
+  "title": "Energy Picker",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "PresenceControls": {
+  "title": "Presence Controls",
+  "route": null,
+  "controls": [
+   "Adapt to space and activity",
+   "Presence",
+   "Open fullscreen presence",
+   "Energy detail",
+   "Rendering",
+   "Still presence",
+   "Stronger dialogue background",
+   "Save current look",
+   "Apply saved look",
+   "Restore defaults",
+   "Undo last restore"
+  ],
+  "fields": [
+   "Presence",
+   "Energy detail",
+   "Rendering"
+  ]
+ },
+ "PresenceStage": {
+  "title": "Friday",
+  "route": null,
+  "controls": [
+   "Listening",
+   "Share Friday’s reply",
+   "Speak to Friday",
+   "Return and reply",
+   "Present",
+   "View angle",
+   "Turn left",
+   "Face forward",
+   "Turn right",
+   "Local presentation",
+   "Done"
+  ],
+  "fields": [
+   "Local presentation"
+  ]
+ },
+ "ProjectionBriefing": {
+  "title": "Projection Briefing",
+  "route": null,
+  "controls": [
+   "Refresh",
+   "Retry",
+   "Complete days",
+   "Inspect entries",
+   "Inspect milestones",
+   "Explore dependencies"
+  ],
+  "fields": [
+   "Complete days"
+  ]
+ },
+ "ProjectionMissions": {
+  "title": "Projection Missions",
+  "route": null,
+  "controls": [
+   "Open Mission Control"
+  ],
+  "fields": []
+ },
+ "GrowthDesk": {
+  "title": "Growth",
+  "route": 28,
+  "controls": [
+   "Guided programs",
+   "Skill tree",
+   "Today's challenges",
+   "Habits and priorities",
+   "Goals and checkpoints",
+   "Practice recall",
+   "Achievements"
+  ],
+  "fields": []
+ },
+ "LevelDial": {
+  "title": "Level Dial",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "PracticeDesk": {
+  "title": "Practice",
+  "route": 31,
+  "controls": [
+   "Practice lab and deck transfer",
+   "Spaced recall",
+   "I remembered",
+   "Review tomorrow",
+   "Reveal answer",
+   "Question",
+   "Answer",
+   "Save recall card",
+   "Build a practice",
+   "Focus",
+   "What stood out?",
+   "Optional next task for tomorrow"
+  ],
+  "fields": [
+   "Question",
+   "Answer",
+   "Focus",
+   "What stood out?",
+   "Optional next task for tomorrow"
+  ]
+ },
+ "GuidedPractice": {
+  "title": "Guided programs",
+  "route": 41,
+  "controls": [
+   "Three sessions a week",
+   "Track",
+   "Name your focus",
+   "First session",
+   "Create goal and schedule sessions",
+   "Complete this session",
+   "Move remaining sessions forward",
+   "Reschedule",
+   "Cancel"
+  ],
+  "fields": [
+   "Track",
+   "Name your focus",
+   "First session"
+  ]
+ },
+ "PracticeLab": {
+  "title": "Practice lab",
+  "route": null,
+  "controls": [
+   "Next seven days",
+   "Extra practice • missed cards",
+   "Recalled",
+   "Missed",
+   "Show answer",
+   "Practice up to 10 previously missed cards",
+   "Transfer questions and answers",
+   "Paste one tab-separated pair per line",
+   "Import previewed cards"
+  ],
+  "fields": [
+   "Paste one tab-separated pair per line"
+  ]
+ },
+ "VerificationCenter": {
+  "title": "Startup & Verification",
+  "route": null,
+  "controls": [
+   "Friday’s guide",
+   "Revisit deferred steps",
+   "Reload checklist",
+   "Start a new session",
+   "Scope",
+   "Workspace",
+   "Start • ",
+   "Advanced",
+   "Technical checklist, history and reports",
+   "Generate Codex repair directive",
+   "Crash and stability",
+   "Connections"
+  ],
+  "fields": [
+   "Scope",
+   "Workspace"
+  ]
+ },
+ "GuidedWalkthrough": {
+  "title": "Guided Walkthrough",
+  "route": null,
+  "controls": [
+   "Previous step",
+   "Skip",
+   "Pause",
+   "Retry",
+   "Ask Friday",
+   "I configured this",
+   "Record result",
+   "I observed the expected result",
+   "Failed",
+   "Blocked",
+   "Actual result • omit personal details",
+   "Observe the ordinary workspace"
+  ],
+  "fields": [
+   "Actual result • omit personal details"
+  ]
+ },
+ "HealthCoach": {
+  "title": "Health coach",
+  "route": 27,
+  "controls": [
+   "Daily log • today",
+   "Wellness history and recovery",
+   "Trends",
+   "Coaching and planning",
+   "Sport sessions and splits",
+   "Guided programs",
+   "Import Apple Health XML",
+   "Meal planning and nutrition",
+   "Adaptive workouts and strength",
+   "Boxing technique and timer",
+   "Smoking check-ins and targets",
+   "Mood, energy and stress"
+  ],
+  "fields": [
+   "Measure",
+   "Window"
+  ]
+ },
+ "MealPlanner": {
+  "title": "Nutrition",
+  "route": null,
+  "controls": [
+   "Daily targets",
+   "Log actual intake",
+   "Meal or snack",
+   "Protein grams",
+   "Calories",
+   "Save meal"
+  ],
+  "fields": [
+   "Meal or snack",
+   "Protein grams",
+   "Calories"
+  ]
+ },
+ "SmokingPlan": {
+  "title": "Smoking",
+  "route": null,
+  "controls": [
+   "Check-in",
+   "Record sessions",
+   "Use logged count as baseline",
+   "Your weekly reduction plan"
+  ],
+  "fields": []
+ },
+ "BoxingPlan": {
+  "title": "Boxing",
+  "route": null,
+  "controls": [
+   "Technique",
+   "Focus",
+   "Foreground timer",
+   "Pause",
+   "Reset",
+   "Log actual training"
+  ],
+  "fields": [
+   "Focus"
+  ]
+ },
+ "HealthXMLImport": {
+  "title": "Health import",
+  "route": null,
+  "controls": [
+   "Apple Health XML",
+   "Choose XML file",
+   "Review import",
+   "Discard preview",
+   "Import into Daily log"
+  ],
+  "fields": []
+ },
+ "LedgerImport": {
+  "title": "CSV transactions",
+  "route": 43,
+  "controls": [
+   "Local transaction import",
+   "Choose CSV",
+   "Undo last import",
+   "Undo import",
+   "Review before saving",
+   "Cancel",
+   "Inspect transactions",
+   "Exclude from import"
+  ],
+  "fields": [
+   "Inspect transactions"
+  ]
+ },
+ "LifeLayoutReview": {
+  "title": "Life Layout Review",
+  "route": null,
+  "controls": [
+   "Keep current value and release undo",
+   "Restore ",
+   "Apply to "
+  ],
+  "fields": []
+ },
+ "LifeFill": {
+  "title": "Ask Friday",
+  "route": null,
+  "controls": [
+   "Ask Friday to Fill This",
+   "Proposed answer",
+   "Amount in USD",
+   "Frequency",
+   "Also set ",
+   "Fill draft",
+   "Cancel"
+  ],
+  "fields": [
+   "Proposed answer",
+   "Amount in USD",
+   "Frequency"
+  ]
+ },
+ "LifeScheduleReview": {
+  "title": "Life Schedule Review",
+  "route": null,
+  "controls": [
+   "Add to Adaptive Planner",
+   "Cancel",
+   "Undo import"
+  ],
+  "fields": []
+ },
+ "LifeNotificationReview": {
+  "title": "Life Notification Review",
+  "route": null,
+  "controls": [
+   "Restore alert ",
+   "Keep alert ",
+   "Apply alert "
+  ],
+  "fields": []
+ },
+ "LifeAssist": {
+  "title": "Life Assist",
+  "route": null,
+  "controls": [
+   "Project assistant",
+   "Discover and monitor public sources",
+   "Analyze requirements and skill gaps",
+   "Classify claim and review evidence",
+   "Extract headings, links, dates and costs",
+   "Public subject, mood and constraints",
+   "Send displayed prompt to creative AI",
+   "Build local shot sequence",
+   "Append to shot list",
+   "Use as editable draft",
+   "Append to notes",
+   "Occasion"
+  ],
+  "fields": [
+   "Public subject, mood and constraints",
+   "Occasion",
+   "Message style",
+   "US model year",
+   "Make",
+   "Model"
+  ]
+ },
+ "LifeDiscovery": {
+  "title": "Discovery",
+  "route": null,
+  "controls": [
+   "Discover public sources",
+   "Public topic or role",
+   "Area or extra keywords",
+   "Budget in USD",
+   "Run both searches",
+   "Automatic monitoring",
+   "Enable daily search on open",
+   "Review daily news monitor",
+   "Monitor public references",
+   "Agent results and schedules",
+   "Search record",
+   "Append to current notes"
+  ],
+  "fields": [
+   "Public topic or role",
+   "Area or extra keywords",
+   "Budget in USD"
+  ]
+ },
+ "LifeWatchPanel": {
+  "title": "Life Watch Panel",
+  "route": null,
+  "controls": [
+   "Saved public searches",
+   "Remove saved search",
+   "Refresh searches now"
+  ],
+  "fields": []
+ },
+ "LifeModules": {
+  "title": "Life systems",
+  "route": 1,
+  "controls": [
+   "Health and coaching",
+   "Growth and achievements",
+   "Practice, faith and learning",
+   "Projects and photography",
+   "Goals and milestones",
+   "Weekly insights and daily alerts",
+   "Mood, energy and stress"
+  ],
+  "fields": []
+ },
+ "MoodEntry": {
+  "title": "Daily check-in",
+  "route": null,
+  "controls": [
+   "What matters right now?",
+   "Save check-in"
+  ],
+  "fields": [
+   "What matters right now?"
+  ]
+ },
+ "WeeklyInsights": {
+  "title": "Insights and alerts",
+  "route": 2,
+  "controls": [
+   "Track",
+   "Today's alerts",
+   "Review bills",
+   "Set a reminder",
+   "Your daily targets • zero disables",
+   "Recorded totals • this week / prior week"
+  ],
+  "fields": [
+   "Track"
+  ]
+ },
+ "LifePlaceSearch": {
+  "title": "Life Place Search",
+  "route": null,
+  "controls": [
+   "City, neighborhood or landmark",
+   "Find",
+   "Search Apple Maps",
+   "Use this place",
+   "Add to plan",
+   "Drive there in Maps",
+   "Check US forecast",
+   "Estimate drive between From and To"
+  ],
+  "fields": [
+   "City, neighborhood or landmark",
+   "Find"
+  ]
+ },
+ "LifeProjectFill": {
+  "title": "Fill with Friday",
+  "route": null,
+  "controls": [
+   "Ask Friday to Fill This",
+   "Undo draft fill",
+   "Paste lines such as Title: My plan",
+   "Read pasted fields",
+   "Read fields from notes",
+   "Read imported text",
+   "One field at a time",
+   "Field",
+   "Ask about this field",
+   "Next missing field",
+   "Review changes",
+   "Leave empty"
+  ],
+  "fields": [
+   "Paste lines such as Title: My plan",
+   "Field"
+  ]
+ },
+ "LifeProjectsDesk": {
+  "title": "Life projects",
+  "route": 51,
+  "controls": [
+   "Workspaces"
+  ],
+  "fields": []
+ },
+ "LifeRow": {
+  "title": "Life Row",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "LifeWorkspace": {
+  "title": "Life Workspace",
+  "route": null,
+  "controls": [
+   "New record",
+   "Show",
+   "Tools",
+   "Recurring check-ins",
+   "Projects & milestones",
+   "Resume formatting",
+   "Packing checklist",
+   "Flight times",
+   "Monitor public travel conditions",
+   "Shot lists & estimates",
+   "Design a graphic",
+   "Document library"
+  ],
+  "fields": [
+   "Show"
+  ]
+ },
+ "LifeComparison": {
+  "title": "Life Comparison",
+  "route": null,
+  "controls": [
+   "Group costs",
+   "Source comparison • your assessments",
+   "Trip budget",
+   "Business overview",
+   "Construction",
+   "Vehicle",
+   "Mileage reached • "
+  ],
+  "fields": []
+ },
+ "LifeEdit": {
+  "title": "Life Edit",
+  "route": null,
+  "controls": [
+   "No source linked",
+   "Details",
+   "Focus on unfinished details",
+   "Source • https://",
+   "Delete record",
+   "Done",
+   "Cancel",
+   "Save",
+   "Delete",
+   "Notes & source material",
+   "Notes or pasted text",
+   "Choose replacement"
+  ],
+  "fields": [
+   "Source • https://",
+   "Notes or pasted text",
+   "Draft"
+  ]
+ },
+ "LifePulseLink": {
+  "title": "Life Pulse Link",
+  "route": null,
+  "controls": [
+   "Next move",
+   "Review progress"
+  ],
+  "fields": []
+ },
+ "LifePulseDesk": {
+  "title": "Life review",
+  "route": null,
+  "controls": [
+   "Next move",
+   "Plan the next hour",
+   "Review dependencies and permissions",
+   "Goal milestones",
+   "Compare complete days",
+   "Period",
+   "Include spending and income",
+   "Compare a job, course or housing change",
+   "Include health and training",
+   "Try again",
+   "Next steps",
+   "Log time"
+  ],
+  "fields": [
+   "Period"
+  ]
+ },
+ "LifeRecordReview": {
+  "title": "Life Record Review",
+  "route": null,
+  "controls": [
+   "Review new ",
+   "Undo or check interrupted save",
+   "Keep record and forget undo",
+   "Create ",
+   "Undo creation"
+  ],
+  "fields": []
+ },
+ "LifeSetup": {
+  "title": "Friday Life Setup",
+  "route": null,
+  "controls": [
+   "Retry secure storage",
+   "Open Live Editor",
+   "Pause",
+   "Done",
+   "Remove answer",
+   "Create record",
+   "Your life in Compass",
+   "Apply new display preferences when confirmed",
+   "Undo last interview answer",
+   "Review conversation update",
+   "Dismiss suggestion",
+   "Apple permissions and notifications"
+  ],
+  "fields": [
+   "Your answer"
+  ]
+ },
+ "LiveAccess": {
+  "title": "Repair with Friday",
+  "route": null,
+  "controls": [
+   "Retry",
+   "Repair with Friday",
+   "Server and model settings",
+   "Review server connection",
+   "Review Google consent",
+   "Manage bank access",
+   "Manual credit tracking",
+   "Test a short AI reply",
+   "Test OpenRouter free backup separately",
+   "Include a live Plaid account read",
+   "Cancel checks",
+   "Check connections"
+  ],
+  "fields": []
+ },
+ "LocalRecovery": {
+  "title": "Offline recovery",
+  "route": 38,
+  "controls": [
+   "Check storage integrity",
+   "Sealed personal notes",
+   "Offline encrypted copy",
+   "Include Life Setup answers and current place",
+   "Verify and export to Files",
+   "Original key for an older backup (optional)",
+   "Check a saved copy",
+   "Resume previously active routines",
+   "Restore interview only if none exists",
+   "Restore missing records",
+   "Discard preview"
+  ],
+  "fields": [
+   "Original key for an older backup (optional)"
+  ]
+ },
+ "RecoveryRehearsal": {
+  "title": "Recovery Rehearsal",
+  "route": null,
+  "controls": [
+   "Test a complete restore in memory"
+  ],
+  "fields": []
+ },
+ "LocationReminders": {
+  "title": "Location reminders",
+  "route": null,
+  "controls": [
+   "Allow location while using Compass",
+   "Request temporary precision",
+   "Allow notifications",
+   "Open iPhone settings",
+   "Alert",
+   "Reminder visible in notifications",
+   "Notify on",
+   "Use current location",
+   "Latitude, e.g. 37.78",
+   "Longitude, e.g. -122.41",
+   "Repeat on each crossing",
+   "Review reminder"
+  ],
+  "fields": [
+   "Reminder visible in notifications",
+   "Notify on",
+   "Latitude, e.g. 37.78",
+   "Longitude, e.g. -122.41"
+  ]
+ },
+ "MailFollowUp": {
+  "title": "Follow up",
+  "route": null,
+  "controls": [
+   "On-device review",
+   "Use ",
+   "Draft a reply in Apple Mail",
+   "Follow-up title",
+   "When",
+   "Save follow-up in Compass Tasks",
+   "Event location",
+   "Use detected address",
+   "Optional event link",
+   "Event alert",
+   "Review in Apple Calendar"
+  ],
+  "fields": [
+   "Follow-up title",
+   "When",
+   "Event location",
+   "Optional event link",
+   "Event alert"
+  ]
+ },
+ "MediaDesk": {
+  "title": "Photos and PDF",
+  "route": 7,
+  "controls": [
+   "Edit a photo"
+  ],
+  "fields": []
+ },
+ "PhotoAdjustments": {
+  "title": "Photo editor",
+  "route": null,
+  "controls": [
+   "Edited photo preview",
+   "Editing tools",
+   "Center crop",
+   "Mirror horizontally",
+   "Rotate clockwise",
+   "Reset edits",
+   "Maximum edge before crop",
+   "Save JPEG to Files",
+   "Prepare JPEG copy"
+  ],
+  "fields": [
+   "Editing tools",
+   "Center crop",
+   "Maximum edge before crop"
+  ]
+ },
+ "MemoryAccess": {
+  "title": "AI memory access",
+  "route": null,
+  "controls": [
+   "New permissions last",
+   "Remove all permissions"
+  ],
+  "fields": [
+   "New permissions last"
+  ]
+ },
+ "LocalSemanticSearch": {
+  "title": "Related memories",
+  "route": 44,
+  "controls": [
+   "Search by idea or phrase",
+   "Find related memories on device",
+   "Stop search",
+   "Clear search"
+  ],
+  "fields": [
+   "Search by idea or phrase"
+  ]
+ },
+ "MemoryLearning": {
+  "title": "Memory organizer",
+  "route": null,
+  "controls": [
+   "Reset filters",
+   "Learn from saved chats",
+   "On this device",
+   "Show",
+   "Topic"
+  ],
+  "fields": [
+   "Show",
+   "Topic"
+  ]
+ },
+ "MemoryPolicyEditor": {
+  "title": "Memory Policy Editor",
+  "route": null,
+  "controls": [
+   "Topic",
+   "Pin above recent notes",
+   "Keep out of AI memory requests",
+   "Move to archive",
+   "Review date",
+   "Revisit",
+   "Mark reviewed and remove date",
+   "Save settings",
+   "Cancel"
+  ],
+  "fields": [
+   "Topic",
+   "Revisit"
+  ]
+ },
+ "ReviewedLearning": {
+  "title": "Reviewed learning",
+  "route": null,
+  "controls": [
+   "Review saved conversations",
+   "Find a conversation",
+   "Draft recap of last five requests",
+   "Review • ",
+   "Review or correct a memory",
+   "Title or preference topic",
+   "Reviewed wording",
+   "Save as",
+   "Review changes",
+   "Undo last correction"
+  ],
+  "fields": [
+   "Find a conversation",
+   "Title or preference topic",
+   "Reviewed wording",
+   "Save as"
+  ]
+ },
+ "MessageDesk": {
+  "title": "Compose text or email",
+  "route": 13,
+  "controls": [
+   "Delivery",
+   "Choose from Contacts",
+   "Review phone call",
+   "Use a template",
+   "Cc, comma separated",
+   "Bcc, comma separated",
+   "Subject",
+   "Write a message",
+   "Name for {name}",
+   "Fill name and today’s date",
+   "Update template for this session",
+   "Reply tracking"
+  ],
+  "fields": [
+   "Delivery",
+   "Cc, comma separated",
+   "Bcc, comma separated",
+   "Subject",
+   "Write a message",
+   "Name for {name}",
+   "Tracking label"
+  ]
+ },
+ "SystemMessageComposer": {
+  "title": "System Message Composer",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "ContactAddressPicker": {
+  "title": "Contact Address Picker",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "MissionHost": {
+  "title": "Mission Host",
+  "route": null,
+  "controls": [
+   "Close"
+  ],
+  "fields": []
+ },
+ "AgentDesk": {
+  "title": "Agents",
+  "route": 10,
+  "controls": [
+   "Load protected missions",
+   "Review and release emergency stop",
+   "Allow new work",
+   "Create mission",
+   "Emergency stop",
+   "Environment",
+   "Mission desk",
+   "Show",
+   "Process due local steps",
+   "Friday supervision",
+   "Agent Directory and Agent Studio",
+   "Collaborative meetings and reports"
+  ],
+  "fields": [
+   "Environment",
+   "Show",
+   "Division"
+  ]
+ },
+ "CrewBadge": {
+  "title": "Crew Badge",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CrewStage": {
+  "title": "Crew Stage",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CrewOrbit": {
+  "title": "Crew Orbit",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CrewRow": {
+  "title": "Crew Row",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CrewComposer": {
+  "title": "Mission briefing",
+  "route": null,
+  "controls": [
+   "Start from a Friday briefing",
+   "Objective",
+   "Suggest a team from the objective",
+   "Read sequence • up to eight agents",
+   "Remove ",
+   "Assign agent",
+   "Schedule",
+   "Earliest run",
+   "Deadline",
+   "Finish by",
+   "Repeat",
+   "After"
+  ],
+  "fields": [
+   "Objective",
+   "Earliest run",
+   "Finish by",
+   "Repeat",
+   "After"
+  ]
+ },
+ "CrewDictation": {
+  "title": "Crew Dictation",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CrewDirectory": {
+  "title": "Agent Directory",
+  "route": null,
+  "controls": [
+   "Create from an approved template"
+  ],
+  "fields": []
+ },
+ "CrewStudio": {
+  "title": "Agent Studio",
+  "route": null,
+  "controls": [
+   "Template",
+   "Require approval for every recurrence",
+   "Name",
+   "Style",
+   "Additional advice instructions",
+   "Energy hue",
+   "Voice",
+   "Local authority",
+   "Expire this access",
+   "Access ends",
+   "Suspended",
+   "Retired"
+  ],
+  "fields": [
+   "Template",
+   "Name",
+   "Style",
+   "Additional advice instructions",
+   "Voice",
+   "Local authority",
+   "Access ends"
+  ]
+ },
+ "CrewProfile": {
+  "title": "Disclosure review",
+  "route": null,
+  "controls": [
+   "Private notes and conversation",
+   "Use as a correction",
+   "Remove",
+   "Read aloud",
+   "Stop speech",
+   "Ask or record a correction",
+   "Save as local guidance",
+   "Include last four excerpts in preview",
+   "Include two shared guidance excerpts",
+   "Cancel request",
+   "Review AI question",
+   "Send to "
+  ],
+  "fields": [
+   "Ask or record a correction"
+  ]
+ },
+ "CrewReview": {
+  "title": "Mission review",
+  "route": null,
+  "controls": [
+   "Reassign for review",
+   "Control",
+   "Reopen as a new review",
+   "Change objective, team or priority",
+   "Review and authorize local reads",
+   "Approve listed scope",
+   "Process approved steps now",
+   "Pause",
+   "New start",
+   "Remove deadline for review",
+   "Reschedule for review",
+   "Cancel remaining work"
+  ],
+  "fields": [
+   "New start",
+   "Note",
+   "Add to the meeting"
+  ]
+ },
+ "CrewReports": {
+  "title": "Meetings and reports",
+  "route": null,
+  "controls": [
+   "Prepare team briefing",
+   "Scheduled briefings"
+  ],
+  "fields": []
+ },
+ "CrewMemory": {
+  "title": "Collective memory",
+  "route": null,
+  "controls": [
+   "Confirmed guidance",
+   "Save guidance",
+   "Remove"
+  ],
+  "fields": [
+   "Confirmed guidance"
+  ]
+ },
+ "CrewMetrics": {
+  "title": "Performance",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CrewControls": {
+  "title": "Authority and resources",
+  "route": null,
+  "controls": [
+   "Resource budget",
+   "Permit reviewed AI prompts",
+   "Require approval for every recurrence",
+   "Allow local steps during routine refresh",
+   "Suggest missions from deadlines and failed checks",
+   "Suspend divisions",
+   "Block tools for everyone",
+   "Activity"
+  ],
+  "fields": []
+ },
+ "CrewAvatar": {
+  "title": "Crew Avatar",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "CrewConsult": {
+  "title": "Evidence review",
+  "route": null,
+  "controls": [
+   "Question for the team",
+   "Ask about a finding or challenge a conclusion",
+   "Choose a verified source",
+   "Cancel active request",
+   "Contributions",
+   "Authorize this request",
+   "Cancel"
+  ],
+  "fields": [
+   "Ask about a finding or challenge a conclusion"
+  ]
+ },
+ "MoneyHistory": {
+  "title": "Money history",
+  "route": 40,
+  "controls": [
+   "Monthly spending",
+   "Month containing",
+   "Remove limit",
+   "Net worth history",
+   "Remove snapshot",
+   "Monthly limits",
+   "Keyword, e.g. Travel",
+   "Monthly USD",
+   "Save limit",
+   "Personal balance sheet",
+   "As of",
+   "Total assets in USD"
+  ],
+  "fields": [
+   "Month containing",
+   "Keyword, e.g. Travel",
+   "Monthly USD",
+   "As of",
+   "Total assets in USD",
+   "Total debt in USD"
+  ]
+ },
+ "MonitorRuleEditor": {
+  "title": "Monitor rule",
+  "route": null,
+  "controls": [
+   "When results arrive",
+   "Flag results",
+   "Public phrase only",
+   "Pause recurring job after a match",
+   "Review rule",
+   "Cancel",
+   "Save on server"
+  ],
+  "fields": [
+   "Flag results",
+   "Public phrase only"
+  ]
+ },
+ "MonitorFollowUp": {
+  "title": "Monitor Follow Up",
+  "route": null,
+  "controls": [
+   "Due",
+   "Save review task",
+   "Save result to Studio"
+  ],
+  "fields": [
+   "Due"
+  ]
+ },
+ "MonthPlan": {
+  "title": "Plan ahead",
+  "route": null,
+  "controls": [
+   "Period",
+   "Previous period",
+   "Jump to date",
+   "Next period",
+   "Today",
+   "Task and event alerts",
+   "Sources",
+   "Include completed tasks",
+   "Include Apple Calendar",
+   "Refresh events",
+   "Edit recurrence or delete",
+   "Move or resize • drag onto a date"
+  ],
+  "fields": [
+   "Period",
+   "Jump to date"
+  ]
+ },
+ "MonthlyBudget": {
+  "title": "Monthly budget",
+  "route": null,
+  "controls": [
+   "Manage spending alerts",
+   "Monthly spending limit • this device",
+   "New limit in USD",
+   "Save limit",
+   "Remove limit",
+   "Six months • select a bar",
+   "Trend"
+  ],
+  "fields": [
+   "New limit in USD",
+   "Trend"
+  ]
+ },
+ "NativeActivityCenter": {
+  "title": "Activity",
+  "route": 68,
+  "controls": [
+   "Activity"
+  ],
+  "fields": [
+   "Activity"
+  ]
+ },
+ "ActivityFriday": {
+  "title": "Activity Friday",
+  "route": null,
+  "controls": [
+   "Friday",
+   "Approval requested",
+   "Respond to Friday"
+  ],
+  "fields": []
+ },
+ "ActivityMissions": {
+  "title": "Activity Missions",
+  "route": null,
+  "controls": [
+   "Mission storage",
+   "Reload saved missions",
+   "Finished missions",
+   "Mission decisions",
+   "Review before running",
+   "Paused, blocked or failed",
+   "Mission review",
+   "Cancel mission",
+   "Enable mission processing",
+   "Cancel consultation",
+   "Review resuming local missions",
+   "Stop all local missions"
+  ],
+  "fields": []
+ },
+ "ActivityCheckpoints": {
+  "title": "Activity Checkpoints",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "ActivityWatch": {
+  "title": "Activity Watch",
+  "route": null,
+  "controls": [
+   "Apple Watch",
+   "Review Watch requests"
+  ],
+  "fields": []
+ },
+ "ActivityConnections": {
+  "title": "Activity Connections",
+  "route": null,
+  "controls": [
+   "Connection checks",
+   "Connections",
+   "Cancel automatic check",
+   "Test or retry connections",
+   "All connections and permissions",
+   "Encrypted sync",
+   "Resolve conflicting records",
+   "Retry pending",
+   "Scheduled sync paused",
+   "Resume scheduled synchronization",
+   "Resume",
+   "Pause scheduled sync and checks"
+  ],
+  "fields": []
+ },
+ "ActivityBackground": {
+  "title": "Activity Background",
+  "route": null,
+  "controls": [
+   "Automatic runs paused",
+   "Scheduled server operations",
+   "Mission limits and permissions",
+   "Friday and automation permissions",
+   "Upcoming routines",
+   "Routines paused",
+   "Manage routines",
+   "Workflow recovery",
+   "Review and resume eligible retries"
+  ],
+  "fields": []
+ },
+ "ActivityChanges": {
+  "title": "Activity Changes",
+  "route": null,
+  "controls": [
+   "Saved specialist reports",
+   "Reports and specialist tools",
+   "Friday changes",
+   "Decision history",
+   "Memory revisions",
+   "Recorded routine runs"
+  ],
+  "fields": []
+ },
+ "ApplePushPanel": {
+  "title": "Remote check-ins",
+  "route": null,
+  "controls": [
+   "Apple push check-in",
+   "Register with Apple",
+   "Check-in",
+   "Schedule check-in",
+   "Remove device and cancel pending check-ins",
+   "Schedule generic alert"
+  ],
+  "fields": [
+   "Check-in"
+  ]
+ },
+ "NativeAlerts": {
+  "title": "Focus and alerts",
+  "route": 53,
+  "controls": [
+   "Complete task",
+   "Leave open",
+   "New reminder",
+   "Allow notifications",
+   "Manage"
+  ],
+  "fields": []
+ },
+ "AlertRow": {
+  "title": "Alert Row",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "AlertEditor": {
+  "title": "New reminder",
+  "route": null,
+  "controls": [
+   "On this iPhone",
+   "What should Compass remind you about?",
+   "First alert",
+   "Open when tapped",
+   "Repeat",
+   "Schedule reminder",
+   "Other schedules",
+   "Apple Reminders and existing alerts",
+   "Done"
+  ],
+  "fields": [
+   "What should Compass remind you about?",
+   "First alert",
+   "Open when tapped",
+   "Repeat"
+  ]
+ },
+ "AlertSchedule": {
+  "title": "Schedules",
+  "route": null,
+  "controls": [
+   "Show schedules",
+   "Reminders and snoozes",
+   "Cancel schedule",
+   "Upcoming on this device"
+  ],
+  "fields": [
+   "Show schedules"
+  ]
+ },
+ "AlertHistory": {
+  "title": "Alert history",
+  "route": null,
+  "controls": [
+   "Mark all read",
+   "Clear history",
+   "Unread"
+  ],
+  "fields": []
+ },
+ "AlertSettings": {
+  "title": "Alert settings",
+  "route": null,
+  "controls": [
+   "Local delivery",
+   "Choose automatic alerts",
+   "Include private details in notifications",
+   "Notification sound",
+   "In-app haptics",
+   "App badge for observed unread alerts",
+   "Quiet hours",
+   "Delay timed alerts",
+   "Quiet hours per day",
+   "From",
+   "Until",
+   "Check delivery"
+  ],
+  "fields": [
+   "From",
+   "Until"
+  ]
+ },
+ "LifeLaunchRow": {
+  "title": "Life Launch Row",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "LifeDirectory": {
+  "title": "All workspaces",
+  "route": null,
+  "controls": [
+   "Planner",
+   "All workspaces",
+   "Favorites",
+   "Recent"
+  ],
+  "fields": []
+ },
+ "MissionsDestination": {
+  "title": "Missions Destination",
+  "route": null,
+  "controls": [
+   "Activity",
+   "Permissions and limits"
+  ],
+  "fields": []
+ },
+ "DestinationCloseBar": {
+  "title": "Destination Close Bar",
+  "route": null,
+  "controls": [
+   "Done"
+  ],
+  "fields": []
+ },
+ "ProfileDestination": {
+  "title": "Profile",
+  "route": null,
+  "controls": [
+   "Personal information",
+   "Friday Life Setup",
+   "Inbox",
+   "Activity and approvals",
+   "Administration",
+   "Settings",
+   "Connections",
+   "Friday permissions",
+   "Setup and verification",
+   "Crash and stability reports",
+   "Backup and recovery",
+   "Lock Compass"
+  ],
+  "fields": []
+ },
+ "CompassDestinations": {
+  "title": "Compass Destinations",
+  "route": null,
+  "controls": [
+   "Today",
+   "Life",
+   "Friday",
+   "Missions",
+   "Search",
+   "Done"
+  ],
+  "fields": []
+ },
+ "TodayActions": {
+  "title": "Today Actions",
+  "route": null,
+  "controls": [
+   "Profile",
+   "Settings",
+   "Ask Friday",
+   "Friday commands"
+  ],
+  "fields": []
+ },
+ "FridaySessionEvents": {
+  "title": "Friday Session Events",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FridayConversationDestination": {
+  "title": "Friday Conversation Destination",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "AssistantScreen": {
+  "title": "Assistant",
+  "route": null,
+  "controls": [
+   "Close",
+   "Done",
+   "Command center",
+   "Offline coaching",
+   "AI focus",
+   "Share up to eight AI messages for context",
+   "Include eligible saved AI turns after relaunch",
+   "Inspect AI context",
+   "Read last reply aloud",
+   "Draft an example action sequence",
+   "Recall from saved chats",
+   "Saved chats"
+  ],
+  "fields": [
+   "AI focus",
+   "Message Compass…",
+   "Response preference",
+   "End speech after silence",
+   "Voice"
+  ]
+ },
+ "MoreScreen": {
+  "title": "Search",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "NativeCalendarScreen": {
+  "title": "Calendar",
+  "route": 17,
+  "controls": [
+   "Allow access and refresh",
+   "Move events and tasks by week or month",
+   "Timers and Compass alerts",
+   "New Apple Calendar event",
+   "Title",
+   "Start",
+   "Check conflicts and save",
+   "Next 30 days",
+   "Edit, repeat or delete in Calendar"
+  ],
+  "fields": [
+   "Title",
+   "Start"
+  ]
+ },
+ "NativeReminderScreen": {
+  "title": "Reminders",
+  "route": 18,
+  "controls": [
+   "Timers and Compass alerts",
+   "Permission",
+   "Preview and schedule a series",
+   "Enable notifications",
+   "New reminder",
+   "Reminder",
+   "Repeat",
+   "Date and time",
+   "Time",
+   "Weekday and time",
+   "Schedule reminder",
+   "Manage Compass schedules"
+  ],
+  "fields": [
+   "Reminder",
+   "Repeat",
+   "Date and time",
+   "Time",
+   "Weekday and time"
+  ]
+ },
+ "NativeHealthScreen": {
+  "title": "Apple Health",
+  "route": 22,
+  "controls": [
+   "Apple Health",
+   "Read selected categories"
+  ],
+  "fields": []
+ },
+ "NativeFinanceScreen": {
+  "title": "Finances",
+  "route": 21,
+  "controls": [
+   "On this device",
+   "Assets, debts and savings goals",
+   "Interactive cash flow",
+   "Timers and bill alerts",
+   "Cash outlook and savings room",
+   "Monthly budget",
+   "Category limits and net worth",
+   "Income, debt and recurring expenses",
+   "Bills and subscriptions",
+   "Reconcile CSV",
+   "Manual transactions",
+   "Connected accounts"
+  ],
+  "fields": []
+ },
+ "NativeWatchScreen": {
+  "title": "Apple Watch",
+  "route": 23,
+  "controls": [
+   "Apple Watch",
+   "Send current counts",
+   "Include today's wellness totals",
+   "Share task titles and due dates",
+   "Stop sharing and discard requests",
+   "Share and review each request",
+   "Completion requests",
+   "Approve completion",
+   "Dismiss request"
+  ],
+  "fields": []
+ },
+ "NativeBackendSettingsScreen": {
+  "title": "Private AI connection",
+  "route": 62,
+  "controls": [
+   "Private backend",
+   "HTTPS backend URL",
+   "Owner token",
+   "Save secure connection",
+   "Test connection",
+   "Connected AI • this session",
+   "Discover Groq models",
+   "Chat model",
+   "Allow automatic OpenRouter backup",
+   "Security",
+   "Disconnect backend"
+  ],
+  "fields": [
+   "HTTPS backend URL",
+   "Owner token",
+   "Chat model"
+  ]
+ },
+ "NativeSettingsLinks": {
+  "title": "Native Settings Links",
+  "route": null,
+  "controls": [
+   "Backend connection"
+  ],
+  "fields": []
+ },
+ "NativeDailyBriefingScreen": {
+  "title": "Daily briefing",
+  "route": null,
+  "controls": [
+   "Daily progress",
+   "Suggested priorities"
+  ],
+  "fields": []
+ },
+ "NativeMemoryScreen": {
+  "title": "Memory",
+  "route": 19,
+  "controls": [
+   "Save preference statements",
+   "Organize and review preferences",
+   "Search related ideas",
+   "Manage AI memory access",
+   "Review duplicates and conflicts",
+   "Edit",
+   "Delete",
+   "Delete memory"
+  ],
+  "fields": []
+ },
+ "AddNativeMemorySheet": {
+  "title": "Save memory",
+  "route": null,
+  "controls": [
+   "Memory",
+   "Memory title",
+   "What should Compass remember?",
+   "Cancel",
+   "Save"
+  ],
+  "fields": [
+   "Memory title"
+  ]
+ },
+ "NativeVaultSettingsScreen": {
+  "title": "Encrypted sync",
+  "route": 20,
+  "controls": [
+   "Offline backup and recovery",
+   "End-to-end encrypted sync",
+   "Reveal saved recovery key",
+   "Hide recovery key",
+   "Create recovery key",
+   "Copy recovery key",
+   "Import recovery key",
+   "Save imported recovery key",
+   "Retry interrupted sync while unlocked",
+   "Retry pending for the original connection and key",
+   "Sync saved selection now",
+   "Recover previous conflict versions"
+  ],
+  "fields": [
+   "Import recovery key"
+  ]
+ },
+ "OfficeDesk": {
+  "title": "Documents and spreadsheets",
+  "route": 6,
+  "controls": [
+   "Workspace",
+   "Clear both local working copies",
+   "Clear both working copies",
+   "Open copy",
+   "Save CSV",
+   "Convert to plain text",
+   "Remove styles",
+   "Document text",
+   "Value or formula",
+   "Choose file",
+   "Document tools",
+   "Layout, tables, pictures and fields"
+  ],
+  "fields": [
+   "Workspace",
+   "Value or formula",
+   "Find exact text",
+   "Replace with",
+   "Bottom-right cell, e.g. D10",
+   "Worksheet",
+   "Worksheet name"
+  ]
+ },
+ "PDFLineEditor": {
+  "title": "Replace in place",
+  "route": null,
+  "controls": [
+   "Original selection",
+   "Replacement text",
+   "Alignment",
+   "Match available source font",
+   "Rebuild searchable text layer",
+   "Bold",
+   "Text",
+   "Background",
+   "Review the edited page",
+   "Edited page showing ",
+   "Apply to copy",
+   "Preview in place"
+  ],
+  "fields": [
+   "Alignment",
+   "Text",
+   "Background"
+  ]
+ },
+ "PDFSurface": {
+  "title": "PDFSurface",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "PDFMarkupDesk": {
+  "title": "PDF markup",
+  "route": null,
+  "controls": [
+   "Open PDF",
+   "Undo",
+   "Save copy",
+   "Find text",
+   "Next",
+   "Markup",
+   "Replace selection in place",
+   "Cover selection with typed text",
+   "Rewrite page text",
+   "Update existing annotation",
+   "Highlight",
+   "Underline"
+  ],
+  "fields": [
+   "Find text",
+   "Page",
+   "Comment or text",
+   "Size"
+  ]
+ },
+ "PDFTextEditor": {
+  "title": "Edit page text",
+  "route": null,
+  "controls": [
+   "Page contents",
+   "Find and replace",
+   "Find exact text",
+   "Replace with",
+   "Replace all",
+   "Undo replacement",
+   "Review replacement",
+   "Cancel",
+   "Done",
+   "Preview of rebuilt page",
+   "Replace original page in copy",
+   "Keep editing"
+  ],
+  "fields": [
+   "Find exact text",
+   "Replace with"
+  ]
+ },
+ "ParagraphList": {
+  "title": "Paragraph List",
+  "route": null,
+  "controls": [
+   "Add paragraph"
+  ],
+  "fields": []
+ },
+ "EditParagraph": {
+  "title": "Edit Paragraph",
+  "route": null,
+  "controls": [
+   "Alignment preview ",
+   "Alignment",
+   "Add text segment",
+   "Save"
+  ],
+  "fields": [
+   "Alignment"
+  ]
+ },
+ "RunControls": {
+  "title": "Run Controls",
+  "route": null,
+  "controls": [
+   "Text",
+   "Optional HTTPS hyperlink",
+   "Highlight",
+   "Baseline",
+   "Bold",
+   "Italic",
+   "Underline",
+   "Strike through",
+   "Font • ",
+   "Default",
+   "Color • ",
+   "Navy"
+  ],
+  "fields": [
+   "Text",
+   "Optional HTTPS hyperlink",
+   "Highlight",
+   "Baseline"
+  ]
+ },
+ "PermissionDesk": {
+  "title": "Permissions and diagnostics",
+  "route": 61,
+  "controls": [
+   "Crash and stability",
+   "Account security and privacy",
+   "Reload device capabilities",
+   "Daily briefing",
+   "Device permissions",
+   "Open iOS permissions",
+   "Readiness",
+   "Check backend now",
+   "Send test greeting to free backup"
+  ],
+  "fields": []
+ },
+ "PersonalAppleDesk": {
+  "title": "Apple Watch options",
+  "route": null,
+  "controls": [
+   "Mirror iPhone alerts",
+   "Test in 10 seconds",
+   "I received the test on my Watch",
+   "Clear confirmation",
+   "Configure alerts and briefings",
+   "Use existing Watch workouts",
+   "Review Apple Health XML",
+   "Project 365 and workouts",
+   "Personal edition"
+  ],
+  "fields": []
+ },
+ "ProfileActions": {
+  "title": "Apply your answers",
+  "route": null,
+  "controls": [
+   "Review memory privacy"
+  ],
+  "fields": []
+ },
+ "ProfileApplication": {
+  "title": "Personalize",
+  "route": null,
+  "controls": [
+   "Saved answer",
+   "Choose a destination",
+   "Use for",
+   "Review change",
+   "Apply to Compass",
+   "Focus",
+   "Direction",
+   "Totals",
+   "Shortcuts",
+   "Monthly USD limit",
+   "Measure",
+   "Your chosen daily target"
+  ],
+  "fields": [
+   "Use for",
+   "Monthly USD limit",
+   "Measure",
+   "Your chosen daily target",
+   "Short title",
+   "When",
+   "Repeat"
+  ]
+ },
+ "ProfileInterview": {
+  "title": "Profile",
+  "route": 26,
+  "controls": [
+   "Interview with Friday",
+   "Apply answers to Compass",
+   "Only unanswered questions",
+   "Every topic has an answer",
+   "Manage memories"
+  ],
+  "fields": []
+ },
+ "GuidedInterview": {
+  "title": "Guided Interview",
+  "route": null,
+  "controls": [
+   "Your answer",
+   "Ask Friday a follow-up",
+   "Optional clarification",
+   "Add clarification to my answer",
+   "Back",
+   "Skip",
+   "Save and continue",
+   "Apply answers to Compass",
+   "Return to profile",
+   "Done",
+   "Send for one follow-up"
+  ],
+  "fields": [
+   "Your answer",
+   "Optional clarification"
+  ]
+ },
+ "ProgressDesk": {
+  "title": "Progress and habits",
+  "route": 5,
+  "controls": [
+   "Skill tree and achievements",
+   "Goals and checkpoints",
+   "Project milestones and shoots",
+   "Task priority and scheduling",
+   "Delete",
+   "Cancel",
+   "Weekly review",
+   "Habits • last seven days",
+   "New habit",
+   "Skill",
+   "Add habit"
+  ],
+  "fields": [
+   "New habit",
+   "Skill"
+  ]
+ },
+ "TaskPlanEditor": {
+  "title": "Task settings",
+  "route": null,
+  "controls": [
+   "Goal",
+   "Clear all",
+   "Priority",
+   "Repeat",
+   "Save task settings"
+  ],
+  "fields": [
+   "Goal",
+   "Priority",
+   "Repeat"
+  ]
+ },
+ "Project365Desk": {
+  "title": "Project 365",
+  "route": null,
+  "controls": [
+   "Your year",
+   "Retry workout recovery",
+   "Training focus",
+   "Gentle volume",
+   "Earlier",
+   "Today",
+   "Later",
+   "Jump to date",
+   "Training minutes • last seven days",
+   "Recovery ratings",
+   "Review Apple Health XML"
+  ],
+  "fields": [
+   "Training focus",
+   "Jump to date"
+  ]
+ },
+ "Project365Session": {
+  "title": "Project365Session",
+  "route": null,
+  "controls": [
+   "Take a recovery day",
+   "Session clock",
+   "Use elapsed minutes",
+   "Movement",
+   "Group",
+   "Undo set",
+   "Add exercise",
+   "Add timed activity",
+   "Confirm actual activity",
+   "How did you feel?",
+   "Save day",
+   "Discard session"
+  ],
+  "fields": [
+   "Movement",
+   "Group",
+   "How did you feel?"
+  ]
+ },
+ "ProjectDesk": {
+  "title": "Projects",
+  "route": 29,
+  "controls": [
+   "New project",
+   "Project type",
+   "Project name",
+   "Create project",
+   "Project board",
+   "Delete",
+   "Project journal",
+   "Cancel"
+  ],
+  "fields": [
+   "Project type",
+   "Project name",
+   "Project board"
+  ]
+ },
+ "ProjectDetail": {
+  "title": "Project Detail",
+  "route": null,
+  "controls": [
+   "All steps finished",
+   "Project name",
+   "Add to checklist",
+   "Remove",
+   "Add next item to Tasks",
+   "Share project summary",
+   "Photography estimate",
+   "Hourly USD rate",
+   "Other expenses in USD",
+   "Save rate and expenses"
+  ],
+  "fields": [
+   "Project name",
+   "Hourly USD rate",
+   "Other expenses in USD"
+  ]
+ },
+ "RecoveryRotationPanel": {
+  "title": "Recovery Rotation Panel",
+  "route": null,
+  "controls": [
+   "Protected checkpoints",
+   "Save encrypted checkpoints",
+   "Also check during iOS background refresh",
+   "Save checkpoint now",
+   "Review newest readable copy",
+   "Delete checkpoints",
+   "Delete local checkpoints"
+  ],
+  "fields": []
+ },
+ "RememberedAccess": {
+  "title": "Remembered access",
+  "route": null,
+  "controls": [
+   "This iPhone",
+   "Apple permissions and diagnostics",
+   "Sign-ins",
+   "Live account checks",
+   "Google Calendar access",
+   "Gmail access",
+   "Bank access and cached records",
+   "Friday",
+   "Review memory access",
+   "Review action permissions",
+   "Working copies",
+   "Check local storage"
+  ],
+  "fields": []
+ },
+ "RemoteMission": {
+  "title": "AI mission",
+  "route": null,
+  "controls": [
+   "Output not saved",
+   "Retry local save only",
+   "Stop mission",
+   "Mission complete",
+   "Build linked tasks from reports",
+   "Prepare this step",
+   "What should this team accomplish?",
+   "Insert available report for editing",
+   "Optional context for this step only",
+   "Remove context",
+   "Handoff • edit or remove before sending",
+   "Combine all previous reports"
+  ],
+  "fields": [
+   "What should this team accomplish?",
+   "Optional context for this step only",
+   "Handoff • edit or remove before sending"
+  ]
+ },
+ "MissionRecoveryList": {
+  "title": "Mission Recovery List",
+  "route": null,
+  "controls": [
+   "Unfinished AI missions",
+   "Delete checkpoint"
+  ],
+  "fields": []
+ },
+ "MissionTaskBuilder": {
+  "title": "Mission tasks",
+  "route": null,
+  "controls": [
+   "Save linked tasks in Planner",
+   "Edit proposal",
+   "Choose report lines",
+   "Task titles",
+   "Preview schedule"
+  ],
+  "fields": []
+ },
+ "SourceCitation": {
+  "title": "Source Citation",
+  "route": null,
+  "controls": [
+   "Review evidence"
+  ],
+  "fields": []
+ },
+ "ResearchMonitor": {
+  "title": "Monitoring",
+  "route": 33,
+  "controls": [
+   "Evidence notebook and cited reports",
+   "Public topic",
+   "Frequency",
+   "Next run",
+   "Review monitor",
+   "Refresh monitors",
+   "Monitor history",
+   "Topic, answer or title",
+   "Latest run",
+   "Copy settings into schedule form",
+   "Confirm ",
+   "Cancel"
+  ],
+  "fields": [
+   "Public topic",
+   "Frequency",
+   "Next run",
+   "Topic, answer or title",
+   "Latest run"
+  ]
+ },
+ "DailySuggestion": {
+  "title": "Daily Suggestion",
+  "route": null,
+  "controls": [
+   "Review today’s priorities",
+   "Dismiss today"
+  ],
+  "fields": []
+ },
+ "ReviewJournal": {
+  "title": "Daily review",
+  "route": 48,
+  "controls": [
+   "Compare recent outcomes",
+   "Today",
+   "Priority review",
+   "Save report",
+   "Print or save PDF",
+   "Daily review suggestion on Home",
+   "Save a daily report when active",
+   "Evening review",
+   "What worked? What should change?",
+   "Save reflection",
+   "Set a measurable next action",
+   "Complete or reopen actions"
+  ],
+  "fields": [
+   "What worked? What should change?"
+  ]
+ },
+ "FollowUpEditor": {
+  "title": "Follow-up",
+  "route": null,
+  "controls": [
+   "Next action",
+   "Specific next action",
+   "Due",
+   "Save task"
+  ],
+  "fields": [
+   "Specific next action",
+   "Due"
+  ]
+ },
+ "ReviewTools": {
+  "title": "Review tools",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "TrainingReview": {
+  "title": "Training",
+  "route": null,
+  "controls": [
+   "Record completed training",
+   "Log session",
+   "Seven-day training draft",
+   "Start",
+   "Add reviewed sessions to Tasks",
+   "Strength • last 28 days",
+   "Exercise",
+   "Log set"
+  ],
+  "fields": [
+   "Start",
+   "Exercise"
+  ]
+ },
+ "SourceReview": {
+  "title": "Evidence review",
+  "route": null,
+  "controls": [
+   "Find a report",
+   "Reports with links",
+   "Research",
+   "My assessments"
+  ],
+  "fields": [
+   "Find a report"
+  ]
+ },
+ "EvidenceForm": {
+  "title": "Inspect sources",
+  "route": null,
+  "controls": [
+   "Sources I inspected",
+   "My assessment",
+   "Claim",
+   "Verdict",
+   "Save assessment"
+  ],
+  "fields": [
+   "Claim",
+   "Verdict"
+  ]
+ },
+ "DecisionReview": {
+  "title": "Decision assistant",
+  "route": null,
+  "controls": [
+   "Review before spending",
+   "Manage bills",
+   "Next 12 unfinished tasks",
+   "Review progress and reschedule",
+   "Habit check-ins declining this week",
+   "Savings target • USD",
+   "Current savings",
+   "Target",
+   "Weekly contribution",
+   "Record a decision"
+  ],
+  "fields": [
+   "Current savings",
+   "Target",
+   "Weekly contribution"
+  ]
+ },
+ "RootView": {
+  "title": "Root View",
+  "route": null,
+  "controls": [
+   "Dismiss",
+   "Done"
+  ],
+  "fields": []
+ },
+ "NativeCompassTabView": {
+  "title": "Native Compass Tab View",
+  "route": null,
+  "controls": [
+   "Done"
+  ],
+  "fields": []
+ },
+ "HomeActivityLink": {
+  "title": "Home Activity Link",
+  "route": null,
+  "controls": [
+   "Activity"
+  ],
+  "fields": []
+ },
+ "HomeScreen": {
+  "title": "Home",
+  "route": null,
+  "controls": [
+   "Daily briefing",
+   "Day in focus",
+   "Focus and alerts",
+   "Workload by date",
+   "Explore daily trends",
+   "All tasks",
+   "Today's focus",
+   "Choose dock destinations",
+   "Appearance Studio",
+   "Friday Life Setup",
+   "Financial summary",
+   "Health summary"
+  ],
+  "fields": []
+ },
+ "PlannerScreen": {
+  "title": "Planner",
+  "route": null,
+  "controls": [
+   "Show",
+   "Focus and alerts",
+   "Week and month planner",
+   "Review priorities and progress",
+   "Plan around calendar events",
+   "Apple Calendar",
+   "Reminders",
+   "Timeline",
+   "Undo deletion of ",
+   "Delete",
+   "Add task"
+  ],
+  "fields": [
+   "Show"
+  ]
+ },
+ "TasksScreen": {
+  "title": "Tasks",
+  "route": 15,
+  "controls": [
+   "Recurring",
+   "Delete task",
+   "Delete",
+   "Review priorities and progress",
+   "Undo deletion of ",
+   "Highest priority first",
+   "Due dates",
+   "Open",
+   "Completed",
+   "Add task"
+  ],
+  "fields": [
+   "Due dates"
+  ]
+ },
+ "TaskRow": {
+  "title": "Task Row",
+  "route": null,
+  "controls": [
+   "Edit",
+   "OK"
+  ],
+  "fields": []
+ },
+ "AddTaskSheet": {
+  "title": "Add Task Sheet",
+  "route": null,
+  "controls": [
+   "What needs doing?",
+   "In an hour",
+   "Tomorrow",
+   "Due date",
+   "Priority",
+   "Repeat",
+   "Clear prerequisites",
+   "Cancel",
+   "Save"
+  ],
+  "fields": [
+   "What needs doing?",
+   "Due date",
+   "Priority",
+   "Repeat"
+  ]
+ },
+ "GoalsScreen": {
+  "title": "Goals",
+  "route": 16,
+  "controls": [
+   "Review priorities and progress",
+   "Measurements, milestones and progress history",
+   "Delete",
+   "Delete goal and keep tasks",
+   "Add goal"
+  ],
+  "fields": []
+ },
+ "AddGoalSheet": {
+  "title": "New goal",
+  "route": null,
+  "controls": [
+   "Outcome",
+   "Goal",
+   "Why does this matter?",
+   "Cancel",
+   "Save"
+  ],
+  "fields": [
+   "Goal",
+   "Why does this matter?"
+  ]
+ },
+ "SettingsScreen": {
+  "title": "Settings",
+  "route": null,
+  "controls": [
+   "Friday",
+   "Friday Life Setup",
+   "Startup & Verification",
+   "Living Intelligence settings",
+   "Mission Control",
+   "Appearance Studio and Live Editor",
+   "Privacy",
+   "Remembered access and drafts",
+   "Workflow recovery",
+   "Permissions and diagnostics",
+   "Protected by Face ID or device passcode",
+   "Connections"
+  ],
+  "fields": []
+ },
+ "MetricCard": {
+  "title": "Metric Card",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "SectionHeading": {
+  "title": "Section Heading",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "EmptyPanel": {
+  "title": "Empty Panel",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "RoutineDesk": {
+  "title": "Routines",
+  "route": 25,
+  "controls": [
+   "Failed runs and retries",
+   "Create an ordered task list",
+   "Pause all automatic runs",
+   "Use a template",
+   "Morning",
+   "Weekly review",
+   "Photo shoot",
+   "Routine name",
+   "One task per line",
+   "Start",
+   "Assign routine period",
+   "Repeat"
+  ],
+  "fields": [
+   "Routine name",
+   "One task per line",
+   "Start",
+   "Repeat",
+   "Automation queue"
+  ]
+ },
+ "RoutineRequirements": {
+  "title": "Routine Requirements",
+  "route": null,
+  "controls": [
+   "Completed task",
+   "Today’s log entry"
+  ],
+  "fields": [
+   "Completed task",
+   "Today’s log entry"
+  ]
+ },
+ "RoutineRequirementEditor": {
+  "title": "Requirements",
+  "route": null,
+  "controls": [
+   "Clear both requirements",
+   "Save and check requirements",
+   "Cancel"
+  ],
+  "fields": []
+ },
+ "RoutineReview": {
+  "title": "Routine Review",
+  "route": null,
+  "controls": [
+   "Dates under review",
+   "Next 14 days • nominal schedule",
+   "Create displayed occurrences",
+   "Automatic runs while active",
+   "Approve next step • ",
+   "Review and run due steps",
+   "Previous run",
+   "Repair missing tasks",
+   "Create reviewed dates",
+   "Run now",
+   "Restore missing steps"
+  ],
+  "fields": []
+ },
+ "RoutineRules": {
+  "title": "Run rules",
+  "route": null,
+  "controls": [
+   "Generated tasks",
+   "High priority",
+   "Linked goal",
+   "Check conditions without running",
+   "New activity today",
+   "Trigger",
+   "On this device",
+   "Allow background checks",
+   "Allow background Calendar matching for this routine",
+   "Save rules",
+   "Allowed weekdays",
+   "Require all selected conditions"
+  ],
+  "fields": [
+   "Linked goal",
+   "Trigger",
+   "After routine",
+   "Habit checked today",
+   "Outstanding bill",
+   "Meeting ended today • title contains"
+  ]
+ },
+ "RememberEntry": {
+  "title": "Remember Entry",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "SealedNotebook": {
+  "title": "Sealed notes",
+  "route": null,
+  "controls": [
+   "Hide text",
+   "Encrypted with your recovery key",
+   "Private note",
+   "Seal note",
+   "Revealed",
+   "Hide",
+   "Saved notes",
+   "Delete"
+  ],
+  "fields": [
+   "Private note"
+  ]
+ },
+ "SpecialistDesk": {
+  "title": "Local specialists",
+  "route": 3,
+  "controls": [
+   "Mission Control",
+   "Mission title (optional)",
+   "Team",
+   "Planner only",
+   "Research only",
+   "All roles",
+   "Clear selection",
+   "Search Studio drafts",
+   "Save named template",
+   "Run and save local report",
+   "Review an AI mission",
+   "Latest report"
+  ],
+  "fields": [
+   "Mission title (optional)",
+   "Search Studio drafts",
+   "Search saved reports"
+  ]
+ },
+ "MissionSchedules": {
+  "title": "Mission Schedules",
+  "route": null,
+  "controls": [
+   "Scheduled specialists",
+   "Starting",
+   "Repeat",
+   "Schedule local report",
+   "Run now without moving schedule",
+   "Remove schedule"
+  ],
+  "fields": [
+   "Starting",
+   "Repeat"
+  ]
+ },
+ "SportCoach": {
+  "title": "Sport",
+  "route": null,
+  "controls": [
+   "Interval builder",
+   "Session load • latest 12 rated sessions",
+   "Record effort",
+   "Even pace split sheet"
+  ],
+  "fields": []
+ },
+ "StabilityDesk": {
+  "title": "Crash and stability",
+  "route": null,
+  "controls": [
+   "Recovery • pause optional services",
+   "Pause ",
+   "System checks",
+   "Quick • command routing and dialogue",
+   "Appearance and layout recovery",
+   "Test isolated mission recovery",
+   "Full • local automated checks",
+   "Retest failed checks",
+   "Cancel local checks",
+   "Live account checks",
+   "Storage integrity",
+   "Isolated storage and endurance"
+  ],
+  "fields": [
+   "Duration",
+   "Workspace"
+  ]
+ },
+ "StorageAudit": {
+  "title": "Storage integrity",
+  "route": 64,
+  "controls": [
+   "Read-only data check",
+   "Scan saved records",
+   "Local encryption",
+   "Verify encrypted device files",
+   "Review",
+   "Repair task links in Progress",
+   "Review goal metrics",
+   "Review routines"
+  ],
+  "fields": []
+ },
+ "StudioRootSignals": {
+  "title": "Studio Root Signals",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "StudioTreatment": {
+  "title": "Studio Treatment",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "StudioScope": {
+  "title": "Studio Scope",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "StudioBackdrop": {
+  "title": "Studio Backdrop",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "ToolLibrary": {
+  "title": "Tools",
+  "route": 4,
+  "controls": [
+   "Planning and organization",
+   "Money",
+   "Creative and communication",
+   "Research and automation",
+   "Travel"
+  ],
+  "fields": []
+ },
+ "CalculationSheet": {
+  "title": "Calculation Sheet",
+  "route": null,
+  "controls": [
+   "Clear inputs"
+  ],
+  "fields": []
+ },
+ "TextMetrics": {
+  "title": "Writing statistics",
+  "route": null,
+  "controls": [
+   "Writing sample",
+   "Clear text"
+  ],
+  "fields": []
+ },
+ "TravelTool": {
+  "title": "Directions",
+  "route": null,
+  "controls": [
+   "Current location",
+   "Destination",
+   "Travel mode"
+  ],
+  "fields": [
+   "Destination",
+   "Travel mode"
+  ]
+ },
+ "WorldClockTool": {
+  "title": "World time",
+  "route": null,
+  "controls": [
+   "Destination",
+   "Local time",
+   "Now"
+  ],
+  "fields": [
+   "Destination",
+   "Local time"
+  ]
+ },
+ "TrendsDashboard": {
+  "title": "Daily trends",
+  "route": 49,
+  "controls": [
+   "Review period",
+   "Inspect day",
+   "Cash flow",
+   "Money",
+   "Monthly budget",
+   "Wellness",
+   "Measure",
+   "Wellness history",
+   "Tasks by due date",
+   "Days"
+  ],
+  "fields": [
+   "Inspect day",
+   "Money",
+   "Measure",
+   "Days"
+  ]
+ },
+ "TrendPlot": {
+  "title": "Trend Plot",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "TrendDetails": {
+  "title": "Trend Details",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "UniversalLinkReceiver": {
+  "title": "Universal Link Receiver",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "VaultForegroundRetry": {
+  "title": "Vault Foreground Retry",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "VaultDecisions": {
+  "title": "Vault Decisions",
+  "route": null,
+  "controls": [
+   "Discard choices",
+   "Apply and sync"
+  ],
+  "fields": []
+ },
+ "VaultCheckpoints": {
+  "title": "Conflict copies",
+  "route": null,
+  "controls": [
+   "Opened",
+   "On this device",
+   "Previous recovery key (optional)",
+   "Look up conflict copies",
+   "Delete encrypted checkpoint",
+   "Delete checkpoint",
+   "Restore as a new copy"
+  ],
+  "fields": [
+   "Previous recovery key (optional)"
+  ]
+ },
+ "VaultSyncOptions": {
+  "title": "Vault Sync Options",
+  "route": null,
+  "controls": [
+   "Sync preferences",
+   "While unlocked",
+   "Also sync after local saves",
+   "Allow encrypted background sync",
+   "Include Studio drafts and tags",
+   "Apply sync preferences",
+   "Apply"
+  ],
+  "fields": [
+   "While unlocked"
+  ]
+ },
+ "GuidePresentation": {
+  "title": "Guide Presentation",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "VerificationHost": {
+  "title": "Verification Host",
+  "route": null,
+  "controls": [
+   "Done"
+  ],
+  "fields": []
+ },
+ "TechnicalVerification": {
+  "title": "Startup & Verification",
+  "route": null,
+  "controls": [
+   "Build ",
+   "Next steps",
+   "Review failure • ",
+   "Resume • ",
+   "Continue Life Setup",
+   "Run automatic diagnostics",
+   "Connections and recovery",
+   "Crash, notification and endurance tests",
+   "Review this build",
+   "Retest unresolved failures",
+   "Save checkpoint",
+   "Merge missing evidence"
+  ],
+  "fields": [
+   "Mode",
+   "Workspace",
+   "Category",
+   "Result"
+  ]
+ },
+ "VerificationDetail": {
+  "title": "Verification",
+  "route": null,
+  "controls": [
+   "Pass",
+   "Fail",
+   "Blocked",
+   "Next test",
+   "Verify",
+   "Read instructions aloud",
+   "Open feature and guide me",
+   "Review connection or retry a probe",
+   "Actual behavior or comment",
+   "Not applicable",
+   "Request retest",
+   "Guide this item"
+  ],
+  "fields": [
+   "Actual behavior or comment",
+   "Configuration"
+  ]
+ },
+ "VerificationHomeLink": {
+  "title": "Verification Home Link",
+  "route": null,
+  "controls": [
+   "Startup & Verification"
+  ],
+  "fields": []
+ },
+ "VerificationExport": {
+  "title": "Verification Export",
+  "route": null,
+  "controls": [
+   "Copy text",
+   "Save",
+   "Previous",
+   "Next",
+   "File format",
+   "Try again",
+   "Done"
+  ],
+  "fields": [
+   "File format"
+  ]
+ },
+ "VitalBudget": {
+  "title": "Spending plan",
+  "route": null,
+  "controls": [
+   "Current budgets",
+   "Recorded spending reached at least 90% of a limit.",
+   "Update limits",
+   "Allow background spending checks",
+   "Monthly history",
+   "Expense entry",
+   "Repeated purchases · 30 days",
+   "Add review task",
+   "Detect recurring charges",
+   "Monthly subscriptions",
+   "Service",
+   "Next charge"
+  ],
+  "fields": [
+   "Service",
+   "Next charge",
+   "Outlook"
+  ]
+ },
+ "VitalGoals": {
+  "title": "Savings and splits",
+  "route": null,
+  "controls": [
+   "Plan",
+   "Goal, trip or shared purchase name",
+   "Savings deadline",
+   "Save target",
+   "Savings",
+   "Trip estimate",
+   "Save trip estimate",
+   "Split equally",
+   "I paid the full bill",
+   "Record outstanding shares",
+   "Mark settled",
+   "Record savings"
+  ],
+  "fields": [
+   "Goal, trip or shared purchase name",
+   "Savings deadline"
+  ]
+ },
+ "VitalCoach": {
+  "title": "Progress coach",
+  "route": null,
+  "controls": [
+   "On-device monitoring",
+   "Watch expenses, income, bills and savings",
+   "Watch goal pace and deadlines",
+   "Adjust my improvement plan",
+   "Allow checks during iOS refresh",
+   "Alert me about action items",
+   "Review notification access",
+   "Refresh results now",
+   "Action items",
+   "Review spending signals",
+   "Update goal progress",
+   "Review history"
+  ],
+  "fields": []
+ },
+ "VitalSignals": {
+  "title": "Spending review",
+  "route": null,
+  "controls": [
+   "Compare 28 days with the prior 28",
+   "Treat as essential",
+   "Excluded descriptions",
+   "Monitor "
+  ],
+  "fields": []
+ },
+ "VitalPatterns": {
+  "title": "Behavior patterns",
+  "route": null,
+  "controls": [
+   "Days",
+   "Emotional triggers and reflection",
+   "Habit patterns",
+   "Mood over recorded days"
+  ],
+  "fields": [
+   "Days"
+  ]
+ },
+ "VitalLedger": {
+  "title": "Banks and files",
+  "route": null,
+  "controls": [
+   "Connect Chime",
+   "Open secure bank linking",
+   "Import statement CSV",
+   "Excel ledger",
+   "Recorded days",
+   "Preview XLSX import",
+   "Check amounts and signs",
+   "Discard preview"
+  ],
+  "fields": [
+   "Recorded days"
+  ]
+ },
+ "VitalMeals": {
+  "title": "Meal planner",
+  "route": null,
+  "controls": [
+   "Available ingredients",
+   "Choose a recipe portion",
+   "Ingredient and amount per portion",
+   "Add to pantry",
+   "Daily nutrition",
+   "Energy and protein targets",
+   "Ideas for your time and budget",
+   "Plant based only",
+   "Use only available ingredients",
+   "Exclude ingredient words, comma separated",
+   "One serving",
+   "Meal name"
+  ],
+  "fields": [
+   "Ingredient and amount per portion",
+   "Exclude ingredient words, comma separated",
+   "Meal name",
+   "Ingredients with amounts, comma separated",
+   "Plan for"
+  ]
+ },
+ "VitalMind": {
+  "title": "Mood patterns",
+  "route": null,
+  "controls": [
+   "Check in",
+   "Situation or emotional trigger",
+   "Optional journal reflection",
+   "Save mood and reflection",
+   "Breathing and grounding",
+   "Situations · past 30 days",
+   "Sleep and mood · 30 days",
+   "Log sleep in minutes"
+  ],
+  "fields": [
+   "Situation or emotional trigger",
+   "Optional journal reflection"
+  ]
+ },
+ "VitalPause": {
+  "title": "Take a pause",
+  "route": null,
+  "controls": [
+   "One minute of breathing",
+   "Grounding",
+   "Start over"
+  ],
+  "fields": []
+ },
+ "VitalHabits": {
+  "title": "Habit costs",
+  "route": null,
+  "controls": [
+   "Smoking",
+   "Log a habit or smoking episode",
+   "Activity",
+   "Trigger or situation",
+   "Also post cost as an expense",
+   "Record activity",
+   "Adjust reduction goals",
+   "Update routine rules",
+   "Add next check-in task"
+  ],
+  "fields": [
+   "Activity",
+   "Trigger or situation"
+  ]
+ },
+ "VitalTraining": {
+  "title": "Training",
+  "route": null,
+  "controls": [
+   "Performance summary",
+   "Share performance report",
+   "Build a training plan",
+   "Review Apple Watch workouts",
+   "Project 365",
+   "Workout calendar and live session",
+   "Check-in",
+   "Training or rest reflection",
+   "Record day",
+   "Archive completed year",
+   "Your 365-day intention",
+   "First day"
+  ],
+  "fields": [
+   "Check-in",
+   "Training or rest reflection",
+   "Your 365-day intention",
+   "First day",
+   "Muscle group",
+   "Movement and variation",
+   "Site"
+  ]
+ },
+ "VitalityDesk": {
+  "title": "Money and wellness",
+  "route": 52,
+  "controls": [
+   "Coaching",
+   "Progress coach and alerts",
+   "Behavior patterns",
+   "Spending review",
+   "Money",
+   "Spending and subscriptions",
+   "Savings, trips and splits",
+   "Chime, banks and spreadsheets",
+   "Health and training",
+   "Meals and groceries",
+   "Project 365 and strength",
+   "Health goals and boxing"
+  ],
+  "fields": []
+ },
+ "VitalMoneyField": {
+  "title": "Vital Money Field",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "AudioDestination": {
+  "title": "Audio Destination",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FridayVoiceEnginePicker": {
+  "title": "Friday Voice Engine Picker",
+  "route": null,
+  "controls": [
+   "Adaptive Kokoro speech",
+   "Allow this server",
+   "Cancel",
+   "British English voice",
+   "Cancel audio preparation"
+  ],
+  "fields": [
+   "British English voice"
+  ]
+ },
+ "VoiceControls": {
+  "title": "Voice Controls",
+  "route": null,
+  "controls": [
+   "Sentence pitch, speed and pauses",
+   "Dictation language",
+   "Microphone",
+   "Require wired headphones or Bluetooth",
+   "Resume interrupted listening once",
+   "Refresh audio details"
+  ],
+  "fields": [
+   "Dictation language",
+   "Microphone"
+  ]
+ },
+ "WatchWorkoutPanel": {
+  "title": "Watch Workout Panel",
+  "route": null,
+  "controls": [
+   "Watch workout sync",
+   "Stop workout import",
+   "Refresh workouts",
+   "Pause import",
+   "Allow automatic workout import"
+  ],
+  "fields": []
+ },
+ "WellnessHistory": {
+  "title": "Wellness",
+  "route": null,
+  "controls": [
+   "Daily summary",
+   "Review date",
+   "Weight • pounds",
+   "Weight in lb",
+   "Record weight for review date",
+   "Privacy • this device",
+   "Delete imported totals",
+   "Recovery check-in • now",
+   "How did you feel?",
+   "Save self-ratings",
+   "History ending on review date",
+   "Measure"
+  ],
+  "fields": [
+   "Review date",
+   "Weight in lb",
+   "How did you feel?",
+   "Measure",
+   "Days",
+   "Reported trigger"
+  ]
+ },
+ "WordAutomation": {
+  "title": "Document automation",
+  "route": null,
+  "controls": [
+   "Reusable formatting",
+   "Convert # through ###### prefixes to headings",
+   "Style headings in navy",
+   "Repeat table headers and stripe rows",
+   "Keep headings with text and rows intact",
+   "Insert static contents at the start",
+   "Number pages",
+   "Fill {{today}} in text, tables and margins",
+   "Save these defaults",
+   "Review changes",
+   "Apply to open document"
+  ],
+  "fields": []
+ },
+ "WordChartObject": {
+  "title": "Chart from table",
+  "route": null,
+  "controls": [
+   "Source table",
+   "Table",
+   "Title",
+   "Line chart",
+   "Preview",
+   "Insert chart as embedded PNG"
+  ],
+  "fields": [
+   "Table",
+   "Title"
+  ]
+ },
+ "WordTemplateShelf": {
+  "title": "Document templates",
+  "route": null,
+  "controls": [
+   "Save the current document",
+   "Template name",
+   "Save on this iPhone",
+   "Templates",
+   "Delete"
+  ],
+  "fields": [
+   "Template name"
+  ]
+ },
+ "WordTools": {
+  "title": "Word Tools",
+  "route": null,
+  "controls": [
+   "Paper",
+   "Landscape",
+   "Header on each page",
+   "Footer on each page",
+   "Page numbers in footer",
+   "Field name",
+   "Replacement",
+   "Use today’s date",
+   "Review replacements",
+   "Save or reuse a template",
+   "Automate formatting and fields",
+   "Chart from table"
+  ],
+  "fields": [
+   "Paper",
+   "Header on each page",
+   "Footer on each page",
+   "Field name",
+   "Replacement",
+   "Insert photo"
+  ]
+ },
+ "WordTableEditor": {
+  "title": "Word Table Editor",
+  "route": null,
+  "controls": [
+   "Table layout",
+   "Repeat header row",
+   "Shade alternate rows",
+   "Keep each row together",
+   "Unmerge all cells",
+   "Sort rows by column",
+   "Ascending",
+   "Descending",
+   "Add row",
+   "Add column",
+   "Remove last column",
+   "Duplicate row"
+  ],
+  "fields": []
+ },
+ "WordCellMerge": {
+  "title": "Word Cell Merge",
+  "route": null,
+  "controls": [
+   "Merge right",
+   "Merge down"
+  ],
+  "fields": []
+ },
+ "WordParagraphSettings": {
+  "title": "Word Paragraph Settings",
+  "route": null,
+  "controls": [
+   "Picture",
+   "Alternative text",
+   "Callout background",
+   "Keep paragraph on one page",
+   "Avoid single lines across pages",
+   "Keep with next paragraph",
+   "Start on new page"
+  ],
+  "fields": [
+   "Alternative text",
+   "Callout background"
+  ]
+ },
+ "WordMailMerge": {
+  "title": "Mail merge",
+  "route": null,
+  "controls": [
+   "One letter per row",
+   "Open CSV",
+   "Prepare combined DOCX",
+   "First letter preview",
+   "Save merged letters",
+   "Done"
+  ],
+  "fields": []
+ },
+ "WordPageObject": {
+  "title": "PDF page",
+  "route": null,
+  "controls": [
+   "First",
+   "Last",
+   "Open PDF",
+   "PDF page preview",
+   "Alternative text",
+   "Insert page"
+  ],
+  "fields": [
+   "Alternative text"
+  ]
+ },
+ "WorkflowRecoveryDesk": {
+  "title": "Workflow recovery",
+  "route": 60,
+  "controls": [
+   "Check storage integrity",
+   "Automatic recovery",
+   "Retry encrypted storage",
+   "No retries waiting",
+   "Resume eligible retries",
+   "Encrypted local files",
+   "Checkpoints and offline recovery"
+  ],
+  "fields": []
+ },
+ "WorkspaceGrid": {
+  "title": "More",
+  "route": null,
+  "controls": [
+   "Copy Friday link",
+   "Workspace category",
+   "Manage pinned workspaces",
+   "Compact rows",
+   "Alphabetical order",
+   "Rank frequent workspaces on device",
+   "Clear frequency history",
+   "Remember recent workspaces on device",
+   "Clear recent workspaces",
+   "Search personal records",
+   "Organize",
+   "Pinned • drag to reorder"
+  ],
+  "fields": [
+   "Workspace category"
+  ]
+ },
+ "RecordFinder": {
+  "title": "Personal records",
+  "route": null,
+  "controls": [
+   "Local matches",
+   "Clear search",
+   "Include completed",
+   "Search memory text",
+   "Tasks",
+   "Goals",
+   "Memory"
+  ],
+  "fields": []
+ },
+ "WorkspaceJourney": {
+  "title": "Workspace Journey",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "FieldPresence": {
+  "title": "Field Presence",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "PageIdentity": {
+  "title": "Page Identity",
+  "route": null,
+  "controls": [],
+  "fields": []
+ },
+ "WristReview": {
+  "title": "Wrist Review",
+  "route": null,
+  "controls": [
+   "Allow Friday questions while iPhone is unlocked",
+   "Include today’s income and expenses",
+   "Include next three appointment titles and times",
+   "Send one-day briefing",
+   "Review in Friday",
+   "Approve entry",
+   "Discard"
+  ],
+  "fields": []
+ }
+}

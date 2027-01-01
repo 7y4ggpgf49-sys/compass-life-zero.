@@ -4,6 +4,17 @@ import Foundation
 enum VaultSyncPolicyTest {
     static func main() throws {
         let now = Date(timeIntervalSince1970:1_800_000_000)
+        func refresh(_ flags: [Bool]) -> Bool {
+            VaultSyncPolicy.mayRefresh(enabled:flags[0],inBackground:flags[1],protectedData:flags[2],
+                                       unlockedView:flags[3],pendingReview:flags[4],queued:flags[5])
+        }
+        let permitted = [true,true,true,false,false,false]
+        precondition(refresh(permitted))
+        for index in permitted.indices {
+            var disabled = permitted
+            disabled[index].toggle()
+            precondition(!refresh(disabled))
+        }
         func due(_ minutes: Int, _ last: Date?, _ attempted: Date?) -> Bool {
             VaultSyncPolicy.due(minutes: minutes, lastSync: last, lastAttempt: attempted, now: now)
         }
@@ -55,5 +66,12 @@ enum VaultSyncPolicyTest {
         let encoded = try JSONEncoder().encode(item)
         let decoded = try JSONDecoder().decode(VaultLogEntry.self, from:encoded)
         precondition(decoded == item)
+        precondition(RecoveryComparison.missing(["a","a","b"],among:["b","a","a"]) == 0)
+        precondition(RecoveryComparison.missing(["a","b","b"],among:["b","a","a"]) == 1)
+        precondition(RecoveryComparison.missing(["a","a"],among:["a"]) == 1)
+        precondition(RecoveryComparison.missing(["a"],among:["b","a"]) == 0)
+        precondition(RecoveryComparison.scheduleAmount("Specialist schedule",7) == -8)
+        precondition(RecoveryComparison.scheduleAmount("Specialist schedule",-8) == -8)
+        precondition(RecoveryComparison.scheduleAmount("Expense",7) == 7)
     }
 }

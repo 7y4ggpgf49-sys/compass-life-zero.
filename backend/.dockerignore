@@ -5,3 +5,8 @@ node_modules/
 *.enc
 *.sqlite*
 .git
+
+*.onnx
+*.bin
+.venv/
+voice-assets/

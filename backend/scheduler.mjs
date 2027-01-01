@@ -3,14 +3,77 @@ const fail=(message,status=400)=>Object.assign(Error(message),{status});
 const iso=n=>new Date(n).toISOString();
 const period={once:0,daily:86400000,weekly:604800000};
 export function createResearchJob(b,now=Date.now()){
+ return validatedResearchJob(b,now,false);
+}
+function validatedResearchJob(b,now,replay){
  const q=typeof b.question==="string"?b.question.trim():"",due=Date.parse(b.due);
- if(b.confirm!=="SCHEDULE PUBLIC TOPIC"||q.length<3||q.length>120||!/^[\p{L}\p{N} .,'’&-]+$/u.test(q)||/\b(password|secret|ssn|token|private key|bank account)\b/i.test(q)||!Object.hasOwn(period,b.repeat)||!Number.isFinite(due)||due<now||due>now+31*86400000)throw fail("Choose an explicitly approved public topic and a future time within 31 days.");
+ if(b.confirm!=="SCHEDULE PUBLIC TOPIC"||q.length<3||q.length>120||!/^[\p{L}\p{N} .,'’&-]+$/u.test(q)||/\b(password|secret|ssn|token|private key|bank account)\b/i.test(q)||typeof b.repeat!=="string"||!Object.hasOwn(period,b.repeat)||!Number.isFinite(due)||!replay&&(due<now||due>now+31*86400000))throw fail("Choose an explicitly approved public topic and a future time within 31 days.");
  return {id:randomUUID(),question:q,repeat:b.repeat,due:iso(due),status:"queued",attempts:0,runs:[]};
 }
+// A client may replay its original request after a timeout. Return the same
+// receipt even after the due time, without changing the saved execution state.
+export function scheduleResearch(jobs,body,now=Date.now()){
+ const requestId=body.requestId;
+ if(requestId!==undefined&&(typeof requestId!=="string"||!/^[a-zA-Z0-9-]{1,100}$/.test(requestId)))
+  throw fail("Invalid research request identifier");
+ const prior=requestId?jobs.find(j=>j.requestId===requestId):null;
+ const job=validatedResearchJob(body,now,!!prior);
+ if(prior){
+  if(prior.originalDue!==job.due||prior.repeat!==job.repeat||prior.question!==job.question)
+   throw fail("Request ID reused with different content",409);
+  return {id:prior.id,due:prior.due,status:prior.status};
+ }
+ if(jobs.length>=20)throw fail("Research queue limit reached",409);
+ if(requestId){job.requestId=requestId;job.originalDue=job.due}
+ assertUniqueSchedule(jobs,job);
+ jobs.push(job);
+ return {id:job.id,due:job.due};
+}
+
+// Check the proposed state, including approved schedule edits and retries,
+// before the enclosing encrypted transaction is committed.
+export function assertUniqueSchedule(jobs,job){
+ const conflict=jobs.some(other=>{
+  if(other.id===job.id||!["queued","paused","running"].includes(other.status)||other.repeat!==job.repeat)return false;
+  if(!job.kind)return other.question.toLowerCase()===job.question.toLowerCase();
+  return other.kind===job.kind && other.input===job.input &&
+    (other.due===job.due || (job.originalDue && other.originalDue===job.originalDue) ||
+     (other.anchor??other.originalDue??other.due)===(job.anchor??job.originalDue??job.due));
+ });
+ if(conflict)throw fail(job.kind?"Matching agent already scheduled":"Duplicate public schedule",409);
+}
 export function nextDue(j,now){const p=period[j.repeat];if(!p)return null;const base=Date.parse(j.anchor||j.originalDue||j.due);return iso(base+Math.max(1,Math.floor((now-base)/p)+1)*p)}
+export function jobReady(job,now=Date.now()){
+ if(job.status==="queued")return Date.parse(job.due)<=now;
+ // An interrupted legacy checkpoint may have no valid lease to expire.
+ return job.status==="running"&&(!job.lease||!(Date.parse(job.leaseUntil)>now));
+}
+
+// Only read-only public research jobs use this lease. Leave time for the
+// encrypted checkpoint even when a browser or provider stops responding.
+export function createWorkers(){
+ const active=new Map();
+ return {
+  cancel(id){active.get(id)?.abort()},
+  async run(claim,work){
+   const budget=Date.parse(claim.leaseUntil)-Date.now()-5000;
+   if(!claim.lease||!(budget>0)||active.has(claim.id))throw fail("Worker lease unavailable",503);
+   const controller=new AbortController(),{signal}=controller;
+   active.set(claim.id,controller);
+   const timer=setTimeout(()=>controller.abort(fail("Worker deadline reached",503)),budget);
+   const stopped=new Promise((_,reject)=>signal.addEventListener("abort",()=>reject(signal.reason),{once:true}));
+   const fetcher=(url,opts={})=>{
+    signal.throwIfAborted();
+    return fetch(url,{...opts,signal:opts.signal?AbortSignal.any([signal,opts.signal]):signal});
+   };
+   try{return await Promise.race([work(signal,fetcher),stopped])}
+   finally{clearTimeout(timer);active.delete(claim.id)}
+  }
+ };
+}
 export function claimJob(jobs,now=Date.now()){
- for(const j of jobs)if(j.status==="running"&&Date.parse(j.leaseUntil)<=now&&j.attempts>=3){j.status="failed";j.runs=[...(j.runs||[]),{at:iso(now),ok:false,answer:"Worker lease expired after three attempts",sources:[]}].slice(-10);delete j.lease;delete j.leaseUntil}
- const j=jobs.filter(j=>j.status==="queued"&&Date.parse(j.due)<=now||j.status==="running"&&Date.parse(j.leaseUntil)<=now).sort((a,b)=>a.due.localeCompare(b.due))[0];
+ for(const j of jobs)if(j.status==="running"&&jobReady(j,now)&&j.attempts>=3){j.status="failed";j.runs=[...(j.runs||[]),{at:iso(now),ok:false,answer:"Worker lease expired after three attempts",sources:[]}].slice(-10);delete j.lease;delete j.leaseUntil}
+ const j=jobs.filter(j=>jobReady(j,now)).sort((a,b)=>a.due.localeCompare(b.due))[0];
  if(!j)return null;
  j.anchor??=j.originalDue||j.due;
  j.status="running";j.attempts=(j.attempts||0)+1;j.lease=randomUUID();j.leaseUntil=iso(now+120000);
@@ -24,12 +87,13 @@ export function sourceChanges(previous,current){
 }
 export function finishJob(jobs,claim,result,now=Date.now()){
  const j=jobs.find(j=>j.id===claim.id&&j.lease===claim.lease&&j.status==="running");
- if(!j)return false;
+ if(!j||jobReady(j,now))return false;
+ const safe=(Array.isArray(result?.sources)?result.sources:[]).filter(s=>{try{const u=new URL(s.url);return u.protocol==="https:"&&!u.username&&!u.password&&u.href.length<=2000&&typeof s.title==="string"}catch{return false}}).slice(0,10).map(s=>({title:s.title.slice(0,200),url:s.url}));
+ const reason=["daily quota","rate limited","provider unavailable","lookup failed","authorization required","billing review","request declined"].includes(result?.reason)?result.reason:null;
+ const answer=typeof result?.answer==="string"?result.answer.trim().slice(0,4000):"";
+ const ok=result?.ok===true&&Boolean(answer||safe.length),prior=(j.runs||[]).filter(r=>r.ok).at(-1);
  delete j.lease;delete j.leaseUntil;
- const safe=(result?.sources||[]).filter(s=>{try{const u=new URL(s.url);return u.protocol==="https:"&&!u.username&&!u.password&&u.href.length<=2000&&typeof s.title==="string"}catch{return false}}).slice(0,10).map(s=>({title:s.title.slice(0,200),url:s.url}));
- const reason=["daily quota","rate limited","provider unavailable","lookup failed"].includes(result?.reason)?result.reason:null;
- const ok=result?.ok===true,prior=(j.runs||[]).filter(r=>r.ok).at(-1);
- j.runs=[...(j.runs||[]),{at:iso(now),ok,answer:ok?String(result.answer||"").slice(0,4000):reason?"Public lookup failed • "+reason:"Public lookup failed",sources:ok?safe:[],...(ok?{changes:sourceChanges(prior?.sources??null,safe)}:{})}].slice(-10);
+ j.runs=[...(j.runs||[]),{at:iso(now),ok,answer:ok?answer:reason?"Public lookup failed • "+reason:"Public lookup failed",sources:ok?safe:[],...(ok?{changes:sourceChanges(prior?.sources??null,safe)}:{})}].slice(-10);
  if(ok){
   const run=j.runs.at(-1);
   run.runID=randomUUID();
@@ -46,8 +110,12 @@ export function finishJob(jobs,claim,result,now=Date.now()){
   j.status="queued";
   j.due=iso((Math.floor(now/86400000)+1)*86400000+60000);
  }
- else if(j.attempts>=3){j.status="failed"}
- else{j.status="queued";j.due=iso(now+Math.min(60,5*2**(j.attempts-1))*60000)}
+ else if(j.attempts>=3||["authorization required","billing review","request declined"].includes(reason)){j.status="failed"}
+ else{
+  const retry=Number.isFinite(result?.retryAfterMs)?Math.min(86400000,result.retryAfterMs):0;
+  j.status="queued";
+  j.due=iso(now+Math.max(retry,Math.min(60,5*2**(j.attempts-1))*60000));
+ }
  return true;
 }
 export function createMetrics(now=Date.now()){
@@ -76,7 +144,16 @@ export function adjustSchedule(job, action, request, type, now=Date.now()){
  if(action==="retry"){job.attempts=0;job.due=iso(now)}
 }
 export function scheduleFailure(error){
- if(error?.status===429)return {ok:false,reason:error.message==="Daily request limit reached"?"daily quota":"rate limited"};
+ const status=error?.providerStatus??error?.status;
+ if([401,403].includes(status))return {ok:false,reason:"authorization required"};
+ if(status===402||error?.stopFallback)return {ok:false,reason:"billing review"};
+ if([400,422,451].includes(status)||error?.declined)return {ok:false,reason:"request declined"};
+ if(status===429){
+  if(error.message==="Daily request limit reached")return {ok:false,reason:"daily quota"};
+  const result={ok:false,reason:"rate limited"};
+  if(Number.isFinite(error.retryAfterMs)&&error.retryAfterMs>0)result.retryAfterMs=Math.min(86400000,error.retryAfterMs);
+  return result;
+ }
  return {ok:false,reason:error?.status===503?"provider unavailable":"lookup failed"};
 }
 

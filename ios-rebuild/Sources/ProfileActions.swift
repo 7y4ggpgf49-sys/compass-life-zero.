@@ -6,7 +6,13 @@ struct ProfileActions: View {
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var notes: [CompassMemory]
 
     var body: some View {
-        List {
+        CompassList {
+            if !prompts.isEmpty {
+                let answered = prompts.filter { prompt in notes.contains { $0.title == prompt } }.count
+                ProgressView(value:Double(answered),total:Double(prompts.count)) {
+                    Text("\(answered) of \(prompts.count) profile questions answered")
+                }.padding().compassCard()
+            }
             Text("Choose a saved answer and review its use. Each action is separate. Editing or deleting the original memory later leaves applied changes intact.")
             ForEach(prompts.indices, id: \.self) { index in
                 if let note = notes.first(where: { $0.title == prompts[index] }) {
@@ -21,7 +27,7 @@ struct ProfileActions: View {
                 }
             }
             NavigationLink("Review memory privacy") { MemoryAccess() }
-        }.navigationTitle("Apply your answers")
+        }.pageIdentity("ProfileActions").navigationTitle("Apply your answers")
     }
 }
 
@@ -69,7 +75,12 @@ private struct ProfileApplication: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
+            HStack {
+                Label("Saved answer",systemImage:"person.crop.circle")
+                Image(systemName:"arrow.right")
+                Text(destination.rawValue).bold()
+            }.padding().compassCard()
             Section("Saved answer") { Text(answer).textSelection(.enabled) }
             Section("Choose a destination") {
                 Picker("Use for",selection:$destination) {
@@ -83,7 +94,7 @@ private struct ProfileApplication: View {
             } footer: {
                 Text("Settings replace values on this device. Tasks and goals can sync if you use encrypted sync. No AI request or external action is made.")
             }
-        }.navigationTitle("Personalize")
+        }.pageIdentity("ProfileApplication").navigationTitle("Personalize")
         .confirmationDialog("Apply " + destination.rawValue + "?",isPresented:$reviewing,titleVisibility:.visible) {
             Button("Apply to Compass") { apply() }
         } message: { Text("Use the values shown in this form. Your saved profile answer stays unchanged.") }
@@ -103,12 +114,12 @@ private struct ProfileApplication: View {
             Slider(value:$pitch,in:0.8...1.2,step:0.01) { Text("Pitch") }
             Slider(value:$speed,in:0.7...1.3,step:0.05) { Text("Speed") }
         case .budget:
-            TextField("Monthly USD limit",text:$amount).keyboardType(.decimalPad)
+            TextField("Monthly USD limit",text:$amount).guideField("Monthly USD limit",empty:amount.isEmpty).keyboardType(.decimalPad)
         case .health:
             Picker("Measure",selection:$metric) {
                 ForEach(metrics.indices,id:\.self) { index in Text(metrics[index]).tag(index) }
             }.onChange(of:metric) { _,_ in amount = "" }
-            TextField("Your chosen daily target",text:$amount).keyboardType(.numberPad)
+            TextField("Your chosen daily target",text:$amount).guideField("Your chosen daily target",empty:amount.isEmpty).keyboardType(.numberPad)
             Text("Enter a whole number up to \(maxima[metric]). Zero disables this target.").font(.caption)
         case .draft:
             Text("Copy this answer into an editable Studio draft.")
@@ -127,8 +138,8 @@ private struct ProfileApplication: View {
                 }
             }
             if destination == .goal {
-                TextField("Target number",text:$amount).keyboardType(.numberPad)
-                TextField("Unit",text:$detail)
+                TextField("Target number",text:$amount).guideField("Target number",empty:amount.isEmpty).keyboardType(.numberPad)
+                TextField("Unit",text:$detail).guideField("Unit",empty:detail.isEmpty)
             }
             if destination == .project || destination == .routine {
                 TextField("One step per line",text:$detail,axis:.vertical).lineLimit(3...12)

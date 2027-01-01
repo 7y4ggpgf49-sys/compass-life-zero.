@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import MessageUI
 import ContactsUI
 import Contacts
@@ -30,13 +31,19 @@ private struct MessageTemplate: Identifiable {
 }
 
 struct MessageDesk: View {
+    @Environment(\.modelContext) private var db
+    @State private var track = false
+    @State private var label = ""
+    @AppStorage("friday.reply.hours") private var hours = 24
     @Environment(\.openURL) private var openURL
     @State private var cc = ""
     @State private var bcc = ""
     @State private var attachments: [LetterAttachment] = []
     @State private var person = ""
     @State private var recipient = ""
+    private let standalone:Bool
     init(replySubject: String? = nil) {
+        standalone = replySubject == nil
         if let replySubject {
             _channel = State(initialValue: .email)
             _subject = State(initialValue: replySubject.lowercased().hasPrefix("re:") ? replySubject : "Re: " + replySubject)
@@ -59,7 +66,7 @@ struct MessageDesk: View {
     @State private var selectedID: String?
 
     var body: some View {
-        Form {
+        CompassForm {
             Section {
                 Picker("Delivery", selection: $channel) {
                     ForEach(MessageChannel.allCases) { choice in Text(choice.rawValue).tag(choice) }
@@ -82,15 +89,15 @@ struct MessageDesk: View {
                 }
                 if channel == .email {
                     DisclosureGroup("Copy recipients") {
-                        TextField("Cc, comma separated", text: $cc).keyboardType(.emailAddress).textInputAutocapitalization(.never)
-                        TextField("Bcc, comma separated", text: $bcc).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                        TextField("Cc, comma separated", text: $cc).guideField("Cc, comma separated",empty:cc.isEmpty).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                        TextField("Bcc, comma separated", text: $bcc).guideField("Bcc, comma separated",empty:bcc.isEmpty).keyboardType(.emailAddress).textInputAutocapitalization(.never)
                     }
-                    TextField("Subject", text: $subject)
+                    TextField("Subject", text: $subject).guideField("Subject",empty:subject.isEmpty)
                 }
                 TextField("Write a message", text: $message, axis: .vertical)
                     .lineLimit(4...12)
                 if message.contains("{name}") || message.contains("{date}") {
-                    TextField("Name for {name}", text: $person)
+                    TextField("Name for {name}", text: $person).guideField("Name for {name}",empty:person.isEmpty)
                     Button("Fill name and today’s date") {
                         message = message.replacingOccurrences(of: "{date}", with: Date.now.formatted(date: .long, time: .omitted))
                             .replacingOccurrences(of: "{name}", with: person)
@@ -105,6 +112,15 @@ struct MessageDesk: View {
                 }
             } footer: {
                 Text("Use {name} and {date} for reusable text. Review all recipients in the system composer. Only you can tap Send.")
+            }
+            Section("Reply tracking") {
+                NavigationLink("Check unanswered messages") { FridayReplyDesk() }
+                Toggle("Track after sending",isOn:$track)
+                if track {
+                    TextField("Tracking label",text:$label).guideField("Tracking label",empty:label.isEmpty)
+                    Stepper("Follow up after \(hours) hours",value:$hours,in:1...168)
+                    Text("After a successful composer submission, saves this label in Planner. For Mail, the entered email and subject are saved in Daily log for optional Gmail matching. Changes inside Apple’s composer are not visible to Compass.").font(.caption)
+                }
             }
             if channel == .email { AttachmentPanel(attachments: $attachments) }
             Section {
@@ -130,7 +146,14 @@ struct MessageDesk: View {
                 if !status.isEmpty { Text(status).font(.callout).textSelection(.enabled) }
             }
         }
-        .navigationTitle("Compose")
+        .modifier(RememberEntry(key:"outgoing-message",active:standalone,value:Binding(get:{
+            SavedEntry(name:subject,details:message,category:channel.rawValue)
+        },set:{ saved in
+            subject = saved.name; message = saved.details
+            if let savedChannel = MessageChannel(rawValue:saved.category ?? "") { channel = savedChannel }
+            status = "Draft restored. Choose recipients and attachments again."
+        })))
+        .pageIdentity("MessageDesk").navigationTitle("Compose")
         .onChange(of: channel) { _, _ in status = ""; clearDelivery() }
         .sheet(isPresented: $picking) {
             ContactAddressPicker(email: channel == .email) { address in
@@ -151,9 +174,28 @@ struct MessageDesk: View {
             Button("Cancel", role: .cancel) {}
         }
         .sheet(item: $reviewing) { choice in
-            SystemMessageComposer(channel: choice, recipient: recipient, cc: cc, bcc: bcc, attachments: attachments, subject: subject, text: message) { result in
+            SystemMessageComposer(channel: choice, recipient: recipient, cc: cc, bcc: bcc, attachments: attachments, subject: subject, text: message) { result, sent in
                 reviewing = nil
                 status = result
+                defer {
+                    if sent && standalone {
+                        message = ""; subject = ""; clearDelivery()
+                    }
+                }
+                if sent && track {
+                    track = false
+                    let context = ModelContext(db.container)
+                    context.autosaveEnabled = false
+                    let item = CompassTask(title:"Awaiting reply • " + (label.isEmpty ? choice.rawValue : label), dueDate:Date().addingTimeInterval(Double(hours * 3600)))
+                    context.insert(item)
+                    if choice == .email && !recipient.isEmpty && !subject.isEmpty {
+                        let row = DailyRecord("Reply tracker",recipient + "\n" + subject,0)
+                        row.sourceID = "reply:" + item.id.uuidString
+                        context.insert(row)
+                    }
+                    do { try context.save(); status += " Added to reply tracking." }
+                    catch { status += " Tracking failed. " + error.localizedDescription }
+                }
             }
             .interactiveDismissDisabled()
         }
@@ -181,7 +223,7 @@ private struct SystemMessageComposer: UIViewControllerRepresentable {
     let attachments: [LetterAttachment]
     let subject: String
     let text: String
-    let finish: (String) -> Void
+    let finish: (String,Bool) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(finish: finish) }
 
@@ -212,26 +254,28 @@ private struct SystemMessageComposer: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
 
     final class Coordinator: NSObject, MFMailComposeViewControllerDelegate, MFMessageComposeViewControllerDelegate {
-        private let finish: (String) -> Void
-        init(finish: @escaping (String) -> Void) { self.finish = finish }
+        private let finish: (String,Bool) -> Void
+        init(finish: @escaping (String,Bool) -> Void) { self.finish = finish }
+
+        private func report(_ value:String, sent:Bool = false) { finish(value,sent) }
 
         func messageComposeViewController(_ controller: MFMessageComposeViewController, didFinishWith result: MessageComposeResult) {
             switch result {
-            case .sent: finish("Submitted to Messages. Delivery is unconfirmed.")
-            case .failed: finish("Messages could not send your message.")
-            case .cancelled: finish("Cancelled. Your original draft is still here.")
-            @unknown default: finish("Check Messages for the send status.")
+            case .sent: report("Submitted to Messages. Delivery is unconfirmed.",sent:true)
+            case .failed: report("Messages could not send your message.")
+            case .cancelled: report("Cancelled. Your original draft is still here.")
+            @unknown default: report("Check Messages for the send status.")
             }
         }
 
         func mailComposeController(_ controller: MFMailComposeViewController, didFinishWith result: MFMailComposeResult, error: Error?) {
-            if let error { finish(error.localizedDescription); return }
+            if let error { report(error.localizedDescription); return }
             switch result {
-            case .sent: finish("Queued in Mail. Delivery is unconfirmed.")
-            case .saved: finish("Draft saved in Mail.")
-            case .failed: finish("Mail could not send your email.")
-            case .cancelled: finish("Cancelled. Your original draft is still here.")
-            @unknown default: finish("Check Mail for the send status.")
+            case .sent: report("Queued in Mail. Delivery is unconfirmed.",sent:true)
+            case .saved: report("Draft saved in Mail.")
+            case .failed: report("Mail could not send your email.")
+            case .cancelled: report("Cancelled. Your original draft is still here.")
+            @unknown default: report("Check Mail for the send status.")
             }
         }
     }

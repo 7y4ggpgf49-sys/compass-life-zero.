@@ -1,0 +1,229 @@
+{
+  "baseline": "698203d",
+  "rollback": "rollback/compass-build-50",
+  "build": 86,
+  "deviceVerification": "untested",
+  "phases": [
+    {
+      "phase": 1,
+      "title": "Baseline and inventory",
+      "status": "partial",
+      "sources": [
+        "WORKSPACE-AUDIT.md",
+        "Tests/control_inventory.py"
+      ],
+      "scope": "Build 50 rollback branch and source inventory. No model replacement.",
+      "remaining": "Prove every nested control is reachable and restore real backup on an isolated installation."
+    },
+    {
+      "phase": 2,
+      "title": "Shared context",
+      "status": "partial",
+      "sources": [
+        "LifePulse.swift",
+        "LifePulseDesk.swift"
+      ],
+      "scope": "Query existing tasks, dependencies, goals and dated measurements. Propagate urgency from blocked work.",
+      "remaining": "Causal evidence, calibrated forecasts and a shared relationship map for all models."
+    },
+    {
+      "phase": 3,
+      "title": "Friday control",
+      "status": "partial",
+      "sources": [
+        "FridayRegistry.swift",
+        "FridayRegistryService.swift"
+      ],
+      "scope": "Resolve all available workspace titles, open, pin and unpin. Route changes through permission review.",
+      "remaining": "Cover every editable field and service with a typed action and verified result."
+    },
+    {
+      "phase": 4,
+      "title": "Information collection",
+      "status": "partial",
+      "sources": [
+        "LifeProjectFill.swift",
+        "LifeProjectPlan.swift"
+      ],
+      "scope": "Review locally extracted labeled fields. Existing importers retain their own access requirements.",
+      "remaining": "Universal authorized ingest, cross-source deduplication, provenance and confidence."
+    },
+    {
+      "phase": 5,
+      "title": "Autofill",
+      "status": "partial",
+      "sources": [
+        "LifeApplication.swift",
+        "LifeInterview.swift"
+      ],
+      "scope": "Review drafts, decline stale estimates and bind related amounts and dates to matching titles.",
+      "remaining": "Connect the remaining forms and test speech-only entry on device."
+    },
+    {
+      "phase": 6,
+      "title": "Life management",
+      "status": "partial",
+      "sources": [
+        "LifeProjectsDesk.swift",
+        "LifePulseDesk.swift"
+      ],
+      "scope": "Life project drafts and comparison of nine kinds of measurements from saved logs.",
+      "remaining": "Measure and coordinate all sixteen life areas including relationships and opportunity discovery."
+    },
+    {
+      "phase": 7,
+      "title": "Autonomy",
+      "status": "partial",
+      "sources": [
+        "FridayAuthority.swift",
+        "FridayAutonomyDesk.swift"
+      ],
+      "scope": "Pause independent writes with automatic workflows. Show local batch receipts and separate approved runs.",
+      "remaining": "Rollback across services, remote cancellation and a single authority policy for every action."
+    },
+    {
+      "phase": 8,
+      "title": "Home",
+      "status": "partial",
+      "sources": [
+        "RootView.swift",
+        "LifePulseDesk.swift"
+      ],
+      "scope": "Next move with dependency and goal counts. Keep existing layout choices.",
+      "remaining": "Consolidate more cards, approval queue and opportunity ranking."
+    },
+    {
+      "phase": 9,
+      "title": "Visual system",
+      "status": "partial",
+      "sources": [
+        "CompassGlass.swift",
+        "StudioRuntime.swift"
+      ],
+      "scope": "Existing native presentation remains. The new review uses native sections and charts.",
+      "remaining": "Complete visual coverage, contrast, motion, battery and thermal testing."
+    },
+    {
+      "phase": 10,
+      "title": "Singularity",
+      "status": "partial",
+      "sources": [
+        "FridayTouch.swift",
+        "LifeSetup.swift"
+      ],
+      "scope": "Check activation geometry and provide a larger resume control. Preserve renderer.",
+      "remaining": "Retest greeting Pin hit testing and the three inconsistent Build 50 UI cases on hardware. Measure sustained frame times."
+    },
+    {
+      "phase": 11,
+      "title": "Navigation",
+      "status": "partial",
+      "sources": [
+        "FridayNavigation.swift",
+        "WorkspaceGrid.swift"
+      ],
+      "scope": "Optional frequent ranking from up to 40 local route visits. Keep independent recents consent.",
+      "remaining": "Test navigation history and back behavior from nested sheets and deep links."
+    },
+    {
+      "phase": 12,
+      "title": "Workspaces",
+      "status": "partial",
+      "sources": [
+        "LifeProjectFill.swift",
+        "WORKSPACE-AUDIT.md"
+      ],
+      "scope": "Shared draft preview on 30 original project forms and review links in planning screens.",
+      "remaining": "Purpose-built review for every workspace and nested editor."
+    },
+    {
+      "phase": 13,
+      "title": "Personality",
+      "status": "partial",
+      "sources": [
+        "FridayPersonality.swift",
+        "FridayCoaching.swift"
+      ],
+      "scope": "Dependency-aware suggestions respect existing initiative, task and detail settings.",
+      "remaining": "End-to-end role transitions, rejection learning, interruption and Bluetooth tests."
+    },
+    {
+      "phase": 14,
+      "title": "Adaptation",
+      "status": "partial",
+      "sources": [
+        "StudioLayout.swift",
+        "StudioRuntime.swift"
+      ],
+      "scope": "Existing reviewed native layouts and revision history. Optional use-based destinations.",
+      "remaining": "Generate and validate proactive layout and workflow proposals across the registry."
+    },
+    {
+      "phase": 15,
+      "title": "Apple ecosystem",
+      "status": "partial",
+      "sources": [
+        "project.yml",
+        "personal.yml"
+      ],
+      "scope": "Keep personal and entitlement-dependent targets separate.",
+      "remaining": "Authorize and sign HealthKit, Watch, app groups and widgets. Test notifications and sync on devices."
+    },
+    {
+      "phase": 16,
+      "title": "Maintenance",
+      "status": "partial",
+      "sources": [
+        "WorkflowRecovery.swift",
+        "RetryPlan.swift"
+      ],
+      "scope": "Stop retries with unreadable state or after twelve failures. Retain pending keys through review.",
+      "remaining": "Exercise background expiration, provider health, network changes and failed restore scenarios."
+    },
+    {
+      "phase": 17,
+      "title": "Outcomes",
+      "status": "partial",
+      "sources": [
+        "LifePulse.swift",
+        "FridayAutonomyDesk.swift"
+      ],
+      "scope": "Compare equal complete periods. Separate stored samples, targets and saved operation receipts.",
+      "remaining": "Validate longitudinal savings, debt, strength, habit trends, time saved and recommendation effectiveness."
+    },
+    {
+      "phase": 18,
+      "title": "Automation",
+      "status": "partial",
+      "sources": [
+        "FridayBatch.swift",
+        "FridayActions.swift",
+        "ActionPlan.swift"
+      ],
+      "scope": "Single-save receipts, proposal replay checks and verified plan readback. Keep manual gates.",
+      "remaining": "Coordinate remaining schedulers, specialist handoffs, checkpoints and conditional triggers."
+    },
+    {
+      "phase": 19,
+      "title": "Migration",
+      "status": "partial",
+      "sources": [
+        "PlanningOptions.swift",
+        "AdaptivePlanner.swift"
+      ],
+      "scope": "Read legacy planner preferences. Guard writes against stale snapshots. Undo only unchanged imported hours.",
+      "remaining": "Test upgrades and downgrades with the same signing identity. No destructive consolidation performed."
+    },
+    {
+      "phase": 20,
+      "title": "Validation",
+      "status": "partial",
+      "sources": [
+        "Tests/",
+        "UITests/"
+      ],
+      "scope": "Native build and simulator workflows separated. See release report for exact runs.",
+      "remaining": "Physical iPhone and Watch testing, live sign-ins, signing and release acceptance."
+    }
+  ]
+}

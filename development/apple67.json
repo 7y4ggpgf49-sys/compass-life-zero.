@@ -1,0 +1,121 @@
+{
+  "build": 67,
+  "source": "9d21ad6",
+  "nativeRun": 52879208023,
+  "regressionRun": 52879207809,
+  "packageRun": 52879200109,
+  "artifactID": 18295101183,
+  "artifactSHA256": "a32b73f8441eadf3a2afdd172bb1f6c7f99e9198d3b802ba63da3b08a0d0dd5b",
+  "signing": "Unsigned Personal. CI checksum and archive passed. No independent device installation.",
+  "simulator": [
+    {
+      "test": "testAppearanceStudioEntry",
+      "seconds": 113.881,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testAssistantAndRoamingControls",
+      "seconds": 123.328,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testAwakeningGreetsOnceWithoutMicrophone",
+      "seconds": 36.842,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testGlassControlsRemainInteractive",
+      "seconds": 73.781,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testGuidedSessionPauseResume",
+      "seconds": 35.302,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testIsolatedRelaunch",
+      "seconds": 14.196,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testLifeSetupResume",
+      "seconds": 92.556,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testLongConversationKeepsFullTextAsPassagesAdvance",
+      "seconds": 19.152,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testManualDragAndReopen",
+      "seconds": 16.307,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testMissionControlReviewGate",
+      "seconds": 31.712,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testNestedEditorsWithFriday",
+      "seconds": 36.569,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testOrbitalReplyFocusesKeyboard",
+      "seconds": 37.613,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testPersonalWorkspaceConversations",
+      "seconds": 77.231,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testPinDismissReopenAndExpand",
+      "seconds": 39.2,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testPresenceChangesPixelsWithoutRoaming",
+      "seconds": 12.324,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testPresenceChangesWithActivityAndRestores",
+      "seconds": 11.205,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testRepeatedReplyAndCancel",
+      "seconds": 76.464,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testSettingsAndEveryRootTabWithFriday",
+      "seconds": 126.038,
+      "status": "Passed in simulator"
+    },
+    {
+      "test": "testVerificationCenterOpensFromSettings",
+      "seconds": 27.539,
+      "status": "Passed in simulator"
+    }
+  ],
+  "performance": [
+    {
+      "mode": "hologram",
+      "callbacks": 87,
+      "meanHz": 7.863600155712952,
+      "longestGapSeconds": 4.819105375000049
+    },
+    {
+      "mode": "economy",
+      "callbacks": 84,
+      "meanHz": 11.705755250921637,
+      "longestGapSeconds": 1.407260625000049
+    }
+  ]
+}

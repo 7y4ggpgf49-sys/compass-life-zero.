@@ -28,7 +28,16 @@ struct MailFollowUp: View {
     @State private var busy = false
 
     var body: some View {
-        Form {
+        CompassForm {
+            ScrollView(.horizontal,showsIndicators:false) {
+                HStack {
+                    ForEach([1,2,7],id:\.self) { days in
+                        Button("In \(days) days") {
+                            date = Calendar.current.date(byAdding:.day,value:days,to:Date()) ?? date
+                        }
+                    }
+                }.buttonStyle(.bordered)
+            }
             Section("On-device review") {
                 Text(String(contents.prefix(500))).textSelection(.enabled)
                 if detected.isEmpty { Text("No upcoming dates detected. Set a date below.").font(.caption) }
@@ -49,7 +58,7 @@ struct MailFollowUp: View {
                 }
             }
             Section {
-                TextField("Follow-up title", text: $title)
+                TextField("Follow-up title", text: $title).guideField("Follow-up title",empty:title.isEmpty)
                 DatePicker("When", selection: $date, in: Date.now...)
                 Button("Save follow-up in Compass Tasks") { saveTask() }
                 Button(reminderSaved ? "Added to Reminders" : "Add to default Apple Reminders list") {
@@ -63,7 +72,7 @@ struct MailFollowUp: View {
                         } catch { status = error.localizedDescription }
                     }
                 }.disabled(reminderSaved)
-                TextField("Event location", text: $location)
+                TextField("Event location", text: $location).guideField("Event location",empty:location.isEmpty)
                 if !addresses.isEmpty {
                     Menu("Use detected address") {
                         ForEach(addresses, id: \.self) { address in Button(address) { location = address } }
@@ -87,7 +96,7 @@ struct MailFollowUp: View {
             .disabled(busy || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || date <= Date())
             if !status.isEmpty { Text(status) }
         }
-        .navigationTitle("Follow up")
+        .pageIdentity("MailFollowUp").navigationTitle("Follow up")
         .onChange(of: date) { _, _ in reminderSaved = false }
         .onChange(of: title) { _, _ in reminderSaved = false }
         .task {
@@ -117,7 +126,7 @@ struct MailFollowUp: View {
                 }
             }
         }
-        .sheet(item: $edit) { item in
+        .orbitSheet(item: $edit) { item in
             CalendarEditor(selection: item, store: calendar.store) { edit = nil }
         }
     }

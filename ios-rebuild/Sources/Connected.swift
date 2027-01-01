@@ -13,7 +13,7 @@ private struct Report: Decodable {
 struct ResearchDesk: View {
     @EnvironmentObject private var api: CompassBackend
     @State private var topic = ""
-    @State private var kind = "Search"
+    @AppStorage("saved.Connected.kind") private var kind = "Search"
     @State private var lat = ""
     @State private var lon = ""
     @Environment(\.modelContext) private var context
@@ -25,7 +25,7 @@ struct ResearchDesk: View {
     @State private var busy = false
     private let paths = ["Analysis":"/agents/think","Search":"/research","Papers":"/research/scholarly","News":"/live/news","Weather":"/live/weather","Free AI":"/chat/backup"]
     var body: some View {
-        Form {
+        CompassForm {
             NavigationLink("Document library and research folders") { DocumentIndex() }
             NavigationLink("Monitor public sources") { ResearchMonitor() }
             Section("External lookup • public information only") {
@@ -33,8 +33,8 @@ struct ResearchDesk: View {
                     ForEach(paths.keys.sorted(),id: \.self) { Text($0) }
                 }
                 if kind == "Weather" {
-                    TextField("US latitude",text: $lat)
-                    TextField("US longitude",text: $lon)
+                    TextField("US latitude",text: $lat).guideField("US latitude",empty:lat.isEmpty)
+                    TextField("US longitude",text: $lon).guideField("US longitude",empty:lon.isEmpty)
                 } else { TextField("Topic or question",text: $topic,axis: .vertical) }
                 if kind == "Analysis" {
                     Text("AI interpretation only. Your server can use Ollama, Groq or OpenRouter. Check claims against original sources.")
@@ -60,7 +60,11 @@ struct ResearchDesk: View {
                     SourceCitation(source: item)
                 }
             }
-        }.navigationTitle("Research")
+        }.pageIdentity("ResearchDesk").navigationTitle("Research")
+        .modifier(RememberEntry(key:"research",active:true,value:Binding(get:{
+            SavedEntry(name:topic,details:"")
+        },set:{ topic = $0.name })))
+        .scrollDismissesKeyboard(.interactively)
     }
     private func reportText(_ result: Report) -> String {
         var lines = [heading]
@@ -110,14 +114,25 @@ private struct Mission: Identifiable, Decodable {
         let sources: [CompassSource]?
     }
     let id, input, status, due: String
+    let kind: String?
     let runs: [Run]
 }
 private struct QueueResponse: Decodable { let jobs: [Mission]; let enabled: Bool }
 private struct CancelResult: Decodable { let cancelled: Bool }
 
-struct AgentDesk: View {
+struct ServerResearchDesk: View {
     @EnvironmentObject private var api: CompassBackend
+    @AppStorage("agents.outcome") private var outcome = 0
     @State private var jobs: [Mission] = []
+    private var queue:[Mission] {
+        jobs.filter { job in
+            switch outcome {
+            case 1: return job.runs.isEmpty
+            case 2: return job.runs.last?.ok == false
+            default: return true
+            }
+        }
+    }
     @State private var topic = ""
     @State private var kind = "search"
     @State private var interval = "once"
@@ -127,19 +142,23 @@ struct AgentDesk: View {
     @State private var confirm = false
     @State private var request = UUID()
     var body: some View {
-        Form {
+        CompassForm {
             NavigationLink("Manage agents and research schedules") { AutomationControls() }
             Section("Public research") {
                 Picker("Source",selection: $kind) {
                     Text("Search").tag("search")
                     Text("News").tag("news")
                     Text("Public page").tag("browser")
+                    Text("Explore related pages").tag("explore")
                 }
-                if kind == "browser" {
+                if kind == "browser" || kind == "explore" {
+                    if kind == "explore" {
+                        Text("Each run reads the seed page and up to two linked pages on the same site. It saves excerpts and citations. Each page counts toward the daily limit.").font(.caption)
+                    }
                     TextField("Public HTTPS address", text: $topic)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     Text("Only approved English Wikipedia, MDN or Python documentation pages. No login or query strings. Server browser support required. Page scripts are disabled.").font(.caption)
-                } else { TextField("Public topic",text: $topic) }
+                } else { TextField("Public topic",text: $topic).guideField("Public topic",empty:topic.isEmpty) }
                 Picker("Frequency",selection: $interval) {
                     ForEach(["once","daily","weekly"],id: \.self) { Text($0.capitalized) }
                 }
@@ -152,8 +171,17 @@ struct AgentDesk: View {
                 Text(status)
                 if busy { ProgressView() }
             }
-            ForEach(jobs) { job in
+            if !jobs.isEmpty {
+                Picker("Run history",selection:$outcome) {
+                    Text("All").tag(0)
+                    Text("Not run").tag(1)
+                    Text("Failed").tag(2)
+                }.pickerStyle(.segmented)
+                if queue.isEmpty { Text("No agents match this outcome.") }
+            }
+            ForEach(queue) { job in
                 Section(job.input) {
+                    if job.kind == "explore" { Text("Includes up to two same-site links").font(.caption) }
                     Text(job.status.capitalized + " · " + job.due).font(.caption)
                     ForEach(job.runs.reversed(),id: \.at) { run in
                         Text(run.at).font(.caption)
@@ -167,14 +195,14 @@ struct AgentDesk: View {
                     Text("Use Manage agents and research schedules to update this job.").font(.caption)
                 }
             }
-        }.disabled(busy).navigationTitle("Agents")
+        }.disabled(busy).pageIdentity("AgentDesk").navigationTitle("Research jobs")
         .onChange(of: api.baseURL) { _,_ in jobs = []; status = ""; confirm = false; request = UUID() }
         .onChange(of: topic) { _,_ in request = UUID() }
         .onChange(of: due) { _,_ in request = UUID() }
         .onChange(of: kind) { _,_ in request = UUID() }
         .onChange(of: interval) { _,_ in request = UUID() }
         .confirmationDialog("Schedule \(kind) for \(topic) \(interval) starting \(due.formatted())?",isPresented: $confirm,titleVisibility: .visible) {
-            Button("Schedule public research") { Task { await load("schedule") } }
+            Button(kind == "explore" ? "Approve page and up to two same-site links per run" : "Schedule public research") { Task { await load("schedule") } }
         }
     }
     private func load(_ action: String = "") async {
@@ -184,7 +212,9 @@ struct AgentDesk: View {
         status = ""
         do {
             if action == "schedule" {
-                let _: Mission = try await api.post("/agents/schedule",body: ["confirm":"SCHEDULE PUBLIC AGENT","kind":kind,"input":topic,"repeat":interval,"due":due.ISO8601Format(),"requestId":request.uuidString])
+                var payload: [String:Any] = ["confirm":"SCHEDULE PUBLIC AGENT","kind":kind,"input":topic,"repeat":interval,"due":due.ISO8601Format(),"requestId":request.uuidString]
+                if kind == "explore" { payload["scope"] = "FOLLOW TWO SAME SITE LINKS" }
+                let _: Mission = try await api.post("/agents/schedule",body:payload)
                 status = "Scheduled. "
                 topic = ""
             }
@@ -234,17 +264,24 @@ struct MailDesk: View {
         }
     }
     var body: some View {
-        Form {
+        CompassForm("MailDesk",["New message", "Linked Gmail account"]) {
             NavigationLink("Linked Gmail and Google Calendar") { GoogleDesk() }
             NavigationLink("Contacts, calls, SMS and templates") { MessageDesk() }
             Section("New message") {
-                TextField("Subject",text: $subject)
-                TextField("Message",text: $bodyText,axis: .vertical).lineLimit(3...12)
+                TextField("Subject",text: $subject).guideField("Subject",empty:subject.isEmpty)
+                TextEditor(text:$bodyText).frame(minHeight:150)
+                    .accessibilityLabel("Message").guideField("Message",empty:bodyText.isEmpty)
+                Text("\(bodyText.split(whereSeparator: { $0.isWhitespace }).count) words")
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text("This draft stays on this device until cleared. Sending in Apple Mail does not clear the local copy.").font(.caption)
+                if !subject.isEmpty || !bodyText.isEmpty {
+                    Button("Clear local draft",role:.destructive) { subject = ""; bodyText = "" }
+                }
                 Button("Review in Apple Mail") {
                     if MFMailComposeViewController.canSendMail() { composing = true }
                     else { status = "Set up Apple Mail to send messages." }
                 }
-            }
+            }.id("New message")
             Section("Linked Gmail account") {
                 Button("Load latest five messages") { Task {
                     do {
@@ -282,8 +319,12 @@ struct MailDesk: View {
                         } }
                     }
                 }
-            }
-        }.navigationTitle("Mail")
+            }.id("Linked Gmail account")
+        }.pageIdentity("MailDesk").navigationTitle("Mail")
+        .modifier(RememberEntry(key:"mail-composer",active:true,value:Binding(get:{
+            SavedEntry(name:subject,details:bodyText)
+        },set:{ subject = $0.name; bodyText = $0.details })))
+        .scrollDismissesKeyboard(.interactively)
         .onChange(of: api.baseURL) { _, _ in messages = []; flagged = []; mailQuery = ""; status = "" }
         .sheet(isPresented: $composing) { MailSheet(subject: subject, text: bodyText) }
     }

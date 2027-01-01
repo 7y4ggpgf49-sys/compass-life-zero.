@@ -5,6 +5,7 @@ import UIKit
 struct NativeMemoryScreen: View {
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var memories: [CompassMemory]
     @Environment(\.modelContext) private var modelContext
+    @State private var removing:UUID?
     @State private var showingAdd = false
 
     @State private var search = ""
@@ -16,7 +17,7 @@ struct NativeMemoryScreen: View {
     }
 
     var body: some View {
-        List {
+        CompassList {
             Toggle("Save preference statements",isOn:$capture)
             Text("When enabled, Friday stores short statements beginning with I prefer or I like on this device. These notes are included in memory backups.").font(.caption)
             NavigationLink("Organize and review preferences") { MemoryLearning() }
@@ -24,7 +25,7 @@ struct NativeMemoryScreen: View {
             NavigationLink("Manage AI memory access") { MemoryAccess() }
             if !results.isEmpty {
                 MemoryMap(items: results) { editing = $0 }
-                    .listRowBackground(Color.black)
+                    .listRowBackground(Color.clear)
             }
             if memories.count > 1 {
                 NavigationLink { MemoryReview() } label: {
@@ -46,25 +47,35 @@ struct NativeMemoryScreen: View {
                 .swipeActions(edge: .leading) {
                     Button("Edit") { editing = memory }.tint(.blue)
                 }
+                .swipeActions(edge:.trailing,allowsFullSwipe:false) {
+                    Button("Delete",role:.destructive) { removing = memory.id }
+                }
             }
-            .onDelete { offsets in
-                let snapshot = results
-                for index in offsets { modelContext.delete(snapshot[index]) }
-                do { try modelContext.save(); message = "" }
-                catch { modelContext.rollback(); message = error.localizedDescription }
+        }
+        .confirmationDialog("Delete this memory and revoke Friday’s access?",isPresented:Binding(get:{ removing != nil },set:{ if !$0 { removing = nil } }),titleVisibility:.visible,presenting:removing) { id in
+            Button("Delete memory",role:.destructive) {
+                do {
+                    let transaction = ModelContext(modelContext.container)
+                    let rows = try transaction.fetch(FetchDescriptor<CompassMemory>(predicate:#Predicate { $0.id == id }))
+                    guard rows.count == 1,let row = rows.first else { message = "The memory changed. Refresh before deleting."; return }
+                    try VaultDisk.invalidateGrants([id])
+                    transaction.delete(row)
+                    try transaction.save()
+                    message = ""
+                } catch { message = error.localizedDescription }
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.black)
-        .navigationTitle("Memory")
+        .background { CompassSky() }
+        .pageIdentity("NativeMemoryScreen").navigationTitle("Memory")
         .searchable(text: $search)
-        .sheet(item: $editing) { AddNativeMemorySheet(original: $0) }
+        .orbitSheet(item: $editing) { AddNativeMemorySheet(original: $0) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showingAdd = true } label: { Image(systemName: "plus") }
             }
         }
-        .sheet(isPresented: $showingAdd) { AddNativeMemorySheet() }
+        .orbitSheet(isPresented: $showingAdd) { AddNativeMemorySheet() }
     }
 }
 
@@ -76,24 +87,36 @@ struct AddNativeMemorySheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var content = ""
+    @State private var started = false
+    @State private var revision:Date?
 
     var body: some View {
         NavigationStack {
-            Form {
-                if prompt.isEmpty { TextField("Memory title", text: $title) }
-                else { Text(prompt) }
-                if !message.isEmpty { Text(message).foregroundStyle(.red) }
-                TextField("What should Compass remember?", text: $content, axis: .vertical)
-                    .lineLimit(3...8)
-            }
+            ScrollView {
+                VStack(alignment:.leading,spacing:16) {
+                    Label("Memory",systemImage:"bookmark").foregroundStyle(.secondary)
+                    if prompt.isEmpty { TextField("Memory title", text: $title).guideField("Memory title",empty:title.isEmpty).font(.title2.bold()) }
+                    else { Text(prompt).font(.headline) }
+                    if !message.isEmpty { Text(message).foregroundStyle(.red) }
+                    Text("What should Compass remember?").font(.subheadline)
+                    TextEditor(text:$content).frame(minHeight:240).scrollContentBackground(.hidden)
+                        .accessibilityLabel("What should Compass remember?").padding(12).compassCard()
+                    Text("\(content.count) characters").font(.caption).monospacedDigit()
+                }.padding()
+            }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
             .onAppear {
+                guard !started else { return }; started = true
+                revision = original?.updatedAt
                 title = original?.title ?? prompt
                 content = original?.content ?? ""
             }
-            .navigationTitle("Save memory")
+            .modifier(RememberEntry(key:"new-memory",active:original == nil && prompt.isEmpty,value:Binding(get:{
+                SavedEntry(name:title,details:content)
+            },set:{ entry in title = entry.name; content = entry.details })))
+            .pageIdentity("AddNativeMemorySheet").navigationTitle("Save memory")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { title = ""; content = ""; dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -108,13 +131,17 @@ struct AddNativeMemorySheet: View {
                                 return
                             }
                             if let original {
+                                guard original.modelContext != nil,original.updatedAt == revision else { message = "This memory changed. Reopen before saving."; return }
+                                try VaultDisk.invalidateGrants([original.id])
                                 original.title = cleanTitle
                                 original.content = cleanContent
                                 original.updatedAt = .now
                             } else {
+                                guard prompt.isEmpty || !records.contains(where:{ $0.title == prompt }) else { message = "An answer already exists. Reopen the question to edit it."; return }
                                 modelContext.insert(CompassMemory(title: cleanTitle, content: cleanContent))
                             }
                             try modelContext.save()
+                            title = ""; content = ""
                             dismiss()
                         } catch { modelContext.rollback(); message = error.localizedDescription }
                     }
@@ -122,7 +149,7 @@ struct AddNativeMemorySheet: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
+
     }
 }
 
@@ -138,7 +165,7 @@ struct NativeVaultSettingsScreen: View {
     @State private var result = ""
 
     var body: some View {
-        Form {
+        CompassForm {
             NavigationLink("Offline backup and recovery") { LocalRecovery() }
             Section("End-to-end encrypted sync") {
                 Text(sync.message).font(.caption)
@@ -219,8 +246,8 @@ struct NativeVaultSettingsScreen: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color.black)
-        .navigationTitle("Encrypted sync")
+        .background { CompassSky() }
+        .pageIdentity("NativeVaultSettingsScreen").navigationTitle("Encrypted sync")
         .onDisappear { sync.hideKey(); recoveryKeyInput = "" }
         .onChange(of: phase) { _,value in
             if value == .background { sync.hideKey(); recoveryKeyInput = ""; confirmImport = false }

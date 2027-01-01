@@ -22,7 +22,7 @@ struct ResearchFiling: View {
                     ForEach(folders, id: \.self) { name in Button(name) { folder = name } }
                 }
             }
-            TextField("Folder name", text: $folder)
+            TextField("Folder name", text: $folder).guideField("Folder name",empty:folder.isEmpty)
             Button("Save local copy") {
                 let name = folder.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !name.isEmpty, name.count <= 60 else { message = "Enter a folder name up to 60 characters."; return }
@@ -78,7 +78,7 @@ struct DocumentIndex: View {
             (search.isEmpty || row.note.localizedCaseInsensitiveContains(search) || row.category.localizedCaseInsensitiveContains(search))
         }
         let found = ordered(filtered)
-        List {
+        CompassList {
             Section {
                 Picker("Order", selection: $order) {
                     ForEach(["Newest", "Oldest", "Alphabetical", "Largest text"], id: \.self) { Text($0) }
@@ -101,6 +101,10 @@ struct DocumentIndex: View {
                 Text("Indexes saved drafts, reports, chats and selected files. Imports store extracted text in Daily log, including private details. Originals remain in Files. Text, PDF, DOCX, XLSX and CSV up to 5 MB.")
             }
             Section("\(found.count) results") {
+                if found.isEmpty && !busy {
+                    if items.isEmpty { ContentUnavailableView("No indexed documents",systemImage:"doc.text.magnifyingglass") }
+                    else { Button("Reset document filters") { search = ""; duplicatesOnly = false; filterTag = ""; category = "" } }
+                }
                 ForEach(found) { row in
                     NavigationLink {
                         IndexedDocumentView(row: row)
@@ -122,7 +126,7 @@ struct DocumentIndex: View {
                 }
             }
         }
-        .navigationTitle("Document library")
+        .pageIdentity("DocumentIndex").navigationTitle("Document library")
         .searchable(text: $search, prompt: "Text, source URL or collection")
         .confirmationDialog("Delete this saved text copy?", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }
@@ -208,9 +212,20 @@ private struct IndexedDocumentView: View {
     @State private var busy = false
 
     var body: some View {
-        List {
+        CompassList {
+            VStack(alignment:.leading,spacing:8) {
+                Text(row.created.formatted()).font(.caption)
+                Text("\(row.note.count) characters · \(row.note.utf8.count.formatted()) bytes").monospacedDigit()
+                if let tags = row.documentTags,!tags.isEmpty {
+                    ScrollView(.horizontal,showsIndicators:false) {
+                        HStack { ForEach(tags.indices,id:\.self) { index in
+                            Text(tags[index]).font(.caption).padding(8).compassCard()
+                        } }
+                    }
+                }
+            }.padding().compassCard()
             Section {
-                TextField("Local tags, comma separated",text:$tags)
+                TextField("Local tags, comma separated",text:$tags).guideField("Local tags, comma separated",empty:tags.isEmpty)
                     .onAppear { tags = (row.documentTags ?? []).joined(separator:", ") }
                 Button("Save local tags") {
                     let values = tags.split(separator:",").map { $0.trimmingCharacters(in:.whitespacesAndNewlines).lowercased() }.filter { !$0.isEmpty }
@@ -247,7 +262,7 @@ private struct IndexedDocumentView: View {
             }
             Text(verbatim: row.note).textSelection(.enabled)
         }
-        .navigationTitle(row.category)
+        .pageIdentity("IndexedDocumentView").navigationTitle(row.category)
         .fileExporter(isPresented: $export, document: file, contentType: .pdf, defaultFilename: "Compass-copy") { result in
             do { _ = try result.get(); status = "PDF saved." } catch { status = error.localizedDescription }
             file = nil

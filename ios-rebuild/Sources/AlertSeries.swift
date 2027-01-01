@@ -14,19 +14,31 @@ struct AlertSeries: View {
         (0..<count).compactMap { Calendar.current.date(byAdding:.day,value:$0 * spacing,to:first) }
     }
     var body: some View {
-        Form {
+        CompassForm("AlertSeries",["Local alerts", "Review dates"]) {
             Section("Local alerts") {
-                TextField("Reminder",text:$title)
+                LifeFill(field:"alerts",target:$title)
+                TextField("Reminder",text:$title).guideField("Reminder",empty:title.isEmpty)
                 DatePicker("First",selection:$first,in:Date.now...)
                 Stepper("Every \(spacing) day(s)",value:$spacing,in:1...30)
                 Stepper("\(count) alerts",value:$count,in:2...14)
-            }
+            }.id("Local alerts")
             Section("Review dates") {
-                ForEach(dates,id:\.self) { date in Text(date.formatted()) }
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack {
+                        ForEach(dates,id:\.self) { date in
+                            VStack {
+                                Text(date.formatted(.dateTime.weekday(.abbreviated)))
+                                Text(date.formatted(.dateTime.day())).font(.title.bold())
+                                Text(date.formatted(.dateTime.month(.abbreviated).year()))
+                                Text(date,style:.time).font(.caption)
+                            }.padding(10).compassCard().accessibilityElement(children:.combine)
+                        }
+                    }
+                }
                 Button("Schedule these dates") { Task { await schedule(dates,title) } }
                     .disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || dates.count != count)
                 Text(status)
-            }
+            }.id("Review dates")
             ForEach(saved.keys.sorted(),id:\.self) { key in
                 let items = saved[key] ?? []
                 Section(items.first?.content.body ?? "Series") {
@@ -39,7 +51,7 @@ struct AlertSeries: View {
                     }
                 }
             }
-        }.disabled(busy).navigationTitle("Alert series").task { await reload() }
+        }.disabled(busy).pageIdentity("AlertSeries").navigationTitle("Alert series").task { await reload() }
     }
     private func reload() async {
         let requests = await center.pendingNotificationRequests()

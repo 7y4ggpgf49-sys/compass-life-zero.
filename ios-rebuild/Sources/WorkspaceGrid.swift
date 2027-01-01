@@ -1,10 +1,29 @@
 import SwiftUI
 import SwiftData
 
-private struct WorkspaceEntry: Identifiable {
+struct WorkspaceEntry: Identifiable {
     let id: Int
     let title, icon, group, terms: String
-    static var all: [Self] {
+    @MainActor var symbol:String {
+        UIImage(systemName:icon) == nil ? "square.grid.2x2" : icon
+    }
+    static func requested(_ phrase:String) -> Self? {
+        let text = SpokenAction.normalized(phrase).lowercased()
+        guard let prefix = ["open ", "go to ", "take me to ", "show my ", "navigate to ", "launch ", "switch to ", "bring up "].first(where:{ text.hasPrefix($0) }) else { return nil }
+        let name = text == "show my code" ? "code" : String(text.dropFirst(prefix.count))
+            .replacingOccurrences(of:"^my ",with:"",options:.regularExpression)
+        if let id = FridayRegistry.deepLink(name) { return all.first { $0.id == id } }
+        let aliases = ["code":"compass code","friday code":"compass code","alerts":"focus and alerts",
+                       "focus":"focus and alerts","money":"finances","email":"mail",
+                       "spreadsheets":"documents and spreadsheets","command center":"friday command center"]
+        let extras = ["workload dashboard":"workload","friday settings":"action permissions","reply tracker":"replies","documents and sheets":"documents and spreadsheets","word":"documents and spreadsheets","excel":"documents and spreadsheets","pdf":"photos and pdf","planner comparison":"calendar comparison","analytics":"daily trends","code editor":"compass code","automation":"routines","habits":"progress and habits","notifications":"focus and alerts","budget":"finances","focus timer":"focus and alerts","permissions":"permissions and diagnostics","connection":"private ai connection"]
+        let key = extras[name] ?? aliases[name] ?? name
+        if let match = all.first(where:{ $0.title.lowercased() == key }) { return match }
+        let matches = all.filter { $0.terms.split(separator:" ").contains(Substring(key)) }
+        return matches.count == 1 ? matches.first : nil
+    }
+    static let availableIDs = Set(all.map(\.id))
+    static let all: [Self] = {
         var result: [Self] = []
         result.append(WorkspaceEntry(id:1,title:"Life systems",icon:"square.grid.2x2",group:"Wellness",terms:""))
         result.append(WorkspaceEntry(id:2,title:"Insights and alerts",icon:"chart.bar",group:"Planning",terms:"analytics weekly notifications"))
@@ -56,9 +75,33 @@ private struct WorkspaceEntry: Identifiable {
         result.append(WorkspaceEntry(id:47,title:"Compass Cloud",icon:"cloud",group:"Connect",terms:"account jobs schedule inbox backup"))
         result.append(WorkspaceEntry(id:48,title:"Daily review",icon:"sun.horizon",group:"Planning",terms:"report accountability reflections briefing"))
         result.append(WorkspaceEntry(id:49,title:"Daily trends",icon:"chart.xyaxis.line",group:"Planning",terms:"dashboard insights analytics charts wellness spending"))
+        result.append(WorkspaceEntry(id:50,title:"Friday command center",icon:"sparkles",group:"Research & AI",terms:"decision time audit planning memory specialist"))
+        result.append(WorkspaceEntry(id:51,title:"Life projects",icon:"suitcase",group:"Planning",terms:"people travel housing relationships career research vehicle creative"))
+        result.append(WorkspaceEntry(id:52,title:"Money and wellness",icon:"heart.text.square",group:"Wellness",terms:"budget meal training 365 habits mood"))
+        result.append(WorkspaceEntry(id:53,title:"Focus and alerts",icon:"bell",group:"Planning",terms:"push live activity timer pomodoro quiet notifications reminders"))
+        result.append(WorkspaceEntry(id:54,title:"Day in focus",icon:"circle.hexagongrid",group:"Planning",terms:"tour timeline biometric studio"))
+        result.append(WorkspaceEntry(id:55,title:"Compass code",icon:"chevron.left.forwardslash.chevron.right",group:"Utilities",terms:"friday rules code editor source"))
+        result.append(Self(id:56,title:"Workload",icon:"chart.bar.xaxis",group:"Planning",terms:"dashboard capacity"))
+        result.append(Self(id:57,title:"Action permissions",icon:"checkmark.shield",group:"Research & AI",terms:"autonomy history"))
+        result.append(Self(id:58,title:"Replies",icon:"envelope.badge",group:"Connect",terms:"tracker"))
+        result.append(Self(id:59,title:"Memory audit",icon:"clock.arrow.circlepath",group:"Research & AI",terms:"timeline"))
+        result.append(Self(id:60,title:"Workflow recovery",icon:"arrow.clockwise",group:"Utilities",terms:"retry"))
+        result.append(Self(id:61,title:"Permissions and diagnostics",icon:"stethoscope",group:"Utilities",terms:"diagnostics"))
+        result.append(Self(id:62,title:"Private AI connection",icon:"network",group:"Connect",terms:"backend"))
+        result.append(Self(id:63,title:"Bill outlook",icon:"chart.bar",group:"Planning",terms:"bills forecast"))
+        result.append(Self(id:64,title:"Storage integrity",icon:"externaldrive.badge.checkmark",group:"Utilities",terms:"audit"))
+        result.append(Self(id:65,title:"Offline coach",icon:"list.bullet",group:"Research & AI",terms:"coaching"))
+        result.append(Self(id:66,title:"Command guide",icon:"text.bubble",group:"Research & AI",terms:"friday commands registry help"))
+        result.append(Self(id:67,title:"Focus sessions",icon:"timer",group:"Planning",terms:"productivity stopwatch"))
+        result.append(Self(id:68,title:"Activity",icon:"waveform.path.ecg",group:"Utilities",terms:"status missions operations approval review connection sync history pending failed background"))
         return result
+    }()
+    @MainActor var screen: some View {
+        destination.background { CompassSky() }.pageIdentity(title).modifier(StudioRoute(id:id)).studioScope(String(id)).onAppear {
+            FridayNavigation.visit(id,allowed:Self.availableIDs,in:.standard)
+        }
     }
-    @ViewBuilder var screen: some View {
+    @MainActor @ViewBuilder private var destination: some View {
         switch id {
         case 1: LifeModules()
         case 2: WeeklyInsights()
@@ -110,31 +153,53 @@ private struct WorkspaceEntry: Identifiable {
         case 47: CloudDesk()
         case 48: ReviewJournal()
         case 49: TrendsDashboard()
-        default: EmptyView()
+        case 50: CommandCenterDesk()
+        case 51: LifeProjectsDesk()
+        case 52: VitalityDesk()
+        case 53: NativeAlerts()
+        case 54: CompassShowcase()
+        case 55: FridayCodeDesk()
+        case 56: WorkloadDesk()
+        case 57: FridayAutonomyDesk()
+        case 58: FridayReplyDesk()
+        case 59: FridayMemoryAudit()
+        case 60: WorkflowRecoveryDesk()
+        case 61: PermissionDesk()
+        case 62: NativeBackendSettingsScreen()
+        case 63: BillOutlook()
+        case 64: StorageAudit()
+        case 65: FridayCoaching()
+        case 66: FridayRegistryGuide()
+        case 67: ScrollView { FocusTimerPanel().padding() }.navigationTitle("Focus sessions")
+        case 68: NativeActivityCenter()
+        default: ContentUnavailableView("Workspace unavailable",systemImage:"questionmark.folder")
         }
     }
 }
 
 struct WorkspaceGrid: View {
     @Environment(\.dynamicTypeSize) private var type
+    @ScaledMetric(relativeTo:.subheadline) private var minimumWidth: CGFloat = 145
     @AppStorage("workspace.pins") private var pins = ""
     @AppStorage("workspace.recent") private var recent = ""
+    @AppStorage("workspace.frequency") private var frequency = false
+    @AppStorage("workspace.visits") private var visits = ""
     @AppStorage("workspace.track") private var track = false
     @AppStorage("workspace.compact") private var compact = false
     @AppStorage("workspace.alpha") private var alpha = false
     @State private var query = ""
-    @State private var group = "All"
+    @AppStorage("saved.WorkspaceGrid.group") private var group = "All"
     @State private var customize = false
     private let catalog = WorkspaceEntry.all
     private func ids(_ raw: String) -> [Int] {
         raw.split(separator:",").compactMap { Int($0) }
     }
     private func encode(_ values: [Int]) -> String {
-        values.map { String($0) }.joined(separator:",")
+        FridayNavigation.mergingPins(values,into:pins,allowed:WorkspaceEntry.availableIDs)
     }
-    private var favorites: [Int] { ids(pins) }
+    private var favorites: [Int] { FridayNavigation.uniquePins(pins,allowed:WorkspaceEntry.availableIDs) }
     private var groups: [String] {
-        ["All","Pinned"] + (track ? ["Recent"] : []) + Set(catalog.map(\.group)).sorted()
+        ["All","Pinned"] + (track ? ["Recent"] : []) + (frequency ? ["Frequent"] : []) + Set(catalog.map(\.group)).sorted()
     }
     private var results: [WorkspaceEntry] {
         let words = query.split(whereSeparator: { $0.isWhitespace }).map(String.init)
@@ -142,8 +207,11 @@ struct WorkspaceGrid: View {
             let name = [entry.title,entry.group,entry.terms].joined(separator:" ")
             return words.allSatisfy { name.localizedCaseInsensitiveContains($0) }
         }
+        if group == "Frequent",frequency {
+            return FridayNavigation.frequent(visits,allowed:WorkspaceEntry.availableIDs).compactMap { id in entries.first { $0.id == id } }
+        }
         if group == "Recent" || group == "Pinned" {
-            let ordered = group == "Recent" ? ids(recent) : favorites
+            let ordered = group == "Recent" ? FridayNavigation.uniquePins(recent,allowed:WorkspaceEntry.availableIDs) : favorites
             return ordered.compactMap { id in entries.first { $0.id == id } }
         }
         if group != "All" { entries.removeAll { $0.group != group } }
@@ -155,37 +223,66 @@ struct WorkspaceGrid: View {
         if selected.contains(id) { selected.removeAll { $0 == id } } else { selected.append(id) }
         pins = encode(selected)
     }
-    private func visit(_ id:Int) {
-        guard track else { return }
-        recent = encode([id] + Array(ids(recent).filter { $0 != id }.prefix(7)))
-    }
     private func card(_ item:WorkspaceEntry) -> some View {
         let pinned = favorites.contains(item.id)
         return NavigationLink {
-            item.screen.onAppear { visit(item.id) }
+            item.screen.onAppear { FridayLocation.shared.area = item.title }
+                .onDisappear { if FridayLocation.shared.area == item.title { FridayLocation.shared.area = nil } }
         } label: {
             if compact || type.isAccessibilitySize {
-                HStack {
-                    Label(item.title,systemImage:item.icon)
-                    Spacer()
-                    if pinned { Image(systemName:"pin.fill") }
-                    Image(systemName:"chevron.right").font(.caption)
-                }.foregroundStyle(Atlas.gold).padding().background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:14))
-            } else {
-                WorkspaceCard(title:item.title,icon:item.icon,index:item.id)
-                    .overlay(alignment:.topTrailing) {
-                        if pinned { Image(systemName:"pin.fill").foregroundStyle(Atlas.gold).padding(10) }
+                VStack(alignment:.leading,spacing:8) {
+                    HStack {
+                        Image(systemName:item.symbol)
+                        if !type.isAccessibilitySize { Text(item.title) }
+                        Spacer(minLength:4)
+                        if pinned { Image(systemName:"pin.fill") }
+                        Image(systemName:"chevron.right").font(.caption)
                     }
+                    if type.isAccessibilitySize { Text(item.title).fixedSize(horizontal:false,vertical:true) }
+                }.multilineTextAlignment(.leading).foregroundStyle(Atlas.accent)
+                    .padding().compassCard(14)
+            } else {
+                WorkspaceCard(title:item.title,icon:item.symbol,index:item.id,pinned:pinned)
             }
         }.buttonStyle(.plain)
-        .contextMenu { Button(pinned ? "Unpin" : "Pin workspace") { toggle(item.id) } }
+        .accessibilityLabel(item.title)
+        .accessibilityValue(pinned ? "Pinned" : "")
+        .contextMenu {
+            Button(pinned ? "Unpin" : "Pin workspace") { toggle(item.id) }
+            Button("Copy Friday link") { UIPasteboard.general.string = "Open compass://workspace/" + String(item.id) }
+        }
         .accessibilityAction(named:Text(pinned ? "Unpin" : "Pin workspace")) { toggle(item.id) }
+    }
+    @ViewBuilder private var filters: some View {
+        if type.isAccessibilitySize {
+            Picker("Workspace category",selection:$group) {
+                ForEach(groups,id:\.self) { name in Text(name).tag(name) }
+            }.pickerStyle(.menu).padding(.horizontal)
+        } else {
+            ScrollView(.horizontal,showsIndicators:false) {
+                HStack {
+                    ForEach(groups,id:\.self) { name in
+                        Button { group = name } label: {
+                            HStack {
+                                if group == name { Image(systemName:"checkmark").accessibilityHidden(true) }
+                                Text(name)
+                            }.padding(.horizontal,14).frame(minHeight:44)
+                                .foregroundStyle(group == name ? Color.white : Color.primary)
+                                .background(group == name ? Atlas.accent : Atlas.panel,in:Capsule())
+                        }.buttonStyle(.plain)
+                            .accessibilityAddTraits(group == name ? .isSelected : [])
+                    }
+                }.padding(.horizontal)
+            }
+        }
     }
     private var controls: some View {
         Menu {
             Button("Manage pinned workspaces") { customize = true }
             Toggle("Compact rows",isOn:$compact)
             Toggle("Alphabetical order",isOn:$alpha)
+            Toggle("Rank frequent workspaces on device",isOn:$frequency)
+            if frequency { Button("Clear frequency history",role:.destructive) { visits = "" } }
             Toggle("Remember recent workspaces on device",isOn:$track)
             if track { Button("Clear recent workspaces",role:.destructive) { recent = "" } }
             NavigationLink("Search personal records") { RecordFinder() }
@@ -193,7 +290,7 @@ struct WorkspaceGrid: View {
     }
     private var editor: some View {
         NavigationStack {
-            List {
+            CompassList("WorkspaceGrid",["Pinned • drag to reorder", "Available"]) {
                 Section("Pinned • drag to reorder") {
                     ForEach(favorites,id:\.self) { id in
                         if let item = catalog.first(where:{ $0.id == id }) { Text(item.title) }
@@ -207,34 +304,41 @@ struct WorkspaceGrid: View {
                         list.remove(atOffsets:offsets)
                         pins = encode(list)
                     }
-                }
+                }.id("Pinned • drag to reorder")
                 Section("Available") {
                     ForEach(catalog.filter { !favorites.contains($0.id) }) { item in
                         Button { toggle(item.id) } label: { Label(item.title,systemImage:"plus.circle") }
                     }
-                }
+                }.id("Available")
             }.environment(\.editMode,.constant(.active))
-                .navigationTitle("Pinned")
+                .pageIdentity("WorkspaceGrid").navigationTitle("Pinned")
                 .toolbar { Button("Done") { customize = false } }
         }
     }
     var body: some View {
         let entries = results
-        let width: CGFloat = 145
+        let width = max(145, minimumWidth)
         ScrollView {
-            ScrollView(.horizontal,showsIndicators:false) {
-                HStack {
-                    ForEach(groups,id:\.self) { name in
-                        Button(name) { group = name }.buttonStyle(.borderedProminent)
-                            .tint(group == name ? Atlas.gold : Color(white:0.14))
-                            .foregroundStyle(group == name ? Color.black : Color.white)
+            filters
+            if !query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {
+                VStack(alignment:.leading,spacing:4) {
+                    NavigationLink { RecordFinder(search:query) } label: {
+                        Label("Search personal records",systemImage:"doc.text.magnifyingglass").frame(minHeight:44)
                     }
-                }.padding(.horizontal)
+                    NavigationLink { FridayRegistryGuide(search:query) } label: {
+                        Label("Search Friday commands",systemImage:"text.bubble").frame(minHeight:44)
+                    }
+                    if group != "All" {
+                        Button("Search all workspaces") { group = "All" }.frame(minHeight:44)
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal)
             }
+            Text("\(entries.count) workspaces").font(.footnote).foregroundStyle(Atlas.muted)
+                .frame(maxWidth:.infinity, alignment:.leading).padding(.horizontal)
             if entries.isEmpty {
                 ContentUnavailableView {
                     Label("No workspaces here",systemImage:"square.grid.2x2")
-                } description: { Text("Try a different filter or search.") } actions: {
+                } description: { Text(group == "Frequent" && query.isEmpty ? "Revisit a workspace to see it here. Ranking uses up to 40 visits on this device." : "Try a different filter or search.") } actions: {
                     if group == "Pinned" { Button("Choose pins") { customize = true } }
                     Button("Show all") { query = ""; group = "All" }
                 }
@@ -245,9 +349,13 @@ struct WorkspaceGrid: View {
             #if PERSONAL_BUILD
             Text("HealthKit, Watch and widgets require the full signed build.").font(.footnote).foregroundStyle(.secondary).padding()
             #endif
-        }.background(Color.black).searchable(text:$query,prompt:"Find a workspace or tool")
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }.searchable(text:$query,prompt:"Find a workspace or tool")
             .toolbar { ToolbarItem(placement:.topBarTrailing) { controls } }
-            .sheet(isPresented:$customize) { editor }
+            .orbitSheet(isPresented:$customize) { editor }
+            .onAppear { if !groups.contains(group) { group = "All" } }
+            .onChange(of:frequency) { _,enabled in
+                if !enabled { visits = ""; if group == "Frequent" { group = "All" } }
+            }
             .onChange(of:track) { _,enabled in
                 if !enabled { recent = ""; if group == "Recent" { group = "All" } }
             }
@@ -258,14 +366,22 @@ private struct RecordFinder: View {
     @Query(sort:\CompassTask.dueDate) private var tasks:[CompassTask]
     @Query(sort:\CompassGoal.updatedAt,order:.reverse) private var goals:[CompassGoal]
     @Query(sort:\CompassMemory.updatedAt,order:.reverse) private var memories:[CompassMemory]
-    @State private var term = ""
+    @State private var term:String
+    init(search:String = "") { _term = State(initialValue:search) }
     @State private var closed = false
     @State private var showNotes = false
     @State private var task: CompassTask?
     @State private var memory: CompassMemory?
     private var query: String { term.trimmingCharacters(in:.whitespacesAndNewlines) }
     var body: some View {
-        List {
+        CompassList {
+            if !query.isEmpty {
+                HStack {
+                    Label("Local matches",systemImage:"magnifyingglass")
+                    Spacer()
+                    Button("Clear search") { term = "" }.buttonStyle(.bordered)
+                }
+            }
             Section {
                 Toggle("Include completed",isOn:$closed)
                 Toggle("Search memory text",isOn:$showNotes)
@@ -299,8 +415,8 @@ private struct RecordFinder: View {
                 }
             }
         }.searchable(text:$term,prompt:"Search titles and details")
-        .navigationTitle("Personal records")
-        .sheet(item:$task) { AddTaskSheet(original:$0) }
-        .sheet(item:$memory) { AddNativeMemorySheet(original:$0) }
+        .pageIdentity("RecordFinder").navigationTitle("Personal records")
+        .orbitSheet(item:$task) { AddTaskSheet(original:$0) }
+        .orbitSheet(item:$memory) { AddNativeMemorySheet(original:$0) }
     }
 }

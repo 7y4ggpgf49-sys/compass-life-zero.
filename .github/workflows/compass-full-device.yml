@@ -1,6 +1,11 @@
 name: Compass full device signing candidate
 on:
   workflow_dispatch:
+    inputs:
+      personal_plus:
+        description: Use the personal app identifier for iPhone, Health, Watch and widget
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -19,7 +24,7 @@ jobs:
         run: |
           brew install xcodegen
           cd ios-rebuild
-          xcodegen generate --spec project.yml
+          xcodegen generate --spec "${{ inputs.personal_plus && 'personal-plus.yml' || 'project.yml' }}"
           set -o pipefail
           xcodebuild -project CompassRebuilt.xcodeproj -scheme CompassRebuilt -configuration Release -destination 'generic/platform=iOS' -derivedDataPath full-build CODE_SIGNING_ALLOWED=NO build | tee "$RUNNER_TEMP/full-build.log"
       - name: Validate embedded targets and package unsigned candidate
@@ -32,23 +37,32 @@ jobs:
           watch=$(find "$app/Watch" -maxdepth 1 -name '*.app' -print -quit)
           widget=$(find "$app/PlugIns" -maxdepth 1 -name '*.appex' -print -quit)
           test -n "$watch"
+          complication="$watch/PlugIns/CompassWristWidget.appex"
+          test "$(plutil -extract CFBundleIdentifier raw "$complication/Info.plist")" = "$(plutil -extract CFBundleIdentifier raw "$watch/Info.plist").day"
           test -n "$widget"
           parent=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
           test "$(plutil -extract WKCompanionAppBundleIdentifier raw "$watch/Info.plist")" = "$parent"
+          test "$parent" = "${{ inputs.personal_plus && 'com.compasslifezero.personal' || 'com.compasslifezero.rebuilt' }}"
+          test "$(plutil -extract CFBundleIdentifier raw "$watch/Info.plist")" = "$parent.watchkitapp"
+          test "$(plutil -extract CFBundleIdentifier raw "$widget/Info.plist")" = "$parent.widget"
+          plutil -extract NSHealthShareUsageDescription raw "$app/Info.plist" | grep -q .
           xcrun lipo "$app/Compass" -verify_arch arm64
           zip -qry Compass-Full-Unsigned.ipa Payload
           unzip -tq Compass-Full-Unsigned.ipa
           shasum -a 256 Compass-Full-Unsigned.ipa > Compass-Full-Unsigned.sha256
           cp ios-rebuild/CompassRebuilt.entitlements iPhone-requested.entitlements
           cp ios-rebuild/CompassWidget.entitlements Widget-requested.entitlements
-          printf '%s\n' 'Unsigned test candidate only. Requires valid provisioning for each embedded target and matching entitlements. Free Apple ID compatibility is not established. Full bundle ID differs from personal edition; do not delete your existing installation. Export a backup first.' > SIGNING.txt
+          printf '%s\n' 'Unsigned test candidate only. Requires valid provisioning for each embedded target and matching entitlements. Free Apple ID compatibility is not established. Verify the identifier in BUNDLE-ID.txt before installing and do not delete your existing installation. Export a backup first.' > SIGNING.txt
+          echo "$parent" > BUNDLE-ID.txt
+          shasum -a 256 -c Compass-Full-Unsigned.sha256
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: Compass-Full-Unsigned
+          name: ${{ inputs.personal_plus && 'Compass-Personal-Plus-Unsigned' || 'Compass-Full-Unsigned' }}
           path: |
             Compass-Full-Unsigned.ipa
             Compass-Full-Unsigned.sha256
             iPhone-requested.entitlements
             Widget-requested.entitlements
             SIGNING.txt
+            BUNDLE-ID.txt
           if-no-files-found: error

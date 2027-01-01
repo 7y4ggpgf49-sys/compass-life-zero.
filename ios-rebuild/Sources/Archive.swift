@@ -6,7 +6,17 @@ import CryptoKit
 
 struct CompassArchive: Decodable, Sendable {
     struct TaskRow: Decodable, Sendable { let id: UUID; let title, date: String; let done: Bool }
-    struct Goal: Decodable, Sendable { let id: UUID; let title: String; let progress,target: Double; let date: String? }
+    struct Goal: Decodable, Sendable {
+        let id: UUID
+        let title: String
+        let progress,target: Double
+        let date: String?
+        var nativeCounts:(target:Int,achieved:Int)? {
+            guard let target = Int(exactly:target), (1...1_000_000_000).contains(target),
+                  let achieved = Int(exactly:progress), (0...1_000_000_000).contains(achieved) else { return nil }
+            return (target,achieved)
+        }
+    }
     struct Memo: Decodable, Sendable { let id: UUID; let title,text: String }
     struct Extra: Decodable, Sendable { let memories: [Memo]? }
     let v: Int
@@ -50,11 +60,24 @@ struct CompassArchive: Decodable, Sendable {
         let sealed = try AES.GCM.SealedBox(combined:box.iv + box.data)
         let clear = try AES.GCM.open(sealed,using:SymmetricKey(data:bytes))
         let snapshot = try decoder.decode(Self.self,from:clear)
-        guard snapshot.v == 1 else { throw CocoaError(.fileReadCorruptFile) }
+        try snapshot.validateIdentifiers()
         return snapshot
     }
 
-    @MainActor func insert(into container: ModelContainer, extras: ((ModelContext) throws -> Int)? = nil) throws -> Int {
+    func validateIdentifiers() throws {
+        let logIDs = (logs ?? []).map(\.id), billIDs = (bills ?? []).map(\.id)
+        let memoIDs = (compass?.memories ?? []).map(\.id)
+        guard v == 1, Set(tasks.map(\.id)).count == tasks.count,
+              Set(goals.map(\.id)).count == goals.count, Set(memoIDs).count == memoIDs.count,
+              Set(logIDs).count == logIDs.count, Set(billIDs).count == billIDs.count,
+              !logIDs.contains(""), !billIDs.contains("") else { throw CocoaError(.fileReadCorruptFile) }
+    }
+
+    @MainActor func insert(into container: ModelContainer,
+                           beforeSave: ((ModelContext,Set<UUID>,Set<UUID>) throws -> Int)? = nil,
+                           extras: ((ModelContext) throws -> Int)? = nil) throws -> Int {
+        try validateIdentifiers()
+        var newGoals = Set<UUID>(), newMemories = Set<UUID>()
         let db = ModelContext(container)
         db.autosaveEnabled = false
         var taskIDs = Set(try db.fetch(FetchDescriptor<CompassTask>()).map(\.id))
@@ -74,15 +97,18 @@ struct CompassArchive: Decodable, Sendable {
             added += 1
         }
         for row in goals where goalIDs.insert(row.id).inserted {
+            newGoals.insert(row.id)
             let detail = "\(row.progress) / \(row.target) " + (row.date ?? "")
             db.insert(CompassGoal(id:row.id,title:row.title,detail:detail,isComplete:row.target > 0 && row.progress >= row.target,updatedAt:Date(timeIntervalSince1970:0)))
             added += 1
         }
         for row in compass?.memories ?? [] where memoIDs.insert(row.id).inserted {
+            newMemories.insert(row.id)
             db.insert(CompassMemory(id:row.id,title:row.title,content:row.text,updatedAt:Date(timeIntervalSince1970:0)))
             added += 1
         }
         added += try extras?(db) ?? 0
+        added += try beforeSave?(db,newGoals,newMemories) ?? 0
         try db.save()
         return added
     }

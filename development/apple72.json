@@ -1,0 +1,157 @@
+{
+  "source": "8e74db41d1e898e321d93c460c2fb0fd19d913ac",
+  "build": 72,
+  "native": 52898871716,
+  "regression": 52898871727,
+  "package": 52898863502,
+  "artifact": 18303920110,
+  "sha256": "b71c738311e135655875ead87bb9ad876fbe37ff506aa9764887315687b154f2",
+  "simulator": [
+    {
+      "test": "testAppearanceStudioEntry",
+      "seconds": 48.124,
+      "result": "passed"
+    },
+    {
+      "test": "testAssistantAndRoamingControls",
+      "seconds": 55.196,
+      "result": "passed"
+    },
+    {
+      "test": "testAwakeningGreetsOnceWithoutMicrophone",
+      "seconds": 36.857,
+      "result": "passed"
+    },
+    {
+      "test": "testGlassControlsRemainInteractive",
+      "seconds": 42.186,
+      "result": "passed"
+    },
+    {
+      "test": "testGuidedSessionPauseResume",
+      "seconds": 23.602,
+      "result": "passed"
+    },
+    {
+      "test": "testIsolatedRelaunch",
+      "seconds": 16.458,
+      "result": "passed"
+    },
+    {
+      "test": "testLifeSetupResume",
+      "seconds": 71.198,
+      "result": "passed"
+    },
+    {
+      "test": "testLocalPresentationReadsOnlySelectedMetric",
+      "seconds": 53.217,
+      "result": "passed"
+    },
+    {
+      "test": "testLongConversationKeepsFullTextAsPassagesAdvance",
+      "seconds": 18.882,
+      "result": "passed"
+    },
+    {
+      "test": "testManualDragAndReopen",
+      "seconds": 18.584,
+      "result": "passed"
+    },
+    {
+      "test": "testMissionControlReviewGate",
+      "seconds": 47.724,
+      "result": "passed"
+    },
+    {
+      "test": "testNestedEditorsWithFriday",
+      "seconds": 36.018,
+      "result": "passed"
+    },
+    {
+      "test": "testOrbitalReplyFocusesKeyboard",
+      "seconds": 29.901,
+      "result": "passed"
+    },
+    {
+      "test": "testPersonalWorkspaceConversations",
+      "seconds": 89.597,
+      "result": "passed"
+    },
+    {
+      "test": "testPinDismissReopenAndExpand",
+      "seconds": 33.46,
+      "result": "passed"
+    },
+    {
+      "test": "testPresenceChangesPixelsWithoutRoaming",
+      "seconds": 11.687,
+      "result": "passed"
+    },
+    {
+      "test": "testPresenceChangesWithActivityAndRestores",
+      "seconds": 13.212,
+      "result": "passed"
+    },
+    {
+      "test": "testRepeatedReplyAndCancel",
+      "seconds": 54.335,
+      "result": "passed"
+    },
+    {
+      "test": "testSettingsAndEveryRootTabWithFriday",
+      "seconds": 112.603,
+      "result": "passed"
+    },
+    {
+      "test": "testVerificationCenterOpensFromSettings",
+      "seconds": 27.572,
+      "result": "passed"
+    }
+  ],
+  "physical": [],
+  "measurements": [
+    {
+      "name": "Combined hologram",
+      "source": "Simulator display callbacks",
+      "count": 63,
+      "hz": 4.928802291569795,
+      "maxGapSeconds": 4.578020583333341
+    },
+    {
+      "name": "Combined economy",
+      "source": "Simulator display callbacks",
+      "count": 76,
+      "hz": 9.313636041751433,
+      "maxGapSeconds": 1.9344352916666594
+    },
+    {
+      "name": "Portrait display",
+      "source": "Simulator display callbacks",
+      "count": 481,
+      "hz": 59.99999999999915,
+      "maxGapSeconds": 0.016666666666765195
+    },
+    {
+      "name": "Portrait draw",
+      "source": "SceneKit draw callbacks",
+      "count": 452,
+      "hz": 56.29222492195061,
+      "maxGapSeconds": 0.327631791666704
+    },
+    {
+      "name": "Full display",
+      "source": "Simulator display callbacks",
+      "count": 481,
+      "hz": 60.0,
+      "maxGapSeconds": 0.016666666666765195
+    },
+    {
+      "name": "Full draw",
+      "source": "SceneKit draw callbacks",
+      "count": 478,
+      "hz": 59.65860364066654,
+      "maxGapSeconds": 0.10115983333332679
+    }
+  ],
+  "status": "Physical verification required"
+}

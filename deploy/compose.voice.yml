@@ -1,0 +1,18 @@
+# Optional override. The server administrator supplies reviewed, read-only assets.
+services:
+  compass:
+    build:
+      context: ../backend
+      args:
+        INSTALL_KOKORO: "true"
+    environment:
+      ENABLE_KOKORO: "true"
+      KOKORO_PYTHON: /opt/kokoro/bin/python
+      KOKORO_DIRECTORY: /opt/voice-assets
+    volumes:
+      - type: bind
+        source: ${COMPASS_VOICE_ASSETS:?Set an absolute directory containing the reviewed Kokoro files}
+        target: /opt/voice-assets
+        read_only: true
+        bind:
+          create_host_path: false

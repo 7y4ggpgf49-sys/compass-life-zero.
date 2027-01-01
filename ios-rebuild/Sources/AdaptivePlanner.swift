@@ -2,33 +2,10 @@ import SwiftUI
 import SwiftData
 import EventKit
 
-private struct PlanningOptions: Codable, Equatable {
-    struct Reservation: Identifiable, Codable, Equatable {
-        var id = UUID()
-        var weekday: Int
-        var start: Int
-        var end: Int
-    }
-
-    var start = 480
-    var end = 1260
-    var duration = 30
-    var buffer = 0
-    var overrides: [UUID: Int] = [:]
-    var reserved: [Reservation] = []
-
-    static let key = "compass.planning.options.v1"
-    static func load() -> Self {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let saved = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
-        return saved
-    }
-}
-
 private struct SuggestedBlock: Identifiable {
     let id: UUID
     let title: String
-    let interval: DateInterval
+    var interval: DateInterval
     let calendarID: String
     let calendarName: String
     let zone: String
@@ -41,14 +18,19 @@ private struct SuggestedBlock: Identifiable {
 
 struct AdaptivePlanner: View {
     @StateObject private var service = CompassCalendar()
+    @EnvironmentObject private var googleAPI:CompassBackend
+    @State private var includeGoogle = false
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Query private var plans: [TaskPlan]
     @State private var day = Date()
-    @State private var options = PlanningOptions.load()
+    @State private var options = PlanningOptions()
+    @State private var saved:PlanningOptions?
+    @State private var failure = ""
     @State private var weekday = Calendar.current.component(.weekday, from: .now)
     @State private var from = 720
     @State private var until = 780
     @State private var suggestions: [SuggestedBlock] = []
+    @State private var occupied:[DateInterval] = []
     @State private var pending: SuggestedBlock?
     @State private var status = ""
     @State private var working = false
@@ -71,7 +53,11 @@ struct AdaptivePlanner: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
+            if !failure.isEmpty {
+                Text(failure).foregroundStyle(.red)
+                Button("Reload saved settings",action:reload)
+            }
             NavigationLink("Review overdue dates by daily capacity") { CapacityPlanner() }
             Section("Planning window • local time") {
                 DatePicker("Day", selection: $day, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
@@ -90,8 +76,27 @@ struct AdaptivePlanner: View {
                     clock("From", $from)
                     clock("Until", $until)
                     Button("Reserve every week") {
-                        options.reserved.append(.init(weekday: weekday, start: from, end: until))
-                    }.disabled(from >= until)
+                        @MainActor func reserve(_ day:Int,_ a:Int,_ b:Int) {
+                            if a < b && !options.reserved.contains(where:{ $0.weekday == day && $0.start == a && $0.end == b }) {
+                                options.reserved.append(.init(weekday:day,start:a,end:b))
+                            }
+                        }
+                        reserve(weekday,from,from > until ? 1440 : until)
+                        if from > until { reserve(weekday%7+1,0,until) }
+                    }.disabled(from == until)
+                    if from > until { Text("Overnight • this saves two reservations, one on each day.").font(.caption) }
+                    ScrollView(.horizontal) {
+                        HStack(alignment:.top) {
+                            ForEach(1...7,id:\.self) { n in
+                                VStack {
+                                    Text(Calendar.current.shortWeekdaySymbols[n-1]).bold()
+                                    ForEach(options.reserved.filter { $0.weekday == n }) { rule in
+                                        Text(time(rule.start)+"–"+time(rule.end)).font(.caption2).padding(4).background(.thinMaterial,in:Capsule())
+                                    }
+                                }
+                            }
+                        }
+                    }
                     ForEach(options.reserved) { rule in
                         Button(role: .destructive) { options.reserved.removeAll { $0.id == rule.id } } label: {
                             Label(Calendar.current.shortWeekdaySymbols[rule.weekday - 1] + " " + time(rule.start) + "–" + time(rule.end), systemImage: "trash")
@@ -110,17 +115,33 @@ struct AdaptivePlanner: View {
                 Text("Open tasks due by this date with completed prerequisites are ranked by priority, then due date. Busy events, weekly reservations and travel gaps are excluded.")
             }
             Section {
+                Toggle("Include Google busy times",isOn:$includeGoogle).onChange(of:includeGoogle) { _,_ in reset() }
+                Text("When enabled, reloads your linked Google calendar before suggesting and saving. No event details are sent to AI.").font(.caption)
                 Button("Find openings in Calendar") { start() }
                     .disabled(options.start >= options.end || eligible.isEmpty)
                 if working { ProgressView() }
                 if options.start >= options.end { Text("Choose a finish after the start.") }
                 else if eligible.isEmpty { Text("No eligible tasks. Try a later day or complete prerequisites.") }
                 if !status.isEmpty { Text(status).font(.callout) }
-                ForEach(suggestions) { suggestion in
-                    Button { pending = suggestion } label: {
-                        VStack(alignment: .leading) {
-                            Text(suggestion.title)
-                            Text(suggestion.label).font(.caption)
+                if !suggestions.isEmpty {
+                    Text("Drag a title onto a time below or adjust its start and length. Red blocks conflict with another commitment.").font(.caption)
+                    ForEach(suggestions) { item in
+                        proposed(Binding(get:{ suggestions.first(where:{ $0.id == item.id }) ?? item },set:{ updated in
+                            guard let index = suggestions.firstIndex(where:{ $0.id == item.id }) else { return }
+                            suggestions[index] = updated
+                        }))
+                    }
+                    ScrollView(.horizontal) {
+                        HStack {
+                            ForEach(Array(stride(from:options.start,to:options.end,by:15)),id:\.self) { minute in
+                                Text(time(minute)).padding(10).background(.thinMaterial,in:Capsule())
+                                    .dropDestination(for:String.self) { ids,_ in
+                                        guard let value = ids.first,let i = suggestions.firstIndex(where:{ $0.id.uuidString == value }),
+                                              let date = Calendar.current.date(bySettingHour:minute/60,minute:minute%60,second:0,of:day) else { return false }
+                                        suggestions[i].interval = DateInterval(start:date,duration:suggestions[i].interval.duration)
+                                        return true
+                                    }
+                            }
                         }
                     }
                 }
@@ -129,14 +150,17 @@ struct AdaptivePlanner: View {
             }
         }
         .disabled(working)
-        .navigationTitle("Adaptive planner")
+        .pageIdentity("AdaptivePlanner").navigationTitle("Adaptive planner")
+        .onAppear(perform:reload)
         .onDisappear { operation?.cancel() }
         .onChange(of: day) { _, _ in reset() }
         .onChange(of: options) { _, value in
             reset()
-            if let data = try? JSONEncoder().encode(value) {
-                UserDefaults.standard.set(data, forKey: PlanningOptions.key)
-            }
+            guard let saved,value != saved else { return }
+            do {
+                try value.write(replacing:saved)
+                self.saved = value
+            } catch { self.saved = nil; failure = error.localizedDescription }
         }
         .alert("Add event to Calendar?", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } }
@@ -148,6 +172,34 @@ struct AdaptivePlanner: View {
         }
     }
 
+    private func proposed(_ binding:Binding<SuggestedBlock>) -> some View {
+        let block = binding.wrappedValue
+        let range = block.interval
+        let busy = occupied + suggestions.filter { $0.id != block.id }.map(\.interval)
+        let conflict = range.start <= .now || !Calendar.current.isDate(range.end,inSameDayAs:day) ||
+            TaskCadence.overlaps(range,busy:busy,buffer:options.buffer)
+        return VStack(alignment:.leading) {
+            Text(block.title).bold().draggable(block.id.uuidString)
+            DatePicker("Start",selection:Binding(get:{ range.start },set:{ date in
+                binding.wrappedValue.interval = DateInterval(start:date,duration:range.duration)
+            }),displayedComponents:.hourAndMinute)
+            Stepper("\(Int(range.duration/60)) min",value:Binding(get:{ Int(range.duration/60) },set:{ value in
+                binding.wrappedValue.interval = DateInterval(start:range.start,duration:Double(value)*60)
+            }),in:5...480,step:5)
+            ProgressView(value:range.duration,total:28800).tint(conflict ? Color.red : Atlas.accent)
+            if conflict { Label("Conflict • adjust time",systemImage:"exclamationmark.triangle").foregroundStyle(.red) }
+            Button("Review • "+block.label) { pending = block }.disabled(conflict)
+        }.padding(10).compassCard()
+    }
+
+    private func reload() {
+        do {
+            let value = try PlanningOptions.read()
+            saved = value
+            options = value
+            failure = ""
+        } catch { saved = nil; failure = error.localizedDescription }
+    }
     private func reset() { suggestions = []; status = "" }
     private func time(_ minutes: Int) -> String { String(format: "%02d:%02d", minutes / 60, minutes % 60) }
 
@@ -177,6 +229,7 @@ struct AdaptivePlanner: View {
     @MainActor
     private func plan(_ approved: SuggestedBlock?) async throws {
         reset()
+        guard saved == options,try PlanningOptions.read() == options else { throw PlanningOptions.Failure.stale }
         let cal = Calendar.current
         let gap = TimeInterval(options.buffer * 60)
         guard let range = cal.dateInterval(of: .day, for: day), range.end > .now else {
@@ -194,8 +247,14 @@ struct AdaptivePlanner: View {
         let reservations = options.reserved.filter { $0.weekday == weekday }
         let names = Set(events.filter { $0.startDate < range.end && $0.endDate > range.start }
             .map { ($0.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
-        var busy = events.filter { $0.availability != .free }.map { DateInterval(start: $0.startDate, end: $0.endDate) }
+        var busy = events.filter { $0.availability != .free && $0.endDate > $0.startDate }.map { DateInterval(start: $0.startDate, end: $0.endDate) }
 
+        if includeGoogle {
+            busy += try await GoogleAgenda.occupied(googleAPI,in:query)
+            try Task.checkCancellation()
+        }
+        guard try PlanningOptions.read() == options else { throw PlanningOptions.Failure.stale }
+        occupied = busy + options.unavailable(day)
         // Iterate real instants so skipped and repeated local hours follow the selected day.
         func minute(_ date: Date) -> Int { cal.component(.hour, from: date) * 60 + cal.component(.minute, from: date) }
         func available(_ slot: DateInterval) -> Bool {
@@ -222,6 +281,11 @@ struct AdaptivePlanner: View {
             event.startDate = block.interval.start
             event.endDate = block.interval.end
             try service.store.save(event, span: .thisEvent, commit: true)
+            guard let id = event.eventIdentifier,let copy = service.store.event(withIdentifier:id),
+                  copy.title == block.title,copy.startDate == block.interval.start,copy.endDate == block.interval.end else {
+                status = "Calendar accepted the save but could not verify it. Check Calendar before trying again."
+                return
+            }
             status = "Saved \(block.title) to \(target.title). Find openings again to replan remaining tasks."
             return
         }
@@ -232,7 +296,7 @@ struct AdaptivePlanner: View {
             var cursor = range.start
             while cursor < range.end {
                 let slot = DateInterval(start: cursor, duration: seconds)
-                if cursor >= earliest && available(slot) {
+                if cursor >= earliest && available(slot) && !TaskCadence.overlaps(slot,busy:occupied,buffer:options.buffer) {
                     suggestions.append(SuggestedBlock(id: task.id, title: task.title, interval: slot,
                         calendarID: target.calendarIdentifier, calendarName: target.title, zone: cal.timeZone.identifier))
                     busy.append(slot)
@@ -240,9 +304,9 @@ struct AdaptivePlanner: View {
                 }
                 cursor = cursor.addingTimeInterval(900)
             }
-            if suggestions.count == 5 { break }
+            if suggestions.count == 20 { break }
         }
         status = suggestions.isEmpty ? "No available blocks. Check busy events, existing titles, and task lengths." :
-            "Up to five suggestions for the first 20 unscheduled tasks. Tap a time to review."
+            "Up to twenty suggestions for the first 20 unscheduled tasks. Tap a time to review."
     }
 }

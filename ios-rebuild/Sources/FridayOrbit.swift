@@ -1,0 +1,139 @@
+import SwiftUI
+
+// One session supplies every host. A presented editor covers the root so
+// only the frontmost host draws and accepts touches.
+private struct OrbitKey:EnvironmentKey {
+    static let defaultValue:LivingFriday? = nil
+}
+extension EnvironmentValues {
+    var orbitSession:LivingFriday? {
+        get { self[OrbitKey.self] }
+        set { self[OrbitKey.self] = newValue }
+    }
+}
+
+struct OrbitComposer:View {
+    @ObservedObject var owner:LivingFriday
+    @FocusState private var writing:Bool
+    @EnvironmentObject private var voice:CompassVoice
+    @State private var sending = false
+    private var canSend:Bool {
+        !owner.orbitDraft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty &&
+        owner.orbitDraft.utf16.count <= 2000 && !sending && !owner.busy && !owner.inConversation
+    }
+    var body:some View {
+        VStack(spacing:6) {
+            if let question = owner.reviewMessage {
+                ScrollView { Text(verbatim:question).frame(maxWidth:.infinity,alignment:.leading) }
+                    .frame(maxHeight:130)
+                HStack {
+                    Button("Cancel",role:.cancel) { owner.submitOrbit("Cancel") }
+                    Button("Confirm") { owner.submitOrbit("Confirm") }.compassAction()
+                }.disabled(owner.busy)
+            } else {
+                if !owner.text.isEmpty {
+                    Text(verbatim:owner.text).lineLimit(2).font(.footnote).foregroundStyle(.secondary)
+                }
+                if sending {
+                    Text(verbatim:owner.orbitDraft).lineLimit(4)
+                        .frame(maxWidth:.infinity,minHeight:44)
+                } else {
+                    TextField("Ask Friday",text:$owner.orbitDraft,axis:.vertical)
+                        .textFieldStyle(.plain).lineLimit(1...4).focused($writing)
+                        .accessibilityIdentifier("orbit.input")
+                        .padding(.horizontal,8).frame(minHeight:40)
+                }
+                if owner.draftSaveFailed { Text("Could not save this draft.").font(.caption) }
+                if owner.orbitDraft.utf16.count > 2000 { Text("Shorten to 2,000 characters.").font(.caption) }
+                HStack(spacing:14) {
+                    Button("Cancel") {
+                        writing = false
+                        if owner.inConversation { owner.voiceStop = UUID() }
+                        owner.keyboardReply = false
+                        if owner.text.isEmpty { owner.direct = false }
+                        owner.lastInteraction = Date()
+                    }.accessibilityIdentifier("orbit.cancel")
+                    Spacer()
+                    Button {
+                        writing = false
+                        owner.orbitMic = UUID()
+                    } label: {
+                        Image(systemName:owner.inConversation ? "stop.fill" : "mic.fill").frame(width:44,height:44)
+                    }.accessibilityLabel(owner.inConversation ? "Stop dictation" : "Dictate reply")
+                    Button {
+                        sending = true
+                    } label: {
+                        Label("Send",systemImage:"arrow.up.circle.fill").frame(minHeight:44)
+                    }.disabled(!canSend).accessibilityIdentifier("orbit.send")
+                }.disabled(sending)
+            }
+        }.padding(12).frame(maxWidth:410)
+            .compassCard(25,refract:true)
+            .padding(.horizontal,12).padding(.bottom,8)
+            .privacySensitive()
+            .task {
+                guard owner.reviewMessage == nil else { return }
+                do { try await Task.sleep(for:.milliseconds(180)) } catch { return }
+                writing = true
+            }
+            .task(id:sending) {
+                guard sending else { return }
+                guard owner.phase == .active,owner.keyboardReply,!Task.isCancelled else { sending = false; return }
+                writing = false
+                owner.submitOrbit(owner.orbitDraft)
+            }
+    }
+}
+
+struct OrbitHost:ViewModifier {
+    @ObservedObject var owner:LivingFriday
+    var settings = false
+    var modal:UUID?
+    func body(content:Content) -> some View {
+        // Keep the navigation hierarchy mounted in its own layout region.
+        // A scroll view may extend underneath an inset even when at rest.
+        VStack(spacing:0) {
+            if owner.modalHosts.last == modal {
+                FridaySurface(owner:owner).fixedSize(horizontal:false,vertical:true)
+            }
+            content.environment(\.orbitSession,owner)
+                .frame(maxWidth:.infinity,maxHeight:.infinity)
+        }
+            .background {
+                if modal == nil { FridayLivingLayer(owner:owner,settings:settings) }
+            }
+            .safeAreaInset(edge:.bottom,spacing:0) {
+                if owner.modalHosts.last == modal && owner.phase == .active &&
+                    (owner.keyboardReply || owner.reviewMessage != nil) {
+                    OrbitComposer(owner:owner).id(owner.reviewMessage != nil)
+                }
+            }
+            .sheet(isPresented:Binding(get:{ modal != nil && owner.modalHosts.last == modal && owner.menu },
+                                       set:{ if modal != nil { owner.menu = $0 } })) {
+                FridayQuickPanel(owner:owner)
+            }
+    }
+}
+
+struct OrbitSheet:ViewModifier {
+    @Environment(\.orbitSession) private var owner
+    @State private var id = UUID()
+    func body(content:Content) -> some View {
+        if let owner {
+            content.modifier(OrbitHost(owner:owner,modal:id))
+                .onAppear { if !owner.modalHosts.contains(id) { owner.modalHosts.append(id) } }
+                .onDisappear { owner.modalHosts.removeAll { $0 == id } }
+        } else { content }
+    }
+}
+
+extension View {
+    func orbitSheet<V:View>(isPresented:Binding<Bool>,onDismiss:(()->Void)? = nil,
+                            @ViewBuilder content:@escaping () -> V) -> some View {
+        sheet(isPresented:isPresented,onDismiss:onDismiss) { content().modifier(OrbitSheet()) }
+    }
+    func orbitSheet<I:Identifiable,V:View>(item:Binding<I?>,onDismiss:(()->Void)? = nil,
+                                         @ViewBuilder content:@escaping (I) -> V) -> some View {
+        sheet(item:item,onDismiss:onDismiss) { item in content(item).modifier(OrbitSheet()) }
+    }
+}

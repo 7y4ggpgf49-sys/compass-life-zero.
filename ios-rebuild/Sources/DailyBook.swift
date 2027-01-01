@@ -35,7 +35,8 @@ struct DailyBook: View {
     static let notes = ["Journal","Draft","Faith","Relationships","Grooming","Projects","Knowledge","Decisions","Emergency plan","Health notes","Housing"]
     private var money: Bool { ["Expense","Income","Vehicle","Travel","Inventory"].contains(kind) }
     @State private var entryDate = Date()
-    init(category: String = "Expense") { _kind = State(initialValue: category) }
+    let initialCategory:String
+    init(category: String = "Expense") { initialCategory = category; _kind = State(initialValue: category) }
     private var written: Bool { Self.notes.contains(kind) }
     private var week: [DailyRecord] {
         let cal = Calendar.current
@@ -49,7 +50,7 @@ struct DailyBook: View {
         (Double(cents)/100).formatted(.currency(code: "USD"))
     }
     var body: some View {
-        Form {
+        CompassForm("DailyBook",["Last seven days • manual entries", "New entry • stored on this device", "History"]) {
             NavigationLink("Monthly budget and spending") { MonthlyBudget() }
             NavigationLink("Reconcile transactions from CSV") { LedgerImport() }
             Section("Last seven days • manual entries") {
@@ -61,30 +62,37 @@ struct DailyBook: View {
                         BarMark(x: .value("Day",item.created,unit: .day), y: .value(kind,Double(item.amount)/(money ? 100 : 1)))
                     }.frame(height: 120).foregroundStyle(.yellow)
                 }
-            }
+            }.id("Last seven days • manual entries")
             Section("New entry • stored on this device") {
                 DatePicker("Recorded", selection: $entryDate, in: ...Date.now)
-                Picker("Category", selection: $kind) {
+                Picker("Category", selection: Binding(get:{ kind },set:{ kind = $0; value = ""; error = "" })) {
                     ForEach(kinds,id: \.self) { Text($0) }
-                }.onChange(of: kind) { _,_ in value = ""; error = "" }
+                }
                 if !written { TextField(money ? "USD" : kind,text: $value).keyboardType(.decimalPad) }
                 TextField("Notes",text: $note,axis: .vertical).lineLimit(2...10)
                 Button("Save entry") { save() }
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
-            }
+            }.id("New entry • stored on this device")
             Section("History") {
-                ForEach(rows.filter { $0.category != "Chat archive" && (search.isEmpty || ($0.category+" "+$0.note).localizedCaseInsensitiveContains(search)) }) { row in
+                ForEach(rows.filter { $0.category != "Chat archive" && $0.category != "Balance history" && (search.isEmpty || ($0.category+" "+$0.note).localizedCaseInsensitiveContains(search)) }) { row in
                     VStack(alignment: .leading) {
                         Text(row.created.formatted()).font(.caption).foregroundStyle(.secondary)
-                        LabeledContent(row.category, value: ["Income","Expense","Inventory","Net worth","Category limit"].contains(row.category) ? dollars(row.amount) : row.amount == 0 ? "" : String(row.amount))
+                        LabeledContent(row.category, value: ["Income","Expense","Inventory","Net worth","Category limit"].contains(row.category) ? dollars(row.amount) : row.amount == 0 ? "" : row.category == "Weight (lb)" ? (Double(row.amount)/10).formatted() : String(row.amount))
                         if !row.note.isEmpty { Text(row.note).textSelection(.enabled) }
                     }.swipeActions { Button("Delete",role: .destructive) {
                         db.delete(row)
                         do { try db.save() } catch { db.rollback(); self.error = error.localizedDescription }
                     } }
                 }
-            }
-        }.navigationTitle("Daily log").searchable(text: $search)
+            }.id("History")
+        }.modifier(RememberEntry(key:"daily-"+initialCategory.replacingOccurrences(of:"/",with:"-"),active:true,value:Binding(get:{
+            SavedEntry(name:note,details:value,date:entryDate,category:kind)
+        },set:{ saved in
+            note = saved.name; entryDate = min(.now,saved.date ?? entryDate)
+            if let selected = saved.category, kinds.contains(selected) { kind = selected }
+            value = saved.details
+        })))
+        .pageIdentity("DailyBook").navigationTitle("Daily log").searchable(text: $search)
     }
     private func save() {
         let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -158,7 +166,7 @@ struct NativeStudio: View {
                 }
                 ShareLink(item: text)
             }.disabled(text.isEmpty || busy)
-        }.padding().navigationTitle("Studio")
+        }.padding().pageIdentity("NativeStudio").navigationTitle("Studio")
         .confirmationDialog("Delete saved draft? The editor keeps an unsaved copy.",isPresented:$deleteDraft,titleVisibility:.visible) {
             Button("Delete",role:.destructive) {
                 guard let row = editing, row.modelContext != nil, row.note == savedText else { message = "Draft changed. Reopen it."; return }

@@ -27,8 +27,8 @@ struct MemoryPolicy: Codable {
 struct MemoryLearning: View {
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var notes: [CompassMemory]
     @AppStorage("compass.memory.organization.v1") private var data = Data()
-    @State private var filter = "Active"
-    @State private var category = "All topics"
+    @AppStorage("saved.MemoryLearning.filter") private var filter = "Active"
+    @AppStorage("saved.MemoryLearning.category") private var category = "All topics"
     @State private var search = ""
     @State private var editor: CompassMemory?
 
@@ -50,7 +50,13 @@ struct MemoryLearning: View {
             let second = policies[b.id.uuidString]?.pinned ?? false
             return first != second ? first : a.updatedAt > b.updatedAt
         }
-        List {
+        CompassList {
+            HStack {
+                Label("\(visible.count) shown",systemImage:"bookmark")
+                Spacer()
+                Button("Reset filters") { filter = "Active"; category = "All topics"; search = "" }
+                    .buttonStyle(.bordered).disabled(filter == "Active" && category == "All topics" && search.isEmpty)
+            }
             NavigationLink("Learn from saved chats") { ReviewedLearning() }
             Section("On this device") {
                 Picker("Show", selection: $filter) {
@@ -76,9 +82,9 @@ struct MemoryLearning: View {
                     }
                 }
             }
-        }.navigationTitle("Memory organizer")
+        }.pageIdentity("MemoryLearning").navigationTitle("Memory organizer")
         .searchable(text: $search)
-        .sheet(item: $editor) { note in
+        .orbitSheet(item: $editor) { note in
             MemoryPolicyEditor(note: note, policy: policies[note.id.uuidString] ?? MemoryPolicy())
         }
     }
@@ -96,24 +102,29 @@ private struct MemoryPolicyEditor: View {
     @State private var error = ""
     var body: some View {
         NavigationStack {
-            Form {
-                Text(note.content).textSelection(.enabled)
+            ScrollView {
+                VStack(alignment:.leading,spacing:16) {
+                Label(policy.restricted ? "Private memory" : "Memory settings",systemImage:policy.restricted ? "lock" : "bookmark").font(.headline)
+                Text(note.content).textSelection(.enabled).padding().compassCard()
                 Picker("Topic", selection: $policy.category) {
                     ForEach(MemoryPolicy.categories, id: \.self) { Text($0) }
                 }
                 Toggle("Pin above recent notes", isOn: $policy.pinned)
                 Toggle("Keep out of AI memory requests", isOn: $policy.restricted)
                 Toggle("Move to archive", isOn: $policy.archived)
-                Section("Review date") {
+                VStack(alignment:.leading,spacing:10) {
+                    Label("Review date",systemImage:"calendar.badge.clock").font(.headline)
                     if let date = policy.review {
                         DatePicker("Revisit", selection: Binding(get: { date }, set: { policy.review = $0 }))
                         Button("Mark reviewed and remove date") { policy.review = nil }
                     }
-                    ForEach([7,30,90], id: \.self) { days in
+                    ScrollView(.horizontal,showsIndicators:false) {
+                        HStack { ForEach([7,30,90], id: \.self) { days in
                         Button("Review in \(days) days") {
                             policy.review = Calendar.current.date(byAdding: .day, value: days, to: Date())
                         }
                     }
+                    }.buttonStyle(.bordered) }
                     Text("Changing these settings revokes any current grant. You can grant access again in AI memory access.").font(.caption)
                 }
                 Button("Save settings") {
@@ -126,14 +137,17 @@ private struct MemoryPolicyEditor: View {
                         dismiss()
                     } catch { self.error = error.localizedDescription }
                 }
+                .compassAction()
                 if !error.isEmpty { Text(error) }
-            }.navigationTitle(note.title)
+            }.padding()
+            }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+            .pageIdentity("MemoryPolicyEditor").navigationTitle(note.title)
             .toolbar { Button("Cancel") { dismiss() } }
         }
     }
 }
 
-private struct ReviewedLearning: View {
+struct ReviewedLearning: View {
     @Environment(\.modelContext) private var db
     @Query(filter: #Predicate<DailyRecord> { $0.category == "Chat archive" },
            sort: \DailyRecord.created, order: .reverse) private var chats: [DailyRecord]
@@ -161,10 +175,14 @@ private struct ReviewedLearning: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm("ReviewedLearning",["Review saved conversations", "Review or correct a memory"]) {
+            if !chats.isEmpty && !query.isEmpty {
+                let count = chats.filter { $0.note.localizedCaseInsensitiveContains(query) }.count
+                LabeledContent("Matching chats",value:count.formatted())
+            }
             Section("Review saved conversations") {
                 Text("Compass finds possible preferences in lines marked user. Verify the author and wording. Nothing is learned until you save a note.").font(.caption)
-                TextField("Find a conversation", text: $query)
+                TextField("Find a conversation", text: $query).guideField("Find a conversation",empty:query.isEmpty)
                 ForEach(chats.filter { query.isEmpty || $0.note.localizedCaseInsensitiveContains(query) }.prefix(30)) { chat in
                     DisclosureGroup(chat.created.formatted()) {
                         let lines = turns(chat)
@@ -185,9 +203,9 @@ private struct ReviewedLearning: View {
                         }
                     }
                 }
-            }
+            }.id("Review saved conversations")
             Section("Review or correct a memory") {
-                TextField("Title or preference topic", text: $title)
+                TextField("Title or preference topic", text: $title).guideField("Title or preference topic",empty:title.isEmpty)
                 TextField("Reviewed wording", text: $content, axis: .vertical).lineLimit(2...10)
                 Picker("Save as", selection: $target) {
                     Text("New memory").tag(nil as UUID?)
@@ -201,8 +219,8 @@ private struct ReviewedLearning: View {
                 if undo != nil { Button("Undo last correction") { revert() } }
                 Text("Replacing a memory revokes its AI permission. Undo expires when you leave or make another correction. Saved memories can sync.").font(.caption)
                 if !message.isEmpty { Text(message) }
-            }
-        }.navigationTitle("Reviewed learning")
+            }.id("Review or correct a memory")
+        }.pageIdentity("ReviewedLearning").navigationTitle("Reviewed learning")
         .confirmationDialog("Save reviewed wording?", isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil } }),
                             titleVisibility: .visible, presenting: review) { edit in
             Button(edit.previousTitle.isEmpty ? "Save new memory" : "Replace existing memory") { apply(edit) }

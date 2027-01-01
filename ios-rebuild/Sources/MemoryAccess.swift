@@ -30,7 +30,11 @@ struct MemoryAccess: View {
     var body: some View {
         let active = MemoryAllowance.selected(data,notes:notes)
         let policies = MemoryPolicy.read(policyData)
-        List {
+        CompassList {
+            VStack(alignment:.leading) {
+                ProgressView(value:Double(active.count),total:5) { Text("\(active.count) of 5 memory permissions") }
+                ForEach(active) { note in Label(note.title,systemImage:"lock.open") }
+            }.padding().compassCard().privacySensitive()
             Section {
                 Text("Choose up to five memories for Friday on this device. Sharing also requires the next-request switch in Assistant settings. Editing a note ends its permission. Expiry leaves the note in Memory.")
                 Picker("New permissions last",selection:$days) {
@@ -65,7 +69,7 @@ struct MemoryAccess: View {
                     }.disabled(blocked || (permission == nil && active.count >= 5))
                 }
             }
-        }.navigationTitle("AI memory access").searchable(text:$search)
+        }.pageIdentity("MemoryAccess").navigationTitle("AI memory access").searchable(text:$search)
     }
 }
 
@@ -77,9 +81,17 @@ struct LocalSemanticSearch: View {
     @State private var job: Task<Void,Never>?
     @State private var edit: CompassMemory?
     var body: some View {
-        List {
+        CompassList {
             TextField("Search by idea or phrase",text:$query).onSubmit { search() }
             Button("Find related memories on device") { search() }.disabled(query.isEmpty || job != nil)
+            if job != nil {
+                ProgressView("Matching notes")
+                Button("Stop search") { job?.cancel(); job = nil; state = "Search cancelled." }
+            } else if notes.isEmpty {
+                ContentUnavailableView("No saved notes",systemImage:"brain",description:Text("Add a memory before searching by meaning."))
+            } else if !state.isEmpty && results.isEmpty {
+                Button("Clear search") { query = ""; state = "" }
+            }
             Text(state).font(.footnote)
             ForEach(results,id:\.self) { id in
                 if let note = notes.first(where:{ $0.id == id }) {
@@ -91,8 +103,8 @@ struct LocalSemanticSearch: View {
                     }
                 }
             }
-        }.navigationTitle("Related memories")
-        .sheet(item:$edit) { AddNativeMemorySheet(original:$0) }
+        }.pageIdentity("LocalSemanticSearch").navigationTitle("Related memories")
+        .orbitSheet(item:$edit) { AddNativeMemorySheet(original:$0) }
         .onDisappear { job?.cancel(); job = nil }
     }
 
@@ -111,7 +123,7 @@ struct LocalSemanticSearch: View {
         }
     }
 
-    nonisolated private static func rank(_ query:String,_ candidates:[(UUID,String)]) async -> ([UUID],Bool) {
+    nonisolated static func rank(_ query:String,_ candidates:[(UUID,String)]) async -> ([UUID],Bool) {
         let model = NLEmbedding.sentenceEmbedding(for:.english)
         let words = Set(query.lowercased().split { !$0.isLetter && !$0.isNumber })
         var hits: [(UUID,Double)] = []

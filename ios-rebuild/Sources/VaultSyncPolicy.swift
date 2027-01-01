@@ -3,6 +3,11 @@ import Foundation
 enum VaultSyncPolicy {
     static let intervals = [0, 2, 5, 15, 30]
 
+    static func mayRefresh(enabled:Bool, inBackground:Bool, protectedData:Bool,
+                           unlockedView:Bool, pendingReview:Bool, queued:Bool) -> Bool {
+        enabled && inBackground && protectedData && !unlockedView && !pendingReview && !queued
+    }
+
     static func due(minutes: Int, lastSync: Date?, lastAttempt: Date?, now: Date) -> Bool {
         guard minutes > 0, intervals.contains(minutes) else { return false }
         return [lastSync, lastAttempt].compactMap { $0 }.allSatisfy {
@@ -109,5 +114,24 @@ struct VaultLogEntry: Codable, Equatable {
     func included(in groups: Set<VaultLogGroup>) -> Bool {
         guard let group else { return false }
         return groups.contains(group)
+    }
+}
+
+/// Count each occurrence independently. A duplicated row cannot hide a missing
+/// row and SwiftData may return the same collection in a different order.
+enum RecoveryComparison {
+    static func missing<T:Hashable>(_ expected:[T],among actual:[T]) -> Int {
+        var counts = [T:Int]()
+        for item in actual { counts[item,default:0] += 1 }
+        var missing = 0
+        for item in expected {
+            if let count = counts[item], count > 0 { counts[item] = count - 1 }
+            else { missing += 1 }
+        }
+        return missing
+    }
+
+    static func scheduleAmount(_ category:String,_ amount:Int) -> Int {
+        category == "Specialist schedule" && [0,1,7].contains(amount) ? -1 - amount : amount
     }
 }

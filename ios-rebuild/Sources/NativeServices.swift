@@ -11,6 +11,7 @@ import Speech
 import AVFoundation
 import WatchConnectivity
 import WidgetKit
+import UIKit
 
 enum CompassKeychain {
     private static let service = "com.compasslifezero.native"
@@ -94,6 +95,7 @@ enum CompassKeychain {
 }
 
 struct CompassBackendStatus: Decodable {
+    var connectionHints:[String:String]?
     var chat: Bool?
     var voice: Bool?
     var cloud: Bool?
@@ -180,13 +182,29 @@ final class CompassBackend: ObservableObject {
 
     @Published private(set) var chatModels: [String] = []
     @Published private(set) var modelMessage = ""
-    @Published var selectedModel = ""
-    @Published var useFreeBackup = false
-    private var connectionID = UUID()
-    private static let transport = URLSession(configuration: .ephemeral, delegate: BackendRedirectPolicy(), delegateQueue: nil)
+    @Published var selectedModel = UserDefaults.standard.string(forKey:"compass.model.selection") ?? "" {
+        didSet { UserDefaults.standard.set(selectedModel,forKey:"compass.model.selection") }
+    }
+    @Published var useFreeBackup = UserDefaults.standard.bool(forKey:"compass.model.backup") {
+        didSet { UserDefaults.standard.set(useFreeBackup,forKey:"compass.model.backup") }
+    }
+    @Published private(set) var connectionID = UUID()
+    private static let transport:URLSession = {
+        let settings = URLSessionConfiguration.ephemeral
+        settings.timeoutIntervalForResource = 120
+        return URLSession(configuration:settings,delegate:BackendRedirectPolicy(),delegateQueue:nil)
+    }()
 
     private func resetConnection() {
+        UserDefaults.standard.removeObject(forKey:FridaySpeechPolicy.originKey)
+        UserDefaults.standard.removeObject(forKey:"probe.success")
+        UserDefaults.standard.removeObject(forKey:"bank.cache.refresh.origin")
+        UserDefaults.standard.removeObject(forKey:"finance.monitor.origin")
+        UserDefaults.standard.removeObject(forKey: "friday.style.destination")
+        FridayReplyMonitor.shared.reset()
+        UserDefaults.standard.removeObject(forKey:"friday.reply.origin")
         CompassNativeVaultSync.shared.resetConsent()
+        UserDefaults.standard.set(false,forKey:"friday.resumeContext")
         connectionID = UUID()
         chatModels = []
         selectedModel = ""
@@ -244,13 +262,31 @@ final class CompassBackend: ObservableObject {
         return request
     }
 
-    func post<T: Decodable>(_ path: String, body: [String: Any] = [:]) async throws -> T {
+    func privateSpeechRequest(text:String,speed:Float,voice:String) throws -> URLRequest {
+        let defaults = UserDefaults.standard
+        let local = defaults.bool(forKey:"compass.assistant.forceLocal") || defaults.bool(forKey:"friday.device.ai")
+        guard FridaySpeechPolicy.eligible(text:text,origin:baseURL,consent:defaults.string(forKey:FridaySpeechPolicy.originKey),
+            voice:voice,localOnly:local,constrained:ProcessInfo.processInfo.isLowPowerModeEnabled ||
+            ProcessInfo.processInfo.thermalState.rawValue >= 2) else { throw URLError(.resourceUnavailable) }
+        var request = try makeRequest("/voice/local",body:["text":text,"voice":voice,"speed":speed,
+            "confirm":"SYNTHESIZE ON PRIVATE SERVER"])
+        request.timeoutInterval = 9
+        request.setValue(FridaySpeechPolicy.media,forHTTPHeaderField:"Accept")
+        request.setValue("identity",forHTTPHeaderField:"Accept-Encoding")
+        return request
+    }
+
+    func post<T: Decodable>(_ path: String, body: [String: Any] = [:], observe:((Int,Int?) -> Void)? = nil) async throws -> T {
         let request = try makeRequest(path, body: body)
         let id = connectionID
         let (data, response) = try await Self.transport.data(for: request)
         try Task.checkCancellation()
         guard id == connectionID else { throw CancellationError() }
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if let observe {
+            let provider = (try? JSONSerialization.jsonObject(with:data) as? [String:Any])?["providerStatus"] as? Int
+            observe(http.statusCode,provider)
+        }
         guard (200..<300).contains(http.statusCode) else {
             let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
             throw NSError(domain: "CompassBackend", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: message ?? "Backend request failed (\(http.statusCode))."])
@@ -273,7 +309,6 @@ final class CompassBackend: ObservableObject {
         } catch {
             guard id == connectionID else { return }
             status = nil
-            useFreeBackup = false
             connectionMessage = error.localizedDescription
         }
     }
@@ -284,6 +319,7 @@ final class CompassBackend: ObservableObject {
         modelMessage = "Checking Groq…"
         do {
             let catalog: Catalog = try await post("/chat/models")
+            guard id == connectionID, status?.chatProvider == "Groq" else { return }
             chatModels = catalog.models
             if !chatModels.contains(selectedModel) { selectedModel = "" }
             modelMessage = chatModels.isEmpty ? "No supported Groq models were advertised." : "Access depends on your Groq account."
@@ -301,6 +337,7 @@ final class CompassBackend: ObservableObject {
         let id = connectionID
         var request = try makeRequest("/chat", body: body)
         request.setValue("application/x-ndjson", forHTTPHeaderField: "Accept")
+        request.timeoutInterval = 30
         let (bytes, response) = try await Self.transport.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         let streaming = http.mimeType == "application/x-ndjson"
@@ -334,25 +371,72 @@ final class CompassBackend: ObservableObject {
                 return answer
             }
         }
+        guard (200..<300).contains(http.statusCode) else {
+            throw NSError(domain: "CompassBackend", code: http.statusCode, userInfo: [NSLocalizedDescriptionKey: "Chat failed (HTTP \(http.statusCode))."])
+        }
         throw URLError(.networkConnectionLost)
     }
 
     func ask(_ question: String, history: [[String: String]], allowBackup: Bool = false,
-             specialist: String = "General", partial: (String) -> Void = { _ in }) async throws -> String {
+             specialist: String = "General", recover: Bool = false, automaticModel: Bool = false, partial: (String) -> Void = { _ in }) async throws -> String {
         let id = connectionID
         var body: [String: Any] = ["question": question, "history": Array(history.suffix(8))]
         body["specialist"] = specialist
-        if status?.chatProvider == "Groq", !selectedModel.isEmpty { body["groqModel"] = selectedModel }
+        // Fixed choices only. A new backend needs its own opt-in. Leave
+        // specialists, action planning and the free backup payload unchanged.
+        if specialist == "General", let style = FridayStyle.forBackend(origin:baseURL) {
+            body["fridayStyle"] = style
+        }
+        let auto = automaticModel && selectedModel.isEmpty && status?.chatProvider == "Groq"
+        if auto && chatModels.isEmpty {
+            await discoverModels()
+            try Task.checkCancellation()
+            guard id == connectionID else { throw CancellationError() }
+        }
+        if status?.chatProvider == "Groq" {
+            if !selectedModel.isEmpty { body["groqModel"] = selectedModel }
+            else if automaticModel, let choice = FridayStrategy.model(for: question, catalog: chatModels) {
+                body["groqModel"] = choice
+            }
+        }
         let backupAllowed = allowBackup && useFreeBackup && status?.freeBackup == true
+        var started = false
+        var changed = false
+        let initialModel = selectedModel
         do {
-            return try await streamChat(body, partial: partial)
+            for attempt in 0...2 {
+                try Task.checkCancellation()
+                guard id == connectionID, initialModel == selectedModel else { throw CancellationError() }
+                do {
+                    let answer = try await streamChat(body) { text in
+                        started = true
+                        partial(text)
+                    }
+                    if changed, let active = body["groqModel"] as? String {
+                        modelMessage = "Recovered using " + active
+                    }
+                    return answer
+                } catch {
+                    let failure = error as NSError
+                    guard recover, !started, attempt < 2, id == connectionID,
+                          CompassRequestPolicy.transient(failure), failure.code != 429 else { throw error }
+                    if let alternate = FridayStrategy.alternateModel(body["groqModel"] as? String, catalog:chatModels,
+                            automatic:auto && !changed && selectedModel.isEmpty, started:started, error:failure) {
+                        body["groqModel"] = alternate
+                        changed = true
+                    }
+                    try await Task.sleep(nanoseconds: UInt64(attempt + 1) * 1_000_000_000)
+                }
+            }
+            throw URLError(.unknown)
         } catch let error as NSError {
-            guard id == connectionID, backupAllowed, useFreeBackup, !Task.isCancelled,
-                  error.domain == "CompassBackend", [429, 502, 503, 504].contains(error.code)
+            guard id == connectionID, !started, initialModel == selectedModel, backupAllowed, useFreeBackup, !Task.isCancelled,
+                  error.domain == "CompassBackend", [408, 429, 500, 502, 503, 504].contains(error.code)
             else { throw error }
             let reply: CompassChatReply = try await post("/chat/backup", body: [
                 "question": question, "confirm": "SEND QUESTION TO FREE BACKUP"
             ])
+            guard useFreeBackup, id == connectionID else { throw CancellationError() }
             guard !reply.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw URLError(.badServerResponse)
             }
@@ -381,6 +465,23 @@ final class CompassBackend: ObservableObject {
             creditRecords = result.records
             financeMessage = refresh ? "Credit feed refreshed." : "Loaded stored credit history."
         } catch { financeMessage = error.localizedDescription }
+    }
+
+    func cachedFinancialRecords(bank:Bool,credit:Bool) async throws {
+        guard !busy,isConfigured else { throw URLError(.resourceUnavailable) }
+        let token = connectionID
+        busy = true
+        defer { if token == connectionID { busy = false } }
+        let records:CompassBankRecords? = bank ? try await post("/bank/records") : nil
+        try Task.checkCancellation()
+        guard connectionID == token else { throw CancellationError() }
+        let scores:CompassCreditResponse? = credit ? try await post("/credit/records") : nil
+        try Task.checkCancellation()
+        guard connectionID == token else { throw CancellationError() }
+        transactions = records?.transactions ?? []
+        creditRecords = scores?.records ?? []
+        if !bank { accounts = [] }
+        financeMessage = "Cached transactions and scores checked. Balances need a separate refresh."
     }
 
     func refreshFinance(sync: Bool = false) async {
@@ -421,7 +522,10 @@ final class CompassCalendar: ObservableObject {
             throw NSError(domain: "Compass", code: 20, userInfo: [NSLocalizedDescriptionKey: "Allow full Calendar access in iPhone Settings."])
         }
         return store.events(matching: store.predicateForEvents(withStart: range.start, end: range.end, calendars: nil))
-            .filter { $0.startDate < range.end && $0.endDate > range.start && $0.status != .canceled }
+            .filter { event in
+                guard let start = event.startDate, let end = event.endDate, end >= start else { return false }
+                return start < range.end && end > range.start && event.status != .canceled
+            }
             .sorted { $0.startDate < $1.startDate }
     }
 
@@ -535,17 +639,14 @@ final class CompassNotifications: ObservableObject {
     }
 
     func schedule(title: String, at date: Date, frequency: String) async throws {
-        guard authorized else { throw NSError(domain: "Compass", code: 10, userInfo: [NSLocalizedDescriptionKey: "Enable notifications first."]) }
-        guard frequency != "Once" || date > .now else { throw NSError(domain: "Compass", code: 11, userInfo: [NSLocalizedDescriptionKey: "Choose a future time."]) }
-        let content = UNMutableNotificationContent()
-        content.title = "Compass"
-        content.body = title
-        content.sound = .default
-        let fields: Set<Calendar.Component> = frequency == "Daily" ? [.hour,.minute] : frequency == "Weekly" ? [.weekday,.hour,.minute] : [.year,.month,.day,.hour,.minute,.second]
-        let components = Calendar.current.dateComponents(fields,from:date)
-        let trigger = UNCalendarNotificationTrigger(dateMatching: components,repeats:frequency != "Once")
-        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: trigger)
-        try await UNUserNotificationCenter.current().add(request)
+        let repeatRule:AlertRepeat = frequency == "Daily" ? .daily : frequency == "Weekly" ? .weekly : .once
+        var when = date
+        if repeatRule != .once {
+            let fields:Set<Calendar.Component> = repeatRule == .daily ? [.hour,.minute] : [.weekday,.hour,.minute]
+            let match = Calendar.current.dateComponents(fields,from:date)
+            when = Calendar.current.nextDate(after:.now,matching:match,matchingPolicy:.nextTime) ?? date
+        }
+        try await AlertHub.shared.remind(title:title,date:when,repeatRule:repeatRule)
     }
 }
 
@@ -573,12 +674,18 @@ final class CompassHealth: ObservableObject {
     func requestAndLoad(groups: Set<Group>) async {
         guard !loading else { return }
         readings = []
+        #if PERSONAL_BUILD
+        message = "HealthKit requires provisioning. Import an Apple Health XML export or log entries manually."
+        return
+        #else
         guard HKHealthStore.isHealthDataAvailable() else { message = "Apple Health is unavailable on this device"; return }
+        guard !groups.isEmpty else { message = "Choose Health categories first."; return }
         loading = true
         defer { loading = false }
         let choices: [(Group, HKQuantityTypeIdentifier, String, HKUnit, String)] = [
             (.activity, .stepCount, "Steps", .count(), ""),
             (.activity, .activeEnergyBurned, "Active energy", .kilocalorie(), " kcal"),
+            (.activity, .basalEnergyBurned, "Resting energy", .kilocalorie(), " kcal"),
             (.activity, .appleExerciseTime, "Exercise", .minute(), " min"),
             (.activity, .distanceWalkingRunning, "Walking and running", .meter(), " m"),
             (.nutrition, .dietaryWater, "Water", .literUnit(with: .milli), " mL"),
@@ -597,7 +704,9 @@ final class CompassHealth: ObservableObject {
         }
         if groups.contains(.sleep), let sleep = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) { types.insert(sleep) }
         do {
-            try await store.requestAuthorization(toShare: [], read: types)
+            let request = try await store.statusForAuthorizationRequest(toShare:[],read:types)
+            if request != .unnecessary { try await store.requestAuthorization(toShare: [], read: types) }
+            try Task.checkCancellation()
         } catch { message = error.localizedDescription; return }
         let now = Date()
         let start = Calendar.current.startOfDay(for: now)
@@ -647,7 +756,10 @@ final class CompassHealth: ObservableObject {
                 readings.append(Reading(id: "Sleep since midnight", value: duration > 0 ? "\(Int(duration / 60)) min" : "Unavailable"))
             } catch { failures.append("Sleep") }
         }
-        message = failures.isEmpty ? "Updated " + now.formatted() : "Could not read " + failures.joined(separator: ", ")
+        if !failures.isEmpty { message = "Could not read " + failures.joined(separator: ", ") }
+        else if readings.allSatisfy({ $0.value == "Unavailable" }) { message = "No readable data. Health may have no matching records or read access may be restricted." }
+        else { message = "Last read " + now.formatted() }
+        #endif
     }
 
     private func samples(_ type: HKSampleType, _ predicate: NSPredicate, limit: Int = HKObjectQueryNoLimit) async throws -> [HKSample] {
@@ -695,8 +807,9 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     private var outgoing: [[String: String]]?
 
     private var briefing: [String: Int]?
+    private var appointmentNames: [String]?
 
-    func sendBriefing(_ tasks: [CompassTask], goals: [CompassGoal], logs: [DailyRecord], includeHealth: Bool) {
+    func sendBriefing(_ tasks: [CompassTask], goals: [CompassGoal], logs: [DailyRecord], includeHealth: Bool, finance:Bool, appointments:[String]) {
         let now = Date()
         let calendar = Calendar.current
         let open = tasks.filter { !$0.isComplete }
@@ -712,18 +825,51 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
                 if !rows.isEmpty { values[kind] = rows.reduce(0) { $0 + $1.amount } }
             }
         }
+        if finance {
+            for name in ["Income","Expense"] {
+                values[name] = logs.filter { $0.category == name && calendar.isDateInToday($0.created) }.reduce(0) { $0 + $1.amount }
+            }
+        }
+        appointmentNames = appointments
         briefing = values
         sendSummary(openTasks: open.count, goals: goals.filter { !$0.isComplete }.count)
     }
 
-    func share(_ tasks: [CompassTask], goals: Int) {
+    // Preapproval is scoped to this exact share and expires when Compass locks or exits.
+    private var authorized = [String:Date]()
+    private var expires = Date.distantPast
+    func stopApproval() { authorized.removeAll() }
+    func processApproved(_ db:ModelContext) throws {
+        guard !authorized.isEmpty, !requests.isEmpty, UIApplication.shared.isProtectedDataAvailable,
+              UIApplication.shared.applicationState == .active, Date() < expires else { return }
+        let items = try db.fetch(FetchDescriptor<CompassTask>())
+        let goals = try db.fetch(FetchDescriptor<CompassGoal>()).filter { !$0.isComplete }.count
+        for key in requests {
+            guard let stamp = authorized[key], let id = taskID(for:key),
+                  let item = items.first(where:{ $0.id == id && !$0.isComplete && $0.updatedAt == stamp }) else { continue }
+            do { try TaskProgress.toggle(item,context:db) }
+            catch {
+                authorized.removeValue(forKey:key)
+                lastMessage = "Review this task on iPhone. " + error.localizedDescription
+                continue
+            }
+            resolve(key,openTasks:items.filter { !$0.isComplete }.count,goals:goals)
+        }
+    }
+
+    func share(_ tasks: [CompassTask], goals: Int, approve:Bool = false) {
+        stopApproval()
+        expires = Date().addingTimeInterval(3600)
         let open = tasks.filter { !$0.isComplete }.sorted { $0.dueDate < $1.dueDate }
         outgoing = open.prefix(10).map { task in
             ["id": task.id.uuidString, "key": UUID().uuidString, "title": String(task.title.prefix(80)), "due": task.dueDate.ISO8601Format()]
         }
         grants = [:]
         for item in outgoing ?? [] {
-            if let key = item["key"], let id = item["id"] { grants[key] = id }
+            if let key = item["key"], let id = item["id"] {
+                grants[key] = id
+                if approve { authorized[key] = open.first { $0.id.uuidString == id }?.updatedAt }
+            }
         }
         requests = []
         persistWatchAccess()
@@ -731,6 +877,7 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     func resolve(_ key: String, openTasks: Int, goals: Int) {
+        authorized.removeValue(forKey:key)
         grants.removeValue(forKey: key)
         requests.removeAll { $0 == key }
         persistWatchAccess()
@@ -738,9 +885,11 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
     }
 
     func revoke(openTasks: Int, goals: Int) {
+        stopApproval()
         grants = [:]
         requests = []
         outgoing = []
+        appointmentNames = []
         briefing = [:]
         persistWatchAccess()
         sendSummary(openTasks: openTasks, goals: goals)
@@ -755,7 +904,25 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
         grants[key].flatMap { UUID(uuidString: $0) }
     }
 
+    nonisolated func session(_ session:WCSession,didReceiveMessage message:[String:Any],replyHandler:@escaping ([String:Any])->Void) {
+        let text = message["question"] as? String ?? ""
+        Task { @MainActor in
+            let answer = await WristQuestions.answer(text)
+            replyHandler(["answer":answer])
+        }
+    }
+
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        if let id = userInfo["capture"] as? String, let uuid = UUID(uuidString:id),
+           let sent = userInfo["sent"] as? Double, let kind = userInfo["kind"] as? String,
+           let value = userInfo["amount"] as? Int, let text = userInfo["note"] as? String {
+            let message = WristMessage(id:uuid,sent:Date(timeIntervalSince1970:sent),kind:kind,value:value,text:text)
+            Task { @MainActor in
+                guard WristInbox.shared.receive(message),session.activationState == .activated else { return }
+                session.transferUserInfo(["captureReceived":uuid.uuidString])
+            }
+            return
+        }
         guard let key = userInfo["completeTask"] as? String, UUID(uuidString: key) != nil else { return }
         Task { @MainActor [weak self] in
             guard let self, self.grants[key] != nil, !self.requests.contains(key) else { return }
@@ -795,10 +962,12 @@ final class CompassWatchBridge: NSObject, ObservableObject, WCSessionDelegate {
             let detail = briefing ?? (session.applicationContext["briefing"] as? [String: Int] ?? [:])
             if let stamp = detail["asOf"], Date().timeIntervalSince1970 - Double(stamp) < 86400 {
                 packet["briefing"] = detail
+                packet["appointments"] = appointmentNames ?? (session.applicationContext["appointments"] as? [String] ?? [])
             }
             #endif
             try session.updateApplicationContext(packet)
             #if !PERSONAL_BUILD
+            appointmentNames = nil
             outgoing = nil
             briefing = nil
             #endif
@@ -955,6 +1124,9 @@ final class CompassNativeVaultSync: ObservableObject {
     @Published private(set) var logGroups = Set((UserDefaults.standard.stringArray(forKey:"compass.sync.logs") ?? []).compactMap(VaultLogGroup.init(rawValue:)))
     @Published private(set) var includeDrafts = UserDefaults.standard.bool(forKey:"compass.sync.drafts")
     @Published private(set) var lastSync = UserDefaults.standard.object(forKey:"compass.sync.last") as? Date
+    @Published private(set) var backgroundEnabled = UserDefaults.standard.bool(forKey:"compass.sync.background")
+    private var backgroundRunning = false
+    private var backgroundInterrupted = false
     private var lastAttempt: Date?
     private var foreground = false
     private var operation: Task<Void, Never>?
@@ -969,15 +1141,17 @@ final class CompassNativeVaultSync: ObservableObject {
         review = nil
         logGroups = []
         includeDrafts = false
+        backgroundEnabled = false
+        RoutineRefresh.schedule()
         autoMinutes = 0
         lastSync = nil
         lastAttempt = nil
-        for name in ["minutes","drafts","logs","binding","last"] {
+        for name in ["minutes","drafts","logs","binding","last","background","backgroundStatus"] {
             UserDefaults.standard.removeObject(forKey:"compass.sync." + name)
         }
     }
 
-    func configure(minutes:Int, drafts:Bool, groups:Set<VaultLogGroup>, backend:CompassBackend) throws {
+    func configure(minutes:Int, drafts:Bool, groups:Set<VaultLogGroup>, background:Bool, backend:CompassBackend) throws {
         guard !syncing, review == nil, VaultSyncPolicy.intervals.contains(minutes) else {
             throw VaultProblem("Finish the current sync review first.")
         }
@@ -991,7 +1165,12 @@ final class CompassNativeVaultSync: ObservableObject {
         UserDefaults.standard.set(binding,forKey:"compass.sync.binding")
         UserDefaults.standard.set(minutes,forKey:"compass.sync.minutes")
         UserDefaults.standard.set(drafts,forKey:"compass.sync.drafts")
-        message = minutes == 0 ? "Scheduled sync off." : "Scheduled while unlocked every \(minutes) minutes."
+        backgroundEnabled = background
+        UserDefaults.standard.set(background,forKey:"compass.sync.background")
+        UserDefaults.standard.removeObject(forKey:"compass.sync.backgroundStatus")
+        RoutineRefresh.schedule()
+        message = minutes == 0 ? "Foreground sync is manual." : "Scheduled while unlocked every \(minutes) minutes."
+        if background { message += " Background refresh requested." }
     }
 
     // Only runs in the unlocked, active scene. Automatic checks never replay
@@ -1007,6 +1186,48 @@ final class CompassNativeVaultSync: ObservableObject {
         guard VaultSyncPolicy.due(minutes:autoMinutes,lastSync:lastSync,lastAttempt:lastAttempt,now:.now) else { return }
         lastAttempt = Date()
         start(context:context,backend:backend)
+    }
+
+    private var backgroundAvailable: Bool {
+        VaultSyncPolicy.mayRefresh(enabled:backgroundEnabled, inBackground:UIApplication.shared.applicationState == .background,
+                                   protectedData: UIApplication.shared.isProtectedDataAvailable,
+                                   unlockedView:foreground || backgroundInterrupted, pendingReview:review != nil, queued:queued)
+    }
+
+    // Called only from the registered app refresh handler. Stay in its task so
+    // expiration cancels URLSession work. A background pass never commits choices.
+    func backgroundRefresh(_ container: ModelContainer) async {
+        guard !Task.isCancelled, !syncing, backgroundAvailable,
+              VaultSyncPolicy.due(minutes:15,lastSync:lastSync,lastAttempt:lastAttempt,now:.now) else { return }
+        let backend = CompassBackend()
+        guard let storage = try? disk(backend) else { return }
+        guard storage.binding == UserDefaults.standard.string(forKey:"compass.sync.binding") else {
+            resetConsent()
+            return
+        }
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
+        backgroundRunning = true
+        syncing = true
+        lastAttempt = Date()
+        defer { backgroundRunning = false; backgroundInterrupted = false; syncing = false }
+        do {
+            try check(storage,backend)
+            try await prepare(storage,context,backend)
+            let detail = backgroundEnabled ? "Background sync completed " + Date.now.formatted()
+                : "Automatic sync stopped. Open encrypted sync and check for differences."
+            UserDefaults.standard.set(detail,forKey:"compass.sync.backgroundStatus")
+        } catch {
+            guard !Task.isCancelled, backgroundAvailable else { return }
+            let failure = error as NSError
+            let transient = failure.domain == NSURLErrorDomain ||
+                (failure.domain == "CompassBackend" && [408,429,500,502,503,504].contains(failure.code))
+            if !transient { stopAutomatic() }
+            let detail = transient ? "Background sync interrupted. Will retry at a later refresh."
+                : "Automatic sync stopped. Check the cloud vault manually."
+            UserDefaults.standard.set(detail,forKey:"compass.sync.backgroundStatus")
+            message = detail
+        }
     }
 
     func verifyCandidate(_ encoded:String, backend:CompassBackend) async throws -> String {
@@ -1054,6 +1275,7 @@ final class CompassNativeVaultSync: ObservableObject {
 
     func setForeground(_ active: Bool, context: ModelContext, backend: CompassBackend) {
         foreground = active
+        if active && backgroundRunning { backgroundInterrupted = true }
         if !active {
             hideKey()
             operation?.cancel()
@@ -1153,13 +1375,20 @@ final class CompassNativeVaultSync: ObservableObject {
     }
 
     private func stopAutomatic() {
+        if backgroundEnabled {
+            backgroundEnabled = false
+            UserDefaults.standard.removeObject(forKey:"compass.sync.background")
+            UserDefaults.standard.removeObject(forKey:"compass.sync.backgroundStatus")
+            RoutineRefresh.schedule()
+        }
         autoMinutes = 0
         UserDefaults.standard.removeObject(forKey:"compass.sync.minutes")
     }
 
     private func check(_ storage: VaultDisk, _ backend: CompassBackend) throws {
         try Task.checkCancellation()
-        guard foreground, try disk(backend).binding == storage.binding else {
+        guard (backgroundRunning ? backgroundAvailable : foreground),
+              try disk(backend).binding == storage.binding else {
             throw VaultProblem("Connection or key changed. Check the cloud vault again.")
         }
     }
@@ -1222,7 +1451,7 @@ final class CompassNativeVaultSync: ObservableObject {
                                    logGroups:logGroups,preservedLogs:preservedLogs)
         if !plan.conflicts.isEmpty {
             stopAutomatic()
-            review = plan
+            if !backgroundRunning { review = plan }
             message = "Cloud revision \(plan.revision). Review \(plan.conflicts.count) differences before syncing. Automatic checks paused."
             return
         }

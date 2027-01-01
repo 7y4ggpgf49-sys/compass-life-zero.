@@ -1,0 +1,241 @@
+{
+  "build": 80,
+  "simulator": [
+    {
+      "name": "testAppearanceStudioEntry",
+      "status": "passed",
+      "seconds": 53.958
+    },
+    {
+      "name": "testAssistantAndReplyControls",
+      "status": "passed",
+      "seconds": 45.378
+    },
+    {
+      "name": "testAwakeningGreetsOnceWithoutMicrophone",
+      "status": "passed",
+      "seconds": 26.938
+    },
+    {
+      "name": "testGlassControlsRemainInteractive",
+      "status": "passed",
+      "seconds": 51.174
+    },
+    {
+      "name": "testGuidedSessionPauseResume",
+      "status": "passed",
+      "seconds": 55.269
+    },
+    {
+      "name": "testHomeActivityAndReturn",
+      "status": "passed",
+      "seconds": 39.164
+    },
+    {
+      "name": "testIsolatedRelaunch",
+      "status": "passed",
+      "seconds": 13.988
+    },
+    {
+      "name": "testLifeSetupResume",
+      "status": "passed",
+      "seconds": 58.517
+    },
+    {
+      "name": "testLocalPresentationReadsOnlySelectedMetric",
+      "status": "passed",
+      "seconds": 32.563
+    },
+    {
+      "name": "testLongConversationKeepsFullTextAsPassagesAdvance",
+      "status": "passed",
+      "seconds": 16.237
+    },
+    {
+      "name": "testMissionControlReviewGate",
+      "status": "passed",
+      "seconds": 29.837
+    },
+    {
+      "name": "testNestedEditorsWithFriday",
+      "status": "passed",
+      "seconds": 28.387
+    },
+    {
+      "name": "testPersonalWorkspaceConversations",
+      "status": "passed",
+      "seconds": 50.889
+    },
+    {
+      "name": "testPinDismissReopenAndExpand",
+      "status": "passed",
+      "seconds": 27.914
+    },
+    {
+      "name": "testPresenceChangesWithActivityAndRestores",
+      "status": "passed",
+      "seconds": 12.267
+    },
+    {
+      "name": "testProfileAndReturnWithoutOverlay",
+      "status": "passed",
+      "seconds": 26.888
+    },
+    {
+      "name": "testQuietLaunchAndTabs",
+      "status": "passed",
+      "seconds": 66.339
+    },
+    {
+      "name": "testRepeatedReplyAndCancel",
+      "status": "passed",
+      "seconds": 48.522
+    },
+    {
+      "name": "testSettingsAndEveryRootTabWithFriday",
+      "status": "passed",
+      "seconds": 75.879
+    },
+    {
+      "name": "testSurfaceReplyFocusesKeyboard",
+      "status": "passed",
+      "seconds": 20.482
+    },
+    {
+      "name": "testTodayAccessibilityLayouts",
+      "status": "passed",
+      "seconds": 59.373
+    },
+    {
+      "name": "testVerificationCenterOpensFromSettings",
+      "status": "passed",
+      "seconds": 20.369
+    }
+  ],
+  "measurements": [
+    {
+      "callback": "Simulator display",
+      "count": 172,
+      "meanHz": 24.729428328829,
+      "maxGapSeconds": 2.1546072500000264,
+      "exercise": "mixed",
+      "configuration": "energy",
+      "fixture": "passed",
+      "callbackStage": "assistant",
+      "stageMillis": {
+        "startup": 0,
+        "guidance": 358,
+        "route": 18,
+        "readback": 0,
+        "priorities": 1,
+        "receipt": 22,
+        "planner": 874,
+        "assistant": 1234,
+        "minimize": 603,
+        "firstBubble": 147,
+        "pin": 2121,
+        "dismiss": 1559,
+        "reopen": 0
+      },
+      "mainActorLateSeconds": 1.1884584166666172,
+      "wakeFrom": "planner",
+      "wakeTo": "assistant"
+    },
+    {
+      "callback": "Simulator display",
+      "count": 179,
+      "meanHz": 26.11347119893191,
+      "maxGapSeconds": 1.4668538333334027,
+      "exercise": "mixed",
+      "configuration": "economy",
+      "fixture": "passed",
+      "callbackStage": "firstBubble",
+      "stageMillis": {
+        "startup": 0,
+        "guidance": 373,
+        "route": 20,
+        "readback": 0,
+        "priorities": 0,
+        "receipt": 40,
+        "planner": 987,
+        "assistant": 1453,
+        "minimize": 338,
+        "firstBubble": 339,
+        "pin": 1733,
+        "dismiss": 1558,
+        "reopen": 0
+      },
+      "mainActorLateSeconds": 1.4081040833332963,
+      "wakeFrom": "planner",
+      "wakeTo": "assistant"
+    },
+    {
+      "callback": "Simulator display",
+      "count": 25,
+      "meanHz": 6.274717935905466,
+      "maxGapSeconds": 2.226277791666689,
+      "exercise": "mixed",
+      "configuration": "still",
+      "fixture": "passed",
+      "callbackStage": "firstBubble",
+      "stageMillis": {
+        "startup": 0,
+        "guidance": 380,
+        "route": 15,
+        "readback": 0,
+        "priorities": 0,
+        "receipt": 42,
+        "planner": 969,
+        "assistant": 1445,
+        "minimize": 674,
+        "firstBubble": 105,
+        "pin": 105,
+        "dismiss": 107,
+        "reopen": 0
+      },
+      "mainActorLateSeconds": 1.395281125000065,
+      "wakeFrom": "planner",
+      "wakeTo": "assistant"
+    },
+    {
+      "callback": "Simulator display",
+      "count": 463,
+      "meanHz": 57.888617611405856,
+      "maxGapSeconds": 0.10826099999997041,
+      "exercise": "isolated",
+      "configuration": "portrait",
+      "mainActorLateSeconds": 0.09269004166669674,
+      "wakeFrom": "startup",
+      "wakeTo": "startup"
+    },
+    {
+      "callback": "Projection draw",
+      "count": 463,
+      "meanHz": 50.464195273424615,
+      "maxGapSeconds": 1.1474554166666167,
+      "exercise": "isolated",
+      "configuration": "portrait"
+    },
+    {
+      "callback": "Simulator display",
+      "count": 428,
+      "meanHz": 53.486430062630376,
+      "maxGapSeconds": 0.18292879166676812,
+      "exercise": "isolated",
+      "configuration": "full",
+      "mainActorLateSeconds": 0.13439412500003983,
+      "wakeFrom": "startup",
+      "wakeTo": "startup"
+    },
+    {
+      "callback": "Projection draw",
+      "count": 427,
+      "meanHz": 52.78544928200401,
+      "maxGapSeconds": 0.18256158333338135,
+      "exercise": "isolated",
+      "configuration": "full"
+    }
+  ],
+  "physical": [],
+  "interpretation": "Intervals between callbacks, not hardware FPS. Stage at callback arrival does not establish causation. Durations include waits."
+}

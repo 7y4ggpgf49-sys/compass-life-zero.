@@ -8,7 +8,7 @@ struct PDFTextEditor: View {
     @State private var text = ""
     @State private var needle = ""
     @State private var replacement = ""
-    @State private var size = 12.0
+    @AppStorage("saved.PDFTextEditor.size") private var size = 12.0
     @State private var message = ""
     @State private var previous: String?
     @State private var proposed: PDFPage?
@@ -16,15 +16,19 @@ struct PDFTextEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Rebuild as a text page") {
+            ScrollView {
+                VStack(alignment:.leading,spacing:16) {
+                Label("Text-only page · \(text.count) characters",systemImage:"doc.text").font(.headline)
+                VStack(alignment:.leading,spacing:12) {
                     Text("Check the extracted text and reading order. This replaces the layout, images, links and annotations on this page of the copy. Do not use for secure redaction.").font(.footnote)
-                    TextEditor(text:$text).focused($typing).frame(minHeight:190).accessibilityLabel("Page contents")
+                    TextEditor(text:$text).font(.system(size:CGFloat(max(12,size)))).focused($typing).frame(minHeight:280)
+                        .scrollContentBackground(.hidden).padding(12).background(Color(uiColor:.systemBackground),in:RoundedRectangle(cornerRadius:10)).accessibilityLabel("Page contents")
                     Stepper("Font size \(Int(size)) pt", value:$size, in:6...36)
-                }
-                Section("Find and replace on this page") {
-                    TextField("Find exact text",text:$needle).focused($typing)
-                    TextField("Replace with",text:$replacement).focused($typing)
+                }.id("Rebuild as a text page")
+                VStack(alignment:.leading,spacing:10) {
+                    Label("Find and replace",systemImage:"magnifyingglass").font(.headline)
+                    TextField("Find exact text",text:$needle).guideField("Find exact text",empty:needle.isEmpty).focused($typing)
+                    TextField("Replace with",text:$replacement).guideField("Replace with",empty:replacement.isEmpty).focused($typing)
                     Button("Replace all") {
                         let parts = text.components(separatedBy:needle)
                         guard parts.count > 1 else { message = "No matches."; return }
@@ -38,18 +42,20 @@ struct PDFTextEditor: View {
                     if let previous {
                         Button("Undo replacement") { text = previous; self.previous = nil; message = "" }
                     }
-                }
+                }.padding().compassCard().id("Find and replace on this page")
                 if !message.isEmpty { Text(message) }
-                Button("Review replacement") { render() }
-            }
-            .navigationTitle("Edit page text")
+                Button("Review replacement") { render() }.compassAction()
+            }.padding()
+            }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+            .modifier(WorkspaceJourney(key:"PDFTextEditor",stops:["Rebuild as a text page","Find and replace on this page"]))
+            .pageIdentity("PDFTextEditor").navigationTitle("Edit page text")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement:.keyboard) { Button("Done") { typing = false } }
             }
             .onAppear { if text.isEmpty { text = page.string ?? "" } }
-            .sheet(isPresented: Binding(get:{ proposed != nil },set:{ if !$0 { proposed = nil } })) {
+            .orbitSheet(isPresented: Binding(get:{ proposed != nil },set:{ if !$0 { proposed = nil } })) {
                 if let target = proposed {
                     VStack {
                         Text("Text-only replacement").font(.headline)

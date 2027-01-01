@@ -19,7 +19,7 @@ struct RecoveryExtras: Codable {
     struct Habit: Codable {
         let id: UUID
         let title: String
-        let area: String?
+        var area: String?
         let days: [String]
         let target: Int
     }
@@ -37,7 +37,7 @@ struct RecoveryExtras: Codable {
         let steps: [String]
         let next: Date
         let interval: Int
-        let paused: Bool
+        var paused: Bool
         let manualOnly: Bool?
         let history: [Date]
         let requiredTaskID: UUID?
@@ -115,7 +115,7 @@ struct RecoveryExtras: Codable {
               bills.allSatisfy({ !$0.id.isEmpty && (0...1_000_000_000).contains($0.cents)
                 && (0...1_000_000_000).contains($0.actualPaid ?? 0) && (1...31).contains($0.anchor) }),
               habits.allSatisfy({ (1...7).contains($0.target) }),
-              plans.allSatisfy({ (0...2).contains($0.priority) && (0...366).contains($0.repeatDays) }),
+              plans.allSatisfy({ (0...2).contains($0.priority) && (-1...366).contains($0.repeatDays) }),
               routines.allSatisfy({ (0...366).contains($0.interval) && (1...12).contains($0.steps.count) })
         else { throw CocoaError(.fileReadCorruptFile) }
     }

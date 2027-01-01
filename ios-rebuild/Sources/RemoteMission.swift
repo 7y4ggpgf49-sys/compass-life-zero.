@@ -7,8 +7,11 @@ private extension Specialist {
         case .planner, .projects: return "Planner"
         case .finance: return "Budget coach"
         case .research: return "Researcher"
-        case .chief: return "Editor"
-        case .career, .wellness: return "General"
+        case .chief: return "Chief reviewer"
+        case .creative: return "Editor"
+        case .career: return "Career"
+        case .wellness: return "Wellness"
+        case .fitness: return "Fitness"
         }
     }
 
@@ -19,6 +22,8 @@ private extension Specialist {
         case .finance: return "Check figures, separate estimates and show assumptions."
         case .career: return "Connect the user's stated goal to concrete learning and career steps."
         case .projects: return "Break the objective into milestones with dependencies and acceptance criteria."
+        case .fitness: return "Prepare a gradual training plan with recovery days, adaptations and a safe stopping rule. Avoid medical advice."
+        case .creative: return "Draft three contrasting concepts for the intended audience and develop one into a sample with revision notes."
         case .wellness: return "Summarize recorded patterns and suggest low-risk habits. Avoid diagnoses or treatment advice."
         case .research: return "Distinguish supplied evidence from open questions. Do not claim live search."
         }
@@ -34,6 +39,7 @@ struct RemoteMission: View {
     @State private var restored = false
     @State private var invalid = false
     @State private var confirmTeam = false
+    @State private var independent = false
     @EnvironmentObject private var backend: CompassBackend
     @Environment(\.modelContext) private var db
     @Environment(\.scenePhase) private var phase
@@ -46,6 +52,7 @@ struct RemoteMission: View {
     @State private var unsaved = ""
     @State private var status = ""
     @State private var retry = false
+    @State private var reconnect = false
     @State private var work: Task<Void, Never>?
     @State private var runID = UUID()
     @State private var requestID = UUID()
@@ -66,14 +73,19 @@ struct RemoteMission: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
+            if !roles.isEmpty {
+                ProgressView(value:Double(min(outputs.count,roles.count)),total:Double(roles.count)) {
+                    Label(paused ? "Paused" : (step?.rawValue ?? "Reports ready"),systemImage:paused ? "pause.circle" : "person.3")
+                }.padding().compassCard()
+            }
             Section("Mission • \(outputs.count) of \(roles.count) saved") {
                 ForEach(roles.indices, id: \.self) { index in
                     if outputs.indices.contains(index) {
                         DisclosureGroup {
                             Text(verbatim: outputs[index]).textSelection(.enabled)
                         } label: {
-                            Label(roles[index].rawValue, systemImage: "checkmark.circle.fill").foregroundStyle(Atlas.gold)
+                            Label(roles[index].rawValue, systemImage: "checkmark.circle.fill").foregroundStyle(Atlas.accent)
                         }
                     } else {
                         Label(roles[index].rawValue, systemImage: index == outputs.count ? "arrow.right.circle" : "circle")
@@ -113,7 +125,7 @@ struct RemoteMission: View {
                 }
             }
         }
-        .navigationTitle("AI mission")
+        .pageIdentity("RemoteMission").navigationTitle("AI mission")
         .onAppear { restore() }
         .onDisappear { cancel() }
         .onChange(of: forceLocal) { _, local in if local { cancel() } }
@@ -159,6 +171,9 @@ struct RemoteMission: View {
                 .font(.caption).foregroundStyle(text.utf16.count > 2000 ? Color.orange : Color.secondary)
             Text("This sends the question to your server and its configured AI provider. Each completed answer is saved locally in Report history. Cancellation cannot retract a sent request.").font(.caption)
             Text("Before sending, Compass saves the objective and team in Daily log for recovery. Reports and checkpoints may enter backups. Unsent edits and separate context fields are temporary.").font(.caption)
+            Toggle("Retry temporary failures before the first reply",isOn:$reconnect)
+                .disabled(work != nil)
+            if reconnect { Text("Up to two additional requests per step to the same provider. Usage may be billed again.").font(.caption) }
             Button("Save objective and team for later") {
                 if prepare() { status = "Checkpoint saved. Reopen it in Specialists." }
             }.disabled(!validObjective || work != nil)
@@ -168,6 +183,8 @@ struct RemoteMission: View {
             }
             .disabled(!canSend(text))
             if roles.count - outputs.count >= 2 {
+                Toggle("Independent opinions",isOn:$independent)
+                Text("With independent opinions, only the final Chief of Staff receives excerpts from other roles. The first question below still includes any handoff you entered.").font(.caption)
                 Button("Run remaining specialists…") { confirmTeam = true }
                     .disabled(!canSend(text) || objective.utf16.count > 600)
                     .confirmationDialog("Send up to \(roles.count - outputs.count) questions?", isPresented: $confirmTeam, titleVisibility: .visible) {
@@ -176,7 +193,7 @@ struct RemoteMission: View {
                             submit(role, question: text, team: true)
                         }
                     } message: {
-                        Text("Send this question first. Each following specialist receives the objective and excerpts of answers generated in this sequence, which may repeat private context. Only reports and recovery progress are written. Stops on interruption or error.")
+                        Text(independent ? "Send this question first, then just the objective and role instructions. A final Chief of Staff also receives excerpts from this sequence that could contain private information." : "Send this question first. Each following specialist receives the objective and excerpts of answers generated in this sequence, which may repeat private context. Only reports and recovery progress are written. Stops on interruption or error.")
                     }
                 if objective.utf16.count > 600 { Text("Shorten the objective to 600 UTF-16 units for team mode.").font(.caption) }
             }
@@ -198,6 +215,8 @@ struct RemoteMission: View {
         let origin = backend.baseURL
         let chosenModel = model
         let start = outputs.count
+        let provider = backend.status?.chatProvider
+        let separate = independent
         requestID = token
         status = ""
         partial = ""
@@ -210,11 +229,11 @@ struct RemoteMission: View {
                 while let current = step {
                     try Task.checkCancellation()
                     guard token == requestID, phase == .active, !forceLocal, backend.isConfigured,
-                          origin == backend.baseURL, chosenModel == model, prompt.utf16.count <= 2000 else {
+                          origin == backend.baseURL, provider == backend.status?.chatProvider, chosenModel == model, prompt.utf16.count <= 2000 else {
                         status = "Mission paused. Review the next question and provider."
                         return
                     }
-                    let response = try await backend.ask(prompt, history: [], allowBackup: false, specialist: current.focus) { text in
+                    let response = try await backend.ask(prompt, history: [], allowBackup: false, specialist: current.focus, recover: reconnect) { text in
                         if token == requestID { partial = text }
                     }
                     try Task.checkCancellation()
@@ -223,7 +242,8 @@ struct RemoteMission: View {
                     guard save(response), team, let following = step else { return }
                     partial = ""
                     status = "Saved. Preparing the next specialist."
-                    handoff = FridayPlanning.digest(Array(outputs.dropFirst(start)), units: 900)
+                    let summary = FridayPlanning.digest(Array(outputs.dropFirst(start)), units: 900)
+                    handoff = separate && following != .chief ? "" : summary
                     prompt = question(following)
                 }
             } catch {
@@ -423,11 +443,14 @@ struct MissionTaskBuilder: View {
     }
 
     var body: some View {
-        Form {
+        ScrollView {
+            VStack(alignment:.leading,spacing:16) {
+            Label(receipt.isEmpty ? (plan == nil ? "Build a sequence" : "Review sequence") : "Saved",systemImage:"point.3.connected.trianglepath.dotted").font(.headline)
             if !receipt.isEmpty {
                 Label(receipt, systemImage: "checkmark.circle")
             } else if let plan {
-                Section("Check before saving") {
+                Group {
+                    Text("Check before saving").font(.title2.bold())
                     Text(verbatim: plan.preview)
                     Button("Save linked tasks in Planner") {
                         do { receipt = try plan.apply(ModelContext(db.container)); failure = "" }
@@ -437,7 +460,8 @@ struct MissionTaskBuilder: View {
                     if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
                 }
             } else {
-                Section("Choose report lines") {
+                Group {
+                    Label("Choose report lines",systemImage:"text.badge.checkmark").font(.headline)
                     Text("Tap a line to copy it as plain text. Edit your list below, one task per line. No AI or external actions.").font(.caption)
                     ForEach(reports.indices, id: \.self) { index in
                         DisclosureGroup("Report \(index + 1)") {
@@ -446,14 +470,15 @@ struct MissionTaskBuilder: View {
                                 Button {
                                     titles += (titles.isEmpty || titles.hasSuffix("\n") ? "" : "\n") + rows[i]
                                 } label: { Text(verbatim: rows[i]) }
-                                .buttonStyle(.borderless).disabled(selected.count >= 6)
+                                .buttonStyle(.borderless).disabled(selected.count >= 20)
                             }
                         }
                     }
                 }
-                Section("Linked tasks") {
-                    TextEditor(text: $titles).frame(minHeight: 140).accessibilityLabel("Task titles")
-                    Text("Enter 2–6 distinct titles, up to 100 characters each, without links. Tasks depend on the one above.").font(.caption)
+                Group {
+                    ProgressView(value:Double(min(20,selected.count)),total:20) { Text("\(selected.count) of 20 tasks") }
+                    TextEditor(text: $titles).scrollContentBackground(.hidden).padding().compassCard().frame(minHeight: 140).accessibilityLabel("Task titles")
+                    Text("Enter 2–20 distinct titles, up to 100 characters each, without links. Tasks depend on the one above.").font(.caption)
                     Stepper("\(minutes) minutes per task", value: $minutes, in: 5...240, step: 5)
                     Button("Preview schedule") {
                         let names = FridayPlanning.validatedChain(selected)
@@ -461,8 +486,9 @@ struct MissionTaskBuilder: View {
                     }.disabled(FridayPlanning.validatedChain(selected).isEmpty)
                 }
             }
-        }
-        .navigationTitle("Mission tasks")
+        }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+        .pageIdentity("MissionTaskBuilder").navigationTitle("Mission tasks")
         .scrollDismissesKeyboard(.interactively)
     }
 }

@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import EventKit
+import Combine
 
 struct MonthPlan: View {
     @StateObject private var source = CompassCalendar()
@@ -9,12 +10,15 @@ struct MonthPlan: View {
     @State private var events: [EKEvent] = []
     @State private var calendars: [EKCalendar] = []
     @State private var hidden = Set<String>()
+    @State private var move:CalendarEditor.Selection?
+    @State private var moveDate = Date()
     @State private var editing: CalendarEditor.Selection?
     @State private var editingTask: CompassTask?
     @State private var adding = false
     @State private var week = false
-    @State private var showCompleted = false
-    @State private var connected = false
+    @AppStorage("saved.MonthPlan.showCompleted") private var showCompleted = false
+    @State private var connected = UserDefaults.standard.bool(forKey:"monthPlan.appleCalendar") &&
+        EKEventStore.authorizationStatus(for:.event) == .fullAccess
     @State private var loading = false
     @State private var refresh = UUID()
     @State private var message = ""
@@ -47,7 +51,7 @@ struct MonthPlan: View {
     }
 
     var body: some View {
-        List {
+        CompassList {
             Section {
                 Picker("Period",selection:$week) {
                     Text("Week").tag(true)
@@ -63,18 +67,31 @@ struct MonthPlan: View {
                 calendarGrid
                 Button("Today") { focus = Date() }
             }
+            NavigationLink("Task and event alerts") { NativeAlerts() }
             settings
             selectedDay
             if !search.isEmpty { matchingDays }
             workload
-        }.navigationTitle("Plan ahead")
+        }.pageIdentity("MonthPlan").navigationTitle("Plan ahead")
             .searchable(text:$search,prompt:"Find a title in this period")
             .task(id:key) { await load() }
-            .sheet(item:$editing,onDismiss:{ refresh = UUID() }) { selection in
+            .onChange(of:connected) { _,enabled in
+                UserDefaults.standard.set(enabled,forKey:"monthPlan.appleCalendar")
+            }
+            .onReceive(NotificationCenter.default.publisher(for:.EKEventStoreChanged,object:source.store)
+                .debounce(for:.milliseconds(600),scheduler:RunLoop.main)) { _ in
+                guard connected, phase == .active, editing == nil, move == nil, !loading,
+                      Stability.Service.synchronization.enabled else { return }
+                refresh = UUID()
+            }
+            .orbitSheet(item:$editing,onDismiss:{ refresh = UUID() }) { selection in
                 CalendarEditor(selection:selection,store:source.store) { editing = nil }
             }
-            .sheet(item:$editingTask) { AddTaskSheet(original:$0) }
-            .sheet(isPresented:$adding) { AddTaskSheet(selectedDate:focus) }
+            .orbitSheet(item:$move,onDismiss:{ refresh = UUID() }) { item in
+                CalendarMove(event:item.event,service:source,start:moveDate)
+            }
+            .orbitSheet(item:$editingTask) { AddTaskSheet(original:$0) }
+            .orbitSheet(isPresented:$adding) { AddTaskSheet(selectedDate:focus) }
     }
 
     private var settings: some View {
@@ -118,19 +135,30 @@ struct MonthPlan: View {
                     VStack(spacing:3) {
                         Text(large ? day.formatted(date:.abbreviated,time:.omitted) : day.formatted(.dateTime.day()))
                         HStack(spacing:2) {
-                            Circle().fill(active ? Color.black : Atlas.gold).opacity(count > 0 ? 1 : 0)
-                            Circle().fill(active ? Color.black : Color.cyan).opacity(meetings > 0 ? 1 : 0)
+                            Circle().fill(active ? Color.white : Atlas.accent).opacity(count > 0 ? 1 : 0)
+                            Circle().fill(active ? Color.white : Color.cyan).opacity(meetings > 0 ? 1 : 0)
                         }.frame(width:12,height:5)
                     }.frame(maxWidth:.infinity,minHeight:42)
-                        .foregroundStyle(active ? Color.black : Color.primary)
-                        .background(active ? Atlas.gold : Color.white.opacity(0.05),in:RoundedRectangle(cornerRadius:9))
+                        .foregroundStyle(active ? Color.white : Color.primary)
+                        .background(active ? Atlas.accent : Atlas.panel,in:RoundedRectangle(cornerRadius:9))
                 }.buttonStyle(.plain)
                     .accessibilityLabel("\(day.formatted(date:.long,time:.omitted)), \(count) tasks, \(meetings) events")
+                    .dropDestination(for:String.self) { ids,_ in
+                        guard let token = ids.first, let event = visibleEvents.first(where:{ keyFor($0) == token }),
+                              !event.isAllDay,event.calendar?.allowsContentModifications == true,
+                              let start = cal.date(bySettingHour:cal.component(.hour,from:event.startDate),minute:cal.component(.minute,from:event.startDate),second:0,of:day) else { return false }
+                        moveDate = start
+                        move = CalendarEditor.Selection(event:event)
+                        return true
+                    }
                     .accessibilityAddTraits(active ? .isSelected : [])
             }
         }
     }
 
+    private func keyFor(_ event:EKEvent) -> String {
+        "event-" + String(ObjectIdentifier(event).hashValue)
+    }
     private var selectedDay: some View {
         let day = cal.startOfDay(for:focus)
         let records = taskGroups[day] ?? []
@@ -148,7 +176,13 @@ struct MonthPlan: View {
                     Text(event.title ?? "Untitled event").bold()
                     Text(event.isAllDay ? "All day" : event.startDate.formatted() + " – " + event.endDate.formatted()).font(.caption)
                     if event.calendar?.allowsContentModifications == true {
-                        Button("Edit event") { editing = CalendarEditor.Selection(event:event) }
+                        Button("Edit recurrence or delete") { editing = CalendarEditor.Selection(event:event) }.buttonStyle(.borderless)
+                        if !event.isAllDay {
+                            Button("Move or resize • drag onto a date") {
+                                moveDate = event.startDate
+                                move = CalendarEditor.Selection(event:event)
+                            }.buttonStyle(.borderless).draggable(keyFor(event))
+                        }
                     }
                 }
             }

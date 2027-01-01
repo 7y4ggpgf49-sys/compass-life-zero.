@@ -12,11 +12,12 @@ struct ProfileInterview: View {
         "How should Compass sound?", "What should stay private?"
     ]
     @Query(sort: \CompassMemory.updatedAt, order: .reverse) private var memories: [CompassMemory]
+    @AppStorage("profile.remaining") private var unanswered = false
     @State private var selection: Question?
     private struct Question: Identifiable { let id: String }
 
     var body: some View {
-        List {
+        CompassList {
             NavigationLink { GuidedInterview(prompts:questions) } label: {
                 VStack(alignment:.leading,spacing:8) {
                     Label("Interview with Friday",systemImage:"sparkles").font(.headline)
@@ -27,7 +28,12 @@ struct ProfileInterview: View {
             }
             NavigationLink("Apply answers to Compass") { ProfileActions(prompts: questions) }
             Text("Skip any question. Answers are saved as memories and can be shared through encrypted sync or chat when you opt in. Delete them in Memory. Answers do not grant permissions or change settings.")
-            ForEach(questions, id: \.self) { prompt in
+            Toggle("Only unanswered questions",isOn:$unanswered)
+            let prompts = questions.filter { q in !unanswered || !memories.contains { $0.title == q } }
+            if prompts.isEmpty {
+                Label("Every topic has an answer",systemImage:"checkmark.seal").foregroundStyle(.green)
+            }
+            ForEach(prompts, id: \.self) { prompt in
                 Button { selection = Question(id: prompt) } label: {
                     VStack(alignment: .leading) {
                         Text(prompt)
@@ -39,8 +45,8 @@ struct ProfileInterview: View {
             }
             NavigationLink("Manage memories") { NativeMemoryScreen() }
         }
-        .navigationTitle("Your profile")
-        .sheet(item: $selection) { question in
+        .pageIdentity("ProfileInterview").navigationTitle("Your profile")
+        .orbitSheet(item: $selection) { question in
             AddNativeMemorySheet(original: memories.first { $0.title == question.id }, prompt: question.id)
         }
     }
@@ -72,13 +78,13 @@ private struct GuidedInterview: View {
     var body: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:22) {
-                ProgressView(value:Double(index),total:Double(prompts.count)).tint(Atlas.gold)
+                ProgressView(value:Double(index),total:Double(prompts.count)).tint(Atlas.accent)
                 if index < prompts.count {
                     let question = prompts[index]
-                    Text("FRIDAY   /   \(index + 1) OF \(prompts.count)").font(.caption.monospaced()).foregroundStyle(Atlas.gold)
-                    Text(question).font(.system(.title,design:.serif))
+                    Text("FRIDAY   /   \(index + 1) OF \(prompts.count)").font(.caption.monospaced()).foregroundStyle(Atlas.accent)
+                    Text(question).font(.system(.title,design:.default))
                     TextField("Your answer",text:$answer,axis:.vertical).focused($focused).lineLimit(3...8)
-                        .padding().background(.white.opacity(0.08),in:RoundedRectangle(cornerRadius:18))
+                        .padding().compassCard(18)
                     if backend.isConfigured && canAsk(question) {
                         Button("Ask Friday a follow-up",systemImage:"sparkles") { focused = false; consent = true }
                             .disabled(answer.isEmpty || request != nil || answer.utf16.count > 1400)
@@ -103,7 +109,7 @@ private struct GuidedInterview: View {
                         Button("Skip") { advance() }
                         Spacer()
                         Button("Save and continue") { save(question) }
-                            .buttonStyle(.borderedProminent).foregroundStyle(.black)
+                            .compassAction()
                             .disabled(answer.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                     }
                     Text("Saved answers appear in Memory. Back and Skip discard unsaved edits and keep previous answers.").font(.footnote).foregroundStyle(.secondary)
@@ -113,7 +119,7 @@ private struct GuidedInterview: View {
                     Button("Return to profile") { dismiss() }
                 }
             }.padding(22)
-        }.background(Color.black)
+        }.background { CompassSky() }
         .scrollDismissesKeyboard(.interactively)
         .toolbar { ToolbarItemGroup(placement:.keyboard) { Spacer(); Button("Done") { focused = false } } }
         .onAppear {

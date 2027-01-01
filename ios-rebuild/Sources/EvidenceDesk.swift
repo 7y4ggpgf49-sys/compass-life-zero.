@@ -33,15 +33,18 @@ struct EvidenceEditor: View {
     @State private var error = ""
 
     var body: some View {
-        Form {
-            Section("Check the original") {
-                Text(verbatim: source.title)
+        ScrollView {
+            VStack(alignment:.leading,spacing:16) {
+            Label("Check the original",systemImage:"link").font(.caption.bold())
+            VStack(alignment:.leading,spacing:10) {
+                Text(verbatim: source.title).font(.headline)
                 Link(destination: source.url) { Text(verbatim: source.id) }
                 Text("Record your own assessment. A search result alone does not verify a claim.").font(.caption)
-            }
-            Section("Evidence note") {
+            }.padding().compassCard().id("Check the original")
+            VStack(alignment:.leading,spacing:12) {
+                Label("Evidence note",systemImage:"quote.opening").font(.headline)
                 TextField("Claim to investigate", text: $claim, axis: .vertical)
-                TextField("Relevant passage, location and caveats", text: $excerpt, axis: .vertical)
+                TextField("Relevant passage, location and caveats", text: $excerpt, axis: .vertical).lineLimit(4...10).padding().compassCard()
                 Picker("Relationship", selection: $stance) {
                     ForEach(["Context", "Supports", "Contradicts", "Unclear"], id: \.self) { Text($0) }
                 }
@@ -50,10 +53,13 @@ struct EvidenceEditor: View {
                 }
                 Toggle("Add to revisit queue", isOn: $revisit)
                 if revisit { DatePicker("Revisit", selection: $due, in: Date.now...) }
-                Button("Save in local evidence notebook") { save() }
+                Button("Save in local evidence notebook") { save() }.compassAction()
                 if !error.isEmpty { Text(error) }
-            }
-        }.navigationTitle("Review source")
+            }.id("Evidence note")
+        }.padding()
+        }.scrollDismissesKeyboard(.interactively).background { CompassSky() }
+        .modifier(WorkspaceJourney(key:"EvidenceEditor",stops:["Check the original","Evidence note"]))
+        .pageIdentity("EvidenceEditor").navigationTitle("Review source")
         .onAppear { if claim.isEmpty { claim = suggestedClaim } }
     }
 
@@ -82,7 +88,7 @@ struct EvidenceDesk: View {
            sort: \DailyRecord.created, order: .reverse) private var rows: [DailyRecord]
     @Environment(\.modelContext) private var db
     @State private var search = ""
-    @State private var mode = "All"
+    @AppStorage("saved.EvidenceDesk.mode") private var mode = "All"
     @State private var status = ""
     private var notes: [EvidenceNote] { rows.compactMap(EvidenceNote.read) }
     private var groups: [String: [EvidenceNote]] {
@@ -99,7 +105,7 @@ struct EvidenceDesk: View {
 
     var body: some View {
         let index = groups
-        List {
+        CompassList {
             Picker("Claims", selection: $mode) {
                 ForEach(["All", "Disputed", "Revisit"], id: \.self) { Text($0) }
             }.pickerStyle(.segmented)
@@ -129,7 +135,7 @@ struct EvidenceDesk: View {
                     }
                 }
             }
-        }.navigationTitle("Evidence notebook").searchable(text: $search)
+        }.pageIdentity("EvidenceDesk").navigationTitle("Evidence notebook").searchable(text: $search)
     }
 
     private func update(_ item: EvidenceNote, remove: Bool) {
@@ -166,8 +172,12 @@ private struct EvidenceReport: View {
     }
     var body: some View {
         let report = digest + (analysis.isEmpty ? "" : "\n\nAI interpretation • check against originals\n" + analysis)
-        Form {
-            Text(verbatim: report).textSelection(.enabled)
+        CompassForm {
+            VStack(alignment:.leading,spacing:12) {
+                Label("Report · \(report.split(whereSeparator:{ $0.isWhitespace }).count) words",systemImage:"doc.text")
+                    .font(.caption)
+                Text(verbatim:report).textSelection(.enabled)
+            }.padding().compassCard()
             ShareLink(item: report)
             ResearchFiling(content: report)
             Section("Optional connected analysis") {
@@ -186,6 +196,6 @@ private struct EvidenceReport: View {
                 if busy { ProgressView() }
                 if !error.isEmpty { Text(error) }
             }
-        }.navigationTitle("Evidence report")
+        }.pageIdentity("EvidenceReport").navigationTitle("Evidence report")
     }
 }

@@ -1,0 +1,304 @@
+{
+  "build": 83,
+  "simulator": [
+    {
+      "name": "testAppearanceStudioEntry",
+      "status": "passed",
+      "seconds": 153.586
+    },
+    {
+      "name": "testAssistantAndReplyControls",
+      "status": "passed",
+      "seconds": 61.296
+    },
+    {
+      "name": "testAwakeningGreetsOnceWithoutMicrophone",
+      "status": "passed",
+      "seconds": 48.949
+    },
+    {
+      "name": "testGlassControlsRemainInteractive",
+      "status": "passed",
+      "seconds": 47.646
+    },
+    {
+      "name": "testGuidedSessionPauseResume",
+      "status": "passed",
+      "seconds": 50.442
+    },
+    {
+      "name": "testHomeActivityAndReturn",
+      "status": "passed",
+      "seconds": 35.588
+    },
+    {
+      "name": "testIsolatedRelaunch",
+      "status": "passed",
+      "seconds": 14.127
+    },
+    {
+      "name": "testLifeSetupResume",
+      "status": "passed",
+      "seconds": 59.575
+    },
+    {
+      "name": "testLocalPresentationReadsOnlySelectedMetric",
+      "status": "passed",
+      "seconds": 56.649
+    },
+    {
+      "name": "testLongConversationKeepsFullTextAsPassagesAdvance",
+      "status": "passed",
+      "seconds": 23.206
+    },
+    {
+      "name": "testMissionControlReviewGate",
+      "status": "passed",
+      "seconds": 24.949
+    },
+    {
+      "name": "testNestedEditorsWithFriday",
+      "status": "passed",
+      "seconds": 28.814
+    },
+    {
+      "name": "testPersonalWorkspaceConversations",
+      "status": "passed",
+      "seconds": 55.158
+    },
+    {
+      "name": "testPinDismissReopenAndExpand",
+      "status": "passed",
+      "seconds": 27.591
+    },
+    {
+      "name": "testPresenceChangesWithActivityAndRestores",
+      "status": "passed",
+      "seconds": 13.351
+    },
+    {
+      "name": "testProfileAndReturnWithoutOverlay",
+      "status": "passed",
+      "seconds": 38.922
+    },
+    {
+      "name": "testQuietLaunchAndTabs",
+      "status": "passed",
+      "seconds": 79.323
+    },
+    {
+      "name": "testRepeatedReplyAndCancel",
+      "status": "passed",
+      "seconds": 47.407
+    },
+    {
+      "name": "testSettingsAndEveryRootTabWithFriday",
+      "status": "passed",
+      "seconds": 82.549
+    },
+    {
+      "name": "testSurfaceReplyFocusesKeyboard",
+      "status": "passed",
+      "seconds": 35.825
+    },
+    {
+      "name": "testTodayAccessibilityLayouts",
+      "status": "passed",
+      "seconds": 56.078
+    },
+    {
+      "name": "testVerificationCenterOpensFromSettings",
+      "status": "passed",
+      "seconds": 22.416
+    }
+  ],
+  "measurements": [
+    {
+      "callback": "Simulator display",
+      "count": 188,
+      "meanHz": 20.447050335763237,
+      "maxGapSeconds": 1.2426446666667061,
+      "exercise": "mixed",
+      "tabMillis": {
+        "lifeFirstAppear": 340,
+        "lifeFirstTick": 1075,
+        "fridayFirstAppear": 627,
+        "fridayFirstSetup": 0,
+        "fridayFirstTick": 1237,
+        "lifeReturnAppear": 511,
+        "lifeReturnTick": 589,
+        "fridayReturnAppear": 809,
+        "fridayReturnSetup": 0,
+        "fridayReturnTick": 1234
+      },
+      "navigation": {
+        "lifeFirst": "over target",
+        "fridayFirst": "over target",
+        "lifeReturn": "over target",
+        "fridayReturn": "over target"
+      },
+      "configuration": "energy",
+      "fixture": "passed",
+      "callbackStage": "fridayReturn",
+      "stageMillis": {
+        "startup": 0,
+        "guidance": 373,
+        "route": 36,
+        "readback": 0,
+        "priorities": 0,
+        "receipt": 36,
+        "lifeFirst": 1334,
+        "fridayFirst": 1339,
+        "lifeReturn": 689,
+        "fridayReturn": 1357,
+        "minimize": 723,
+        "firstBubble": 172,
+        "pin": 1549,
+        "dismiss": 1564,
+        "reopen": 1
+      },
+      "mainActorLateSeconds": 1.1523618749999514,
+      "wakeFrom": "guidance",
+      "wakeTo": "lifeFirst",
+      "wakeReview": "investigate"
+    },
+    {
+      "callback": "Simulator display",
+      "count": 208,
+      "meanHz": 23.45149679343498,
+      "maxGapSeconds": 1.3925751250000076,
+      "exercise": "mixed",
+      "tabMillis": {
+        "lifeFirstAppear": 215,
+        "lifeFirstTick": 1194,
+        "fridayFirstAppear": 494,
+        "fridayFirstSetup": 0,
+        "fridayFirstTick": 1032,
+        "lifeReturnAppear": 559,
+        "lifeReturnTick": 629,
+        "fridayReturnAppear": 877,
+        "fridayReturnSetup": 0,
+        "fridayReturnTick": 1375
+      },
+      "navigation": {
+        "lifeFirst": "over target",
+        "fridayFirst": "over target",
+        "lifeReturn": "over target",
+        "fridayReturn": "over target"
+      },
+      "configuration": "economy",
+      "fixture": "passed",
+      "callbackStage": "fridayReturn",
+      "stageMillis": {
+        "startup": 0,
+        "guidance": 367,
+        "route": 22,
+        "readback": 1,
+        "priorities": 1,
+        "receipt": 38,
+        "lifeFirst": 1296,
+        "fridayFirst": 1129,
+        "lifeReturn": 730,
+        "fridayReturn": 1499,
+        "minimize": 536,
+        "firstBubble": 100,
+        "pin": 1540,
+        "dismiss": 1593,
+        "reopen": 0
+      },
+      "mainActorLateSeconds": 1.0247532916666386,
+      "wakeFrom": "lifeFirst",
+      "wakeTo": "fridayFirst",
+      "wakeReview": "investigate"
+    },
+    {
+      "callback": "Simulator display",
+      "count": 49,
+      "meanHz": 8.684334744678432,
+      "maxGapSeconds": 1.1202761249999185,
+      "exercise": "mixed",
+      "tabMillis": {
+        "lifeFirstAppear": 228,
+        "lifeFirstTick": 1047,
+        "fridayFirstAppear": 505,
+        "fridayFirstSetup": 0,
+        "fridayFirstTick": 934,
+        "lifeReturnAppear": 497,
+        "lifeReturnTick": 552,
+        "fridayReturnAppear": 851,
+        "fridayReturnSetup": 0,
+        "fridayReturnTick": 1003
+      },
+      "navigation": {
+        "lifeFirst": "over target",
+        "fridayFirst": "over target",
+        "lifeReturn": "over target",
+        "fridayReturn": "over target"
+      },
+      "configuration": "still",
+      "fixture": "passed",
+      "callbackStage": "lifeFirst",
+      "stageMillis": {
+        "startup": 0,
+        "guidance": 354,
+        "route": 32,
+        "readback": 0,
+        "priorities": 0,
+        "receipt": 35,
+        "lifeFirst": 1152,
+        "fridayFirst": 1034,
+        "lifeReturn": 653,
+        "fridayReturn": 1344,
+        "minimize": 520,
+        "firstBubble": 223,
+        "pin": 101,
+        "dismiss": 104,
+        "reopen": 0
+      },
+      "mainActorLateSeconds": 0.9322742500000458,
+      "wakeFrom": "lifeFirst",
+      "wakeTo": "fridayFirst",
+      "wakeReview": "investigate"
+    },
+    {
+      "callback": "Simulator display",
+      "count": 469,
+      "meanHz": 58.5,
+      "maxGapSeconds": 0.20198512499996468,
+      "exercise": "isolated",
+      "configuration": "portrait",
+      "mainActorLateSeconds": 0.19423254166663356,
+      "wakeFrom": "startup",
+      "wakeTo": "startup"
+    },
+    {
+      "callback": "Projection draw",
+      "count": 469,
+      "meanHz": 51.67753124802084,
+      "maxGapSeconds": 1.0449375833333079,
+      "exercise": "isolated",
+      "configuration": "portrait"
+    },
+    {
+      "callback": "Simulator display",
+      "count": 461,
+      "meanHz": 57.62004175365333,
+      "maxGapSeconds": 0.1544627916666741,
+      "exercise": "isolated",
+      "configuration": "full",
+      "mainActorLateSeconds": 0.1484636249999312,
+      "wakeFrom": "startup",
+      "wakeTo": "startup"
+    },
+    {
+      "callback": "Projection draw",
+      "count": 459,
+      "meanHz": 56.64223647294857,
+      "maxGapSeconds": 0.16715720833337855,
+      "exercise": "isolated",
+      "configuration": "full"
+    }
+  ],
+  "physical": [],
+  "interpretation": "Intervals between callbacks, not hardware FPS. Stage at callback arrival does not establish causation. Durations include waits."
+}

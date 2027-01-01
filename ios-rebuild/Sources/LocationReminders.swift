@@ -32,6 +32,15 @@ final class ReminderLocation: NSObject, ObservableObject, CLLocationManagerDeleg
         if !permitted { locating = false }
     }
 
+    func requestPrecision() async {
+        guard permitted,!precise else { return }
+        do {
+            try await manager.requestTemporaryFullAccuracyAuthorization(withPurposeKey:"ReminderRegion")
+            refresh()
+            message = precise ? "Precise location available." : "Enable Precise Location in iOS Settings for reliable region monitoring."
+        } catch { message = "Unable to obtain precise location. Review iOS Settings." }
+    }
+
     func authorize() { manager.requestWhenInUseAuthorization() }
 
     func useHere() {
@@ -68,14 +77,15 @@ final class ReminderLocation: NSObject, ObservableObject, CLLocationManagerDeleg
 }
 
 struct LocationReminders: View {
+    @ObservedObject private var hub = AlertHub.shared
     private let prefix = "compass.place."
     @StateObject private var location = ReminderLocation()
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var open
     @State private var notifications = UNAuthorizationStatus.notDetermined
     @State private var title = ""
-    @State private var radius = 250
-    @State private var arrival = true
+    @AppStorage("saved.LocationReminders.radius") private var radius = 250
+    @AppStorage("saved.LocationReminders.arrival") private var arrival = true
     @State private var recurring = false
     @State private var pending = [UNNotificationRequest]()
     @State private var busy = false
@@ -89,14 +99,33 @@ struct LocationReminders: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
+            HStack(spacing:20) {
+                ZStack {
+                    Circle().fill(.blue.opacity(0.13))
+                    Circle().stroke(.blue,style:StrokeStyle(lineWidth:2,dash:[4,4]))
+                    Image(systemName:arrival ? "arrow.down.right.circle" : "arrow.up.left.circle").font(.title)
+                }.frame(width:84,height:84).accessibilityHidden(true)
+                VStack(alignment:.leading) {
+                    Text(arrival ? "When I arrive" : "When I leave").font(.headline)
+                    Text("\(radius) m radius")
+                    Text(recurring ? "Every crossing" : "One alert").font(.caption)
+                }
+            }.padding().compassCard()
             Section {
                 LabeledContent("Location", value: location.label)
+                if !CLLocationManager.isMonitoringAvailable(for:CLCircularRegion.self) || location.access == .restricted {
+                    Text("Check Screen Time restrictions and device management policies. Region monitoring may be unavailable.")
+                } else if location.access == .denied {
+                    Text("Check Settings → Privacy & Security → Location Services, then allow Compass access.")
+                }
+                if !location.message.isEmpty { Text(location.message).font(.caption) }
                 if location.access == .notDetermined {
                     Button("Allow location while using Compass") { location.authorize() }
                 }
                 if location.permitted && !location.precise {
                     Text("Turn on Precise Location for region monitoring.")
+                    Button("Request temporary precision") { Task { await location.requestPrecision() } }
                 }
                 if !CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) {
                     Text("Region monitoring is unavailable on this device.")
@@ -114,7 +143,7 @@ struct LocationReminders: View {
             }
             if ready {
                 Section("Alert") {
-                    TextField("Reminder visible in notifications", text: $title)
+                    TextField("Reminder visible in notifications", text: $title).guideField("Reminder visible in notifications",empty:title.isEmpty)
                     Picker("Notify on", selection: $arrival) {
                         Text("Arrival").tag(true)
                         Text("Departure").tag(false)
@@ -134,7 +163,15 @@ struct LocationReminders: View {
             if !location.message.isEmpty { Text(location.message).font(.callout) }
             Section {
                 Button("Refresh pending reminders") { Task { await load() } }
-                if pending.isEmpty { Text("No pending Compass location alerts.") }
+                ForEach(hub.archive.places) { place in
+                    VStack(alignment:.leading) {
+                        Text(verbatim:place.title).bold()
+                        Text((place.arrival ? "Arrival" : "Departure") + (place.recurring ? " • repeats" : " • once"))
+                        Text(place.registered ? "Registered with iOS" : "Paused or awaiting delivery access").font(.caption)
+                        Button("Cancel location alert",role:.destructive) { Task { await hub.cancel(place.id) } }
+                    }
+                }
+                if pending.isEmpty && hub.archive.places.isEmpty { Text("No pending Compass location alerts.") }
                 ForEach(pending, id: \.identifier) { request in
                     if let trigger = request.trigger as? UNLocationNotificationTrigger,
                        let region = trigger.region as? CLCircularRegion {
@@ -150,7 +187,8 @@ struct LocationReminders: View {
                 Text("iOS can delay or suppress alerts depending on permissions, connectivity and system settings. Use a time reminder for important deadlines.")
             }
         }
-        .navigationTitle("Location reminders")
+        .scrollDismissesKeyboard(.interactively)
+        .pageIdentity("LocationReminders").navigationTitle("Location reminders")
         .task(id: phase) { if phase == .active { await load() } }
         .alert("Schedule local reminder?", isPresented: $confirm) {
             Button("Schedule") { Task { await schedule() } }
@@ -186,7 +224,7 @@ struct LocationReminders: View {
         busy = true
         defer { busy = false }
         await load()
-        guard ready, pending.count < 20 else {
+        guard ready, pending.count + hub.archive.places.count < 20 else {
             location.message = "Check access and keep fewer than 20 location reminders."
             return
         }
@@ -204,23 +242,13 @@ struct LocationReminders: View {
                 region.center.longitude == lon && region.radius == Double(radius) &&
                 region.notifyOnEntry == arrival && trigger.repeats == recurring
         }) else { location.message = "This reminder is already scheduled."; return }
-        let id = prefix + UUID().uuidString
-        let region = CLCircularRegion(center: CLLocationCoordinate2D(latitude: lat, longitude: lon),
-                                      radius: Double(radius), identifier: id)
-        region.notifyOnEntry = arrival
-        region.notifyOnExit = !arrival
-        let trigger = UNLocationNotificationTrigger(region: region, repeats: recurring)
-        let content = UNMutableNotificationContent()
-        content.title = "Compass"
-        content.body = title
-        content.sound = .default
         do {
-            try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
-            await load()
-            if pending.contains(where: { $0.identifier == id }) {
-                location.message = "Scheduled with iOS."
-                title = ""
-            } else { location.message = "The alert is not in the pending list. Check system limits." }
+            guard !hub.archive.places.contains(where:{ $0.title == title && $0.latitude == lat && $0.longitude == lon && $0.arrival == arrival && $0.radius == Double(radius) }) else {
+                location.message = "This region is already saved."; return
+            }
+            try await hub.add(AlertRegion(id:"place."+UUID().uuidString,title:title,latitude:lat,longitude:lon,radius:Double(radius),arrival:arrival,recurring:recurring))
+            location.message = "Registered with iOS."
+            title = ""
         } catch { location.message = error.localizedDescription }
     }
 }

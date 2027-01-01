@@ -44,7 +44,7 @@ test("quota exhaustion defers to next UTC day and preserves original schedule ti
  assert.equal(j.due,"2027-01-02T00:01:00.000Z");
  assert.equal(j.attempts,0);
  const t=Date.parse(j.due);
- finishJob([j],claimJob([j],t),{ok:true},t);
+ finishJob([j],claimJob([j],t),{ok:true,answer:"Retrieved a public report"},t);
  assert.equal(j.due,"2027-01-03T00:00:00.000Z");
  assert.deepEqual(scheduleFailure({message:"secret details"}),{ok:false,reason:"lookup failed"});
 });
@@ -94,4 +94,75 @@ test("monitor reacts to retitled sources and lost phrases",()=>{
  assert.ok(matchMonitor({mode:"retitled"},current,previous));
  assert.ok(matchMonitor({mode:"disappears",phrase:"sunrise"},current,previous));
  assert.equal(matchMonitor({mode:"added"},current,previous),false);
+});
+
+import {createWorkers,jobReady} from "./scheduler.mjs";
+test("expired, absent and damaged leases cannot commit even before the next worker claims",()=>{
+ const j=createResearchJob(b,now), first=claimJob([j],now);
+ assert.equal(finishJob([j],first,{ok:true,answer:"Stale"},now+120000),false);
+ const restored=JSON.parse(JSON.stringify(j));
+ restored.leaseUntil="invalid";
+ assert.equal(jobReady(restored,now+1),true);
+ assert.equal(finishJob([restored],first,{ok:true,answer:"Stale"},now+1),false);
+ const second=claimJob([restored],now+1);
+ assert.notEqual(second.lease,first.lease);
+ delete restored.lease;
+ assert.equal(finishJob([restored],restored,{ok:true,answer:"Missing"},now+2),false);
+ assert.equal(claimJob([restored],now+2).attempts,3);
+ delete restored.leaseUntil;
+ assert.equal(claimJob([restored],now+3),null);
+ assert.equal(restored.status,"failed");
+ assert.deepEqual(restored.runs.map(r=>r.ok),[false]);
+});
+test("empty and malformed reports are failures and do not advance the recurrence",()=>{
+ assert.throws(()=>createResearchJob({...b,repeat:["daily"]},now));
+ for(const bad of [{},{sources:{}},{answer:{},sources:[{}]},{answer:"  "}]){
+  const j=createResearchJob(b,now);
+  assert.ok(finishJob([j],claimJob([j],now),{ok:true,...bad},now));
+  assert.equal(j.runs[0].ok,false);
+  assert.equal(j.attempts,1);
+  assert.equal(Date.parse(j.due),now+300000);
+ }
+});
+test("cancellation releases a stalled read, rejects duplicate dispatch and prevents subsequent fetches",async()=>{
+ const workers=createWorkers(),claim={id:"job",lease:"A",leaseUntil:new Date(Date.now()+60000).toISOString()};
+ let signal,fetcher;
+ const pending=workers.run(claim,(s,f)=>{signal=s;fetcher=f;return new Promise(()=>{})});
+ await assert.rejects(workers.run(claim,()=>assert.fail()),/unavailable/);
+ workers.cancel("other");
+ assert.equal(signal.aborted,false);
+ workers.cancel(claim.id);
+ await assert.rejects(pending,{name:"AbortError"});
+ assert.throws(()=>fetcher("https://example.invalid"),{name:"AbortError"});
+ assert.equal(await workers.run({...claim,lease:"B"},()=>42),42);
+});
+test("worker deadlines abort provider reads and reserve time for checkpointing",async()=>{
+ const workers=createWorkers(),claim={id:"job",lease:"A",leaseUntil:new Date(Date.now()+5100).toISOString()};
+ let signal;
+ await assert.rejects(workers.run(claim,s=>{signal=s;return new Promise(()=>{})}),/deadline/);
+ assert.ok(signal.aborted);
+ await assert.rejects(workers.run({...claim,leaseUntil:new Date().toISOString()},()=>assert.fail()),/unavailable/);
+});
+
+import {scheduleResearch,assertUniqueSchedule} from "./scheduler.mjs";
+test("request id binds an approved research schedule and never reactivates cancelled work",()=>{
+ const jobs=[],request={...b,requestId:"initial-1"};
+ const first=scheduleResearch(jobs,request,now);
+ jobs[0].status="cancelled";
+ assert.deepEqual(scheduleResearch(jobs,request,now+10000),{...first,status:"cancelled"});
+ assert.throws(()=>scheduleResearch(jobs,{...request,question:"Solar wind"},now),{status:409});
+ assert.throws(()=>scheduleResearch(jobs,{...request,confirm:""},now),{status:400});
+ scheduleResearch(jobs,b,now);
+ assert.throws(()=>assertUniqueSchedule(jobs,jobs[0]),{status:409});
+ assert.equal(jobs.length,2);
+});
+test("scheduled reads stop at authorization and billing refusals and respect bounded backoff",()=>{
+ for(const providerStatus of [400,401,402,403,422,451,429]){
+  const jobs=[createResearchJob(b,now)],claim=claimJob(jobs,now);
+  const failure=scheduleFailure({status:502,providerStatus,retryAfterMs:2*86400000});
+  assert.ok(finishJob(jobs,claim,failure,now));
+  assert.equal(jobs[0].status,providerStatus===429?"queued":"failed");
+  assert.equal(claimJob(jobs,now+86399999),null);
+  if(providerStatus===429)assert.ok(claimJob(jobs,now+86400000));
+ }
 });

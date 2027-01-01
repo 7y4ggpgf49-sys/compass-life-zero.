@@ -1,0 +1,499 @@
+# Apple Native Premium Product Reconstruction. Phase | title | dependencies | source | related tests | outstanding acceptance
+# Preserve IDs by appending new task numbers. Lines starting ! record external validation prerequisites and ? record observed failures.
+N01|Baseline and migration audit|20 28 A01 A21 A23|WorkspaceGrid WorkspaceJourney RootView FridaySimulatorCheck Stability Sources/WorkspaceIndex.json Sources/VerificationInventory.json|VerificationLedger ReleaseRecovery UITests/FridayUITests.swift|Reconcile the complete source inventory and measured baseline before changing a working workflow.
+? Mixed simulator display callback gaps reached 4.58 seconds on Build 72 and 3.675 seconds in the Build 75 economy run. The cause remains unresolved.
+1 Audit the entire codebase and native architecture
+2 Record interface inconsistencies across all application surfaces
+3 Inventory every registered workspace
+4 Inventory each nested page and sheet
+5 Inventory menus, controls and interactions
+6 Identify duplicated implementations and workflows
+7 Map dependencies before consolidation
+8 Investigate freezes and loading delays
+9 Audit rendering and animation overhead
+10 Locate inefficient state changes and unnecessary view updates
+11 Establish a reproducible performance baseline
+12 Preserve previously working functionality
+13 Document the reconstruction sequence
+14 Plan compatible migration, validation and recovery
+15 Reconcile findings with the existing development tracker
+N02|Inherited Apple design system|N01 16 A12|CompassGlass AppearanceStudio StudioLayout RootView WorkspaceJourney|StudioLayout UITests/FridayUITests.swift|Show that shared styles propagate to all workspaces while preserving appropriate native behavior and user overrides.
+1 Centralize native design rules and inherit them across all views
+2 Use native typographic styles
+3 Use appropriate SF Symbols with consistent meaning
+4 Use semantic system colors
+5 Standardize spacing
+6 Align content and controls consistently
+7 Standardize buttons and interactive states
+8 Use native controls suited to each action
+9 Apply consistent corner radii
+10 Unify navigation conventions
+11 Unify native sheet presentation
+12 Standardize context menus
+13 Provide accessible touch targets
+14 Support Dynamic Type
+15 Support a compact layout
+16 Support a standard layout
+17 Support a spacious layout
+18 Adapt to available screen dimensions
+19 Support light and dark appearance
+20 Support VoiceOver
+21 Respect Reduce Motion
+22 Respect Reduce Transparency
+23 Replace inconsistent custom components with better native controls
+N03|Liquid Glass and appearance|N02 13 V03|CompassGlass AppearanceStudio CinemaStudio StudioRuntime|StudioLayout Studio UITests/FridayUITests.swift|Inspect clarity, contrast, legibility and persisted appearance across system settings and per-workspace overrides.
+1 Use clear Liquid Glass navigation where supported
+2 Use native glass controls where appropriate
+3 Provide frosted sheet materials
+4 Adapt transparency to surrounding content
+5 Offer an OLED black appearance
+6 Support native light appearance
+7 Synchronize appearance with system preferences
+8 Use restrained gold accents for Friday
+9 Adapt contrast to foreground and background
+10 Offer adjustable appearance preferences
+11 Preserve workspace-specific settings
+12 Provide accessible alternatives to transparency and visual effects
+13 Avoid excessive or artificial transparency
+14 Remove unnecessary borders and decoration
+N04|Navigation and discovery|N02 G02 G13 12|RootView WorkspaceGrid WorkspaceJourney WorkspacePaths FridayNavigation ToolLibrary|FridayNavigation GuideQueue UITests/FridayUITests.swift|Navigate to the exact requested control, return predictably and restore independent tab state without losing a draft.
+1 Keep primary tabs permanently accessible
+2 Use native floating tab bar presentation where available
+3 Organize workspaces hierarchically
+4 Provide standard back navigation
+5 Preserve swipe-back interaction
+6 Keep independent navigation state for each tab
+7 Implement universal search for tools
+8 Search settings
+9 Search authorized records
+10 Search supported actions
+11 Provide recently used shortcuts
+12 Provide frequently used shortcuts
+13 Provide relevant contextual shortcuts
+14 Let Friday navigate to the exact screen and control
+15 Support deep links into the correct destination
+16 Persist and restore navigation state
+17 Present and dismiss destinations through native mechanisms
+18 Dismiss the keyboard reliably
+19 Protect unsaved edits during transitions and dismissal
+20 Consolidate duplicate navigation controls and menus
+N05|Contextual Home|N03 N04 A03 A15 89|NativeFeatureViews RootView LifePulseDesk MissionControl AlertHub StudioLayout StudioRuntime|LifePulse MissionBriefing StudioLayout UITests/FridayUITests.swift|Verify each section against actual authorized data and preserve user placement under reprioritization.
+1 Provide a personalized briefing
+2 Surface current priorities
+3 Display the daily schedule
+4 Present a financial overview
+5 Present a health overview
+6 Present fitness progress
+7 Summarize outstanding tasks
+8 Surface responsibilities and commitments
+9 Show active missions
+10 Surface important notifications
+11 Provide contextual quick actions
+12 Present relevant recommendations
+13 Allow widget customization
+14 Support pinning important content
+15 Support deliberate widget placement
+16 Provide expandable sections
+17 Let Friday prioritize relevant content based on changing circumstances
+18 Account for goals and preferences in prioritization
+19 Preserve manual pins and layout choices
+20 Eliminate oversized empty cards
+N06|Purpose-built workspace interfaces|N04 20 25 D07|WorkspaceGrid Sources/WorkspaceIndex.json NativeFeatureViews FinanceReview HealthCoach VitalTraining AdaptivePlanner OfficeDesk NativeMemoryViews MissionControl AutomationControls MessageDesk ProjectDesk|Office LifeWorkflows Budget VitalAnalysis Project365 UITests/FridayUITests.swift|Audit every specialized workspace and nested tool with its own complete workflow. Treat native products as design references.
+1 Give each workspace and nested screen its own purpose-built interaction model
+2 Use Wallet conventions for Finances
+3 Use Apple Health conventions for Health
+4 Use Apple Fitness conventions for Fitness
+5 Use Calendar conventions for Scheduling
+6 Use Reminders conventions for Tasks
+7 Use Files and Pages conventions for Documents
+8 Use Notes conventions for Memory
+9 Use Safari conventions for Research
+10 Use Apple Home conventions for Agents
+11 Use Apple Settings conventions for Settings
+12 Use Shortcuts conventions for Automation
+13 Use Messages conventions for Communication
+14 Use native productivity conventions for Projects
+15 Tailor all remaining workspaces and nested screens to their purpose
+16 Provide relevant summaries
+17 Provide detail views
+18 Support editing
+19 Support search where applicable
+20 Show relevant history
+21 Provide functional workspace actions
+22 Provide meaningful visualizations
+23 Avoid identical generic templates across unrelated workflows
+N07|Adaptive Friday presence|N03 N04 H24 M03 M05 M06 M08 V05|FridayPortrait FridayDisplay FridayPresence FridayLivingLayer FridayFlight FridayTouch FridayBubble GravityPreview|FridayPresence Flight FridayBubble PresenceMesh UITests/FridayUITests.swift|Verify purposeful activity and every presentation using native captures and physical interaction. Abstract energy remains a temporary representation.
+? User rejected the prior sliding avatar and generic humanoid. Build 75 portrait review also identified a sharp discontinuity in energy filaments.
+! Cinematic approval needs an appropriate licensed or original detailed character, fitted clothing and animation-compatible face and body, followed by device evidence.
+1 Use subtle Siri-inspired illumination
+2 Provide a compact assistant
+3 Provide expandable conversation
+4 Present appropriate controls in native sheets
+5 Respond to voice with energy effects
+6 Retain the cinematic full-body projection requirement
+7 Support an immersive environment
+8 Provide interactive presentations
+9 Offer contextual assistance
+10 Support unobtrusive standby
+11 Adapt to actual activity and preferences
+12 Eliminate random roaming
+13 Prevent unnatural diagonal sliding
+14 Prevent unexplained size changes
+15 Avoid obstructing content and controls
+16 Avoid unnecessary buttons attached to the character
+17 Prevent unreadable dialogue
+18 Eliminate excessive empty space
+19 Avoid unnecessary modal interruptions
+20 Retain realistic animation requirements
+21 Preserve expressive behavior
+22 Synchronize with actual speech
+23 Preserve continuous transformations
+24 Move only for a meaningful reason
+N08|Conversation and continuity|N07 8 10 12 17 41|FridayBubble FridayDialogue FridayContinuity CompassVoice VoiceControls NativeFeatureViews GravityPreview|FridayContinuity FridayDialogue FridayBubble FridayWaveform VoiceEndpoint UITests/FridayUITests.swift|Revisit the same authorized conversation after interruption, workspace change, relaunch and supported device handoff.
+! Voice and device continuity acceptance require authorized audio hardware and participating devices.
+1 Provide native text entry
+2 Support continuous voice interaction when enabled
+3 Display readable conversation history
+4 Support text selection
+5 Support copying
+6 Allow natural scrolling
+7 Provide expandable messages
+8 Expose contextual actions
+9 Display interactive charts
+10 Present supporting information
+11 Search previous conversations
+12 Persist conversation history
+13 Preserve conversation context across workspaces
+14 Maintain supported device-to-device continuity
+15 Handle interruptions and recovery
+16 Support microphone controls
+17 Preserve keyboard interaction
+18 Provide accessible conversation controls
+19 Keep Friday persistently accessible without blocking other interactions
+N09|Responsive motion|N02 N07 15 M10|FridayMotion FridayFlight FridayLivingLayer FridayDisplay FridaySimulatorCheck CompassGlass|Flight FridayPresence SingularityPolicy UITests/FridayUITests.swift|Measure real frame pacing and input latency on supported hardware while interacting with the interface.
+! Sustained frame-rate and haptic validation require physical hardware.
+1 Apply native spring animation where appropriate
+2 Use interactive navigation transitions
+3 Coordinate card transitions
+4 Animate sheet transitions coherently
+5 Coordinate animation with the keyboard
+6 Provide responsive touch feedback
+7 Support appropriate system haptics
+8 Animate chart changes
+9 Allow interruptions without resetting ongoing work
+10 Show loading states only during actual work
+11 Adapt animation to device performance
+12 Provide reduced-motion alternatives
+13 Avoid delaying user actions for visual effects
+14 Target sustained 60 FPS where supported
+N10|Native editing and shared record services|N04 G08 56 57|FieldTools LifeApplication LifeRecordReview FridayRegistryService FridayActions NativeModels|LifeInterview LifeWorkflows FridayAuthority VaultSyncPolicy UITests/FridayUITests.swift|Read back persisted changes and verify validation, permissions, cancellation and rollback through both user and Friday paths.
+1 Enable tap-to-edit interactions
+2 Use native forms
+3 Support appropriate swipe actions
+4 Provide contextual menus
+5 Support drag and drop
+6 Use native date selection
+7 Use native time selection
+8 Provide appropriate native selection controls
+9 Autofill from authorized information
+10 Enable Friday-assisted editing
+11 Validate before saving
+12 Provide undo
+13 Provide redo
+14 Preserve drafts
+15 Synchronize affected workspaces
+16 Show confirmation only after verifying the result
+17 Share underlying services between manual and assisted actions
+18 Apply common validation rules
+19 Enforce common authorization rules at execution
+N11|Local-first performance and recovery|N01 15 17 53 54 A11 A16|NativeServices LocalRecovery CloudSession FridayDisplay FridaySimulatorCheck Stability WorkflowRecovery|CloudSession ReliabilityPolicy ReleaseRecovery VaultSyncPolicy UITests/FridayUITests.swift|Compare startup, interaction, resource use and offline recovery to the original baseline. Keep measured gaps visible until reproduced and resolved.
+? Build 75 mixed tests measured gaps of 1.704 seconds in energy, 3.675 seconds in economy and 2.222 seconds in still mode.
+1 Use local-first records
+2 Move expensive work off the main thread
+3 Use nonblocking asynchronous operations
+4 Keep the interface responsive during AI requests
+5 Cache safely with freshness checks
+6 Load long lists lazily
+7 Optimize image loading and rendering
+8 Optimize character rendering
+9 Apply memory limits
+10 Adapt rendering quality to available resources
+11 Respect supported iOS background synchronization limits
+12 Use durable operation queues
+13 Preserve offline functionality
+14 Reconcile upon reconnection
+15 Protect battery life
+16 Adapt to thermal pressure
+17 Cancel unnecessary work
+18 Optimize startup
+19 Remove blocking loading screens
+20 Collect real performance measurements
+
+N12|Unified activity center|N04 N11 54 64 74 84|NativeActivityCenter MissionControl MissionEngine MissionRooms ConnectionCommandCenter FridayAutonomyDesk WorkflowRecovery|NativeActivityCenter MissionPolicy MissionHistory ConnectionAdapter FridayAuthority UITests/FridayUITests.swift|Compare each activity to its underlying operation. Confirm pending, failed and completed records survive interruption.
+1 Show Friday's actual activity
+2 Show active missions
+3 List pending operations
+4 Show synchronization progress
+5 Surface completed operations
+6 Surface failed operations
+7 Present approvals awaiting a decision
+8 Report actual background operation state
+9 Report connection status
+10 Preserve operation history
+11 Pause supported work
+12 Cancel supported work
+13 Retry eligible failed operations safely
+14 Show determinate progress only when the underlying work is measurable
+
+N13|Mission Control|N12 64 65 68 74 75 82 83 84 90|MissionControl MissionEngine MissionRooms MissionBriefing MissionPolicy RemoteMission|MissionPolicy MissionHistory MissionBriefing FridayAuthority UITests/FridayUITests.swift|Exercise every specialist and mission environment through actual permission-checked operations and inspect saved outcomes.
+1 Preserve all 30 specialist agents
+2 Keep Friday in executive supervision
+3 Provide a concise responsive default dashboard
+4 Organize agents by division
+5 Provide individual agent profiles
+6 Preserve distinct specialist identities
+7 Derive displayed states from actual execution
+8 Create missions
+9 Edit missions
+10 Track real mission progress
+11 Manage the mission queue
+12 Review mission history
+13 Support individual conversations with agents
+14 Hold collaborative meetings
+15 Configure agents in Agent Studio
+16 Measure actual performance
+17 Manage resource limits
+18 Enforce user authority at operation boundaries
+19 Recover failed and interrupted work
+20 Generate mission reports
+21 Present briefings
+22 Retain an optional orbital network
+23 Retain optional immersive headquarters
+
+N14|Apple device continuity|N08 N10 N11 41 44 45 46 47 48 49 54 55|WristDelivery WristInbox NativeServices NativeAlerts CompassVoice WatchSources/CompassWatchApp.swift WatchSources/WatchCompanion.swift WatchSources/WatchOutbox.swift personal.yml project.yml|WristDelivery VoiceEndpoint ReminderLinkPolicy AlertPolicy VaultSyncPolicy|Observe both ends of each handoff with authorized data, interrupted links and restored connections. Keep personal signing viable.
+! Cross-device evidence requires physical iPhone, paired Watch, AirPods and appropriate permissions and signing for the tested capabilities.
+1 Coordinate supported iPhone sessions
+2 Coordinate supported Apple Watch sessions
+3 Support AirPods interactions
+4 Synchronize authorized conversations
+5 Share tasks consistently
+6 Share reminders consistently
+7 Coordinate notifications across devices
+8 Maintain workout continuity
+9 Synchronize authorized health data
+10 Preserve voice interaction
+11 Handle Bluetooth routing
+12 Adapt layouts to each device
+13 Persist operations across device sessions
+14 Support offline synchronization
+15 Recover interrupted synchronization
+16 Reconcile state for consistent device results
+17 Preserve existing integrations
+18 Document signing constraints separately
+19 Document provisioning requirements separately
+20 Document entitlement dependencies separately
+21 Document physical device limitations separately
+
+N15|Fault isolation and self-repair|N11 N12 30 31 43 52 59 85|Stability StabilityDesk LocalRecovery WorkflowRecovery ConnectionEngine MissionEngine VaultDrafts FridayAuthority|ReleaseRecovery ReliabilityPolicy CloudSession MissionHistory FridayAuthority|Inject isolated failures, verify bounded recovery against resulting records and retain unresolved failures in diagnostics.
+1 Isolate service and workspace failures
+2 Recover automatically from transient failures
+3 Fail over to available authorized AI providers
+4 Reconnect interrupted services
+5 Resume interrupted operations from valid checkpoints
+6 Restore agent work
+7 Restore unsaved drafts
+8 Provide offline fallback behavior
+9 Validate data integrity
+10 Retry safely without duplicate effects
+11 Present native alerts
+12 Make errors actionable
+13 Record recovery history
+14 Surface system health
+15 Integrate diagnostic evidence
+16 Support safe mode
+17 Verify repair outcomes before reporting success
+18 Allow Friday to perform only authorized reversible repairs
+
+N16|Accessibility throughout Compass|N02 N03 N04 N08 N09|CompassGlass RootView WorkspaceJourney FridayBubble FridayTouch FridayLivingLayer VerificationCenter|FridayBubble FridayNavigation UITests/FridayUITests.swift|Exercise every screen with assistive technology and constrained geometry. Confirm essential actions remain reachable.
+! Confirm VoiceOver navigation and touch behavior on an iPhone.
+1 Support Dynamic Type on every screen
+2 Supply VoiceOver labels
+3 Provide predictable VoiceOver navigation
+4 Describe control purposes and state
+5 Preserve readable contrast
+6 Maintain accessible touch target sizes
+7 Respect Reduce Motion
+8 Respect Reduce Transparency
+9 Keep controls accessible with a keyboard
+10 Honor safe areas
+11 Preserve reliable scrolling
+12 Keep charts readable and accessible
+13 Make conversations accessible
+14 Provide alternatives to gestures
+15 Provide accessible interaction feedback
+16 Prevent obstruction of controls
+
+N17|Interface defect removal|N05 N06 N07 N10 N16|RootView WorkspaceGrid WorkspaceJourney CompassGlass NativeFeatureViews FridayLivingLayer Sources/WorkspaceIndex.json|Tests/control_inventory.py Tests/workspace_audit.py UITests/FridayUITests.swift|Review each affected control in context and confirm its real operation in light, dark and accessibility layouts.
+1 Replace generic templates
+2 Normalize inconsistent typography
+3 Correct inconsistent spacing
+4 Remove unnecessary borders
+5 Eliminate excessive unused space
+6 Prevent clipping
+7 Remove overlapping controls
+8 Remove unnecessary floating elements
+9 Replace placeholder content with operational interfaces
+10 Remove decorative clutter
+11 Normalize inconsistent icons
+12 Finish incomplete screens
+13 Remove simulated loading indicators
+14 Repair nonfunctional buttons
+
+N18|Visual and interaction regression suite|N16 N17 N13 20 29|VerificationCatalog VerificationLedger FridaySimulatorCheck WorkspaceGrid Sources/VerificationInventory.json|Tests/control_inventory.py Tests/verification_inventory_test.py VerificationLedger UITests/FridayUITests.swift|Capture repeatable rendered baselines, compare new renders and inspect real interactions. Static inventories do not establish visual acceptance.
+1 Automate rendered visual checks across all workspaces
+2 Automate interaction checks across all workspaces
+3 Include nested screens
+4 Exercise navigation transitions
+5 Exercise controls
+6 Exercise keyboard presentation and dismissal
+7 Exercise scrolling
+8 Exercise sheets
+9 Exercise menus
+10 Cover light appearance
+11 Cover dark appearance
+12 Cover compact layouts
+13 Cover spacious layouts
+14 Exercise accessibility configurations
+15 Cover Friday's presentation modes
+16 Exercise agent interfaces
+17 Capture genuine loading states
+18 Cover error states
+19 Cover empty states
+20 Cover offline states
+21 Compare screenshots against approved baselines
+22 Detect clipping
+23 Detect overlap
+24 Detect accessibility regressions
+25 Detect layout regressions
+
+N19|Data preservation and rollback|N01 N10 N11 19 38 41 62|NativeModels NativeServices RecoveryRotation LocalRecovery VaultSyncPolicy FridayContinuity MissionEngine ConnectionEngine|Archive ReleaseRecovery VaultSyncPolicy FridayContinuity MissionHistory CloudSession|Compare isolated existing records, permissions and pending operations before and after upgrades, interrupted writes, restore and rollback.
+1 Preserve personal profiles
+2 Preserve financial records
+3 Preserve health records
+4 Preserve workouts
+5 Preserve tasks
+6 Preserve calendars
+7 Preserve reminders
+8 Preserve conversations
+9 Preserve Friday's memory
+10 Preserve agent memory
+11 Preserve missions
+12 Preserve automation configurations and state
+13 Preserve user preferences
+14 Preserve connection configurations
+15 Preserve security settings
+16 Preserve permission boundaries
+17 Version data migrations
+18 Validate migrated data integrity
+19 Verify backups and restoration
+20 Support rollback
+21 Never reset existing user records during reconstruction
+
+N20|Prior scope and complete workflow integration|N06 N08 N13 N14 N15 N19 D01 D02 D03 D04 D05 D06 D07 D08 D09 D10 G20 H26 93|WorkspaceGrid NativeServices NativeModels FridayActions FridayAuthority FridayRegistryService GuidedWalkthrough MissionEngine ConnectionEngine StudioLayout AppearanceStudio|LifeWorkflows FridayRegistry FridayAuthority GuideQueue MissionPolicy StudioLayout Tests/workspace_audit.py UITests/FridayUITests.swift|Reconcile every prior directive against the master tracker and verify complete workflows with authorized inputs and observable results.
+1 Preserve every previously approved capability
+2 Complete each feature's native interface
+3 Connect every feature to working business logic
+4 Verify persistent storage
+5 Enforce authentication and authorization
+6 Connect integration services
+7 Complete error handling and recovery
+8 Verify workflows end to end
+9 Preserve Friday's intelligence
+10 Preserve permanent memory
+11 Integrate universal control
+12 Integrate authorized autofill
+13 Integrate guided setup and verification
+14 Integrate predictive intelligence
+15 Integrate the digital twin
+16 Integrate life simulation
+17 Integrate personal optimization
+18 Complete financial workflows
+19 Complete health workflows
+20 Complete fitness workflows
+21 Complete productivity workflows
+22 Integrate all 30 specialists
+23 Preserve mission operations
+24 Integrate persistent connections
+25 Integrate AI providers and fallback
+26 Integrate supported background execution
+27 Integrate authorized server execution
+28 Preserve Live Editor
+29 Preserve Appearance Studio
+30 Preserve security controls
+31 Preserve privacy controls
+32 Integrate automatic maintenance
+33 Integrate supported Apple ecosystem workflows
+34 Verify every workspace
+35 Verify every tool
+36 Verify every calculator
+
+N21|Release verification gates|N18 N19 N20 28 63 93 H25 M11 V05|FridaySimulatorCheck Stability VerificationCatalog VerificationCenter VerificationReport WatchSources/WatchCompanion.swift|Tests/ProjectionEndurance.swift Projection VerificationReport ReleaseRecovery UITests/FridayUITests.swift|Separate source review, build, automated checks, simulator evidence and physical evidence. Report measured results per configuration and duration.
+! Physical validation requires an installed build on a supported iPhone and paired Watch.
+1 Compile the native application
+2 Verify startup
+3 Verify navigation
+4 Measure interaction responsiveness
+5 Inspect visual consistency
+6 Verify persistence
+7 Verify conversation continuity
+8 Verify authorized autonomous operations
+9 Verify mission execution
+10 Verify synchronization
+11 Verify offline behavior
+12 Verify recovery
+13 Measure rendering performance
+14 Measure memory use
+15 Measure battery impact
+16 Measure thermal behavior
+17 Verify accessibility
+18 Verify migration
+19 Run regression checks
+20 Test a physical iPhone
+21 Test a physical Apple Watch
+22 Conduct 30-second endurance validation
+23 Conduct 120-second endurance validation
+24 Conduct 300-second endurance validation
+25 Conduct 900-second endurance validation
+26 Conduct 1800-second endurance validation
+27 Keep verification evidence separate by method
+
+N22|Continuous development and checkpoints|N01 D11 D12|VerificationLedger VerificationCatalog VerificationReport|VerificationLedger VerificationReport Tests/verification_inventory_test.py|Maintain a resumable implementation and evidence trail for all unblocked requirements. Distinguish development work from external dependencies.
+1 Audit existing implementations
+2 Preserve verified functionality
+3 Implement outstanding requirements
+4 Integrate all applicable layers
+5 Compile affected targets
+6 Run relevant tests
+7 Investigate and repair failures
+8 Retest affected workflows
+9 Record evidence and update statuses
+10 Continue unblocked work
+11 Preserve exact continuation checkpoints
+12 Document external blockers and required actions
+13 Avoid new paid dependencies without approval
+
+N23|Release evidence and installation|N21 N22 D14 93|VerificationExport VerificationReport personal.yml project.yml|VerificationReport ReleaseRecovery UITests/FridayUITests.swift|Provide a traceable artifact and reproducible installation steps only after release validation. Keep unresolved requirements visible.
+1 Deliver updated native source
+2 Deliver the complete tracker
+3 Report architectural changes
+4 Report visual evidence
+5 Report functional verification
+6 Report performance measurements
+7 Report regression results
+8 Provide a physical testing checklist
+9 Identify remaining blockers
+10 Identify source revision and build
+11 Verify the downloadable artifact
+12 Document compatible signing requirements
+13 Document installation requirements
+14 Limit acceptance claims to supported evidence

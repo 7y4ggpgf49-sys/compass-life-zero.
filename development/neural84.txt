@@ -1,0 +1,2 @@
+bf_emma 3.008 seconds of mono PCM, 3771 ms synthesis and loopback
+bf_isabella 3.072 seconds of mono PCM, 1822 ms synthesis and loopback

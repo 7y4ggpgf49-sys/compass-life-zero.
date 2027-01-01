@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import Charts
 
 @Model final class GoalMetric {
     var goalID: UUID
@@ -25,19 +26,20 @@ struct GoalDesk: View {
     @State private var error = ""
 
     var body: some View {
-        List {
+        CompassList {
             Section {
                 let count = goals.filter(\.isComplete).count
                 Text("\(count) of \(goals.count) complete").font(.title.bold()).foregroundStyle(Atlas.metal)
                 ProgressView(value: Double(count), total: Double(max(1,goals.count)))
-                TextField("New goal", text: $name)
+                LifeFill(field:"goal",target:$name)
+                TextField("New goal", text: $name).guideField("New goal",empty:name.isEmpty)
                 Button("Create goal") {
                     db.insert(CompassGoal(title: name.trimmingCharacters(in: .whitespacesAndNewlines)))
                     do { try db.save(); name = ""; error = "" }
                     catch { db.rollback(); self.error = error.localizedDescription }
                 }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
-            }.listRowBackground(Color.white.opacity(0.07))
+            }.listRowBackground(CompassPane())
             Section("Track a goal") {
                 ForEach(goals) { goal in
                     let metric = metrics.first { $0.goalID == goal.id }
@@ -54,7 +56,7 @@ struct GoalDesk: View {
                     }
                 }
             }
-        }.navigationTitle("Goals").tint(Atlas.gold).scrollContentBackground(.hidden).background(.black)
+        }.pageIdentity("GoalDesk").navigationTitle("Goals").tint(Atlas.accent)
     }
 }
 
@@ -65,6 +67,8 @@ private struct GoalEditor: View {
     @Query private var plans: [TaskPlan]
     @Environment(\.modelContext) private var db
     @Environment(\.dismiss) private var dismiss
+    @Query(filter:#Predicate<DailyRecord> { $0.category == "Goal progress" },sort:\DailyRecord.created) private var history:[DailyRecord]
+    @State private var initialized = false
     @State private var target = ""
     @State private var achieved = "0"
     @State private var unit = ""
@@ -96,12 +100,34 @@ private struct GoalEditor: View {
     }
 
     var body: some View {
-        Form {
-            Section(goal.title) {
+        CompassForm("GoalEditor",["Checkpoint preview", "Linked tasks"]) {
+            Section {
+                VStack(alignment:.leading,spacing:12) {
+                    Text(goal.title).font(.title2.bold())
+                    if let total = Double(target),let progress = Double(achieved),total > 0,progress >= 0,total.isFinite,progress.isFinite {
+                        ProgressView(value:min(total,progress),total:total)
+                        Text("\(achieved) of \(target) \(unit)").monospacedDigit()
+                    }
+                    Label(deadline.formatted(date:.abbreviated,time:.shortened),systemImage:"flag.checkered")
+                }.padding().compassCard()
+            }
+            Section("Measurement") {
+                if let total = Int(target),total > 0,let value = Int(achieved),value >= 0 {
+                    ProgressView(value:min(1,Double(value)/Double(total))) {
+                        Text((Double(value)/Double(total)).formatted(.percent.precision(.fractionLength(0...1)))+" of target")
+                    }
+                }
+                let changes = history.filter { $0.sourceID == "goal-progress:"+goal.id.uuidString }
+                if !changes.isEmpty {
+                    Chart(changes) { row in
+                        LineMark(x:.value("Date",row.created),y:.value("Percent",Double(row.amount)/100)).symbol(.circle)
+                    }.frame(height:145)
+                    Text("Percentage at each saved update").font(.caption)
+                }
                 TextField("Details", text: $detail, axis: .vertical)
-                TextField("Target units", text: $target).keyboardType(.numberPad)
-                TextField("Completed units", text: $achieved).keyboardType(.numberPad)
-                TextField("Unit, e.g. chapters", text: $unit)
+                TextField("Target units", text: $target).guideField("Target units",empty:target.isEmpty).keyboardType(.numberPad)
+                TextField("Completed units", text: $achieved).guideField("Completed units",empty:achieved.isEmpty).keyboardType(.numberPad)
+                TextField("Unit, e.g. chapters", text: $unit).guideField("Unit, e.g. chapters",empty:unit.isEmpty)
                 DatePicker("Deadline", selection: $deadline)
                 Toggle("Goal complete", isOn: $completed)
                 Button("Save progress only") { save([]) }
@@ -118,15 +144,16 @@ private struct GoalEditor: View {
                 }
                 Button("Save and add missing checkpoints to Tasks") { save(steps) }.disabled(steps.isEmpty)
                 Text("Existing tasks stay in place. Completing tasks does not change your measured progress.").font(.caption)
-            }
+            }.id("Checkpoint preview")
             Section("Linked tasks") {
                 let ids = Set(plans.filter { $0.goalID == goal.id }.map(\.taskID))
                 ForEach(tasks.filter { ids.contains($0.id) }) { task in
                     Label(task.title, systemImage: task.isComplete ? "checkmark.circle" : "circle")
                 }
-            }
-        }.navigationTitle("Goal details").tint(Atlas.gold)
+            }.id("Linked tasks")
+        }.pageIdentity("GoalEditor").navigationTitle("Goal details").tint(Atlas.accent)
         .onAppear {
+            guard !initialized else { return }; initialized = true
             detail = goal.detail
             completed = goal.isComplete
             if let metric {
@@ -145,6 +172,11 @@ private struct GoalEditor: View {
                   !unit.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 error = "Enter a positive integer target, nonnegative progress and a unit."
                 return
+            }
+            if metric?.target != value || metric?.achieved != actual {
+                let row = DailyRecord("Goal progress",goal.title,Int((Double(actual)*10000/Double(value)).rounded()))
+                row.sourceID = "goal-progress:"+goal.id.uuidString
+                db.insert(row)
             }
             if let metric {
                 metric.target = value

@@ -9,12 +9,12 @@ struct HealthCoach: View {
     @AppStorage("daily.energy") private var energy = 0
     @AppStorage("daily.sleep") private var sleep = 0
     @AppStorage("daily.training") private var activity = 0
-    @State private var metric = "Water (oz)"
-    @State private var period = 14
+    @AppStorage("saved.HealthCoach.metric") private var metric = "Water (oz)"
+    @AppStorage("saved.HealthCoach.period") private var period = 14
     @State private var selection: Date?
     private let names = ["Water (oz)", "Protein (g)", "Training (min)", "Calories", "Sleep (min)", "Smoking (sessions)", "Mood (1–10)"]
     private var targets: [Int] { [water, protein, activity, energy, sleep, 0, 0] }
-    private let colors = [Atlas.gold, Color.white, Color(red: 0.52, green: 0.86, blue: 0.82)]
+    private let colors = [Atlas.accent, Color.indigo, Color.teal]
     private let calendar = Calendar.current
 
     private var totals: [Int?] {
@@ -23,7 +23,7 @@ struct HealthCoach: View {
     }
 
     var body: some View {
-        List {
+        CompassList("HealthCoach",["Daily log • today", "Coaching and planning"]) {
             Section("Daily log • today") {
                 dashboard
                 DisclosureGroup("Set personal targets") {
@@ -34,7 +34,7 @@ struct HealthCoach: View {
                     Stepper("Sleep · \(sleep) min", value: $sleep, in: 0...1440, step: 15)
                     Stepper("Training · \(activity) min", value: $activity, in: 0...720, step: 5)
                 }
-            }
+            }.id("Daily log • today")
             NavigationLink("Wellness history and recovery") { WellnessHistory() }
             Section("Trends") { trends }
             Section("Coaching and planning") {
@@ -50,8 +50,8 @@ struct HealthCoach: View {
                 #if !PERSONAL_BUILD
                 NavigationLink("Apple Health • separate read-only data") { NativeHealthScreen() }
                 #endif
-            }
-        }.navigationTitle("Health").scrollContentBackground(.hidden).background(.black).tint(Atlas.gold)
+            }.id("Coaching and planning")
+        }.pageIdentity("HealthCoach").navigationTitle("Health").tint(Atlas.accent)
     }
 
     private var dashboard: some View {
@@ -68,7 +68,7 @@ struct HealthCoach: View {
                             .rotationEffect(.degrees(-90))
                     }.padding(CGFloat(i * 13 + 5))
                 }
-                Image(systemName: "waveform.path.ecg").foregroundStyle(Atlas.gold)
+                Image(systemName: "waveform.path.ecg").foregroundStyle(Atlas.accent)
             }.frame(width: 112, height: 112).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(0..<3, id: \.self) { i in
@@ -105,7 +105,7 @@ struct HealthCoach: View {
                             .foregroundStyle(Atlas.metal).cornerRadius(3)
                     }
                     if target > 0 {
-                        RuleMark(y: .value("Target", Double(target))).foregroundStyle(.white)
+                        RuleMark(y: .value("Target", Double(target))).foregroundStyle(.primary)
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4,4]))
                     }
                 }.chartXScale(domain: since...now).frame(height: 160).chartXSelection(value: $selection)
@@ -121,7 +121,7 @@ struct HealthCoach: View {
     }
 }
 
-private struct MealPlanner: View {
+struct MealPlanner: View {
     @Environment(\.modelContext) private var db
     @AppStorage("daily.protein") private var protein = 0
     @AppStorage("daily.energy") private var calories = 0
@@ -137,20 +137,28 @@ private struct MealPlanner: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm("MealPlanner",["Daily targets", "Log actual intake"]) {
             Section("Daily targets") {
                 Stepper("Protein · \(protein) g", value: $protein, in: 0...500, step: 5)
                 Stepper("Energy · \(calories) kcal", value: $calories, in: 0...12000, step: 50)
                 Stepper("\(meals) meals", value: $meals, in: 2...6)
-                ForEach(0..<meals, id: \.self) { i in
-                    LabeledContent("Meal \(i + 1)", value: split(protein, at: i) + " g · " + split(calories, at: i) + " kcal")
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack {
+                        ForEach(0..<meals,id:\.self) { i in
+                            VStack(alignment:.leading,spacing:6) {
+                                Text("Meal \(i+1)").font(.headline)
+                                Text(split(protein,at:i) + " g protein")
+                                Text(split(calories,at:i) + " kcal")
+                            }.padding().compassCard().accessibilityElement(children:.combine)
+                        }
+                    }
                 }
                 Text("Even split of your own targets. A dash means no target.").font(.footnote)
-            }
+            }.id("Daily targets")
             Section("Log actual intake") {
-                TextField("Meal or snack", text: $food)
-                TextField("Protein grams", text: $grams).keyboardType(.numberPad)
-                TextField("Calories", text: $kcal).keyboardType(.numberPad)
+                TextField("Meal or snack", text: $food).guideField("Meal or snack",empty:food.isEmpty)
+                TextField("Protein grams", text: $grams).guideField("Protein grams",empty:grams.isEmpty).keyboardType(.numberPad)
+                TextField("Calories", text: $kcal).guideField("Calories",empty:kcal.isEmpty).keyboardType(.numberPad)
                 Button("Save meal") {
                     guard let p = Int(grams), let c = Int(kcal), (0...1000).contains(p), (0...30000).contains(c),
                           !food.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -164,8 +172,8 @@ private struct MealPlanner: View {
                     } catch { db.rollback(); message = error.localizedDescription }
                 }
                 Text(message).font(.footnote)
-            }
-        }.navigationTitle("Nutrition")
+            }.id("Log actual intake")
+        }.pageIdentity("MealPlanner").navigationTitle("Nutrition")
     }
 }
 
@@ -176,7 +184,7 @@ private struct SmokingPlan: View {
     @Query private var entries: [DailyRecord]
 
     var body: some View {
-        Form {
+        CompassForm("SmokingPlan",["Check-in", "Your weekly reduction plan"]) {
             Section("Check-in") {
                 NavigationLink("Record sessions") { DailyBook(category: "Smoking (sessions)") }
                 let start = Calendar.current.date(byAdding: .day, value: -6, to: Calendar.current.startOfDay(for: Date())) ?? Date()
@@ -186,7 +194,7 @@ private struct SmokingPlan: View {
                     Text("\(count) logged in the past seven days")
                     Button("Use logged count as baseline") { baseline = count }.disabled(!(1...500).contains(count))
                 }
-            }
+            }.id("Check-in")
             Section("Your weekly reduction plan") {
                 Stepper("Baseline · \(baseline)", value: $baseline, in: 0...500)
                 Stepper("Target · \(target)", value: $target, in: 0...500)
@@ -194,17 +202,20 @@ private struct SmokingPlan: View {
                 if baseline > target {
                     ForEach(1...weeks, id: \.self) { week in
                         let change = Double((target - baseline) * week) / Double(weeks)
-                        LabeledContent("Week \(week)", value: "\(Int((Double(baseline) + change).rounded())) sessions")
+                        let value = Int((Double(baseline)+change).rounded())
+                        ProgressView(value:Double(value),total:Double(max(1,max(baseline,target)))) {
+                            Text("Week \(week)")
+                        } currentValueLabel: { Text("\(value) sessions") }
                     }
                 } else { Text("Set a baseline above the target to model a gradual reduction.") }
                 Text("A planning estimate using your inputs. Speak with a clinician for support quitting.").font(.caption)
-            }
-        }.navigationTitle("Smoking")
+            }.id("Your weekly reduction plan")
+        }.pageIdentity("SmokingPlan").navigationTitle("Smoking")
     }
 }
 
 private struct BoxingPlan: View {
-    @State private var minutes = 30
+    @AppStorage("saved.HealthCoach.minutes") private var minutes = 30
     @State private var focus = "Footwork"
     @State private var began: Date?
     @State private var elapsed = 0
@@ -230,7 +241,7 @@ private struct BoxingPlan: View {
         return "Round \(active / 180 + 1) · \(focus)"
     }
     var body: some View {
-        Form {
+        CompassForm {
             Section("Technique") {
                 Picker("Focus", selection: $focus) {
                     ForEach(cues.keys.sorted(), id: \.self) { Text($0) }
@@ -257,7 +268,7 @@ private struct BoxingPlan: View {
                 Button("Reset") { began = nil; elapsed = 0 }
                 NavigationLink("Log actual training") { TrainingReview() }
             }
-        }.navigationTitle("Boxing").tint(Atlas.gold)
+        }.pageIdentity("BoxingPlan").navigationTitle("Boxing").tint(Atlas.accent)
         .onDisappear { pause() }
         .onChange(of: phase) { _, newPhase in if newPhase != .active { pause() } }
     }

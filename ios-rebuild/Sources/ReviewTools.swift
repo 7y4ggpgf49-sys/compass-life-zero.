@@ -2,12 +2,32 @@ import SwiftUI
 import SwiftData
 
 struct ReviewTools: View {
+    private func path(_ icon:String,_ name:String,_ detail:String) -> some View {
+        HStack(alignment:.top,spacing:14) {
+            Image(systemName:icon).font(.title2)
+            VStack(alignment:.leading,spacing:6) {
+                Text(name).font(.headline)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName:"chevron.right")
+        }.multilineTextAlignment(.leading).padding().compassCard()
+    }
     var body: some View {
-        List {
-            NavigationLink("Adaptive training and strength") { TrainingReview() }
-            NavigationLink("Evidence review") { SourceReview() }
-            NavigationLink("Decision assistant") { DecisionReview() }
-        }.navigationTitle("Review tools")
+        ScrollView {
+            VStack(alignment:.leading,spacing:20) {
+                Text("What are you reviewing?").font(.title2.bold())
+                NavigationLink { TrainingReview() } label: {
+                    path("figure.strengthtraining.traditional","Adaptive training and strength","Log a session and compare effort with recent training.")
+                }
+                NavigationLink { SourceReview() } label: {
+                    path("text.magnifyingglass","Evidence review","Inspect linked reports before recording your conclusions.")
+                }
+                NavigationLink { DecisionReview() } label: {
+                    path("scalemass","Decision assistant","Compare bills, spending goals and commitments.")
+                }
+            }.padding()
+        }.background { CompassSky() }.pageIdentity("ReviewTools").navigationTitle("Review tools")
     }
 }
 
@@ -15,10 +35,10 @@ struct TrainingReview: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \DailyRecord.created) private var logs: [DailyRecord]
     @Query private var tasks: [CompassTask]
-    @State private var minutes = 45
+    @AppStorage("saved.ReviewTools.minutes") private var minutes = 45
     @State private var effort = 5
     @State private var sessions = 4
-    @State private var limit = 45
+    @AppStorage("saved.ReviewTools.limit") private var limit = 45
     @State private var start = Date().addingTimeInterval(3600)
     @State private var exercise = ""
     @State private var weight = 0.0
@@ -48,7 +68,16 @@ struct TrainingReview: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm("TrainingReview",["Record completed training", "Seven-day training draft"]) {
+            HStack {
+                Gauge(value:Double(effort),in:0...10) {
+                    Text("Effort")
+                } currentValueLabel: { Text(String(effort)) }.gaugeStyle(.accessoryCircular)
+                VStack(alignment:.leading) {
+                    Text("Session load").font(.caption)
+                    Text("\(effort*minutes) · minutes × effort").font(.headline)
+                }
+            }.padding().compassCard()
             if !message.isEmpty { Text(message) }
             Section("Record completed training") {
                 Stepper("\(minutes) minutes", value: $minutes, in: 1...360)
@@ -57,7 +86,7 @@ struct TrainingReview: View {
                     context.insert(DailyRecord("Training (min)", "Session effort \(effort)/10", minutes))
                     save("Logged session in Daily log.")
                 }
-            }
+            }.id("Record completed training")
             Section("Seven-day training draft") {
                 DatePicker("Start", selection: $start, in: Date.now...)
                 Stepper("\(sessions) sessions", value: $sessions, in: 2...5)
@@ -79,14 +108,14 @@ struct TrainingReview: View {
                     for item in fresh { context.insert(CompassTask(title: item.title, dueDate: item.date)) }
                     save("Added \(fresh.count) sessions. Existing matches were skipped.")
                 }.disabled(start < Date() || plan.count != sessions)
-            }
+            }.id("Seven-day training draft")
             strength
-        }.navigationTitle("Training")
+        }.pageIdentity("TrainingReview").navigationTitle("Training")
     }
 
     private var strength: some View {
         Section("Strength • last 28 days") {
-            TextField("Exercise", text: $exercise)
+            TextField("Exercise", text: $exercise).guideField("Exercise",empty:exercise.isEmpty)
             Stepper("\(weight.formatted()) lb", value: $weight, in: 0...2000, step: 2.5)
             Stepper("\(reps) repetitions", value: $reps, in: 1...500)
             Button("Log set") {
@@ -125,12 +154,18 @@ struct TrainingReview: View {
 
 private struct SourceReview: View {
     @Query(sort: \DailyRecord.created, order: .reverse) private var records: [DailyRecord]
+    @State private var sourceSearch = ""
     var body: some View {
-        List {
+        CompassList("SourceReview",["Reports with links", "My assessments"]) {
+            let reports = records.filter { $0.category == "Draft" && !Self.urls($0.note).isEmpty }
+            if !reports.isEmpty {
+                Label("\(reports.count) reports with sources",systemImage:"books.vertical").font(.headline)
+                TextField("Find a report",text:$sourceSearch)
+            }
             Section("Reports with links") {
                 Text("Save a report from Research to Studio. Open and compare its sources before recording your assessment. Distinct hosts alone cannot establish independence.")
                 NavigationLink("Research") { ResearchDesk() }
-                ForEach(records.filter { $0.category == "Draft" }) { record in
+                ForEach(reports.filter { sourceSearch.isEmpty || $0.note.localizedCaseInsensitiveContains(sourceSearch) }) { record in
                     let links = Self.urls(record.note)
                     if !links.isEmpty {
                         NavigationLink(String(record.note.prefix(90))) {
@@ -138,7 +173,7 @@ private struct SourceReview: View {
                         }
                     }
                 }
-            }
+            }.id("Reports with links")
             Section("My assessments") {
                 ForEach(records.filter { $0.category == "Evidence review" }) { row in
                     VStack(alignment: .leading) {
@@ -146,8 +181,8 @@ private struct SourceReview: View {
                         Text(verbatim: row.note).textSelection(.enabled)
                     }
                 }
-            }
-        }.navigationTitle("Evidence review")
+            }.id("My assessments")
+        }.pageIdentity("SourceReview").navigationTitle("Evidence review")
     }
 
     static func urls(_ text: String) -> [URL] {
@@ -173,7 +208,12 @@ private struct EvidenceForm: View {
     private let labels = ["Unverified","Supported by reviewed sources","Conflicting sources"]
 
     var body: some View {
-        Form {
+        CompassForm("EvidenceForm",["Sources I inspected", "My assessment"]) {
+            if !urls.isEmpty {
+                ProgressView(value:Double(selected.count),total:Double(urls.count)) {
+                    Text("\(selected.count) of \(urls.count) sources inspected")
+                }.padding().compassCard()
+            }
             Text(verbatim: report.note).textSelection(.enabled)
             Section("Sources I inspected") {
                 ForEach(urls, id: \.self) { url in
@@ -182,7 +222,7 @@ private struct EvidenceForm: View {
                         if on { selected.insert(url) } else { selected.remove(url) }
                     }))
                 }
-            }
+            }.id("Sources I inspected")
             Section("My assessment") {
                 TextField("Claim", text: $claim, axis: .vertical)
                 Picker("Verdict", selection: $verdict) {
@@ -199,12 +239,12 @@ private struct EvidenceForm: View {
                 .disabled(selected.isEmpty || selected.count > 20 || claim.count > 350 ||
                           claim.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (verdict != labels[0] && hosts.count < 2))
                 if !error.isEmpty { Text(error) }
-            }
-        }.navigationTitle("Inspect sources")
+            }.id("My assessment")
+        }.pageIdentity("EvidenceForm").navigationTitle("Inspect sources")
     }
 }
 
-private struct DecisionReview: View {
+struct DecisionReview: View {
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @Query(sort: \CompassBill.due) private var bills: [CompassBill]
     @Query private var habits: [DailyHabit]
@@ -213,16 +253,22 @@ private struct DecisionReview: View {
     @State private var weekly = ""
 
     var body: some View {
-        Form {
+        CompassForm("DecisionReview",["Review before spending", "Next 12 unfinished tasks", "Habit check-ins declining this week", "Savings target • USD"]) {
             Section("Review before spending") {
                 let today = Calendar.current.startOfDay(for: Date())
                 let due = bills.filter { !$0.paid && Calendar.current.startOfDay(for: $0.due) <= today }
+                let unpaid = bills.filter { !$0.paid }.count
+                if unpaid > 0 {
+                    Gauge(value:Double(due.count),in:0...Double(unpaid)) {
+                        Text("Due now among unpaid bills")
+                    } currentValueLabel: { Text("\(due.count) of \(unpaid)") }.tint(.orange)
+                }
                 if due.isEmpty { Text("No recorded unpaid bills due through today.") }
                 ForEach(due) { bill in
                     LabeledContent(bill.title, value: (Decimal(bill.cents) / 100).formatted(.currency(code: "USD")))
                 }
                 NavigationLink("Manage bills") { BillDesk() }
-            }
+            }.id("Review before spending")
             Section("Next 12 unfinished tasks") {
                 ForEach(tasks.filter { !$0.isComplete }.prefix(12)) { task in
                     let today = Calendar.current.isDateInToday(task.dueDate)
@@ -230,7 +276,7 @@ private struct DecisionReview: View {
                     Text(task.title + "\n" + state + " · " + task.dueDate.formatted())
                 }
                 NavigationLink("Review progress and reschedule") { ProgressDesk() }
-            }
+            }.id("Next 12 unfinished tasks")
             Section("Habit check-ins declining this week") {
                 ForEach(habits) { habit in
                     let current = count(habit, offset: 0)
@@ -238,16 +284,16 @@ private struct DecisionReview: View {
                     if current < prior { Text("\(habit.title) · \(prior) → \(current) recorded days") }
                 }
                 Text("Compares the last seven days with the preceding seven. Missing check-ins can affect this comparison.").font(.caption)
-            }
+            }.id("Habit check-ins declining this week")
             Section("Savings target • USD") {
-                TextField("Current savings", text: $balance).keyboardType(.decimalPad)
-                TextField("Target", text: $target).keyboardType(.decimalPad)
-                TextField("Weekly contribution", text: $weekly).keyboardType(.decimalPad)
+                TextField("Current savings", text: $balance).guideField("Current savings",empty:balance.isEmpty).keyboardType(.decimalPad)
+                TextField("Target", text: $target).guideField("Target",empty:target.isEmpty).keyboardType(.decimalPad)
+                TextField("Weekly contribution", text: $weekly).guideField("Weekly contribution",empty:weekly.isEmpty).keyboardType(.decimalPad)
                 Text(projection)
                 Text("Assumes constant contributions and no interest. No money moves.").font(.caption)
-            }
+            }.id("Savings target • USD")
             NavigationLink("Record a decision") { DailyBook(category: "Decisions") }
-        }.navigationTitle("Decision assistant")
+        }.pageIdentity("DecisionReview").navigationTitle("Decision assistant")
     }
 
     private func count(_ habit: DailyHabit, offset: Int) -> Int {

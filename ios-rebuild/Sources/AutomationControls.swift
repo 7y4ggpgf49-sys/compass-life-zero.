@@ -51,7 +51,7 @@ struct AutomationControls: View {
     }
 
     @EnvironmentObject private var backend: CompassBackend
-    @State private var group = "agents"
+    @AppStorage("saved.AutomationControls.group") private var group = "agents"
     @State private var jobs: [Job] = []
     @State private var selection = "All"
     @State private var editing: Job?
@@ -71,7 +71,20 @@ struct AutomationControls: View {
     }
 
     var body: some View {
-        List {
+        CompassList {
+            if !jobs.isEmpty {
+                let groups = Dictionary(grouping:jobs,by:\.status)
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack {
+                        ForEach(groups.keys.sorted(),id:\.self) { key in
+                            VStack(alignment:.leading) {
+                                Text(String(groups[key]?.count ?? 0)).font(.title2.bold())
+                                Text(key.capitalized).font(.caption)
+                            }.padding().compassCard().accessibilityElement(children:.combine)
+                        }
+                    }
+                }
+            }
             Section {
                 Picker("Queue",selection:$group) {
                     Text("Agents").tag("agents")
@@ -130,10 +143,10 @@ struct AutomationControls: View {
                     }
                 }
             }
-        }.navigationTitle("Manage schedules")
+        }.pageIdentity("AutomationControls").navigationTitle("Manage schedules")
         .disabled(busy)
         .searchable(text:$search,prompt:"Find a topic or run")
-        .sheet(item:$editing,onDismiss:{ Task { await load(nil) } }) { job in
+        .orbitSheet(item:$editing,onDismiss:{ Task { await load(nil) } }) { job in
             MonitorRuleEditor(group:group,id:job.id,title:job.title,status:job.status,due:job.due,
                               revision:job.ruleRevision ?? 0,rule:job.rule ?? MonitorRule())
         }

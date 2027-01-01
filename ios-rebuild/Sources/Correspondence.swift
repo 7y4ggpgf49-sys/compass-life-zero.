@@ -76,7 +76,7 @@ struct CorrespondenceShelf: View {
     var restoreLabel = "Use in composer"
     let restore: (String, String) -> Void
     @State private var search = ""
-    @State private var kind = "Mail draft"
+    @AppStorage("saved.Correspondence.kind") private var kind = "Mail draft"
     @State private var status = ""
     @State private var deletion: DailyRecord?
     private let kinds = ["Mail draft", "Message template", "Waiting for reply", "Needs response", "Resolved correspondence"]

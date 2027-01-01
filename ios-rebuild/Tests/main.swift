@@ -92,7 +92,26 @@ precondition(spokenBatch("Run actions add task Laundry then schedule dentist tom
 precondition(spokenBatch("Run actions complete task Laundry then remind me to call in 30 minutes") == [])
 precondition(spokenBatch("Run actions log 8 oz water then log 8 oz water") == [])
 precondition(spokenBatch("Run actions log 8 oz water then send mail") == [])
-precondition(spokenBatch("Run actions add task a; add task b; add task c; add task d; add task e; add task f") == [])
+precondition(spokenBatch("Run actions add task a; add task b; add task c; add task d; add task e; add task f")?.count == 6)
 precondition(spokenBatch("Explain what happens then") == nil)
 precondition(spokenBatch("Add task Review") == nil)
 print("Passed mixed Friday command parsing and rejection checks")
+let longBatch = (1...20).map { "add task Item \($0)" }.joined(separator: "; ")
+precondition(spokenBatch("Run actions " + longBatch)?.count == 20)
+precondition(spokenBatch("Run actions " + longBatch + "; add task Extra") == [])
+precondition(spokenBatch("Add task Review then prioritize it") == [.task("Review", saturday.addingTimeInterval(3600)), .prioritize("Review")])
+precondition(spokenBatch("Run actions log 8 oz water then prioritize it") == [])
+
+var recurrenceCalendar = Calendar(identifier:.gregorian)
+recurrenceCalendar.timeZone = TimeZone(identifier:"America/New_York")!
+let januaryDue = recurrenceCalendar.date(from:DateComponents(year:2024,month:1,day:31,hour:9))!
+let leapDue = TaskCadence.nextMonth(from:januaryDue,after:januaryDue,calendar:recurrenceCalendar)!
+precondition(recurrenceCalendar.component(.day,from:leapDue) == 29)
+let pastDue = TaskCadence.nextMonth(from:januaryDue,after:leapDue,calendar:recurrenceCalendar)!
+precondition(recurrenceCalendar.component(.month,from:pastDue) == 3 && recurrenceCalendar.component(.hour,from:pastDue) == 9)
+let testSlot = DateInterval(start:januaryDue,duration:1800)
+let adjacent = DateInterval(start:testSlot.end,duration:600)
+precondition(!TaskCadence.overlaps(testSlot,busy:[adjacent],buffer:0))
+precondition(TaskCadence.overlaps(testSlot,busy:[adjacent],buffer:5))
+precondition(TaskCadence.overlaps(testSlot,busy:[testSlot],buffer:0))
+print("Month boundaries, DST and travel gap checks passed")

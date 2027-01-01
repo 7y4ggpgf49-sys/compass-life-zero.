@@ -39,7 +39,7 @@ extension VoiceJournal {
         let prefix = input.range(of: #"(?i)^(?:run(?: these)? actions|do these actions|run a sequence)\b[:, ]*"#, options: .regularExpression)
         let text = prefix.map { String(input[$0.upperBound...]) } ?? input
         if prefix == nil && text.range(of: #"(?i)\bthen\b"#, options: .regularExpression) == nil { return nil }
-        guard text.utf16.count <= 900, !text.contains(where: \.isNewline), !text.contains("://") else { return [] }
+        guard text.utf16.count <= 3200, !text.contains(where: \.isNewline), !text.contains("://") else { return [] }
         let parts = text.replacingOccurrences(of: #"(?i)\s*,?\s+\b(?:and )?then\b\s+|\s*;\s*"#,
                                               with: "\n", options: .regularExpression)
             .components(separatedBy: "\n").map { SpokenAction.normalized($0) }
@@ -51,14 +51,31 @@ extension VoiceJournal {
             return action
         }
         if prefix == nil, let first = parts.first, parseStep(first) == nil { return nil }
-        guard (2...5).contains(parts.count), parts.allSatisfy({ (1...150).contains($0.count) }) else { return [] }
+        guard (2...20).contains(parts.count), parts.allSatisfy({ (1...150).contains($0.count) }) else { return [] }
         var actions: [SpokenAction] = []
+        var recentTask: String?
         for part in parts {
-            guard let action = parseStep(part), !actions.contains(action) else { return [] }
+            var resolved = part
+            let command = part.lowercased()
+            if let recentTask, ["prioritize it", "prioritise it", "prioritize that task"].contains(command) {
+                resolved = "prioritize task " + recentTask
+            } else if let recentTask, command.hasPrefix("rename it to ") {
+                resolved = "rename task " + recentTask + " to " + String(part.dropFirst("rename it to ".count))
+            } else if let recentTask, command.hasPrefix("link it to goal ") {
+                resolved = "link task " + recentTask + " to goal " + String(part.dropFirst("link it to goal ".count))
+            } else if let recentTask, command.hasPrefix("make it depend on ") {
+                resolved = "make task " + recentTask + " depend on " + String(part.dropFirst("make it depend on ".count))
+            } else if let recentTask, command.hasPrefix("move it to ") {
+                resolved = "move task " + recentTask + " to " + part.dropFirst("move it to ".count)
+            }
+            guard let action = parseStep(resolved), !actions.contains(action) else { return [] }
             switch action {
             case .event, .reminder, .clarify: return []
-            case .record, .task, .checkIn, .prioritize, .move, .finish, .finishGoal: actions.append(action)
+            case .task(let name, _), .prioritize(let name), .move(let name, _): recentTask = name
+            case .rename(_,let name), .linkGoal(let name,_), .prerequisite(let name,_), .setPriority(let name,_): recentTask = name
+            case .record, .checkIn, .finish, .finishGoal, .newHabit, .newGoal, .draft, .journal: recentTask = nil
             }
+            actions.append(action)
         }
         return actions
     }

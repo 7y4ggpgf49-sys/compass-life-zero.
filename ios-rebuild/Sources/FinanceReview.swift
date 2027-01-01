@@ -2,8 +2,7 @@ import SwiftUI
 import SwiftData
 import Charts
 
-let dashboardGold = Color(red: 0.96, green: 0.79, blue: 0.49)
-let dashboardSurface = LinearGradient(colors: [Color(red: 0.16, green: 0.13, blue: 0.09), Color(white: 0.05)], startPoint: .topLeading, endPoint: .bottomTrailing)
+let dashboardAccent = Atlas.accent
 
 private func financeUSD(_ cents: Int) -> String {
     (Decimal(cents) / 100).formatted(.currency(code: "USD"))
@@ -73,7 +72,7 @@ struct FinanceReview: View {
                 ForEach(["Net", "Income", "Expenses"], id: \.self) { Text($0) }
             }.pickerStyle(.segmented)
             if let latest = weeks.last, latest.days > 0 {
-                Text(financeUSD(amount(latest))).font(.largeTitle.bold()).monospacedDigit().foregroundStyle(dashboardGold)
+                Text(financeUSD(amount(latest))).font(.largeTitle.bold()).monospacedDigit().foregroundStyle(dashboardAccent)
                 Text("7 days through yesterday • \(latest.days) days logged").font(.caption)
                 if let prior = weeks.dropLast().last, prior.days > 0 {
                     let delta = amount(latest) - amount(prior)
@@ -87,7 +86,7 @@ struct FinanceReview: View {
                     if week.days > 0 {
                         BarMark(x: .value("Starting", week.id.formatted(.dateTime.month(.abbreviated).day())),
                                 y: .value("USD", Double(amount(week)) / 100))
-                        .foregroundStyle(amount(week) < 0 ? Color.orange : dashboardGold)
+                        .foregroundStyle(amount(week) < 0 ? Color.orange : dashboardAccent)
                         .cornerRadius(5)
                     }
                 }.frame(height: 108)
@@ -98,9 +97,9 @@ struct FinanceReview: View {
     var body: some View {
         let weeks = baseline
         let matches = recurring
-        List {
+        CompassList("FinanceReview",["Recorded income • 28 days through yesterday", "Possible recurring expenses"]) {
             NavigationLink("7 or 30 day cash flow") { CashWindow() }
-            overview(weeks).listRowBackground(dashboardSurface)
+            overview(weeks).listRowBackground(CompassPane())
             NavigationLink("Payday forecast and savings scenarios") { CashPlanner() }
             NavigationLink("Monthly budget") { MonthlyBudget() }
             NavigationLink("Compare debt payoff strategies") { DebtComparison() }
@@ -120,17 +119,17 @@ struct FinanceReview: View {
                     LabeledContent("Average weekly outflow", value: financeUSD((weeks.reduce(0) { $0 + $1.outflow } + 2)/4))
                 }
                 Text("Missing days count as zero. Actual income and spending may differ.").font(.caption)
-            }
+            }.id("Recorded income • 28 days through yesterday")
             Section("Possible recurring expenses") {
                 Text("Three or more similar amounts with matching notes and weekly or monthly spacing in the last 120 days. Verify before treating these as bills.").font(.caption)
                 if matches.isEmpty { Text("No matching patterns.") }
                 ForEach(matches, id: \.self) { Text($0) }
-            }
-        }.scrollContentBackground(.hidden).background(Color.black).tint(dashboardGold).navigationTitle("Finance review")
+            }.id("Possible recurring expenses")
+        }.tint(dashboardAccent).pageIdentity("FinanceReview").navigationTitle("Finance review")
     }
 }
 
-private struct DebtComparison: View {
+struct DebtComparison: View {
     struct Debt: Identifiable {
         let id = UUID()
         let name: String
@@ -146,19 +145,28 @@ private struct DebtComparison: View {
     @State private var message = ""
 
     var body: some View {
-        Form {
-            Section("Scenario • temporary") {
-                TextField("Debt name", text: $name)
-                TextField("Balance USD", text: $balance).keyboardType(.decimalPad)
-                TextField("APR %", text: $apr).keyboardType(.decimalPad)
-                TextField("Monthly minimum USD", text: $minimum).keyboardType(.decimalPad)
-                Button("Add debt") { add() }.disabled(debts.count >= 20)
+        CompassForm("DebtComparison",["Scenario • temporary", "Fixed monthly budget"]) {
+            if !debts.isEmpty {
+                let total = debts.reduce(0.0) { $0 + Double($1.balance) }
+                Section("Share of balance") {
+                    ForEach(debts.sorted { $0.balance > $1.balance }) { debt in
+                        let ratio = Double(debt.balance)/max(1,total)
+                        ProgressView(value:ratio) { Text(debt.name) } currentValueLabel: { Text(ratio.formatted(.percent)) }
+                    }
+                }
             }
+            Section("Scenario • temporary") {
+                TextField("Debt name", text: $name).guideField("Debt name",empty:name.isEmpty)
+                TextField("Balance USD", text: $balance).guideField("Balance USD",empty:balance.isEmpty).keyboardType(.decimalPad)
+                TextField("APR %", text: $apr).guideField("APR %",empty:apr.isEmpty).keyboardType(.decimalPad)
+                TextField("Monthly minimum USD", text: $minimum).guideField("Monthly minimum USD",empty:minimum.isEmpty).keyboardType(.decimalPad)
+                Button("Add debt") { add() }.disabled(debts.count >= 20)
+            }.id("Scenario • temporary")
             Section("Fixed monthly budget") {
                 ForEach(debts) { debt in
                     Text("\(debt.name) • \(financeUSD(debt.balance)) • \(Double(debt.rate)/100)% • \(financeUSD(debt.minimum)) minimum")
                 }.onDelete { debts.remove(atOffsets: $0); message = "" }
-                TextField("Extra per month USD", text: $extra).keyboardType(.decimalPad)
+                TextField("Extra per month USD", text: $extra).guideField("Extra per month USD",empty:extra.isEmpty).keyboardType(.decimalPad)
                     .onChange(of: extra) { _,_ in message = "" }
                 Button("Compare strategies") {
                     guard let additional = extra == "0" ? 0 : BudgetMonth.limitCents(extra) else {
@@ -171,8 +179,8 @@ private struct DebtComparison: View {
                 }.disabled(debts.isEmpty)
                 Text("Fixed APR and monthly interest. No fees or new charges. Unused payments roll into the next debt.").font(.caption)
                 if !message.isEmpty { Text(message).textSelection(.enabled) }
-            }
-        }.navigationTitle("Debt comparison")
+            }.id("Fixed monthly budget")
+        }.pageIdentity("DebtComparison").navigationTitle("Debt comparison")
     }
 
     private func add() {
@@ -222,7 +230,7 @@ private struct DebtComparison: View {
     }
 }
 
-private struct BillReview: View {
+struct BillReview: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \CompassTask.dueDate) private var tasks: [CompassTask]
     @State private var title = ""
@@ -236,12 +244,16 @@ private struct BillReview: View {
         "Bill due: " + title.trimmingCharacters(in: .whitespacesAndNewlines) + " • " + due.formatted(date: .numeric, time: .omitted)
     }
     var body: some View {
-        Form {
+        CompassForm("BillReview",["New bill", "Open bill tasks"]) {
             Section("New bill") {
-                TextField("Bill name", text: $title)
+                TextField("Bill name", text: $title).guideField("Bill name",empty:title.isEmpty)
                 DatePicker("Due", selection: $due, in: Date.now...)
                 Stepper("Remind \(lead) days before", value: $lead, in: 0...14)
-                Text("Create a local task for " + reminder.formatted())
+                VStack(alignment:.leading,spacing:8) {
+                    Label(reminder.formatted(),systemImage:"checklist")
+                    Text("\(lead) days until payment").font(.caption)
+                    Label(due.formatted(),systemImage:"calendar.badge.clock")
+                }.padding().compassCard()
                 Text("Appears in Tasks. No payment or push notification is sent.").font(.caption)
                 Button("Save bill task") {
                     guard reminder > Date() else { status = "Choose a future reminder."; return }
@@ -253,7 +265,7 @@ private struct BillReview: View {
                     catch { context.rollback(); status = error.localizedDescription }
                 }.disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if !status.isEmpty { Text(status) }
-            }
+            }.id("New bill")
             Section("Open bill tasks") {
                 ForEach(tasks.filter { !$0.isComplete && $0.title.hasPrefix("Bill due: ") }) { task in
                     VStack(alignment: .leading) {
@@ -267,7 +279,7 @@ private struct BillReview: View {
                         }
                     }
                 }
-            }
-        }.navigationTitle("Bill reminders")
+            }.id("Open bill tasks")
+        }.pageIdentity("BillReview").navigationTitle("Bill reminders")
     }
 }

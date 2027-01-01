@@ -47,9 +47,9 @@ struct TrendsDashboard: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var phase
-    @State private var length = 7
-    @State private var money = TrendMetric.spending
-    @State private var wellness = TrendMetric.training
+    @AppStorage("saved.TrendsDashboard.length") private var length = 7
+    @AppStorage("trends.money") private var money = TrendMetric.spending
+    @AppStorage("trends.wellness") private var wellness = TrendMetric.training
     @State private var selected: Date?
     @State private var now = Date()
 
@@ -68,7 +68,7 @@ struct TrendsDashboard: View {
 
     var body: some View {
         let data = days(through: max(now, Date()))
-        Form {
+        CompassForm("TrendsDashboard",["Review period", "Cash flow", "Wellness", "Tasks by due date"]) {
             Section("Review period") {
                 if typeSize.isAccessibilitySize { rangePicker.pickerStyle(.menu) }
                 else { rangePicker.pickerStyle(.segmented) }
@@ -80,18 +80,18 @@ struct TrendsDashboard: View {
                 }
                 Text("Select a bar or choose a day to inspect the same date across all three charts.")
                     .font(.footnote)
-            }
+            }.id("Review period")
             Section("Cash flow") {
                 metricPicker("Money", selection: $money, options: [.spending, .net])
                 chart(data, metric: money)
                 Text("Recorded income minus expenses gives net cash flow. Amounts come from your daily log, including imports.").font(.footnote)
                 NavigationLink("Monthly budget") { MonthlyBudget() }
-            }
+            }.id("Cash flow")
             Section("Wellness") {
                 metricPicker("Measure", selection: $wellness, options: [.training, .sleep, .water])
                 chart(data, metric: wellness)
                 NavigationLink("Wellness history") { WellnessHistory() }
-            }
+            }.id("Wellness")
             Section("Tasks by due date") {
                 let due = data.flatMap(\.tasks)
                 if !due.isEmpty {
@@ -102,10 +102,10 @@ struct TrendsDashboard: View {
                 }
                 chart(data, metric: .tasks)
                 Text("Tasks due through now, grouped by due date and shown with their current completion status.").font(.footnote)
-            }
+            }.id("Tasks by due date")
         }
-        .navigationTitle("Daily trends")
-        .scrollContentBackground(.hidden).background(Color.black).tint(dashboardGold)
+        .pageIdentity("TrendsDashboard").navigationTitle("Daily trends")
+        .tint(dashboardAccent)
         .onChange(of: length) { _,_ in selected = nil }
         .task(id: phase) {
             guard phase == .active else { return }
@@ -147,11 +147,11 @@ struct TrendsDashboard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(metric.rawValue) · \(length) days").font(.subheadline)
                 Text(metric.display(values.reduce(0,+)))
-                    .font(.title.bold()).monospacedDigit().foregroundStyle(dashboardGold)
+                    .font(.title.bold()).monospacedDigit().foregroundStyle(dashboardAccent)
                 if metric != .tasks {
                     Text("\(values.count) days logged").font(.caption).foregroundStyle(.secondary)
                 }
-            }.accessibilityElement(children: .combine).listRowBackground(dashboardSurface)
+            }.accessibilityElement(children: .combine).listRowBackground(CompassPane())
             TrendPlot(days: data, metric: metric, focused: day.id, selected: $selected)
             NavigationLink {
                 TrendDetails(day: day, metric: metric)
@@ -178,7 +178,7 @@ private struct TrendPlot: View {
                 let amount = day.value(metric)
                 let value = Double(amount ?? 0) / (metric.money ? 100 : 1)
                 BarMark(x: .value("Day", day.id, unit: .day), y: .value(metric.rawValue, value))
-                    .foregroundStyle(day.id == focused ? Color.white : dashboardGold)
+                    .foregroundStyle(day.id == focused ? Color.white : dashboardAccent)
                     .accessibilityLabel(Text(day.id.formatted(date: .abbreviated, time: .omitted)))
                     .accessibilityValue(Text(amount.map(metric.display) ?? "No entry"))
             }
@@ -198,7 +198,14 @@ private struct TrendDetails: View {
     let metric: TrendMetric
 
     var body: some View {
-        List {
+        CompassList {
+            if let value = day.value(metric) {
+                VStack(alignment:.leading) {
+                    Text(metric.rawValue).font(.caption)
+                    Text(metric.display(value)).font(.largeTitle.bold()).monospacedDigit()
+                    ShareLink(item:day.id.formatted(date:.long,time:.omitted) + " · " + metric.rawValue + " · " + metric.display(value))
+                }.padding().compassCard()
+            }
             Section(day.id.formatted(date: .long, time: .omitted)) {
                 if metric == .tasks {
                     if day.tasks.isEmpty { Text("No tasks due.") }
@@ -220,6 +227,6 @@ private struct TrendDetails: View {
                     }
                 }
             }
-        }.navigationTitle(metric == .tasks ? "Tasks due" : metric.rawValue)
+        }.pageIdentity("TrendDetails").navigationTitle(metric == .tasks ? "Tasks due" : metric.rawValue)
     }
 }

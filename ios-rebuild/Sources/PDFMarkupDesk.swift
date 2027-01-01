@@ -32,6 +32,7 @@ struct PDFMarkupDesk: View {
     }
     @State private var edits: [Edit] = []
     @State private var removeIndex: Int?
+    @State private var lineEdit: PDFLineEdit?
     @State private var editingPage: PDFPage?
     @State private var choosingAnnotation = false
     @State private var placing = false
@@ -39,6 +40,8 @@ struct PDFMarkupDesk: View {
     private enum Field: Hashable { case search, page, note }
     @FocusState private var typing: Field?
     @State private var confirmReplace = false
+    @State private var originalBytes:Data?
+    @State private var confirmCover = false
     @State private var search = ""
     @State private var lastMatch: PDFSelection?
     @State private var page = ""
@@ -68,11 +71,19 @@ struct PDFMarkupDesk: View {
                     }
                     .disabled(busy)
                 HStack {
-                    TextField("Find text", text: $search).focused($typing, equals: .search)
+                    TextField("Find text", text: $search).guideField("Find text",empty:search.isEmpty).focused($typing, equals: .search)
                         .onChange(of: search) { _, _ in lastMatch = nil }
                         .onSubmit { find() }
                     Button("Next") { find() }
                     Menu("Markup") {
+                        Button("Replace selection in place") {
+                            guard let (doc,current,_) = editablePage(), canRewrite(doc,current),
+                                  let edit = PDFLineEdit(viewer.currentSelection,page:current) else {
+                                status = "Select up to 20 lines on an unrotated, unrestricted text page without form fields."; return
+                            }
+                            lineEdit = edit
+                        }
+                        Button("Cover selection with typed text") { confirmCover = true }
                         Button("Rewrite page text") { beginRewrite() }
                         Button("Update existing annotation") { choosingAnnotation = true }
                         Button("Highlight") { highlight(.highlight) }
@@ -82,7 +93,7 @@ struct PDFMarkupDesk: View {
                 }.padding(.horizontal)
                 HStack {
                     Button("Previous page") { viewer.goToPreviousPage(nil) }
-                    TextField("Page", text: $page).focused($typing, equals: .page).keyboardType(.numberPad).frame(maxWidth: 58)
+                    TextField("Page", text: $page).guideField("Page",empty:page.isEmpty).focused($typing, equals: .page).keyboardType(.numberPad).frame(maxWidth: 58)
                     Button("Go") {
                         typing = nil
                         guard let document = viewer.document, let number = Int(page),
@@ -96,7 +107,7 @@ struct PDFMarkupDesk: View {
                     pageMenu
                 }.font(.caption).padding(.horizontal)
                 HStack {
-                    TextField("Comment or text", text: $note).focused($typing, equals: .note)
+                    TextField("Comment or text", text: $note).guideField("Comment or text",empty:note.isEmpty).focused($typing, equals: .note)
                         .textFieldStyle(.roundedBorder)
                     Button("Comment", action: annotate)
                         .disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -131,21 +142,17 @@ struct PDFMarkupDesk: View {
                 Button("Done") { typing = nil }
             }
         }
-        .navigationTitle("PDF markup")
-        .sheet(isPresented:Binding(get:{ editingPage != nil },set:{ if !$0 { editingPage = nil } })) {
+        .confirmationDialog("Cover the selection with the text in the comment field? This keeps the original text searchable underneath the annotation. Never use it for redaction.",isPresented:$confirmCover,titleVisibility:.visible) {
+            Button("Apply visible overlay") { coverSelection() }
+        }
+        .pageIdentity("PDFMarkupDesk").navigationTitle("PDF markup")
+        .orbitSheet(isPresented:Binding(get:{ editingPage != nil },set:{ if !$0 { editingPage = nil } })) {
             if let original = editingPage {
-                PDFTextEditor(page:original) { updated in
-                    guard let doc = viewer.document, canRewrite(doc, original) else { return false }
-                    let index = doc.index(for:original)
-                    guard index < doc.pageCount else { return false }
-                    preparePageEdit()
-                    doc.removePage(at:index)
-                    doc.insert(updated,at:index)
-                    edits.append(.rewritten(original, updated))
-                    refresh(doc,at:updated,message:"Text page replaced.")
-                    return true
-                }
+                PDFTextEditor(page:original) { replace(original,with:$0) }
             }
+        }
+        .orbitSheet(item:$lineEdit) { edit in
+            PDFLineEditor(edit:edit) { replace(edit.page,with:$0) }
         }
         .confirmationDialog("Choose text or comment to replace with the comment field",isPresented:$choosingAnnotation,titleVisibility:.visible) {
             ForEach(viewer.currentPage?.annotations ?? [],id:\.self) { mark in
@@ -191,6 +198,7 @@ struct PDFMarkupDesk: View {
             page = ""
             search = ""
             lastMatch = nil
+            originalBytes = data
             viewer.document = document
             viewer.autoScales = true
             edits = []
@@ -238,6 +246,34 @@ struct PDFMarkupDesk: View {
         edits.append(.markup(additions))
         viewer.clearSelection()
         status = "Markup added."
+    }
+
+    private func coverSelection() {
+        let text = note.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard let selected = viewer.currentSelection, selected.pages.count == 1, let target = selected.pages.first,
+              target.rotation == 0, viewer.document?.allowsCommenting == true,
+              selected.selectionsByLine().count == 1, !text.isEmpty, text.count <= 300,
+              !text.contains(where:\.isNewline) else {
+            status = "Enter short text in the comment field and select one line on an unrotated page."; return
+        }
+        let rect = selected.bounds(for:target).intersection(target.bounds(for:.cropBox))
+        guard rect.width > 10, rect.height > 6 else { status = "Choose a larger text selection."; return }
+        let sample = (text as NSString).size(withAttributes:[.font:UIFont.systemFont(ofSize:12)])
+        let size = min(12*(rect.width-5)/max(1,sample.width),12*(rect.height-2)/max(1,sample.height))
+        guard size >= 4 else { status = "Shorten the text to fit this selection."; return }
+        let mark = PDFAnnotation(bounds:rect,forType:.freeText,withProperties:nil)
+        let border = PDFBorder(); border.lineWidth = 0
+        mark.border = border
+        mark.font = .systemFont(ofSize:size)
+        mark.fontColor = .black
+        mark.color = .white
+        mark.contents = text
+        mark.shouldPrint = true
+        target.addAnnotation(mark)
+        edits.append(.markup([mark]))
+        viewer.clearSelection()
+        note = ""; placing = false; typing = nil
+        status = "Added a removable text overlay. The original page text is still searchable."
     }
 
     private func annotate() {
@@ -378,6 +414,18 @@ struct PDFMarkupDesk: View {
         status = "Text added. Undo to place it again."
     }
 
+    private func replace(_ original:PDFPage,with updated:PDFPage) -> Bool {
+        guard let doc = viewer.document, canRewrite(doc,original) else { return false }
+        let index = doc.index(for:original)
+        guard index < doc.pageCount else { return false }
+        preparePageEdit()
+        doc.removePage(at:index)
+        doc.insert(updated,at:index)
+        edits.append(.rewritten(original,updated))
+        refresh(doc,at:updated,message:"Page replaced in copy.")
+        return true
+    }
+
     private func canRewrite(_ doc:PDFDocument, _ page:PDFPage) -> Bool {
         !doc.isEncrypted && doc.allowsCopying && doc.allowsDocumentAssembly &&
         doc.allowsDocumentChanges && doc.allowsPrinting && doc.allowsFormFieldEntry &&
@@ -445,6 +493,14 @@ struct PDFMarkupDesk: View {
 
     private func save() {
         guard note.isEmpty else { status = "Add or clear the pending note before export."; return }
+        if edits.isEmpty, let data = originalBytes, let doc = viewer.document,
+           !(0..<doc.pageCount).contains(where:{ index in
+               doc.page(at:index)?.annotations.contains(where:{ $0.type == PDFAnnotationSubtype.widget.rawValue }) == true
+           }) {
+            output = MediaCopy(data)
+            exporting = true
+            return
+        }
         guard let original = viewer.document, !original.isLocked, original.allowsCommenting,
               let data = original.dataRepresentation(), !data.isEmpty,
               let copy = PDFDocument(data: data), !copy.isLocked, copy.pageCount == original.pageCount,
@@ -459,6 +515,7 @@ struct PDFMarkupDesk: View {
         }
         for index in 0..<original.pageCount {
             guard let sourcePage = original.page(at: index), let outputPage = copy.page(at: index),
+                  sourcePage.string == outputPage.string,
                   (sourcePage.rotation + 360) % 360 == (outputPage.rotation + 360) % 360,
                   sourcePage.annotations.count == outputPage.annotations.count,
                   sourcePage.annotations.compactMap({ $0.type }).sorted() == outputPage.annotations.compactMap({ $0.type }).sorted(),

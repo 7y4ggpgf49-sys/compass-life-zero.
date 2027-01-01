@@ -4,11 +4,10 @@ import SwiftData
 @MainActor
 enum VaultDailyLogs {
     private static func eligible(_ context: ModelContext, groups: Set<VaultLogGroup>) throws -> [DailyRecord] {
-        let query = FetchDescriptor<DailyRecord>(predicate: #Predicate { $0.sourceID == nil })
-        return try context.fetch(query).filter { row in
-            guard let group = VaultLogGroup.group(for:row.category, sourceID:row.sourceID) else { return false }
-            return groups.contains(group)
-        }
+        guard !groups.isEmpty else { return [] }
+        let approved = groups.flatMap { $0.categories }
+        let query = FetchDescriptor<DailyRecord>(predicate: #Predicate { $0.sourceID == nil && approved.contains($0.category) })
+        return try context.fetch(query)
     }
 
     static func local(_ context: ModelContext, groups: Set<VaultLogGroup>, allocate: Bool,

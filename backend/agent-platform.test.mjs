@@ -33,3 +33,82 @@ test("public news schedules validate and reject private topics",()=>{
  assert.throws(()=>createAgentJob({...base,kind:"news",input:"my bank account"},now));
  assert.throws(()=>createAgentJob({...base,kind:"news",input:"a".repeat(121)},now));
 });
+
+import {explorePublicPages,relatedPages} from "./agent-platform.mjs";
+test("related-page research requires separate approval and limits scope to two same-origin links",async()=>{
+ const input="https://en.wikipedia.org/wiki/Eclipse",job={...base,input,kind:"explore"};
+ assert.throws(()=>createAgentJob(job,now),/approval/);
+ const approved=createAgentJob({...job,scope:"FOLLOW TWO SAME SITE LINKS"},now);
+ assert.equal(claimJob([approved],now+1000).kind,"explore");
+ const anchors=[["#home","Home"],["https://docs.python.org/3/page","Eclipse"],["/wiki/Foo?state=abc","Eclipse"],["/wiki/Special:Export","Export"],["http://127.0.0.1/wiki/Secret","Eclipse"],["/wiki/Shadow","Shadow"],["/wiki/Moon","Moon"],["./Lunar_eclipse","Lunar eclipse"],["./Lunar_eclipse","Lunar eclipse"]];
+ const urls=["https://en.wikipedia.org/wiki/Lunar_eclipse","https://en.wikipedia.org/wiki/Shadow"];
+ assert.deepEqual(relatedPages(input,"Eclipse",anchors),urls);
+ const seen=[];
+ let charged=0,scans=0;
+ const result=await explorePublicPages(input,{
+  e:{ENABLE_AGENT_BROWSER:"true",AGENT_CHROMIUM_PATH:process.execPath},
+  charge:async()=>{charged++},
+  fetcher:async(url,opts)=>{
+   seen.push(url);assert.equal(opts.redirect,"error");
+   return new Response("<p>article</p>",{status:url===urls[1]?404:200,headers:{"Content-Type":"text/html"}});
+  },
+  launch:async()=>({async newContext(){
+   return {async route(){},async newPage(){return {
+    async setContent(){},async title(){return "Eclipse"},
+    locator(){return {async innerText(){return "Article body"},async evaluateAll(){scans++;return anchors}}}
+   }},async close(){}}
+  },async close(){}})
+ });
+ assert.deepEqual(seen,[input,...urls]);
+ assert.equal(scans,1);assert.equal(charged,3);
+ assert.deepEqual(result.sources.map(s=>s.url),[input,urls[0]]);
+ assert.match(result.answer,/1 related page\(s\) unavailable/);
+});
+
+test("interrupted browser exploration cannot follow links or consume more quota",async()=>{
+ const c=new AbortController(),input="https://en.wikipedia.org/wiki/Eclipse";
+ let charged=0,closed=0;
+ const opts={
+  signal:c.signal,
+  e:{ENABLE_AGENT_BROWSER:"true",AGENT_CHROMIUM_PATH:process.execPath},
+  charge:async()=>{charged++},
+  fetcher:async()=>new Response("<p>article</p>",{headers:{"Content-Type":"text/html"}}),
+  launch:async()=>({async newContext(){
+   return {async route(){},async newPage(){return {
+    async setContent(){},async title(){return "Eclipse"},
+    locator(){return {async innerText(){return "Article body"},async evaluateAll(){c.abort();return [["/wiki/Moon","Moon"]]}}}
+   }},async close(){}}
+  },async close(){closed++}})
+ };
+ await assert.rejects(explorePublicPages(input,opts),{name:"AbortError"});
+ await assert.rejects(explorePublicPages(input,opts),{name:"AbortError"});
+ assert.equal(closed,1);
+ assert.equal(charged,1);
+});
+
+import {scheduleAgent} from "./agent-platform.mjs";
+test("offline retry after original due returns exactly the same checkpoint and never revives cancelled jobs",()=>{
+ const queue=[];
+ const first=scheduleAgent(queue,base,()=>false,now);
+ const later=now+10*86400000;
+ const recovered=JSON.parse(JSON.stringify(queue));
+ recovered[0].status="cancelled";
+ const replay=scheduleAgent(recovered,base,()=>false,later);
+ assert.equal(replay.id,first.id);
+ assert.equal(replay.status,"cancelled");
+ for(const change of [{input:"Changed objective"},{confirm:""},{requestId:"different-id"},{due:new Date(later).toISOString()}]){
+  assert.throws(()=>scheduleAgent(recovered,{...base,...change},()=>false,later));
+ }
+ assert.equal(recovered.length,1);
+ assert.equal(recovered[0].status,"cancelled");
+});
+test("independent submissions within clock skew cannot double-schedule, subscribe without permission or leak subscription",()=>{
+ const queue=[],request={...base,notifySub:"a".repeat(36)};
+ assert.throws(()=>scheduleAgent(queue,request,()=>false,now));
+ assert.equal(queue.length,0);
+ const result=scheduleAgent(queue,request,id=>id===request.notifySub,now+3000);
+ assert.equal(result.notifySub,undefined);
+ assert.equal(result.requestId,undefined);
+ assert.throws(()=>scheduleAgent(queue,{...request,requestId:"another-id"},()=>true,now+5000),/already scheduled/);
+ assert.equal(queue.length,1);
+});

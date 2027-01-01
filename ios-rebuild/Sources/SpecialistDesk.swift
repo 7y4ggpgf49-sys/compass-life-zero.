@@ -3,6 +3,7 @@ import SwiftData
 
 enum Specialist: String, CaseIterable, Identifiable, Codable {
     case chief = "Chief of Staff", planner = "Secretary", finance = "Finance", career = "Career"
+    case fitness = "Fitness coach", creative = "Creative assistant"
     case projects = "Projects", wellness = "Wellness", research = "Research"
     var id: String { rawValue }
     static let briefing: [Self] = [.planner, .finance, .career, .wellness]
@@ -71,12 +72,23 @@ struct SpecialistDesk: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm {
+            NavigationLink("Mission Control") { AgentDesk() }
             MissionSchedules(inputs:inputs)
             MissionRecoveryList(records: records.filter { $0.category == "Mission progress" })
             if !templates.isEmpty { templateList }
             Section {
-                TextField("Mission title (optional)", text: $title)
+                TextField("Mission title (optional)", text: $title).guideField("Mission title (optional)",empty:title.isEmpty)
+                HStack {
+                    Label("\(selected.count) specialists",systemImage:"person.3.fill")
+                    Spacer()
+                    Menu("Team") {
+                        Button("Planner only") { selected = [.planner] }
+                        Button("Research only") { selected = [.research] }
+                        Button("All roles") { selected = Set(Specialist.allCases) }
+                        Button("Clear selection") { selected = [] }
+                    }
+                }
                 ForEach(Specialist.allCases) { role in
                     Toggle(role.rawValue, isOn: Binding(
                         get: { selected.contains(role) },
@@ -138,7 +150,7 @@ struct SpecialistDesk: View {
                     }
                 }
             }
-        }.navigationTitle("Specialists")
+        }.pageIdentity("SpecialistDesk").navigationTitle("Specialists")
     }
 
     private var templateList: some View {
@@ -290,6 +302,16 @@ private struct MissionRenderer {
                 return kind + " • " + summary(week) + " vs " + summary(previous)
             }
             return "Average per entry, last seven days vs prior week\n" + rows.joined(separator: "\n")
+        case .fitness:
+            let sessions = week.filter { $0.category == "Training (min)" && $0.amount > 0 }
+            let days = Set(sessions.map { DailyHabit.key($0.created) }).count
+            let total = sessions.reduce(0.0) { $0 + Double($1.amount) }
+            let recommendation = days == 0 ? "If comfortable, start with a short walk and record how it felt." :
+                days >= 5 ? "Consider a recovery day. Adjust effort to comfort." : "Choose a repeatable session and leave recovery time between harder days."
+            return "\(days) logged days • \(Int(total.rounded())) minutes this week.\n" + recommendation
+        case .creative:
+            let subject = week.first(where: { $0.category == "Draft" }).map { String($0.note.prefix(140)) } ?? open.first?.title ?? "a change you want to make"
+            return "Creative brief • \(subject)\nOpen with a scene showing the problem. Contrast two possible outcomes. Close with one small decision for the reader.\nAlternative formats • short script, before-and-after storyboard, or letter from your future self."
         case .research:
             let query = topic.trimmingCharacters(in: .whitespacesAndNewlines)
             let drafts = records.lazy.filter { $0.category == "Draft" && (query.isEmpty || $0.note.localizedCaseInsensitiveContains(query)) }

@@ -1,0 +1,15 @@
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.008s
+
+OK
+Prepared local files only. Hosting, signing and device routing remain unverified.
+PASS • /open/friday → Friday • query and other host rejected
+PASS • /open/inbox → Inbox • query and other host rejected
+PASS • /open/life → Life • query and other host rejected
+PASS • /open/missions → Missions • query and other host rejected
+PASS • /open/planner → Planner • query and other host rejected
+PASS • /open/profile → Profile • query and other host rejected
+PASS • /open/search → Search • query and other host rejected
+PASS • /open/settings → Settings • query and other host rejected
+PASS • /open/today → Today • query and other host rejected

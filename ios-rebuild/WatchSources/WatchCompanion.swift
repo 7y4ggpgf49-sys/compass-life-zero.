@@ -1,9 +1,14 @@
 import SwiftUI
 import UserNotifications
+import WatchConnectivity
 
 struct WatchCompanion: View {
     @EnvironmentObject private var bridge: WatchDataBridge
+    @State private var ounces = 8
+    @State private var minutes = 30
+    @State private var workout = ""
     @State private var phrase = ""
+    @State private var requestID:UUID?
     @State private var answer = ""
     @State private var approval: WatchDataBridge.Offer?
     @State private var alerts = Set<String>()
@@ -28,7 +33,19 @@ struct WatchCompanion: View {
                         briefing(tick.date)
                     }
                     TextField("Quick command", text: $phrase)
-                    Button("Run command") { command() }.disabled(phrase.isEmpty)
+                    Button("Ask Friday on iPhone") { ask() }.disabled(phrase.isEmpty || requestID != nil)
+                    Button("Run command") { command() }
+                    Button("Send draft to Friday") {
+                        if bridge.capture("Friday",amount:1,note:phrase) { phrase = "" }
+                    }.disabled(phrase.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                    Stepper("Water • \(ounces) oz",value:$ounces,in:1...128)
+                    Button("Send water entry") { _ = bridge.capture("Water (oz)",amount:ounces,note:"Watch") }
+                    TextField("Workout",text:$workout)
+                    Stepper("\(minutes) min",value:$minutes,in:1...720)
+                    Button("Send workout") {
+                        if bridge.capture("Training (min)",amount:minutes,note:workout) { workout = "" }
+                    }.disabled(workout.isEmpty)
+                    Text("Approve entries on your iPhone in Apple Watch.").font(.caption2)
                     Text("Type or dictate “next”, “goals”, “due”, or “complete 1”.").font(.caption2)
                     if !answer.isEmpty { Text(answer).font(.footnote) }
                     ForEach(Array(bridge.offers.enumerated()), id: \.element.id) { index, item in
@@ -45,6 +62,18 @@ struct WatchCompanion: View {
                             }
                         }.padding(.vertical, 6)
                     }
+                    if !bridge.captures.isEmpty {
+                        Text("\(bridge.captures.count) awaiting iPhone receipts")
+                        Button("Retry saved entries") { bridge.retryCaptures(manual:true) }
+                        ForEach(bridge.captures) { item in
+                            VStack {
+                                Text(item.kind+" • "+item.sent.formatted(date:.abbreviated,time:.shortened))
+                                if item.expired { Text("Older than seven days. Review on iPhone before re-entering.") }
+                                if !item.note.isEmpty { Text(item.note) }
+                                Button("Stop retrying",role:.destructive) { bridge.cancelCapture(item) }
+                            }
+                        }
+                    }
                     if !bridge.queued.isEmpty {
                         Text("\(bridge.queued.count) pending reviews")
                         Button("Retry pending transfers") { bridge.flush() }
@@ -56,7 +85,15 @@ struct WatchCompanion: View {
         }.privacySensitive()
         .onChange(of: dimmed) { _, dim in if dim { revealed = false } }
         .onChange(of: phase) { _, state in
-            if state != .active { revealed = false; phrase = ""; answer = ""; approval = nil }
+            if state == .active { bridge.retryCaptures() }
+            if state != .active { requestID = nil; revealed = false; phrase = ""; answer = ""; approval = nil }
+        }
+        .task(id:requestID) {
+            guard let token = requestID else { return }
+            do { try await Task.sleep(for:.seconds(22)) } catch { return }
+            guard requestID == token else { return }
+            requestID = nil
+            answer = "No reply in time. Try again or send a draft."
         }
         .task(id: bridge.offers.map(\.id)) {
             let requests = await center.pendingNotificationRequests()
@@ -65,9 +102,9 @@ struct WatchCompanion: View {
         .alert("Ask iPhone to complete this task?", isPresented: Binding(
             get: { approval != nil }, set: { if !$0 { approval = nil } }
         ), presenting: approval) { task in
-            Button("Request review") { bridge.request(task) }
+            Button("Confirm completion") { bridge.request(task) }
             Button("Cancel", role: .cancel) {}
-        } message: { task in Text(task.title) }
+        } message: { task in Text(task.title + ". Preapproved tasks complete while Compass is unlocked. Others need review on iPhone.") }
     }
 
     @ViewBuilder private func briefing(_ now: Date) -> some View {
@@ -78,13 +115,41 @@ struct WatchCompanion: View {
             if let finished = data["finished"], let total = data["total"], total > 0 {
                 ProgressView("Goals \(finished)/\(total)", value: Double(finished), total: Double(total)).tint(.yellow)
             }
+            ForEach(bridge.appointments.indices,id:\.self) { i in Text(bridge.appointments[i]) }
+            ForEach(["Income","Expense"],id:\.self) { name in
+                if let cents = data[name] {
+                    Text(name + " " + (Double(cents)/100).formatted(.currency(code:"USD")))
+                }
+            }
             ForEach(["Water (oz)", "Protein (g)", "Training (min)", "Sleep (min)"], id: \.self) { kind in
                 if let amount = data[kind] { Text("\(kind) • \(amount)").font(.caption) }
             }
         } else { Text("Send today’s briefing from iPhone.").font(.caption) }
     }
 
+    private func ask() {
+        guard WCSession.default.isReachable else { answer = "Open Compass on iPhone or send a draft."; return }
+        let token = UUID()
+        let original = phrase
+        requestID = token
+        answer = "Asking Friday…"
+        WCSession.default.sendMessage(["question":String(phrase.prefix(600))],replyHandler:{ reply in
+            let value = reply["answer"] as? String ?? "Try again."
+            Task { @MainActor in
+                guard requestID == token, phase == .active else { return }
+                requestID = nil
+                answer = value
+                if phrase == original { phrase = "" }
+            }
+        },errorHandler:{ _ in
+            Task { @MainActor in
+                if requestID == token { requestID = nil; answer = "No response. Check your iPhone." }
+            }
+        })
+    }
+
     private func command() {
+        requestID = nil
         let words = phrase.lowercased().trimmingCharacters(in: .punctuationCharacters).split(separator: " ")
         phrase = ""
         answer = ""

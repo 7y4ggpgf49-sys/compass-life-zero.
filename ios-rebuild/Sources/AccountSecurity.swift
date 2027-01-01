@@ -33,7 +33,12 @@ struct AccountSecurity: View {
     @State private var generation = UUID()
 
     var body: some View {
-        List {
+        CompassList {
+            NavigationLink {
+                LiveAccess()
+            } label: {
+                Label("Check connected accounts",systemImage:"checkmark.shield")
+            }
             NavigationLink("Local privacy and storage") { LocalPrivacyDesk() }
             NavigationLink("Offline backup and recovery") { LocalRecovery() }
             Section("Owner account") {
@@ -79,7 +84,7 @@ struct AccountSecurity: View {
                 }
             }
         }
-        .navigationTitle("Account security")
+        .pageIdentity("AccountSecurity").navigationTitle("Account security")
         .task(id: session?.session) {
             guard session != nil else { return }
             do { try await Task.sleep(for:.seconds(180)) } catch { return }
@@ -196,7 +201,12 @@ private struct LocalPrivacyDesk: View {
     }
 
     var body: some View {
-        Form {
+        CompassForm("LocalPrivacyDesk",["Friday on this device", "Review local retention"]) {
+            VStack(alignment:.leading,spacing:8) {
+                Label(local ? "Local commands" : "Connected commands allowed",systemImage:local ? "iphone" : "network")
+                Label(archive ? "Archive on" : "Archive off",systemImage:archive ? "archivebox" : "lock")
+                Label(handsFree ? "Continue listening" : "Single reply",systemImage:handsFree ? "mic" : "mic.slash")
+            }.padding().compassCard()
             Section("Friday on this device") {
                 Toggle("Use local commands only",isOn:$local)
                 Toggle("Archive new messages",isOn:$archive)
@@ -204,7 +214,7 @@ private struct LocalPrivacyDesk: View {
                 Text("\(MemoryAllowance.list(grants).count) unexpired AI memory permissions")
                 Button("Revoke all AI memory permissions",role:.destructive) { grants = Data() }
                 Text("These changes affect future requests. Use Manage AI memory access to grant individual notes again.").font(.caption)
-            }
+            }.id("Friday on this device")
             Section("Review local retention") {
                 Picker("Record type",selection:$category) {
                     ForEach(kinds,id:\.self) { Text($0) }
@@ -225,9 +235,9 @@ private struct LocalPrivacyDesk: View {
                     confirm = true
                 }.disabled(matches.isEmpty)
                 if !message.isEmpty { Text(message) }
-            }
+            }.id("Review local retention")
         }
-        .navigationTitle("Local privacy")
+        .pageIdentity("LocalPrivacyDesk").navigationTitle("Local privacy")
         .confirmationDialog("Permanently delete \(preview.count) local records from \(category)?",
                             isPresented:$confirm,titleVisibility:.visible) {
             Button("Authenticate and delete",role:.destructive) { Task { await remove() } }

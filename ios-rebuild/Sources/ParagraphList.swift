@@ -5,7 +5,7 @@ struct ParagraphList: View {
     @Binding var paragraphs: [OfficeParagraph]
     @Binding var layout: WordLayout
     var body: some View {
-        List {
+        CompassList {
             WordTools(paragraphs:$paragraphs,layout:$layout)
             ForEach(paragraphs.indices,id:\.self) { index in
                 let item = paragraphs[index]
@@ -36,7 +36,13 @@ private struct EditParagraph: View {
     let save: (OfficeParagraph) -> Void
     @Environment(\.dismiss) private var dismiss
     var body: some View {
-        Form {
+        CompassForm {
+                if draft.table == nil {
+                    Text(draft.text).frame(maxWidth:.infinity,alignment:draft.alignment == "right" ? .trailing : draft.alignment == "center" ? .center : .leading)
+                        .multilineTextAlignment(draft.alignment == "right" ? .trailing : draft.alignment == "center" ? .center : .leading)
+                        .padding(.bottom,CGFloat(max(0,draft.after ?? 0))/20).padding().compassCard()
+                        .accessibilityLabel("Alignment preview " + draft.text)
+                }
             if draft.table != nil { WordTableEditor(draft:$draft) }
             else {
             WordParagraphSettings(draft:$draft)
@@ -50,7 +56,7 @@ private struct EditParagraph: View {
             }.onDelete { offsets in if offsets.count < draft.runs.count { draft.runs.remove(atOffsets:offsets) } }
             Button("Add text segment") { draft.runs.append(OfficeRun()) }
             }
-        }.navigationTitle(draft.table == nil ? "Format block" : "Edit table")
+        }.pageIdentity("EditParagraph").navigationTitle(draft.table == nil ? "Format block" : "Edit table")
         .toolbar { Button("Save") { save(draft); dismiss() } }
     }
 }
@@ -59,6 +65,20 @@ private struct RunControls: View {
     @Binding var run: OfficeRun
     var body: some View {
         TextField("Text",text:$run.text,axis:.vertical)
+        TextField("Optional HTTPS hyperlink",text:$run.link)
+            .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+        if !run.link.isEmpty && !OfficeRun.validLink(run.link) {
+            Text("Use an HTTPS link without credentials before exporting.").foregroundStyle(.red)
+        }
+        Picker("Highlight",selection:$run.highlight) {
+            Text("None").tag("")
+            ForEach(OfficeRun.highlights,id:\.self) { Text($0.capitalized).tag($0) }
+        }
+        Picker("Baseline",selection:$run.baseline) {
+            Text("Normal").tag("")
+            Text("Superscript").tag("superscript")
+            Text("Subscript").tag("subscript")
+        }
         Toggle("Bold",isOn:$run.bold)
         Toggle("Italic",isOn:$run.italic)
         Toggle("Underline",isOn:$run.underline)

@@ -1,0 +1,64 @@
+Local schedules, quiet hours, DST, access policy, persistence, unread state and recovery passed
+Focus clock scheduling, recovery, pause, history and validation passed
+Friday timer, Pomodoro, reminder and routing checks passed
+Local aliases, duplicate rules, confirmation guards and workflow recovery passed
+PASS • 30 Life project forms, draft isolation, conflicts and field validation
+Life workflow checks passed
+Friday independent scope, projects, task edits and risk checks passed
+Tab routing, local history ranking and source diagnostics passed
+15,000 companion placements and behavior checks passed in 0.05001342296600342s
+512 Friday bubble interaction combinations, duration and particle limits passed
+/usr/bin/ld: /tmp/swift61/usr/lib/swift_static/linux/libFoundationEssentials.a(Data+Writing.swift.o): in function `$s20FoundationEssentials19createTemporaryFile33_FC9EC52B075D2ACCFF86F1C9F84293BELL2at6inPath6prefix7options7variants5Int32V_SStSS_AA0Q5OrURLOSSAA4DataV14WritingOptionsVSSSgtKFTf4nnndn_n':
+_ThreadLocal.swift.o:(.text+0x250b): warning: the use of `mktemp' is dangerous, better use `mkstemp' or `mkdtemp'
+PASS • bubble observation isolates text, pin, gesture and transition invalidations
+PASS • recall spans long archives, interior Unicode and cross-window matches
+PASS • bounded results from 120 synthetic chats, 1.34M characters in 0.3793599605560303 s
+PASS • interrupted recall
+Friday interruption, playback echo, preference, recall and opener checks passed
+64 automatic microphone states and initiative ranking passed
+PASS • open, pin and unpin resolution for 65 Personal and 67 full workspace names
+Friday registry covers 18 areas, contextual routing, safe workspace links and local operations.
+Speech PCM and audio response checks passed
+Cash flow scenarios, missing periods and reserve checks passed
+Project 365 plans, calendar boundaries, workout recovery and streaks passed
+PASS • idle, compression, swept clearance, replan, suspension, route refusal and recovery at 30/60/120 Hz
+PASS • device session identity, expiry and transient failures
+Account verification state and failure handling passed
+PASS • 384 preset and accessibility combinations, 512 neutral tints, density migration and row minimums
+PASS • Studio presets, modes, boards, validation, history recovery and stale edits
+PASS • dependencies, duplicate IDs, cycles, propagation, goal progress, DST windows, unknown days, targets and cents
+PASS • planner legacy load, overlap, stale writes, import replay, exact undo, corruption and subject-bound suggestions
+PASS • 4,097 persisted Unicode turns, legacy index and revoked consent after relaunch
+PASS • conversation roles, injected separators, local-only turns, revocation, stale and malformed indexes
+PASS • stable core paths, bounded stroke, gradual detail loss and recovery
+PASS • normalized absolute morphs preserve the collar through blink and speech
+PASS • suspended seat, travel and rest at 30/60/120 Hz
+PASS • forms, states, playback gating and 662400 particle positions in 0.12797248363494873 s (math only)
+PASS • verification relaunch, stale passes, dependency changes, unknown IDs, removed features and interruption
+PASS • guided queue, cycles, deferral, relaunch, changes and exact commands
+PASS • Reminder completion both ways, account isolation, revocation, duplicates, replay, deletion, reopening, retry bound and persistence
+PASS • connection registry, authentication gates, network and power suppression, throttling, retry cap, history round trip
+PASS • Watch request receipts, invalid payloads, workout overlap and expiry
+PASS • report selection, counts, privacy, user evidence, failure priorities and JSON
+PASS • deadline wake, cancelled prerequisite, restart and idempotent reconciliation
+PASS • multi-generation revocation, approval ceilings, cycle denial and shared wake budgets
+PASS • named specialist draft, duplicate and scope enforcement, persistence and disabled-by-default creation
+PASS • expiring access, stale configuration, tool and division revocation
+PASS • evidence boundaries, AI permission revocation and unverified advice isolation
+PASS • bounded retries, stale indices, delegated scope, checkpoint preservation and conflicting reports
+PASS • 30 agent capability boundaries, verified readbacks, denial, recovery, dependencies, duplicate and recurrence policy
+Activity queue projection, stale action protection, approved pause, cancellation and mission history round trip passed
+Mobile 88 matching seam vertices under all six expression targets
+Mobile 74 bones 33440 triangles
+Studio 184 matching seam vertices under all six expression targets
+Studio 74 bones 139782 triangles
+PASS • skin weights, rig hierarchy, six facial targets, corruption fallback, frame-rate bounds and load recovery
+Inventory 7366 checks including 66 Life Setup fields, 22 adapters and 30 agents
+PASS | 22098 isolated results, 3 atomic JSON round trips, upgrade invalidation, deduplication, 4910 failure or blocked entries, no private canary in either report 2.3015047311782837
+PASS | 2,048 Unicode turns, changed fingerprint and sharing disabled
+PASS • scoped briefing reads, logged-day attribution, missing income and expense guards
+Local history • missions, JSON bytes, round-trip seconds 10 44623 0.0042362213134765625
+Local history • missions, JSON bytes, round-trip seconds 100 336223 0.01455068588256836
+Local history • missions, JSON bytes, round-trip seconds 500 1632623 0.06956243515014648
+Local history • missions, JSON bytes, round-trip seconds 1000 3253123 0.13535726070404053
+PASS • 1,000 synthetic two-step missions, no replay. Wall time 0.7430208921432495

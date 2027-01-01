@@ -36,7 +36,19 @@ struct RoutineReview: View {
         }
     }
     var body: some View {
-        Form {
+        CompassForm("RoutineReview",["Next 14 days • nominal schedule", "Previous run"]) {
+            if !dates.isEmpty {
+                ScrollView(.horizontal,showsIndicators:false) {
+                    HStack {
+                        ForEach(dates.prefix(14),id:\.self) { date in
+                            VStack {
+                                Text(date.formatted(.dateTime.weekday(.abbreviated)))
+                                Text(date.formatted(.dateTime.day().month())).bold()
+                            }.padding(10).compassCard().accessibilityElement(children:.combine)
+                        }
+                    }
+                }.accessibilityLabel("Dates under review")
+            }
             Section("Next 14 days • nominal schedule") {
                 Text("Paused routines and unmet conditions do not create tasks. Missed dates combine into one run.")
                 ForEach(dates,id:\.self) { day in Text(day.formatted()) }
@@ -56,16 +68,16 @@ struct RoutineReview: View {
                 } else {
                     Button("Review and run due steps") { confirm = true }.disabled(routine.paused)
                 }
-            }
+            }.id("Next 14 days • nominal schedule")
             Section("Previous run") {
                 if missing.isEmpty { Text("No missing task links detected.") }
                 else {
                     ForEach(missing,id:\.self) { index in Text(routine.steps[index]) }
                     Button("Repair missing tasks") { repair = true }
                 }
-            }
+            }.id("Previous run")
             Text(status)
-        }.navigationTitle(routine.title)
+        }.pageIdentity("RoutineReview").navigationTitle(routine.title)
         .confirmationDialog("Generate \(proposal.count) tasks and advance this schedule? Existing tasks with the same name and date will be skipped.",isPresented:Binding(get:{!proposal.isEmpty},set:{if !$0 {proposal = []}}),titleVisibility:.visible) {
             Button("Create reviewed dates") { generate() }
         }

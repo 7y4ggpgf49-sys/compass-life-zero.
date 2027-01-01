@@ -36,7 +36,19 @@ struct CapacityPlanner: View {
         return (changes,queue.count - changes.count)
     }
     var body: some View {
-        Form {
+        CompassForm {
+            if !preview.isEmpty {
+                let days = Dictionary(grouping:preview) { Calendar.current.startOfDay(for:$0.new) }
+                VStack(alignment:.leading) {
+                    Text("Proposed moves per day").font(.headline)
+                    ForEach(days.keys.sorted(),id:\.self) { date in
+                        let count = days[date]?.count ?? 0
+                        ProgressView(value:Double(count),total:Double(max(count,capacity))) {
+                            Text(date,style:.date)
+                        } currentValueLabel: { Text(String(count)) }
+                    }
+                }.padding().compassCard()
+            }
             Text("Spread overdue tasks across the next seven days, counting existing open tasks. Original clock times are kept where possible, even if already past today. Alerts and calendar events stay unchanged.")
             Stepper("Daily capacity • \(capacity)",value:$capacity,in:1...20)
                 .onChange(of:capacity) { _,_ in preview = []; status = "" }
@@ -49,7 +61,7 @@ struct CapacityPlanner: View {
                 }
             }
             Button("Apply reviewed dates") { confirm = true }.disabled(preview.isEmpty)
-        }.navigationTitle("Plan overdue tasks")
+        }.pageIdentity("CapacityPlanner").navigationTitle("Plan overdue tasks")
         .confirmationDialog("Move \(preview.count) tasks?",isPresented:$confirm,titleVisibility:.visible) {
             Button("Move reviewed tasks") { refresh(apply:true) }
         }
@@ -82,7 +94,7 @@ struct CapacityPlanner: View {
 struct CashWindow: View {
     @Query(filter:#Predicate<DailyRecord>{ $0.category == "Income" || $0.category == "Expense" })
     private var entries:[DailyRecord]
-    @State private var days = 7
+    @AppStorage("saved.CapacityPlanner.days") private var days = 7
     private struct Day: Identifiable {
         let id: Date
         let income, spending: Double
@@ -101,7 +113,7 @@ struct CashWindow: View {
     }
     var body: some View {
         let rows = series
-        List {
+        CompassList {
             Picker("Range",selection:$days) { Text("7 days").tag(7); Text("30 days").tag(30) }.pickerStyle(.segmented)
             Chart(rows) { day in
                 BarMark(x:.value("Date",day.id,unit:.day),y:.value("Income",day.income)).foregroundStyle(.mint)
@@ -114,6 +126,6 @@ struct CashWindow: View {
                     Text("In \(day.income,format:.currency(code:"USD")) • Out \(day.spending,format:.currency(code:"USD"))").font(.caption)
                 }
             }
-        }.navigationTitle("Recorded cash flow")
+        }.pageIdentity("CashWindow").navigationTitle("Recorded cash flow")
     }
 }

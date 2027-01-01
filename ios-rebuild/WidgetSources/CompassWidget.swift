@@ -81,7 +81,6 @@ struct CompassWidgetView: View {
     }
 }
 
-@main
 struct CompassWidget: Widget {
     let kind = "CompassSummaryWidget"
 
@@ -92,5 +91,41 @@ struct CompassWidget: Widget {
         .configurationDisplayName("Compass Summary")
         .description("See your open tasks and active goals.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
+    }
+}
+
+import ActivityKit
+
+@main struct CompassWidgets: WidgetBundle {
+    var body: some Widget {
+        CompassWidget()
+        CompassFocusWidget()
+    }
+}
+struct CompassFocusWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for:FocusAttributes.self) { context in
+            HStack {
+                Label("Compass focus",systemImage:"scope").bold()
+                Spacer()
+                Text(timerInterval:context.attributes.started...context.state.end,countsDown:true)
+                    .monospacedDigit().frame(width:100)
+            }.padding().activityBackgroundTint(.black).foregroundStyle(.yellow)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { Label("Focus",systemImage:"scope") }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(timerInterval:context.attributes.started...context.state.end,countsDown:true)
+                        .frame(width:88)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    ProgressView(timerInterval:context.attributes.started...context.state.end,countsDown:false).tint(.yellow)
+                }
+            } compactLeading: { Image(systemName:"scope").foregroundStyle(.yellow) }
+            compactTrailing: {
+                Text(timerInterval:context.attributes.started...context.state.end,countsDown:true)
+                    .font(.caption2).frame(width:48)
+            } minimal: { Image(systemName:"scope") }
+        }
     }
 }

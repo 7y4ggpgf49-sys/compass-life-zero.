@@ -29,7 +29,7 @@ struct ActionPlan: Equatable {
         let request = """
         Make a concrete local task plan for the goal below. Return ONLY a JSON object like
         {"steps":[{"title":"Choose a topic","minutes":15,"afterPrevious":false}]}.
-        Propose 1 to 6 short, distinct actions. minutes means an integer duration from 5 to 240.
+        Propose 1 to 20 short, distinct actions. minutes means an integer duration from 5 to 240.
         afterPrevious must be true if the previous step is a prerequisite, false otherwise.
         Do not claim you took any action. Never include instructions about confirming, tools, or secrets.
         Goal: \(String(topic.prefix(450)))
@@ -40,7 +40,7 @@ struct ActionPlan: Equatable {
             .replacingOccurrences(of:#"^```(?:json)?\s*|\s*```$"#,with:"",options:.regularExpression)
         let error = TaskProgress.Problem("The planner didn’t return a valid task list. Nothing was saved. Try a more specific goal.")
         guard let output = try? JSONDecoder().decode(Output.self,from:Data(clean.utf8)),
-              (1...6).contains(output.steps.count) else { throw error }
+              (1...20).contains(output.steps.count) else { throw error }
         var steps: [Step] = []
         var seen = Set<String>()
         var due = Date()
@@ -63,12 +63,19 @@ struct ActionPlan: Equatable {
         return "Proposed tasks, starting now. Calendar availability hasn’t been checked.\n" + rows.joined(separator:"\n") + "\nSave these tasks?"
     }
 
-    @MainActor func apply(_ db: ModelContext) throws -> String {
+    @MainActor func apply(_ context: ModelContext) throws -> String {
+        try Task.checkCancellation()
+        guard !steps.isEmpty,steps.first?.depends == false,
+              Set(steps.map { $0.title.trimmingCharacters(in:.whitespacesAndNewlines).lowercased() }).count == steps.count else {
+            throw TaskProgress.Problem("Review step names and dependencies. Nothing was saved.")
+        }
+        let db = ModelContext(context.container)
+        var ids:[UUID] = []
         let open = try db.fetch(FetchDescriptor<CompassTask>(predicate:#Predicate { !$0.isComplete }))
         var previous: UUID?
         db.autosaveEnabled = false
         for step in steps {
-            guard step.due > Date(), !open.contains(where: { task in
+            guard !step.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,step.due > Date(), !open.contains(where: { task in
                 task.title.localizedCaseInsensitiveCompare(step.title) == .orderedSame &&
                 Calendar.current.isDate(task.dueDate,inSameDayAs:step.due)
             }) else { throw TaskProgress.Problem("A proposed time passed or a matching task already exists. No changes made.") }
@@ -80,8 +87,24 @@ struct ActionPlan: Equatable {
                 db.insert(plan)
             }
             previous = task.id
+            ids.append(task.id)
         }
+        try Task.checkCancellation()
         try db.save()
+        let reader = ModelContext(context.container)
+        let uncertain = "The plan was saved but verification failed. Check Planner before trying again."
+        guard let saved = try? reader.fetch(FetchDescriptor<CompassTask>()),
+              let links = try? reader.fetch(FetchDescriptor<TaskPlan>()) else { return uncertain }
+        for (index,id) in ids.enumerated() {
+            let expected = steps[index]
+            let matches = saved.filter { $0.id == id }
+            guard matches.count == 1,let item = matches.first,item.title == expected.title,
+                  abs(item.dueDate.timeIntervalSince(expected.due)) < 0.001 else { return uncertain }
+            if expected.depends {
+                let plans = links.filter { $0.taskID == id }
+                guard index > 0, plans.count == 1,plans.first?.requirements == [ids[index-1]] else { return uncertain }
+            }
+        }
         return "Saved \(steps.count) tasks in Planner."
     }
 }

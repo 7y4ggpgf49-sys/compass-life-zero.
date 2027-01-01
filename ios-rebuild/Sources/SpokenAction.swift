@@ -11,6 +11,14 @@ enum SpokenAction: Equatable {
     case move(String,Date)
     case reminder(String, Date)
     case event(String, Date, Int)
+    case rename(String,String)
+    case setPriority(String,Int)
+    case newGoal(String)
+    case linkGoal(String,String)
+    case prerequisite(String,String)
+    case newHabit(String)
+    case draft(String)
+    case journal(String)
     case clarify(String)
 
     static func normalized(_ raw: String) -> String {
@@ -27,6 +35,45 @@ enum SpokenAction: Equatable {
             s.range(of: pattern, options:[.regularExpression,.caseInsensitive])
         }
         let trim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn:",:"))
+        let edits: [(String, String, (String,String) -> SpokenAction)] = [
+            ("rename task ", " to ", Self.rename),
+            ("link task ", " to goal ", Self.linkGoal),
+            ("assign task ", " to goal ", Self.linkGoal),
+            ("make task ", " depend on ", Self.prerequisite)
+        ]
+        let lower = text.lowercased()
+        for (prefix,separator,build) in edits where lower.hasPrefix(prefix) {
+            let payload = text.dropFirst(prefix.count)
+            guard let split = payload.range(of:separator,options:.caseInsensitive) else { return .clarify("Use an exact task name and a destination.") }
+            let name = payload[..<split.lowerBound].trimmingCharacters(in:trim)
+            var value = payload[split.upperBound...].trimmingCharacters(in:trim)
+            if prefix == "make task ", value.lowercased().hasPrefix("task ") { value = String(value.dropFirst(5)) }
+            guard (1...120).contains(name.count), (1...120).contains(value.count),
+                  !value.contains("://"), !text.contains(where:\.isNewline) else { return .clarify("Use short, single-line names.") }
+            return build(name,value)
+        }
+        let additions: [(String,(String) -> SpokenAction)] = [
+            ("create goal ", Self.newGoal), ("add goal ", Self.newGoal),
+            ("create habit ", Self.newHabit), ("add habit ", Self.newHabit),
+            ("save draft ", Self.draft), ("save studio draft ", Self.draft),
+            ("journal ", Self.journal), ("add journal entry ", Self.journal),
+            ("lower priority of task ", { .setPriority($0,0) }),
+            ("reset priority of task ", { .setPriority($0,1) })
+        ]
+        for (prefix,build) in additions where lower.hasPrefix(prefix) {
+            let title = text.dropFirst(prefix.count).trimmingCharacters(in:trim)
+            guard !title.isEmpty, title.count <= (prefix.contains("draft") || prefix.contains("journal") ? 1200 : 120) else {
+                return .clarify("Use a shorter, nonempty title or entry.")
+            }
+            return build(title)
+        }
+        if lower.hasPrefix("follow up with ") {
+            let body = String(text.dropFirst("follow up with ".count))
+            guard case let .reminder(name,due)? = parse("Remind me to contact " + body,now:now,calendar:calendar), name.hasPrefix("contact ") else {
+                return .clarify("Try follow up with Alex tomorrow at 3 PM.")
+            }
+            return .task("Awaiting reply • " + String(name.dropFirst("contact ".count)),due)
+        }
         let changes: [(String, (String) -> SpokenAction)] = [
             (#"^(?:check in for|log|complete) (?:my )?habit "#, Self.checkIn),
             (#"^(?:prioritize|prioritise) (?:my |the )?task "#, Self.prioritize),
@@ -71,8 +118,8 @@ enum SpokenAction: Equatable {
         var duration = 30
         if kind == 2, let length = match(#" for \d+ (?:minutes?|hours?)$"#,body) {
             let words = body[length].split(separator:" ")
-            guard let n = Int(words[1]), (1...1440).contains(n) else { return help }
-            duration = n * (words.last!.lowercased().hasPrefix("hour") ? 60 : 1)
+            guard words.count == 3,let unit = words.last,let n = Int(words[1]), (1...1440).contains(n) else { return help }
+            duration = n * (unit.lowercased().hasPrefix("hour") ? 60 : 1)
             guard duration <= 1440 else { return help }
             body.removeSubrange(length)
         }
@@ -81,7 +128,7 @@ enum SpokenAction: Equatable {
         if let relative = match(#"\bin (?:\d+|an?|one|two|five|ten|fifteen|twenty|thirty) (?:minutes?|hours?)\b"#,body) {
             let parts = body[relative].lowercased().split(separator:" ").map(String.init)
             let numbers = ["a":1,"an":1,"one":1,"two":2,"five":5,"ten":10,"fifteen":15,"twenty":20,"thirty":30]
-            guard let n = Int(parts[1]) ?? numbers[parts[1]], (1...10080).contains(n) else { return help }
+            guard parts.count == 3,let n = Int(parts[1]) ?? numbers[parts[1]], (1...10080).contains(n) else { return help }
             date = calendar.date(byAdding:parts[2].hasPrefix("hour") ? .hour : .minute,value:n,to:now)
             body.removeSubrange(relative)
             explicitClock = true
@@ -89,7 +136,8 @@ enum SpokenAction: Equatable {
             let day = match(#"\b(?:(?:for|on) )?(?:today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b"#,body)
             var base = now
             if let day {
-                let name = String(body[day].lowercased().split(separator:" ").last!)
+                guard let weekday = body[day].lowercased().split(separator:" ").last else { return help }
+                let name = String(weekday)
                 let weekdays = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"]
                 var offset = name == "tomorrow" ? 1 : 0
                 if let number = weekdays.firstIndex(of:name) {

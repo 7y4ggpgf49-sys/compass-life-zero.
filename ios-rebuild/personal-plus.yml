@@ -1,0 +1,22 @@
+# Opt in to the full capabilities while retaining the personal app's identity.
+# Keep the same registered app group on the iPhone and widget.
+include:
+  - project.yml
+targets:
+  CompassRebuilt:
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.personal
+  CompassWatch:
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.personal.watchkitapp
+        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.compasslifezero.personal
+  CompassWristWidget:
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.personal.watchkitapp.day
+  CompassWidget:
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.compasslifezero.personal.widget

@@ -24,15 +24,26 @@ concurrency:
 jobs:
   package:
     runs-on: ${{ inputs.runner == 'macos-15-intel' && 'macos-15-intel' || 'macos-26' }}
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Select iOS 26 SDK
+        run: |
+          set -euo pipefail
+          if ! xcrun --sdk iphoneos --show-sdk-version | grep -q '^26[.]'; then
+            sdk=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+            test -n "$sdk"
+            sudo xcode-select -s "$sdk/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
       - name: Generate iPhone-only project
         run: |
           brew install xcodegen
           cd ios-rebuild
+          bash Tests/alerts.sh
           xcodegen generate --spec personal.yml
       - name: Compile native arm64 device application
         run: |
@@ -51,6 +62,8 @@ jobs:
           ditto ios-rebuild/personal-build/Build/Products/Release-iphoneos/Compass.app Payload/Compass.app
           app=Payload/Compass.app
           test -x "$app/Compass"
+          test -s "$app/CompassSources/FridayCodeDesk.swift"
+          for level in Mobile Studio; do cmp "ios-rebuild/Sources/Friday$level.bin" "$app/Friday$level.bin"; done
           test ! -d "$app/Watch"
           test ! -d "$app/PlugIns"
           plutil -extract CFBundleIdentifier raw "$app/Info.plist" | grep -Fx com.compasslifezero.personal
@@ -61,7 +74,7 @@ jobs:
           unzip -tq Compass-Personal.ipa
           shasum -a 256 Compass-Personal.ipa > Compass-Personal.sha256
           shasum -a 256 -c Compass-Personal.sha256
-          cp ios-rebuild/RELEASE-1.5.md RELEASE.md
+          cp ios-rebuild/RELEASE-1.6.md RELEASE.md
           cp ios-rebuild/README.md INSTALL.md
           cp ios-rebuild/DEVICE-PASS.md DEVICE-PASS.md
           cp ios-rebuild/NATIVE-PARITY.md NATIVE-PARITY.md
@@ -89,3 +102,9 @@ jobs:
             WEB-ACTION-MAP.md
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          path: Compass-Personal.ipa
+          archive: false
+          retention-days: 14
+          if-no-files-found: error
