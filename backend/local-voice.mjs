@@ -26,19 +26,30 @@ export function localVoice(env, launch=spawn, timeout=8000) {
     const failed=()=>reset(process);
     process.once("error",failed);
     process.once("exit",failed);
+    process.stdout.once("end",failed);
+    process.stdin.once("close",failed);
     process.stdin.on("error",failed);
     process.stdout.on("error",failed);
     process.stdout.on("data",chunk=>{
       if(process!==child) return;
       const job=pending;
-      if(!job || job.used+chunk.length>job.bytes.length) return failed();
-      chunk.copy(job.bytes,job.used);
-      job.used+=chunk.length;
-      if(job.used<4) return;
-      const count=job.bytes.readUInt32LE(0);
-      if(count<4800 || count>960000 || count%2 || job.used>count+4) return failed();
-      if(job.used!==count+4) return;
-      const pcm=job.bytes.subarray(4,job.used);
+      if(!job) return failed();
+      // Read the fixed header before allocating. Most replies are far shorter
+      // than the 20 second limit. Never retain a maximum-sized backing buffer.
+      if(!job.pcm) {
+        const copied=chunk.copy(job.header,job.used,0,4-job.used);
+        job.used+=copied;
+        if(job.used<4) return;
+        const count=job.header.readUInt32LE(0);
+        if(count<4800 || count>960000 || count%2) return failed();
+        job.pcm=Buffer.alloc(count);
+        job.used=0;
+        chunk=chunk.subarray(copied);
+      }
+      const pcm=job.pcm;
+      if(chunk.length>pcm.length-job.used) return failed();
+      job.used+=chunk.copy(pcm,job.used);
+      if(job.used!==pcm.length) return;
       if(!pcm.some(x=>x!==0)) return failed();
       job.end(null,pcm);
       idle=setTimeout(failed,90000);
@@ -59,13 +70,17 @@ export function localVoice(env, launch=spawn, timeout=8000) {
       const cancel=()=>reset(running);
       const timer=setTimeout(cancel,timeout);
       signal?.addEventListener("abort",cancel,{once:true});
-      pending={bytes:Buffer.alloc(960004),used:0,end(error,pcm){
+      pending={header:Buffer.alloc(4),pcm:null,used:0,end(error,pcm){
         pending=undefined;
         clearTimeout(timer);
         signal?.removeEventListener("abort",cancel);
         if(error) reject(error); else resolve(pcm);
       }};
-      running.stdin.write(JSON.stringify({text:body.text,voice:body.voice,speed:body.speed})+"\n");
+      try {
+        running.stdin.write(JSON.stringify({text:body.text,voice:body.voice,speed:body.speed})+"\n");
+      } catch {
+        cancel();
+      }
     });
   }
   return {render,close:()=>reset(child)};

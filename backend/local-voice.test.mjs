@@ -76,3 +76,34 @@ test('timeout, transport failure and abort cannot replay a previous utterance',a
   await assert.rejects(third,{status:503});
   assert.ok(instances.every(child=>child.stopped));
 });
+test('speech frames use exact allocations for every header split and maximum payload',async()=>{
+  const {voice,instances}=fixture();
+  for(let split=1;split<=4;split++){
+    const pending=voice.render(request);
+    const output=instances.at(-1).stdout;
+    const packet=frame(split===4?960000:4800);
+    output.write(packet.subarray(0,split));
+    output.write(packet.subarray(split,4000));
+    output.write(packet.subarray(4000));
+    const pcm=await pending;
+    assert.deepEqual(pcm,packet.subarray(4));
+    assert.equal(pcm.buffer.byteLength,pcm.length);
+  }
+  voice.close();
+});
+test('partial speech and closed input fail immediately and permit a clean new request',async()=>{
+  const {voice,instances}=fixture();
+  const partial=voice.render(request);
+  instances[0].stdout.end(frame().subarray(0,300));
+  await assert.rejects(partial,{status:503});
+  const current=voice.render(request);
+  instances[1].stdin.emit('close');
+  await assert.rejects(current,{status:503});
+  const next=voice.render(request);
+  instances[2].stdout.write(frame());
+  await next;
+  instances[2].stdin.write=()=>{throw Error('broken pipe')};
+  await assert.rejects(voice.render(request),{status:503});
+  assert.ok(instances.every(child=>child.stopped));
+  voice.close();
+});
